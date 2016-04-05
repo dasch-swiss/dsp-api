@@ -42150,7 +42150,7 @@ Kolorierung: Rot, Blau, Grün, Gelb, Braun.""" ;
 
 <http://data.knora.org/4a5f62602c/values/0c7bbf92ef22> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                       knora-base:valueHasString """""" ;
+                                                       knora-base:valueHasString """Kein Wert""" ;
 
                                                        knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -49596,7 +49596,7 @@ Kolorierung: Rot, Blau, Grün, Gelb, Braun, Grau.""" ;
 
 <http://data.knora.org/7423612734/values/465b0dc83623> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                       knora-base:valueHasString """""" ;
+                                                       knora-base:valueHasString """Kein Wert""" ;
 
                                                        knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -62400,7 +62400,7 @@ Kolorierung: Rot, Blau, Grün, Gelb, Braun.""" ;
 
 <http://data.knora.org/db7757a641/values/c22dc2ed2c23> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                       knora-base:valueHasString """""" ;
+                                                       knora-base:valueHasString """Kein Wert""" ;
 
                                                        knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -86774,7 +86774,7 @@ Kolorierung: Rot, Blau, Grün, Gelb, Braun.""" ;
 
 <http://data.knora.org/d003797f5b/values/ff0f16011224> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                       knora-base:valueHasString """""" ;
+                                                       knora-base:valueHasString """Kein Wert""" ;
 
                                                        knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -93180,7 +93180,7 @@ Kolorierung: Rot, Blau, Grün, Gelb, Braun, Grau.""" ;
 
 <http://data.knora.org/21abac2162/values/ba90b37e8201> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                       knora-base:valueHasString """""" ;
+                                                       knora-base:valueHasString """Kein Wert""" ;
 
                                                        knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -183582,7 +183582,7 @@ oben rechts Blattnummerierung (Graphitstift): \"13\".""" ;
 
 <http://data.knora.org/2f146c703b01/values/a7ab60b75f28> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -206383,7 +206383,7 @@ oben rechts Blattnummerierung (Graphitstift): \"64\".""" ;
 
 <http://data.knora.org/7266f7ff5201/values/e307c1f87a25> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -243137,7 +243137,7 @@ Holzschnitt: Eine umzäunte Kirche mit Gräbern, 8,1 x 7,4 cm, unkoloriert.""" ;
 
 <http://data.knora.org/5707ead37701/values/169a521f3725> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "1"^^xsd:integer ;
 
@@ -281002,7 +281002,7 @@ Holzschnitt: Darbringung im Tempel. Masse: 70 x 51 mm. Kolorierung: Hellrot, Rot
 
 <http://data.knora.org/b29cbe329c01/values/feeaedc1be22> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "1"^^xsd:integer ;
 
@@ -687236,7 +687236,7 @@ weiter unten auf dem Blatt mehrere Federproben (braun).""" ;
 
 <http://data.knora.org/15edd5447203/values/5dfd977f2626> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -767569,7 +767569,7 @@ Eine Narrengruppe sitzt an einem Tisch. Links vor dem Tisch beisst einer von ihn
 
 <http://data.knora.org/cef848eec303/values/45affeb42426> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -785523,7 +785523,7 @@ Ein Narr begleitet einen Gelehrten und ist dabei so ins Gespräch vertieft, dass
 
 <http://data.knora.org/99c06b00d603/values/5dc0c1d25f26> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -827278,7 +827278,7 @@ am Schluss handschriftlicher Besitzeintrag (Feder, braun) \"Cartusien(sis)\" jn 
 
 <http://data.knora.org/0a03033c0104/values/9b8a6778d128> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -888364,7 +888364,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/12d25c2b9d06/values/970e15154f25> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "1"^^xsd:integer ;
 
@@ -888551,7 +888551,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
                                      knora-base:hasLinkToValue <http://data.knora.org/d7d7eb659d06/values/d151e992-5ff4-4a35-9962-a75bad2a6219> ,
                                                                <http://data.knora.org/d7d7eb659d06/values/58641e0a-d501-4132-b7ac-a6bc29a216b6> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp .
 
@@ -888561,7 +888561,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/d7d7eb659d06/values/66dfb4335025> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -889120,7 +889120,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/e958a15d9806/values/032b9dd11d25> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "1"^^xsd:integer ;
 
@@ -889495,7 +889495,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/02e72d26a806/values/2d248f3d5c26> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "1"^^xsd:integer ;
 
@@ -889643,7 +889643,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/c7ecbc60a806/values/fcf42e5c5d26> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "1"^^xsd:integer ;
 
@@ -889664,7 +889664,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/c7ecbc60a806/values/bf1e82955d26> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "2"^^xsd:integer ;
 
@@ -889913,7 +889913,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/51f8dad5a806/values/07094ef56226> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "1"^^xsd:integer ;
 
@@ -890060,7 +890060,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/16fe6910a906/values/d6d9ed136426> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "1"^^xsd:integer ;
 
@@ -890309,7 +890309,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/a0098885a906/values/80a8cddcd926> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "1"^^xsd:integer ;
 
@@ -890651,7 +890651,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
                                      knora-base:hasColor <http://data.knora.org/ef1a3535aa06/values/31b9c267f526> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp .
 
@@ -890661,7 +890661,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/ef1a3535aa06/values/ab651cf5f426> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -890776,7 +890776,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
                                      knora-base:hasColor <http://data.knora.org/b420c46faa06/values/3d600f4df626> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp .
 
@@ -890786,7 +890786,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/b420c46faa06/values/b70c69daf526> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -891128,7 +891128,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
                                      knora-base:hasColor <http://data.knora.org/0332711fab06/values/6155f5fcf826> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp .
 
@@ -891138,7 +891138,7 @@ Blattzählung \"16\" (Graphitstift) oben rechts.""" ;
 
 <http://data.knora.org/0332711fab06/values/db014f8af826> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -892399,7 +892399,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/b56b0769ad06/values/2259ed9d0227> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "1"^^xsd:integer ;
 
@@ -895330,7 +895330,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/4de12f70800a/values/3008d5706641> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp .
 
@@ -895340,7 +895340,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/4de12f70800a/values/aab42efe6541> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -895455,7 +895455,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/12e7beaa800a/values/3caf21566741> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp .
 
@@ -895465,7 +895465,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/12e7beaa800a/values/b65b7be36641> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -895580,7 +895580,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/d7ec4de5800a/values/48566e3b6841> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp .
 
@@ -895590,7 +895590,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/d7ec4de5800a/values/c202c8c86741> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -895705,7 +895705,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/9cf2dc1f810a/values/54fdba206941> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp .
 
@@ -895715,7 +895715,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/9cf2dc1f810a/values/cea914ae6841> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -895830,7 +895830,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/26fefa94810a/values/cd16e7616d41> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp .
 
@@ -895840,7 +895840,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/26fefa94810a/values/47c340ef6c41> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -895955,7 +895955,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/eb038acf810a/values/d9bd33476e41> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp .
 
@@ -895965,7 +895965,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/eb038acf810a/values/536a8dd46d41> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -896294,7 +896294,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/7d67c20e9a0a/values/0084f0742d43> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:55Z"^^xsd:dateTimeStamp .
 
@@ -896304,7 +896304,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/7d67c20e9a0a/values/7a304a022d43> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -896419,7 +896419,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/426d51499a0a/values/6df6cfd03043> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:55Z"^^xsd:dateTimeStamp .
 
@@ -896429,7 +896429,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/426d51499a0a/values/e7a2295e3043> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -896544,7 +896544,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/0773e0839a0a/values/c187e8153743> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:55Z"^^xsd:dateTimeStamp .
 
@@ -896554,7 +896554,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/0773e0839a0a/values/3b3442a33643> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -896799,7 +896799,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/917efef89a0a/values/0972b4753c43> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:55Z"^^xsd:dateTimeStamp .
 
@@ -896809,7 +896809,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/917efef89a0a/values/831e0e033c43> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -896924,7 +896924,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/56848d339b0a/values/1486d30e4243> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:55Z"^^xsd:dateTimeStamp .
 
@@ -896934,7 +896934,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/56848d339b0a/values/8e322d9c4143> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -897151,7 +897151,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/e08faba89b0a/values/ec44372e5243> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:55Z"^^xsd:dateTimeStamp .
 
@@ -897161,7 +897161,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/e08faba89b0a/values/66f190bb5143> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -897276,7 +897276,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/a5953ae39b0a/values/f8eb83135343> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:55Z"^^xsd:dateTimeStamp .
 
@@ -897286,7 +897286,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/a5953ae39b0a/values/7298dda05243> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -897504,7 +897504,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      knora-base:hasColor <http://data.knora.org/81225262f919/values/f8f65a5c3f82> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:creationDate "2016-03-02T15:05:55Z"^^xsd:dateTimeStamp .
 
@@ -897514,7 +897514,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/81225262f919/values/72a3b4e93e82> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -897684,7 +897684,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/4628e19cf919/values/049ea7414082> knora-base:attachedToUser <http://data.knora.org/users/b83acc5f05> ;
 
-                                                         knora-base:valueHasString """""" ;
+                                                         knora-base:valueHasString """Kein Wert""" ;
 
                                                          knora-base:valueHasOrder "1"^^xsd:integer ;
 
@@ -903823,7 +903823,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
                                      incunabula:sbTitle <http://data.knora.org/94c38a22e4be/values/1c9d75f6b24d03> ;
 
-                                     rdfs:label """""" ;
+                                     rdfs:label """Kein Wert""" ;
 
                                      knora-base:hasStillImageFileValue <http://data.knora.org/94c38a22e4be/reps/8f4db236301a01> ,
                                                                        <http://data.knora.org/94c38a22e4be/reps/4e730570301a01> ;
@@ -903836,7 +903836,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/94c38a22e4be/values/1c9d75f6b24d03> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                           knora-base:valueHasString """""" ;
+                                                           knora-base:valueHasString """Kein Wert""" ;
 
                                                            knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -908389,7 +908389,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/915f4cfb544801/values/c5e994c2c82006> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -908535,7 +908535,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/1b6b6a70554801/values/dd372e8dca2006> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -908681,7 +908681,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/3875600e1a4c01/values/8f2c29f4413506> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -908827,7 +908827,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/c2807e831a4c01/values/a77ac2be433506> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -908973,7 +908973,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/4c8c9cf81a4c01/values/bfc85b89453506> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -909221,7 +909221,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/c4160576204c01/values/dd4b3070643506> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -909367,7 +909367,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/4e2223eb204c01/values/f599c93a663506> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -909513,7 +909513,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/ef9c865baf4e01/values/c2af5a45344206> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -909662,7 +909662,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/98520f02377001/values/15bbc8356aea06> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -909811,7 +909811,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/a72672b33bd001/values/02f0c4da960d09> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -909957,7 +909957,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/313290283cd001/values/1a3e5ea5980d09> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -910103,7 +910103,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/9fe3b96807d401/values/8687c90b181f09> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -910249,7 +910249,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/29efd7dd07d401/values/9ed562d6191f09> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
@@ -910497,7 +910497,7 @@ Im selben Buch auf Seite o7v und in der lateinischen  Fassung des Narrenschiffs 
 
 <http://data.knora.org/9ba35a4da00d02/values/84c59030bc500b> knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
 
-                                                             knora-base:valueHasString """""" ;
+                                                             knora-base:valueHasString """Kein Wert""" ;
 
                                                              knora-base:valueHasOrder "0"^^xsd:integer ;
 
