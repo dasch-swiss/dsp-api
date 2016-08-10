@@ -1,4 +1,4 @@
-/*
+@*
  * Copyright © 2015 Lukas Rosenthaler, Benjamin Geer, Ivan Subotic,
  * Tobias Schweizer, André Kilchenmann, and André Fatton.
  *
@@ -16,26 +16,32 @@
  *
  * You should have received a copy of the GNU Affero General Public
  * License along with Knora.  If not, see <http://www.gnu.org/licenses/>.
- */
+ *@
 
-package org.knora.webapi.routing.v1
+@import org.knora.webapi.IRI
 
-/**
-  * TODO: document this.
-  */
-/*
-class ValuesRouteR2RSpec extends CoreSpec("ValuesRouteR2RSpec") with ScalatestRouteTest with HttpService with ImplicitSender {
-    private val responderManager = system.actorOf(Props(new ResponderManagerV1 with TestProbeMaker), name = RESPONDER_MANAGER_ACTOR_NAME)
+@**
+ * Checks whether a knora-base:Resource exists and is deleted.
+ *
+ * @param triplestore the name of the triplestore being used.
+ * @param resourceIri the IRI of the resource.
+ *@
+@(triplestore: String,
+  resourceIri: IRI)
 
-    "The values route" should {
-        "serve path(\"v1\" / \"values\" / Segments)" ignore {
-            val iri = "http://data.knora.org/e41ab5695c/values/d3398239089e04"
+prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+prefix knora-base: <http://www.knora.org/ontology/knora-base#>
 
-            Get("/v1/values/" + URLEncoder.encode(iri, "UTF-8")) ~> ValuesRouteV1.rapierPath(system, Settings(system), system.log) {
-                expectMsg(ValueGetRequestV1(iri, _))
-            }
-
-        }
-    }
+SELECT ?isDeleted
+@* Ensure that inference is not used in this query. *@
+@if(triplestore.startsWith("graphdb")) {
+    FROM <http://www.ontotext.com/explicit>
 }
-*/
+WHERE {
+    BIND(IRI("@resourceIri") AS ?resource)
+
+    ?resource knora-base:isDeleted ?isDeleted ;
+        rdf:type ?resourceClass .
+    ?resourceClass rdfs:subClassOf+ knora-base:Resource .
+}
