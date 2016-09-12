@@ -93434,8 +93434,8 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
 
 <http://data.knora.org/users/4047cb540e> a knora-base:User ;
 	knora-base:userid "incunabula02" ;
-	foaf:lastName "Incunabula02" ;
-	foaf:firstName "User" ;
+	foaf:familyName "Incunabula02" ;
+	foaf:givenName "User" ;
 	knora-base:password "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3" ;
 	knora-base:email "user.incunabula02@example.com" ;
 	knora-base:preferredLanguage "de" ;
@@ -93443,8 +93443,8 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
 
 <http://data.knora.org/users/91e19f1e01> a knora-base:User ;
 	knora-base:userid "root" ;
-	foaf:lastName "Admin" ;
-	foaf:firstName "User" ;
+	foaf:familyName "Admin" ;
+	foaf:givenName "User" ;
 	knora-base:password "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3" ;
 	knora-base:email "user.admin@example.com" ;
 	knora-base:phone "+1 555 01 00" ;
@@ -93453,8 +93453,8 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
 
 <http://data.knora.org/users/b83acc5f05> a knora-base:User ;
 	knora-base:userid "incunabula01" ;
-	foaf:lastName "Incunabula01" ;
-	foaf:firstName "User" ;
+	foaf:familyName "Incunabula01" ;
+	foaf:givenName "User" ;
 	knora-base:password "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3" ;
 	knora-base:email "user.incunabula01@example.com" ;
 	knora-base:preferredLanguage "de" ;
