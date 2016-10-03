@@ -78442,8 +78442,8 @@ Kolorierung: Rot, Blau, Grün, Gelb, Braun, Grau.""" ;
 	knora-base:valueCreationDate "2016-01-22T11:31:24Z"^^xsd:dateTimeStamp ;
 	knora-base:isDeleted false ;
 	knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
-	knora-base:dimX ""^^xsd:integer ;
-	knora-base:dimY ""^^xsd:integer ;
+	knora-base:dimX "579"^^xsd:integer ;
+	knora-base:dimY "800"^^xsd:integer ;
 	knora-base:qualityLevel 100 ;
 	knora-base:hasPermissions "RV knora-base:UnknownUser|V knora-base:KnownUser|M knora-base:ProjectMember,knora-base:Owner" .
 
@@ -78456,8 +78456,8 @@ Kolorierung: Rot, Blau, Grün, Gelb, Braun, Grau.""" ;
 	knora-base:valueCreationDate "2016-01-22T11:31:24Z"^^xsd:dateTimeStamp ;
 	knora-base:isDeleted false ;
 	knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
-	knora-base:dimX ""^^xsd:integer ;
-	knora-base:dimY ""^^xsd:integer ;
+	knora-base:dimX "579"^^xsd:integer ;
+	knora-base:dimY "800"^^xsd:integer ;
 	knora-base:qualityLevel 10 ;
 	knora-base:isPreview true ;
 	knora-base:hasPermissions "RV knora-base:UnknownUser|V knora-base:KnownUser|M knora-base:ProjectMember,knora-base:Owner" .
