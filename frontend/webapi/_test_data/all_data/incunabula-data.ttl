@@ -37484,9 +37484,9 @@ oben rechts Blattnummerierung (Graphitstift): \"63\".""" ;
 	knora-base:valueHasString "1489-01-01 - 1489-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "GREGORIAN" ;
-	knora-base:valueHasStartJDC 2264907 ;
+	knora-base:valueHasStartJDN 2264907 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2265271 ;
+	knora-base:valueHasEndJDN 2265271 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:18Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -49964,9 +49964,9 @@ Holzschnitte:
 	knora-base:valueHasString "1492-01-01 - 1492-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "GREGORIAN" ;
-	knora-base:valueHasStartJDC 2266002 ;
+	knora-base:valueHasStartJDN 2266002 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2266367 ;
+	knora-base:valueHasEndJDN 2266367 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:14Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -62586,9 +62586,9 @@ darunter Beginn eines \"Hecatostichon in proludiu(m)| auctoris/ & Libelli Narrag
 	knora-base:valueHasString "1481-01-01 - 1481-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2261994 ;
+	knora-base:valueHasStartJDN 2261994 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2262358 ;
+	knora-base:valueHasEndJDN 2262358 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:20Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -76324,9 +76324,9 @@ Oben rechts Blattnummerierung (Graphitstift): \"39\".""" ;
 	knora-base:valueHasString "1491-02-19" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2265695 ;
+	knora-base:valueHasStartJDN 2265695 ;
 	knora-base:valueHasStartPrecision "DAY" ;
-	knora-base:valueHasEndJDC 2265695 ;
+	knora-base:valueHasEndJDN 2265695 ;
 	knora-base:valueHasEndPrecision "DAY" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:53Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -78442,8 +78442,8 @@ Kolorierung: Rot, Blau, Grün, Gelb, Braun, Grau.""" ;
 	knora-base:valueCreationDate "2016-01-22T11:31:24Z"^^xsd:dateTimeStamp ;
 	knora-base:isDeleted false ;
 	knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
-	knora-base:dimX "579"^^xsd:integer ;
-	knora-base:dimY "800"^^xsd:integer ;
+	knora-base:dimX 579 ;
+	knora-base:dimY 800 ;
 	knora-base:qualityLevel 100 ;
 	knora-base:hasPermissions "RV knora-base:UnknownUser|V knora-base:KnownUser|M knora-base:ProjectMember,knora-base:Owner" .
 
@@ -78456,8 +78456,8 @@ Kolorierung: Rot, Blau, Grün, Gelb, Braun, Grau.""" ;
 	knora-base:valueCreationDate "2016-01-22T11:31:24Z"^^xsd:dateTimeStamp ;
 	knora-base:isDeleted false ;
 	knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
-	knora-base:dimX "579"^^xsd:integer ;
-	knora-base:dimY "800"^^xsd:integer ;
+	knora-base:dimX 579 ;
+	knora-base:dimY 800 ;
 	knora-base:qualityLevel 10 ;
 	knora-base:isPreview true ;
 	knora-base:hasPermissions "RV knora-base:UnknownUser|V knora-base:KnownUser|M knora-base:ProjectMember,knora-base:Owner" .
@@ -97389,9 +97389,9 @@ Kolorierung: Rot, Grün, Gelb.""" ;
 	knora-base:valueHasString "1489-01-01 - 1489-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2264916 ;
+	knora-base:valueHasStartJDN 2264916 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2265280 ;
+	knora-base:valueHasEndJDN 2265280 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:15Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -140404,9 +140404,9 @@ Kolorierung: Rot, Blau, Grün, Gelb, Braun.""" ;
 	knora-base:valueHasString "1495-03-03" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2267168 ;
+	knora-base:valueHasStartJDN 2267168 ;
 	knora-base:valueHasStartPrecision "DAY" ;
-	knora-base:valueHasEndJDC 2267168 ;
+	knora-base:valueHasEndJDN 2267168 ;
 	knora-base:valueHasEndPrecision "DAY" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:39Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -165655,9 +165655,9 @@ Kolorierung: Rot, Blau, Grün, Gelb, Braun, Grau.""" ;
 	knora-base:valueHasString "1496-09-20" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2267735 ;
+	knora-base:valueHasStartJDN 2267735 ;
 	knora-base:valueHasStartPrecision "DAY" ;
-	knora-base:valueHasEndJDC 2267735 ;
+	knora-base:valueHasEndJDN 2267735 ;
 	knora-base:valueHasEndPrecision "DAY" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:38Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:UnknownUser,knora-base:KnownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -198951,9 +198951,9 @@ Blattnummerierung (Graphitstift) oben rechts: 44.""" ;
 	knora-base:valueHasString "1495-01-01 - 1495-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2267107 ;
+	knora-base:valueHasStartJDN 2267107 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2267471 ;
+	knora-base:valueHasEndJDN 2267471 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:34Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -206870,9 +206870,9 @@ Rubrizierung: Blau, Rot.""" ;
 	knora-base:valueHasString "1497-03-01" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2267897 ;
+	knora-base:valueHasStartJDN 2267897 ;
 	knora-base:valueHasStartPrecision "DAY" ;
-	knora-base:valueHasEndJDC 2267897 ;
+	knora-base:valueHasEndJDN 2267897 ;
 	knora-base:valueHasEndPrecision "DAY" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:43Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -218051,9 +218051,9 @@ Rubrizierung: Blau, Rot.""" ;
 	knora-base:valueHasString "1489-01-01 - 1489-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2264916 ;
+	knora-base:valueHasStartJDN 2264916 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2265280 ;
+	knora-base:valueHasEndJDN 2265280 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:24Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -218848,9 +218848,9 @@ Oben rechts Blattnummerierung (Graphitstift): \"23\".""" ;
 	knora-base:valueHasString "1491-07-28" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2265854 ;
+	knora-base:valueHasStartJDN 2265854 ;
 	knora-base:valueHasStartPrecision "DAY" ;
-	knora-base:valueHasEndJDC 2265854 ;
+	knora-base:valueHasEndJDN 2265854 ;
 	knora-base:valueHasEndPrecision "DAY" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:30Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -227745,9 +227745,9 @@ Zwei Soldaten mit Schnäbeln und eigenartig geformten Hüten,
 	knora-base:valueHasString "1504-01-01 - 1504-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2270394 ;
+	knora-base:valueHasStartJDN 2270394 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2270759 ;
+	knora-base:valueHasEndJDN 2270759 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:14Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -271050,9 +271050,9 @@ Blattnummerierung (Graphitstift) oben rechts: 100.""" ;
 	knora-base:valueHasString "1497-08-01" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2268050 ;
+	knora-base:valueHasStartJDN 2268050 ;
 	knora-base:valueHasStartPrecision "DAY" ;
-	knora-base:valueHasEndJDC 2268050 ;
+	knora-base:valueHasEndJDN 2268050 ;
 	knora-base:valueHasEndPrecision "DAY" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:47Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -290388,9 +290388,9 @@ EIne Dame in Tracht spielt vor einem sitzenden Herr Harfe,
 	knora-base:valueHasString "1487-01-01 - 1490-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2264185 ;
+	knora-base:valueHasStartJDN 2264185 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2265645 ;
+	knora-base:valueHasEndJDN 2265645 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:15Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -292160,9 +292160,9 @@ Blattnummerierung (Graphitstift) oben rechts: 63.""" ;
 	knora-base:valueHasString "1492-01-01 - 1492-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2266011 ;
+	knora-base:valueHasStartJDN 2266011 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2266376 ;
+	knora-base:valueHasEndJDN 2266376 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:10Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -307301,9 +307301,9 @@ Rubrizierung: Rot.""" ;
 	knora-base:valueHasString "1471-03-21" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2258420 ;
+	knora-base:valueHasStartJDN 2258420 ;
 	knora-base:valueHasStartPrecision "DAY" ;
-	knora-base:valueHasEndJDC 2258420 ;
+	knora-base:valueHasEndJDN 2258420 ;
 	knora-base:valueHasEndPrecision "DAY" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:51Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:UnknownUser,knora-base:KnownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -329624,9 +329624,9 @@ Unkoloriert.""" ;
 	knora-base:valueHasString "1475-01-01 - 1499-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2259802 ;
+	knora-base:valueHasStartJDN 2259802 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2268932 ;
+	knora-base:valueHasEndJDN 2268932 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:53Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -338092,9 +338092,9 @@ oben rechts Blattnummerierung (Graphitstift): \"31\".""" ;
 	knora-base:valueHasString "1492-01-01 - 1492-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2266011 ;
+	knora-base:valueHasStartJDN 2266011 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2266376 ;
+	knora-base:valueHasEndJDN 2266376 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:14Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -378016,9 +378016,9 @@ Unkoloriert.""" ;
 	knora-base:valueHasString "1490-01-01 - 1490-12-31" ;
 	knora-base:valueHasOrder 0 ;
 	knora-base:valueHasCalendar "JULIAN" ;
-	knora-base:valueHasStartJDC 2265281 ;
+	knora-base:valueHasStartJDN 2265281 ;
 	knora-base:valueHasStartPrecision "YEAR" ;
-	knora-base:valueHasEndJDC 2265645 ;
+	knora-base:valueHasEndJDN 2265645 ;
 	knora-base:valueHasEndPrecision "YEAR" ;
 	knora-base:valueCreationDate "2016-03-02T15:05:23Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "V knora-base:KnownUser,knora-base:UnknownUser|M knora-base:ProjectMember|D knora-base:Owner" .
@@ -379327,8 +379327,8 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
 
 <http://data.knora.org/users/91e19f1e01> a knora-base:User ;
 	knora-base:userid "root" ;
-	foaf:familyName "Admin" ;
-	foaf:givenName "Administrator" ;
+	knora-base:familyName "Admin" ;
+	knora-base:givenName "Administrator" ;
 	knora-base:password "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3" ;
 	knora-base:email "test@test.ch" ;
 	knora-base:phone "123456" ;
@@ -379337,8 +379337,8 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
 
 <http://data.knora.org/users/b83acc5f05> a knora-base:User ;
 	knora-base:userid "testuser" ;
-	foaf:familyName "Test" ;
-	foaf:givenName "User" ;
+	knora-base:familyName "Test" ;
+	knora-base:givenName "User" ;
 	knora-base:password "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3" ;
 	knora-base:email "test@test.ch" ;
 	knora-base:preferredLanguage "de" ;
