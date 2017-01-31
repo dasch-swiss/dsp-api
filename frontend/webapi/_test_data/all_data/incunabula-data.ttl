@@ -7,6 +7,7 @@
 @prefix dc: <http://www.knora.org/ontology/dc#> .
 @prefix knora-base: <http://www.knora.org/ontology/knora-base#> .
 @prefix salsah-gui: <http://www.knora.org/ontology/salsah-gui#> .
+@prefix standoff: <http://www.knora.org/ontology/standoff#> .
 @prefix incunabula: <http://www.knora.org/ontology/incunabula#> .
 
 <http://data.knora.org/00014b43f902> a incunabula:page ;
@@ -6905,21 +6906,33 @@ In Astwerkrahmen steht ein Löwe als Wappenhalter mit dem Wappenschild des Druck
 <http://data.knora.org/047db418ae06/values/7331b94196a104> a knora-base:TextValue ;
 	knora-base:isDeleted false ;
 	knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
-	knora-base:valueHasString """Derselbe Holzschnitt wird auf Seite c7r der lateinischen Ausgabe des Narrenschiffs verwendet.
-""" ;
+	knora-base:valueHasString """Derselbe Holzschnitt wird auf Seite c7r der lateinischen Ausgabe des Narrenschiffs verwendet.""" ;
 	knora-base:valueHasOrder 0 ;
-	knora-base:valueHasStandoff <http://data.knora.org/047db418ae06/values/7331b94196a104/standoff/moUCaHalTP6MQDx86YPw0Q> , <http://data.knora.org/047db418ae06/values/7331b94196a104/standoff/PRuRPhPWTuSdW7ZH8Z_AoQ> ;
+	knora-base:valueHasStandoff <http://data.knora.org/047db418ae06/values/7331b94196a104/standoff/moUCaHalTP6MQDx86YPw0Q> , <http://data.knora.org/047db418ae06/values/7331b94196a104/standoff/PRuRPhPWTuSdW7ZH8Z_AoQ> , <http://data.knora.org/047db418ae06/values/7331b94196a104/standoff/RGHPdxY9S3GvXcUNVFS6tA> ;
+	knora-base:valueHasMapping <http://data.knora.org/projects/standoff/mappings/StandardMapping> ;
 	knora-base:valueCreationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "CR knora-base:Creator|M knora-base:ProjectMember|V knora-base:UnknownUser,knora-base:KnownUser" .
 
-<http://data.knora.org/047db418ae06/values/7331b94196a104/standoff/PRuRPhPWTuSdW7ZH8Z_AoQ> a knora-base:StandoffParagraphTag ;
+<http://data.knora.org/047db418ae06/values/7331b94196a104/standoff/RGHPdxY9S3GvXcUNVFS6tA> a standoff:StandoffRootTag ;
+        knora-base:standoffTagHasStart "0"^^xsd:int ;
+        knora-base:standoffTagHasEnd "93"^^xsd:int ;
+	knora-base:standoffTagHasStartIndex "0"^^xsd:integer ;
+	knora-base:standoffTagHasUUID "47875e5c-04b8-4279-b90a-8c2cdf45f9b3"^^xsd:string .
+
+<http://data.knora.org/047db418ae06/values/7331b94196a104/standoff/PRuRPhPWTuSdW7ZH8Z_AoQ> a standoff:StandoffParagraphTag ;
 	knora-base:standoffTagHasStart "0"^^xsd:int ;
-	knora-base:standoffTagHasEnd "94"^^xsd:int .
+	knora-base:standoffTagHasEnd "93"^^xsd:int ;
+	knora-base:standoffTagHasStartIndex "1"^^xsd:integer ;
+	knora-base:standoffTagHasStartParent <http://data.knora.org/047db418ae06/values/7331b94196a104/standoff/RGHPdxY9S3GvXcUNVFS6tA> ;
+	knora-base:standoffTagHasUUID "beb746c5-6467-4e18-b201-06974e95facf" .
 
 <http://data.knora.org/047db418ae06/values/7331b94196a104/standoff/moUCaHalTP6MQDx86YPw0Q> a knora-base:StandoffLinkTag ;
 	knora-base:standoffTagHasStart "36"^^xsd:int ;
 	knora-base:standoffTagHasEnd "39"^^xsd:int ;
-	knora-base:standoffTagHasLink <http://data.knora.org/c9824353ae06> .
+	knora-base:standoffTagHasLink <http://data.knora.org/c9824353ae06> ;
+	knora-base:standoffTagHasStartParent <http://data.knora.org/047db418ae06/values/7331b94196a104/standoff/PRuRPhPWTuSdW7ZH8Z_AoQ> ;
+	knora-base:standoffTagHasStartIndex "2"^^xsd:integer ;
+	knora-base:standoffTagHasUUID "93d31a31-af8a-4fb6-ad6d-6f768260a29e" .
 
 <http://data.knora.org/047db418ae06/values/cca179c00527> a knora-base:ColorValue ;
 	knora-base:isDeleted false ;
@@ -293324,16 +293337,26 @@ oben rechts Blattnummerierung (Graphitstift): \"29\".""" ;
 <http://data.knora.org/c5cf5a2bc6be/values/36f91bc0e04b03> a knora-base:TextValue ;
 	knora-base:isDeleted false ;
 	knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
-	knora-base:valueHasString "213506" ;
+	knora-base:valueHasString "Es besteht eine Verbindung zu einer Region." ;
 	knora-base:valueHasOrder 0 ;
-	knora-base:valueHasStandoff <http://data.knora.org/c5cf5a2bc6be/values/36f91bc0e04b03/standoff/f_CfhMq-S-iuWzuvBLIocA> ;
+	knora-base:valueHasStandoff <http://data.knora.org/c5cf5a2bc6be/values/36f91bc0e04b03/standoff/f_CfhMq-S-iuWzuvBLIocA>, <http://data.knora.org/c5cf5a2bc6be/values/36f91bc0e04b03/standoff/TgG0uAGERx2SHABOdArDyg> ;
+	knora-base:valueHasMapping <http://data.knora.org/projects/standoff/mappings/StandardMapping> ;
 	knora-base:valueCreationDate "2016-03-02T15:05:55Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "CR knora-base:Creator|M knora-base:ProjectMember|V knora-base:UnknownUser,knora-base:KnownUser" .
 
+<http://data.knora.org/c5cf5a2bc6be/values/36f91bc0e04b03/standoff/TgG0uAGERx2SHABOdArDyg> a standoff:StandoffRootTag ;
+        knora-base:standoffTagHasStart "0"^^xsd:int ;
+        knora-base:standoffTagHasEnd "43"^^xsd:int ;
+        knora-base:standoffTagHasStartIndex "0"^^xsd:integer ;
+        knora-base:standoffTagHasUUID "412fa9b3-6eac-47dc-b199-1d196380ad08"^^xsd:string .
+
 <http://data.knora.org/c5cf5a2bc6be/values/36f91bc0e04b03/standoff/f_CfhMq-S-iuWzuvBLIocA> a knora-base:StandoffLinkTag ;
-	knora-base:standoffTagHasStart "12"^^xsd:int ;
-	knora-base:standoffTagHasEnd "15"^^xsd:int ;
-	knora-base:standoffTagHasLink <http://data.knora.org/047db418ae06> .
+	knora-base:standoffTagHasStart "36"^^xsd:int ;
+	knora-base:standoffTagHasEnd "42"^^xsd:int ;
+	knora-base:standoffTagHasStartIndex "1"^^xsd:integer ;
+	knora-base:standoffTagHasStartParent <http://data.knora.org/c5cf5a2bc6be/values/36f91bc0e04b03/standoff/TgG0uAGERx2SHABOdArDyg> ;
+	knora-base:standoffTagHasLink <http://data.knora.org/047db418ae06> ;
+	knora-base:standoffTagHasUUID "5735c19e-010c-4443-91a2-adb320872df9" .
 
 <http://data.knora.org/c5cf5a2bc6be/values/45ee79b4-f579-48c4-b559-802d83708a12> a knora-base:LinkValue ;
 	rdf:subject <http://data.knora.org/c5cf5a2bc6be> ;
@@ -299105,16 +299128,26 @@ Rubrizierung in Blau und Rot.""" ;
 <http://data.knora.org/c9824353ae06/values/4202596097a104> a knora-base:TextValue ;
 	knora-base:isDeleted false ;
 	knora-base:attachedToUser <http://data.knora.org/users/91e19f1e01> ;
-	knora-base:valueHasString "277172" ;
+	knora-base:valueHasString "Bezug zu Region" ;
 	knora-base:valueHasOrder 0 ;
-	knora-base:valueHasStandoff <http://data.knora.org/c9824353ae06/values/4202596097a104/standoff/B8p52tgERmm4inEOfbicHg> ;
+	knora-base:valueHasStandoff <http://data.knora.org/c9824353ae06/values/4202596097a104/standoff/B8p52tgERmm4inEOfbicHg> , <http://data.knora.org/c9824353ae06/values/4202596097a104/standoff/uDOk8MZXTY-1h_R_nex1Fw> ;
+	knora-base:valueHasMapping <http://data.knora.org/projects/standoff/mappings/StandardMapping> ;
 	knora-base:valueCreationDate "2016-03-02T15:05:54Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "CR knora-base:Creator|M knora-base:ProjectMember|V knora-base:UnknownUser,knora-base:KnownUser" .
 
+<http://data.knora.org/c9824353ae06/values/4202596097a104/standoff/uDOk8MZXTY-1h_R_nex1Fw> a standoff:StandoffRootTag ;
+        knora-base:standoffTagHasStart "0"^^xsd:int ;
+        knora-base:standoffTagHasEnd "15"^^xsd:int ;
+        knora-base:standoffTagHasStartIndex "0"^^xsd:integer ;
+	knora-base:standoffTagHasUUID "977ea05c-37c0-4e09-88ec-9cf545a8773d"^^xsd:string .
+
 <http://data.knora.org/c9824353ae06/values/4202596097a104/standoff/B8p52tgERmm4inEOfbicHg> a knora-base:StandoffLinkTag ;
-	knora-base:standoffTagHasStart "41"^^xsd:int ;
-	knora-base:standoffTagHasEnd "44"^^xsd:int ;
-	knora-base:standoffTagHasLink <http://data.knora.org/047db418ae06> .
+	knora-base:standoffTagHasStart "9"^^xsd:int ;
+	knora-base:standoffTagHasEnd "15"^^xsd:int ;
+	knora-base:standoffTagHasStartParent <http://data.knora.org/c9824353ae06/values/4202596097a104/standoff/uDOk8MZXTY-1h_R_nex1Fw> ;
+	knora-base:standoffTagHasStartIndex "1"^^xsd:integer ;
+	knora-base:standoffTagHasLink <http://data.knora.org/047db418ae06> ;
+	knora-base:standoffTagHasUUID "0a6e09ee-56d2-4a68-b78b-2edb4e873b3f" .
 
 <http://data.knora.org/c9824353ae06/values/52f51f330627> a knora-base:TextValue ;
 	knora-base:isDeleted false ;
