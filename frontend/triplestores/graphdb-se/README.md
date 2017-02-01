@@ -1,6 +1,6 @@
-### GraphDB-SE 7.1.0 ###
+### GraphDB-SE###
 
-This folder contains the distribution archive for **GraphDB-SE 7.1.0**, the latest released version supported by Knora.
+This folder contains the distribution archive for **GraphDB-SE 8.0.3**, the latest released version supported by Knora.
 
 GraphDB-SE is the Standard Edition of the triplestore from Ontotext (http://ontotext.com). GraphDB-SE must be licensed separately by the user.
 
@@ -19,7 +19,7 @@ To be able to successfully run GraphDB inside docker three important steps need 
 
 #### Usage ####
 
-From inside the ``triplestores/graphdb-se-7`` folder, type:
+From inside the ``triplestores/graphdb-se`` folder, type:
 
 ```
   $ docker build -t graphdb .

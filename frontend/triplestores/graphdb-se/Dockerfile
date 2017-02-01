@@ -19,11 +19,11 @@ RUN \
 # Set environment variables
 ENV JAVA_HOME="/usr/lib/jvm/java-8-openjdk-amd64"
 
-COPY ./graphdb-se-7.1.0-dist.zip /
+COPY ./graphdb-se-8.0.3-dist.zip /
 
-RUN unzip /graphdb-se-7.1.0-dist.zip && \
-    mv /graphdb-se-7.1.0 /graphdb && \
-    rm -rf /graphdb-se-7.1.0-dist.zip
+RUN unzip /graphdb-se-8.0.3-dist.zip && \
+    mv /graphdb-se-8.0.3 /graphdb && \
+    rm -rf /graphdb-se-8.0.3-dist.zip
 
 # Add and set license
 # Notice: License needs to be acquired separately and supplied before build
