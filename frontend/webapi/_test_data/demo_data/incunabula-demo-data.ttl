@@ -21,7 +21,7 @@
 	knora-base:hasPermissions "CR knora-base:Creator|M knora-base:ProjectMember|V knora-base:KnownUser|RV knora-base:UnknownUser" ;
 	knora-base:hasStillImageFileValue <http://rdfh.ch/0015627fe303/reps/61804ba79507> , <http://rdfh.ch/0015627fe303/reps/20a69ee09507> ;
 	knora-base:isDeleted false ;
-	rdfs:label "m8v" .
+	rdfs:label "m8v"@en .
 
 <http://rdfh.ch/0015627fe303/reps/20a69ee09507> a knora-base:StillImageFileValue ;
 	knora-base:attachedToUser <http://rdfh.ch/users/incunabulaMemberUser> ;
