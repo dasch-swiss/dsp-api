@@ -34,4 +34,3 @@ ASK {
 
     ?node rdf:type knora-base:ListNode .
 }
-
