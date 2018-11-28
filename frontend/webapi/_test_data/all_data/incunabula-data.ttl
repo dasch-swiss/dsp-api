@@ -292197,7 +292197,7 @@ Blattnummerierung (Graphitstift) oben rechts: 63.""" ;
 	incunabula:seqnum <http://rdfh.ch/c506da7df902/values/63509346d70b> ;
 	incunabula:origname <http://rdfh.ch/c506da7df902/values/267ae67fd70b> ;
 	rdfs:label "t8v" ;
-	knora-base:hasStillImageFileValue <http://rdfh.ch/c506da7df902/reps/d7015d4bcd05> , <http://rdfh.ch/c506da7df902/reps/9627b084cd05> ;
+	knora-base:hasStillImageFileValue <http://rdfh.ch/c506da7df902/reps/9627b084cd05> ;
 	knora-base:creationDate "2016-03-02T15:05:37Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "CR knora-base:Creator|M knora-base:ProjectMember|V knora-base:KnownUser|RV knora-base:UnknownUser" .
 
@@ -292213,21 +292213,6 @@ Blattnummerierung (Graphitstift) oben rechts: 63.""" ;
 	knora-base:dimX 1420 ;
 	knora-base:dimY 1837 ;
 	knora-base:qualityLevel 100 ;
-	knora-base:hasPermissions "CR knora-base:Creator|M knora-base:ProjectMember|V knora-base:KnownUser|RV knora-base:UnknownUser" .
-
-<http://rdfh.ch/c506da7df902/reps/d7015d4bcd05> a knora-base:StillImageFileValue ;
-	knora-base:valueHasString "IBB_1_002712355_307.tif" ;
-	knora-base:originalFilename "IBB_1_002712355_307.tif" ;
-	knora-base:originalMimeType "image/tiff" ;
-	knora-base:internalFilename "incunabula_0000003329.jpg" ;
-	knora-base:internalMimeType "image/jpeg" ;
-	knora-base:valueCreationDate "2012-11-21T16:50:37Z"^^xsd:dateTimeStamp ;
-	knora-base:isDeleted false ;
-	knora-base:attachedToUser <http://rdfh.ch/users/91e19f1e01> ;
-	knora-base:dimX 99 ;
-	knora-base:dimY 128 ;
-	knora-base:qualityLevel 10 ;
-	knora-base:isPreview true ;
 	knora-base:hasPermissions "CR knora-base:Creator|M knora-base:ProjectMember|V knora-base:KnownUser|RV knora-base:UnknownUser" .
 
 <http://rdfh.ch/c506da7df902/values/267ae67fd70b> a knora-base:TextValue ;
@@ -292278,7 +292263,7 @@ Blattnummerierung (Graphitstift) oben rechts: 63.""" ;
 	incunabula:page_comment <http://rdfh.ch/c51af1b9e303/values/2c17b597d326> ;
 	incunabula:origname <http://rdfh.ch/c51af1b9e303/values/5d0e1eb0880f> ;
 	rdfs:label "n1r" ;
-	knora-base:hasStillImageFileValue <http://rdfh.ch/c51af1b9e303/reps/dfcbf1199607> , <http://rdfh.ch/c51af1b9e303/reps/9ef144539607> ;
+	knora-base:hasStillImageFileValue <http://rdfh.ch/c51af1b9e303/reps/9ef144539607> ;
 	knora-base:creationDate "2016-03-02T15:05:49Z"^^xsd:dateTimeStamp ;
 	knora-base:hasPermissions "CR knora-base:Creator|M knora-base:ProjectMember|V knora-base:KnownUser|RV knora-base:UnknownUser" .
 
@@ -292294,21 +292279,6 @@ Blattnummerierung (Graphitstift) oben rechts: 63.""" ;
 	knora-base:dimX 3582 ;
 	knora-base:dimY 5195 ;
 	knora-base:qualityLevel 100 ;
-	knora-base:hasPermissions "CR knora-base:Creator|M knora-base:ProjectMember|V knora-base:KnownUser|RV knora-base:UnknownUser" .
-
-<http://rdfh.ch/c51af1b9e303/reps/dfcbf1199607> a knora-base:StillImageFileValue ;
-	knora-base:valueHasString "IBB_1_002758921_0195.tif" ;
-	knora-base:originalFilename "IBB_1_002758921_0195.tif" ;
-	knora-base:originalMimeType "image/tiff" ;
-	knora-base:internalFilename "incunabula_0000004353.jpg" ;
-	knora-base:internalMimeType "image/jpeg" ;
-	knora-base:valueCreationDate "2012-11-21T16:51:02Z"^^xsd:dateTimeStamp ;
-	knora-base:isDeleted false ;
-	knora-base:attachedToUser <http://rdfh.ch/users/91e19f1e01> ;
-	knora-base:dimX 88 ;
-	knora-base:dimY 128 ;
-	knora-base:qualityLevel 10 ;
-	knora-base:isPreview true ;
 	knora-base:hasPermissions "CR knora-base:Creator|M knora-base:ProjectMember|V knora-base:KnownUser|RV knora-base:UnknownUser" .
 
 <http://rdfh.ch/c51af1b9e303/values/14912404880f> a knora-base:TextValue ;
