@@ -12,7 +12,7 @@ import {
     UsersService
 } from '@knora/core';
 import { CacheService } from '../../../main/cache/cache.service';
-import { MaterialDialogComponent } from 'src/app/main/dialog/material-dialog/material-dialog.component';
+import { DialogComponent } from 'src/app/main/dialog/dialog.component';
 
 @Component({
     selector: 'app-user-list',
@@ -27,6 +27,8 @@ export class UserListComponent implements OnInit {
     @Input() disabled?: boolean;
 
     @Output() refreshParent: EventEmitter<any> = new EventEmitter<any>();
+
+    sysAdmin: boolean = false;
 
     itemPluralMapping = {
         'member': {
@@ -83,8 +85,11 @@ export class UserListComponent implements OnInit {
     ngOnInit() {
         this.loading = true;
 
+        this.sysAdmin = JSON.parse(localStorage.getItem('session')).user.sysAdmin;
+
         // get project data from cache
-        this._cache
+        if (this.projectcode) {
+            this._cache
             .get(
                 this.projectcode,
                 this._projectsService.getProjectByShortcode(this.projectcode)
@@ -97,6 +102,8 @@ export class UserListComponent implements OnInit {
                     console.error(error);
                 }
             );
+
+        }
 
         this.loading = false;
         // setTimeout(() => this.openDialog('editPassword', 'multiuser'), 10);
@@ -219,7 +226,7 @@ export class UserListComponent implements OnInit {
             data: { name: name, mode: mode }
         };
 
-        const dialogRef = this._dialog.open(MaterialDialogComponent, dialogConfig);
+        const dialogRef = this._dialog.open(DialogComponent, dialogConfig);
 
         dialogRef.afterClosed().subscribe(result => {
             // update the view
