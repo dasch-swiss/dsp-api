@@ -1,10 +1,26 @@
 {
     "default": true,
-    "MD003": {
+    "no-hard-tabs": false,
+    "line-length": false,
+    "list-indent": false,
+    "no-multiple-blanks": {
+        "maximum": 1
+    },
+    "heading-style": {
         "style": "atx"
     },
-    "MD007": {
-        "indent": 4
+    "blanks-around-headings": {
+        "lines_below": 0
     },
-    "no-hard-tabs": false
+    "indentation": false,
+    "ul-indent": {
+        "indent": 0
+    },
+    "list-marker-space": {
+        "ul_single": 1,
+        "ol_single": 1
+    },
+    "ol-prefix": {
+        "style": "one"
+    }
 }
