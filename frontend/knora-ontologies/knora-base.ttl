@@ -33,7 +33,7 @@
 
     :attachedToProject knora-admin:SystemProject ;
 
-    :ontologyVersion "PR 1322" .
+    :ontologyVersion "PR 1367" .
 
 
 
