@@ -1,0 +1,17 @@
+<div *ngIf="src && src.fileValue.fileUrl">
+    <!-- in case of an error -->
+    <app-status [status]="404" [url]="src.fileValue.fileUrl" [representation]="'text'" *ngIf="failedToLoad"></app-status>
+
+    <button class="download" mat-button (click)="downloadText(src.fileValue.fileUrl)" [disabled]="failedToLoad">
+        <mat-icon>
+            file_download
+        </mat-icon>
+        Click to download
+    </button>
+    <button mat-button matTooltip="Replace text file" (click)="openReplaceFileDialog()">
+        <mat-icon>cloud_upload</mat-icon>
+    </button>
+</div>
+<div *ngIf="!src || !src.fileValue.fileUrl">
+    No valid file url found for this resource.
+</div>
