@@ -1,9 +1,15 @@
+import { provideRouter } from '@angular/router';
+import { ResourceLegalV2ApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
+import { UserService } from '@dasch-swiss/vre/core/session';
 import { DspResource } from '@dasch-swiss/vre/shared/app-common';
+import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
+import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { of } from 'rxjs';
 import { expect } from 'storybook/test';
 
+import { ResourceFetcherService } from '../representation/resource-fetcher.service';
 import { PropertiesDisplayService } from './properties-display/property-value/properties-display.service';
 import { ResourceDefaultTabsComponent } from './resource-default-tabs.component';
 
@@ -47,6 +53,13 @@ const meta: Meta<ResourceDefaultTabsComponent> = {
             toggleShowComments: () => {},
           },
         },
+        // The default tabs view embeds the rights-statement container; stub its data sources so it renders.
+        provideRouter([{ path: '**', component: class {} }]),
+        { provide: ProjectDataRightsService, useValue: { forProject: () => of({ defaultDataAuthorship: [] }) } },
+        { provide: ResourceLegalV2ApiService, useValue: { updateResourceAuthorship: () => of(undefined) } },
+        { provide: ResourceFetcherService, useValue: { reload: () => {} } },
+        { provide: UserService, useValue: { user$: of(null) } },
+        { provide: NotificationService, useValue: { openSnackBar: () => {} } },
       ],
     }),
   ],
