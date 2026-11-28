@@ -181,6 +181,7 @@ class SearchResultResourcesQuerySpec extends ZIOSpecDefault {
        |  ?resource knora-base:isDeleted false .
        |  OPTIONAL { ?resource knora-base:lastModificationDate ?lastModificationDate . }
        |  OPTIONAL { ?resource knora-base:hasResourceAuthorship ?resourceAuthorship . }
+       |  LATERAL {
        |  OPTIONAL {
        |    ?resource ?resourceValueProperty ?valueObject .
        |    ?resourceValueProperty rdfs:subPropertyOf* knora-base:hasValue .
@@ -210,6 +211,7 @@ class SearchResultResourcesQuerySpec extends ZIOSpecDefault {
        |      ?referredResource ?referredResourcePred ?referredResourceObj ;
        |        knora-base:isDeleted false .
        |    }
+       |  }
        |  }
        |}""".stripMargin
   // @formatter:on

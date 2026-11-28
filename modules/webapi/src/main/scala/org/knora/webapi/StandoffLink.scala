@@ -33,6 +33,26 @@ object StandoffLink {
   /** The unprojected variable standing in for the blank node, which the ADT cannot express. */
   private val StoredXml = QueryVariable("storedXml")
 
+  /**
+   * The values OPTIONAL of a resource query, `OPTIONAL { body }`. For [[StandoffSelection.OnlyWithoutStoredXml]]
+   * it is wrapped in `LATERAL { ... }`. The NOT EXISTS filter makes Jena's optimizer turn the OPTIONAL into a plain
+   * left join, which evaluates the body on its own, for the values of every resource in the store, before it joins
+   * on `?resource`; on the test data a single resource read took seconds instead of milliseconds. LATERAL evaluates
+   * the body once per resource row with `?resource` bound, which is what the OPTIONAL means here. The result is the
+   * same; StandoffLinkAlgebraSpec guards the plan.
+   */
+  def valuesOptional(standoff: StandoffSelection, body: Fragment): Fragment =
+    if (standoff == StandoffSelection.OnlyWithoutStoredXml)
+      sparql"""|LATERAL {
+               |  OPTIONAL {
+               |    $body
+               |  }
+               |}"""
+    else
+      sparql"""|OPTIONAL {
+               |  $body
+               |}"""
+
   def fragment(standoff: StandoffSelection, value: Variable, node: Variable): Fragment = {
     val link = sparql"$value knora-base:valueHasStandoff $node ."
     if (standoff == StandoffSelection.OnlyWithoutStoredXml)
