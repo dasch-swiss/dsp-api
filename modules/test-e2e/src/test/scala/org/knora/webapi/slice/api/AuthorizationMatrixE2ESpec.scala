@@ -80,10 +80,10 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
   )
 
   /**
-   * One endpoint of the matrix. `prepare` creates a fresh target per cell through the API, so cells stay independent
-   * and no shared dataset gains records. `readBack` renders what the request may change; it is `None` for an
-   * endpoint that writes nothing. `selfOf` names the caller who is the row's target user; only a row with a `Self`
-   * outcome has one.
+   * One endpoint of the matrix. `prepare` creates a target through the API, fresh for each allowed cell and shared by
+   * the row's denied cells, so no shared dataset gains records. `readBack` renders what the request may change; it is
+   * `None` for an endpoint that writes nothing. `selfOf` names the caller who is the row's target user; only a row
+   * with a `Self` outcome has one.
    */
   private final case class Row[T](
     key: String,
@@ -1404,13 +1404,16 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
     ),
   )
 
-  private def cells[T](row: Row[T]): List[Spec[env, Throwable]] =
+  private def cells[T](row: Row[T]): List[Spec[env, Throwable]] = {
+    // Each denied cell asserts that its request changed nothing, so the denied cells of a row can share one target.
+    val shared       = new java.util.concurrent.atomic.AtomicReference[Option[T]](None)
+    val deniedTarget = ZIO.succeed(shared.get).someOrElseZIO(row.prepare.tap(t => ZIO.succeed(shared.set(Some(t)))))
     Principal.values.toList.flatMap(principal => row.expected.get(principal).map(principal -> _)).map {
       case (principal, expected) =>
         val writes = row.readBack.nonEmpty
         test(s"${row.key} as $principal: $expected") {
           for {
-            target <- row.prepare
+            target <- if expected == Allowed then row.prepare else deniedTarget
             caller  = if principal == Principal.Self then row.selfOf.map(_(target)) else principal.user
             before <- ZIO.foreach(row.readBack)(_(target))
             status <- row.send(target, caller)
@@ -1422,6 +1425,7 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
           }
         }
     }
+  }
 
   override val e2eSpec = suite("Authorization matrix")(
     test("the table allows exactly the principals each declared policy allows, for every role-based endpoint") {
