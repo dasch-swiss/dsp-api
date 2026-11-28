@@ -195,9 +195,12 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
   /** A project of a fresh shortname and shortcode; neither collides with the loaded data or another cell. */
   private final case class ProjectFixture(shortname: String, shortcode: String)
 
+  // A counter, not a random draw: random codes from the 4096-value range collided between cells of one run.
+  private val nextShortcode = new java.util.concurrent.atomic.AtomicInteger(0xf000)
+
   private val freshProjectFixture: UIO[ProjectFixture] =
-    Random.nextIntBetween(0xf000, 0x10000).zip(Random.nextUUID).map { case (code, uuid) =>
-      ProjectFixture(s"mx-${uuid.toString.take(8)}", f"$code%04x")
+    Random.nextUUID.map { uuid =>
+      ProjectFixture(s"mx-${uuid.toString.take(8)}", f"${nextShortcode.getAndIncrement()}%04x")
     }
 
   private def projectRequest(fixture: ProjectFixture) =
