@@ -46,14 +46,19 @@ object GetResourcePropertiesAndValuesQuery {
     maybeValueUuid: Option[UUID] = None,
     maybeVersionDate: Option[Instant] = None,
     standoffTagFilter: Option[SmartIri] = None,
-  ): Construct =
+  ): Construct = {
+    // A tag filter loads the filtered standoff of all values, so it never emits the stored-XML filter.
+    val effectiveStandoff =
+      if (standoffTagFilter.isDefined && standoff == StandoffSelection.OnlyWithoutStoredXml)
+        StandoffSelection.AllStandoff
+      else standoff
     maybeVersionDate match {
       case None =>
         currentValuesQuery(
           resourceIris,
           preview,
           withDeleted,
-          standoff,
+          effectiveStandoff,
           maybePropertyIri,
           maybeValueUuid,
           standoffTagFilter,
@@ -63,13 +68,14 @@ object GetResourcePropertiesAndValuesQuery {
           resourceIris,
           preview,
           withDeleted,
-          standoff,
+          effectiveStandoff,
           maybePropertyIri,
           maybeValueUuid,
           versionDate,
           standoffTagFilter,
         )
     }
+  }
 
   /**
    * Loads the current version of each value.
@@ -152,21 +158,24 @@ object GetResourcePropertiesAndValuesQuery {
         }
                |  OPTIONAL { ?resource knora-base:lastModificationDate ?lastModificationDate . }
                |  OPTIONAL { ?resource knora-base:hasResourceAuthorship ?resourceAuthorship . }
-               |  ${sparql"""|OPTIONAL {
+               |  ${StandoffLink
+          .valuesOptional(
+            standoff,
+            sparql"""|
                    |  ?resource ?resourceValueProperty ?valueObject .
                    |  ?resourceValueProperty rdfs:subPropertyOf* knora-base:hasValue .
                    |  ${maybePropertyIri
-            .map(pi => Iri.unsafeFrom(pi.toIri))
-            .whenSome(propertyIri =>
-              sparql"{ ?resource ?resourceValueProperty ?valueObject . FILTER(?resourceValueProperty = $propertyIri) }",
-            )}
+                .map(pi => Iri.unsafeFrom(pi.toIri))
+                .whenSome(propertyIri =>
+                  sparql"{ ?resource ?resourceValueProperty ?valueObject . FILTER(?resourceValueProperty = $propertyIri) }",
+                )}
                    |  ${maybeValueUuid
-            .map(uuid => Literal.string(UuidUtil.base64Encode(uuid)))
-            .whenSome(valueUuid => sparql"?valueObject knora-base:valueHasUUID $valueUuid .")}
+                .map(uuid => Literal.string(UuidUtil.base64Encode(uuid)))
+                .whenSome(valueUuid => sparql"?valueObject knora-base:valueHasUUID $valueUuid .")}
                    |  ?valueObject knora-base:hasPermissions ?currentValuePermissions .
                    |  ${(standoff.loadsStandoff, standoffTagFilter) match {
-            case (false, _) =>
-              sparql"""|{
+                case (false, _) =>
+                  sparql"""|{
                      |  ?valueObject a ?valueObjectType ;
                      |    ?valueObjectProperty ?valueObjectValue .
                      |  FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
@@ -177,8 +186,8 @@ object GetResourcePropertiesAndValuesQuery {
                      |  ?referredResource ?referredResourcePred ?referredResourceObj ;
                      |    knora-base:isDeleted false .
                      |}"""
-            case (true, None) =>
-              sparql"""|{
+                case (true, None) =>
+                  sparql"""|{
                      |  {
                      |    ?valueObject a ?valueObjectType ;
                      |      ?valueObjectProperty ?valueObjectValue .
@@ -200,8 +209,8 @@ object GetResourcePropertiesAndValuesQuery {
                      |  ?referredResource ?referredResourcePred ?referredResourceObj ;
                      |    knora-base:isDeleted false .
                      |}"""
-            case (true, Some(tagIri)) =>
-              sparql"""|{
+                case (true, Some(tagIri)) =>
+                  sparql"""|{
                      |  {
                      |    ?valueObject a ?valueObjectType ;
                      |      ?valueObjectProperty ?valueObjectValue .
@@ -220,8 +229,10 @@ object GetResourcePropertiesAndValuesQuery {
                      |  ?referredResource ?referredResourcePred ?referredResourceObj ;
                      |    knora-base:isDeleted false .
                      |}"""
-          }}
-                   |}""".unless(preview)}
+              }}
+                   |""",
+          )
+          .unless(preview)}
                |}""".render,
     )
   }
@@ -317,24 +328,27 @@ object GetResourcePropertiesAndValuesQuery {
                |  }
                |  OPTIONAL { ?resource knora-base:lastModificationDate ?lastModificationDate . }
                |  OPTIONAL { ?resource knora-base:hasResourceAuthorship ?resourceAuthorship . }
-               |  ${sparql"""|OPTIONAL {
+               |  ${StandoffLink
+          .valuesOptional(
+            standoff,
+            sparql"""|
                    |  ?resource ?resourceValueProperty ?currentValue .
                    |  ?resourceValueProperty rdfs:subPropertyOf* knora-base:hasValue .
                    |  ${maybePropertyIri
-            .map(pi => Iri.unsafeFrom(pi.toIri))
-            .whenSome(propertyIri =>
-              sparql"{ ?resource ?resourceValueProperty ?currentValue . FILTER(?resourceValueProperty = $propertyIri) }",
-            )}
+                .map(pi => Iri.unsafeFrom(pi.toIri))
+                .whenSome(propertyIri =>
+                  sparql"{ ?resource ?resourceValueProperty ?currentValue . FILTER(?resourceValueProperty = $propertyIri) }",
+                )}
                    |  ${sparql"""|FILTER NOT EXISTS {
                                  |  ?currentValue knora-base:deleteDate ?currentValueDeleteDate .
                                  |  FILTER(?currentValueDeleteDate <= $versionDateLiteral)
                                  |}""".unless(withDeleted)}
                    |  ?currentValue knora-base:valueHasUUID ?currentValueUUID .
                    |  ${maybeValueUuid
-            .map(uuid => Literal.string(UuidUtil.base64Encode(uuid)))
-            .whenSome(valueUuid =>
-              sparql"{ ?currentValue knora-base:valueHasUUID ?currentValueUUID . FILTER(?currentValueUUID = $valueUuid) }",
-            )}
+                .map(uuid => Literal.string(UuidUtil.base64Encode(uuid)))
+                .whenSome(valueUuid =>
+                  sparql"{ ?currentValue knora-base:valueHasUUID ?currentValueUUID . FILTER(?currentValueUUID = $valueUuid) }",
+                )}
                    |  {
                    |    ?currentValue knora-base:previousValue* ?valueObject .
                    |    ?valueObject knora-base:valueCreationDate ?valueObjectCreationDate .
@@ -347,8 +361,8 @@ object GetResourcePropertiesAndValuesQuery {
                    |  }
                    |  ?currentValue knora-base:hasPermissions ?currentValuePermissions .
                    |  ${(standoff.loadsStandoff, standoffTagFilter) match {
-            case (false, _) =>
-              sparql"""|{
+                case (false, _) =>
+                  sparql"""|{
                      |  ?valueObject a ?valueObjectType ;
                      |    ?valueObjectProperty ?valueObjectValue .
                      |  FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
@@ -359,8 +373,8 @@ object GetResourcePropertiesAndValuesQuery {
                      |  ?referredResource ?referredResourcePred ?referredResourceObj ;
                      |    knora-base:isDeleted false .
                      |}"""
-            case (true, None) =>
-              sparql"""|{
+                case (true, None) =>
+                  sparql"""|{
                      |  {
                      |    ?valueObject a ?valueObjectType ;
                      |      ?valueObjectProperty ?valueObjectValue .
@@ -382,8 +396,8 @@ object GetResourcePropertiesAndValuesQuery {
                      |  ?referredResource ?referredResourcePred ?referredResourceObj ;
                      |    knora-base:isDeleted false .
                      |}"""
-            case (true, Some(tagIri)) =>
-              sparql"""|{
+                case (true, Some(tagIri)) =>
+                  sparql"""|{
                      |  {
                      |    ?valueObject a ?valueObjectType ;
                      |      ?valueObjectProperty ?valueObjectValue .
@@ -402,8 +416,10 @@ object GetResourcePropertiesAndValuesQuery {
                      |  ?referredResource ?referredResourcePred ?referredResourceObj ;
                      |    knora-base:isDeleted false .
                      |}"""
-          }}
-                   |}""".unless(preview)}
+              }}
+                   |""",
+          )
+          .unless(preview)}
                |}""".render,
     )
   }

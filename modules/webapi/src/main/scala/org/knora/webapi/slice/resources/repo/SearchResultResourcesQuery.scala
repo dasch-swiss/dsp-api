@@ -71,16 +71,18 @@ object SearchResultResourcesQuery {
                |  ?resource knora-base:isDeleted false .
                |  OPTIONAL { ?resource knora-base:lastModificationDate ?lastModificationDate . }
                |  OPTIONAL { ?resource knora-base:hasResourceAuthorship ?resourceAuthorship . }
-               |  OPTIONAL {
+               |  ${StandoffLink.valuesOptional(
+          standoff,
+          sparql"""|
                |    ?resource ?resourceValueProperty ?valueObject .
                |    ?resourceValueProperty rdfs:subPropertyOf* knora-base:hasValue .
                |    ?valueObject knora-base:hasPermissions ?currentValuePermissions .
                |    ${
-          // The UNION nesting is load-bearing: with standoff the standoff branch joins the value branch in
-          // their own UNION, and that whole UNION is in turn one branch of the link UNION, as the previous
-          // builder emitted it.
-          if (standoff.loadsStandoff)
-            sparql"""|{
+              // The UNION nesting is load-bearing: with standoff the standoff branch joins the value branch in
+              // their own UNION, and that whole UNION is in turn one branch of the link UNION, as the previous
+              // builder emitted it.
+              if (standoff.loadsStandoff)
+                sparql"""|{
                    |  {
                    |    ?valueObject a ?valueObjectType ;
                    |      ?valueObjectProperty ?valueObjectValue .
@@ -102,8 +104,8 @@ object SearchResultResourcesQuery {
                    |  ?referredResource ?referredResourcePred ?referredResourceObj ;
                    |    knora-base:isDeleted false .
                    |}"""
-          else
-            sparql"""|{
+              else
+                sparql"""|{
                    |  ?valueObject a ?valueObjectType ;
                    |    ?valueObjectProperty ?valueObjectValue .
                    |  FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
@@ -114,8 +116,9 @@ object SearchResultResourcesQuery {
                    |  ?referredResource ?referredResourcePred ?referredResourceObj ;
                    |    knora-base:isDeleted false .
                    |}"""
-        }
-               |  }
+            }
+               |""",
+        )}
                |}""".render,
     )
 }
