@@ -1506,6 +1506,7 @@ object AuthorizationMatrixE2ESpec {
     "POST /ingest/projects/{shortcode}/export"                             -> "IngestAuthorizationE2ESpec",
     "POST /ingest/projects/{shortcode}/import"                             -> "IngestAuthorizationE2ESpec",
     "GET /ingest/projects/{shortcode}/bulk-ingest/mapping.csv"             -> "IngestAuthorizationE2ESpec",
+    "GET /ingest/projects/{shortcode}/bulk-ingest/failed.csv"              -> "IngestAuthorizationE2ESpec",
     "POST /ingest/projects/{shortcode}/assets/ingest/{filename}"           -> "IngestAuthorizationE2ESpec",
     "POST /ingest/projects/{shortcode}/bulk-ingest"                        -> "IngestAuthorizationE2ESpec",
     "POST /ingest/projects/{shortcode}/bulk-ingest/finalize"               -> "IngestAuthorizationE2ESpec",

@@ -24,6 +24,7 @@ import zio.nio.file.Files
 import zio.stream.ZSink
 import zio.stream.ZStream
 
+import java.io.IOException
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -199,18 +200,26 @@ final case class ProjectsEndpointsHandler(
   private val getBulkIngestMappingCsvEndpoint: ZServerEndpoint[Any, Any] =
     projectEndpoints.getBulkIngestMappingCsv
       .serverLogic(userSession =>
-        code =>
-          guarded {
-            authorizationHandler.ensureProjectWritable(userSession, code) *>
-              bulkIngestService
-                .getBulkIngestMappingCsv(code)
-                .flatMapError {
-                  case None              => ZIO.succeed(failBulkIngestInProgress(code))
-                  case Some(ioException) => IngestFailure.toApiProblem(ioException)
-                }
-                .someOrFail(NotFound(code))
-          },
+        code => readBulkIngestCsv(userSession, code)(bulkIngestService.getBulkIngestMappingCsv),
       )
+
+  private val getBulkIngestFailedCsvEndpoint: ZServerEndpoint[Any, Any] =
+    projectEndpoints.getBulkIngestFailedCsv
+      .serverLogic(userSession =>
+        code => readBulkIngestCsv(userSession, code)(bulkIngestService.getBulkIngestFailedCsv),
+      )
+
+  private def readBulkIngestCsv(userSession: Principal, code: ProjectShortcode)(
+    read: ProjectShortcode => IO[Option[IOException], Option[String]],
+  ): IO[ApiProblem, String] =
+    guarded {
+      authorizationHandler.ensureProjectWritable(userSession, code) *>
+        read(code).flatMapError {
+          case None              => ZIO.succeed(failBulkIngestInProgress(code))
+          case Some(ioException) => IngestFailure.toApiProblem(ioException)
+        }
+          .someOrFail(NotFound(code))
+    }
 
   private val postBulkIngestUploadEndpoint: ZServerEndpoint[Any, ZioStreams] = projectEndpoints.postBulkIngestUpload
     .serverLogic(principal => { case (shortcode, filename, stream) =>
@@ -275,6 +284,7 @@ final case class ProjectsEndpointsHandler(
       postBulkIngestEndpoint,
       postBulkIngestEndpointFinalize,
       getBulkIngestMappingCsvEndpoint,
+      getBulkIngestFailedCsvEndpoint,
       postExportEndpoint,
       postImportEndpoint,
       postBulkIngestUploadEndpoint,

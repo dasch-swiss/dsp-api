@@ -40,6 +40,9 @@ class BulkIngestServiceSpec extends ZIOSpecDefault {
   private def getBulkIngestMappingCsv(shortcode: ProjectShortcode) =
     bulkIngestService(_.getBulkIngestMappingCsv(shortcode))
 
+  private def getBulkIngestFailedCsv(shortcode: ProjectShortcode) =
+    bulkIngestService(_.getBulkIngestFailedCsv(shortcode))
+
   private val shortcode = ProjectShortcode.unsafeFrom("0001")
 
   object TestData {
@@ -86,13 +89,16 @@ class BulkIngestServiceSpec extends ZIOSpecDefault {
         _             <- Files.createFile(importDir / "0001.tif")
         mappingCsvFile = importDir.parent.head / s"mapping-$shortcode.csv"
         _             <- Files.createFile(mappingCsvFile)
+        failedCsvFile  = importDir.parent.head / s"failed-$shortcode.csv"
+        _             <- Files.createFile(failedCsvFile)
         // when
         fork <- bulkIngestService(_.finalizeBulkIngest(shortcode))
         // then
         _                  <- fork.join
         importDirDeleted   <- Files.exists(importDir).negate
         mappingFileDeleted <- Files.exists(mappingCsvFile).negate
-      } yield assertTrue(importDirDeleted && mappingFileDeleted)
+        failedFileDeleted  <- Files.exists(failedCsvFile).negate
+      } yield assertTrue(importDirDeleted && mappingFileDeleted && failedFileDeleted)
     },
     test("fail when import folder does not exist") {
       for {
@@ -151,7 +157,7 @@ class BulkIngestServiceSpec extends ZIOSpecDefault {
     }
   }
 
-  private val failingSipiSuite = suite("bulk ingest with a failing Sipi transcode")(
+  private val failingSipiSuite = (suite("bulk ingest with a failing Sipi transcode")(
     test("counts the failed file in IngestResult.failed and ingests the others") {
       for {
         _         <- SipiClientMock.setQueryImageDimensions(Dimensions.unsafeFrom(6, 6))
@@ -163,14 +169,36 @@ class BulkIngestServiceSpec extends ZIOSpecDefault {
         fiber   <- bulkIngestService(_.startBulkIngest(shortcode))
         result  <- fiber.join
         mapping <- getBulkIngestMappingCsv(shortcode).some
+        failed  <- getBulkIngestFailedCsv(shortcode).some.map(_.split("\n").toList)
       } yield assertTrue(
         result == IngestResult(success = 2, failed = 1),
         mapping.contains("good.jpg"),
         mapping.contains("other.csv"),
         !mapping.contains("broken.tif"),
+        failed.size == 2,
+        failed.headOption.contains("original,error_code,message,correlation_id"),
+        failed
+          .lift(1)
+          .exists(
+            _.startsWith("broken.tif,internal,An internal error occurred. Report the correlation_id to DaSCH support.,"),
+          ),
       )
     },
-  ).provide(
+    test("list only the failures of the last run in the failure file") {
+      for {
+        _         <- SipiClientMock.setQueryImageDimensions(Dimensions.unsafeFrom(6, 6))
+        importDir <- storageService(_.getImportFolder(shortcode))
+        _         <- Files.deleteRecursive(importDir).whenZIO(Files.exists(importDir))
+        _         <- Files.createDirectories(importDir)
+        failedCsv  = importDir.parent.head / s"failed-$shortcode.csv"
+        _         <- Files.writeLines(failedCsv, List("original,error_code,message,correlation_id", "old.tif,x,y,z"))
+        _         <- Files.writeBytes(importDir / "good.jpg", Chunk.fromArray("good".getBytes))
+        fiber     <- bulkIngestService(_.startBulkIngest(shortcode))
+        _         <- fiber.join
+        failed    <- getBulkIngestFailedCsv(shortcode)
+      } yield assertTrue(failed.contains("original,error_code,message,correlation_id"))
+    },
+  ) @@ TestAspect.sequential).provide(
     AssetInfoServiceLive.layer,
     BulkIngestService.layer,
     CommandExecutorMock.layer,
@@ -203,12 +231,14 @@ class BulkIngestServiceSpec extends ZIOSpecDefault {
         _         <- ZIO.foreachDiscard(List("first.tif", "second.tif"))(name =>
                Files.writeBytes(importDir / name, Chunk.fromArray(name.getBytes)),
              )
-        fiber  <- bulkIngestService(_.startBulkIngest(shortcode))
-        result <- fiber.join
-        logs   <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Warning))
-        first   = logs.filter(_.message().contains("first.tif"))
-        second  = logs.filter(_.message().contains("second.tif"))
-        ids     = (first ++ second).flatMap(_.annotations.get(CorrelationId.annotationKey))
+        fiber   <- bulkIngestService(_.startBulkIngest(shortcode))
+        result  <- fiber.join
+        logs    <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Warning))
+        first    = logs.filter(_.message().contains("first.tif"))
+        second   = logs.filter(_.message().contains("second.tif"))
+        ids      = (first ++ second).flatMap(_.annotations.get(CorrelationId.annotationKey))
+        rows    <- getBulkIngestFailedCsv(shortcode).some.map(_.split("\n").toList.tail)
+        firstRow = rows.find(_.startsWith("first.tif,"))
       } yield assertTrue(
         result == IngestResult(success = 0, failed = 2),
         first.size == 1,
@@ -216,6 +246,11 @@ class BulkIngestServiceSpec extends ZIOSpecDefault {
         (first ++ second).forall(_.annotations.get("error_code").contains("unsupported_format")),
         ids.size == 2,
         ids.distinct.size == 2,
+        rows.size == 2,
+        firstRow.contains(
+          s"first.tif,unsupported_format,File first.tif is not a supported file.,${first.headOption.flatMap(_.annotations.get(CorrelationId.annotationKey)).getOrElse("")}",
+        ),
+        rows.map(_.split(",").last).toSet == ids.toSet,
       )
     },
   ).provide(
@@ -242,7 +277,11 @@ class BulkIngestServiceSpec extends ZIOSpecDefault {
         result    <- fiber.join
         logs      <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Warning))
         failed     = logs.filter(_.message().contains("broken.tif"))
+        rows      <- getBulkIngestFailedCsv(shortcode).some.map(_.split("\n").toList.tail)
       } yield assertTrue(
+        rows.size == 1,
+        rows.headOption.exists(_.startsWith("broken.tif,decode_failed,")),
+        !rows.exists(_.contains(importDir.toString)),
         result == IngestResult(success = 0, failed = 1),
         failed.size == 1,
         failed.forall(_.annotations.get("error_code").contains("decode_failed")),

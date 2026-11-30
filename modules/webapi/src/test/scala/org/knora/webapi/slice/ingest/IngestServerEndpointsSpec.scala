@@ -43,6 +43,7 @@ class IngestServerEndpointsSpec extends ZIOSpecDefault {
     "POST /projects/{shortcode}/bulk-ingest",
     "POST /projects/{shortcode}/bulk-ingest/finalize",
     "GET /projects/{shortcode}/bulk-ingest/mapping.csv",
+    "GET /projects/{shortcode}/bulk-ingest/failed.csv",
     "POST /projects/{shortcode}/export",
     "POST /projects/{shortcode}/import",
     "POST /projects/{shortcode}/bulk-ingest/ingest/{file}",

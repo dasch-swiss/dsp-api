@@ -43,6 +43,7 @@ class IngestAuthorizationE2ESpec extends E2EZSpec {
     systemAdmin(Method.POST, s"/ingest/projects/$shortcode/export"),
     systemAdmin(Method.POST, s"/ingest/projects/$shortcode/import", "application/zip"),
     projectWrite(Method.GET, "/bulk-ingest/mapping.csv"),
+    projectWrite(Method.GET, "/bulk-ingest/failed.csv"),
     projectWrite(Method.POST, "/assets/ingest/matrix.jpg"),
     projectWrite(Method.POST, "/bulk-ingest"),
     projectWrite(Method.POST, "/bulk-ingest/finalize"),
