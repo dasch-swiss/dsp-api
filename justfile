@@ -53,12 +53,19 @@ test-unit *FLAGS='': require-bazel
     bazel test //modules/webapi:test //modules/ingest:test //modules/bagit:test //modules/jwt:test //modules/shacl-validator:test //modules/shacl-validator:memory_test //modules/sparql-builder:test {{FLAGS}}
 
 # Load the :latest/pinned sipi and fuseki images into the local Docker daemon (needed by test-it/test-e2e)
-docker-load-test-images *FLAGS='': require-bazel
+docker-load-test-images *FLAGS='': require-bazel (build-and-load-test-images "" FLAGS)
+
+# Builds TARGETS and both test images in one Bazel invocation, then loads the images. One build lets
+# the test compilation and the image builds run in parallel; three separate invocations (two
+# `bazel run`s, then `bazel test`) ran them one after another, ~1-1.5 min longer in CI.
+[private]
+build-and-load-test-images TARGETS *FLAGS='': require-bazel
+    bazel build {{FLAGS}} //modules/sipi:load //modules/fuseki:load {{TARGETS}}
     bazel run {{FLAGS}} //modules/sipi:load
     bazel run {{FLAGS}} //modules/fuseki:load
 
 # Run integration tests for dsp-api
-test-it *FLAGS='': require-bazel (docker-load-test-images FLAGS)
+test-it *FLAGS='': require-bazel (build-and-load-test-images "//modules/test-it:test //modules/test-it:test_gravsearch_span" FLAGS)
     bazel test //modules/test-it:test //modules/test-it:test_gravsearch_span {{FLAGS}}
 
 # Run the prequery ordering unit tests and the golden E2E specs they must stay in sync with, together; needs no Docker images
@@ -68,7 +75,7 @@ test-gravsearch-prequery *FLAGS='': require-bazel
     bazel test //modules/test-it:test --test_filter='.*GravsearchToCountPrequeryTransformerE2ESpec.*' {{FLAGS}}
 
 # Run End-2-End tests for dsp-api
-test-e2e *FLAGS='': require-bazel (docker-load-test-images FLAGS)
+test-e2e *FLAGS='': require-bazel (build-and-load-test-images "//modules/test-e2e:test" FLAGS)
     bazel test //modules/test-e2e:test {{FLAGS}}
 
 # Run unit tests for ingest
