@@ -20,6 +20,15 @@ import org.knora.webapi.store.triplestore.upgrade.RepositoryUpdater
  */
 object Db { self =>
 
+  private def timing[R, E, A](step: String)(zio: ZIO[R, E, A]): ZIO[R, E, A] =
+    ZIO.succeed(java.lang.System.nanoTime()).flatMap { t0 =>
+      zio <* ZIO.succeed(
+        java.lang.System.out.println(
+          s"DSP-TIMING kind=setup step=$step ms=${(java.lang.System.nanoTime() - t0) / 1000000}",
+        ),
+      )
+    }
+
   private def setState(s: AppState) = ZIO.serviceWithZIO[State](_.set(s))
   private val triplestore           = ZIO.serviceWithZIO[TriplestoreService]
 
@@ -36,8 +45,8 @@ object Db { self =>
     .serviceWithZIO[AppConfig] { appConfig =>
       ZIO.logInfo("=> Startup checks initiated") *>
         checkTriplestore *>
-        dataMaybe.map(resetTripleStoreContent).getOrElse(upgradeRepository) *>
-        refreshCache *>
+        timing("db-reset")(dataMaybe.map(resetTripleStoreContent).getOrElse(upgradeRepository)) *>
+        timing("ontology-cache")(refreshCache) *>
         ZIO.logInfo("=> Startup checks finished") *>
         ZIO.logWarning("Resetting DB over HTTP is turned ON").when(appConfig.allowReloadOverHttp) *>
         // Echoes the resolved flag so an accidentally-enabled passthrough is visible in the log sink.

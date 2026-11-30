@@ -55,7 +55,16 @@ abstract class E2EZSpec extends ZIOSpec[E2EZSpec.Environment] {
   /** An extra logger the application under test logs to, e.g. to capture log lines for assertions. */
   protected def additionalLoggerLayer: ULayer[Unit] = ZLayer.succeed(())
 
-  override lazy val bootstrap: ULayer[E2EZSpec.Environment] =
+  private def timing[R, E, A](step: String)(zio: ZIO[R, E, A]): ZIO[R, E, A] =
+    ZIO.succeed(java.lang.System.nanoTime()).flatMap { t0 =>
+      zio <* ZIO.succeed(
+        java.lang.System.out.println(
+          s"DSP-TIMING kind=setup step=$step spec=${getClass.getName} ms=${(java.lang.System.nanoTime() - t0) / 1000000}",
+        ),
+      )
+    }
+
+  private lazy val untimedBootstrap: ULayer[E2EZSpec.Environment] =
     E2EZSpec.testLogger >>>
       additionalLoggerLayer >>>
       TestContainerLayers.all >+>
@@ -63,13 +72,18 @@ abstract class E2EZSpec extends ZIOSpec[E2EZSpec.Environment] {
       ApiModule.layer >+>
       TestClientsModule.layer
 
+  override lazy val bootstrap: ULayer[E2EZSpec.Environment] =
+    ZLayer.scopedEnvironment(timing("bootstrap")(untimedBootstrap.build))
+
   def rdfDataObjects: List[RdfDataObject] = List.empty
 
   type env = E2EZSpec.Environment & Scope
 
-  private def prepare = for {
-    _ <- Db.initWithTestData(rdfDataObjects)
-    _ <- ZIO.serviceWithZIO[CacheManager](_.clearAll())
+  private def prepare = timing("prepare-total")(prepareSteps)
+
+  private def prepareSteps = for {
+    _ <- timing("db-init")(Db.initWithTestData(rdfDataObjects))
+    _ <- timing("cache-clear")(ZIO.serviceWithZIO[CacheManager](_.clearAll()))
     // Build the server layer into the spec Scope rather than forking `startup *> ZIO.never`:
     // the forked keepalive fiber's interruption tangled with its nested layer scope and hung
     // suite teardown ~60s before reaching the zio-http shutdown.
@@ -81,15 +95,17 @@ abstract class E2EZSpec extends ZIOSpec[E2EZSpec.Environment] {
     // interruption disabled — diverging from production and breaking `race`, `timeout`, and
     // connection-close interruption inside handlers (DEV-6864; see the dasch-specs learning
     // "raceFirst in an uninterruptible region hangs").
-    built <- ZIO.interruptible(DspApiServer.layer.build)
-    _     <- built.get[DspApiServer].startup()
+    built <- timing("server-build")(ZIO.interruptible(DspApiServer.layer.build))
+    _     <- timing("server-startup")(built.get[DspApiServer].startup())
     // wait max 5 seconds until api is ready
-    _ <- TestApiClient
-           .getJson[Json](uri"/version")
-           .repeatWhile(_.code != StatusCode.Ok)
-           .retry(Schedule.fixed(10.milli))
-           .timeout(5.seconds)
-           .orDie
+    _ <- timing("server-ready")(
+           TestApiClient
+             .getJson[Json](uri"/version")
+             .repeatWhile(_.code != StatusCode.Ok)
+             .retry(Schedule.fixed(10.milli))
+             .timeout(5.seconds)
+             .orDie,
+         )
     _ <- ZIO.logInfo("API is ready, start running tests...")
   } yield ()
 

@@ -45,6 +45,15 @@ abstract class DspZTestRunnerBase(klass: Class[?]) extends Runner with Filterabl
   override lazy val getDescription: Description = Description.createSuiteDescription(klass)
 
   override def run(notifier: RunNotifier): Unit = {
+    val t0 = java.lang.System.nanoTime()
+    try runInner(notifier)
+    finally
+      java.lang.System.out.println(
+        s"DSP-TIMING kind=spec spec=${klass.getName} ms=${(java.lang.System.nanoTime() - t0) / 1000000}",
+      )
+  }
+
+  private def runInner(notifier: RunNotifier): Unit = {
     val _ = zio.Runtime.default.unsafe.run {
       val instrumented: Spec[spec.Environment & TestEnvironment & Scope, Any] =
         instrumentSpec(filteredSpec, new JUnitNotifier(notifier))
@@ -98,27 +107,29 @@ abstract class DspZTestRunnerBase(klass: Class[?]) extends Runner with Filterabl
   ): Spec[R, E] = {
     type ZSpecCase = Spec.SpecCase[R, E, Spec[R, E]]
     def instrumentTest(label: String, path: Vector[String], test: ZIO[R, TestFailure[E], TestSuccess]) =
-      test
-        .tapBoth(
-          {
-            case Assertion(result, _) =>
-              notifier.fireTestStarted(label, path) *>
-                reportAssertionFailure(notifier, path, label, result)
-            case Runtime(cause, _) =>
-              notifier.fireTestStarted(label, path) *>
-                reportRuntimeFailure(notifier, path, label, cause)
-          },
-          {
-            case Succeeded(_) =>
-              notifier.fireTestStarted(label, path) *>
-                notifier.fireTestFinished(label, path)
-            case Ignored(_) => notifier.fireTestIgnored(label, path)
-          },
+      ZIO.succeed(java.lang.System.nanoTime()).flatMap { t0 =>
+        def timing(outcome: String): UIO[Unit] = ZIO.succeed(
+          java.lang.System.out.println(
+            s"DSP-TIMING kind=test spec=${klass.getName} ms=${(java.lang.System.nanoTime() - t0) / 1000000} " +
+              s"outcome=$outcome path=${path.mkString(" / ")}",
+          ),
         )
-        .tapDefect { e =>
-          notifier.fireTestStarted(label, path) *>
-            reportRuntimeFailure(notifier, path, label, e)
-        }
+        notifier.fireTestStarted(label, path) *>
+          test
+            .tapBoth(
+              {
+                case Assertion(result, _) =>
+                  timing("failed") *> reportAssertionFailure(notifier, path, label, result)
+                case Runtime(cause, _) =>
+                  timing("error") *> reportRuntimeFailure(notifier, path, label, cause)
+              },
+              {
+                case Succeeded(_) => timing("ok") *> notifier.fireTestFinished(label, path)
+                case Ignored(_)   => notifier.fireTestIgnored(label, path)
+              },
+            )
+            .tapDefect(e => timing("defect") *> reportRuntimeFailure(notifier, path, label, e))
+      }
     def loop(specCase: ZSpecCase, path: Vector[String] = Vector.empty): ZSpecCase =
       specCase match {
         case Spec.ExecCase(exec, spec) =>

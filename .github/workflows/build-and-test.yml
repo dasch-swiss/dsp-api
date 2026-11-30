@@ -87,6 +87,22 @@ jobs:
           cp -L bazel-testlogs/modules/jwt/test/test.xml test-xml/jwt-test.xml || true
           cp -L bazel-testlogs/modules/shacl-validator/test/test.xml test-xml/shacl-validator-test.xml || true
           cp -L bazel-testlogs/modules/shacl-validator/memory_test/test.xml test-xml/shacl-validator-memory-test.xml || true
+      - name: Upload test logs and XML (timing investigation)
+        if: always()
+        run: |
+          mkdir -p timing-logs
+          for d in bazel-testlogs/modules/*/*/; do
+            n=$(echo "$d" | sed 's|bazel-testlogs/modules/||; s|/$||; s|/|-|g')
+            cp -L "$d/test.log" "timing-logs/$n.log" 2>/dev/null || true
+            cp -L "$d/test.xml" "timing-logs/$n.xml" 2>/dev/null || true
+          done
+          ls -la timing-logs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: timing-unit
+          path: timing-logs
+          retention-days: 30
       - name: Unit Test Report
         uses: dorny/test-reporter@v1
         if: success() || failure()
@@ -145,6 +161,22 @@ jobs:
           mkdir -p test-xml
           cp -L bazel-testlogs/modules/test-it/test/test.xml test-xml/test-it-test.xml || true
           cp -L bazel-testlogs/modules/test-it/test_gravsearch_span/test.xml test-xml/test-it-gravsearch-span.xml || true
+      - name: Upload test logs and XML (timing investigation)
+        if: always()
+        run: |
+          mkdir -p timing-logs
+          for d in bazel-testlogs/modules/*/*/; do
+            n=$(echo "$d" | sed 's|bazel-testlogs/modules/||; s|/$||; s|/|-|g')
+            cp -L "$d/test.log" "timing-logs/$n.log" 2>/dev/null || true
+            cp -L "$d/test.xml" "timing-logs/$n.xml" 2>/dev/null || true
+          done
+          ls -la timing-logs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: timing-it
+          path: timing-logs
+          retention-days: 30
       - name: WebApi IT Test Report
         uses: dorny/test-reporter@v1
         if: success() || failure()
@@ -201,6 +233,22 @@ jobs:
         run: |
           mkdir -p test-xml
           cp -L bazel-testlogs/modules/test-e2e/test/test.xml test-xml/test-e2e-test.xml || true
+      - name: Upload test logs and XML (timing investigation)
+        if: always()
+        run: |
+          mkdir -p timing-logs
+          for d in bazel-testlogs/modules/*/*/; do
+            n=$(echo "$d" | sed 's|bazel-testlogs/modules/||; s|/$||; s|/|-|g')
+            cp -L "$d/test.log" "timing-logs/$n.log" 2>/dev/null || true
+            cp -L "$d/test.xml" "timing-logs/$n.xml" 2>/dev/null || true
+          done
+          ls -la timing-logs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: timing-e2e
+          path: timing-logs
+          retention-days: 30
       - name: WebApi E2E Test Report
         uses: dorny/test-reporter@v1
         if: success() || failure()
