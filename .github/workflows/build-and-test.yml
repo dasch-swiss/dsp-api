@@ -157,6 +157,9 @@ jobs:
     name: Build and E2E Test
     runs-on: ubuntu-latest-large-runner
     if: ${{ !startsWith(github.head_ref, 'release-please') }}
+    # Bounds a hung E2E suite: the Bazel target's own timeout is "eternal" (60 min). A passing job
+    # takes about 20 min, the slowest seen about 40.
+    timeout-minutes: 50
     concurrency:
       group: ${{ github.ref }}-e2e
       cancel-in-progress: true

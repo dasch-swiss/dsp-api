@@ -7,6 +7,9 @@ scala_junit_test(
     name = "test",
     format = True,
     size = "large",
+    # "eternal" (60 min), not the 15 min "large" implies: the suite runs 12-15 min on a CI runner and grew past
+    # 15 min often enough to fail runs with TIMEOUT. The CI job's `timeout-minutes` bounds a real hang.
+    timeout = "eternal",
     srcs = glob(["src/test/scala/**/*.scala"]),
     # See //modules/test-it:BUILD.bazel's _JVM_FLAGS comment: Bazel's execroot-scoped
     # java.io.tmpdir default breaks testcontainers' withClasspathResourceMapping mount on macOS
