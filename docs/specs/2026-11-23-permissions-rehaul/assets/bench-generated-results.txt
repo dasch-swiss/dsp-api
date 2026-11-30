@@ -1,0 +1,75 @@
+fulltext-count-Dios-all                       sysadmin              1647  median 0.1s  (unchecked)
+fulltext-count-Dios-all                       anon                  1647  median 0.2s  delta +103%
+fulltext-count-Dios-all                       known                 1647  median 0.2s  delta +104%
+fulltext-count-Dios-all                       lhttmember            1647  median 0.24s  delta +146%
+fulltext-count-Dios-mssl                      sysadmin              1647  median 0.08s  (unchecked)
+fulltext-count-Dios-mssl                      anon                  1647  median 0.21s  delta +149%
+fulltext-count-Dios-mssl                      known                 1647  median 0.22s  delta +166%
+fulltext-count-Dios-mssl                      lhttmember            1647  median 0.23s  delta +176%
+fulltext-page0-Dios-all                       sysadmin           25 rows  median 0.08s  (unchecked)
+fulltext-page0-Dios-all                       anon               25 rows  median 0.19s  delta +125%
+fulltext-page0-Dios-all                       known              25 rows  median 0.19s  delta +130%
+fulltext-page0-Dios-all                       lhttmember         25 rows  median 0.25s  delta +203%
+fulltext-page0-Dios-mssl                      sysadmin           25 rows  median 0.09s  (unchecked)
+fulltext-page0-Dios-mssl                      anon               25 rows  median 0.19s  delta +112%
+fulltext-page0-Dios-mssl                      known              25 rows  median 0.18s  delta +96%
+fulltext-page0-Dios-mssl                      lhttmember         25 rows  median 0.23s  delta +154%
+fulltext-page1000-Dios-mssl                   sysadmin           25 rows  median 0.09s  (unchecked)
+fulltext-page1000-Dios-mssl                   anon               25 rows  median 0.19s  delta +119%
+fulltext-page1000-Dios-mssl                   known              25 rows  median 0.18s  delta +111%
+fulltext-page1000-Dios-mssl                   lhttmember         25 rows  median 0.24s  delta +174%
+gravsearch-count-find-lhtt                    sysadmin             23683  median 0.75s  (unchecked)
+gravsearch-count-find-lhtt                    anon                     0  median 1.11s  delta +48%
+gravsearch-count-find-lhtt                    known                    0  median 1.42s  delta +88%
+gravsearch-count-find-lhtt                    lhttmember           23683  median 1.38s  delta +84%
+gravsearch-count-verse-mssl                   sysadmin            138937  median 0.99s  (unchecked)
+gravsearch-count-verse-mssl                   anon                138937  median 2.76s  delta +178%
+gravsearch-count-verse-mssl                   known               138937  median 3.38s  delta +241%
+gravsearch-count-verse-mssl                   lhttmember          138937  median 5.28s  delta +432%
+gravsearch-count-verse-text-mssl              sysadmin              4483  median 1.76s  (unchecked)
+gravsearch-count-verse-text-mssl              anon                  4483  median 1.87s  delta +6%
+gravsearch-count-verse-text-mssl              known                 4483  median 1.9s  delta +8%
+gravsearch-count-verse-text-mssl              lhttmember            4483  median 2.0s  delta +14%
+gravsearch-page0-verse-text-mssl              sysadmin           25 rows  median 1.72s  (unchecked)
+gravsearch-page0-verse-text-mssl              anon               25 rows  median 1.84s  delta +7%
+gravsearch-page0-verse-text-mssl              known              25 rows  median 1.91s  delta +11%
+gravsearch-page0-verse-text-mssl              lhttmember         25 rows  median 2.02s  delta +18%
+gravsearch-page1000-verse-text-mssl           sysadmin           25 rows  median 1.71s  (unchecked)
+gravsearch-page1000-verse-text-mssl           anon               25 rows  median 1.89s  delta +10%
+gravsearch-page1000-verse-text-mssl           known              25 rows  median 1.94s  delta +13%
+gravsearch-page1000-verse-text-mssl           lhttmember         25 rows  median 2.0s  delta +17%
+label-count-Biblia-all                        sysadmin            145531  median 3.05s  (unchecked)
+label-count-Biblia-all                        anon                145531  median 6.37s  delta +109%
+label-count-Biblia-all                        known               145531  median 6.36s  delta +108%
+label-count-Biblia-all                        lhttmember          145531  median 8.23s  delta +170%
+label-count-Biblia-mssl                       sysadmin            145531  median 3.07s  (unchecked)
+label-count-Biblia-mssl                       anon                145531  median 6.58s  delta +114%
+label-count-Biblia-mssl                       known               145531  median 6.21s  delta +102%
+label-count-Biblia-mssl                       lhttmember          145531  median 7.95s  delta +159%
+label-count-PHSTAR-lhtt                       sysadmin             55767  median 1.28s  (unchecked)
+label-count-PHSTAR-lhtt                       anon                     0  median 2.22s  delta +73%
+label-count-PHSTAR-lhtt                       known                    0  median 2.77s  delta +116%
+label-count-PHSTAR-lhtt                       lhttmember           55767  median 2.63s  delta +105%
+label-page0-Biblia-mssl                       sysadmin        2339 lines  median 3.37s  (unchecked)
+label-page0-Biblia-mssl                       anon            2339 lines  median 6.42s  delta +90%
+label-page0-Biblia-mssl                       known           2339 lines  median 6.37s  delta +89%
+label-page0-Biblia-mssl                       lhttmember      2339 lines  median 8.33s  delta +147%
+label-page0-PHSTAR-lhtt                       sysadmin        1985 lines  median 0.99s  (unchecked)
+label-page0-PHSTAR-lhtt                       anon              14 lines  median 1.98s  delta +101%
+label-page0-PHSTAR-lhtt                       known             14 lines  median 2.74s  delta +177%
+label-page0-PHSTAR-lhtt                       lhttmember      1985 lines  median 2.67s  delta +170%
+label-page1000-Biblia-mssl                    sysadmin        2309 lines  median 5.22s  (unchecked)
+label-page1000-Biblia-mssl                    anon            2309 lines  median 8.11s  delta +55%
+label-page1000-Biblia-mssl                    known           2309 lines  median 7.94s  delta +52%
+label-page1000-Biblia-mssl                    lhttmember      2309 lines  median 9.86s  delta +89%
+
+# Investigation (ad hoc variants, median of 3; times in seconds)
+# Dropping the five-level VALUES (redundant: the sets graph holds only rdf:type and grant triples, and the principal
+# column is bound to a principal IRI, so rdf:type can never match) cuts the cost:
+# gravsearch count Verse (mssl) unchecked 0.99 | known 3.49 -> 1.81 | lhttmember 5.28 -> 1.95 (with Creator branch)
+# label count Biblia (mssl)     unchecked 3.19 | known 6.26 -> 4.55 | lhttmember 8.17 -> 4.58
+# fulltext page/count Dios      unchecked 0.08 | known 0.19 -> 0.15 | lhttmember 0.24 -> 0.15
+#
+# Check placement, gravsearch count Verse (mssl), lhtt member, no level VALUES (2026-12-07):
+# unchecked 0.83 | check first in text 1.72 | check last in text 1.82 | check after a subquery 2.06
+# link only, no grant lookup 1.12 -> every candidate row is checked wherever the filter sits; the cost is per row
