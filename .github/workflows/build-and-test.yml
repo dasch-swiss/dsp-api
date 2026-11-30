@@ -126,9 +126,9 @@ jobs:
           client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
           client-key: ${{ secrets.REMOTEBUILD_CLIENT_KEY }}
       - name: Run integration tests
-        # `just test-it` loads the PR's sipi/fuseki images (via its
-        # docker-load-test-images prerequisite) before running the Bazel tests,
-        # so the PR's own images are exercised, not the registry's lagging :latest.
+        # `just test-it` builds the PR's sipi/fuseki images together with the tests and loads
+        # them into Docker before running the Bazel tests, so the PR's own images are
+        # exercised, not the registry's lagging :latest.
         run: nix develop --command just test-it ${{ steps.rbe.outputs.flags }} --build_event_json_file=bep-it.json
       # BEP for offline RBE cache-hit-rate analysis (cf. the unit-tests job). The `:load`
       # prerequisites overwrite this file in turn, so it holds the `bazel test` invocation's metrics.
@@ -190,8 +190,8 @@ jobs:
           client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
           client-key: ${{ secrets.REMOTEBUILD_CLIENT_KEY }}
       - name: Run end-to-end tests
-        # `just test-e2e` loads the PR's sipi/fuseki images (via its
-        # docker-load-test-images prerequisite) before running the Bazel tests.
+        # `just test-e2e` builds the PR's sipi/fuseki images together with the tests and loads
+        # them into Docker before running the Bazel tests.
         run: nix develop --command just test-e2e ${{ steps.rbe.outputs.flags }} --build_event_json_file=bep-e2e.json
       # `bazel fetch //...` adds what the other jobs and workflows download but this one does not
       # (scalafmt toolchain, publish-only image layers), so the saved cache serves all of them.
