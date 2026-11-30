@@ -182,13 +182,13 @@ Every phase lands as one commit on the integration branch, in this order.
 
 #### Phase 1: Import script and import merge
 
-- [ ] Write `docs/specs/2026-11-26-move-dsp-app-into-dsp-api/assets/import-dsp-app.sh` as sketched in Proposed Solution, with `FILTER_REPO_VERSION` pinned to the version the first run uses, and `shellcheck` clean
-- [ ] Run the script; the branch holds the import merge, `frontend/` contains dsp-app's `origin/main` tree byte for byte (`git diff --stat refs/import/dsp-app HEAD^2` empty), and the API tree is unchanged (`git diff --stat origin/main HEAD^1` empty)
-- [ ] Every imported tag matches `^dsp-app-v[0-9]+\.[0-9]+\.[0-9]+` or `^dsp-js-v[0-9]+\.[0-9]+\.[0-9]+`, their count equals dsp-app's `v[0-9]*` plus `dsp-js-v*` tags, and the newest app release commit carries `dsp-app-v<the version in dsp-app's manifest>`
-- [ ] Imported commit messages carry no bare `#NNN` (`git log --format=%B refs/import/dsp-app | grep -cE '(^|[^/[:alnum:]-])#[0-9]+'` returns 0)
-- [ ] Run the script a second time against the same dsp-app `main`; `git rev-list refs/import/dsp-app | sha256sum` is identical for both runs (each run clones afresh into a new temporary directory)
-- [ ] Open the integration branch as a draft PR titled `build(frontend): move dsp-app into dsp-api`, with the PR body stating that it is landed by push on cutover day and never merged with the button
-- [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
+- [x] Write `docs/specs/2026-11-26-move-dsp-app-into-dsp-api/assets/import-dsp-app.sh` as sketched in Proposed Solution, with `FILTER_REPO_VERSION` pinned to the version the first run uses, and `shellcheck` clean
+- [x] Run the script; the branch holds the import merge, `frontend/` contains dsp-app's `origin/main` tree byte for byte (`git diff --stat refs/import/dsp-app HEAD^2` empty), and the API tree is unchanged (`git diff --stat origin/main HEAD^1` empty)
+- [x] Every imported tag matches `^dsp-app-v[0-9]+\.[0-9]+\.[0-9]+` or `^dsp-js-v[0-9]+\.[0-9]+\.[0-9]+`, their count equals dsp-app's `v[0-9]*` plus `dsp-js-v*` tags, and the newest app release commit carries `dsp-app-v<the version in dsp-app's manifest>`
+- [x] Imported commit messages carry no bare `#NNN` (`git log --format=%B refs/import/dsp-app | grep -cE '(^|[^/[:alnum:]-])#[0-9]+'` returns 0)
+- [x] Run the script a second time against the same dsp-app `main`; `git rev-list refs/import/dsp-app | sha256sum` is identical for both runs (each run clones afresh into a new temporary directory)
+- [x] Open the integration branch as a draft PR titled `build(frontend): move dsp-app into dsp-api`, with the PR body stating that it is landed by push on cutover day and never merged with the button
+- [x] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
 
 #### Phase 2: One Bazel module graph
 
