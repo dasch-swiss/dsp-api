@@ -1,5 +1,62 @@
 # Changelog
 
+## [41.1.0](https://github.com/dasch-swiss/dsp-api/compare/v41.0.0...v41.1.0) (2026-11-30)
+
+
+### Maintenances
+
+* **ci:** Check one commit per scope per slice, at most 100 per PR ([5e3ef20](https://github.com/dasch-swiss/dsp-api/commit/5e3ef20d619e6544bdc361ba84737da1f37e0d84))
+
+
+### Documentation
+
+* **admin:** Record the stored predicate of a file value's filename (DEV-8096) ([7551475](https://github.com/dasch-swiss/dsp-api/commit/75514755a324b49518c6115ca424f6443c4ed967))
+* **app:** Record that a tapir defect skips endpoint interceptor headers (DEV-8106) ([987c702](https://github.com/dasch-swiss/dsp-api/commit/987c70269a18888e1e5a43a9995c762cfb8fba62))
+* **build-toolchain:** Document the rules_oci "credentials not found" pull failure ([e476a8a](https://github.com/dasch-swiss/dsp-api/commit/e476a8a4a101f83ce4020ab32451389fe6db7044))
+* **ci:** Align the commit conventions with dsp-repository ([e105a9a](https://github.com/dasch-swiss/dsp-api/commit/e105a9a1c651f84c7a5e435f4804a374f3f6fe30))
+* **docs:** Keep learnings in docs/learnings/, outside the docs site ([0f12b30](https://github.com/dasch-swiss/dsp-api/commit/0f12b307dbad782680545d3d873a1d3df4f24d65))
+* **docs:** Require a Docker-compatible runtime, not Docker Desktop ([6a4c268](https://github.com/dasch-swiss/dsp-api/commit/6a4c2681a82e71ac2193a04b699e2952cd749f5b))
+* **ingest:** Record why upload temp folders need a unique ID (DEV-8100) ([72dc4c8](https://github.com/dasch-swiss/dsp-api/commit/72dc4c8bc7866349ecf66316b24a06f9903f2470))
+* **sipi:** Record the Git LFS pointer check for a sipi image (DEV-8099) ([c184cdf](https://github.com/dasch-swiss/dsp-api/commit/c184cdf5f19222ee702775305c4d80a5d594502c))
+* **standoff:** Record why validateAndEscapeIri rejects Wayback URLs (DEV-8095) ([0ba0bd3](https://github.com/dasch-swiss/dsp-api/commit/0ba0bd3680767c6055376f252d54d4c26989c5f5))
+
+
+### Enhancements
+
+* **admin:** Find a project's unreferenced assets (DEV-8096) ([b85e1ba](https://github.com/dasch-swiss/dsp-api/commit/b85e1bae0ef6d1de40a7d5d321f0c571b10c36d2))
+* **api:** Report a project's unreferenced assets (DEV-8096) ([c3ea372](https://github.com/dasch-swiss/dsp-api/commit/c3ea372f2b0f116a03c0d8e370a6dfab0bfb0054))
+* **export:** Export a chosen set of resources (DEV-8047) ([65c87b7](https://github.com/dasch-swiss/dsp-api/commit/65c87b76474c7e27897d3869d87f6f92b0427548))
+* **ingest:** List the files a bulk ingest failed on, with the reason (DEV-8130) ([d968e41](https://github.com/dasch-swiss/dsp-api/commit/d968e412b14ad4bdd88aa6f5446da2ebfac61ad4))
+* **resources:** Apply a bulk edit in one request with a batch route (DEV-8048) ([3d4a075](https://github.com/dasch-swiss/dsp-api/commit/3d4a075794cb27e16aaae1f3a5c68353b709775c))
+* **resources:** Route v2 resource and value writes through the object-access gate (DEV-7727, DEV-7730) ([6db5144](https://github.com/dasch-swiss/dsp-api/commit/6db51448d36b7837704fd296b361a9270e0f789e))
+
+
+### Bug Fixes
+
+* **app:** Close the connection when a streamed upload's logic fails (DEV-8106) ([ef141d4](https://github.com/dasch-swiss/dsp-api/commit/ef141d49502759519fed54470855fcb6be5c5c73))
+* **ingest:** Answer ingest failures with a structured error body (DEV-8105, DEV-8123) ([f546f41](https://github.com/dasch-swiss/dsp-api/commit/f546f411c38152f5c47deb065c84bebbecce1ba1))
+* **ingest:** Answer sipi failures with 422 or 500 and sipi's error code (DEV-8105) ([b66acc3](https://github.com/dasch-swiss/dsp-api/commit/b66acc39a9fe94999743204b487583c1305a6684))
+* **ingest:** Give every upload its own temporary folder (DEV-8100) ([3c5807c](https://github.com/dasch-swiss/dsp-api/commit/3c5807c8f029c7365b093b67aea750ce94167427))
+* **ingest:** Reject images above the pixel limit before conversion (DEV-8101) ([07a4a70](https://github.com/dasch-swiss/dsp-api/commit/07a4a70a172b83bb8bfe140debfc3c5e76e3ce89))
+* **ingest:** Say why an upload's filename or file type is rejected (DEV-8094) ([a67669c](https://github.com/dasch-swiss/dsp-api/commit/a67669c3f891cf6c06d1c895bd1eda4911abb288))
+* **ontology:** Accept the placeholder license in the bulk data import (DEV-8079) ([90547bb](https://github.com/dasch-swiss/dsp-api/commit/90547bb94438f89f01a8c48a3b7424bb506bfdc9))
+* **resources,common:** Say that a text value is empty (DEV-8098) ([c00e317](https://github.com/dasch-swiss/dsp-api/commit/c00e31737bc41333fd5ee4fbb684d16a09453f00))
+* **resources:** Name the property in the value erase success message ([950b715](https://github.com/dasch-swiss/dsp-api/commit/950b715c3fc478d8913ec49656549377cdf827ae))
+* **sipi:** Pin sipi v10.2.0, whose binary has no Git LFS pointer text (DEV-8099) ([1b08953](https://github.com/dasch-swiss/dsp-api/commit/1b0895354c523e20c0a2dd1a5fddec64cf7b7878))
+* **standoff:** Accept Wayback Machine URLs in standoff links (DEV-8095) ([e12285d](https://github.com/dasch-swiss/dsp-api/commit/e12285dbc094e57b5bf136077fe5c0f48d9d56d5))
+* Treat a property whose values were all deleted as empty in batch edits (DEV-8048) ([0c8159e](https://github.com/dasch-swiss/dsp-api/commit/0c8159eb8032035bbc1d05aa9e872afd2ef4beca))
+
+
+### Performance Improvements
+
+* **resources:** Keep stored-XML resource reads correlated with LATERAL (DEV-8129) ([47e5fda](https://github.com/dasch-swiss/dsp-api/commit/47e5fdac267971deda36d157d58374dd2ad56e9b))
+
+
+### Tests
+
+* **security:** Give each authorization matrix project its own shortcode ([c9c0c2b](https://github.com/dasch-swiss/dsp-api/commit/c9c0c2b237677e888cc0ba3568f2588e26dddb94))
+* **security:** Let the denied cells of an authorization matrix row share one target ([9fcfb6e](https://github.com/dasch-swiss/dsp-api/commit/9fcfb6ea9dfcafff818705b62b4fd7682f1b204b))
+
 ## [41.0.0](https://github.com/dasch-swiss/dsp-api/compare/v40.7.0...v41.0.0) (2026-11-23)
 
 
