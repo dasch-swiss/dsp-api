@@ -47,6 +47,7 @@ import zio.*
 import zio.http.*
 import zio.http.Server.Config.ResponseCompressionConfig
 import zio.http.Server.RequestStreaming
+import zio.http.netty.NettyConfig
 import zio.telemetry.opentelemetry.context.ContextStorage
 import zio.telemetry.opentelemetry.tracing.StatusMapper
 import zio.telemetry.opentelemetry.tracing.Tracing
@@ -418,20 +419,25 @@ object DspApiServer {
   // ingest routes keys off this threshold (see `bodyPlausiblyUnread`): only a declared length above it can leave a body unread.
   private[core] val maxAggregatedRequestBodySize: Int = 1024 * 1024
 
-  private val serverLayer = ZLayer
+  private def serverLayer(nettyConfig: NettyConfig) = ZLayer
     .service[KnoraApi]
     .flatMap(cfg =>
-      val host = cfg.get.internalHost
-      val port = cfg.get.internalPort
+      val host         = cfg.get.internalHost
+      val port         = cfg.get.internalPort
+      val serverConfig = Server.Config.default
+        .binding(host, port)
+        .requestStreaming(RequestStreaming.Hybrid(maxAggregatedRequestBodySize))
+        .responseCompression(ResponseCompressionConfig.default)
       ZLayer.fromZIO(ZIO.logInfo(s"Binding DSP API server to $host:$port")) >>>
-        Server
-          .defaultWith(
-            _.binding(cfg.get.internalHost, cfg.get.internalPort)
-              .requestStreaming(RequestStreaming.Hybrid(maxAggregatedRequestBodySize))
-              .responseCompression(ResponseCompressionConfig.default),
-          ),
+        (ZLayer.succeed(serverConfig) ++ ZLayer.succeed(nettyConfig)) >>> Server.customized,
     )
     .orDie
 
-  val layer = serverLayer >>> ZLayer.derive[DspApiServer]
+  val layer = layerWith(NettyConfig.default)
+
+  /**
+   * The server with a given Netty configuration. E2E specs start and stop one server per spec class and pass a
+   * zero shutdown quiet period: Netty's default waits 2 s for its event loops to go quiet before it stops them.
+   */
+  def layerWith(nettyConfig: NettyConfig) = serverLayer(nettyConfig) >>> ZLayer.derive[DspApiServer]
 }

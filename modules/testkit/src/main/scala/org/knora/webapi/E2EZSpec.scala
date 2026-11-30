@@ -10,6 +10,7 @@ import net.datafaker.Faker
 import sttp.client4.UriContext
 import sttp.model.StatusCode
 import zio.*
+import zio.http.netty.NettyConfig
 import zio.json.ast.Json
 import zio.logging.*
 import zio.telemetry.opentelemetry.context.ContextStorage
@@ -81,7 +82,7 @@ abstract class E2EZSpec extends ZIOSpec[E2EZSpec.Environment] {
     // interruption disabled — diverging from production and breaking `race`, `timeout`, and
     // connection-close interruption inside handlers (DEV-6864; see the dasch-specs learning
     // "raceFirst in an uninterruptible region hangs").
-    built <- ZIO.interruptible(DspApiServer.layer.build)
+    built <- ZIO.interruptible(DspApiServer.layerWith(E2EZSpec.fastShutdownNettyConfig).build)
     _     <- built.get[DspApiServer].startup()
     // wait max 5 seconds until api is ready
     _ <- TestApiClient
@@ -103,6 +104,17 @@ abstract class E2EZSpec extends ZIOSpec[E2EZSpec.Environment] {
 }
 
 object E2EZSpec {
+
+  // Each spec class starts its own server and stops it when the class ends. Netty's default 2 s shutdown quiet
+  // period (it waits that long for its event loops to stay idle before stopping them) then costs 2 s per class,
+  // ~4 min per CI run across test-e2e and test-it. Nothing is in flight once a class's tests are done.
+  private[webapi] val fastShutdownNettyConfig: NettyConfig = {
+    val default = NettyConfig.default
+    default.copy(
+      shutdownQuietPeriodDuration = Duration.Zero,
+      bossGroup = default.bossGroup.copy(shutdownQuietPeriodDuration = Duration.Zero),
+    )
+  }
 
   // A per-spec `consoleLogger(...)` layer adds a fresh logger instance for each E2EZSpec subclass
   // in a run, duplicating every log line once per spec class. `FiberRef.currentLoggers` is a Set, so
