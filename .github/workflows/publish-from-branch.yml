@@ -13,10 +13,10 @@ jobs:
       - name: Install Nix (Bazel drives the knora-sipi image build)
         uses: DeterminateSystems/determinate-nix-action@v3
       - name: Restore Bazel repository cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: ~/.cache/bazel-repo
-          key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel.lock') }}
+          key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json') }}
           restore-keys: bazel-repo-${{ runner.os }}-${{ runner.arch }}-
       - name: Set up Remote Build Execution (mTLS + flags)
         id: rbe
