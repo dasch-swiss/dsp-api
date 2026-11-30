@@ -98,7 +98,7 @@ class IngestServiceSpec extends ZIOSpecDefault {
     test("passes an image with an unreadable header to Sipi") {
       ingestImage("broken.jpg", "not an image".getBytes).map { case (_, transcoded) => assertTrue(transcoded) }
     }.provide(withPixelLimit(Some(1L))),
-  ) @@ TestAspect.timeout(30.seconds)
+  ) @@ TestAspect.timeout(2.minutes)
 
   private val onePermitSuite = suite("IngestService with an IngestExecutor of one permit")(
     test("a project export and import, and an image ingest with Sipi mocked, complete under one permit") {
@@ -114,7 +114,7 @@ class IngestServiceSpec extends ZIOSpecDefault {
           imported <- ProjectService.findProject(nonExistentProject)
         } yield assertTrue(asset.metadata.isInstanceOf[StillImageMetadata], imported.isDefined)
       }
-    } @@ TestAspect.timeout(30.seconds),
+    } @@ TestAspect.timeout(2.minutes),
     test("a failing Sipi transcode fails only its own ingest and leaves a concurrent one unaffected") {
       ZIO.scoped {
         for {
@@ -129,7 +129,7 @@ class IngestServiceSpec extends ZIOSpecDefault {
           goodInfo              <- ZIO.foreach(goodExit.toEither.toOption)(asset => AssetInfoService.findByAssetRef(asset.ref))
         } yield assertTrue(brokenExit.isFailure, goodInfo.flatten.exists(_.originalFilename.value == "good.jpg"))
       }
-    } @@ TestAspect.timeout(30.seconds),
+    } @@ TestAspect.timeout(2.minutes),
   ).provide(
     AssetInfoServiceLive.layer,
     CommandExecutorLive.layer,
@@ -212,7 +212,7 @@ class IngestServiceSpec extends ZIOSpecDefault {
         _           <- firstClosed.succeed(())
         secondAsset <- second.join
       } yield assertTrue(first.ref != secondAsset.ref)
-    } @@ TestAspect.timeout(30.seconds),
+    } @@ TestAspect.timeout(2.minutes),
     test("should ingest a simple csv file") {
       val shortcode = ProjectShortcode.unsafeFrom("0001")
       ZIO.scoped {

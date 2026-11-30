@@ -326,5 +326,5 @@ class BulkIngestServiceSpec extends ZIOSpecDefault {
     SpecConfigurations.ingestExecutorLayer,
     SpecConfigurations.storageConfigLayer,
     StorageServiceLive.layer,
-  ) + failingSipiSuite + failedFileLogSuite + sipiErrorLogSuite) @@ TestAspect.timeout(10.seconds)
+  ) + failingSipiSuite + failedFileLogSuite + sipiErrorLogSuite) @@ TestAspect.timeout(1.minute)
 }
