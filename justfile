@@ -79,10 +79,12 @@ test-ingest *FLAGS='': require-bazel
 check *FLAGS='': require-bazel
     #!/usr/bin/env bash
     set -euo pipefail
-    # scalafmt format-test runs LOCALLY (no {{FLAGS}}): formatting is cheap. `bazel run <t>.format-test`
-    # diffs the source against a generated `.fmt.output`; .bazelrc's --remote_download_regex makes
-    # sure that file is on disk even when it comes from a cache.
-    for t in {{scalafmt_targets}}; do bazel run "$t.format-test"; done
+    # scalafmt format-test takes {{FLAGS}} too: formatting itself is cheap, but the first format-test
+    # builds ~1500 tool actions (scalafmt's toolchain, libc++ for a C++ tool) that a CI runner would
+    # otherwise rebuild from scratch on every run, ~8 of the check job's ~10 min. `bazel run
+    # <t>.format-test` diffs the source against a generated `.fmt.output`; .bazelrc's
+    # --remote_download_regex makes sure that file is on disk even when it comes from a cache.
+    for t in {{scalafmt_targets}}; do bazel run {{FLAGS}} "$t.format-test"; done
     bazel test {{FLAGS}} //tools/license:spdx_header_check //tools/lint:no_relative_imports \
       //tools/lint:check_authz //tools/lint:check_authz_test //tools/lint:gravsearch_prequery_seam \
       //tools/lint:api_imports //tools/lint:api_imports_test
