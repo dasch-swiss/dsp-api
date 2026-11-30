@@ -1,0 +1,28 @@
+count Verse (139k)       none              138937  median   3.51s
+count Verse (139k)       anon/exists       138937  median   4.77s
+count Verse (139k)       anon/join         138937  median   7.55s
+count Verse (139k)       member/exists     138937  median   5.73s
+count Verse (139k)       member/join       138937  median  20.67s
+count Verse (139k)       other/exists      138937  median   5.82s
+count Verse (139k)       other/join        138937  median  23.24s
+count Verse by text      none                2708  median   3.89s
+count Verse by text      anon/exists         2708  median   3.99s
+count Verse by text      anon/join           2708  median  15.44s
+count Verse by text      member/exists       2708  median   4.06s
+count Verse by text      member/join         2708  median  45.75s
+count Verse by text      other/exists        2708  median   3.91s
+count Verse by text      other/join          2708  median  49.24s
+page Verse by text       none             25 rows  median   3.99s
+page Verse by text       anon/exists      25 rows  median   4.11s
+page Verse by text       anon/join        25 rows  median  16.81s
+page Verse by text       member/exists    25 rows  median   3.96s
+page Verse by text       member/join      25 rows  median  54.11s
+page Verse by text       other/exists     25 rows  median   4.07s
+page Verse by text       other/join       25 rows  median  49.02s
+count lhtt find (23k)    none               23683  median   2.98s
+count lhtt find (23k)    anon/exists            0  median   3.25s
+count lhtt find (23k)    anon/join              0  median   9.04s
+count lhtt find (23k)    member/exists      23683  median   3.44s
+count lhtt find (23k)    member/join        23683  median  28.28s
+count lhtt find (23k)    other/exists           0  median   3.91s
+count lhtt find (23k)    other/join             0  median  26.52s
