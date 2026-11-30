@@ -25,11 +25,11 @@ bazel_dep(name = "rules_shell", version = "0.6.1")
 # BUILD/bzl files (//tools/oci:defs.bzl's image_rootfs_extract rule). Same
 # version rules_oci 2.3.0 requests, so bzlmod dedupes to one copy.
 bazel_dep(name = "tar.bzl", version = "0.10.4")
-bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_scala", version = "7.2.6")
 bazel_dep(name = "rules_jvm_external", version = "7.0")
 bazel_dep(name = "rules_java", version = "9.1.0")  # provides remotejdk_25; matches rules_scala's transitive
-bazel_dep(name = "bazel_skylib", version = "1.8.2")
+bazel_dep(name = "bazel_skylib", version = "1.9.0")
 
 # `llvm` (hermeticbuild/hermetic-llvm) registers a fully-hermetic LLVM C/C++ toolchain. dsp-api
 # ships no C/C++ product code, but compiling the Scala build requires the rules_scala worker, which

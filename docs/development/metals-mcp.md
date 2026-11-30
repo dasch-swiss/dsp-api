@@ -44,7 +44,7 @@ Code here. Approve it once.
 sbt has been removed, so Metals no longer connects via Bloop — it connects to the **Bazel** build via
 **bazel-bsp** (Metals bootstraps it via its embedded coursier; no `cs` needed). bazel-bsp 4.0.x (the server
 Metals 1.6.7 downloads) predates Bazel 9 and its sync aspect is not Bazel-9-compatible out of the box; two
-breakages, each fixed locally so Metals works on Bazel 9.1.1:
+breakages, each fixed locally so Metals works on Bazel 9:
 
 1. **Removed Starlark globals.** The aspect uses bare `JavaInfo` / `java_common` / `CcInfo`, which Bazel 8+
    moved out of the global namespace into `@rules_java` / `@rules_cc` behind `--incompatible_autoload_externally`
