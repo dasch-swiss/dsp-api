@@ -95,6 +95,23 @@ and `500` otherwise.
 A file that fails in a bulk ingest gets no HTTP answer: it is logged once with its path in the import folder, its own
 `correlation_id` and its `error_code`, as a warning when its content is rejected and as an error otherwise.
 
+### Results of a bulk ingest
+
+A bulk ingest writes two CSV files, which the uploader reads once the bulk ingest has finished:
+
+| Route                                                      | Columns                                      | Rows                      |
+|------------------------------------------------------------|----------------------------------------------|---------------------------|
+| `GET /ingest/projects/{shortcode}/bulk-ingest/mapping.csv` | `original,derivative`                        | one per ingested file     |
+| `GET /ingest/projects/{shortcode}/bulk-ingest/failed.csv`  | `original,error_code,message,correlation_id` | one per failed file       |
+
+- `original` is the file's path in the import folder.
+- `error_code`, `message` and `correlation_id` are those an upload of the file alone gets in its `422` or `500`
+  body (see above). `message` never holds a path on the server.
+- `failed.csv` lists the failures of the last bulk ingest only; it has just its header row when no file failed.
+  Files the bulk ingest skips because their type is not supported are in neither file.
+- Both routes need the same authorization, answer `409` while a bulk ingest runs for the project and `404` when the
+  project has no result file. `POST .../bulk-ingest/finalize` deletes both files.
+
 ## Endpoint reference
 
 The ingest endpoints are part of the API's [OpenAPI documentation](openapi.md), under the paths starting with

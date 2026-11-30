@@ -41,6 +41,19 @@ object IngestFailure {
     case _                       => internalErrorCode
   }
 
+  /** The message the failure's 422 or 500 body carries; it never holds a server path. */
+  def clientMessage(t: Throwable): String = t match {
+    case IngestRejected(_, message)                 => message
+    case e: SipiCliError if isUploadContentError(e) => e.clientMessage
+    case _                                          => internalMessage
+  }
+
+  /** sipi's correlation ID for a sipi failure, else the current one. */
+  def correlationId(t: Throwable): UIO[CorrelationId] = t match {
+    case e: SipiCliError => ZIO.succeed(CorrelationId(e.correlationId))
+    case _               => CorrelationId.current
+  }
+
   def toApiProblem(t: Throwable): URIO[Any, ApiProblem] =
     t match {
       case IngestRejected(code, message) =>

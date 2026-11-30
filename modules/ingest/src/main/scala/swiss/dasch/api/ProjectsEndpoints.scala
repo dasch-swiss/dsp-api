@@ -240,7 +240,7 @@ final case class ProjectsEndpoints(base: BaseEndpoints) {
     .description(
       "Finalizes the bulk ingest. " +
         "This will remove the files from the `tmp/<project_shortcode>` directory and the directory itself. " +
-        "This will remove also the mapping.csv file. " +
+        "This will remove also the mapping.csv and failed.csv files. " +
         "Will return 409 Conflict if a bulk-ingest is currently running for the project. " +
         writeScopeAuthorization,
     )
@@ -257,6 +257,20 @@ final case class ProjectsEndpoints(base: BaseEndpoints) {
     .out(stringBody)
     .out(header(HeaderNames.ContentType, "text/csv"))
     .out(header(HeaderNames.ContentDisposition, "attachment; filename=mapping.csv"))
+    .tag("bulk-ingest")
+
+  val getBulkIngestFailedCsv = base.secureEndpoint.get
+    .in(projects / shortcodePathVar / "bulk-ingest" / "failed.csv")
+    .description(
+      "Get the files that failed in the last bulk ingest. " +
+        "The result is a csv with the following structure: `original,error_code,message,correlation_id`. " +
+        "`error_code` and `message` are those an upload of the file alone gets in its 422 or 500 body. " +
+        "Will return 409 Conflict if a bulk-ingest is currently running for the project. " +
+        writeScopeAuthorization,
+    )
+    .out(stringBody)
+    .out(header(HeaderNames.ContentType, "text/csv"))
+    .out(header(HeaderNames.ContentDisposition, "attachment; filename=failed.csv"))
     .tag("bulk-ingest")
 
   val postBulkIngestUpload = base.secureEndpoint.post
@@ -298,6 +312,7 @@ final case class ProjectsEndpoints(base: BaseEndpoints) {
       postBulkIngest,
       postBulkIngestFinalize,
       getBulkIngestMappingCsv,
+      getBulkIngestFailedCsv,
       postBulkIngestUpload,
       postExport,
       postImport,

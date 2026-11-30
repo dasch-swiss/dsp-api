@@ -88,14 +88,17 @@ final case class BulkIngestService(
       importDir   <- storage.getImportFolder(project)
       _           <- ZIO.fail(new IOException(s"Import directory '$importDir' does not exist")).unlessZIO(Files.exists(importDir))
       mappingFile <- createMappingFile(project, importDir)
-      _           <- ZIO.logInfo(s"Import dir: $importDir, mapping file: $mappingFile")
+      failedFile  <- createFailedFile(project, importDir)
+      lock        <- Semaphore.make(1)
+      resultFiles  = ResultFiles(importDir, mappingFile, failedFile, lock)
+      _           <- ZIO.logInfo(s"Import dir: $importDir, mapping file: $mappingFile, failed file: $failedFile")
       total       <- StorageService.findInPath(importDir, FileFilters.isNonHiddenRegularFile).runCount
       _           <- ZIO.logInfo(s"Found $total ingest candidates.")
       _           <- projectService.findOrCreateProject(project)
       sum         <-
         StorageService
           .findInPath(importDir, FileFilters.isSupported)
-          .mapZIOPar(config.bulkMaxParallel)(file => ingestFileAndUpdateMapping(project, importDir, mappingFile, file))
+          .mapZIOPar(config.bulkMaxParallel)(file => ingestFileAndRecordResult(project, resultFiles, file))
           .runFold(IngestResult())(_ + _)
       _ <- {
         val countAssets  = sum.success + sum.failed
@@ -119,45 +122,72 @@ final case class BulkIngestService(
       .as(mappingFile)
   }
 
+  /** Lists the failures of the last bulk ingest only, so a file that a rerun ingests is no longer listed. */
+  private def createFailedFile(project: ProjectShortcode, importDir: Path): IO[IOException, Path] = {
+    val failedFile = getFailedCsvFile(importDir, project)
+    Files.writeLines(failedFile, List("original,error_code,message,correlation_id")).as(failedFile)
+  }
+
   private def getMappingCsvFile(importDir: Path, project: ProjectShortcode) =
     importDir.parent.head / s"mapping-$project.csv"
 
-  private def ingestFileAndUpdateMapping(
+  private def getFailedCsvFile(importDir: Path, project: ProjectShortcode) =
+    importDir.parent.head / s"failed-$project.csv"
+
+  private def ingestFileAndRecordResult(
     project: ProjectShortcode,
-    importDir: Path,
-    mappingFile: Path,
+    resultFiles: ResultFiles,
     file: Path,
   ): UIO[IngestResult] =
     CorrelationId.withNew {
       ingestService
         .ingestFile(file, project)
-        .flatMap(asset => updateMappingCsv(asset, file, importDir, mappingFile))
+        .flatMap(asset => resultFiles.addIngested(file, asset))
         .as(IngestResult.success)
         .catchAllCause { cause =>
-          val relative = importDir.relativize(file)
+          val relative = resultFiles.importDir.relativize(file)
           cause.failureOrCause match {
             case _ if cause.isInterruptedOnly              => ZIO.interrupt
             case Left(e) if IngestFailure.isClientError(e) =>
-              ZIO
-                .logAnnotate("error_code", IngestFailure.errorCode(e))(ZIO.logWarning(s"Rejected file $relative"))
-                .as(IngestResult.failed)
+              ZIO.logAnnotate("error_code", IngestFailure.errorCode(e))(ZIO.logWarning(s"Rejected file $relative")) *>
+                recordFailure(resultFiles, file, e)
             case _ =>
-              ZIO
-                .logAnnotate("error_code", IngestFailure.errorCode(cause.squash))(
-                  ZIO.logErrorCause(s"Error ingesting file $relative", cause),
-                )
-                .as(IngestResult.failed)
+              val e = cause.squash
+              ZIO.logAnnotate("error_code", IngestFailure.errorCode(e))(
+                ZIO.logErrorCause(s"Error ingesting file $relative", cause),
+              ) *> recordFailure(resultFiles, file, e)
           }
         }
     }
 
-  private def updateMappingCsv(asset: Asset, fileToIngest: Path, importDir: Path, csv: Path) =
-    ZIO.logInfo(s"Updating mapping file $csv, $asset") *> {
-      val ingestedFileRelativePath = CsvUtil.escapeCsvValue(s"${importDir.relativize(fileToIngest)}")
-      val derivativeFilename       = CsvUtil.escapeCsvValue(asset.derivative.filename.toString)
-      val line                     = s"$ingestedFileRelativePath,$derivativeFilename"
-      Files.writeLines(csv, Seq(line), openOptions = Set(StandardOpenOption.APPEND))
-    }
+  private def recordFailure(resultFiles: ResultFiles, file: Path, e: Throwable): UIO[IngestResult] =
+    IngestFailure
+      .correlationId(e)
+      .flatMap(id => resultFiles.addFailed(file, IngestFailure.errorCode(e), IngestFailure.clientMessage(e), id))
+      .catchAll(io =>
+        ZIO.logErrorCause(s"Unable to record failed file ${resultFiles.importDir.relativize(file)}", Cause.fail(io)),
+      )
+      .as(IngestResult.failed)
+
+  /** The result files of one bulk ingest; `lock` serialises the appends of files ingested in parallel. */
+  private final case class ResultFiles(importDir: Path, mapping: Path, failed: Path, lock: Semaphore) {
+
+    def addIngested(file: Path, asset: Asset): IO[IOException, Unit] =
+      ZIO.logInfo(s"Updating mapping file $mapping, $asset") *>
+        append(mapping, Seq(importDir.relativize(file).toString, asset.derivative.filename.toString))
+
+    def addFailed(file: Path, errorCode: String, message: String, id: CorrelationId): IO[IOException, Unit] =
+      append(failed, Seq(importDir.relativize(file).toString, errorCode, message, id.value))
+
+    private def append(csv: Path, row: Seq[String]): IO[IOException, Unit] =
+      lock.withPermit(
+        Files.writeLines(
+          csv,
+          Seq(row.map(CsvUtil.escapeCsvValue).mkString(",")),
+          openOptions = Set(StandardOpenOption.APPEND),
+        ),
+      )
+  }
 
   def finalizeBulkIngest(
     shortcode: ProjectShortcode,
@@ -174,18 +204,26 @@ final case class BulkIngestService(
       mappingCsv = getMappingCsvFile(importDir, shortcode)
       _         <- storage.deleteRecursive(importDir)
       _         <- storage.delete(mappingCsv)
+      _         <- Files.deleteIfExists(getFailedCsvFile(importDir, shortcode))
       _         <- ZIO.logInfo(s"Finished finalizing bulk ingest for project $shortcode")
     } yield ()
 
   def getBulkIngestMappingCsv(shortcode: ProjectShortcode): IO[Option[IOException], Option[String]] =
+    readResultCsv(shortcode, getMappingCsvFile)
+
+  def getBulkIngestFailedCsv(shortcode: ProjectShortcode): IO[Option[IOException], Option[String]] =
+    readResultCsv(shortcode, getFailedCsvFile)
+
+  private def readResultCsv(
+    shortcode: ProjectShortcode,
+    csvFile: (Path, ProjectShortcode) => Path,
+  ): IO[Option[IOException], Option[String]] =
     withSemaphore(shortcode) {
       for {
         importDir <- storage.getImportFolder(shortcode)
-        mappingCsv = getMappingCsvFile(importDir, shortcode)
-        mapping   <- ZIO.whenZIO(Files.exists(mappingCsv)) {
-                     Files.readAllLines(mappingCsv).map(_.mkString("\n"))
-                   }
-      } yield mapping
+        csv        = csvFile(importDir, shortcode)
+        content   <- ZIO.whenZIO(Files.exists(csv))(Files.readAllLines(csv).map(_.mkString("\n")))
+      } yield content
     }
 
   private val ChunkSize = 64 * 1024 // larger chunk size; better for larger files
