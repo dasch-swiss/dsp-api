@@ -1,13 +1,30 @@
-name: CI
+name: App CI
 
-on: [ push ]
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, reopened, synchronize]
 
 # Prevent wasting resources by canceling in-progress runs when a new run is triggered
-# on the same branch. main is exempt: cancelling it mid-upload leaves a pixeleye
-# build that never completes, and every later build queues behind it.
+# on the same branch. main is exempt and gets one group per commit: cancelling it
+# mid-upload leaves a pixeleye build that never completes, and a pending main run
+# replaced by a newer one would leave its pushed range unchecked, since each run
+# tests only its own range.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: app-ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    working-directory: frontend
+
+# Every app job is skipped for a change that does not touch the app (`needs.changes.outputs.app`) and
+# for release-please PRs, like the API jobs in build-and-test.yml. Never move this to a `paths:`
+# filter: a workflow skipped by `paths:` never reports, and a required check that never reports blocks
+# the PR. The guards use `!cancelled()` and test `!= 'false'` / `!= 'true'`, so a failed `changes`
+# job runs the app jobs instead of skipping them as passed.
 
 jobs:
 
@@ -17,104 +34,96 @@ jobs:
     permissions:
       contents: read
     outputs:
+      app: ${{ steps.detect.outputs.app }}
       automation_skip: ${{ steps.detect.outputs.automation_skip }}
       only_workflows: ${{ steps.detect.outputs.only_workflows }}
       docs_only: ${{ steps.detect.outputs.docs_only }}
       bot_push: ${{ steps.detect.outputs.bot_push }}
     steps:
+      # On a PR the checkout is the merge commit, whose first parent is the base tip, so
+      # HEAD^1..HEAD is the PR's own change. On a push to main, BEFORE..HEAD is the pushed range.
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2   # shallow; depth-2 covers merge-base for branches off latest main
+          fetch-depth: 2
+          persist-credentials: false
       - id: detect
+        working-directory: .
         # Pass GitHub context via `env:` (NOT inline `${{ ... }}` in the script
         # body) — inline interpolation is a documented shell-injection vector:
         # a crafted commit message could break out of the string. Inside bash,
         # references are normal `$VAR` expansions and are safe.
         # https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-an-intermediate-environment-variable
         env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
           COMMIT_AUTHOR: ${{ github.event.head_commit.author.username }}
-          GH_REF: ${{ github.ref }}
-          ACTOR: ${{ github.actor }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
 
-          # bot_push: a bot pushed to a feature branch (Renovate, dasch-bot-app
-          # incl. the OpenAPI spec-bump PRs). Used to skip pixeleye capture —
-          # bot updates don't need a visual review. main is never skipped so
-          # the baseline stays complete.
+          # bot_push: a bot opened the PR (Renovate, Dependabot, dasch-bot-app incl. the OpenAPI
+          # spec-bump PRs). Used to skip pixeleye capture — bot updates don't need a visual review.
+          # main is never skipped so the baseline stays complete.
           bot_push="false"
-          if [ "$GH_REF" != "refs/heads/main" ]; then
-            case "$ACTOR" in
-              renovate\[bot\]|dasch-bot-app\[bot\]) bot_push="true" ;;
-            esac
-            case "$GH_REF" in
-              refs/heads/renovate/*|refs/heads/chore/update-dsp-api-openapi-spec-*) bot_push="true" ;;
-            esac
-          fi
+          case "$PR_AUTHOR" in
+            renovate\[bot\]|dependabot\[bot\]|dasch-bot-app\[bot\]) bot_push="true" ;;
+          esac
+          case "$HEAD_REF" in
+            renovate/*|dependabot/*|chore/update-dsp-api-openapi-spec-*) bot_push="true" ;;
+          esac
           echo "bot_push=$bot_push" >> "$GITHUB_OUTPUT"
 
-          # Existing daschbot / release-please skip — consolidated.
-          # COMMIT_MSG / COMMIT_AUTHOR are empty on PR events (not used by ci.yml
-          # today, but defensively preserved). Empty strings don't match either
-          # pattern, so automation_skip=false — same outcome as the prior
-          # null-guard (head_commit == null || !startsWith(...)).
+          # A release merge on main (dsp-api's release subject is `chore(main): Release …`).
+          # COMMIT_MSG and COMMIT_AUTHOR are empty on PR events, so automation_skip=false there.
+          shopt -s nocasematch
           if [[ "$COMMIT_MSG" == "chore(main): release"* || "$COMMIT_AUTHOR" == "daschbot" ]]; then
             echo "automation_skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "automation_skip=false" >> "$GITHUB_OUTPUT"
           fi
+          shopt -u nocasematch
 
-          # Tag and direct-main pushes: full pipeline (no path-based skip).
-          if [[ "$GH_REF" == refs/tags/* ]] || [ "$GH_REF" = "refs/heads/main" ]; then
-            echo "only_workflows=false" >> "$GITHUB_OUTPUT"
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          # --no-renames lists a move's source path too. quotePath=false keeps non-ASCII paths
+          # unquoted for the `^` anchors. Any failure to compute the diff runs everything.
+          files=""
+          if [ "$EVENT" = "pull_request" ]; then
+            files=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD || true)
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
+            && git fetch --no-tags --depth=1 origin "$BEFORE" 2>/dev/null; then
+            files=$(git -c core.quotePath=false diff --no-renames --name-only "$BEFORE" HEAD || true)
+          fi
+          printf '%s\n' "$files"
+          if [ -z "$files" ]; then
+            echo "::notice::no changed files computed; running every app job"
+            printf '%s\n' app=true only_workflows=false docs_only=false >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          # Feature branch push: fetch main and three-dot-diff.
-          # No --depth on the fetch — the merge-base may be far back in main's
-          # history; --depth=1 would silently break for any branch even slightly
-          # behind main. Cost: a few seconds, runs once per CI invocation.
-          if ! git fetch --no-tags origin main 2>/dev/null; then
-            echo "::warning::could not fetch origin/main; running full pipeline"
-            echo "only_workflows=false" >> "$GITHUB_OUTPUT"
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          # app: the change touches the app or a file every app build reads.
+          app=false
+          if grep -qE '^(frontend/|MODULE\.bazel(\.lock)?$|\.bazelrc$|\.bazelversion$|\.bazelignore$|platforms/|flake\.(nix|lock)$|\.github/workflows/app-[^/]*\.yml$|\.github/actions/)' <<<"$files"; then
+            app=true
           fi
+          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
 
-          DIFF=$(git diff --name-only origin/main...HEAD 2>/dev/null || true)
-          if [ -z "$DIFF" ]; then
-            # No diff (rare for push events) — fail-safe.
-            echo "only_workflows=false" >> "$GITHUB_OUTPUT"
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # only_workflows: every changed file is under .github/workflows/
-          if echo "$DIFF" | grep -qv '^\.github/workflows/'; then
-            only_workflows="false"
-          else
-            only_workflows="true"
-          fi
-
-          # Author-based override: only bot-authored workflow-only PRs
-          # benefit from the skip. Human edits to workflow files often
-          # change job logic that needs validating in the same PR — force
-          # the full pipeline so the change is exercised.
-          if [ "$only_workflows" = "true" ]; then
-            case "$COMMIT_AUTHOR" in
-              renovate*|dependabot*) ;;       # bot — keep skip
-              *) only_workflows="false" ;;    # human — force full pipeline
+          # only_workflows: a bot PR whose every changed file is under .github/workflows/. Human edits
+          # to workflow files often change job logic that needs validating in the same PR, so they
+          # run the full pipeline.
+          only_workflows="false"
+          if ! grep -qv '^\.github/workflows/' <<<"$files"; then
+            case "$PR_AUTHOR" in
+              renovate\[bot\]|dependabot\[bot\]) only_workflows="true" ;;
             esac
           fi
-
           echo "only_workflows=$only_workflows" >> "$GITHUB_OUTPUT"
 
           # docs_only: every changed file is on a list of paths the built app never reads, so E2E
           # skips. An allow-list, not "nothing under apps/ or libs/": the lockfile, MODULE.bazel,
           # the justfile, flake.nix, tools/ and .storybook all change what E2E runs against.
-          if echo "$DIFF" | grep -qvE '^(docs/|k6/|\.claude/|[^/]+\.md$)'; then
+          # Never true on main: a push to main runs the full pipeline.
+          if [ "$EVENT" != "pull_request" ] || grep -qvE '^frontend/(docs/|k6/|\.claude/|[^/]+\.md$)' <<<"$files"; then
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
           else
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
@@ -124,9 +133,10 @@ jobs:
     name: DSP-APP Linting
     needs: [changes]
     if: |
-      needs.changes.result == 'success' &&
-      needs.changes.outputs.automation_skip == 'false' &&
-      needs.changes.outputs.only_workflows == 'false'
+      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
+      needs.changes.outputs.app != 'false' &&
+      needs.changes.outputs.automation_skip != 'true' &&
+      needs.changes.outputs.only_workflows != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -139,7 +149,6 @@ jobs:
         id: bazel
         uses: ./.github/actions/bazel-setup
         with:
-          cache-key-prefix: bazel-disk-lint
           runner-endpoint: ${{ vars.REMOTEBUILD_RUNNER_ENDPOINT }}
           ca-cert: ${{ secrets.REMOTEBUILD_CA_CERT }}
           client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
@@ -147,7 +156,7 @@ jobs:
       - name: Run lint
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-lint.json
-        run: nix develop --command just lint
+        run: nix develop ..#frontend --command just lint
       - name: Upload the build event logs
         if: always()
         uses: actions/upload-artifact@v7
@@ -160,9 +169,10 @@ jobs:
     name: DSP-APP Unit tests
     needs: [changes]
     if: |
-      needs.changes.result == 'success' &&
-      needs.changes.outputs.automation_skip == 'false' &&
-      needs.changes.outputs.only_workflows == 'false'
+      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
+      needs.changes.outputs.app != 'false' &&
+      needs.changes.outputs.automation_skip != 'true' &&
+      needs.changes.outputs.only_workflows != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -175,7 +185,6 @@ jobs:
         id: bazel
         uses: ./.github/actions/bazel-setup
         with:
-          cache-key-prefix: bazel-disk-test
           runner-endpoint: ${{ vars.REMOTEBUILD_RUNNER_ENDPOINT }}
           ca-cert: ${{ secrets.REMOTEBUILD_CA_CERT }}
           client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
@@ -183,7 +192,7 @@ jobs:
       - name: Run test
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-test.json --execution_log_json_file=${{ runner.temp }}/exec.json
-        run: nix develop --command just test
+        run: nix develop ..#frontend --command just test
       - name: Count actions by mnemonic and runner
         if: always()
         run: |
@@ -208,10 +217,11 @@ jobs:
     name: DSP-APP E2E tests (${{ matrix.runner }})
     needs: [changes]
     if: |
-      needs.changes.result == 'success' &&
-      needs.changes.outputs.automation_skip == 'false' &&
-      needs.changes.outputs.only_workflows == 'false' &&
-      needs.changes.outputs.docs_only == 'false'
+      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
+      needs.changes.outputs.app != 'false' &&
+      needs.changes.outputs.automation_skip != 'true' &&
+      needs.changes.outputs.only_workflows != 'true' &&
+      needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -235,7 +245,6 @@ jobs:
         id: bazel
         uses: ./.github/actions/bazel-setup
         with:
-          cache-key-prefix: bazel-disk-e2e-${{ matrix.runner }}
           cypress: 'true'
           runner-endpoint: ${{ vars.REMOTEBUILD_RUNNER_ENDPOINT }}
           ca-cert: ${{ secrets.REMOTEBUILD_CA_CERT }}
@@ -245,35 +254,24 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/Cypress
-          key: cypress-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: cypress-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
           restore-keys: cypress-${{ runner.os }}-
-      # .bazelignore keeps this checkout out of the dsp-app workspace.
-      - name: Checkout DSP-API repo
-        uses: actions/checkout@v7
-        with:
-          repository: dasch-swiss/dsp-api
-          ref: main
-          path: dsp-api
-          persist-credentials: false
       # The install, type-check and build below run while the stack starts; `Wait for the API`
       # joins it before Cypress. A background process outlives its step, not its job.
+      # The stack runs the published daschswiss/knora-api:latest image, not this checkout's API.
       - name: Start the API in the background
-        env:
-          DSP_API_DIR: dsp-api
         run: |
-          (rc=0; nix develop .#e2e --command just e2e-stack-start || rc=$?; echo "$rc" >"$RUNNER_TEMP/e2e-stack.status") \
+          (rc=0; nix develop ..#frontend-e2e --command just e2e-stack-start || rc=$?; echo "$rc" >"$RUNNER_TEMP/e2e-stack.status") \
             </dev/null >"$RUNNER_TEMP/e2e-stack.log" 2>&1 &
       - name: Type-check e2e specs
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-e2e-typecheck.json
-        run: nix develop .#e2e --command just typecheck-e2e
+        run: nix develop ..#frontend-e2e --command just typecheck-e2e
       - name: Build the app
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-e2e-build.json
-        run: nix develop .#e2e --command just build //apps/dsp-app:dist
+        run: nix develop ..#frontend-e2e --command just build //frontend/apps/dsp-app:dist
       - name: Wait for the API
-        env:
-          DSP_API_DIR: dsp-api
         run: |
           status_file="$RUNNER_TEMP/e2e-stack.status"
           for _ in $(seq 300); do [ ! -f "$status_file" ] || break; sleep 2; done
@@ -282,12 +280,12 @@ jobs:
           echo "::endgroup::"
           [ -f "$status_file" ] || { echo "::error::just e2e-stack-start did not finish within 10 minutes"; exit 1; }
           [ "$(cat "$status_file")" = 0 ] || { echo "::error::just e2e-stack-start failed"; exit 1; }
-          nix develop .#e2e --command just e2e-stack-wait
+          nix develop ..#frontend-e2e --command just e2e-stack-wait
       - name: Run e2e tests
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-e2e.json
           SPECS: ${{ matrix.specs }}
-        run: nix develop .#e2e --command just e2e "$SPECS"
+        run: nix develop ..#frontend-e2e --command just e2e "$SPECS"
       - name: Upload the build event logs
         if: always()
         uses: actions/upload-artifact@v7
@@ -300,7 +298,7 @@ jobs:
         if: failure()
         with:
           name: cypress-snapshots-${{ matrix.runner }}
-          path: apps/dsp-app/cypress/fixtures/screenshots
+          path: frontend/apps/dsp-app/cypress/fixtures/screenshots
       - name: Check Docker Container Logs
         if: failure()
         run: |
@@ -311,18 +309,17 @@ jobs:
   dsp-app-e2e-tests-status:
     name: DSP-APP E2E tests
     needs: [changes, dsp-app-e2e-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
-      - name: Verify CI integrity and aggregate matrix result
+      - name: Aggregate matrix result
+        working-directory: .
+        env:
+          RESULT: ${{ needs.dsp-app-e2e-tests.result }}
         run: |
-          if [ "${{ needs.changes.result }}" != "success" ]; then
-            echo "::error::changes job failed (${{ needs.changes.result }}); refusing to report green"
-            exit 1
-          fi
-          result="${{ needs.dsp-app-e2e-tests.result }}"
-          if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
-            echo "One or more e2e matrix runners failed (result: $result)"
+          if [ "$RESULT" != "success" ] && [ "$RESULT" != "skipped" ]; then
+            echo "One or more e2e matrix runners failed (result: $RESULT)"
             exit 1
           fi
 
@@ -330,9 +327,10 @@ jobs:
     name: Storybook Interaction Tests (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [changes]
     if: |
-      needs.changes.result == 'success' &&
-      needs.changes.outputs.automation_skip == 'false' &&
-      needs.changes.outputs.only_workflows == 'false'
+      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
+      needs.changes.outputs.app != 'false' &&
+      needs.changes.outputs.automation_skip != 'true' &&
+      needs.changes.outputs.only_workflows != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -349,18 +347,17 @@ jobs:
         id: bazel
         uses: ./.github/actions/bazel-setup
         with:
-          cache-key-prefix: bazel-disk-storybook
           runner-endpoint: ${{ vars.REMOTEBUILD_RUNNER_ENDPOINT }}
           ca-cert: ${{ secrets.REMOTEBUILD_CA_CERT }}
           client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
           client-key: ${{ secrets.REMOTEBUILD_CLIENT_KEY }}
-      # No `just storybook-build` step: storybook-test builds //:storybook itself, and the breakpoint
-      # stories that recipe adds are built by the `Gate (just ci)` job.
+      # No `just storybook-build` step: storybook-test builds //frontend:storybook itself, and the
+      # breakpoint stories that recipe adds are built by the `Gate (just ci)` job.
       - name: Run interaction tests
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-storybook-test.json
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: nix develop --command just storybook-test "--shard=$SHARD"
+        run: nix develop ..#frontend --command just storybook-test "--shard=$SHARD"
       - name: Upload the build event logs
         if: always()
         uses: actions/upload-artifact@v7
@@ -372,18 +369,17 @@ jobs:
   storybook-tests-status:
     name: Storybook Interaction Tests
     needs: [changes, storybook-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
-      - name: Verify CI integrity and aggregate matrix result
+      - name: Aggregate matrix result
+        working-directory: .
+        env:
+          RESULT: ${{ needs.storybook-tests.result }}
         run: |
-          if [ "${{ needs.changes.result }}" != "success" ]; then
-            echo "::error::changes job failed (${{ needs.changes.result }}); refusing to report green"
-            exit 1
-          fi
-          result="${{ needs.storybook-tests.result }}"
-          if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
-            echo "One or more Storybook shards failed (result: $result)"
+          if [ "$RESULT" != "success" ] && [ "$RESULT" != "skipped" ]; then
+            echo "One or more Storybook shards failed (result: $RESULT)"
             exit 1
           fi
 
@@ -391,17 +387,18 @@ jobs:
     name: Pixeleye Snapshots
     needs: [changes]
     if: |
-      needs.changes.result == 'success' &&
-      needs.changes.outputs.automation_skip == 'false' &&
-      needs.changes.outputs.only_workflows == 'false' &&
-      needs.changes.outputs.bot_push == 'false'
+      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
+      needs.changes.outputs.app != 'false' &&
+      needs.changes.outputs.automation_skip != 'true' &&
+      needs.changes.outputs.only_workflows != 'true' &&
+      needs.changes.outputs.bot_push != 'true'
     # The pixeleye CLI bundles Playwright 1.59.0, which cannot install its OS dependencies on
     # ubuntu-26.04, the image ubuntu-latest moved to. Unpin when the CLI's Playwright supports it.
     runs-on: ubuntu-24.04
     # Capture only: this job uploads snapshots and never decides anything. The
-    # verdict reaches the PR as the commit status `Pixeleye – dasch-swiss/dsp-app`,
-    # posted by the pixeleye GitHub App and updated the moment a build is approved
-    # (DEV-7471). Never re-run this job to refresh that status: it uploads a NEW
+    # verdict reaches the PR as a commit status the Pixeleye GitHub App posts on the
+    # PR's head commit (the CLI reads it from the event payload) and updates the
+    # moment a build is approved (DEV-7471). Never re-run this job to refresh that status: it uploads a NEW
     # build for the same SHA, which is `unreviewed` again and discards the
     # approval. continue-on-error guards infrastructure failure (VM down, expired
     # token); the CLI exits 0 on every verdict, so a visual diff never fails it.
@@ -411,8 +408,7 @@ jobs:
     timeout-minutes: 30
     # A concurrency group holds one running + one pending job; a newly queued
     # job cancels the pending one regardless of cancel-in-progress. main gets
-    # its own group so a PR job can never bump its baseline build (PR #3527's
-    # merge lost its build that way). Cost: at most one main + one PR upload
+    # its own group so a PR job can never bump its baseline build. Cost: at most one main + one PR upload
     # hit the VM at once.
     concurrency:
       group: ${{ github.ref == 'refs/heads/main' && 'pixeleye-main' || 'pixeleye-shared-vm' }}
@@ -426,6 +422,7 @@ jobs:
           # Full history required: the CLI resolves baselines with
           # `git log -n 128` and `git merge-base HEAD <targetBranch>`.
           fetch-depth: 0
+          persist-credentials: false
       - name: Fetch main for merge-base
         # `git merge-base HEAD main` cannot resolve `origin/main`, so main must
         # exist as a local ref. Skipped on main itself, where the fetch would
@@ -436,7 +433,6 @@ jobs:
         id: bazel
         uses: ./.github/actions/bazel-setup
         with:
-          cache-key-prefix: bazel-disk-pixeleye
           runner-endpoint: ${{ vars.REMOTEBUILD_RUNNER_ENDPOINT }}
           ca-cert: ${{ secrets.REMOTEBUILD_CA_CERT }}
           client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
@@ -450,12 +446,12 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ env.PIXELEYE_BROWSERS_PATH }}
-          key: pixeleye-browsers-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: pixeleye-browsers-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
           restore-keys: pixeleye-browsers-${{ runner.os }}-
       - name: Capture and upload snapshots
         id: capture
         run: |
-          nix develop --command just pixeleye
+          nix develop ..#frontend --command just pixeleye
           echo "uploaded=true" >> "$GITHUB_OUTPUT"
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-pixeleye.json
@@ -482,7 +478,7 @@ jobs:
       - name: Capture and upload breakpoint snapshots
         if: steps.breakpoints-token.outputs.present == 'true'
         continue-on-error: true
-        run: nix develop --command just pixeleye breakpoints
+        run: nix develop ..#frontend --command just pixeleye breakpoints
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-pixeleye-breakpoints.json
           PIXELEYE_BREAKPOINTS_TOKEN: ${{ secrets.PIXELEYE_BREAKPOINTS_TOKEN }}
@@ -507,7 +503,7 @@ jobs:
             [ -n "$token" ] || continue
             curl -sf -X POST "$PIXELEYE_ENDPOINT/v1/client/builds" \
               -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-              -d "{\"shas\":[\"$GITHUB_SHA\"]}" \
+              -d "{\"shas\":[\"$SHA\"]}" \
               | jq -r '.[] | select(.status == "uploading" or .status == "queued-uploading") | .id' \
               | while read -r id; do
                   echo "Aborting pixeleye build $id"
@@ -516,42 +512,43 @@ jobs:
                 done
           done
         env:
+          # The commit the CLI uploaded for: the PR's head on a PR, not the merge commit.
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PIXELEYE_TOKEN: ${{ secrets.PIXELEYE_TOKEN }}
           PIXELEYE_BREAKPOINTS_TOKEN: ${{ secrets.PIXELEYE_BREAKPOINTS_TOKEN }}
           PIXELEYE_ENDPOINT: ${{ vars.PIXELEYE_ENDPOINT }}
 
   pixeleye-status-fallback:
-    # The pixeleye app only posts its status for a commit it received snapshots
-    # for. When none were uploaded — capture skipped (release-please, bot
-    # pushes, bot workflow-only PRs) or pixeleye unreachable — post a green status under the
-    # app's context, or a required `Pixeleye – dasch-swiss/dsp-app` check would
-    # stay pending forever and block the PR. Failing open on an unreachable
+    # The Pixeleye GitHub App only posts its status for a commit it received
+    # snapshots for. When none were uploaded — capture skipped (release-please, bot
+    # PRs, a change that does not touch the app) or pixeleye unreachable — post a
+    # green status under the Pixeleye app's context, or a required Pixeleye check
+    # would stay pending forever and block the PR. Failing open on an unreachable
     # instance is deliberate: one VM with a known DB-pool wedge must not block
     # every merge. The required check must accept any source, not only the app.
     name: Pixeleye Status Fallback
     needs: [changes, pixeleye]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       statuses: write
     steps:
       - name: Report status when no snapshots were uploaded
+        working-directory: .
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
+          # The status goes on the commit the PR shows: its head, not the merge commit.
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          CHANGES_RESULT: ${{ needs.changes.result }}
           CAPTURE_RESULT: ${{ needs.pixeleye.result }}
           UPLOADED: ${{ needs.pixeleye.outputs.uploaded }}
-          # Must match the app's context exactly — note the en dash.
-          CONTEXT: 'Pixeleye – dasch-swiss/dsp-app'
+          # Must match the Pixeleye app's context exactly — note the en dash. It is
+          # `Pixeleye – <team>/<project>`, so renaming the `dsp-api` project in Pixeleye
+          # changes it.
+          CONTEXT: 'Pixeleye – dasch-swiss/dsp-api'
         run: |
           set -euo pipefail
-          if [ "$CHANGES_RESULT" != "success" ]; then
-            echo "::error::changes job failed (${CHANGES_RESULT}); refusing to report green"
-            exit 1
-          fi
           if [ "$UPLOADED" = "true" ]; then
             echo "Snapshots uploaded; the pixeleye app reports the verdict itself."
             exit 0
@@ -570,9 +567,10 @@ jobs:
     name: Gate (just ci)
     needs: [changes]
     if: |
-      needs.changes.result == 'success' &&
-      needs.changes.outputs.automation_skip == 'false' &&
-      needs.changes.outputs.only_workflows == 'false'
+      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
+      needs.changes.outputs.app != 'false' &&
+      needs.changes.outputs.automation_skip != 'true' &&
+      needs.changes.outputs.only_workflows != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -585,7 +583,6 @@ jobs:
         id: bazel
         uses: ./.github/actions/bazel-setup
         with:
-          cache-key-prefix: bazel-disk-gate
           runner-endpoint: ${{ vars.REMOTEBUILD_RUNNER_ENDPOINT }}
           ca-cert: ${{ secrets.REMOTEBUILD_CA_CERT }}
           client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
@@ -595,25 +592,26 @@ jobs:
       - name: Run just ci
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }}
-        run: nix develop --command just ci
+        run: nix develop ..#frontend --command just ci
       - name: Check that just lint rejects a seeded violation
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }}
-        run: nix develop --command just lint-selftest
+        run: nix develop ..#frontend --command just lint-selftest
       # The image has no HEALTHCHECK; ops-deploy's compose healthcheck runs curl inside the
       # container, so a base digest without curl must fail here, not in production.
       - name: Smoke-test the image
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }}
-        run: nix develop --command just nginx-smoke-test
+        run: nix develop ..#frontend --command just nginx-smoke-test
 
   docs-build-test:
     name: Docs Build Test
     needs: [changes]
     if: |
-      needs.changes.result == 'success' &&
-      needs.changes.outputs.automation_skip == 'false' &&
-      needs.changes.outputs.only_workflows == 'false'
+      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
+      needs.changes.outputs.app != 'false' &&
+      needs.changes.outputs.automation_skip != 'true' &&
+      needs.changes.outputs.only_workflows != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -626,6 +624,6 @@ jobs:
       - name: Install Nix
         uses: DeterminateSystems/determinate-nix-action@v3
       - name: Lint documentation
-        run: nix develop --command just docs-lint
+        run: nix develop ..#frontend --command just docs-lint
       - name: Build documentation
-        run: nix develop --command just docs-build
+        run: nix develop ..#frontend --command just docs-build

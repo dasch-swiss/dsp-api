@@ -1,0 +1,43 @@
+name: App CodeQL
+
+# JavaScript/TypeScript analysis of the app in frontend/. Not a required check, so a `paths:` filter is
+# safe here.
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'frontend/**', '.github/workflows/app-codeql-analysis.yml' ]
+  pull_request:
+    branches: [ main ]
+    paths: [ 'frontend/**', '.github/workflows/app-codeql-analysis.yml' ]
+  schedule:
+    - cron: '37 3 * * 5'
+
+jobs:
+  analyze:
+    name: Analyze (javascript)
+    runs-on: ubuntu-latest
+    if: |
+      (github.event.head_commit == null ||
+       !startsWith(github.event.head_commit.message, 'chore(main): Release')) &&
+      !startsWith(github.head_ref, 'release-please')
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # JavaScript needs no build; `paths` keeps the analysis to the app.
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          config: |
+            paths:
+              - frontend
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript/frontend

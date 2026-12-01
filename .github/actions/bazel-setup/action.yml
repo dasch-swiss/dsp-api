@@ -1,13 +1,11 @@
 name: bazel-setup
 description: >
-  Install Nix, restore the pnpm store and the Bazel repository and disk caches, and configure the
-  NativeLink RBE backend. Emits the flags every `nix develop --command just <recipe>` step passes in BAZEL_FLAGS.
+  Set up an app job (app-ci.yml): install Nix, restore the pnpm store and the Bazel repository
+  cache, and configure the NativeLink RBE backend. Emits the flags every
+  `nix develop ..#frontend --command just <recipe>` step passes in BAZEL_FLAGS.
   Runs after actions/checkout, since it reads the lock files and the local bazel-rbe action.
 
 inputs:
-  cache-key-prefix:
-    description: The disk cache's key prefix, one per job, e.g. `bazel-disk-lint`.
-    required: true
   runner-endpoint:
     description: RE-API endpoint of the NativeLink RBE backend.
     required: true
@@ -38,43 +36,30 @@ runs:
       run: echo "CYPRESS_INSTALL_BINARY=0" >> "$GITHUB_ENV"
     - name: Install Nix
       uses: DeterminateSystems/determinate-nix-action@v3
-    # pnpm's default store on Linux; `just install` otherwise downloads every package. Like the
-    # disk cache, only main saves it; a branch restores main's and never writes one of its own.
+    # pnpm's default store on Linux; `just install` otherwise downloads every package. Only main
+    # saves it; a branch restores main's and never writes one of its own.
     - name: Restore and save the pnpm store
       if: github.ref == 'refs/heads/main'
       uses: actions/cache@v6
       with:
         path: ~/.local/share/pnpm/store
-        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
         restore-keys: pnpm-store-${{ runner.os }}-
     - name: Restore the pnpm store
       if: github.ref != 'refs/heads/main'
       uses: actions/cache/restore@v6
       with:
         path: ~/.local/share/pnpm/store
-        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
         restore-keys: pnpm-store-${{ runner.os }}-
+    # The workspace's one repository cache: the key must stay identical to build-and-test.yml's,
+    # whose E2E job is its only writer.
     - name: Restore Bazel repository cache
-      uses: actions/cache@v6
+      uses: actions/cache/restore@v5
       with:
         path: ~/.cache/bazel-repo
-        key: bazel-repo-${{ runner.os }}-${{ hashFiles('MODULE.bazel.lock', 'pnpm-lock.yaml') }}
-        restore-keys: bazel-repo-${{ runner.os }}-
-    # Only main saves the disk cache; a branch restores main's and never writes one of its own.
-    - name: Restore and save Bazel disk cache
-      if: github.ref == 'refs/heads/main'
-      uses: actions/cache@v6
-      with:
-        path: ~/.cache/bazel-disk/dsp-app
-        key: ${{ inputs.cache-key-prefix }}-${{ runner.os }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', '.bazelrc', '.bazelversion') }}-${{ github.sha }}
-        restore-keys: ${{ inputs.cache-key-prefix }}-${{ runner.os }}-
-    - name: Restore Bazel disk cache
-      if: github.ref != 'refs/heads/main'
-      uses: actions/cache/restore@v6
-      with:
-        path: ~/.cache/bazel-disk/dsp-app
-        key: ${{ inputs.cache-key-prefix }}-${{ runner.os }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', '.bazelrc', '.bazelversion') }}-${{ github.sha }}
-        restore-keys: ${{ inputs.cache-key-prefix }}-${{ runner.os }}-
+        key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json', 'frontend/pnpm-lock.yaml') }}
+        restore-keys: bazel-repo-${{ runner.os }}-${{ runner.arch }}-
     - name: Configure RBE
       id: rbe
       uses: ./.github/actions/bazel-rbe

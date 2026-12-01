@@ -16,7 +16,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ~/.cache/bazel-repo
-          key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json') }}
+          key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json', 'frontend/pnpm-lock.yaml') }}
           restore-keys: bazel-repo-${{ runner.os }}-${{ runner.arch }}-
       - name: Set up Remote Build Execution (mTLS + flags)
         id: rbe

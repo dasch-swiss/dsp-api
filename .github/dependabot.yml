@@ -1,0 +1,21 @@
+# Automated version updates are off: Renovate is disabled in .github/renovate.json and library
+# updates are made by hand.
+#
+# The npm entry below is kept solely so that Dependabot security update PRs for the app inherit
+# these settings. open-pull-requests-limit: 0 disables version update PRs for npm; security update
+# PRs are unaffected by the limit. The commit-message settings give them a `fix(deps): …` subject,
+# which commitlint accepts (a type and a scope).
+
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "fix"
+      include: "scope"
+    labels:
+      - "security"
+      - "dependencies"

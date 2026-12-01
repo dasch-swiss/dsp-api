@@ -1,0 +1,4 @@
+# The organization's larger GitHub-hosted runner, which actionlint does not know.
+self-hosted-runner:
+  labels:
+    - ubuntu-latest-large-runner

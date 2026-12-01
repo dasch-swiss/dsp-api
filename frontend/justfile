@@ -345,7 +345,7 @@ playwright-version-check:
 visibility-check:
     scripts/visibility-check.sh
 
-# Fail when main's branch protection requires a check no ci.yml job is named (needs admin `gh`; not in CI)
+# Fail when main's ruleset requires a check that no job in .github/workflows/ is named (not in CI)
 check-required-checks:
     scripts/check-required-checks.sh
 

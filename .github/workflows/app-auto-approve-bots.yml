@@ -1,5 +1,7 @@
-name: Auto-approve bot PRs
+name: Auto-approve OpenAPI spec-bump PRs
 
+# Approves only the app's OpenAPI spec-bump PRs (app-openapi-sync.yml), which the DaSCH Bot App opens
+# with auto-merge armed. Every other PR, bot or human, keeps its human review.
 on:
   pull_request_target:
     types: [opened, reopened, synchronize]
@@ -11,16 +13,16 @@ jobs:
   auto-approve:
     runs-on: ubuntu-latest
     # Gate on the PR author, not github.actor: on `synchronize` the actor is
-    # whoever pushed, so a maintainer merging main into a bot branch would
-    # otherwise skip the approval (that is what left #3282 blocked).
-    if: contains(fromJSON('["renovate[bot]", "dasch-bot-app[bot]"]'), github.event.pull_request.user.login)
+    # whoever pushed, so a maintainer updating the bot branch would otherwise
+    # skip the approval.
+    # This workflow never checks out the PR, so pull_request_target runs no PR code.
+    if: >-
+      github.event.pull_request.user.login == 'dasch-bot-app[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'chore/update-dsp-api-openapi-spec-') &&
+      github.event.pull_request.head.repo.full_name == github.repository
     steps:
-      # Approval is gated on auto-merge already being armed, which is what keeps
-      # manual review enforced where it matters:
-      #   - Renovate arms it only for rules with automerge:true (patch/minor);
-      #     major PRs (automerge:false) never set autoMergeRequest.
-      #   - The DaSCH Bot App arms it on dsp-api spec-bump PRs (see openapi-sync.yml).
-      # Any other bot PR without auto-merge stays unapproved and needs a human.
+      # Approval is gated on auto-merge already being armed: app-openapi-sync.yml arms it on every
+      # spec-bump PR it opens, so a PR without it was not opened to merge unattended.
       - name: Check if auto-merge was requested
         id: check
         env:
@@ -29,8 +31,8 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # Poll: both bots arm auto-merge in a separate call *after* opening the
-          # PR (openapi-sync.yml retries it while GitHub computes mergeability), so on the
+          # Poll: the bot arms auto-merge in a separate call *after* opening the
+          # PR (app-openapi-sync.yml retries it while GitHub computes mergeability), so on the
           # `opened` event autoMergeRequest can still be null for a few seconds.
           # Reading it once would skip the approval and leave the PR blocked.
           result=false

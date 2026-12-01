@@ -1,14 +1,14 @@
-name: PR Preview
+name: App PR Preview
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, closed]
     paths:
-      - 'apps/dsp-app/src/**'
-      - 'apps/dsp-app/BUILD.bazel'
-      - 'apps/dsp-app/image/**'
-      - 'libs/**'
-      - 'nginx/**'
+      - 'frontend/apps/dsp-app/src/**'
+      - 'frontend/apps/dsp-app/BUILD.bazel'
+      - 'frontend/apps/dsp-app/image/**'
+      - 'frontend/libs/**'
+      - 'frontend/nginx/**'
   workflow_dispatch:
   schedule:
     - cron: '0 2 * * *'  # daily at 02:00 UTC — clean up stale previews
@@ -30,6 +30,9 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
+    defaults:
+      run:
+        working-directory: frontend
     env:
       SERVICE_NAME: dsp-app-pr-${{ github.event.pull_request.number }}
       IMAGE_TAG: pr-${{ github.event.pull_request.number }}
@@ -51,7 +54,7 @@ jobs:
       - name: Build Angular app (preview configuration)
         env:
           BAZEL_FLAGS: ${{ steps.rbe.outputs.flags }} --lockfile_mode=error --build_event_json_file=${{ runner.temp }}/bep-build.json
-        run: nix develop --command just build "$PREVIEW_CONFIG"
+        run: nix develop ..#frontend --command just build "$PREVIEW_CONFIG"
 
       - name: Authenticate to Google Cloud
         id: auth
@@ -76,7 +79,7 @@ jobs:
           REPOSITORY: ${{ secrets.GCP_ARTIFACT_REGISTRY }}/dsp-app
         run: |
           set -euo pipefail
-          digest="$(nix develop --command just docker-push-preview "$REPOSITORY" "$IMAGE_TAG" "$PREVIEW_CONFIG" | tail -n1)"
+          digest="$(nix develop ..#frontend --command just docker-push-preview "$REPOSITORY" "$IMAGE_TAG" "$PREVIEW_CONFIG" | tail -n1)"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Upload the build event logs
@@ -165,25 +168,34 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
+    defaults:
+      run:
+        working-directory: frontend
     steps:
+      # Runs before the checkout, so not in frontend/.
       - name: Resolve open PR for branch
         id: pr
+        working-directory: .
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
         run: |
           PR_NUMBER=$(gh pr list \
-            --repo "${{ github.repository }}" \
-            --head "${{ github.ref_name }}" \
+            --repo "$REPO" \
+            --head "$BRANCH" \
             --state open \
             --json number \
             --jq '.[0].number // empty')
           if [ -z "$PR_NUMBER" ]; then
-            echo "::error::No open PR found for branch '${{ github.ref_name }}'. Open a PR first, then re-run this workflow."
+            echo "::error::No open PR found for branch '$BRANCH'. Open a PR first, then re-run this workflow."
             exit 1
           fi
-          echo "number=${PR_NUMBER}" >> $GITHUB_OUTPUT
-          echo "SERVICE_NAME=dsp-app-pr-${PR_NUMBER}" >> $GITHUB_ENV
-          echo "IMAGE_TAG=pr-${PR_NUMBER}" >> $GITHUB_ENV
+          echo "number=${PR_NUMBER}" >> "$GITHUB_OUTPUT"
+          {
+            echo "SERVICE_NAME=dsp-app-pr-${PR_NUMBER}"
+            echo "IMAGE_TAG=pr-${PR_NUMBER}"
+          } >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v7
 
@@ -202,7 +214,7 @@ jobs:
       - name: Build Angular app (preview configuration)
         env:
           BAZEL_FLAGS: ${{ steps.rbe.outputs.flags }} --lockfile_mode=error --build_event_json_file=${{ runner.temp }}/bep-build.json
-        run: nix develop --command just build "$PREVIEW_CONFIG"
+        run: nix develop ..#frontend --command just build "$PREVIEW_CONFIG"
 
       - name: Authenticate to Google Cloud
         id: auth
@@ -227,7 +239,7 @@ jobs:
           REPOSITORY: ${{ secrets.GCP_ARTIFACT_REGISTRY }}/dsp-app
         run: |
           set -euo pipefail
-          digest="$(nix develop --command just docker-push-preview "$REPOSITORY" "$IMAGE_TAG" "$PREVIEW_CONFIG" | tail -n1)"
+          digest="$(nix develop ..#frontend --command just docker-push-preview "$REPOSITORY" "$IMAGE_TAG" "$PREVIEW_CONFIG" | tail -n1)"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Upload the build event logs

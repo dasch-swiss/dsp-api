@@ -52,8 +52,10 @@ flags (`--remote_download_toplevel`, `--remote_local_fallback`, `--remote_timeou
 `--remote_max_connections`, `--repository_cache`) live in `.bazelrc` — they are safe no-ops when no
 remote is configured. `--remote_download_toplevel` also governs local disk-cache hits, so
 `--remote_download_regex` forces the scalafmt `.fmt.output` files down (see `.bazelrc`). External archives
-(http_archive, Maven) are cached via `--repository_cache` (`~/.cache/bazel-repo`) plus an `actions/cache` step
-keyed on `MODULE.bazel.lock`. The local disk cache (see below) is off on CI: the `bazel-rbe` action appends
+(http_archive, Maven, npm) are cached via `--repository_cache` (`~/.cache/bazel-repo`) plus an `actions/cache`
+step keyed on every file that pins a download (`MODULE.bazel`, `MODULE.bazel.lock`, `maven_install.json`,
+`frontend/pnpm-lock.yaml`); the key is the same in every workflow, and only the E2E job of
+`build-and-test.yml` saves it, on `main`. The local disk cache (see below) is off on CI: the `bazel-rbe` action appends
 `build --disk_cache=` to `user.bazelrc`.
 
 Fork PRs (no secrets) get empty flags → a cold local build, unchanged from before.
@@ -69,8 +71,9 @@ flags (e.g. a different `--disk_cache` path or size) go in a gitignored `user.ba
 ## What runs remotely
 
 Every RBE-using CI job runs the `bazel-rbe` action, which enables the remote cache **and** executor:
-`build-and-test.yml` (PR + push-to-main build/test jobs) and the three publish workflows
-(`docker-publish.yml`, `publish-release.yml`, `publish-from-branch.yml`). Build, compile, and
+`build-and-test.yml` (PR + push-to-main build/test jobs), the three publish workflows
+(`docker-publish.yml`, `publish-release.yml`, `publish-from-branch.yml`), and the app's `app-ci.yml`
+(through `.github/actions/bazel-setup`) and `app-cloud-run-pr-preview.yml`. Build, compile, and
 unit-test actions run on the NativeLink worker; only `bazel run //modules/*:push` (registry auth) and
 the `no-remote` Docker/testcontainer suites run locally.
 
