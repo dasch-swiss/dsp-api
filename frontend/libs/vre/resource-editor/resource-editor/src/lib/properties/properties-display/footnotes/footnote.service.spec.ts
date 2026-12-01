@@ -32,6 +32,16 @@ describe('FootnoteService', () => {
       expect((service.footnotes[1] as any)['changingThisBreaksApplicationSecurity']).toBe('note2');
     });
 
+    it('should scan a long run of unterminated footnote openings in linear time', () => {
+      const values = [mockValue('<footnote content="' + '<footnote content="='.repeat(50_000))];
+
+      const start = performance.now();
+      service.reloadFootnotes(values, sanitizer);
+
+      expect(service.footnotes.length).toBe(0);
+      expect(performance.now() - start).toBeLessThan(1000);
+    });
+
     it('should produce empty array when no footnotes exist', () => {
       const values = [mockValue('plain text'), mockValue('more plain text')];
 

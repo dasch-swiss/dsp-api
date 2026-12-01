@@ -150,14 +150,14 @@ export class CkEditorComponent implements OnInit, OnDestroy {
   }
 
   private _parseToFootnote(rawHtml: string) {
-    const _footnoteRegExp2 = /<footnote content="([^>]+)"\/>/g;
+    const _footnoteRegExp2 = /<footnote content="([^">]+)"\/>/g;
     return rawHtml.replace(_footnoteRegExp2, (match, content) => {
       return `<footnote content="${content}">[Footnote]</footnote>`;
     });
   }
 
   private _parseFromFootnote(rawHtml: string) {
-    const _footnoteRegExp = /<footnote content="([^>]+)">((?:(?!<\/footnote>).)*)<\/footnote>/g;
+    const _footnoteRegExp = /<footnote content="([^">]+)">((?:(?!<\/footnote>).)*)<\/footnote>/g;
     return rawHtml.replace(_footnoteRegExp, (match, content) => {
       const escapedContent = unescapeHtml(content);
       return `<footnote content="${escapedContent}"></footnote>`;

@@ -5,7 +5,9 @@ import { unescapeHtml } from '@dasch-swiss/vre/ui/ui';
 
 @Injectable()
 export class FootnoteService {
-  static readonly FOOTNOTE_REGEXP = /<footnote content="([^>]+)"\/>/g;
+  // The content is escaped HTML, so it holds no raw `"` or `>`. Excluding `"` keeps the scan linear: with it
+  // allowed, an unterminated `<footnote content="` makes the match backtrack quadratically.
+  static readonly FOOTNOTE_REGEXP = /<footnote content="([^">]+)"\/>/g;
   uuid = window.crypto.getRandomValues(new Uint32Array(1))[0].toString(); // make the service / propertyValue unique
   footnotes: SafeHtml[] = [];
 
