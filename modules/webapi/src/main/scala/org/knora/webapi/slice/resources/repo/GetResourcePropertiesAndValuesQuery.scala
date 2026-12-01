@@ -178,7 +178,7 @@ object GetResourcePropertiesAndValuesQuery {
                   sparql"""|{
                      |  ?valueObject a ?valueObjectType ;
                      |    ?valueObjectProperty ?valueObjectValue .
-                     |  FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
+                     |  FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions && ?valueObjectProperty != knora-base:hasPermissionSet)
                      |} UNION {
                      |  ?valueObject a knora-base:LinkValue ;
                      |    rdf:predicate ?resourceLinkProperty ;
@@ -191,7 +191,7 @@ object GetResourcePropertiesAndValuesQuery {
                      |  {
                      |    ?valueObject a ?valueObjectType ;
                      |      ?valueObjectProperty ?valueObjectValue .
-                     |    FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
+                     |    FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions && ?valueObjectProperty != knora-base:hasPermissionSet)
                      |  } UNION {
                      |    ${StandoffLink.fragment(standoff, Variable("valueObject"), Variable("standoffNode"))}
                      |    ?standoffNode ?standoffProperty ?standoffValue ;
@@ -214,7 +214,7 @@ object GetResourcePropertiesAndValuesQuery {
                      |  {
                      |    ?valueObject a ?valueObjectType ;
                      |      ?valueObjectProperty ?valueObjectValue .
-                     |    FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
+                     |    FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions && ?valueObjectProperty != knora-base:hasPermissionSet)
                      |  } UNION {
                      |    ?valueObject knora-base:valueHasStandoff ?standoffNode .
                      |    ?standoffNode a ${Iri.unsafeFrom(tagIri.toIri)} .
@@ -365,7 +365,7 @@ object GetResourcePropertiesAndValuesQuery {
                   sparql"""|{
                      |  ?valueObject a ?valueObjectType ;
                      |    ?valueObjectProperty ?valueObjectValue .
-                     |  FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
+                     |  FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions && ?valueObjectProperty != knora-base:hasPermissionSet)
                      |} UNION {
                      |  ?valueObject a knora-base:LinkValue ;
                      |    rdf:predicate ?resourceLinkProperty ;
@@ -378,7 +378,7 @@ object GetResourcePropertiesAndValuesQuery {
                      |  {
                      |    ?valueObject a ?valueObjectType ;
                      |      ?valueObjectProperty ?valueObjectValue .
-                     |    FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
+                     |    FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions && ?valueObjectProperty != knora-base:hasPermissionSet)
                      |  } UNION {
                      |    ${StandoffLink.fragment(standoff, Variable("valueObject"), Variable("standoffNode"))}
                      |    ?standoffNode ?standoffProperty ?standoffValue ;
@@ -401,7 +401,7 @@ object GetResourcePropertiesAndValuesQuery {
                      |  {
                      |    ?valueObject a ?valueObjectType ;
                      |      ?valueObjectProperty ?valueObjectValue .
-                     |    FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
+                     |    FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions && ?valueObjectProperty != knora-base:hasPermissionSet)
                      |  } UNION {
                      |    ?valueObject knora-base:valueHasStandoff ?standoffNode .
                      |    ?standoffNode a ${Iri.unsafeFrom(tagIri.toIri)} .

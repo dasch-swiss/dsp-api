@@ -392,6 +392,14 @@ object OntologyConstants {
     /* Permissions */
     val HasPermissions: IRI = KnoraBasePrefixExpansion + "hasPermissions"
 
+    val PermissionSet: IRI        = KnoraBasePrefixExpansion + "PermissionSet"
+    val HasPermissionSet: IRI     = KnoraBasePrefixExpansion + "hasPermissionSet"
+    val GrantsChangeRights: IRI   = KnoraBasePrefixExpansion + "grantsChangeRights"
+    val GrantsDelete: IRI         = KnoraBasePrefixExpansion + "grantsDelete"
+    val GrantsModify: IRI         = KnoraBasePrefixExpansion + "grantsModify"
+    val GrantsView: IRI           = KnoraBasePrefixExpansion + "grantsView"
+    val GrantsViewRestricted: IRI = KnoraBasePrefixExpansion + "grantsViewRestricted"
+
     val PermissionListDelimiter: Char = '|'
     val GroupListDelimiter: Char      = ','
 

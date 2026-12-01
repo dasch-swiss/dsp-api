@@ -69,7 +69,7 @@ class SearchResultResourcesQuerySpec extends ZIOSpecDefault {
        |?valueObject <http://www.knora.org/ontology/knora-base#hasPermissions> ?currentValuePermissions .
        |{ ?valueObject a ?valueObjectType ;
        |    ?valueObjectProperty ?valueObjectValue .
-       |FILTER ( ( ?valueObjectProperty != <http://www.knora.org/ontology/knora-base#valueHasStandoff> && ?valueObjectProperty != <http://www.knora.org/ontology/knora-base#hasPermissions> ) ) } UNION { ?valueObject a <http://www.knora.org/ontology/knora-base#LinkValue> ;
+       |FILTER ( ( ?valueObjectProperty != <http://www.knora.org/ontology/knora-base#valueHasStandoff> && ?valueObjectProperty != <http://www.knora.org/ontology/knora-base#hasPermissions> && ?valueObjectProperty != <http://www.knora.org/ontology/knora-base#hasPermissionSet> ) ) } UNION { ?valueObject a <http://www.knora.org/ontology/knora-base#LinkValue> ;
        |    <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> ?resourceLinkProperty ;
        |    <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> ?referredResource .
        |?referredResource ?referredResourcePred ?referredResourceObj ;
@@ -123,7 +123,7 @@ class SearchResultResourcesQuerySpec extends ZIOSpecDefault {
        |?valueObject <http://www.knora.org/ontology/knora-base#hasPermissions> ?currentValuePermissions .
        |{ { ?valueObject a ?valueObjectType ;
        |    ?valueObjectProperty ?valueObjectValue .
-       |FILTER ( ( ?valueObjectProperty != <http://www.knora.org/ontology/knora-base#valueHasStandoff> && ?valueObjectProperty != <http://www.knora.org/ontology/knora-base#hasPermissions> ) ) } UNION { ?valueObject <http://www.knora.org/ontology/knora-base#valueHasStandoff> ?standoffNode .
+       |FILTER ( ( ?valueObjectProperty != <http://www.knora.org/ontology/knora-base#valueHasStandoff> && ?valueObjectProperty != <http://www.knora.org/ontology/knora-base#hasPermissions> && ?valueObjectProperty != <http://www.knora.org/ontology/knora-base#hasPermissionSet> ) ) } UNION { ?valueObject <http://www.knora.org/ontology/knora-base#valueHasStandoff> ?standoffNode .
        |?standoffNode ?standoffProperty ?standoffValue ;
        |    <http://www.knora.org/ontology/knora-base#standoffTagHasStartIndex> ?startIndex .
        |OPTIONAL { ?standoffNode <http://www.knora.org/ontology/knora-base#standoffTagHasInternalReference> ?targetStandoffTag .
@@ -190,7 +190,7 @@ class SearchResultResourcesQuerySpec extends ZIOSpecDefault {
        |      {
        |        ?valueObject a ?valueObjectType ;
        |          ?valueObjectProperty ?valueObjectValue .
-       |        FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
+       |        FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions && ?valueObjectProperty != knora-base:hasPermissionSet)
        |      } UNION {
        |        {
        |          ?valueObject knora-base:valueHasStandoff ?standoffNode .
