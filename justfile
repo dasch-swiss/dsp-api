@@ -96,7 +96,8 @@ check *FLAGS='': require-bazel
     for t in {{scalafmt_targets}}; do bazel run {{FLAGS}} "$t.format-test"; done
     bazel test {{FLAGS}} //tools/license:spdx_header_check //tools/lint:no_relative_imports \
       //tools/lint:check_authz //tools/lint:check_authz_test //tools/lint:gravsearch_prequery_seam \
-      //tools/lint:api_imports //tools/lint:api_imports_test
+      //tools/lint:api_imports //tools/lint:api_imports_test \
+      //tools/lint:permission_set_rendering //tools/lint:permission_set_rendering_test
     # markdownlint (from the Nix dev shell, flake.nix) over every tracked markdown file; the
     # release-please CHANGELOGs are generated and excluded, and the app (frontend/) lints its own
     # docs with its own config (`just docs-lint` in frontend/).
