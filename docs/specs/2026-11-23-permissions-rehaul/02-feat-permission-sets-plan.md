@@ -210,17 +210,17 @@ literal later must migrate it.
 
 #### Phase 3: Test fixtures carry links and sets
 
-- [ ] Add a test utility that, given TTL files, writes each object's `kb:hasPermissionSet` next to its literal
+- [x] Add a test utility that, given TTL files, writes each object's `kb:hasPermissionSet` next to its literal
   and collects the sets into one `permissionsets` TTL, using `PermissionSet`.
-- [ ] Run it over `test_data/project_data/*.ttl` and the self-contained fixtures that carry object literals
+- [x] Run it over `test_data/project_data/*.ttl` and the self-contained fixtures that carry object literals
   (for example the bulk-import-parity `initial-db-graphs` and `ExportServiceSpec-1612-data.ttl`). Add the sets
   TTL to `DefaultRdfData` and to each fixture set that needs it.
-- [ ] Test over every fixture TTL in the repository: every object literal has exactly one matching link and
+- [x] Test over every fixture TTL in the repository: every object literal has exactly one matching link and
   set. Catches a fixture added later without links.
-- [ ] Test: a resource and its values with links return the same v2 JSON-LD as without links. Catches the
+- [x] Test: a resource and its values with links return the same v2 JSON-LD as without links. Catches the
   CONSTRUCT leak. (Moved from Phase 2: it needs fixtures that carry links.)
-- [ ] Run `just test-unit`, `just test-it` and `just test-e2e`; they pass.
-- [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
+- [x] Run `just test-unit`, `just test-it` and `just test-e2e`; they pass.
+- [x] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
 
 #### Phase 4: Writers write the link
 

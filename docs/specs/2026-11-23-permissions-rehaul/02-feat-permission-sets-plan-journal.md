@@ -27,6 +27,7 @@ status: in-progress
 | --- | --- | --- | --- |
 | 1 | reviewed | dsp-api@b520cc4de | 1 |
 | 2 | reviewed | dsp-api@0e5ad9fdb | 1 |
+| 3 | reviewed | dsp-api@1eda35fc9 | 1 |
 
 ## Chunk queue
 
@@ -44,6 +45,9 @@ status: in-progress
 | 1.3 | dsp-api | complete | d4e631705, 5b8d95658 | review fixes: Principal expands knora-admin:, rejects , \| and non-SPARQL IRIs; Permission.ObjectAccess spelled qualified (clash with the resources access gate); constants from OntologyConstants | none |
 | 2.1 | dsp-api | complete | a07543d06, 2e507f41d | knora-base v61 terms, MigrateOnlyBuiltInGraphs upgrade, v2 exclusions, SHACL link shape; ARCH-MAP and CONTEXT entries | none |
 | 2.2 | dsp-api | complete | dcd7ad997, 0e5ad9fdb | review fixes: shared ValueObjectPredicates filter also applied to label search (hasPermissionSet leaked there); typed graph constant; comment trims | none |
+| 3.1 | dsp-api | complete | bbf95fe60 | link_permission_sets generator (test scope, through PermissionSetTriples); 30,697 objects in 14 fixtures linked to 28 sets; sets TTL in DefaultRdfData; PermissionSetFixturesSpec | none |
+| 3.2 | dsp-api | complete | 386d8f0f0 | e2e: v2 resource (complex, simple), label and full-text search identical with and without links | none |
+| 3.3 | dsp-api | complete | 7a3ecb4ce, 8492053a9, d8f127a68 | review fixes: both specs guard against vacuous passes; failures name `just link-permission-sets`; generator replaces stale links; test stack loads the sets graph; CONVENTIONS and ARCH-MAP route fixture authors to the generator | none |
 
 ## Deferrals
 
@@ -56,6 +60,7 @@ status: in-progress
 
 - Phase 1: the triples fragment lives in slice/resources/repo/PermissionSetTriples, not on the PermissionSet
   companion, so the domain value stays free of SPARQL; plan wording updated
+- Phase 3: links are inserted before the hasPermissions line (pure-addition diffs), not after it as the plan said
 - Phase 2: no SHACL shape for PermissionSet nodes; only the hasPermissionSet link is shaped (maxCount 1, IRI)
 
 ## Side findings
@@ -64,3 +69,11 @@ status: in-progress
   assertion (kept, it pins the fixture the 61 claim rests on)
 - Phase 2: local e2e had 44 failures, all Sipi uploads ("sipi exited with 12", local knora-sipi:latest); no
   permission-set failure; the first run's triplestore loss came from the bench container's memory use
+- Phase 3: the same 44 Sipi upload failures; KnoraSipiIntegrationV2ITSpec also fails on origin/main locally, so they predate this branch
+- Phase 3: mutation check: with the ValueObjectPredicates filter and the v2 ontology exclusions both removed, v2 output still
+  carries no link, because the JSON-LD conversion drops it; the filter only trims the CONSTRUCT. The e2e spec guards the
+  output contract; a link-corruption mutation of a fixture fails PermissionSetFixturesSpec and the generator restores it
+- Phase 3: dismissed review findings: delete the generator after one run (kept, the spec's fix instruction needs it);
+  regex insertion brittleness (fails loudly, never corrupts); fail on fixtures in unregistered directories (Bazel only
+  exposes declared data, so the spec cannot see them; CONVENTIONS and ARCH-MAP route authors instead); webapi unit
+  test reading the e2e bulk-import fixtures (small data-only dependency)
