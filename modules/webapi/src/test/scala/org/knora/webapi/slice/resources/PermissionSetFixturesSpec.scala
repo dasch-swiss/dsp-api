@@ -24,8 +24,7 @@ import org.knora.webapi.slice.resources.domain.PermissionSet
 
 /**
  * Every resource and value of an RDF test fixture links to the permission set of its permission literal, and that set
- * is defined in the sets TTL the fixture is loaded with. Fix a failure by running
- * `bazel run //modules/webapi:link_permission_sets`.
+ * is defined in the sets TTL the fixture is loaded with.
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class PermissionSetFixturesSpec extends ZIOSpecDefault {
@@ -34,11 +33,13 @@ class PermissionSetFixturesSpec extends ZIOSpecDefault {
 
   private def read(file: String): String = new String(Files.readAllBytes(root.resolve(file)), StandardCharsets.UTF_8)
 
+  private val fix = "Run `just link-permission-sets` (do not hand-edit links or sets)."
+
   private def problems(file: String): Either[String, List[String]] =
     for {
-      entries <- PermissionSetFixtures.entries(file, read(file))
-      setsFile = PermissionSetFixtures.setsFileFor(file)
-      defined <-
+      entries  <- PermissionSetFixtures.entries(file, read(file))
+      setsFile <- if entries.isEmpty then Right("") else PermissionSetFixtures.setsFileFor(file)
+      defined  <-
         if entries.isEmpty then Right(Set.empty[String])
         else PermissionSetFixtures.definedSets(setsFile, read(setsFile))
     } yield entries.flatMap { e =>
@@ -57,13 +58,17 @@ class PermissionSetFixturesSpec extends ZIOSpecDefault {
 
   override def spec: Spec[TestEnvironment & Scope, Any] =
     suite("PermissionSetFixtures")(
-      test("finds the fixture files") {
-        assertTrue(files.contains("test_data/project_data/anything-data.ttl"))
+      test("every scanned root contributes a fixture file") {
+        val empty = PermissionSetFixtures.scannedRoots.filter(r => !files.exists(_.startsWith(s"$r/")))
+        assertTrue(empty.isEmpty)
       },
       suite("every resource and value links to its permission set")(
         files.map(file =>
           test(file) {
-            ZIO.fromEither(problems(file)).mapError(new RuntimeException(_)).map(ps => assert(ps)(isEmpty))
+            ZIO
+              .fromEither(problems(file))
+              .mapError(e => new RuntimeException(s"$e $fix"))
+              .map(ps => assert(ps.map(p => s"$p $fix"))(isEmpty))
           },
         )*,
       ),

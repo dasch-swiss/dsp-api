@@ -100,6 +100,10 @@ check *FLAGS='': require-bazel
     markdownlint --config .markdownlint.yml --disable MD013 MD040 \
       --ignore CHANGELOG.md --ignore modules/ingest/CHANGELOG.md -- $(git ls-files '*.md')
 
+# Link test-fixture resources and values to their permission sets and regenerate the sets TTLs
+link-permission-sets: require-bazel
+    bazel run //modules/webapi:link_permission_sets
+
 # Insert any missing Apache-2.0 SPDX headers into Scala files
 header-fix: require-bazel
     bazel run //tools/license:fix
