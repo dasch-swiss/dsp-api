@@ -159,30 +159,31 @@ literal later must migrate it.
 
 #### Phase 1: `PermissionSet` domain value
 
-- [ ] Add `PermissionSet` in `slice/resources/domain` as a `final case class` with a private constructor
+- [x] Add `PermissionSet` in `slice/resources/domain` as a `final case class` with a private constructor
   (`grants: Map[ObjectAccess, Set[Principal]]`, reusing `Permission.ObjectAccess`). Its companion follows the
   `WithFrom[String, PermissionSet]` shape in `ValueTypes.scala`, so `from` parses a literal into an `Either`.
   It also has `withGrant`, `without`, `canonical`, `iri` and `toLiteral`, per design D6, and every operation
   goes through one normalizing path.
-- [ ] Add `Principal` as a typed full IRI (a group IRI, or an opaque IRI such as `knora-admin:SystemUser`) and
+- [x] Add `Principal` as a typed full IRI (a group IRI, or an opaque IRI such as `knora-admin:SystemUser`) and
   `PermissionSetIri` as a `StringValue` type validated against `^http://rdfh\.ch/permissionsets/v1/[0-9a-f]{32}$`,
   modelled on `PermissionIri.scala`.
-- [ ] `canonical`: one `<level code> <full principal IRI>` line per grant, lines sorted, joined by `\n`. `iri`:
+- [x] `canonical`: one `<level code> <full principal IRI>` line per grant, lines sorted, joined by `\n`. `iri`:
   `http://rdfh.ch/permissionsets/v1/` plus the first 32 lowercase hex characters of the SHA-256
   (`MessageDigest`) of `canonical` in UTF-8.
-- [ ] `from`: expand `knora-admin:` prefixes, merge a level listed twice, keep a principal granted at several
+- [x] `from`: expand `knora-admin:` prefixes, merge a level listed twice, keep a principal granted at several
   levels at each of them, and return `Left` for an unknown level token or an empty literal.
-- [ ] Render a set's triples as one `sparql"..."` `Fragment` on the companion, with typed `Iri` holes only.
-- [ ] Copy `assets/dev-permission-literals.tsv` (76 literals with object counts) into the test resources.
-- [ ] Unit test: all 76 dev literals parse and give 61 distinct IRIs, and each set's `toLiteral` parses back to
+- [x] Render a set's triples as one `sparql"..."` `Fragment` in `slice/resources/repo/PermissionSetTriples`, with
+  typed `Iri` holes only, so the domain value stays free of SPARQL.
+- [x] Copy `assets/dev-permission-literals.tsv` (76 literals with object counts) into the test resources.
+- [x] Unit test: all 76 dev literals parse and give 61 distinct IRIs, and each set's `toLiteral` parses back to
   the same set. Catches a canonical form that merges or splits sets wrongly, and an unparseable literal.
-- [ ] Unit test: two literals that differ only in order or prefix give the same IRI. Row 54's literal
-  (ProjectAdmin at every level) gives a different IRI from `CR knora-admin:ProjectAdmin`. Catches lost grants.
-- [ ] Unit test pinning the IRI of one fixed literal to a literal hex string. Catches an accidental change to
+- [x] Unit test: two literals that differ only in order or prefix give the same IRI. The 44-object
+  literal granting ProjectAdmin every level gives a different IRI from `CR knora-admin:ProjectAdmin`. Catches lost grants.
+- [x] Unit test pinning the IRI of one fixed literal to a literal hex string. Catches an accidental change to
   the canonical form, which would rename every set.
-- [ ] Golden test of the rendered triples fragment.
-- [ ] Run `just test-unit`; it passes.
-- [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
+- [x] Golden test of the rendered triples fragment.
+- [x] Run `just test-unit`; it passes.
+- [x] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
 
 #### Phase 2: Ontology terms (knora-base version 61)
 
@@ -197,7 +198,11 @@ literal later must migrate it.
   `SearchResultResourcesQuery`.
 - [ ] Add SHACL shapes in `data-shapes.ttl`: `hasPermissionSet` (`maxCount 1`, `minCount 0`, object an IRI) on
   resources and values, and a `PermissionSet` shape.
-- [ ] Record the new graph and its owner, Resources & Values, in `ARCH-MAP.md`.
+- [ ] Record the new graph and its owner, Resources & Values, in `ARCH-MAP.md`, and add `PermissionSet`,
+  `PermissionSetIri`, `Principal` and `PermissionSetTriples` to the webapi-resources entry, with the rule that
+  every writer renders sets through `PermissionSetTriples`.
+- [ ] Add the terms "permission set" and "principal" (a grant holder: a group IRI or the system user, not a caller)
+  to `docs/contexts/resources-values/CONTEXT.md`.
 - [ ] Test: a resource and its values with links return the same v2 JSON-LD as without links. Catches the
   CONSTRUCT leak.
 - [ ] Run `just test-unit` and `just test-e2e` (ontology output fixtures from `OntologyFormatsE2ESpec`); they
@@ -232,6 +237,9 @@ literal later must migrate it.
   `OPTIONAL`.
 - [ ] Bulk JSON-LD import (`OntologyTransformer.scala:195-303,823-843`): add the link next to the literal, and
   emit the sets into the sets graph.
+- [ ] Add a lint under `tools/lint` that fails when `grants(ChangeRights|Delete|Modify|View|ViewRestricted)`,
+  `knora-base#PermissionSet` or `permissionsets/v1/` appears in `modules/webapi/src/main` outside
+  `PermissionSet.scala` and `PermissionSetTriples.scala`, so writers cannot render sets their own way.
 - [ ] Update the query-builder golden files that change (`*Spec__*.txt` under `modules`); each diff only adds
   link or set triples.
 - [ ] Integration test per writer, as a round trip: write through the service, then query the store. The object

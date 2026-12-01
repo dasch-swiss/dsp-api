@@ -123,15 +123,15 @@ from one domain value in one write, so they cannot drift apart. This allows:
 writes it. Code changes a permission by building a new value from an old one, never by editing a set node:
 
 ```scala
-final case class PermissionSet private (grants: Map[Level, Set[Principal]]):
-  def withGrant(p: Principal, l: Level): PermissionSet   // returns a new, normalized set
-  def without(p: Principal): PermissionSet
-  def canonical: String                                   // stable sort order, full IRIs
-  def iri: PermissionSetIri                               // SHA-256 of `canonical`
-  def toLiteral: String                                   // the old string, during D5
+final case class PermissionSet private (grants: Map[ObjectAccess, Set[Principal]]):  // at least one grant
+  def withGrant(p: Principal, l: ObjectAccess): PermissionSet  // returns a new, normalized set
+  def without(p: Principal): Either[String, PermissionSet]     // fails if no grant would remain
+  def canonical: String                                         // stable sort order, full IRIs
+  def iri: PermissionSetIri                                     // SHA-256 of `canonical`
+  def toLiteral: String                                         // the old string, during D5
 
 object PermissionSet:
-  def fromLiteral(s: String): Either[String, PermissionSet]
+  def from(literal: String): Either[String, PermissionSet]
 ```
 
 - A principal is a group IRI: built-in (including the `Creator` placeholder), or custom. The store and the
