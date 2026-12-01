@@ -28,6 +28,9 @@ aggregate root and the consistency scope for everything a researcher edits.
   `ProjectService.projectDataNamedGraphV2`. Graph-scoped text lookups rely on it
   ([ADR-0012](../../adr/0012-graph-scoped-lucene-text-lookups.md)): a Resource, Value or list node stored
   in any other graph is invisible to a lookup scoped to its project.
+- Resources & Values is the sole reader and writer of the permission-set graph
+  (`http://www.knora.org/data/permissionsets`); the permissions graph of DOAPs and administrative
+  permissions belongs to Identity & Access.
 - It implements the `InstanceUsage` port that Data Model declares, as an adapter next to its own
   data.
 - It implements the `ResourceSearch` port that Search declares. The SPARQL generation and result
@@ -55,6 +58,16 @@ _Avoid_: Standoff definition
 **Object-access permission**:
 Fine-grained access carried by a Resource or Value and evaluated against a Permission profile.
 _Avoid_: Scope, administrative permission
+
+**Permission set**:
+One combination of Object-access permission grants, stored once and linked from every Resource and Value
+that has exactly those grants. It is immutable and named by the hash of its grants; changing an object's
+permissions links it to another set.
+_Avoid_: Permission profile, DOAP
+
+**Principal**:
+Who a Permission set grants a level to: a built-in or custom group, or the system user. Not the caller.
+_Avoid_: User, caller, identity
 
 **Access request**:
 What a Resource or Value write asks the object-access gate (`slice/resources/access/ObjectAccess`) for: one

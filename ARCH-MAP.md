@@ -823,7 +823,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `StandoffLinkRefCountRepo`, `StandoffLinkRefCountRepoLive`, `StandoffLinkRefCountMismatch`, `StandoffLinkRefCountService`,
     `GetResourceInfoQuery`, `ResourceMetadataRules`, `FairResourcesLive`, `BatchEditService`, `BatchEdit`,
     `BatchEditOutcome`, the object-access gate in `slice/resources/access` (`ObjectAccess`, `AccessRequest`,
-    `Grant`, `AccessDecision`, `ObjectLoader`, `IntegrityRules`, `LinkValueWrites`, `ReorderSlots`)
+    `Grant`, `AccessDecision`, `ObjectLoader`, `IntegrityRules`, `LinkValueWrites`, `ReorderSlots`),
+    `PermissionSet`, `PermissionSetIri`, `Principal`, `PermissionSetTriples`
 - **Public interface**: `ReadResourcesService` (10 external importers), `BatchEditService` (the v3 batch
     route's domain service; its layer is wired in `ApiV3Module`, since `ResourcesModule` provides no responders), `ResourcesRepo`, `ValueRepo`,
     `MetadataService`, `ResourceInfoRepo`, `ValueContentValidator`, `ResourcesResponderV2`,
@@ -855,6 +856,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     test-e2e. webapi-fair reads resources at runtime through the `FairResources` port and imports nothing
     from here.
 - **Boundary rules**:
+    - Permission sets live in `http://www.knora.org/data/permissionsets`, which this context owns (ADR-0011).
+        Every writer renders a set through `PermissionSetTriples`, so a set shared by many objects is stored one
+        way; a set's IRI follows from its grants (`PermissionSet.iri`) - enforcement: review.
     - Every v2 resource and value write runs inside `ObjectAccess.within` (resource erase:
         `withinAsProjectAdmin`; `candelete`: `decideOnly`, no lock, no grant) and takes what it writes from
         the `Grant`'s target; validation that reads object data runs inside the closure, and rules over values
