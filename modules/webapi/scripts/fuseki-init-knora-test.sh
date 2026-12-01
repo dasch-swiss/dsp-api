@@ -8,6 +8,7 @@ upload-graph ../src/main/resources/knora-ontologies/standoff-data.ttl http://www
 upload-graph ../src/main/resources/knora-ontologies/salsah-gui.ttl http://www.knora.org/ontology/salsah-gui
 upload-graph ../../../test_data/project_data/admin-data.ttl http://www.knora.org/data/admin
 upload-graph ../../../test_data/project_data/permissions-data.ttl http://www.knora.org/data/permissions
+upload-graph ../../../test_data/project_data/permission-sets.ttl http://www.knora.org/data/permissionsets
 upload-graph ../../../test_data/project_data/system-data.ttl http://www.knora.org/data/0000/SystemProject
 upload-graph ../../../test_data/project_ontologies/incunabula-onto.ttl http://www.knora.org/ontology/0803/incunabula
 upload-graph ../../../test_data/project_data/incunabula-data.ttl http://www.knora.org/data/0803/incunabula

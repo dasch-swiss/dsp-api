@@ -164,14 +164,41 @@ java_library(
     resources = glob(["src/test/resources/org/knora/webapi/slice/export/api/service/*.ttl"]),
 )
 
+# Links every resource and value of the RDF test fixtures to its permission set and writes the sets TTLs.
+# Run from the repo root after adding a fixture: bazel run //modules/webapi:link_permission_sets
+scala_library(
+    name = "permission_set_fixtures",
+    testonly = True,
+    srcs = ["src/test/scala/org/knora/webapi/slice/resources/PermissionSetFixtures.scala"],
+    format = True,
+    deps = [
+        ":webapi",
+        "//modules/sparql-builder",
+        "@maven//:org_apache_jena_jena_arq",
+        "@maven//:org_apache_jena_jena_core",
+    ],
+)
+
+scala_binary(
+    name = "link_permission_sets",
+    testonly = True,
+    main_class = "org.knora.webapi.slice.resources.PermissionSetFixtures",
+    runtime_deps = [":permission_set_fixtures"],
+)
+
 # One test target for the whole module → one shared JVM. suffixes restricts
 # discovery to *Spec/*IT/*Test, so the ~20 non-spec helper files (fakes,
 # TestDataFactory, the ApplyUpgradePluginToTestData ZIOAppDefault utility) are
 # compiled but not run.
 scala_junit_test(
     name = "test",
-    srcs = glob(["src/test/scala/**/*.scala"]),
+    srcs = glob(
+        ["src/test/scala/**/*.scala"],
+        exclude = ["src/test/scala/org/knora/webapi/slice/resources/PermissionSetFixtures.scala"],
+    ),
     format = True,
+    # The fixture files PermissionSetFixturesSpec walks, at their repo-relative runfiles paths.
+    data = ["//test_data:integration_fixture_files"] + glob(["src/test/resources/org/knora/webapi/slice/export/api/service/*.ttl"]),
     resource_strip_prefix = "modules/webapi/src/test/resources",
     resources = glob(["src/test/resources/**"]),
     suffixes = [
@@ -182,6 +209,7 @@ scala_junit_test(
     deps = [
         ":webapi",
         ":openapi_spec_lib",
+        ":permission_set_fixtures",
         ":export_spec_fixtures",  # ExportServiceSpec .ttl at the webapi/src/test/resources/... key
         "//modules/jwt:testkit",
         "//modules/test-runner",

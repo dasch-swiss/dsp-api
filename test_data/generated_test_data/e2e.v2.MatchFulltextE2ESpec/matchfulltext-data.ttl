@@ -50,6 +50,7 @@
     knora-base:isDeleted         false ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
     knora-base:creationDate      "2026-07-01T00:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
     anything:hasText             <http://rdfh.ch/0001/matchfulltextA/values/text1> ;
@@ -63,6 +64,7 @@
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "Zqxvnonce7f3Text" ;
     knora-base:valueHasComment   "Zqxvnonce7f3Comment" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> .
 
@@ -74,6 +76,7 @@
     knora-base:valueHasListNode  <http://rdfh.ch/lists/0001/matchfulltextListChildA> ;
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "http://rdfh.ch/lists/0001/matchfulltextListChildA" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> .
 
@@ -85,6 +88,7 @@
     knora-base:isDeleted         false ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
     knora-base:creationDate      "2026-07-01T00:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> .
 
@@ -97,6 +101,7 @@
     knora-base:isDeleted         false ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
     knora-base:creationDate      "2026-07-01T00:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
     anything:hasText             <http://rdfh.ch/0001/matchfulltextC/values/text1> .
@@ -108,6 +113,7 @@
     knora-base:valueCreationDate "2026-07-01T00:00:00.000000Z"^^xsd:dateTime ;
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "Zqxvnonce7f3Dedup" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> .
 
@@ -121,6 +127,7 @@
     knora-base:isDeleted         false ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
     knora-base:creationDate      "2026-07-01T00:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
     anything:hasText             <http://rdfh.ch/0001/matchfulltextD/values/text1> .
@@ -134,6 +141,7 @@
     knora-base:valueCreationDate "2026-07-01T00:00:00.000000Z"^^xsd:dateTime ;
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "Zqxvnonce7f3DeletedText" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> .
 
@@ -147,6 +155,7 @@
     knora-base:isDeleted         false ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
     knora-base:creationDate      "2026-07-01T00:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
     anything:hasListItem         <http://rdfh.ch/0001/matchfulltextE/values/list1> .
@@ -161,6 +170,7 @@
     knora-base:valueHasListNode  <http://rdfh.ch/lists/0001/matchfulltextListChildE> ;
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "http://rdfh.ch/lists/0001/matchfulltextListChildE" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> .
 
@@ -173,6 +183,7 @@
     knora-base:isDeleted         false ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
     knora-base:creationDate      "2026-07-01T00:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
     anything:hasOtherThing       <http://rdfh.ch/0001/matchfulltextA> ;
@@ -189,6 +200,7 @@
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasRefCount  1 ;
     knora-base:valueHasString    "http://rdfh.ch/0001/matchfulltextA" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> .
 
@@ -202,6 +214,7 @@
     knora-base:isDeleted         false ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
     knora-base:creationDate      "2026-07-01T00:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
     anything:hasOtherThing       <http://rdfh.ch/0803/matchfulltextCrossProject> ;
@@ -218,5 +231,6 @@
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasRefCount  1 ;
     knora-base:valueHasString    "http://rdfh.ch/0803/matchfulltextCrossProject" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> .

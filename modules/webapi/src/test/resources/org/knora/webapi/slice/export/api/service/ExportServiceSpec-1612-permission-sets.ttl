@@ -1,0 +1,3 @@
+<http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2> a <http://www.knora.org/ontology/knora-base#PermissionSet> .
+<http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2> <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-admin#ProjectAdmin> .
+<http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2> <http://www.knora.org/ontology/knora-base#grantsDelete> <http://www.knora.org/ontology/knora-admin#ProjectMember> .

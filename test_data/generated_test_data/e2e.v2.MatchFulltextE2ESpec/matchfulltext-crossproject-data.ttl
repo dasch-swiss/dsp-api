@@ -14,5 +14,6 @@
     knora-base:isDeleted         false ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0803> ;
     knora-base:creationDate      "2026-07-01T00:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> .
