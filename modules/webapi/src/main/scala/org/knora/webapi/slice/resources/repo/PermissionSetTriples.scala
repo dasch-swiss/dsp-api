@@ -6,34 +6,30 @@
 package org.knora.webapi.slice.resources.repo
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
+import org.knora.webapi.messages.OntologyConstants.KnoraBase
+import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.resources.domain.PermissionSet
 
-/**
- * The triples of a permission set, shared by every writer so that all of them store a set identically.
- * Writing them for a set that already exists changes nothing, since the IRI follows from the grants.
- */
+/** The triples of a permission set. Every writer renders sets through this, so a shared set is stored one way. */
 object PermissionSetTriples {
 
-  private val kb = "http://www.knora.org/ontology/knora-base#"
-
-  def predicate(level: ObjectAccess): Iri = Iri.unsafeFrom(kb + predicateName(level))
-
-  private def predicateName(level: ObjectAccess): String = level match {
-    case ObjectAccess.RestrictedView => "grantsViewRestricted"
-    case ObjectAccess.View           => "grantsView"
-    case ObjectAccess.Modify         => "grantsModify"
-    case ObjectAccess.Delete         => "grantsDelete"
-    case ObjectAccess.ChangeRights   => "grantsChangeRights"
-  }
+  private def predicate(level: Permission.ObjectAccess): Iri = Iri.unsafeFrom(KnoraBase.KnoraBasePrefixExpansion + {
+    level match {
+      case Permission.ObjectAccess.RestrictedView => "grantsViewRestricted"
+      case Permission.ObjectAccess.View           => "grantsView"
+      case Permission.ObjectAccess.Modify         => "grantsModify"
+      case Permission.ObjectAccess.Delete         => "grantsDelete"
+      case Permission.ObjectAccess.ChangeRights   => "grantsChangeRights"
+    }
+  })
 
   def apply(set: PermissionSet): Fragment = {
     val subject = Iri.unsafeFrom(set.iri.value)
     val grants  =
       set.grants.toSeq
-        .flatMap((level, principals) => principals.toSeq.map(p => (predicate(level).value, p.value)))
-        .sorted
-        .map((pred, principal) => sparql"$subject ${Iri.unsafeFrom(pred)} ${Iri.unsafeFrom(principal)} .")
-    (sparql"$subject a ${Iri.unsafeFrom(kb + "PermissionSet")} ." +: grants).joinLines
+        .flatMap((level, principals) => principals.toSeq.map(p => (predicate(level), Iri.unsafeFrom(p.value))))
+        .sortBy((pred, principal) => (pred.value, principal.value))
+        .map((pred, principal) => sparql"$subject $pred $principal .")
+    (sparql"$subject a ${Iri.unsafeFrom(KnoraBase.KnoraBasePrefixExpansion + "PermissionSet")} ." +: grants).joinLines
   }
 }

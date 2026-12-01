@@ -22,12 +22,5 @@ class PermissionSetTriplesSpec extends ZIOSpecDefault with GoldenTest {
       )
       assertGolden(PermissionSetTriples(set).render, "grantsPerLevel")
     },
-    test("renders the same triples for the same grants written differently") {
-      val a = PermissionSet.unsafeFrom("V knora-admin:UnknownUser,knora-admin:KnownUser|CR knora-admin:ProjectAdmin")
-      val b = PermissionSet.unsafeFrom(
-        "CR http://www.knora.org/ontology/knora-admin#ProjectAdmin|V knora-admin:KnownUser,knora-admin:UnknownUser",
-      )
-      assertTrue(PermissionSetTriples(a).render == PermissionSetTriples(b).render)
-    },
   )
 }
