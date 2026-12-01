@@ -858,7 +858,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Boundary rules**:
     - Permission sets live in `http://www.knora.org/data/permissionsets`, which this context owns (ADR-0011).
         Every writer renders a set through `PermissionSetTriples`, so a set shared by many objects is stored one
-        way; a set's IRI follows from its grants (`PermissionSet.iri`) - enforcement: review.
+        way; a set's IRI follows from its grants (`PermissionSet.iri`) - enforcement: review; target: static-analysis
+        (a lint against rendering set triples elsewhere). Not yet in code: that lint.
     - Every v2 resource and value write runs inside `ObjectAccess.within` (resource erase:
         `withinAsProjectAdmin`; `candelete`: `decideOnly`, no lock, no grant) and takes what it writes from
         the `Grant`'s target; validation that reads object data runs inside the closure, and rules over values
