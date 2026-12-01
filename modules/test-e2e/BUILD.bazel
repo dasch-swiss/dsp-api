@@ -43,6 +43,7 @@ scala_junit_test(
     deps = [
         "//modules/jwt",
         "//modules/jwt:testkit",
+        "//modules/sparql-builder",
         "//modules/test-runner",
         "//modules/testkit",
         "//modules/webapi",
@@ -58,4 +59,12 @@ filegroup(
     name = "license_srcs",
     srcs = glob(["src/**/*.scala"]),
     visibility = ["//tools:__subpackages__"],
+)
+
+# The bulk-import parity initial-db graphs, so //modules/webapi:test's PermissionSetFixturesSpec can
+# scan them for resource literals without a permission-set link.
+filegroup(
+    name = "bulk_import_parity_initial_db_graphs",
+    srcs = glob(["src/test/resources/test_data/bulk-import-parity/initial-db-graphs/**"]),
+    visibility = ["//modules/webapi:__pkg__"],
 )

@@ -198,7 +198,10 @@ scala_junit_test(
     ),
     format = True,
     # The fixture files PermissionSetFixturesSpec walks, at their repo-relative runfiles paths.
-    data = ["//test_data:integration_fixture_files"] + glob(["src/test/resources/org/knora/webapi/slice/export/api/service/*.ttl"]),
+    data = [
+        "//modules/test-e2e:bulk_import_parity_initial_db_graphs",
+        "//test_data:integration_fixture_files",
+    ] + glob(["src/test/resources/org/knora/webapi/slice/export/api/service/*.ttl"]),
     resource_strip_prefix = "modules/webapi/src/test/resources",
     resources = glob(["src/test/resources/**"]),
     suffixes = [
