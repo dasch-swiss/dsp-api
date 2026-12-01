@@ -35,4 +35,14 @@ object PermissionSetTriples {
         .map((pred, principal) => sparql"$subject $pred $principal .")
     (sparql"$subject a ${Iri.unsafeFrom(KnoraBase.PermissionSet)} ." +: grants).joinLines
   }
+
+  /** An `INSERT DATA` of the sets' triples into [[graph]]; shared sets are written once. */
+  def insertData(sets: Iterable[PermissionSet]): Fragment = {
+    val triples = sets.toSeq.distinctBy(_.iri).map(apply).joinLines
+    sparql"INSERT DATA { GRAPH ${Iri.unsafeFrom(graph.value)} { $triples } }"
+  }
+
+  /** `operation` followed by the sets' insert, so object and sets are written in one update request. */
+  def appendTo(operation: String, sets: Iterable[PermissionSet]): String =
+    List(Fragment.raw(s"$operation ;"), insertData(sets)).joinLines.render
 }

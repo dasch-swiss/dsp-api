@@ -40,6 +40,8 @@ import org.knora.webapi.messages.v2.responder.valuemessages.ValueContentV2
 import org.knora.webapi.slice.common.QueryBuilderHelper
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.repo.rdf.Vocabulary.KnoraBase as KB
+import org.knora.webapi.slice.resources.domain.PermissionSet
+import org.knora.webapi.slice.resources.repo.PermissionSetTriples
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -128,7 +130,8 @@ object InsertValueQueryBuilder extends QueryBuilderHelper {
       .where(wherePatterns*)
       .prefix(KB.NS, RDF.NS, RDFS.NS, XSD.NS, OWL.NS)
 
-    Update(query.getQueryString())
+    val sets = (valuePermissions +: linkUpdates.map(_.newLinkValuePermissions)).map(PermissionSet.unsafeFrom)
+    Update(PermissionSetTriples.appendTo(query.getQueryString(), sets))
   }
 
   private def buildDeletePatterns(
@@ -146,6 +149,7 @@ object InsertValueQueryBuilder extends QueryBuilderHelper {
         resource.has(property, currentValue),
         currentValue.has(KB.valueHasUUID, currentValueUUID),
         currentValue.has(KB.hasPermissions, variable("currentValuePermissions")),
+        currentValue.has(KB.hasPermissionSet, variable("currentValuePermissionSet")),
       )
     }
 
@@ -163,6 +167,7 @@ object InsertValueQueryBuilder extends QueryBuilderHelper {
           resource.has(iri(linkUpdate.linkPropertyIri.toString + "Value"), linkValue),
           linkValue.has(KB.valueHasUUID, linkValueUUID),
           linkValue.has(KB.hasPermissions, linkValuePermissions),
+          linkValue.has(KB.hasPermissionSet, variable(s"linkValuePermissionSet$index")),
         )
       }
 
@@ -208,6 +213,7 @@ object InsertValueQueryBuilder extends QueryBuilderHelper {
         _.andHas(KB.attachedToUser, iri(valueCreator.value)),
       )
       .andHas(KB.hasPermissions, literalOf(valuePermissions))
+      .andHas(KB.hasPermissionSet, iri(PermissionSet.unsafeFrom(valuePermissions).iri.value))
       .andHas(KB.valueHasOrder, nextOrder)
       .andHas(KB.valueCreationDate, literalOfType(creationDate.toString, XSD.DATETIME))
 
@@ -492,6 +498,7 @@ object InsertValueQueryBuilder extends QueryBuilderHelper {
         .andHas(KB.valueCreationDate, literalOfType(creationDate.toString, XSD.DATETIME))
         .andHas(KB.attachedToUser, iri(linkUpdate.newLinkValueCreator))
         .andHas(KB.hasPermissions, literalOf(linkUpdate.newLinkValuePermissions))
+        .andHas(KB.hasPermissionSet, iri(PermissionSet.unsafeFrom(linkUpdate.newLinkValuePermissions).iri.value))
         .pipe { linkValue =>
           if (linkUpdate.linkValueExists) {
             val linkValueIndex    = linkUpdates.indexOf(linkUpdate)
@@ -579,13 +586,15 @@ object InsertValueQueryBuilder extends QueryBuilderHelper {
 
     val currentValuePatterns = currentValue.toList.flatMap { _ =>
       val currentValueType = variable("currentValueType")
-      List(
+      List[GraphPattern](
         resourceVar.has(propertyVar, currentVar),
         currentVar.has(RDF.TYPE, currentValueType),
         currentValueType.has(subClassOfPath, KB.Value),
         currentVar.has(KB.isDeleted, literalOf(false)),
         currentVar.has(KB.valueHasUUID, currentValueUUID),
         currentVar.has(KB.hasPermissions, variable("currentValuePermissions")),
+        // Optional: values written before the sets existed have no link.
+        GraphPatterns.optional(currentVar.has(KB.hasPermissionSet, variable("currentValuePermissionSet"))),
       )
     }
 
@@ -641,6 +650,7 @@ object InsertValueQueryBuilder extends QueryBuilderHelper {
               .andHas(KB.isDeleted, literalOf(false))
               .andHas(KB.valueHasUUID, linkValueUUID)
               .andHas(KB.hasPermissions, linkValuePermissions),
+            GraphPatterns.optional(linkValue.has(KB.hasPermissionSet, variable(s"linkValuePermissionSet$index"))),
           )
         } else {
           // Follow Twirl template lines 494-501: Make sure there is no such LinkValue (MINUS clause)

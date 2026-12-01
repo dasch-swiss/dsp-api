@@ -5,6 +5,7 @@
 
 package org.knora.webapi.slice.resources.repo.service.value.queries
 
+import org.apache.jena.sparql.modify.request.UpdateDataInsert
 import org.apache.jena.sparql.modify.request.UpdateModify
 import org.apache.jena.sparql.modify.request.UpdateVisitorBase
 import org.apache.jena.update.UpdateFactory
@@ -1148,9 +1149,12 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
                                 ),
                                 "SPARQL injection succeeded - malicious string not found as literal in valueHasString",
                               ).exit
-          assertOnlyOneOperation = assertTrue(parsedQuery.getOperations.size == 1)
-          assertNoMaliciousOps   = assertTrue(validationResult.isSuccess)
-        } yield assertOnlyOneOperation && assertNoMaliciousOps
+          assertOnlyModifyAndSetInsert = assertTrue(
+                                           parsedQuery.getOperations.size == 2,
+                                           parsedQuery.getOperations.get(1).isInstanceOf[UpdateDataInsert],
+                                         )
+          assertNoMaliciousOps = assertTrue(validationResult.isSuccess)
+        } yield assertOnlyModifyAndSetInsert && assertNoMaliciousOps
       },
       test("Text value with quotes and newlines are properly escaped") {
         val testValue = TestDataFactory.createTextValueWithQuotesAndNewlines()
@@ -1165,9 +1169,12 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
                                     && value.contains("and\n        newlines and \\n escaped chars"),
                                 "Quotes and newlines not properly preserved in valueHasString literal",
                               ).exit
-          assertOnlyOneOperation = assertTrue(parsedQuery.getOperations.size == 1)
-          assertNoMaliciousOps   = assertTrue(validationResult.isSuccess)
-        } yield assertOnlyOneOperation && assertNoMaliciousOps
+          assertOnlyModifyAndSetInsert = assertTrue(
+                                           parsedQuery.getOperations.size == 2,
+                                           parsedQuery.getOperations.get(1).isInstanceOf[UpdateDataInsert],
+                                         )
+          assertNoMaliciousOps = assertTrue(validationResult.isSuccess)
+        } yield assertOnlyModifyAndSetInsert && assertNoMaliciousOps
       },
       test("Text value with control characters are safely handled") {
         val testValue = TestDataFactory.createTextValueWithControlChars()
@@ -1180,9 +1187,12 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
                                 value => value.contains("Text with\ttabs\rand\ncarriage\u0000returns\u001fand"),
                                 "Control characters not properly preserved in valueHasString literal",
                               ).exit
-          assertOnlyOneOperation = assertTrue(parsedQuery.getOperations.size == 1)
-          assertNoMaliciousOps   = assertTrue(validationResult.isSuccess)
-        } yield assertOnlyOneOperation && assertNoMaliciousOps
+          assertOnlyModifyAndSetInsert = assertTrue(
+                                           parsedQuery.getOperations.size == 2,
+                                           parsedQuery.getOperations.get(1).isInstanceOf[UpdateDataInsert],
+                                         )
+          assertNoMaliciousOps = assertTrue(validationResult.isSuccess)
+        } yield assertOnlyModifyAndSetInsert && assertNoMaliciousOps
       },
       test("URI value with SPARQL keywords is treated as literal data") {
         val testValue = TestDataFactory.createUriValueWithSparqlKeywords()
@@ -1195,9 +1205,12 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
                                   value.contains("SELECT") && value.contains("WHERE") && value.contains("INSERT"),
                                 "URI with SPARQL keywords not properly preserved in valueHasUri",
                               ).exit
-          assertOnlyOneOperation = assertTrue(parsedQuery.getOperations.size == 1)
-          assertNoMaliciousOps   = assertTrue(validationResult.isSuccess)
-        } yield assertOnlyOneOperation && assertNoMaliciousOps
+          assertOnlyModifyAndSetInsert = assertTrue(
+                                           parsedQuery.getOperations.size == 2,
+                                           parsedQuery.getOperations.get(1).isInstanceOf[UpdateDataInsert],
+                                         )
+          assertNoMaliciousOps = assertTrue(validationResult.isSuccess)
+        } yield assertOnlyModifyAndSetInsert && assertNoMaliciousOps
       },
       test("Comment with injection attempt is properly sanitized") {
         val testValue = TestDataFactory.createTextValueWithCommentInjection()
@@ -1210,9 +1223,12 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
                                 value => value.contains("DROP ALL") && value.contains("INSERT MALICIOUS DATA"),
                                 "Malicious comment content not properly preserved in valueHasComment literal",
                               ).exit
-          assertOnlyOneOperation = assertTrue(parsedQuery.getOperations.size == 1)
-          assertNoMaliciousOps   = assertTrue(validationResult.isSuccess)
-        } yield assertOnlyOneOperation && assertNoMaliciousOps
+          assertOnlyModifyAndSetInsert = assertTrue(
+                                           parsedQuery.getOperations.size == 2,
+                                           parsedQuery.getOperations.get(1).isInstanceOf[UpdateDataInsert],
+                                         )
+          assertNoMaliciousOps = assertTrue(validationResult.isSuccess)
+        } yield assertOnlyModifyAndSetInsert && assertNoMaliciousOps
       },
       test("Geoname value with malicious code is sanitized") {
         val testValue = TestDataFactory.createGeonameValueWithMaliciousCode()
@@ -1225,9 +1241,12 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
                                 value => value.contains("DELETE WHERE") && value.contains("INSERT DATA"),
                                 "Malicious geoname code not properly preserved in valueHasGeonameCode literal",
                               ).exit
-          assertOnlyOneOperation = assertTrue(parsedQuery.getOperations.size == 1)
-          assertNoMaliciousOps   = assertTrue(validationResult.isSuccess)
-        } yield assertOnlyOneOperation && assertNoMaliciousOps
+          assertOnlyModifyAndSetInsert = assertTrue(
+                                           parsedQuery.getOperations.size == 2,
+                                           parsedQuery.getOperations.get(1).isInstanceOf[UpdateDataInsert],
+                                         )
+          assertNoMaliciousOps = assertTrue(validationResult.isSuccess)
+        } yield assertOnlyModifyAndSetInsert && assertNoMaliciousOps
       },
       test("Data URI with encoded SPARQL is treated as literal") {
         val testValue = TestDataFactory.createUriValueWithDataUri()
@@ -1239,9 +1258,12 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
                                 _.contains("data:text/plain;base64"),
                                 "Data URI not properly preserved in valueHasUri",
                               ).exit
-          assertOnlyOneOperation = assertTrue(parsedQuery.getOperations.size == 1)
-          assertNoMaliciousOps   = assertTrue(validationResult.isSuccess)
-        } yield assertOnlyOneOperation && assertNoMaliciousOps
+          assertOnlyModifyAndSetInsert = assertTrue(
+                                           parsedQuery.getOperations.size == 2,
+                                           parsedQuery.getOperations.get(1).isInstanceOf[UpdateDataInsert],
+                                         )
+          assertNoMaliciousOps = assertTrue(validationResult.isSuccess)
+        } yield assertOnlyModifyAndSetInsert && assertNoMaliciousOps
       },
     ),
     suite("With currentValue")(
