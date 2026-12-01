@@ -7,14 +7,16 @@ package org.knora.webapi.slice.resources.repo
 
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
+import org.knora.webapi.messages.OntologyConstants.NamedGraphs.DataNamedGraphStart
 import org.knora.webapi.slice.admin.domain.model.Permission
+import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.resources.domain.PermissionSet
 
 /** The triples of a permission set. Every writer renders sets through this, so a shared set is stored one way. */
 object PermissionSetTriples {
 
   /** The graph that holds every permission set. */
-  val graph: String = "http://www.knora.org/data/permissionsets"
+  val graph: InternalIri = InternalIri(s"$DataNamedGraphStart/permissionsets")
 
   private def predicate(level: Permission.ObjectAccess): Iri = Iri.unsafeFrom(level match {
     case Permission.ObjectAccess.RestrictedView => KnoraBase.GrantsViewRestricted

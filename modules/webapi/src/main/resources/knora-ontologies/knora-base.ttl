@@ -1417,7 +1417,7 @@
 :grantsChangeRights
     rdf:type                owl:ObjectProperty ;
     rdfs:label              "grants change rights"@en ;
-    rdfs:comment            "Grants change rights permission on the objects of a permission set to a principal, a group or the system user."@en ;
+    rdfs:comment            "Grants change rights permission on the objects of a permission set to a principal: a group or the system user."@en ;
     :subjectClassConstraint :PermissionSet .
 
 
@@ -1426,7 +1426,7 @@
 :grantsDelete
     rdf:type                owl:ObjectProperty ;
     rdfs:label              "grants delete"@en ;
-    rdfs:comment            "Grants delete permission on the objects of a permission set to a principal, a group or the system user."@en ;
+    rdfs:comment            "Grants delete permission on the objects of a permission set to a principal: a group or the system user."@en ;
     :subjectClassConstraint :PermissionSet .
 
 
@@ -1435,7 +1435,7 @@
 :grantsModify
     rdf:type                owl:ObjectProperty ;
     rdfs:label              "grants modify"@en ;
-    rdfs:comment            "Grants modify permission on the objects of a permission set to a principal, a group or the system user."@en ;
+    rdfs:comment            "Grants modify permission on the objects of a permission set to a principal: a group or the system user."@en ;
     :subjectClassConstraint :PermissionSet .
 
 
@@ -1444,7 +1444,7 @@
 :grantsView
     rdf:type                owl:ObjectProperty ;
     rdfs:label              "grants view"@en ;
-    rdfs:comment            "Grants view permission on the objects of a permission set to a principal, a group or the system user."@en ;
+    rdfs:comment            "Grants view permission on the objects of a permission set to a principal: a group or the system user."@en ;
     :subjectClassConstraint :PermissionSet .
 
 
@@ -1453,7 +1453,7 @@
 :grantsViewRestricted
     rdf:type                owl:ObjectProperty ;
     rdfs:label              "grants restricted view"@en ;
-    rdfs:comment            "Grants restricted view permission on the objects of a permission set to a principal, a group or the system user."@en ;
+    rdfs:comment            "Grants restricted view permission on the objects of a permission set to a principal: a group or the system user."@en ;
     :subjectClassConstraint :PermissionSet .
 
 
@@ -1938,7 +1938,7 @@
 :PermissionSet
     rdf:type     owl:Class ;
     rdfs:label   "permission set"@en ;
-    rdfs:comment "An immutable set of object permission grants, shared by every object with the same grants. Named by the SHA-256 of its canonical grants."@en .
+    rdfs:comment "An immutable set of object permission grants, shared by every object with the same grants. Named by a hash of its grants."@en .
 
 
 ###  http://www.knora.org/ontology/knora-base#ListNode
