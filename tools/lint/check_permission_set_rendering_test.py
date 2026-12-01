@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import check_permission_set_rendering as lint  # noqa: E402
+
+
+class CheckPermissionSetRenderingTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _source(self, body, name="A.scala"):
+        path = os.path.join(self.root, "m/src/main/scala", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(body)
+        return path
+
+    def test_grant_predicate_fails(self):
+        path = self._source('val p = "grantsView"\n')
+        errors = lint.check([path], set())
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn(f"{path}:1:", errors[0])
+
+    def test_set_class_and_namespace_fail(self):
+        path = self._source('a("knora-base#PermissionSet")\nb("permissionsets/v1/x")\n')
+        self.assertEqual(len(lint.check([path], set())), 2)
+
+    def test_allowlisted_file_passes(self):
+        path = self._source('val p = "grantsView"\n')
+        self.assertEqual(lint.check([path], {path}), [])
+
+    def test_scala_constant_name_passes(self):
+        path = self._source("val p = KnoraBase.GrantsView\n")
+        self.assertEqual(lint.check([path], set()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

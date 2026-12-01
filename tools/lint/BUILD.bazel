@@ -92,3 +92,26 @@ py_test(
     ],
     main = "check_api_imports_test.py",
 )
+
+# Enforce that only the allow-listed files (PermissionSet, PermissionSetTriples and the vocabulary constants) name
+# or render permission sets: the grant predicates, the set class and the set IRI namespace. Wired into `just check`.
+py_test(
+    name = "permission_set_rendering",
+    srcs = ["check_permission_set_rendering.py"],
+    args = ["--allowlist", "$(rootpath permission_set_rendering_allowlist.txt)"] +
+           ["$(rootpaths //modules/webapi:license_srcs)"],
+    data = [
+        "permission_set_rendering_allowlist.txt",
+        "//modules/webapi:license_srcs",
+    ],
+    main = "check_permission_set_rendering.py",
+)
+
+py_test(
+    name = "permission_set_rendering_test",
+    srcs = [
+        "check_permission_set_rendering.py",
+        "check_permission_set_rendering_test.py",
+    ],
+    main = "check_permission_set_rendering_test.py",
+)
