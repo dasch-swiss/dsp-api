@@ -50,7 +50,7 @@ object SharedTestDataADM2 {
       firstname = Some("Multi"),
       lastname = Some("User"),
       email = Some("multi.user@example.com"),
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"), // -> "test"
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"), // -> "test"
       token = None,
       status = Some(true),
       lang = "de",
@@ -99,7 +99,7 @@ object SharedTestDataADM2 {
       firstname = Some("User01"),
       lastname = Some("User"),
       email = Some("user01.user1@example.com"),
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"), // -> "test"
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"), // -> "test"
       token = None,
       status = Some(true),
       lang = "de",
@@ -129,7 +129,7 @@ object SharedTestDataADM2 {
       firstname = Some("User02"),
       lastname = Some("User"),
       email = Some("user02.user@example.com"),
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"), // -> "test"
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"), // -> "test"
       token = None,
       status = Some(true),
       lang = "de",
@@ -155,7 +155,7 @@ object SharedTestDataADM2 {
       firstname = Some("User03"),
       lastname = Some("User"),
       email = Some("images-reviewer-user@example.com"),
-      password = Some("$2a$10$fTEr/xVjPq7UBAy1O6KWKOM1scLhKGeRQdR4GTA997QPqHzXv0MnW"), // -> "test"
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"), // -> "test"
       token = None,
       status = Some(true),
       lang = "de",
@@ -210,7 +210,7 @@ object SharedTestDataADM2 {
       firstname = Some("User"),
       lastname = Some("Test"),
       email = Some("user.test@example.com"),
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"), // -> "test"
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"), // -> "test"
       token = None,
       status = Some(true),
       lang = "de",
@@ -240,7 +240,7 @@ object SharedTestDataADM2 {
       firstname = Some("Administrator-alt"),
       lastname = Some("Admin-alt"),
       email = Some("root-alt@example.com"),
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"), // -> "test"
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"), // -> "test"
       token = None,
       status = Some(true),
       lang = "de",
@@ -266,7 +266,7 @@ object SharedTestDataADM2 {
       firstname = Some("User"),
       lastname = Some("Test2"),
       email = Some("test.user2@test.ch"),
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"), // -> "test"
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"), // -> "test"
       token = None,
       status = Some(true),
       lang = "de",
@@ -317,7 +317,7 @@ object SharedTestDataADM2 {
       firstname = Some("Anything"),
       lastname = Some("Admin"),
       email = Some("anything.admin@example.org"),
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"), // -> "test"
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"), // -> "test"
       token = None,
       status = Some(true),
       lang = "de",
@@ -346,7 +346,7 @@ object SharedTestDataADM2 {
       firstname = Some("Anything"),
       lastname = Some("User01"),
       email = Some("anything.user01@example.org"),
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"), // -> "test"
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"), // -> "test"
       token = None,
       status = Some(true),
       lang = "de",
@@ -371,7 +371,7 @@ object SharedTestDataADM2 {
       firstname = Some("Anything"),
       lastname = Some("User02"),
       email = Some("anything.user02@example.org"),
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"), // -> "test"
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"), // -> "test"
       token = None,
       status = Some(true),
       lang = "de",
@@ -429,7 +429,7 @@ object SharedTestDataADM2 {
       firstname = Some("BEOL"),
       lastname = Some("BEOL"),
       email = Some("beol@example.com"),
-      password = Some("$2a$10$fTEr/xVjPq7UBAy1O6KWKOM1scLhKGeRQdR4GTA997QPqHzXv0MnW"), // -> "test"
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"), // -> "test"
       token = None,
       status = Some(true),
       lang = "en",

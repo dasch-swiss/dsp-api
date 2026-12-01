@@ -38,7 +38,7 @@ object TestDataFactory {
         familyName = "Administrator",
         status = true,
         lang = "de",
-        password = Option("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+        password = Option("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
         groups = Seq.empty[Group],
         projects = Seq.empty[Project],
         permissions = PermissionsDataADM(

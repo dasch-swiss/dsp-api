@@ -20,7 +20,7 @@
     knora-admin:email                "root@example.com"^^xsd:string ;
     knora-admin:givenName            "System"^^xsd:string ;
     knora-admin:familyName           "Administrator"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:phone                "123456"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
@@ -33,7 +33,7 @@
     knora-admin:email                "super.user@example.com"^^xsd:string ;
     knora-admin:givenName            "Super"^^xsd:string ;
     knora-admin:familyName           "User"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:phone                "123456"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
@@ -46,7 +46,7 @@
     knora-admin:email                "normal.user@example.com"^^xsd:string ;
     knora-admin:givenName            "Normal"^^xsd:string ;
     knora-admin:familyName           "User"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:phone                "123456"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
@@ -59,7 +59,7 @@
     knora-admin:email                "inactive.user@example.com"^^xsd:string ;
     knora-admin:givenName            "Inactive"^^xsd:string ;
     knora-admin:familyName           "User"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:phone                "123456"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "false"^^xsd:boolean ;

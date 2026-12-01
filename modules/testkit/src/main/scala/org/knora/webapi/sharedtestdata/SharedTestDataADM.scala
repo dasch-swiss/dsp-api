@@ -62,7 +62,7 @@ object SharedTestDataADM {
       familyName = "Administrator",
       status = true,
       lang = "de",
-      password = Option("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Option("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq.empty[Project],
       permissions = PermissionsDataADM(
@@ -83,7 +83,7 @@ object SharedTestDataADM {
       familyName = "User",
       status = true,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq.empty[Project],
       permissions = PermissionsDataADM(
@@ -103,7 +103,7 @@ object SharedTestDataADM {
       familyName = "User",
       status = true,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq.empty[Project],
       permissions = PermissionsDataADM(),
@@ -119,7 +119,7 @@ object SharedTestDataADM {
       familyName = "User",
       status = false,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq.empty[Project],
       permissions = PermissionsDataADM(),
@@ -138,7 +138,7 @@ object SharedTestDataADM {
       familyName = "User",
       status = true,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq(imagesReviewerGroup),
       projects = Seq(incunabulaProject, imagesProject),
       permissions = PermissionsDataADM(
@@ -227,7 +227,7 @@ object SharedTestDataADM {
       familyName = "User",
       status = true,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq(imagesProject),
       permissions = PermissionsDataADM(
@@ -256,7 +256,7 @@ object SharedTestDataADM {
       familyName = "User",
       status = true,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq(imagesProject),
       permissions = PermissionsDataADM(
@@ -281,7 +281,7 @@ object SharedTestDataADM {
       familyName = "User",
       status = true,
       lang = "de",
-      password = Some("$2a$10$fTEr/xVjPq7UBAy1O6KWKOM1scLhKGeRQdR4GTA997QPqHzXv0MnW"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq(imagesReviewerGroup),
       projects = Seq(imagesProject),
       permissions = PermissionsDataADM(
@@ -405,7 +405,7 @@ object SharedTestDataADM {
       familyName = "Test",
       status = true,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq(incunabulaProject),
       permissions = PermissionsDataADM(
@@ -434,7 +434,7 @@ object SharedTestDataADM {
       familyName = "Admin-alt",
       status = true,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq(incunabulaProject),
       permissions = PermissionsDataADM(
@@ -459,7 +459,7 @@ object SharedTestDataADM {
       familyName = "Test2",
       status = true,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq(incunabulaProject),
       permissions = PermissionsDataADM(
@@ -580,7 +580,7 @@ object SharedTestDataADM {
       familyName = "Admin",
       status = true,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq(anythingProject),
       permissions = PermissionsDataADM(
@@ -608,7 +608,7 @@ object SharedTestDataADM {
       familyName = "User01",
       status = true,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq(anythingProject),
       permissions = PermissionsDataADM(
@@ -635,7 +635,7 @@ object SharedTestDataADM {
       familyName = "User02",
       status = true,
       lang = "de",
-      password = Some("$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"),
+      password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
       groups = Seq.empty[Group],
       projects = Seq(anythingProject),
       permissions = PermissionsDataADM(
@@ -728,7 +728,7 @@ object SharedTestDataADM {
     familyName = "BEOL",
     status = true,
     lang = "en",
-    password = Some("$2a$10$fTEr/xVjPq7UBAy1O6KWKOM1scLhKGeRQdR4GTA997QPqHzXv0MnW"),
+    password = Some("$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"),
     groups = Seq.empty[Group],
     projects = Seq(beolProject),
     permissions = PermissionsDataADM(
