@@ -115,7 +115,7 @@ literal later must migrate it.
       only come from an unparseable literal, which stays unlinked as before.
     - `ResourcesRepoLive` and `InsertValueQueryBuilder` are existing RDF4J sites and are extended in place.
 - **SHACL.** `hasPermissionSet` gets `maxCount 1` and `minCount 0` while the literal is the source of truth
-  (D5). `PermissionSet` nodes get a shape of their own.
+  (D5). Set nodes need no shape: no SHACL validation reads their graph.
 - **Read check** (design D1, measured in ^A2):
     - Always use `FILTER EXISTS`; a plain join was 2–13 times slower.
     - Match the project by joining on the object's project variable inside `VALUES`, with `UNDEF` for global
@@ -187,27 +187,26 @@ literal later must migrate it.
 
 #### Phase 2: Ontology terms (knora-base version 61)
 
-- [ ] Add `kb:PermissionSet`, `kb:hasPermissionSet` and the five `kb:grants<Level>` properties to
+- [x] Add `kb:PermissionSet`, `kb:hasPermissionSet` and the five `kb:grants<Level>` properties to
   `knora-base.ttl`, with `hasPermissionSet` at max cardinality 1 on `Resource` and `Value`.
-- [ ] Add constants in `OntologyConstants.KnoraBase` and `Vocabulary.KB`, and the graph IRI next to the other
+- [x] Add constants in `OntologyConstants.KnoraBase` and `Vocabulary.KB`, and the graph IRI next to the other
   data graph constants.
-- [ ] Bump knora-base to v61 in `knora-base.ttl:23`, `package.scala:17` and `RepositoryUpdatePlan`, with a
+- [x] Bump knora-base to v61 in `knora-base.ttl:23`, `package.scala:17` and `RepositoryUpdatePlan`, with a
   `MigrateOnlyBuiltInGraphs` entry for DEV-8030.
-- [ ] Add the new class and properties to the v2 complex and simple exclusion sets.
-- [ ] Exclude `kb:hasPermissionSet` in the value-property FILTERs of `GetResourcePropertiesAndValuesQuery` and
+- [x] Add the new class and properties to the v2 complex and simple exclusion sets.
+- [x] Exclude `kb:hasPermissionSet` in the value-property FILTERs of `GetResourcePropertiesAndValuesQuery` and
   `SearchResultResourcesQuery`.
-- [ ] Add SHACL shapes in `data-shapes.ttl`: `hasPermissionSet` (`maxCount 1`, `minCount 0`, object an IRI) on
-  resources and values, and a `PermissionSet` shape.
-- [ ] Record the new graph and its owner, Resources & Values, in `ARCH-MAP.md`, and add `PermissionSet`,
+- [x] Add SHACL shapes in `data-shapes.ttl`: `hasPermissionSet` (`maxCount 1`, no `minCount`, object an IRI) on
+  resources and values. No `PermissionSet` shape: sets live in their own graph, which no SHACL validation reads,
+  and imports regenerate them.
+- [x] Record the new graph and its owner, Resources & Values, in `ARCH-MAP.md`, and add `PermissionSet`,
   `PermissionSetIri`, `Principal` and `PermissionSetTriples` to the webapi-resources entry, with the rule that
   every writer renders sets through `PermissionSetTriples`.
-- [ ] Add the terms "permission set" and "principal" (a grant holder: a group IRI or the system user, not a caller)
+- [x] Add the terms "permission set" and "principal" (a grant holder: a group IRI or the system user, not a caller)
   to `docs/contexts/resources-values/CONTEXT.md`.
-- [ ] Test: a resource and its values with links return the same v2 JSON-LD as without links. Catches the
-  CONSTRUCT leak.
-- [ ] Run `just test-unit` and `just test-e2e` (ontology output fixtures from `OntologyFormatsE2ESpec`); they
+- [x] Run `just test-unit` and `just test-e2e` (ontology output fixtures from `OntologyFormatsE2ESpec`); they
   pass with the new terms absent from API output.
-- [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
+- [x] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
 
 #### Phase 3: Test fixtures carry links and sets
 
@@ -218,6 +217,8 @@ literal later must migrate it.
   TTL to `DefaultRdfData` and to each fixture set that needs it.
 - [ ] Test over every fixture TTL in the repository: every object literal has exactly one matching link and
   set. Catches a fixture added later without links.
+- [ ] Test: a resource and its values with links return the same v2 JSON-LD as without links. Catches the
+  CONSTRUCT leak. (Moved from Phase 2: it needs fixtures that carry links.)
 - [ ] Run `just test-unit`, `just test-it` and `just test-e2e`; they pass.
 - [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
 
@@ -235,11 +236,13 @@ literal later must migrate it.
 - [ ] Link change target (`ChangeLinkTargetQuery.scala:134-195`), link delete (`DeleteLinkQuery.scala:101`) and
   value delete (`DeleteValueQuery.scala:132`): copy `?ps` wherever the literal is copied, matched with
   `OPTIONAL`.
-- [ ] Bulk JSON-LD import (`OntologyTransformer.scala:195-303,823-843`): add the link next to the literal, and
-  emit the sets into the sets graph.
+- [ ] Bulk JSON-LD import (`OntologyTransformer.scala:195-303,823-843`): strip any `kb:hasPermissionSet` from the
+  payload, as `hasPermissions` is stripped, then add the link derived from the literal, and emit the sets into the
+  sets graph.
 - [ ] Add a lint under `tools/lint` that fails when `grants(ChangeRights|Delete|Modify|View|ViewRestricted)`,
   `knora-base#PermissionSet` or `permissionsets/v1/` appears in `modules/webapi/src/main` outside
-  `PermissionSet.scala` and `PermissionSetTriples.scala`, so writers cannot render sets their own way.
+  `PermissionSet.scala` and `PermissionSetTriples.scala`, so writers cannot render sets their own way. The
+  constants files, the v2 transformation rules and the ontology and SHACL files are on its allow-list.
 - [ ] Update the query-builder golden files that change (`*Spec__*.txt` under `modules`); each diff only adds
   link or set triples.
 - [ ] Integration test per writer, as a round trip: write through the service, then query the store. The object

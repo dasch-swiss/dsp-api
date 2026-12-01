@@ -26,7 +26,7 @@ status: in-progress
 | phase | status | phase_base | review_fix_rounds |
 | --- | --- | --- | --- |
 | 1 | reviewed | dsp-api@b520cc4de | 1 |
-| 2 | pending | — | 0 |
+| 2 | reviewed | dsp-api@0e5ad9fdb | 1 |
 
 ## Chunk queue
 
@@ -42,18 +42,25 @@ status: in-progress
 | 1.1 | dsp-api | complete | a766ac7b0 | PermissionSet, Principal, PermissionSetIri; 76 dev literals → 61 IRIs; merge mutation caught | none |
 | 1.2 | dsp-api | complete | 509ea9a80 | PermissionSetTriples fragment in slice/resources/repo (not on the companion, to keep the domain free of SPARQL); golden written independently | none |
 | 1.3 | dsp-api | complete | d4e631705, 5b8d95658 | review fixes: Principal expands knora-admin:, rejects , \| and non-SPARQL IRIs; Permission.ObjectAccess spelled qualified (clash with the resources access gate); constants from OntologyConstants | none |
+| 2.1 | dsp-api | complete | a07543d06, 2e507f41d | knora-base v61 terms, MigrateOnlyBuiltInGraphs upgrade, v2 exclusions, SHACL link shape; ARCH-MAP and CONTEXT entries | none |
+| 2.2 | dsp-api | complete | dcd7ad997, 0e5ad9fdb | review fixes: shared ValueObjectPredicates filter also applied to label search (hasPermissionSet leaked there); typed graph constant; comment trims | none |
 
 ## Deferrals
 
 - Phase 1: ARCH-MAP and CONTEXT.md entries for the new types (dune review) moved to Phase 2 checklist
 - Phase 1: lint that only PermissionSetTriples renders set triples (dune review) moved to Phase 4 checklist
+- Phase 2: JSON-LD equality test (resource with and without links) moved to Phase 3, where linked fixtures exist
+- Phase 2: bulk import must strip a payload hasPermissionSet; added to Phase 4 checklist
 
 ## Deviations
 
 - Phase 1: the triples fragment lives in slice/resources/repo/PermissionSetTriples, not on the PermissionSet
   companion, so the domain value stays free of SPARQL; plan wording updated
+- Phase 2: no SHACL shape for PermissionSet nodes; only the hasPermissionSet link is shaped (maxCount 1, IRI)
 
 ## Side findings
 
 - Phase 1: dismissed review findings: drop withGrant/without (kept, design D6 names them); drop the 76-literal count
   assertion (kept, it pins the fixture the 61 claim rests on)
+- Phase 2: local e2e had 44 failures, all Sipi uploads ("sipi exited with 12", local knora-sipi:latest); no
+  permission-set failure; the first run's triplestore loss came from the bench container's memory use
