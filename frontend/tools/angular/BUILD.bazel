@@ -15,14 +15,14 @@ js_library(
     srcs = ["esbuild.config.mjs"],
     visibility = ["//visibility:public"],
     deps = [
-        "//:node_modules/@angular/compiler-cli",
-        "//:node_modules/@babel/core",
+        "//frontend:node_modules/@angular/compiler-cli",
+        "//frontend:node_modules/@babel/core",
     ],
 )
 
 js_binary(
     name = "write_index",
-    data = ["//:node_modules/beasties"],
+    data = ["//frontend:node_modules/beasties"],
     entry_point = "write_index.mjs",
     visibility = ["//visibility:public"],
 )

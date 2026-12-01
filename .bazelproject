@@ -1,5 +1,7 @@
 directories:
   .
+  # The app (frontend/) is not Scala; Metals imports only //modules/...
+  -frontend
 
 derive_targets_from_directories: true
 

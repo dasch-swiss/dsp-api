@@ -17,14 +17,14 @@ expand_template(
 
 mtree_spec(
     name = "dist_mtree",
-    srcs = ["//apps/dsp-app:dist"],
+    srcs = ["//frontend/apps/dsp-app:dist"],
 )
 
 mtree_mutate(
     name = "dist_mtree_public",
     mtree = ":dist_mtree",
     package_dir = "public",
-    strip_prefix = "apps/dsp-app/dist",
+    strip_prefix = "frontend/apps/dsp-app/dist",
     # Its gawk, compiled from source as an exec tool, does not start on the NativeLink worker
     # ("cannot execute: required file not found").
     tags = ["no-remote-exec"],
@@ -32,7 +32,7 @@ mtree_mutate(
 
 tar(
     name = "dist_layer",
-    srcs = ["//apps/dsp-app:dist"],
+    srcs = ["//frontend/apps/dsp-app:dist"],
     mtree = ":dist_mtree_public",
 )
 
@@ -40,17 +40,17 @@ tar(
     name = "config_layer",
     srcs = [
         ":build_json",
-        "//nginx:default.conf.template",
-        "//nginx:nginx-security-headers.conf",
-        "//nginx:nginx.conf",
+        "//frontend/nginx:default.conf.template",
+        "//frontend/nginx:nginx-security-headers.conf",
+        "//frontend/nginx:nginx.conf",
     ],
     mtree = [
         "./etc type=dir uid=0 gid=0 mode=0755 time=0",
         "./etc/nginx type=dir uid=0 gid=0 mode=0755 time=0",
         "./etc/nginx/templates type=dir uid=0 gid=0 mode=0755 time=0",
-        "./etc/nginx/nginx.conf type=file uid=0 gid=0 mode=0644 time=0 content=$(execpath //nginx:nginx.conf)",
-        "./etc/nginx/security-headers.conf type=file uid=0 gid=0 mode=0644 time=0 content=$(execpath //nginx:nginx-security-headers.conf)",
-        "./etc/nginx/templates/default.conf.template type=file uid=0 gid=0 mode=0644 time=0 content=$(execpath //nginx:default.conf.template)",
+        "./etc/nginx/nginx.conf type=file uid=0 gid=0 mode=0644 time=0 content=$(execpath //frontend/nginx:nginx.conf)",
+        "./etc/nginx/security-headers.conf type=file uid=0 gid=0 mode=0644 time=0 content=$(execpath //frontend/nginx:nginx-security-headers.conf)",
+        "./etc/nginx/templates/default.conf.template type=file uid=0 gid=0 mode=0644 time=0 content=$(execpath //frontend/nginx:default.conf.template)",
         "./public type=dir uid=0 gid=0 mode=0755 time=0",
         "./public/config type=dir uid=0 gid=0 mode=0755 time=0",
         "./public/config/build.json type=file uid=0 gid=0 mode=0644 time=0 content=$(execpath :build_json)",

@@ -15,30 +15,30 @@ load(":visibility.bzl", "LIBRARIES", "package_visibility")
 
 # What the shared preset (jest.preset.js) loads, for every test target.
 _JEST_RUNTIME = [
-    Label("//:jest_preset"),
-    Label("//:node_modules/@jscutlery/swc-angular"),
-    Label("//:node_modules/@jscutlery/swc-angular-plugin"),
-    Label("//:node_modules/@swc/core"),
-    Label("//:node_modules/@swc/helpers"),
-    Label("//:node_modules/@swc/jest"),
-    Label("//:node_modules/jest-environment-jsdom"),
-    Label("//:node_modules/jest-preset-angular"),
-    Label("//:node_modules/reflect-metadata"),
-    Label("//:node_modules/ts-node"),
-    Label("//:node_modules/typescript"),
+    Label("//frontend:jest_preset"),
+    Label("//frontend:node_modules/@jscutlery/swc-angular"),
+    Label("//frontend:node_modules/@jscutlery/swc-angular-plugin"),
+    Label("//frontend:node_modules/@swc/core"),
+    Label("//frontend:node_modules/@swc/helpers"),
+    Label("//frontend:node_modules/@swc/jest"),
+    Label("//frontend:node_modules/jest-environment-jsdom"),
+    Label("//frontend:node_modules/jest-preset-angular"),
+    Label("//frontend:node_modules/reflect-metadata"),
+    Label("//frontend:node_modules/ts-node"),
+    Label("//frontend:node_modules/typescript"),
 ]
 
 # jest-preset-angular's setup requires these although no spec imports them. A darwin sandbox
 # resolves a missing one through the execroot and passes; only the Linux CI run proves the list.
 _ANGULAR_TEST_PEERS = [
-    Label("//:node_modules/zone.js"),
-    Label("//:node_modules/@angular/common"),
-    Label("//:node_modules/@angular/compiler"),
-    Label("//:node_modules/@angular/core"),
-    Label("//:node_modules/@angular/platform-browser"),
-    Label("//:node_modules/@angular/platform-browser-dynamic"),
-    Label("//:node_modules/rxjs"),
-    Label("//:node_modules/tslib"),
+    Label("//frontend:node_modules/zone.js"),
+    Label("//frontend:node_modules/@angular/common"),
+    Label("//frontend:node_modules/@angular/compiler"),
+    Label("//frontend:node_modules/@angular/core"),
+    Label("//frontend:node_modules/@angular/platform-browser"),
+    Label("//frontend:node_modules/@angular/platform-browser-dynamic"),
+    Label("//frontend:node_modules/rxjs"),
+    Label("//frontend:node_modules/tslib"),
 ]
 
 def vre_jest_test(name, srcs, deps = [], data = [], config = "jest.config.js", size = None, shard_count = None, **kwargs):
@@ -65,7 +65,9 @@ def vre_jest_test(name, srcs, deps = [], data = [], config = "jest.config.js", s
         # Jest 30 looks for a config file upward from its working directory; the runfiles root has none.
         chdir = native.package_name(),
         data = test_data.keys(),
-        node_modules = Label("//:node_modules"),
+        node_modules = Label("//frontend:node_modules"),
+        # The specs assume Europe/Zurich. Set here, not as a global --test_env, so the API tests keep theirs.
+        env = dict({"TZ": "Europe/Zurich"}, **kwargs.pop("env", {})),
         size = size,
         shard_count = shard_count,
         **kwargs
@@ -77,7 +79,7 @@ TEST_SRCS = [
     "src/test-setup.ts",
 ]
 
-# The stories and their helpers: only the Storybook build (//:storybook) compiles them.
+# The stories and their helpers: only the Storybook build (//frontend:storybook) compiles them.
 STORY_SRCS = [
     "src/**/*.stories.ts",
     "src/**/stories.helpers.ts",
@@ -92,8 +94,8 @@ LIBRARY_EXCLUDES = TEST_SRCS + STORY_SRCS + ["src/**/*.spec-helper.ts"]
 # What every library compiles against: tsconfig.base.json sets `importHelpers` and the libraries'
 # `types` name the declarations in types/.
 _LIBRARY_DEPS = [
-    Label("//:ambient_types"),
-    Label("//:node_modules/tslib"),
+    Label("//frontend:ambient_types"),
+    Label("//frontend:node_modules/tslib"),
 ]
 
 _STRICT_FLAGS = [
@@ -114,7 +116,7 @@ def eslint_config():
         # tools/lint/linters.bzl names every package's `:eslintrc`.
         name = "eslintrc",
         srcs = ["eslint.config.mjs"] + native.glob(["package.json", "tsconfig*.json"], allow_empty = True),
-        deps = [Label("//:eslintrc")],
+        deps = [Label("//frontend:eslintrc")],
         # Not the library's visibility: the aspect reads every package's config. The public-target
         # check in scripts/visibility-check.sh allows this name.
         visibility = ["//visibility:public"],
@@ -122,10 +124,10 @@ def eslint_config():
 
 def _alias(label):
     # tsconfig.base.json's naming: libs/vre/ui/ui is @dasch-swiss/vre/ui/ui.
-    return "@dasch-swiss/" + label.package.removeprefix("libs/")
+    return "@dasch-swiss/" + label.package.removeprefix("frontend/libs/")
 
 def _is_library(label):
-    return label.repo_name == "" and label.package.startswith("libs/")
+    return label.repo_name == "" and label.package.startswith("frontend/libs/")
 
 def _sources(dep):
     # Jest compiles a library's dependencies from their sources, so a test needs theirs, not the
@@ -171,7 +173,7 @@ def _bazel_tsconfig(name, out, extends, srcs, deps, strict, extra_paths = {}):
     for dep in deps:
         label = native.package_relative_label(dep)
         if _is_library(label):
-            paths[_alias(label)] = [label.package + "/src/index.d.ts"]
+            paths[_alias(label)] = [label.package.removeprefix("frontend/") + "/src/index.d.ts"]
     paths.update(extra_paths)
 
     compiler_options = {
@@ -200,7 +202,7 @@ def _bazel_tsconfig(name, out, extends, srcs, deps, strict, extra_paths = {}):
     ts_config(
         name = name,
         src = ":" + name + "_json",
-        deps = native.glob(["tsconfig*.json"]) + [Label("//:tsconfig_base")],
+        deps = native.glob(["tsconfig*.json"]) + [Label("//frontend:tsconfig_base")],
     )
 
 def vre_library(
@@ -287,7 +289,7 @@ def vre_library(
             testing_srcs,
             deps,
             strict,
-            extra_paths = {own_alias: [native.package_name() + "/src/index.d.ts"]},
+            extra_paths = {own_alias: [native.package_name().removeprefix("frontend/") + "/src/index.d.ts"]},
         )
         ng_project(
             name = "testing",
@@ -316,7 +318,7 @@ def vre_library(
     js_library(
         name = "storybook_sources",
         srcs = srcs + assets + testing_srcs + css + native.glob(STORY_SRCS, allow_empty = True),
-        visibility = ["//:__pkg__"],
+        visibility = ["//frontend:__pkg__"],
     )
 
     # test-setup.ts alone is no test: a library without specs gets no Jest target.
@@ -411,7 +413,7 @@ def vre_application(
     js_library(
         name = "storybook_sources",
         srcs = srcs + css + static_files + storybook_data + [":environment", global_stylesheet],
-        visibility = ["//:__pkg__"],
+        visibility = ["//frontend:__pkg__"],
     )
     if test_srcs:
         vre_jest_test(
@@ -422,7 +424,7 @@ def vre_application(
         )
 
     # Every library's alias to its compiled entry point; esbuild runs in the bin directory.
-    alias = {"@dasch-swiss/dsp-js": "./libs/dsp-js/src/index.js"}
+    alias = {"@dasch-swiss/dsp-js": "./frontend/libs/dsp-js/src/index.js"}
     for library in LIBRARIES:
         label = Label(library)
         alias[_alias(label)] = "./" + label.package + "/src/index.js"
@@ -432,7 +434,7 @@ def vre_application(
             name = "esbuild_config_" + config,
             out = "esbuild.%s.config.mjs" % config,
             content = [
-                "import { angularEsbuildConfig } from '%stools/angular/esbuild.config.mjs';" % up,
+                "import { angularEsbuildConfig } from '%sfrontend/tools/angular/esbuild.config.mjs';" % up,
                 "export default angularEsbuildConfig(%s);" % json.encode({
                     "alias": alias,
                     "development": config == "development",
@@ -458,7 +460,7 @@ def vre_application(
         target = "es2022",
         deps = [
             ":app",
-            Label("//tools/angular:esbuild_config"),
+            Label("//frontend/tools/angular:esbuild_config"),
         ],
     )
 
@@ -499,7 +501,7 @@ def vre_application(
             package + "/scripts.js",
             package + "/index",
         ] + optimized,
-        tool = Label("//tools/angular:write_index"),
+        tool = Label("//frontend/tools/angular:write_index"),
     )
 
     copy_to_directory(
@@ -517,7 +519,7 @@ def vre_application(
     sh_test(
         name = "bundle_size_test",
         size = "small",
-        srcs = [Label("//tools/angular:bundle_size_test.sh")],
+        srcs = [Label("//frontend/tools/angular:bundle_size_test.sh")],
         args = ["$(rootpath :%s)" % name],
         data = [":" + name],
     )
@@ -525,7 +527,7 @@ def vre_application(
     sh_test(
         name = "optimization_test",
         size = "small",
-        srcs = [Label("//tools/angular:optimization_test.sh")],
+        srcs = [Label("//frontend/tools/angular:optimization_test.sh")],
         args = ["$(rootpath :%s)" % name] + optimized,
         data = [":" + name],
     )

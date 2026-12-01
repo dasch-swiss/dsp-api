@@ -4,7 +4,7 @@ load("@aspect_rules_ts//ts:defs.bzl", "ts_config")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@jq.bzl//jq:jq.bzl", "jq")
 load("@rules_angular//src/ts_project:index.bzl", "ts_project")
-load("//tools/angular:defs.bzl", "eslint_config", "vre_jest_test")
+load("//frontend/tools/angular:defs.bzl", "eslint_config", "vre_jest_test")
 
 SPEC_SRCS = glob(["src/**/*.spec.ts"]) + ["src/test-setup.ts"]
 
@@ -30,7 +30,7 @@ ts_config(
     deps = [
         "tsconfig.json",
         "tsconfig.lib.json",
-        "//:tsconfig_base",
+        "//frontend:tsconfig_base",
     ],
 )
 
@@ -45,11 +45,11 @@ ts_project(
     tsconfig = ":tsconfig_bazel",
     visibility = ["//visibility:public"],
     deps = [
-        "//:node_modules/json2typescript",
-        "//:node_modules/jsonld",
-        "//:node_modules/reflect-metadata",
-        "//:node_modules/rxjs",
-        "//:node_modules/tslib",
+        "//frontend:node_modules/json2typescript",
+        "//frontend:node_modules/jsonld",
+        "//frontend:node_modules/reflect-metadata",
+        "//frontend:node_modules/rxjs",
+        "//frontend:node_modules/tslib",
     ],
 )
 
@@ -60,9 +60,9 @@ js_library(
     srcs = LIB_SRCS,
     visibility = ["//visibility:public"],
     deps = [
-        "//:node_modules/json2typescript",
-        "//:node_modules/jsonld",
-        "//:node_modules/rxjs",
+        "//frontend:node_modules/json2typescript",
+        "//frontend:node_modules/jsonld",
+        "//frontend:node_modules/rxjs",
     ],
 )
 
@@ -96,11 +96,11 @@ vre_jest_test(
     size = "small",
     data = glob(["test/**"]),
     deps = [
-        "//:node_modules/@types/jest",
-        "//:node_modules/jest",
-        "//:node_modules/json2typescript",
-        "//:node_modules/jsonld",
-        "//:node_modules/rxjs",
+        "//frontend:node_modules/@types/jest",
+        "//frontend:node_modules/jest",
+        "//frontend:node_modules/json2typescript",
+        "//frontend:node_modules/jsonld",
+        "//frontend:node_modules/rxjs",
     ],
 )
 

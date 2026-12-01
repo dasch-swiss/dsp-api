@@ -14,3 +14,10 @@ modules/testkit/target
 modules/test-it/target
 modules/test-e2e/target
 modules/ingest/target
+frontend/node_modules
+frontend/dist
+frontend/coverage
+frontend/tmp
+frontend/.angular
+frontend/.claude
+frontend/.direnv

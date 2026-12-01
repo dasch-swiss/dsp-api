@@ -9,6 +9,6 @@ java_import(
 java_binary(
     name = "openapi_generator",
     main_class = "org.openapitools.codegen.OpenAPIGenerator",
-    visibility = ["//libs/vre/3rd-party-services/open-api:__pkg__"],
+    visibility = ["//frontend/libs/vre/3rd-party-services/open-api:__pkg__"],
     runtime_deps = [":openapi_generator_cli_jar"],
 )

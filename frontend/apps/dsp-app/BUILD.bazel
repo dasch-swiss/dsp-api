@@ -1,10 +1,10 @@
 load("@bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")
 load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load("@rules_sass//src:index.bzl", "sass_library")
-load("//tools/angular:defs.bzl", "TEST_SRCS", "vre_application")
+load("//frontend/tools/angular:defs.bzl", "TEST_SRCS", "vre_application")
 
 # The application bundle in a configuration: `just build <config>`, or
-# `bazel build //apps/dsp-app:dist --//apps/dsp-app:config=<config>`.
+# `bazel build //frontend/apps/dsp-app:dist --//frontend/apps/dsp-app:config=<config>`.
 ENVIRONMENTS = {
     "production": "src/environments/environment.prod.ts",
     "development": "src/environments/environment.development.ts",
@@ -32,16 +32,16 @@ sass_library(
     name = "global_partials",
     srcs = glob(["src/styles/_*.scss"]),
     deps = [
-        "//libs/vre/ui/styles",
-        "//libs/vre/ui/styles:material",
+        "//frontend/libs/vre/ui/styles",
+        "//frontend/libs/vre/ui/styles:material",
     ],
 )
 
 genrule(
     name = "openseadragon",
-    srcs = ["//:node_modules/openseadragon/dir"],
+    srcs = ["//frontend:node_modules/openseadragon/dir"],
     outs = ["openseadragon.min.js"],
-    cmd = "cp $(execpath //:node_modules/openseadragon/dir)/build/openseadragon/openseadragon.min.js $@",
+    cmd = "cp $(execpath //frontend:node_modules/openseadragon/dir)/build/openseadragon/openseadragon.min.js $@",
 )
 
 vre_application(
@@ -57,8 +57,8 @@ vre_application(
     environments = ENVIRONMENTS,
     sass_deps = [
         ":global_partials",
-        "//libs/vre/ui/styles",
-        "//libs/vre/ui/styles:material",
+        "//frontend/libs/vre/ui/styles",
+        "//frontend/libs/vre/ui/styles:material",
     ],
     scripts = [":openseadragon"],
     static_files = ["src/favicon.ico"] + glob(
@@ -82,36 +82,36 @@ vre_application(
     # index.html.spec.ts reads the page from disk.
     test_data = ["src/index.html"],
     test_srcs = glob(TEST_SRCS),
-    visibility = ["//apps/dsp-app/image:__pkg__"],
+    visibility = ["//frontend/apps/dsp-app/image:__pkg__"],
     deps = [
-        "//:node_modules/@angular/common",
-        "//:node_modules/@angular/core",
-        "//:node_modules/@angular/material",
-        "//:node_modules/@angular/platform-browser",
-        "//:node_modules/@angular/router",
-        "//:node_modules/@ngx-translate/core",
-        "//:node_modules/@ngx-translate/http-loader",
-        "//:node_modules/@sentry/angular",
-        "//:node_modules/@types/node",
-        "//:node_modules/rxjs",
-        "//:node_modules/zone.js",
-        "//libs/dsp-js",
-        "//libs/vre/3rd-party-services/analytics",
-        "//libs/vre/3rd-party-services/open-api",
-        "//libs/vre/core/config",
-        "//libs/vre/core/error-handler",
-        "//libs/vre/core/session",
-        "//libs/vre/pages/ontology/list",
-        "//libs/vre/pages/ontology/ontology",
-        "//libs/vre/pages/project/project",
-        "//libs/vre/pages/search/advanced-search",
-        "//libs/vre/pages/search/search",
-        "//libs/vre/pages/system/system",
-        "//libs/vre/pages/user-settings/user",
-        "//libs/vre/resource-editor/resource-editor",
-        "//libs/vre/shared/app-help-page",
-        "//libs/vre/shared/app-helper-services",
-        "//libs/vre/ui/ui",
+        "//frontend:node_modules/@angular/common",
+        "//frontend:node_modules/@angular/core",
+        "//frontend:node_modules/@angular/material",
+        "//frontend:node_modules/@angular/platform-browser",
+        "//frontend:node_modules/@angular/router",
+        "//frontend:node_modules/@ngx-translate/core",
+        "//frontend:node_modules/@ngx-translate/http-loader",
+        "//frontend:node_modules/@sentry/angular",
+        "//frontend:node_modules/@types/node",
+        "//frontend:node_modules/rxjs",
+        "//frontend:node_modules/zone.js",
+        "//frontend/libs/dsp-js",
+        "//frontend/libs/vre/3rd-party-services/analytics",
+        "//frontend/libs/vre/3rd-party-services/open-api",
+        "//frontend/libs/vre/core/config",
+        "//frontend/libs/vre/core/error-handler",
+        "//frontend/libs/vre/core/session",
+        "//frontend/libs/vre/pages/ontology/list",
+        "//frontend/libs/vre/pages/ontology/ontology",
+        "//frontend/libs/vre/pages/project/project",
+        "//frontend/libs/vre/pages/search/advanced-search",
+        "//frontend/libs/vre/pages/search/search",
+        "//frontend/libs/vre/pages/system/system",
+        "//frontend/libs/vre/pages/user-settings/user",
+        "//frontend/libs/vre/resource-editor/resource-editor",
+        "//frontend/libs/vre/shared/app-help-page",
+        "//frontend/libs/vre/shared/app-helper-services",
+        "//frontend/libs/vre/ui/ui",
     ],
 )
 
@@ -121,5 +121,5 @@ vre_application(
 copy_to_bin(
     name = "i18n",
     srcs = glob(["src/assets/i18n/*.json"]),
-    visibility = ["//libs/vre/shared/app-help-page:__pkg__"],
+    visibility = ["//frontend/libs/vre/shared/app-help-page:__pkg__"],
 )

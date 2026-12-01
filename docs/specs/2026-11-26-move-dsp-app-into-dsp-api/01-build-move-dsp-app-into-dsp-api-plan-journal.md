@@ -20,15 +20,15 @@ Lives in the integration branch's Phase 1 commit (`docs/development/commit-conve
 ## Repos
 
 | repo | base_commit | branch | merge_strategy | status | pr |
-|------|-------------|--------|----------------|--------|----|
+| --- | --- | --- | --- | --- | --- |
 | dsp-api | 717bcb3bc | feature/dev-7930-move-dsp-app-into-frontend | rebase | in-progress | [#4480](https://github.com/dasch-swiss/dsp-api/pull/4480) |
 
 ## Phases
 
 | phase | status | phase_base | review_fix_rounds |
-|-------|--------|------------|-------------------|
+| --- | --- | --- | --- |
 | 1 | reviewed | dsp-api@6db51448d | 1 |
-| 2 | in-progress | the Phase 1 commit | 0 |
+| 2 | reviewed | the Phase 1 commit | 1 |
 
 ## Chunk queue
 
@@ -38,21 +38,32 @@ Lives in the integration branch's Phase 1 commit (`docs/development/commit-conve
 - 1.4 Draft PR (inline)
 - 1.5 Phase review
 - 2.0 Rebuild on `main` after the Prepare merges (inline)
+- 2.1 Root `MODULE.bazel`, `.bazelrc`, `.bazelignore`, `.bazelproject` (inline)
+- 2.2 Label rewrite, `@npm//frontend:` loads, `defs.bzl` paths, Storybook `chdir`, deletions under `frontend/` (inline, from the spike's fix commit)
+- 2.3 Builds and tests (inline)
+- 2.4 Phase review
 
 ## Chunks
 
 | id | repo | status | commit(s) | summary | blocker |
-|----|------|--------|-----------|---------|---------|
+| --- | --- | --- | --- | --- | --- |
 | 1.1 | dsp-api | complete | bbd52d522 | import script; filter-repo `a40bce548d2c` pinned; shellcheck clean | none |
 | 1.2 | dsp-api | complete | 9d27f6e45 (merge) | `frontend/` tree identical to dsp-app `origin/main` (`a29ce19d2`, v14.3.0); API tree unchanged; 315 tags (313 `dsp-app-v*`, 2 `dsp-js-v*`), all release-shaped; 0 bare `#NNN`; newest release commit tagged `dsp-app-v14.3.0`; lockfile unchanged, so no lockfile commit | none |
 | 1.3 | dsp-api | complete | — | second run from the pushed copy replayed bbd52d522; `git rev-list refs/import/dsp-app \| shasum -a 256` = `639da6a6…` on both runs (3,438 commits); kept the pushed tip | none |
 | 1.4 | dsp-api | complete | — | draft PR #4480, body says landed by push, never merged with the button | none |
 | 1.5 | dsp-api | complete | 58a6a878f (amend of bbd52d522) | phase review (consistency, simplicity, reference, dune; reduced form, no skeptics): rerere auto-continue on replay, refusal to run in-tree, tag filter = acceptance regex, label check simplified, manifest pairs explicit; declined: historical banner, rev-list merge, xargs, widen label grep, Nix-shell note; plan sketch update deferred | none |
 | 2.0 | dsp-api | complete | 7343e22a3 (merge), Phase 1 commit replayed | rebuilt on `main` `717bcb3bc` (Prepare PRs #4456, #4457, #4481 merged 2026-12-01; H3 resolved); dsp-app `main` `7039850d1` (3,439 commits, one openapi-sync bump since Phase 1); API tree unchanged, `frontend/` identical to the import, 315 tags, lockfile unchanged; Phase 1 boxes ticked and this journal folded into the Phase 1 commit (#4454 merged) | none |
+| 2.1 | dsp-api | complete | Phase 2 commit | app section appended to the root `MODULE.bazel`: no shared dep raised (`platforms` 1.1.0, `bazel_skylib` 1.9.0, `rules_shell`, `rules_java`, `rules_oci`, `tar.bzl` already equal after DEV-7931); reuses the root `oci` proxy and `http_file` rule; `.bazelrc` adds only `build:lint` (the app's other lines are identical, Bazel's default, or the shared disk cache); lockfile +618 lines | none |
+| 2.2 | dsp-api | complete | Phase 2 commit | spike fix commit `e3b6a2128` applied three-way to `frontend/` without conflicts; its `justfile` edit reverted (Phase 3); three labels in comments the spike missed rewritten; label grep clean, `$(execpath …)` included | none |
+| 2.3 | dsp-api | complete | — | `bazel build //...` green (macOS, local); `//frontend:storybook`, `:storybook_breakpoints`, `//frontend/libs/dsp-js:npm_package` and `--config=lint //frontend/...` green; `bazel test //frontend/...` 26 of 26 (the 27th target, `//frontend/apps/dsp-app:app_transitive_typecheck_test`, is `manual`); 27 test targets, equal to `tests(//...)` in dsp-app at `d45bf520d`, dsp-app's own SHA of the imported tip `7039850d1`; `just test-unit` 7 of 7; `just metals-bootstrap` and its `bazel query //modules/...` pass, the Metals `import-build` itself not run (metals MCP not connected) | none |
+| 2.4 | dsp-api | complete | Phase 2 commit (amended) | phase review (consistency, simplicity, dune, reference, devops; reduced form: no skeptics, two claims settled by measurement): fixed the history-shaped `TZ` comment and `MODULE.bazel` banner, the `just lint` citation and the dropped lint-flag constraint, the nginx/`http_file` reuse markers at both ends, one comment naming the six `bazel_dep`s shared with the API; refuted the cache-invalidation claim (API toolchain modules resolve unchanged, see Side findings); declined per-line shared-dep markers, comments on global `.bazelrc` flags, renaming `build:lint`, a `frontend/` prefix helper in `defs.bzl`; deferred prose paths and bare ADR numbers to Phase 6 | none |
+| 2.5 | dsp-api | complete | Phase 2 commit (amended) | first Linux and RBE run of the merged graph (run 46639418748): build, unit (ingest included), IT, E2E, healthcheck and docs green; the macOS-generated lockfile passes CI's `--lockfile_mode=error`; `Build and Unit Test` 5m52s against 5m59s on `main` for #4454, so the `git_override` clones cost nothing measurable; `Check formatting` red on the imported `frontend/**` Markdown (Phase 3) and on this journal's table separators (MD060, which CI's markdownlint enforces and 0.45.0 does not; fixed, checked with markdownlint-cli 0.47.0) | none |
 
 ## Deferrals
 
 - Phase 1: the plan's import-script sketch is stale against the script (tag fetch and pruning, lockfile skip, label-check skip before Phase 2, rerere auto-continue, in-tree refusal), and its H8 row lacks the PR-mapping rule (runbook S15 notes); update both in a later integration commit, not on #4454.
+
+- Phase 2: prose paths in `frontend/` comments and messages that read as repository-root paths (`fail()` in `frontend/tools/angular/visibility.bzl`, comments citing `tools/lint/linters.bzl`), and bare `ADR-NNNN` citations, which now also match the root's `docs/adr/`; added as a Phase 6 checkbox.
 
 ## Deviations
 
@@ -60,6 +71,14 @@ Lives in the integration branch's Phase 1 commit (`docs/development/commit-conve
 - Phase 1: the closing stale-label check is skipped while `frontend/MODULE.bazel` exists, since the labels are rewritten only in Phase 2 (538 matching lines on the raw import, as the spike counted); the lockfile commit is skipped when the lock is unchanged.
 
 ## Side findings
+
+- Phase 2: resolved module versions before and after the merge (`bazel mod graph` on both commits): `rules_cc`, `protobuf`, `abseil-cpp`, `rules_python`, `rules_java`, `rules_scala`, `llvm`, `bazel_features`, `platforms` are unchanged; only `bazel_lib` 3.2.2→3.7.2, `aspect_bazel_lib` 2.21.1→2.22.5, `gazelle` 0.47.0→0.51.3, `jq.bzl` 0.1.0→0.6.1, `rules_go` 0.59.0→0.62.0 and `yq.bzl` 0.1.1→0.3.6 move. The API's Scala and C/C++ actions keep their cache keys.
+
+- Phase 2: the two `git_override`s (`rules_angular`, `rules_sass`) are now on the root module's resolution path, so every cold Bazel invocation clones them, API-only CI jobs included; the repository cache does not serve git clones. Measured on the first CI run: no visible cost (row 2.5), so they stay `git_override`s.
+
+- Phase 2: a local `bazel build //...` fails at `oci.pull` with "credentials not found in native keychain" on this Mac; `DOCKER_CONFIG="$(mktemp -d)"` fixes it, as dsp-api's `CLAUDE.md` says. Not caused by the merge.
+
+- Phase 2: with the app's rulesets in the root graph, `aspect_tools_telemetry` announces that it collects ruleset usage data (Bazel and module versions, no identifiers) from the next run, opt-out `common --repo_env=DO_NOT_TRACK=1`. dsp-app already ran these rulesets without the opt-out; whether dsp-api opts out is the owner's call.
 
 - Phase 1: `git push` of the branch (all of dsp-app's history) reported `curl 28 Operation too slow` and a hang-up, yet the server had accepted the ref; check `git ls-remote` before retrying. A retry with `-c http.lowSpeedLimit=0` is harmless.
 

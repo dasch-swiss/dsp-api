@@ -1,4 +1,4 @@
-load("//tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "vre_library")
+load("//frontend/tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "vre_library")
 
 vre_library(
     name = "nested-menu",
@@ -7,9 +7,9 @@ vre_library(
         exclude = LIBRARY_EXCLUDES,
     ),
     deps = [
-        "//:node_modules/@angular/core",
-        "//:node_modules/@angular/material",
-        "//libs/dsp-js",
-        "//libs/vre/ui/string-literal",
+        "//frontend:node_modules/@angular/core",
+        "//frontend:node_modules/@angular/material",
+        "//frontend/libs/dsp-js",
+        "//frontend/libs/vre/ui/string-literal",
     ],
 )

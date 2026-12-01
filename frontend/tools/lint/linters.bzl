@@ -1,13 +1,13 @@
 """The ESLint aspect `just lint` applies through `--config=lint` in .bazelrc."""
 
 load("@aspect_rules_lint//lint:eslint.bzl", "lint_eslint_aspect")
-load("//tools/angular:visibility.bzl", "LIBRARIES")
+load("//frontend/tools/angular:visibility.bzl", "LIBRARIES")
 
 eslint = lint_eslint_aspect(
-    binary = Label("//tools/lint:eslint"),
+    binary = Label("//frontend/tools/lint:eslint"),
     # Every package's config (tools/angular's eslint_config); ESLint picks the nearest one above
     # each file, as it does in the source tree.
-    configs = [Label("//:eslintrc"), Label("//apps/dsp-app:eslintrc"), Label("//libs/dsp-js:eslintrc")] + [
+    configs = [Label("//frontend:eslintrc"), Label("//frontend/apps/dsp-app:eslintrc"), Label("//frontend/libs/dsp-js:eslintrc")] + [
         Label(package + ":eslintrc")
         for package in LIBRARIES
     ],

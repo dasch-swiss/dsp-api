@@ -1,4 +1,4 @@
-load("//tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "TEST_SRCS", "vre_library")
+load("//frontend/tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "TEST_SRCS", "vre_library")
 
 vre_library(
     name = "analytics",
@@ -9,12 +9,12 @@ vre_library(
     test_size = "small",
     test_srcs = glob(TEST_SRCS),
     deps = [
-        "//:node_modules/@angular/core",
-        "//:node_modules/@grafana/faro-core",
-        "//:node_modules/@grafana/faro-transport-otlp-http",
-        "//:node_modules/@grafana/faro-web-sdk",
-        "//:node_modules/@grafana/faro-web-tracing",
-        "//:node_modules/uuid",
-        "//libs/vre/core/config",
+        "//frontend:node_modules/@angular/core",
+        "//frontend:node_modules/@grafana/faro-core",
+        "//frontend:node_modules/@grafana/faro-transport-otlp-http",
+        "//frontend:node_modules/@grafana/faro-web-sdk",
+        "//frontend:node_modules/@grafana/faro-web-tracing",
+        "//frontend:node_modules/uuid",
+        "//frontend/libs/vre/core/config",
     ],
 )

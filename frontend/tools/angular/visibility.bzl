@@ -17,43 +17,43 @@ TYPE_MAY_DEPEND_ON = {
 SCOPES = ["shared", "project", "ontology", "search", "user", "system", "app"]
 
 # Every library package with its ADR-0001 type and scope, e.g.
-# "//libs/vre/ui/ui": struct(type = "ui", scope = "shared"). The only place a library's type and
+# "//frontend/libs/vre/ui/ui": struct(type = "ui", scope = "shared"). The only place a library's type and
 # scope are written: `package_visibility()` reads a library's own entry.
 LIBRARIES = {
-    "//libs/vre/3rd-party-services/analytics": struct(type = "data-access", scope = "shared"),
-    "//libs/vre/3rd-party-services/api": struct(type = "data-access", scope = "shared"),
-    "//libs/vre/3rd-party-services/open-api": struct(type = "data-access", scope = "shared"),
-    "//libs/vre/core/config": struct(type = "data-access", scope = "shared"),
-    "//libs/vre/core/error-handler": struct(type = "data-access", scope = "shared"),
-    "//libs/vre/core/session": struct(type = "data-access", scope = "shared"),
-    "//libs/vre/pages/data-browser": struct(type = "feature", scope = "shared"),
-    "//libs/vre/pages/ontology/list": struct(type = "feature", scope = "ontology"),
-    "//libs/vre/pages/ontology/ontology": struct(type = "feature", scope = "ontology"),
-    "//libs/vre/pages/project/project": struct(type = "feature", scope = "project"),
-    "//libs/vre/pages/search/advanced-search": struct(type = "feature", scope = "search"),
-    "//libs/vre/pages/search/search": struct(type = "feature", scope = "search"),
-    "//libs/vre/pages/search/search-filters": struct(type = "feature", scope = "shared"),
-    "//libs/vre/pages/system/system": struct(type = "feature", scope = "system"),
-    "//libs/vre/pages/user-settings/user": struct(type = "feature", scope = "user"),
-    "//libs/vre/resource-editor/resource-editor": struct(type = "feature", scope = "shared"),
-    "//libs/vre/shared/app-common": struct(type = "data-access", scope = "shared"),
+    "//frontend/libs/vre/3rd-party-services/analytics": struct(type = "data-access", scope = "shared"),
+    "//frontend/libs/vre/3rd-party-services/api": struct(type = "data-access", scope = "shared"),
+    "//frontend/libs/vre/3rd-party-services/open-api": struct(type = "data-access", scope = "shared"),
+    "//frontend/libs/vre/core/config": struct(type = "data-access", scope = "shared"),
+    "//frontend/libs/vre/core/error-handler": struct(type = "data-access", scope = "shared"),
+    "//frontend/libs/vre/core/session": struct(type = "data-access", scope = "shared"),
+    "//frontend/libs/vre/pages/data-browser": struct(type = "feature", scope = "shared"),
+    "//frontend/libs/vre/pages/ontology/list": struct(type = "feature", scope = "ontology"),
+    "//frontend/libs/vre/pages/ontology/ontology": struct(type = "feature", scope = "ontology"),
+    "//frontend/libs/vre/pages/project/project": struct(type = "feature", scope = "project"),
+    "//frontend/libs/vre/pages/search/advanced-search": struct(type = "feature", scope = "search"),
+    "//frontend/libs/vre/pages/search/search": struct(type = "feature", scope = "search"),
+    "//frontend/libs/vre/pages/search/search-filters": struct(type = "feature", scope = "shared"),
+    "//frontend/libs/vre/pages/system/system": struct(type = "feature", scope = "system"),
+    "//frontend/libs/vre/pages/user-settings/user": struct(type = "feature", scope = "user"),
+    "//frontend/libs/vre/resource-editor/resource-editor": struct(type = "feature", scope = "shared"),
+    "//frontend/libs/vre/shared/app-common": struct(type = "data-access", scope = "shared"),
     # ADR-0001 assigns no tags until the library is split; feature/shared keeps its importers legal.
-    "//libs/vre/shared/app-common-to-move": struct(type = "feature", scope = "shared"),
-    "//libs/vre/shared/app-help-page": struct(type = "feature", scope = "shared"),
-    "//libs/vre/shared/app-helper-services": struct(type = "data-access", scope = "shared"),
-    "//libs/vre/shared/calendar": struct(type = "util", scope = "shared"),
-    "//libs/vre/ui/date-picker": struct(type = "ui", scope = "shared"),
-    "//libs/vre/ui/nested-menu": struct(type = "ui", scope = "shared"),
-    "//libs/vre/ui/notification": struct(type = "util", scope = "shared"),
-    "//libs/vre/ui/progress-indicator": struct(type = "ui", scope = "shared"),
-    "//libs/vre/ui/string-literal": struct(type = "ui", scope = "shared"),
-    "//libs/vre/ui/ui": struct(type = "ui", scope = "shared"),
+    "//frontend/libs/vre/shared/app-common-to-move": struct(type = "feature", scope = "shared"),
+    "//frontend/libs/vre/shared/app-help-page": struct(type = "feature", scope = "shared"),
+    "//frontend/libs/vre/shared/app-helper-services": struct(type = "data-access", scope = "shared"),
+    "//frontend/libs/vre/shared/calendar": struct(type = "util", scope = "shared"),
+    "//frontend/libs/vre/ui/date-picker": struct(type = "ui", scope = "shared"),
+    "//frontend/libs/vre/ui/nested-menu": struct(type = "ui", scope = "shared"),
+    "//frontend/libs/vre/ui/notification": struct(type = "util", scope = "shared"),
+    "//frontend/libs/vre/ui/progress-indicator": struct(type = "ui", scope = "shared"),
+    "//frontend/libs/vre/ui/string-literal": struct(type = "ui", scope = "shared"),
+    "//frontend/libs/vre/ui/ui": struct(type = "ui", scope = "shared"),
 }
 
 # Application packages with their ADR-0001 type and scope; they depend on libraries, never the
 # reverse, and are not libraries for vre_library.
 APPLICATIONS = {
-    "//apps/dsp-app": struct(type = "app", scope = "app"),
+    "//frontend/apps/dsp-app": struct(type = "app", scope = "app"),
 }
 
 def scope_may_depend_on(src_scope, dst_scope):
@@ -76,7 +76,7 @@ def package_visibility():
     if package not in LIBRARIES:
         fail("%s is not in LIBRARIES in tools/angular/visibility.bzl; add it with its ADR-0001 type and scope" % package)
     kind = LIBRARIES[package]
-    return [Label("//tools/angular:" + dependents_group_name(kind.type, kind.scope))]
+    return [Label("//frontend/tools/angular:" + dependents_group_name(kind.type, kind.scope))]
 
 def declare_package_groups():
     """One group per type tier, one per scope, and one per type and scope listing its dependents.

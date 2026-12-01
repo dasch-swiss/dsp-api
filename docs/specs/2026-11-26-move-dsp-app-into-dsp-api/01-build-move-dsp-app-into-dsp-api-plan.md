@@ -194,21 +194,21 @@ Every phase lands as one commit on the integration branch, in this order.
 
 **Gate: H3**: resolve before starting this phase.
 
-- [ ] Merge the app's `bazel_dep`s, `git_override`s, extensions, `http_file` and `oci.pull` into the root `MODULE.bazel` with `//frontend` labels, each shared dep declared once at the higher version (this raises the root's own `platforms` to 1.1.0 and `bazel_skylib` to 1.9.0 unless DEV-7931 already has); the app's section reuses the root's `oci` extension proxy and `http_file` repo rule instead of declaring its own
-- [ ] Merge `frontend/.bazelrc` into the root `.bazelrc` as described in Technical Considerations, with the `TZ` test environment moved into the Jest macro: `env = dict({"TZ": "Europe/Zurich"}, **kwargs.pop("env", {}))` on `jest_test` in `vre_jest_test`
-- [ ] Rewrite the app's Bazel labels in every `BUILD.bazel` and `.bzl` under `frontend/`, comments included: `//:` to `//frontend:`, and `//apps`, `//libs`, `//tools`, `//nginx`, `//mocks` to their `//frontend/` forms, including labels inside make variables (`$(execpath //:node_modules/openseadragon/dir)`, the `$(execpath //nginx:…)` in `apps/dsp-app/image/BUILD.bazel`); `git grep -nE '(^|[^[:alnum:]@:/])//(:|apps/|libs/|tools/|nginx[:/]|mocks[:/])' -- 'frontend/*BUILD.bazel' 'frontend/*.bzl'` returns nothing (`@npm//:defs.bzl` does not match and stays)
-- [ ] Load the npm packages' `package_json.bzl` from the pnpm importer's new path: `@npm//:@angular/cli/package_json.bzl` and `@npm//:eslint/package_json.bzl` become `@npm//frontend:…`
-- [ ] In `frontend/tools/angular/defs.bzl`, which derives names from `label.package` and `native.package_name()`: `_alias` strips `frontend/libs/` and `_is_library` tests it; the generated tsconfig `paths` (`_bazel_tsconfig` and the `testing` entry point's `extra_paths`) strip `frontend/`, since they resolve against `frontend/tsconfig.base.json`'s `baseUrl`; the esbuild alias for `@dasch-swiss/dsp-js` becomes `./frontend/libs/dsp-js/src/index.js`, and the generated esbuild config imports `frontend/tools/angular/esbuild.config.mjs`
-- [ ] Add `chdir = package_name()` to the Storybook `ng` targets in `frontend/BUILD.bazel`, so they find `.storybook/` and `angular.json`
-- [ ] Add the app's ignored directories to the root `.bazelignore` (`frontend/node_modules`, `frontend/dist`, `frontend/coverage`, `frontend/tmp`, `frontend/.angular`, `frontend/.claude`, `frontend/.direnv`)
-- [ ] Delete `frontend/MODULE.bazel`, `frontend/MODULE.bazel.lock`, `frontend/.bazelversion`, `frontend/.bazelrc`, `frontend/.bazelignore` and `frontend/platforms/`
-- [ ] Exclude `frontend` from the bazel-bsp import in `.bazelproject`, so Metals keeps importing only `//modules/...`
-- [ ] `bazel build //...` succeeds
-- [ ] `bazel build //frontend:storybook //frontend:storybook_breakpoints //frontend/libs/dsp-js:npm_package` succeeds (`manual` targets, which `//...` skips; only they catch a missing Storybook `chdir`), and so does `bazel build --config=lint //frontend/...`
-- [ ] `bazel test //frontend/...` passes, and `bazel query 'tests(//frontend/...)' | wc -l` equals `bazel query 'tests(//...)' | wc -l` run in dsp-app at the imported commit
-- [ ] Run `just test-unit`; it passes
-- [ ] `just metals-bootstrap` succeeds on the merged module graph
-- [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
+- [x] Merge the app's `bazel_dep`s, `git_override`s, extensions, `http_file` and `oci.pull` into the root `MODULE.bazel` with `//frontend` labels, each shared dep declared once at the higher version (this raises the root's own `platforms` to 1.1.0 and `bazel_skylib` to 1.9.0 unless DEV-7931 already has); the app's section reuses the root's `oci` extension proxy and `http_file` repo rule instead of declaring its own
+- [x] Merge `frontend/.bazelrc` into the root `.bazelrc` as described in Technical Considerations, with the `TZ` test environment moved into the Jest macro: `env = dict({"TZ": "Europe/Zurich"}, **kwargs.pop("env", {}))` on `jest_test` in `vre_jest_test`
+- [x] Rewrite the app's Bazel labels in every `BUILD.bazel` and `.bzl` under `frontend/`, comments included: `//:` to `//frontend:`, and `//apps`, `//libs`, `//tools`, `//nginx`, `//mocks` to their `//frontend/` forms, including labels inside make variables (`$(execpath //:node_modules/openseadragon/dir)`, the `$(execpath //nginx:…)` in `apps/dsp-app/image/BUILD.bazel`); `git grep -nE '(^|[^[:alnum:]@:/])//(:|apps/|libs/|tools/|nginx[:/]|mocks[:/])' -- 'frontend/*BUILD.bazel' 'frontend/*.bzl'` returns nothing (`@npm//:defs.bzl` does not match and stays)
+- [x] Load the npm packages' `package_json.bzl` from the pnpm importer's new path: `@npm//:@angular/cli/package_json.bzl` and `@npm//:eslint/package_json.bzl` become `@npm//frontend:…`
+- [x] In `frontend/tools/angular/defs.bzl`, which derives names from `label.package` and `native.package_name()`: `_alias` strips `frontend/libs/` and `_is_library` tests it; the generated tsconfig `paths` (`_bazel_tsconfig` and the `testing` entry point's `extra_paths`) strip `frontend/`, since they resolve against `frontend/tsconfig.base.json`'s `baseUrl`; the esbuild alias for `@dasch-swiss/dsp-js` becomes `./frontend/libs/dsp-js/src/index.js`, and the generated esbuild config imports `frontend/tools/angular/esbuild.config.mjs`
+- [x] Add `chdir = package_name()` to the Storybook `ng` targets in `frontend/BUILD.bazel`, so they find `.storybook/` and `angular.json`
+- [x] Add the app's ignored directories to the root `.bazelignore` (`frontend/node_modules`, `frontend/dist`, `frontend/coverage`, `frontend/tmp`, `frontend/.angular`, `frontend/.claude`, `frontend/.direnv`)
+- [x] Delete `frontend/MODULE.bazel`, `frontend/MODULE.bazel.lock`, `frontend/.bazelversion`, `frontend/.bazelrc`, `frontend/.bazelignore` and `frontend/platforms/`
+- [x] Exclude `frontend` from the bazel-bsp import in `.bazelproject`, so Metals keeps importing only `//modules/...`
+- [x] `bazel build //...` succeeds
+- [x] `bazel build //frontend:storybook //frontend:storybook_breakpoints //frontend/libs/dsp-js:npm_package` succeeds (`manual` targets, which `//...` skips; only they catch a missing Storybook `chdir`), and so does `bazel build --config=lint //frontend/...`
+- [x] `bazel test //frontend/...` passes, and `bazel query 'tests(//frontend/...)' | wc -l` equals `bazel query 'tests(//...)' | wc -l` run in dsp-app at the imported commit
+- [x] Run `just test-unit`; it passes
+- [x] `just metals-bootstrap` succeeds on the merged module graph
+- [x] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
 
 #### Phase 3: Developer commands from frontend/
 
@@ -278,6 +278,7 @@ Every phase lands as one commit on the integration branch, in this order.
 - [ ] `frontend/package.json` `repository.url` names dsp-api
 - [ ] Root `README.md`: the CI badge names dsp-api's workflow (it points at dsp-app today) and the app is listed with a link to `frontend/`
 - [ ] Rewrite the app labels left in docs and comments (`frontend/ARCH-MAP.md`'s Bazel packages, the libraries' `README.md` test commands, `frontend/docs/`, `knip.jsonc`, `.storybook/test-runner.ts`); `git grep -I -nE '(^|[^[:alnum:]@:/])//(:|apps/|libs/|tools/|nginx[:/]|mocks[:/])' -- frontend` returns nothing
+- [ ] Prose paths and ADR citations under `frontend/` that now read as repository-root ones are made unambiguous: paths in comments and messages (`fail()` in `frontend/tools/angular/visibility.bzl`, comments naming `tools/lint/linters.bzl`) and bare `ADR-NNNN` citations, which also match the root's `docs/adr/` (`git grep -nE 'ADR-[0-9]{4}' -- frontend`)
 - [ ] Run `just check`; it passes
 - [ ] Every commit after the import merge passes commitlint, which CI never checks on this branch (the draft skips it and the landing is a push): `git rev-list --no-merges --reverse "$(git rev-list --merges --first-parent -1 HEAD)..HEAD" | while read -r c; do git log -1 --format=%B "$c" | commitlint >/dev/null || echo "$c"; done` prints nothing
 - [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts

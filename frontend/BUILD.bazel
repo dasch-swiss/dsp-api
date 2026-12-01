@@ -1,8 +1,8 @@
 load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@aspect_rules_ts//ts:defs.bzl", "ts_config")
-load("@npm//:@angular/cli/package_json.bzl", ng_bin = "bin")
+load("@npm//frontend:@angular/cli/package_json.bzl", ng_bin = "bin")
 load("@npm//:defs.bzl", "npm_link_all_packages")
-load("//tools/angular:visibility.bzl", "LIBRARIES")
+load("//frontend/tools/angular:visibility.bzl", "LIBRARIES")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -83,10 +83,12 @@ js_library(
             ":ambient_types",
             ":node_modules",
             ":storybook_config",
-            "//apps/dsp-app:storybook_sources",
-            "//libs/dsp-js:sources",
-            "//libs/vre/ui/styles:storybook_sources",
+            "//frontend/apps/dsp-app:storybook_sources",
+            "//frontend/libs/dsp-js:sources",
+            "//frontend/libs/vre/ui/styles:storybook_sources",
         ] + [package + ":storybook_sources" for package in LIBRARIES],
+        # ng reads angular.json and .storybook/ from its working directory, the package.
+        chdir = package_name(),
         args = [
             "run",
             "dsp-app:build-storybook",

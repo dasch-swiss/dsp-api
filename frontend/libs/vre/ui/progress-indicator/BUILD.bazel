@@ -1,4 +1,4 @@
-load("//tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "TEST_SRCS", "vre_library")
+load("//frontend/tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "TEST_SRCS", "vre_library")
 
 vre_library(
     name = "progress-indicator",
@@ -9,7 +9,7 @@ vre_library(
     test_size = "small",
     test_srcs = glob(TEST_SRCS),
     deps = [
-        "//:node_modules/@angular/core",
-        "//:node_modules/@angular/material",
+        "//frontend:node_modules/@angular/core",
+        "//frontend:node_modules/@angular/material",
     ],
 )

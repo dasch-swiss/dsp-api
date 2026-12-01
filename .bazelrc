@@ -110,6 +110,14 @@ build --experimental_total_worker_memory_limit_mb=HOST_RAM*0.25
 startup --max_idle_secs=3600
 startup --shutdown_on_low_sys_mem
 
+# ── frontend/ (dsp-app) ────────────────────────────────────────────────────
+# `just lint` in frontend/: the ESLint aspect over every ts_project's sources, failing on a finding
+# and reporting every package's findings, not only the first.
+build:lint --aspects=//frontend/tools/lint:linters.bzl%eslint
+build:lint --output_groups=rules_lint_human
+build:lint --@aspect_rules_lint//lint:fail_on_violation
+build:lint --keep_going
+
 # Local-machine-only flags (e.g. another --disk_cache path) belong in user.bazelrc; the file is gitignored.
 # CI threads its remote flags through `just` recipes (see above); it writes user.bazelrc only to turn
 # the disk cache off (bazel-rbe action), because that must reach every Bazel call in the job.

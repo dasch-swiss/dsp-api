@@ -1,4 +1,4 @@
-load("//tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "TEST_SRCS", "vre_library")
+load("//frontend/tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "TEST_SRCS", "vre_library")
 
 vre_library(
     name = "date-picker",
@@ -11,14 +11,14 @@ vre_library(
     test_size = "small",
     test_srcs = glob(TEST_SRCS),
     deps = [
-        "//:node_modules/@angular/cdk",
-        "//:node_modules/@angular/core",
-        "//:node_modules/@angular/forms",
-        "//:node_modules/@angular/material",
-        "//:node_modules/@ngx-translate/core",
-        "//libs/dsp-js",
-        "//libs/vre/shared/calendar",
-        "//libs/vre/ui/ui",
+        "//frontend:node_modules/@angular/cdk",
+        "//frontend:node_modules/@angular/core",
+        "//frontend:node_modules/@angular/forms",
+        "//frontend:node_modules/@angular/material",
+        "//frontend:node_modules/@ngx-translate/core",
+        "//frontend/libs/dsp-js",
+        "//frontend/libs/vre/shared/calendar",
+        "//frontend/libs/vre/ui/ui",
     ],
-    test_deps = ["//:node_modules/@angular/platform-browser"],
+    test_deps = ["//frontend:node_modules/@angular/platform-browser"],
 )

@@ -1,4 +1,4 @@
-load("//tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "TEST_SRCS", "vre_library")
+load("//frontend/tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "TEST_SRCS", "vre_library")
 
 vre_library(
     name = "search",
@@ -7,22 +7,22 @@ vre_library(
         exclude = LIBRARY_EXCLUDES,
     ),
     stylesheets = glob(["src/**/*.scss"]),
-    sass_deps = ["//libs/vre/ui/styles"],
+    sass_deps = ["//frontend/libs/vre/ui/styles"],
     test_size = "small",
     test_srcs = glob(TEST_SRCS),
     deps = [
-        "//:node_modules/@angular/common",
-        "//:node_modules/@angular/core",
-        "//:node_modules/@angular/router",
-        "//:node_modules/rxjs",
-        "//libs/dsp-js",
-        "//libs/vre/core/config",
-        "//libs/vre/core/error-handler",
-        "//libs/vre/pages/data-browser",
-        "//libs/vre/shared/app-common-to-move",
-        "//libs/vre/shared/app-helper-services",
-        "//libs/vre/ui/progress-indicator",
-        "//libs/vre/ui/ui",
+        "//frontend:node_modules/@angular/common",
+        "//frontend:node_modules/@angular/core",
+        "//frontend:node_modules/@angular/router",
+        "//frontend:node_modules/rxjs",
+        "//frontend/libs/dsp-js",
+        "//frontend/libs/vre/core/config",
+        "//frontend/libs/vre/core/error-handler",
+        "//frontend/libs/vre/pages/data-browser",
+        "//frontend/libs/vre/shared/app-common-to-move",
+        "//frontend/libs/vre/shared/app-helper-services",
+        "//frontend/libs/vre/ui/progress-indicator",
+        "//frontend/libs/vre/ui/ui",
     ],
-    test_deps = ["//:node_modules/@ngx-translate/core"],
+    test_deps = ["//frontend:node_modules/@ngx-translate/core"],
 )
