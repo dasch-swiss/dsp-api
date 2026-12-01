@@ -1,0 +1,6 @@
+<http://rdfh.ch/permissionsets/v1/005d203aff1550b806824f50940b500d> a <http://www.knora.org/ontology/knora-base#PermissionSet> .
+<http://rdfh.ch/permissionsets/v1/005d203aff1550b806824f50940b500d> <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-admin#Creator> .
+<http://rdfh.ch/permissionsets/v1/005d203aff1550b806824f50940b500d> <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-admin#ProjectAdmin> .
+<http://rdfh.ch/permissionsets/v1/005d203aff1550b806824f50940b500d> <http://www.knora.org/ontology/knora-base#grantsModify> <http://rdfh.ch/groups/0001/thing-searcher> .
+<http://rdfh.ch/permissionsets/v1/005d203aff1550b806824f50940b500d> <http://www.knora.org/ontology/knora-base#grantsView> <http://www.knora.org/ontology/knora-admin#KnownUser> .
+<http://rdfh.ch/permissionsets/v1/005d203aff1550b806824f50940b500d> <http://www.knora.org/ontology/knora-base#grantsViewRestricted> <http://www.knora.org/ontology/knora-admin#UnknownUser> .
