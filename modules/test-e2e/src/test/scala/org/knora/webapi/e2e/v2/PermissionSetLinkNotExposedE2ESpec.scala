@@ -17,6 +17,7 @@ import org.knora.webapi.E2EZSpec
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.anythingUser1
 import org.knora.webapi.store.triplestore.api.TriplestoreService
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 import org.knora.webapi.testservices.ResponseOps.assert200
 import org.knora.webapi.testservices.TestApiClient
@@ -39,7 +40,7 @@ class PermissionSetLinkNotExposedE2ESpec extends E2EZSpec {
 
   private val dataGraph      = Iri.unsafeFrom("http://www.knora.org/data/0001/anything")
   private val hasPermSet     = Iri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasPermissionSet")
-  private val thingWithLabel = "http://rdfh.ch/0001/H6gBWUuJSuuO-CilHV8kQw" // label "testding", 31 values
+  private val thingWithLabel = "http://rdfh.ch/0001/H6gBWUuJSuuO-CilHV8kQw"
 
   private def resourceUri(schema: String): Uri = uri"/v2/resources/$thingWithLabel?schema=$schema"
 
@@ -50,10 +51,15 @@ class PermissionSetLinkNotExposedE2ESpec extends E2EZSpec {
     "full-text search"         -> uri"/v2/search/testding",
   )
 
-  private def readAll: ZIO[TestApiClient, Throwable, List[String]] =
-    ZIO.foreach(reads) { case (_, uri) =>
-      TestApiClient.getJsonLd(uri, anythingUser1).flatMap(_.assert200)
+  private def readAll: ZIO[TestApiClient, Throwable, List[(String, String)]] =
+    ZIO.foreach(reads) { case (name, uri) =>
+      TestApiClient.getJsonLd(uri, anythingUser1).flatMap(_.assert200).map(name -> _)
     }
+
+  private val askLinks = sparql"ASK { GRAPH $dataGraph { ?s $hasPermSet ?o } }"
+
+  private def linksExist: ZIO[TriplestoreService, Throwable, Boolean] =
+    ZIO.serviceWithZIO[TriplestoreService](_.query(Ask(askLinks.render)))
 
   private val removePermissionSetLinks = Update(
     sparql"""|DELETE { GRAPH $dataGraph { ?s $hasPermSet ?o } }
@@ -63,19 +69,19 @@ class PermissionSetLinkNotExposedE2ESpec extends E2EZSpec {
   override def e2eSpec = suite("hasPermissionSet is not exposed by v2 reads")(
     test("responses are identical with and without the link, and never mention it") {
       for {
-        before <- readAll
-        _      <- ZIO.serviceWithZIO[TriplestoreService](_.query(removePermissionSetLinks))
-        after  <- readAll
-      } yield {
-        val named = reads.map(_._1).zip(before.zip(after))
-        assertTrue(before.forall(_.contains("testding"))) &&
+        linksBefore <- linksExist
+        before      <- readAll
+        _           <- ZIO.serviceWithZIO[TriplestoreService](_.query(removePermissionSetLinks))
+        linksAfter  <- linksExist
+        after       <- readAll
+      } yield assertTrue(linksBefore, !linksAfter) &&
+        assertTrue(before.forall(_._2.contains("testding"))) &&
         TestResult.allSuccesses(
-          named.map { case (name, (b, a)) =>
+          before.zip(after).map { case ((name, b), (_, a)) =>
             assertTrue(b == a) ?? name &&
             assertTrue(!b.contains("hasPermissionSet"), !b.contains("permissionsets")) ?? name
           },
         )
-      }
     },
   )
 }
