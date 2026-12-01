@@ -8,6 +8,7 @@ package org.knora.webapi.responders.v2
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.resources.repo.ValueObjectPredicates
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
@@ -144,7 +145,7 @@ object SearchQueries {
                |        ?valueObjectType rdfs:subClassOf* knora-base:Value .
                |        FILTER(?valueObjectType != knora-base:LinkValue)
                |        FILTER NOT EXISTS { ?valueObject knora-base:isDeleted true . }
-               |        FILTER(?valueObjectProperty != knora-base:valueHasStandoff)
+               |        ${ValueObjectPredicates.keepingPermissions}
                |    }
                |}""".render,
     )

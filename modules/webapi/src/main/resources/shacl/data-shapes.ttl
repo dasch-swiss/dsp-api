@@ -55,6 +55,13 @@ knora-base:Resource-Shape
   ] ;
   sh:property [
     a sh:PropertyShape ;
+    sh:path knora-base:hasPermissionSet ;
+    sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:message "Resource instance may have at most one knora-base:hasPermissionSet, which must be an IRI" ;
+  ] ;
+  sh:property [
+    a sh:PropertyShape ;
     sh:path knora-base:creationDate ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
@@ -377,6 +384,13 @@ knora-base:Value-Shape
     sh:maxCount 1 ;
     sh:datatype xsd:string ;
     sh:message "Value instance may have at most one knora-base:hasPermissions of type xsd:string" ;
+  ] ;
+  sh:property [
+    a sh:PropertyShape ;
+    sh:path knora-base:hasPermissionSet ;
+    sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:message "Value instance may have at most one knora-base:hasPermissionSet, which must be an IRI" ;
   ] ;
   sh:property [
     a sh:PropertyShape ;
