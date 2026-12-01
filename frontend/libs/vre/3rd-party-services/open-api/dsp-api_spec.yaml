@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DSP-API
-  version: v41.0.0-2-g3d4a075
+  version: v41.1.0
   summary: DSP-API is part of the DaSCH Service Platform, a repository for the long-term
     preservation and reuse of data in the humanities.
   contact:
@@ -5535,7 +5535,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       responses:
         '200':
           description: ''
@@ -5603,7 +5603,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       responses:
         '200':
           description: ''
@@ -5671,7 +5671,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       responses:
         '200':
           description: ''
@@ -5862,7 +5862,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       responses:
         '200':
           description: ''
@@ -5929,7 +5929,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       responses:
         '200':
           description: ''
@@ -6133,7 +6133,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       - name: projectIri
         in: path
         description: The IRI of a project. Must be URL-encoded.
@@ -6207,7 +6207,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       - name: projectIri
         in: path
         description: The IRI of a project. Must be URL-encoded.
@@ -6282,7 +6282,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       - name: projectIri
         in: path
         description: The IRI of a project. Must be URL-encoded.
@@ -6356,7 +6356,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       - name: projectIri
         in: path
         description: The IRI of a project. Must be URL-encoded.
@@ -6430,7 +6430,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       - name: groupIri
         in: path
         description: The IRI of a group. Must be URL-encoded.
@@ -6504,7 +6504,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       - name: groupIri
         in: path
         description: The IRI of a group. Must be URL-encoded.
@@ -6578,7 +6578,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       requestBody:
         content:
           application/json:
@@ -6651,7 +6651,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       requestBody:
         content:
           application/json:
@@ -6724,7 +6724,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       requestBody:
         content:
           application/json:
@@ -6797,7 +6797,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/users/nNSue4h_QgO8Vq6KsCrbGA
+        example: http://rdfh.ch/users/Fq0rMbJKQwyCYyoHXQOkVg
       requestBody:
         content:
           application/json:
@@ -7716,7 +7716,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/lists/0001/f3apjn48TluRlgF-kb47aQ
+        example: http://rdfh.ch/lists/0001/L4vHjmUeQOqTJdDcYrkyYg
       - name: allLanguages
         in: query
         description: If true, return rdfs:label and rdfs:comment as JSON-LD arrays
@@ -7844,7 +7844,7 @@ paths:
         required: true
         schema:
           type: string
-        example: http://rdfh.ch/lists/0001/f3apjn48TluRlgF-kb47aQ
+        example: http://rdfh.ch/lists/0001/L4vHjmUeQOqTJdDcYrkyYg
       - name: allLanguages
         in: query
         description: If true, return rdfs:label and rdfs:comment as JSON-LD arrays
@@ -8178,10 +8178,10 @@ paths:
       tags:
       - API v2
       description: Update a value of a resource. Requires view permission on the resource
-        and modify permission on the value, or change rights permission to change
-        its permissions; a link update also requires modify permission on the resource.
-        Requires authentication and appropriate object access permissions. Find detailed
-        documentation on <a href="https://docs.dasch.swiss/DSP-API/03-endpoints/api-v2/editing-values/">docs.dasch.swiss</a>.
+        and modify permission on the value, or change rights permission on the value
+        to change its permissions, alone or together with its content; a link update
+        also requires modify permission on the resource. Requires authentication and
+        appropriate object access permissions. Find detailed documentation on <a href="https://docs.dasch.swiss/DSP-API/03-endpoints/api-v2/editing-values/">docs.dasch.swiss</a>.
       operationId: putV2Values
       requestBody:
         content:
@@ -8259,8 +8259,9 @@ paths:
     post:
       tags:
       - API v2
-      description: Create a new value for a resource. Requires authentication and
-        appropriate object access permissions. Find detailed documentation on <a href="https://docs.dasch.swiss/DSP-API/03-endpoints/api-v2/editing-values/">docs.dasch.swiss</a>.
+      description: Create a new value for a resource. Requires view and modify permission
+        on the resource. Requires authentication and appropriate object access permissions.
+        Find detailed documentation on <a href="https://docs.dasch.swiss/DSP-API/03-endpoints/api-v2/editing-values/">docs.dasch.swiss</a>.
       operationId: postV2Values
       requestBody:
         content:
@@ -8338,9 +8339,12 @@ paths:
     put:
       tags:
       - API v2
-      description: Reorder values of a property on a resource. Requires modify permission
-        on the resource. Requires authentication and appropriate object access permissions.
-        Find detailed documentation on <a href="https://docs.dasch.swiss/DSP-API/03-endpoints/api-v2/editing-values/">docs.dasch.swiss</a>.
+      description: Reorder the values of a property of a resource. Requires view and
+        modify permission on the resource. The request lists the values the caller
+        can see, in their new order; they are permuted among their own valueHasOrder
+        slots, a value without a slot gets a new one after the highest, and values
+        hidden from the caller keep their slots. Requires authentication and appropriate
+        object access permissions. Find detailed documentation on <a href="https://docs.dasch.swiss/DSP-API/03-endpoints/api-v2/editing-values/">docs.dasch.swiss</a>.
       operationId: putV2ValuesOrder
       requestBody:
         content:
@@ -8492,7 +8496,8 @@ paths:
       tags:
       - API v2
       description: Erase a Value and all of its old versions from the database completely.
-        Requires SystemAdmin permissions. Find detailed documentation on <a href="https://docs.dasch.swiss/DSP-API/03-endpoints/api-v2/editing-values/">docs.dasch.swiss</a>.
+        Requires SystemAdmin permissions. The resource must belong to the project
+        its IRI's shortcode names. Find detailed documentation on <a href="https://docs.dasch.swiss/DSP-API/03-endpoints/api-v2/editing-values/">docs.dasch.swiss</a>.
       operationId: postV2ValuesErase
       requestBody:
         content:
@@ -8571,8 +8576,9 @@ paths:
       tags:
       - API v2
       description: Erase all old versions of a Value from the database completely
-        and keep only the latest version. Requires SystemAdmin permissions. Find detailed
-        documentation on <a href="https://docs.dasch.swiss/DSP-API/03-endpoints/api-v2/editing-values/">docs.dasch.swiss</a>.
+        and keep only the latest version. Requires SystemAdmin permissions. The resource
+        must belong to the project its IRI's shortcode names. Find detailed documentation
+        on <a href="https://docs.dasch.swiss/DSP-API/03-endpoints/api-v2/editing-values/">docs.dasch.swiss</a>.
       operationId: postV2ValuesErasehistory
       requestBody:
         content:
@@ -8753,8 +8759,9 @@ paths:
     get:
       tags:
       - API v2
-      description: Check if a resource can be deleted. Requires appropriate object
-        access permissions.
+      description: 'Check if a resource can be deleted. Answers `canDo: false` unless
+        the caller has Delete object access permission on the resource. Requires authentication
+        and appropriate object access permissions.'
       operationId: getV2ResourcesCandelete
       parameters:
       - name: x-knora-accept-schema
@@ -9868,8 +9875,9 @@ paths:
     post:
       tags:
       - API v2
-      description: Create a new resource. Requires authentication and appropriate
-        object access permissions.
+      description: Create a new resource. Requires the project's create permission
+        for the resource class. Requires authentication and appropriate object access
+        permissions.
       operationId: postV2Resources
       parameters:
       - name: x-knora-accept-schema
@@ -10340,8 +10348,8 @@ paths:
     post:
       tags:
       - API v2
-      description: Mark a resource as deleted. Requires authentication and appropriate
-        object access permissions.
+      description: Mark a resource as deleted. Requires Delete object access permission
+        on the resource. Requires authentication and appropriate object access permissions.
       operationId: postV2ResourcesDelete
       parameters:
       - name: x-knora-accept-schema
@@ -17388,6 +17396,109 @@ paths:
                         projectIri: example_projectIri
       security:
       - httpAuth: []
+  /v3/projects/{shortcode}/assets/unreferenced:
+    get:
+      tags:
+      - API v3
+      description: Lists the project's assets that no live resource references, sorted
+        by `assetId`. An asset is referenced when a file value in the project's data
+        graph, a previous version included, names an internal filename whose part
+        before the first `.` is the asset ID. An asset whose only references are held
+        by deleted resources is listed with `referencedOnlyByDeletedResources` set
+        to true. The report changes nothing. Requires SystemAdmin permissions.
+      operationId: getV3ProjectsShortcodeAssetsUnreferenced
+      parameters:
+      - name: shortcode
+        in: path
+        description: The shortcode of a project. Must be a 4 digit hexadecimal String.
+        required: true
+        schema:
+          type: string
+        example: '0001'
+      - name: page
+        in: query
+        description: The number of the desired page to be returned.
+        required: false
+        schema:
+          default: 1
+          type: integer
+          format: int32
+          minimum: 1
+      - name: page-size
+        in: query
+        description: The number of items per page to be returned.
+        required: false
+        schema:
+          default: 25
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResponse_UnreferencedAssetResponse'
+              example:
+                data:
+                - assetId: 4sAf4AmPeeg-ZjDn3Tot1Zt
+                  internalFilename: 4sAf4AmPeeg-ZjDn3Tot1Zt.jp2
+                  originalFilename: scan.tif
+                  referencedOnlyByDeletedResources: false
+                pagination:
+                  pageSize: 25
+                  totalItems: 1
+                  totalPages: 1
+                  currentPage: 1
+        '400':
+          description: 'Invalid value for: query parameter page, Invalid value for:
+            query parameter page-size'
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unauthorized'
+              example:
+                message: Invalid token.
+                errors: []
+        '403':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Forbidden'
+              example:
+                message: User not active.
+                errors: []
+        '404':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFound'
+              examples:
+                project_not_found:
+                  description: |-
+                    Example template string for code `project_not_found`:
+                    ```
+                    The project '{id}' was not found.
+                    ```
+                  value:
+                    message: The project '{id}' was not found.
+                    errors:
+                    - code: project_not_found
+                      message: The project '{id}' was not found.
+                      details:
+                        id: example_id
+      security:
+      - httpAuth: []
   /internal/landing-pages/resources/{shortcode}/{resourceId}:
     get:
       tags:
@@ -17542,11 +17653,11 @@ paths:
                 $ref: '#/components/schemas/InfoEndpointResponse'
               example:
                 name: dsp-ingest
-                version: v41.0.0-2-g3d4a075
+                version: v41.1.0
                 scalaVersion: 3.8.4
                 sbtVersion: bazel
                 buildTime: dev
-                gitCommit: 3d4a075794cb27e16aaae1f3a5c68353b709775c
+                gitCommit: a368d0008b78675bdbc96ab0d85fcf2a68045de4
         '400':
           description: ''
           content:
@@ -17577,6 +17688,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -17637,6 +17754,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -17695,6 +17818,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -17760,6 +17889,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -17830,6 +17965,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -17900,6 +18041,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -17972,6 +18119,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18050,6 +18203,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18140,6 +18299,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18160,7 +18325,7 @@ paths:
       tags:
       - assets
       description: |-
-        Ingest a single asset file to the project. Authorization: write:project:1234 scope required (SystemAdmins, and users with ProjectAdminAllPermission, ProjectResourceCreateAllPermission or ProjectResourceCreateRestrictedPermission in the project).
+        Ingest a single asset file to the project. A filename with path information or an extension that is not accepted is answered with 400, whose reason names the extension and lists the accepted ones. Authorization: write:project:1234 scope required (SystemAdmins, and users with ProjectAdminAllPermission, ProjectResourceCreateAllPermission or ProjectResourceCreateRestrictedPermission in the project).
 
         Requires SystemAdmin, ProjectAdmin or ProjectMember permissions for the project given by the shortcode path parameter.
       operationId: postIngestProjectsShortcodeAssetsIngestFilename
@@ -18223,6 +18388,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18295,6 +18466,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18314,7 +18491,7 @@ paths:
       tags:
       - bulk-ingest
       description: |-
-        Finalizes the bulk ingest. This will remove the files from the `tmp/<project_shortcode>` directory and the directory itself. This will remove also the mapping.csv file. Will return 409 Conflict if a bulk-ingest is currently running for the project. Authorization: write:project:1234 scope required (SystemAdmins, and users with ProjectAdminAllPermission, ProjectResourceCreateAllPermission or ProjectResourceCreateRestrictedPermission in the project).
+        Finalizes the bulk ingest. This will remove the files from the `tmp/<project_shortcode>` directory and the directory itself. This will remove also the mapping.csv and failed.csv files. Will return 409 Conflict if a bulk-ingest is currently running for the project. Authorization: write:project:1234 scope required (SystemAdmins, and users with ProjectAdminAllPermission, ProjectResourceCreateAllPermission or ProjectResourceCreateRestrictedPermission in the project).
 
         Requires SystemAdmin, ProjectAdmin or ProjectMember permissions for the project given by the shortcode path parameter.
       operationId: postIngestProjectsShortcodeBulk-ingestFinalize
@@ -18367,6 +18544,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18446,6 +18629,97 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
+        '500':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalServerError'
+        '503':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unhealthy'
+      security:
+      - httpAuth: []
+  /ingest/projects/{shortcode}/bulk-ingest/failed.csv:
+    get:
+      tags:
+      - bulk-ingest
+      description: |-
+        Get the files that failed in the last bulk ingest. The result is a csv with the following structure: `original,error_code,message,correlation_id`. `error_code` and `message` are those an upload of the file alone gets in its 422 or 500 body. Will return 409 Conflict if a bulk-ingest is currently running for the project. Authorization: write:project:1234 scope required (SystemAdmins, and users with ProjectAdminAllPermission, ProjectResourceCreateAllPermission or ProjectResourceCreateRestrictedPermission in the project).
+
+        Requires SystemAdmin, ProjectAdmin or ProjectMember permissions for the project given by the shortcode path parameter.
+      operationId: getIngestProjectsShortcodeBulk-ingestFailed.csv
+      parameters:
+      - name: shortcode
+        in: path
+        description: The shortcode of the project must be an exactly 4 characters
+          long hexadecimal string.
+        required: true
+        schema:
+          type: string
+          pattern: ^\p{XDigit}{4,4}$
+        example: '0001'
+      responses:
+        '200':
+          description: ''
+          headers:
+            Content-Type:
+              required: true
+              schema:
+                type: string
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadRequest1'
+        '401':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unauthorized1'
+        '403':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Forbidden1'
+        '404':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFound1'
+        '409':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18526,6 +18800,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18609,6 +18889,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18691,6 +18977,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18768,6 +19060,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18828,6 +19126,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18888,6 +19192,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18948,6 +19258,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Conflict1'
+        '422':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnprocessableContent'
         '500':
           description: ''
           content:
@@ -18976,12 +19292,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/VersionResponse'
               example:
-                webapi: v41.0.0-2-g3d4a075
-                buildCommit: 3d4a07579
+                webapi: v41.1.0
+                buildCommit: a368d0008
                 buildTime: dev
                 fuseki: 6.2.0
                 scala: 3.8.4
-                sipi: v10.0.1
+                sipi: v10.2.0
                 name: version
         '400':
           description: ''
@@ -20038,9 +20354,15 @@ components:
       title: InternalServerError
       type: object
       required:
-      - errorMessage
+      - correlation_id
+      - error_code
+      - message
       properties:
-        errorMessage:
+        correlation_id:
+          type: string
+        error_code:
+          type: string
+        message:
           type: string
     IriPassword:
       title: IriPassword
@@ -20594,6 +20916,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RestrictedResource'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    PagedResponse_UnreferencedAssetResponse:
+      title: PagedResponse_UnreferencedAssetResponse
+      type: object
+      required:
+      - data
+      - pagination
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnreferencedAssetResponse'
         pagination:
           $ref: '#/components/schemas/Pagination'
     Pagination:
@@ -21359,6 +21694,37 @@ components:
           $ref: '#/components/schemas/Status'
         components:
           $ref: '#/components/schemas/Map_Health'
+    UnprocessableContent:
+      title: UnprocessableContent
+      type: object
+      required:
+      - correlation_id
+      - error_code
+      - message
+      properties:
+        correlation_id:
+          type: string
+        error_code:
+          type: string
+        message:
+          type: string
+    UnreferencedAssetResponse:
+      title: UnreferencedAssetResponse
+      type: object
+      required:
+      - assetId
+      - internalFilename
+      - originalFilename
+      - referencedOnlyByDeletedResources
+      properties:
+        assetId:
+          type: string
+        internalFilename:
+          type: string
+        originalFilename:
+          type: string
+        referencedOnlyByDeletedResources:
+          type: boolean
     UploadResponse:
       title: UploadResponse
       type: object
