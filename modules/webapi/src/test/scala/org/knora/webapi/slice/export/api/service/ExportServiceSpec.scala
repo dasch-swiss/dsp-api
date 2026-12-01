@@ -210,6 +210,11 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       name = "http://www.knora.org/data/1612/funk",
     ),
     RdfDataObject(
+      path =
+        "webapi/src/test/resources/org/knora/webapi/slice/export/api/service/ExportServiceSpec-1612-permission-sets.ttl",
+      name = "http://www.knora.org/data/permissionsets",
+    ),
+    RdfDataObject(
       path = "webapi/src/test/resources/org/knora/webapi/slice/export/api/service/ExportServiceSpec-1612-admin.ttl",
       name = "http://www.knora.org/data/admin",
     ),

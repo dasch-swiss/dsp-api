@@ -39,6 +39,7 @@
     knora-base:attachedToProject <http://rdfh.ch/projects/0806> ;
     knora-base:attachedToUser    <http://rdfh.ch/users/webernProjectMember> ;
     knora-base:creationDate      "2017-12-01T17:00:00Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/242a8bfc189d473fec5d817b1836bdda> ;
     knora-base:hasPermissions    "CR knora-admin:ProjectMember,knora-admin:Creator|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
     knora-base:isDeleted         "false"^^xsd:boolean ;
     rdfs:label                   "Test person for Webern" .
@@ -52,6 +53,7 @@
     a                            knora-base:TextValue ;
     knora-base:valueHasUUID      "576dede4-8cc9-4e72-ac8c-8ea5dff9c668"^^xsd:string ;
     knora-base:attachedToUser    <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted         "false"^^xsd:boolean ;
     knora-base:valueCreationDate "2017-12-01T17:00:00Z"^^xsd:dateTime ;
@@ -66,6 +68,7 @@
     a                            knora-base:TextValue ;
     knora-base:valueHasUUID      "20526fec-6106-4b9d-a41b-faccbe028340"^^xsd:string ;
     knora-base:attachedToUser    <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted         "false"^^xsd:boolean ;
     knora-base:valueCreationDate "2017-12-01T17:00:00Z"^^xsd:dateTime ;
@@ -80,6 +83,7 @@
     a                            knora-base:TextValue ;
     knora-base:valueHasUUID      "88c91a1d-23bc-413d-b966-78b525715575"^^xsd:string ;
     knora-base:attachedToUser    <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted         "false"^^xsd:boolean ;
     knora-base:valueCreationDate "2017-12-01T17:00:00Z"^^xsd:dateTime ;
@@ -94,6 +98,7 @@
     a                            knora-base:TextValue ;
     knora-base:valueHasUUID      "50e58896-fd0f-49c7-9786-f9cdd4c9ce56"^^xsd:string ;
     knora-base:attachedToUser    <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted         "false"^^xsd:boolean ;
     knora-base:valueCreationDate "2017-12-01T17:00:00Z"^^xsd:dateTime ;
@@ -108,6 +113,7 @@
     a                                 knora-base:DateValue ;
     knora-base:valueHasUUID           "6f3e4026-18bd-4039-9805-7d0d4e317690"^^xsd:string ;
     knora-base:attachedToUser         <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet       <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions         "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted              "false"^^xsd:boolean ;
     knora-base:valueCreationDate      "2017-12-01T17:00:00Z"^^xsd:dateTime ;
@@ -127,6 +133,7 @@
     a                                 knora-base:DateValue ;
     knora-base:valueHasUUID           "b5349bdd-6f5d-4538-ad0f-7b9440760f55"^^xsd:string ;
     knora-base:attachedToUser         <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet       <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions         "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted              "false"^^xsd:boolean ;
     knora-base:valueCreationDate      "2017-12-01T17:00:00Z"^^xsd:dateTime ;
@@ -146,6 +153,7 @@
     a                            knora-base:TextValue ;
     knora-base:valueHasUUID      "a588947a-44e6-45fb-aec3-3d57887f038c"^^xsd:string ;
     knora-base:attachedToUser    <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted         "false"^^xsd:boolean ;
     knora-base:valueCreationDate "2017-12-01T17:00:00Z"^^xsd:dateTime ;
@@ -160,6 +168,7 @@
     a                            knora-base:TextValue ;
     knora-base:valueHasUUID      "47b2992554d5"^^xsd:string ;
     knora-base:attachedToUser    <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted         "false"^^xsd:boolean ;
     knora-base:valueCreationDate "2017-12-01T17:00:00Z"^^xsd:dateTime ;
@@ -174,6 +183,7 @@
     a                            knora-base:TextValue ;
     knora-base:valueHasUUID      "3855051b-c47c-4e61-8cd7-76404efdc67b"^^xsd:string ;
     knora-base:attachedToUser    <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted         "false"^^xsd:boolean ;
     knora-base:valueCreationDate "2017-12-01T17:00:00Z"^^xsd:dateTime ;
@@ -188,6 +198,7 @@
     a                            knora-base:TextValue ;
     knora-base:valueHasUUID      "4ab0cfaa-479a-4cd6-946e-2b51c4b9d016"^^xsd:string ;
     knora-base:attachedToUser    <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted         "false"^^xsd:boolean ;
     knora-base:valueCreationDate "2017-12-01T17:00:00Z"^^xsd:dateTime ;
@@ -203,6 +214,7 @@
     a                            knora-base:TextValue ;
     knora-base:valueHasUUID      "f7675f26-4b01-4432-be74-9ae3aa24d2af"^^xsd:string ;
     knora-base:attachedToUser    <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted         "false"^^xsd:boolean ;
     knora-base:valueCreationDate "2017-12-01T17:00:00Z"^^xsd:dateTime ;
@@ -217,6 +229,7 @@
     a                            knora-base:TextValue ;
     knora-base:valueHasUUID      "df1260ad43d5"^^xsd:string ;
     knora-base:attachedToUser    <http://rdfh.ch/users/webernProjectMember> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/152d01a59879410f3df66aadeb227c3e> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|D knora-admin:ProjectMember" ;
     knora-base:isDeleted         "false"^^xsd:boolean ;
     knora-base:valueCreationDate "2017-12-01T17:00:00Z"^^xsd:dateTime ;

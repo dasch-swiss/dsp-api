@@ -33,6 +33,7 @@
     a                            freetest:FreeTestWithListValue ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:creationDate      "2019-11-29T10:00:00.673298Z"^^xsd:dateTime ;
     freetest:hasListValue        <http://rdfh.ch/0001/free-test-with-list-value/values/free-test-list-node-01> ;
@@ -43,6 +44,7 @@
     a                            freetest:FreeTest ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:creationDate      "2019-11-29T10:00:00.673298Z"^^xsd:dateTime ;
     freetest:hasText             <http://rdfh.ch/0001/free-test-instance-01/values/has-text-value-01> ;
@@ -59,12 +61,14 @@
     knora-base:valueCreationDate "2018-05-28T15:52:03.897Z"^^xsd:dateTime ;
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "test" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/BhkfBc3hTeS_IDo-JgXRbQ> .
 
 <http://rdfh.ch/0001/free-test-instance-01/values/has-text-value-02>
     rdf:type                                 knora-base:TextValue ;
     knora-base:attachedToUser                <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissionSet              <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> ;
     knora-base:hasPermissions                "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
     knora-base:isDeleted                     false ;
     knora-base:valueCreationDate             "2022-02-22T16:54:46.069245Z"^^xsd:dateTime ;
@@ -116,6 +120,7 @@
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
     knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
     knora-base:creationDate      "2022-02-24T10:19:42.146548Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
     knora-base:hasTextFileValue  <http://rdfh.ch/0001/xsl-text-representation/values/xsl-file-value> ;
     knora-base:isDeleted         false .
@@ -123,6 +128,7 @@
 <http://rdfh.ch/0001/xsl-text-representation/values/xsl-file-value>
     rdf:type                     knora-base:TextFileValue ;
     knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
     knora-base:internalFilename  "Cpl5d73kOLz-FclZg2VVf6r.xsl" ;
     knora-base:internalMimeType  "text/xml" ;
@@ -176,6 +182,7 @@
 <http://rdfh.ch/0001/free-test-instance-01/values/has-text-value-03>
     rdf:type                                 knora-base:TextValue ;
     knora-base:attachedToUser                <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissionSet              <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> ;
     knora-base:hasPermissions                "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
     knora-base:isDeleted                     false ;
     knora-base:valueCreationDate             "2022-02-24T11:21:27.625681Z"^^xsd:dateTime ;
@@ -220,6 +227,7 @@
     knora-base:valueHasBoolean   true ;
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "true" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/BhkfBc3hTeS_IDo-JgXRbQ> .
 
@@ -228,6 +236,7 @@
     a                            freetest:ShortFreeTest ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:creationDate      "2019-11-29T10:00:00.673298Z"^^xsd:dateTime ;
     freetest:hasText             <http://rdfh.ch/0001/short-free-test-instance-01/values/has-text-value-01> ;
@@ -243,6 +252,7 @@
     knora-base:valueCreationDate "2018-05-28T15:52:03.897Z"^^xsd:dateTime ;
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "test" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/BhkfBc3hTeS_IDo-JgXRbQ> .
 
@@ -254,6 +264,7 @@
     knora-base:valueHasBoolean   true ;
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "true" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/BhkfBc3hTeS_IDo-JgXRbQ> .
 
@@ -265,6 +276,7 @@
     knora-base:valueHasDecimal   "1.5"^^xsd:decimal ;
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "1.5" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/BhkfBc3hTeS_IDo-JgXRbQ> .
 
@@ -272,6 +284,7 @@
     a                            freetest:FreeTestResourceClass ;
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
     knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:creationDate      "2019-11-29T10:00:00.673298Z"^^xsd:dateTime ;
     freetest:hasIntegerProperty  <http://rdfh.ch/0001/free-test-resouce-class-instance-01/values/has-integer-property-value-01> ;
@@ -286,6 +299,7 @@
     knora-base:valueHasInteger   "1"^^xsd:integer ;
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "1" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> ;
     knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/BhkfBc3hTeS_IDo-JgXRbQ> .
 
@@ -293,6 +307,7 @@
     a                                        freetest:FreetestWithAPropertyFromAnythingOntology ;
     knora-base:attachedToUser                <http://rdfh.ch/users/BhkfBc3hTeS_IDo-JgXRbQ> ;
     knora-base:attachedToProject             <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissionSet              <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions                "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:creationDate                  "2019-11-29T10:00:00.673298Z"^^xsd:dateTime ;
     rdfs:label                               "A FT with a property from an other ontology" ;
@@ -307,5 +322,6 @@
     knora-base:valueHasInteger   "1"^^xsd:integer ;
     knora-base:valueHasOrder     0 ;
     knora-base:valueHasString    "1" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
     knora-base:attachedToUser    <http://rdfh.ch/users/BhkfBc3hTeS_IDo-JgXRbQ> .

@@ -16,6 +16,7 @@ java_library(
         "project_data/admin-data.ttl",
         "project_data/anything-data.ttl",
         "project_data/books-data.ttl",
+        "project_data/permission-sets.ttl",
         "project_data/permissions-data.ttl",
         "project_data/region-preview-nonrectangle-test-data.ttl",
         "project_data/system-data.ttl",
