@@ -13,23 +13,23 @@ import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
 
 import scala.io.Source
+import scala.util.Using
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
+import org.knora.webapi.slice.admin.domain.model.Permission
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class PermissionSetSpec extends ZIOSpecDefault {
 
   private val admin = "http://www.knora.org/ontology/knora-admin#"
 
-  private val devLiterals: List[String] =
-    Source
-      .fromInputStream(getClass.getResourceAsStream("/permission-sets/dev-permission-literals.tsv"), "UTF-8")
-      .getLines()
-      .drop(1)
-      .filter(_.nonEmpty)
-      .map(_.split('\t').head.stripPrefix("\"").stripSuffix("\""))
-      .toList
+  private val devLiterals: List[String] = {
+    val path   = "/permission-sets/dev-permission-literals.tsv"
+    val stream = Option(getClass.getResourceAsStream(path)).getOrElse(sys.error(s"Missing test resource $path"))
+    Using.resource(Source.fromInputStream(stream, "UTF-8")) {
+      _.getLines().drop(1).filter(_.nonEmpty).map(_.split('\t').head.stripPrefix("\"").stripSuffix("\"")).toList
+    }
+  }
 
   private def set(literal: String): PermissionSet = PermissionSet.unsafeFrom(literal)
   private def principal(iri: String): Principal   = Principal.unsafeFrom(iri)
@@ -60,7 +60,9 @@ class PermissionSetSpec extends ZIOSpecDefault {
     test("a duplicate level merges its principals") {
       val s = set("V knora-admin:KnownUser|V knora-admin:UnknownUser")
       assertTrue(
-        s.grants == Map(ObjectAccess.View -> Set(principal(admin + "KnownUser"), principal(admin + "UnknownUser"))),
+        s.grants == Map(
+          Permission.ObjectAccess.View -> Set(principal(admin + "KnownUser"), principal(admin + "UnknownUser")),
+        ),
       )
     },
     test("from rejects an unknown token, a part without principals and an empty literal") {
@@ -78,11 +80,22 @@ class PermissionSetSpec extends ZIOSpecDefault {
     test("withGrant and without round-trip") {
       val base  = set("V knora-admin:KnownUser")
       val extra = principal(admin + "ProjectAdmin")
-      val grown = base.withGrant(extra, ObjectAccess.ChangeRights)
+      val grown = base.withGrant(extra, Permission.ObjectAccess.ChangeRights)
       assertTrue(
         grown == set("CR knora-admin:ProjectAdmin|V knora-admin:KnownUser"),
         grown.without(extra) == Right(base),
         base.without(principal(admin + "KnownUser")).isLeft,
+      )
+    },
+    test("Principal expands the knora-admin short form and rejects separators and invalid IRIs") {
+      assertTrue(
+        principal("knora-admin:ProjectAdmin") == principal(admin + "ProjectAdmin"),
+        set("V knora-admin:KnownUser").withGrant(principal("knora-admin:UnknownUser"), Permission.ObjectAccess.View) ==
+          set("V knora-admin:KnownUser,knora-admin:UnknownUser"),
+        Principal.from("http://rdfh.ch/groups/0001/a,b").isLeft,
+        Principal.from("http://rdfh.ch/groups/0001/a|b").isLeft,
+        Principal.from("http://rdfh.ch/groups/0001/a<b").isLeft,
+        Principal.from("not-an-iri").isLeft,
       )
     },
     test("PermissionSetIri rejects a malformed IRI") {
