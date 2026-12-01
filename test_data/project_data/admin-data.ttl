@@ -20,7 +20,7 @@
     knora-admin:email                "root@example.com"^^xsd:string ;
     knora-admin:givenName            "System"^^xsd:string ;
     knora-admin:familyName           "Administrator"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:phone                "123456"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
@@ -33,7 +33,7 @@
     knora-admin:email                "super.user@example.com"^^xsd:string ;
     knora-admin:givenName            "Super"^^xsd:string ;
     knora-admin:familyName           "User"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:phone                "123456"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
@@ -46,7 +46,7 @@
     knora-admin:email                "normal.user@example.com"^^xsd:string ;
     knora-admin:givenName            "Normal"^^xsd:string ;
     knora-admin:familyName           "User"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:phone                "123456"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
@@ -59,7 +59,7 @@
     knora-admin:email                "inactive.user@example.com"^^xsd:string ;
     knora-admin:givenName            "Inactive"^^xsd:string ;
     knora-admin:familyName           "User"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:phone                "123456"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "false"^^xsd:boolean ;
@@ -93,7 +93,7 @@
     knora-admin:email                 "user01.user1@example.com"^^xsd:string ;
     knora-admin:givenName             "User01"^^xsd:string ;
     knora-admin:familyName            "User"^^xsd:string ;
-    knora-admin:password              "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password              "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:preferredLanguage     "de"^^xsd:string ;
     knora-admin:status                "true"^^xsd:boolean ;
     knora-admin:isInProject           <http://rdfh.ch/projects/00FF> ;
@@ -108,7 +108,7 @@
     knora-admin:email                "user02.user@example.com"^^xsd:string ;
     knora-admin:givenName            "User02"^^xsd:string ;
     knora-admin:familyName           "User"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
     knora-admin:isInProject          <http://rdfh.ch/projects/00FF> ;
@@ -122,7 +122,7 @@
     knora-admin:email                "images-reviewer-user@example.com"^^xsd:string ;
     knora-admin:givenName            "User03"^^xsd:string ;
     knora-admin:familyName           "User"^^xsd:string ;
-    knora-admin:password             "$2a$10$fTEr/xVjPq7UBAy1O6KWKOM1scLhKGeRQdR4GTA997QPqHzXv0MnW"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
     knora-admin:isInProject          <http://rdfh.ch/projects/00FF> ;
@@ -188,7 +188,7 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
     knora-admin:username              "user.test"^^xsd:string ;
     knora-admin:givenName             "User"^^xsd:string ;
     knora-admin:familyName            "Test"^^xsd:string ;
-    knora-admin:password              "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password              "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:email                 "user.test@example.com"^^xsd:string ;
     knora-admin:preferredLanguage     "de"^^xsd:string ;
     knora-admin:status                "true"^^xsd:boolean ;
@@ -203,7 +203,7 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
     knora-admin:username             "root_alt"^^xsd:string ;
     knora-admin:familyName           "Admin-alt"^^xsd:string ;
     knora-admin:givenName            "Administrator-alt"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:email                "root-alt@example.com"^^xsd:string ;
     knora-admin:phone                "123456"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
@@ -218,7 +218,7 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
     knora-admin:username             "incunabulaMemberUser"^^xsd:string ;
     knora-admin:familyName           "User2"^^xsd:string ;
     knora-admin:givenName            "Test"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:email                "test.user2@test.ch"^^xsd:string ;
     knora-admin:phone                "123456"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
@@ -237,7 +237,7 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
     knora-admin:email                 "multi.user@example.com"^^xsd:string ;
     knora-admin:givenName             "Multi"^^xsd:string ;
     knora-admin:familyName            "User"^^xsd:string ;
-    knora-admin:password              "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password              "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:phone                 "123456"^^xsd:string ;
     knora-admin:preferredLanguage     "de"^^xsd:string ;
     knora-admin:status                "true"^^xsd:boolean ;
@@ -270,7 +270,7 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
     knora-admin:username             "anything.user01"^^xsd:string ;
     knora-admin:givenName            "Anything"^^xsd:string ;
     knora-admin:familyName           "User01"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:email                "anything.user01@example.org"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
@@ -283,7 +283,7 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
     knora-admin:username              "anything.admin"^^xsd:string ;
     knora-admin:givenName             "Anything"^^xsd:string ;
     knora-admin:familyName            "Admin"^^xsd:string ;
-    knora-admin:password              "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password              "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:email                 "anything.admin@example.org"^^xsd:string ;
     knora-admin:preferredLanguage     "de"^^xsd:string ;
     knora-admin:status                "true"^^xsd:boolean ;
@@ -296,7 +296,7 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
     knora-admin:username             "anything.user02" ;
     knora-admin:givenName            "Anything" ;
     knora-admin:familyName           "User02" ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK" ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K" ;
     knora-admin:email                "anything.user02@example.org" ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
@@ -342,7 +342,7 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
     knora-admin:username             "t.schweizer"^^xsd:string ;
     knora-admin:familyName           "BEOL"^^xsd:string ;
     knora-admin:givenName            "BEOL"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:email                "t.schweizer@unibas.ch"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
@@ -354,7 +354,7 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
     knora-admin:username              "beol"^^xsd:string ;
     knora-admin:familyName            "BEOL"^^xsd:string ;
     knora-admin:givenName             "BEOL"^^xsd:string ;
-    knora-admin:password              "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password              "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:email                 "beol@example.com"^^xsd:string ;
     knora-admin:preferredLanguage     "de"^^xsd:string ;
     knora-admin:status                "true"^^xsd:boolean ;
@@ -381,7 +381,7 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
     knora-admin:username             "webern_nutzer"^^xsd:string ;
     knora-admin:familyName           "Webern"^^xsd:string ;
     knora-admin:givenName            "Nutzer"^^xsd:string ;
-    knora-admin:password             "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password             "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:email                "webern-nutzer@example.ch"^^xsd:string ;
     knora-admin:preferredLanguage    "de"^^xsd:string ;
     knora-admin:status               "true"^^xsd:boolean ;
@@ -394,7 +394,7 @@ Die Internetpublikation macht das digitalisierte Korpus dieser Frühdrucke  durc
     knora-admin:username              "webern_admin"^^xsd:string ;
     knora-admin:familyName            "Webern"^^xsd:string ;
     knora-admin:givenName             "Admin"^^xsd:string ;
-    knora-admin:password              "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+    knora-admin:password              "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"^^xsd:string ;
     knora-admin:email                 "webern-admin@example.ch"^^xsd:string ;
     knora-admin:preferredLanguage     "de"^^xsd:string ;
     knora-admin:status                "true"^^xsd:boolean ;
