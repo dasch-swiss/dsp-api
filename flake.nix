@@ -4,6 +4,10 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
+    # The frontend/ shells' own pin, never `follows = "nixpkgs"`: the app pins Node (package.json
+    # `engines`, engine-strict) and Playwright to versions this nixpkgs may not have yet. Bump it
+    # for the app, on its own (`nix flake update nixpkgs-frontend`), not with `nixpkgs`.
+    nixpkgs-frontend.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   };
 
   outputs =
@@ -11,6 +15,7 @@
       self,
       nixpkgs,
       flake-utils,
+      nixpkgs-frontend,
       ...
     }:
     flake-utils.lib.eachSystem
@@ -24,6 +29,39 @@
         system:
         let
           pkgs = import nixpkgs { inherit system; };
+          # Every package of the frontend shells comes from here, so no shell mixes two pins.
+          fpkgs = import nixpkgs-frontend { inherit system; };
+
+          # What building, testing and serving the app needs: all `.#frontend-e2e` has besides
+          # Chromium, so a tool the app's E2E jobs call belongs here, not in `frontend`.
+          frontendBase = [
+            # bazelisk reads .bazelversion. Wrapped rather than added whole: the package also ships a
+            # `sha256sum` that shadows coreutils' (frontend/scripts/tree-hash.sh). TMPDIR=/tmp as in the
+            # default shell: the default and frontend shells drive one Bazel server and its workers.
+            (fpkgs.writeShellScriptBin "bazel" ''TMPDIR=/tmp exec ${fpkgs.bazelisk}/bin/bazelisk "$@"'')
+            (fpkgs.writeShellScriptBin "bazelisk" ''TMPDIR=/tmp exec ${fpkgs.bazelisk}/bin/bazelisk "$@"'')
+            fpkgs.bazel-watcher
+            fpkgs.just
+
+            # pnpm on the 10 line. nixpkgs' patch differs from packageManager's 10.33.2, so pnpm
+            # downloads 10.33.2 on first use and runs that.
+            fpkgs.pnpm_10
+
+            # Node for the IDE and the host-side recipes. Bazel's Node is the one MODULE.bazel pins;
+            # `just node-version-check` compares the majors.
+            fpkgs.nodejs_24
+
+            # `just serve`, `storybook`, `storybook-test` and `e2e` serve the Bazel-built output with
+            # it: no-store headers and index.html for unknown paths.
+            fpkgs.miniserve
+
+            fpkgs.uv
+            fpkgs.gh
+            fpkgs.cacert
+            fpkgs.go-containerregistry
+            fpkgs.yq-go
+            fpkgs.curl
+          ];
         in
         {
           devShells.default = pkgs.mkShell {
@@ -75,6 +113,33 @@
               if [ "$(uname)" = "Darwin" ]; then
                 export PATH="/usr/bin:/bin:/usr/local/bin:$PATH"
               fi
+            '';
+          };
+
+          # The app's shell: `use flake ..#frontend` in frontend/.envrc.
+          devShells.frontend = fpkgs.mkShell {
+            packages = frontendBase ++ [
+              fpkgs.markdownlint-cli
+              (fpkgs.callPackage ./frontend/nix/mkdocs.nix { })
+              fpkgs.playwright-driver.browsers
+
+              # agent-browser drives the running app for `/eng:test-browser`.
+              fpkgs.agent-browser
+            ];
+
+            # The one Playwright the app uses; `just playwright-version-check` fails when
+            # package.json's pin and this driver's version differ.
+            PLAYWRIGHT_BROWSERS_PATH = "${fpkgs.playwright-driver.browsers}";
+            PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+          };
+
+          # Cypress on Linux runs Chrome from here; on macOS it uses its bundled Electron. Not built
+          # on `frontend`: the E2E jobs use neither the docs tooling nor Playwright's browsers.
+          devShells.frontend-e2e = fpkgs.mkShell {
+            packages =
+              frontendBase ++ fpkgs.lib.optionals fpkgs.stdenv.hostPlatform.isLinux [ fpkgs.chromium ];
+            shellHook = fpkgs.lib.optionalString fpkgs.stdenv.hostPlatform.isLinux ''
+              export CHROME_BIN=${fpkgs.chromium}/bin/chromium
             '';
           };
         }

@@ -96,9 +96,10 @@ check *FLAGS='': require-bazel
       //tools/lint:check_authz //tools/lint:check_authz_test //tools/lint:gravsearch_prequery_seam \
       //tools/lint:api_imports //tools/lint:api_imports_test
     # markdownlint (from the Nix dev shell, flake.nix) over every tracked markdown file; the
-    # release-please CHANGELOGs are generated and excluded.
+    # release-please CHANGELOGs are generated and excluded, and the app (frontend/) lints its own
+    # docs with its own config (`just docs-lint` in frontend/).
     markdownlint --config .markdownlint.yml --disable MD013 MD040 \
-      --ignore CHANGELOG.md --ignore modules/ingest/CHANGELOG.md -- $(git ls-files '*.md')
+      --ignore CHANGELOG.md --ignore modules/ingest/CHANGELOG.md -- $(git ls-files '*.md' ':!frontend/')
 
 # Insert any missing Apache-2.0 SPDX headers into Scala files
 header-fix: require-bazel

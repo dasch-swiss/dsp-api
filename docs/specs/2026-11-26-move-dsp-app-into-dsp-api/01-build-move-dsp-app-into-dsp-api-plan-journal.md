@@ -29,6 +29,7 @@ Lives in the integration branch's Phase 1 commit (`docs/development/commit-conve
 | --- | --- | --- | --- |
 | 1 | reviewed | dsp-api@6db51448d | 1 |
 | 2 | reviewed | the Phase 1 commit | 1 |
+| 3 | in-progress | the Phase 2 commit | 0 |
 
 ## Chunk queue
 
@@ -42,6 +43,11 @@ Lives in the integration branch's Phase 1 commit (`docs/development/commit-conve
 - 2.2 Label rewrite, `@npm//frontend:` loads, `defs.bzl` paths, Storybook `chdir`, deletions under `frontend/` (inline, from the spike's fix commit)
 - 2.3 Builds and tests (inline)
 - 2.4 Phase review
+- 3.1 Root `flake.nix` and `flake.lock`: `nixpkgs-frontend`, `devShells.frontend` and `frontend-e2e`; `frontend/.envrc` (inline)
+- 3.2 `frontend/justfile`, `scripts/visibility-check.sh`, `scripts/test-counts-bazel.sh` (inline)
+- 3.3 Root `just check` excludes `frontend/` Markdown (inline)
+- 3.4 Checks (inline)
+- 3.5 Phase review
 
 ## Chunks
 
@@ -58,6 +64,11 @@ Lives in the integration branch's Phase 1 commit (`docs/development/commit-conve
 | 2.3 | dsp-api | complete | — | `bazel build //...` green (macOS, local); `//frontend:storybook`, `:storybook_breakpoints`, `//frontend/libs/dsp-js:npm_package` and `--config=lint //frontend/...` green; `bazel test //frontend/...` 26 of 26 (the 27th target, `//frontend/apps/dsp-app:app_transitive_typecheck_test`, is `manual`); 27 test targets, equal to `tests(//...)` in dsp-app at `d45bf520d`, dsp-app's own SHA of the imported tip `7039850d1`; `just test-unit` 7 of 7; `just metals-bootstrap` and its `bazel query //modules/...` pass, the Metals `import-build` itself not run (metals MCP not connected) | none |
 | 2.4 | dsp-api | complete | Phase 2 commit (amended) | phase review (consistency, simplicity, dune, reference, devops; reduced form: no skeptics, two claims settled by measurement): fixed the history-shaped `TZ` comment and `MODULE.bazel` banner, the `just lint` citation and the dropped lint-flag constraint, the nginx/`http_file` reuse markers at both ends, one comment naming the six `bazel_dep`s shared with the API; refuted the cache-invalidation claim (API toolchain modules resolve unchanged, see Side findings); declined per-line shared-dep markers, comments on global `.bazelrc` flags, renaming `build:lint`, a `frontend/` prefix helper in `defs.bzl`; deferred prose paths and bare ADR numbers to Phase 6 | none |
 | 2.5 | dsp-api | complete | Phase 2 commit (amended) | first Linux and RBE run of the merged graph (run 46639418748): build, unit (ingest included), IT, E2E, healthcheck and docs green; the macOS-generated lockfile passes CI's `--lockfile_mode=error`; `Build and Unit Test` 5m52s against 5m59s on `main` for #4454, so the `git_override` clones cost nothing measurable; `Check formatting` red on the imported `frontend/**` Markdown (Phase 3) and on this journal's table separators (MD060, which CI's markdownlint enforces and 0.45.0 does not; fixed, checked with markdownlint-cli 0.47.0) | none |
+| 3.1 | dsp-api | complete | Phase 3 commit | `nixpkgs-frontend` input, its lock node a copy of dsp-app's `nixpkgs` node (`c7def046…`), nodes kept in Nix's sorted order; `git diff origin/main -- flake.lock` adds only that node; the two shells carry dsp-app's package lists from `nixpkgs-frontend`, both wrappers with `TMPDIR=/tmp`; default shell untouched (no line of `flake.nix` removed); `frontend/flake.nix` and `flake.lock` deleted. Not evaluated here (no Nix, Docker Desktop not running): every API CI job parses this flake, and Phase 4's app CI is the first to build the `frontend` shells | none |
+| 3.2 | dsp-api | complete | Phase 3 commit | labels and `//...` defaults to `//frontend/...`; `bazel-bin` paths of `serve`, `storybook`, `pixeleye`, `e2e`, `openapi-generate` and `publish-dsp-js-check` gain `frontend/`; `lint` maps `//frontend` labels to app paths; `test-files` resolves against `invocation_directory()` and treats `../MODULE.bazel*`, `../.bazelrc`, `../.bazelversion` as run-everything; `repo_root := ".."` (was `dsp_api_dir`); `node-version-check` reads `../MODULE.bazel`; `playwright-version-check` evaluates `nixpkgs-frontend`; `visibility-check.sh` copies the whole repository and works from `frontend/`; `test-counts-bazel.sh` reads only `bazel-testlogs/frontend` | none |
+| 3.3 | dsp-api | complete | Phase 3 commit | root markdownlint takes `$(git ls-files '*.md' ':!frontend/')`, not `--ignore 'frontend/**'` (that glob misses `frontend/.claude/`) | none |
+| 3.4 | dsp-api | complete | — | `just check` passes (markdownlint through a `markdownlint-cli@0.47.0` shim, no Nix); `visibility-check.sh` passes on the merged tree (9 seeds rejected, both planted cases reported); `test-files` selects the same 12 Jest targets from the root (`frontend/libs/vre/ui/ui/src/index.ts`) and from `frontend/` (`libs/...`), runs everything for `../MODULE.bazel` and for an app `.bzl`, refuses an API path (an API `.bzl` included) (GNU `realpath` and `bazel test` shimmed: macOS has no `realpath -m`); `node-version-check` reads the root pin (fails here only because the host Node is 26); `playwright-version-check` and the shells unverified until Phase 4's CI | none |
+| 3.5 | dsp-api | complete | Phase 3 commit (amended) | phase review (consistency, simplicity, dune, reference, devops, nix; reduced form: no skeptics, the copy-size claim measured): fixed `test-files` matching an API `.bzl` as run-everything (case order), its doubled label composition, the unquoted `invocation_directory()`; `visibility-check.sh` copies untracked files only from `frontend/` and skips nested checkouts (the main checkout's untracked `sipi/` is 155 MB); history and vague comments in `flake.nix`; shell `name`s dropped; stale `devShells.e2e` and `lock-update` comments; `dsp_api_dir` renamed `repo_root`; a clear error in `test-counts-bazel.sh`; the plan's markdownlint checkbox text. Declined: a `//frontend` variable plus label lint in the justfile, moving the shells into `nix/frontend.nix`, a lock-bump guard (`playwright-version-check` in the app's `just ci` already fails a drifted `nixpkgs-frontend`), copying `user.bazelrc` | none |
 
 ## Deferrals
 
@@ -66,6 +77,10 @@ Lives in the integration branch's Phase 1 commit (`docs/development/commit-conve
 - Phase 2: prose paths in `frontend/` comments and messages that read as repository-root paths (`fail()` in `frontend/tools/angular/visibility.bzl`, comments citing `tools/lint/linters.bzl`), and bare `ADR-NNNN` citations, which now also match the root's `docs/adr/`; added as a Phase 6 checkbox.
 
 ## Deviations
+
+- Phase 3: `git grep -nE '\.\./dsp-api|DSP_API_DIR|show-toplevel' -- frontend` still lists lines later phases own: `frontend/.github/workflows/ci.yml` (`DSP_API_DIR`) and `frontend/scripts/check-required-checks.sh` (reads `.github/workflows/ci.yml` at the repository root, now the API's) in Phase 4; `frontend/README.md`, `frontend/docs/contribution/index.md` and `frontend/ARCH-MAP.md` in Phase 6; ADR-0006 stays as recorded.
+
+- Phase 3: beyond the plan's list, the `bazel-bin` output paths in six recipes, `lint`'s label-to-path mapping and `scripts/test-counts-bazel.sh` (its packages and the API's Scala reports under `bazel-testlogs`) change too; all compose app paths at run time. The markdownlint exclusion is a pathspec, not `--ignore 'frontend/**'`.
 
 - Phase 1: the plan's tag criterion ("count equals dsp-app's `v[0-9]*` plus `dsp-js-v*` tags") holds only with an extra `fetch --tags` in the filtered clone: nine release tags (`v1.3.1`, `v1.5.0-snapshot`, `v1.7.0`, `v1.7.1`, `v2.1.0-snapshot`, `v2.2.0-snapshot`, `v3.0.0-SNAPSHOT`, `v6.0.1`, `v10.1.1`) point at commits outside dsp-app `main`, which `--single-branch` never fetches. Added, per ADR-0015 decision 3 (all `v*` tags imported). The non-release tags `1.2.0` and `v.1.0.0-beta.1` are dropped before the fetch (the rename would turn the second into `dsp-app-v.1.0.0-beta.1`).
 - Phase 1: the closing stale-label check is skipped while `frontend/MODULE.bazel` exists, since the labels are rewritten only in Phase 2 (538 matching lines on the raw import, as the spike counted); the lockfile commit is skipped when the lock is unchanged.

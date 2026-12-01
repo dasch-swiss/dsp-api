@@ -6,7 +6,9 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-TESTLOGS="$(bazel info bazel-testlogs 2>/dev/null)"
+# The app's reports only, so packages read as in scripts/test-counts.sh (libs/..., not frontend/libs/...).
+TESTLOGS="$(bazel info bazel-testlogs 2>/dev/null)/frontend"
+[ -d "$TESTLOGS" ] || { echo "no app test reports under $TESTLOGS; run just test first" >&2; exit 1; }
 
 find "$TESTLOGS" -name test.xml | node -e '
 const fs = require("fs");

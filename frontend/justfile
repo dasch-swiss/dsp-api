@@ -2,7 +2,7 @@
 #
 #   just build [CONFIG | TARGETS...]  the bundle in a configuration (production, development,
 #                                     dev-server, ls-test-server, stage-server), or the named
-#                                     Bazel targets; no argument builds //...
+#                                     Bazel targets; no argument builds //frontend/...
 #   just test [TARGETS...]            every Bazel test target, or the named ones
 #   just test-files -- PATHS...       the Jest targets that depend on those files
 #   just lint                         ESLint: the Bazel aspect, pnpm for what it does not see
@@ -22,8 +22,8 @@ export BAZEL_FLAGS := env("BAZEL_FLAGS", "")
 dsp_app_repo := "daschswiss/dsp-app"
 build_tag := env("BUILD_TAG", `git describe --tag --match 'v[0-9]*' --dirty --abbrev=7 --always`)
 open_api := "libs/vre/3rd-party-services/open-api"
-# The dsp-api checkout whose Docker stack the Cypress suite runs against.
-dsp_api_dir := env("DSP_API_DIR", "../dsp-api")
+# The repository root: its justfile and docker-compose.yml define the dsp-api stack Cypress runs against.
+repo_root := ".."
 
 # Serves a directory (append `--port <port> <dir>`) with `Cache-Control: no-store`, answering
 # unknown paths with its index.html, as a deep link into the app needs.
@@ -41,11 +41,11 @@ install:
 serve config="production":
     #!/usr/bin/env bash
     set -euo pipefail
-    flag="--//apps/dsp-app:config={{ config }}"
-    bazel build //apps/dsp-app:dist "$flag" $BAZEL_FLAGS
-    ibazel build //apps/dsp-app:dist "$flag" $BAZEL_FLAGS &
+    flag="--//frontend/apps/dsp-app:config={{ config }}"
+    bazel build //frontend/apps/dsp-app:dist "$flag" $BAZEL_FLAGS
+    ibazel build //frontend/apps/dsp-app:dist "$flag" $BAZEL_FLAGS &
     trap 'kill $!' EXIT
-    {{ static_server }} --port 4200 "$(bazel info bazel-bin "$flag" $BAZEL_FLAGS 2>/dev/null)/apps/dsp-app/dist"
+    {{ static_server }} --port 4200 "$(bazel info bazel-bin "$flag" $BAZEL_FLAGS 2>/dev/null)/frontend/apps/dsp-app/dist"
 
 # Local development only, outside Bazel: the Angular CLI's dev server with live reload on
 # http://localhost:4200. It copies the configuration's environment file to the gitignored
@@ -76,24 +76,24 @@ eslint +PATHS: openapi-generate
 
 # Build Storybook and its breakpoint-stories variant; a story's type error fails here
 storybook-build:
-    bazel build //:storybook //:storybook_breakpoints $BAZEL_FLAGS
+    bazel build //frontend:storybook //frontend:storybook_breakpoints $BAZEL_FLAGS
 
 # Serve the Bazel-built Storybook on http://localhost:4400, rebuilding on every source change
 storybook:
     #!/usr/bin/env bash
     set -euo pipefail
-    bazel build //:storybook $BAZEL_FLAGS
-    ibazel build //:storybook $BAZEL_FLAGS &
+    bazel build //frontend:storybook $BAZEL_FLAGS
+    ibazel build //frontend:storybook $BAZEL_FLAGS &
     trap 'kill $!' EXIT
-    {{ static_server }} --port 4400 "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/storybook"
+    {{ static_server }} --port 4400 "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/frontend/storybook"
 
 # Run the interaction tests against the Bazel-built Storybook with the dev shell's browsers; arguments go to test-storybook
 storybook-test *ARGS: install
     #!/usr/bin/env bash
     set -euo pipefail
-    bazel build //:storybook $BAZEL_FLAGS
+    bazel build //frontend:storybook $BAZEL_FLAGS
     ! curl -s -o /dev/null http://127.0.0.1:6006/ || { echo "port 6006 is already serving; stop that server first" >&2; exit 1; }
-    {{ static_server }} --port 6006 "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/storybook" &
+    {{ static_server }} --port 6006 "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/frontend/storybook" &
     trap 'kill $!' EXIT
     timeout 60 bash -c 'until curl -sf -o /dev/null http://127.0.0.1:6006/index.json; do sleep 0.5; done'
     # Keep two workers: in band the runner runs out of heap, with four it hits ChunkLoadError.
@@ -115,29 +115,31 @@ pixeleye run="main": install
     # Playwright installs it into the same directory.
     export PLAYWRIGHT_BROWSERS_PATH="${PIXELEYE_BROWSERS_PATH:-$HOME/.cache/dsp-app-pixeleye-browsers}"
     node node_modules/playwright-core/cli.js install chromium-headless-shell
-    bazel build "//:$target" $BAZEL_FLAGS
+    bazel build "//frontend:$target" $BAZEL_FLAGS
     ! curl -s -o /dev/null "http://127.0.0.1:$port/" || { echo "port $port is already serving; stop that server first" >&2; exit 1; }
-    {{ static_server }} --port "$port" "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/$target" &
+    {{ static_server }} --port "$port" "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/frontend/$target" &
     trap 'kill $!' EXIT
     timeout 60 bash -c "until curl -sf -o /dev/null http://127.0.0.1:$port/index.json; do sleep 0.5; done"
     pnpm exec pixeleye storybook "http://127.0.0.1:$port" -c "$config"
 
-# Build the bundle in a configuration (bazel-bin/apps/dsp-app/dist), the named Bazel targets, or //...
+# Build the bundle in a configuration (bazel-bin/frontend/apps/dsp-app/dist), the named Bazel targets, or //frontend/...
 build *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
     args=({{ ARGS }})
     if [ "${#args[@]}" -gt 0 ] && [[ "${args[0]}" != //* ]]; then
       [ "${#args[@]}" -eq 1 ] || { echo "just build: one configuration, or Bazel targets" >&2; exit 1; }
-      exec bazel build //apps/dsp-app:dist "--//apps/dsp-app:config=${args[0]}" $BAZEL_FLAGS
+      exec bazel build //frontend/apps/dsp-app:dist "--//frontend/apps/dsp-app:config=${args[0]}" $BAZEL_FLAGS
     fi
-    bazel build "${args[@]:-//...}" $BAZEL_FLAGS
+    bazel build "${args[@]:-//frontend/...}" $BAZEL_FLAGS
 
-# Run the named Bazel test targets, or every test target
+# Run the named Bazel test targets, or every app test target
 test *TARGETS:
-    bazel test {{ if TARGETS == "" { "//..." } else { TARGETS } }} $BAZEL_FLAGS
+    bazel test {{ if TARGETS == "" { "//frontend/..." } else { TARGETS } }} $BAZEL_FLAGS
 
-# Run the Jest targets that depend on the given repository paths (`just test-files -- <paths>`)
+# Run the Jest targets that depend on the given paths (`just test-files -- <paths>`), relative to the
+# directory just was invoked from: repository-root paths (frontend/libs/...) from the root, app
+# paths (libs/...) from frontend/
 [positional-arguments]
 test-files *FILES:
     #!/usr/bin/env bash
@@ -147,30 +149,32 @@ test-files *FILES:
     labels=()
     everything=0
     for path in "$@"; do
-      # GNU realpath, from the dev shell.
+      case "$path" in /*) ;; *) path={{ quote(invocation_directory()) }}/"$path" ;; esac
+      # GNU realpath, from the dev shell; relative to frontend/, where the recipe runs.
       file="$(realpath -m --relative-to=. "$path")"
       case "$file" in
-        .. | ../* | /*) echo "just test-files: $path is outside the repository" >&2; exit 1 ;;
         # No target depends on these, but they change what the targets are: run every test.
-        *.bzl | MODULE.bazel* | .bazelrc | .bazelversion | pnpm-lock.yaml | package.json)
-          everything=1; continue ;;
+        ../MODULE.bazel* | ../.bazelrc | ../.bazelversion) everything=1; continue ;;
+        .. | ../* | /*) echo "just test-files: $path is outside the app (frontend/)" >&2; exit 1 ;;
+        *.bzl | pnpm-lock.yaml | package.json) everything=1; continue ;;
       esac
       dir="$(dirname "$file")"
       while [ "$dir" != "." ] && [ ! -f "$dir/BUILD.bazel" ]; do dir="$(dirname "$dir")"; done
       pkg="$([ "$dir" = "." ] || echo "$dir")"
+      lbl="//frontend${pkg:+/$pkg}"
       if [ "$(basename "$file")" = "BUILD.bazel" ]; then
-        labels+=("//$pkg:*")
+        labels+=("$lbl:*")
       else
-        labels+=("//$pkg:${file#"$pkg/"}")
+        labels+=("$lbl:${file#"$pkg/"}")
       fi
     done
-    [ "$everything" -eq 0 ] || exec bazel test //... $BAZEL_FLAGS
+    [ "$everything" -eq 0 ] || exec bazel test //frontend/... $BAZEL_FLAGS
     # A path no rule reads (a README, a deleted file) is no target; --keep_going skips it and exits
     # 3. Any other error, a package that fails to load included, fails the recipe.
     errors="$(mktemp)"
     trap 'rm -f "$errors"' EXIT
     status=0
-    targets="$(bazel query --keep_going "kind(jest_test, rdeps(//..., set(${labels[*]})))" 2>"$errors")" || status=$?
+    targets="$(bazel query --keep_going "kind(jest_test, rdeps(//frontend/..., set(${labels[*]})))" 2>"$errors")" || status=$?
     if [ "$status" -ne 0 ] && { [ "$status" -ne 3 ] || awk '/^ERROR:/ && !/^ERROR: Skipping .*: no such target/ { found = 1 } END { exit !found }' "$errors"; }; then
       cat "$errors" >&2
       echo "just test-files: bazel query failed with exit code $status" >&2
@@ -189,11 +193,12 @@ lint: install openapi-generate
     set -euo pipefail
     # Both halves run, so one call reports every finding.
     status=0
-    bazel build --config=lint //... $BAZEL_FLAGS || status=1
+    bazel build --config=lint //frontend/... $BAZEL_FLAGS || status=1
     node scripts/inline-styles-check.mjs || status=1
     # The aspect lints only a ts_project's `srcs`; specs, stories, templates, JavaScript configs,
     # libs/dsp-js/test and apps/dsp-app stay with pnpm until a Bazel target carries them.
-    linted="$(bazel query 'labels(srcs, kind(ts_project, //...))' | sed -E 's|^//:?||; s|:|/|')"
+    # Labels to app paths: //frontend:a.ts is a.ts, //frontend/libs/x:src/a.ts is libs/x/src/a.ts.
+    linted="$(bazel query 'labels(srcs, kind(ts_project, //frontend/...))' | sed -E 's|^//frontend[:/]||; s|:|/|')"
     patterns=()
     for dir in $(git ls-files '*/eslint.config.mjs' | xargs -n1 dirname); do
       patterns+=("$dir/*.ts" "$dir/*.js" "$dir/*.mjs" "$dir/*.cjs" "$dir/*.html")
@@ -247,34 +252,34 @@ ci: build test lint knip node-version-check playwright-version-check tsconfig-pa
 typecheck-e2e: install openapi-generate
     pnpm exec tsc --noEmit -p apps/dsp-app/cypress/tsconfig.json
 
-# Start the dsp-api stack Cypress runs against from DSP_API_DIR and wait until the API answers
+# Start the dsp-api stack Cypress runs against and wait until the API answers
 e2e-stack-up: e2e-stack-start e2e-stack-wait
 
 # Start the dsp-api stack without waiting for the API: a fresh test database, sipi, API (serving ingest)
 e2e-stack-start:
     #!/usr/bin/env bash
     set -euo pipefail
-    cd "{{ dsp_api_dir }}"
+    cd "{{ repo_root }}"
     just init-db-test
     docker compose -f docker-compose.yml up -d sipi api
 
 # Wait until the API `just e2e-stack-start` started answers
 e2e-stack-wait:
-    cd "{{ dsp_api_dir }}" && ./modules/webapi/scripts/wait-for-api.sh
+    cd "{{ repo_root }}" && ./modules/webapi/scripts/wait-for-api.sh
 
 # Stop the dsp-api stack
 e2e-stack-down:
-    cd "{{ dsp_api_dir }}" && docker compose -f docker-compose.yml down
+    cd "{{ repo_root }}" && docker compose -f docker-compose.yml down
 
 # Spec paths are relative to apps/dsp-app, as Cypress takes them. Chrome where CHROME_BIN is set
-# (devShells.e2e on Linux), Cypress's Electron otherwise.
+# (devShells.frontend-e2e on Linux), Cypress's Electron otherwise.
 # Run Cypress specs against the production bundle on port 4200 (`just e2e-stack-up` first)
 e2e +specs: install openapi-generate
     #!/usr/bin/env bash
     set -euo pipefail
-    bazel build //apps/dsp-app:dist $BAZEL_FLAGS
+    bazel build //frontend/apps/dsp-app:dist $BAZEL_FLAGS
     ! curl -s -o /dev/null http://127.0.0.1:4200/ || { echo "port 4200 is already serving; stop that server first" >&2; exit 1; }
-    {{ static_server }} --port 4200 "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/apps/dsp-app/dist" &
+    {{ static_server }} --port 4200 "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/frontend/apps/dsp-app/dist" &
     trap 'kill $!' EXIT
     timeout 60 bash -c 'until curl -sf -o /dev/null http://127.0.0.1:4200/; do sleep 0.5; done'
     browser=electron
@@ -288,14 +293,14 @@ openapi-generate:
     #!/usr/bin/env bash
     set -euo pipefail
     # A spec change can add or remove generated files, so refresh the manifest the action declares.
-    bazel build //{{ open_api }}:generated_tree $BAZEL_FLAGS
+    bazel build //frontend/{{ open_api }}:generated_tree $BAZEL_FLAGS
     bin="$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)"
-    tools/openapi/write_manifest.sh "$bin/{{ open_api }}/generated_tree"
+    tools/openapi/write_manifest.sh "$bin/frontend/{{ open_api }}/generated_tree"
     # After the manifest: :generated declares its outputs from it.
-    bazel build //{{ open_api }}:generated $BAZEL_FLAGS
+    bazel build //frontend/{{ open_api }}:generated $BAZEL_FLAGS
     rm -rf {{ open_api }}/src/generated
     # Not :generated's directory, which also holds the library's compiled output.
-    cp -R "$bin/{{ open_api }}/generated_tree" {{ open_api }}/src/generated
+    cp -R "$bin/frontend/{{ open_api }}/generated_tree" {{ open_api }}/src/generated
     chmod -R u+w {{ open_api }}/src/generated
 
 # Compare the vendored dsp-api spec with the dev API's (`--verbose` shows the differences)
@@ -311,7 +316,7 @@ openapi-update:
 node-version-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    bazel_node="$(sed -n 's/^node.toolchain(node_version = "\([0-9.]*\)")$/\1/p' MODULE.bazel)"
+    bazel_node="$(sed -n 's/^node.toolchain(node_version = "\([0-9.]*\)")$/\1/p' ../MODULE.bazel)"
     shell_node="$(node --version | sed 's/^v//')"
     [ -n "$bazel_node" ] || { echo "no node.toolchain(node_version = ...) line in MODULE.bazel" >&2; exit 1; }
     if [ "${bazel_node%%.*}" != "${shell_node%%.*}" ]; then
@@ -324,7 +329,7 @@ node-version-check:
 playwright-version-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    driver="$(nix eval --raw --inputs-from . nixpkgs#playwright-driver.version)"
+    driver="$(nix eval --raw --inputs-from .. nixpkgs-frontend#playwright-driver.version)"
     # @pixeleye/cli-install>playwright-core is held at 1.59.0 on purpose and not compared.
     for pkg in playwright playwright-core; do
       pin="$(node -p "require('./package.json').pnpm.overrides['$pkg']")"
@@ -358,15 +363,15 @@ tsconfig-paths-check:
     done < <(node -e 'const p = require("./tsconfig.base.json").compilerOptions.paths; for (const [a, [t]] of Object.entries(p)) console.log(a, t)')
     exit "$missing"
 
-# Refresh MODULE.bazel.lock and pnpm-lock.yaml
+# Refresh the root MODULE.bazel.lock (shared with the API) and pnpm-lock.yaml
 lock-update:
     bazel mod deps --lockfile_mode=update
     pnpm install --lockfile-only
 
 # Compare the dsp-js npm package with the last published @dasch-swiss/dsp-js
 publish-dsp-js-check:
-    bazel build //libs/dsp-js:npm_package $BAZEL_FLAGS
-    ./scripts/publish-dsp-js-check.sh "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/libs/dsp-js/npm_package"
+    bazel build //frontend/libs/dsp-js:npm_package $BAZEL_FLAGS
+    ./scripts/publish-dsp-js-check.sh "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/frontend/libs/dsp-js/npm_package"
 
 # List focused or skipped tests (fdescribe, fit, .only, xit, .skip)
 find-ignored-tests:
@@ -390,7 +395,7 @@ docs-clean:
 
 # Load the image for an architecture (amd64, arm64; the host's by default) as :latest and :<build tag>
 docker-build-app arch="":
-    bazel run $BAZEL_FLAGS //apps/dsp-app/image:load{{ if arch == "" { "" } else { "_" + arch } }}
+    bazel run $BAZEL_FLAGS //frontend/apps/dsp-app/image:load{{ if arch == "" { "" } else { "_" + arch } }}
     docker tag {{ dsp_app_repo }}:latest "{{ dsp_app_repo }}:{{ build_tag }}"
 
 # crane and oci_push read the registry login from ~/.docker/config.json.
@@ -401,7 +406,7 @@ docker-publish-app repository=("index.docker.io/" + dsp_app_repo):
     repo="{{ repository }}"
     tag="{{ build_tag }}"
     for arch in amd64 arm64; do
-      bazel run --stamp $BAZEL_FLAGS "//apps/dsp-app/image:push_$arch" -- --repository "$repo" --tag "$tag-$arch"
+      bazel run --stamp $BAZEL_FLAGS "//frontend/apps/dsp-app/image:push_$arch" -- --repository "$repo" --tag "$tag-$arch"
     done
     crane index append -m "$repo:$tag-amd64" -m "$repo:$tag-arm64" -t "$repo:$tag"
     # Only deploy.yml sets it, for main's head and v* tags; a publish from any other branch leaves :latest.
@@ -413,7 +418,7 @@ docker-publish-app repository=("index.docker.io/" + dsp_app_repo):
 
 # Push a stamped amd64 image of a configuration's bundle and print its digest last (Cloud Run preview)
 docker-push-preview repository tag config:
-    bazel run --stamp $BAZEL_FLAGS "--//apps/dsp-app:config={{ config }}" //apps/dsp-app/image:push_amd64 -- --repository "{{ repository }}" --tag "{{ tag }}"
+    bazel run --stamp $BAZEL_FLAGS "--//frontend/apps/dsp-app:config={{ config }}" //frontend/apps/dsp-app/image:push_amd64 -- --repository "{{ repository }}" --tag "{{ tag }}"
     crane digest "{{ repository }}:{{ tag }}"
 
 # Publish every image in the repository

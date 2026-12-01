@@ -12,6 +12,8 @@
 set -euo pipefail
 
 REPO="$(git rev-parse --show-toplevel)"
+# The app's directory: file paths below are relative to it, Bazel labels start //frontend/.
+APP="$REPO/frontend"
 # A fixed path, not $TMPDIR (which `nix develop` sets per shell), keeps one Bazel output base for
 # every run instead of leaving a new one behind each time.
 SCRATCH="${VISIBILITY_CHECK_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/dsp-app-visibility-check}"
@@ -33,26 +35,29 @@ SEEDS=(
 
 # A library's "type/scope" from its LIBRARIES entry.
 kind() {
-  sed -nE "s|^    \"//$1\": struct\(type = \"([^\"]+)\", scope = \"([^\"]+)\"\),\$|\1/\2|p" \
-    "$REPO/tools/angular/visibility.bzl"
+  sed -nE "s|^    \"//frontend/$1\": struct\(type = \"([^\"]+)\", scope = \"([^\"]+)\"\),\$|\1/\2|p" \
+    "$APP/tools/angular/visibility.bzl"
 }
 
 # A server left by an interrupted run would keep serving a deleted workspace.
 [ ! -d "$SCRATCH" ] || (cd -- "$SCRATCH" && bazel shutdown >/dev/null 2>&1) || true
 rm -rf -- "$SCRATCH"
 mkdir -p -- "$SCRATCH"
+# The whole repository: the root MODULE.bazel, .bazelrc and .bazelversion define the app's build, and
+# the module references files outside frontend/. Untracked files only from the app, where a new
+# file counts; a directory entry (a nested checkout) is skipped.
 (
   cd -- "$REPO"
-  git ls-files -z --cached --others --exclude-standard \
-    | while IFS= read -r -d '' file; do [ ! -e "$file" ] || printf '%s\0' "$file"; done \
+  { git ls-files -z --cached; git ls-files -z --others --exclude-standard -- frontend; } \
+    | while IFS= read -r -d '' file; do [ ! -e "$file" ] || [[ "$file" == */ ]] || printf '%s\0' "$file"; done \
     | tar -c --null -T - -f - \
     | tar -x -f - -C "$SCRATCH"
 )
-cd -- "$SCRATCH"
+cd -- "$SCRATCH/frontend"
 trap 'bazel shutdown >/dev/null 2>&1 || true' EXIT
 
 # shellcheck disable=SC2086 # BAZEL_FLAGS is a flag list.
-if ! log="$(bazel build --nobuild //libs/... ${BAZEL_FLAGS:-} 2>&1)"; then
+if ! log="$(bazel build --nobuild //frontend/libs/... ${BAZEL_FLAGS:-} 2>&1)"; then
   echo "$log" >&2
   echo "visibility-check: the unseeded copy fails analysis, so no seed would prove anything" >&2
   exit 1
@@ -61,17 +66,17 @@ fi
 failed=0
 for seed in "${SEEDS[@]}"; do
   read -r src dst <<<"$seed"
-  src_label="//$src:${src##*/}"
-  dst_label="//$dst:${dst##*/}"
+  src_label="//frontend/$src:${src##*/}"
+  dst_label="//frontend/$dst:${dst##*/}"
   src_kind="$(kind "$src")"
   dst_kind="$(kind "$dst")"
   if [ -z "$src_kind" ] || [ -z "$dst_kind" ]; then
-    echo "visibility-check: $src or $dst has no one-line entry in LIBRARIES (tools/angular/visibility.bzl)" >&2
+    echo "visibility-check: $src or $dst has no one-line entry in LIBRARIES (frontend/tools/angular/visibility.bzl)" >&2
     failed=1
     continue
   fi
   rule="$src_kind -> $dst_kind"
-  if ! path="$(bazel query "somepath(//$dst:all, //$src:all)" 2>&1)"; then
+  if ! path="$(bazel query "somepath(//frontend/$dst:all, //frontend/$src:all)" 2>&1)"; then
     echo "$path" >&2
     echo "visibility-check: the cycle query for $src -> $dst failed" >&2
     failed=1
@@ -83,9 +88,9 @@ for seed in "${SEEDS[@]}"; do
     continue
   fi
   build="$src/BUILD.bazel"
-  awk -v dep="//$dst" '!done && /^    deps = \[$/ { print; print "        \"" dep "\","; done = 1; next } { print }' \
-    "$REPO/$build" >"$build"
-  if cmp -s "$REPO/$build" "$build"; then
+  awk -v dep="//frontend/$dst" '!done && /^    deps = \[$/ { print; print "        \"" dep "\","; done = 1; next } { print }' \
+    "$APP/$build" >"$build"
+  if cmp -s "$APP/$build" "$build"; then
     echo "visibility-check: no '    deps = [' line in $build to seed" >&2
     failed=1
     continue
@@ -102,16 +107,16 @@ for seed in "${SEEDS[@]}"; do
     echo "visibility-check: $rule: $src_label failed, but not with the visibility error for $dst_label" >&2
     failed=1
   fi
-  cp -- "$REPO/$build" "$build"
+  cp -- "$APP/$build" "$build"
 done
 
-LIBRARY_PACKAGES="$(sed -nE 's|^    "//(libs/[^"]+)": struct\(.*$|\1|p' "$REPO/tools/angular/visibility.bzl")"
+LIBRARY_PACKAGES="$(sed -nE 's|^    "//frontend/(libs/[^"]+)": struct\(.*$|\1|p' "$APP/tools/angular/visibility.bzl")"
 
 # Prints every target in a library package that any package may depend on. vre_library makes only
 # the lint config and Jest's helper targets public, and no library imports those.
 public_library_targets() {
   local all
-  all="$(sed 's|^|//|; s|$|:all|' <<<"$LIBRARY_PACKAGES" | paste -sd+ -)"
+  all="$(sed 's|^|//frontend/|; s|$|:all|' <<<"$LIBRARY_PACKAGES" | paste -sd+ -)"
   if ! bazel query "attr(visibility, '//visibility:public', $all) except attr(name, '^(eslintrc|_test_bazel_.*)\$', $all)" 2>query.log; then
     cat query.log >&2
     echo "visibility-check: the public-target query failed" >&2
@@ -147,11 +152,11 @@ stale_extra_visibility() {
       grep -vxF "        \"$entry\"," "$build.orig" >"$build" || true
       # shellcheck disable=SC2086
       if log="$(bazel build --nobuild "${entry%:__pkg__}:all" ${BAZEL_FLAGS:-} 2>&1)"; then
-        echo "//$lib $entry"
-      elif ! grep -qF "target '//$lib:" <<<"$log" || ! grep -qF "is not visible from" <<<"$log"; then
+        echo "//frontend/$lib $entry"
+      elif ! grep -qF "target '//frontend/$lib:" <<<"$log" || ! grep -qF "is not visible from" <<<"$log"; then
         mv -- "$build.orig" "$build"
         echo "$log" >&2
-        echo "visibility-check: ${entry%:__pkg__} failed without $entry, but not with a visibility error for //$lib" >&2
+        echo "visibility-check: ${entry%:__pkg__} failed without $entry, but not with a visibility error for //frontend/$lib" >&2
         return 1
       fi
       mv -- "$build.orig" "$build"
@@ -179,23 +184,23 @@ plant=libs/vre/ui/progress-indicator
 build="$plant/BUILD.bazel"
 plant_extra_visibility() {
   awk -v entry="$1" '!done && /^    name = / { print; print "    extra_visibility = ["; print "        \"" entry "\","; print "    ],"; done = 1; next } { print }' \
-    "$REPO/$build" >"$build"
+    "$APP/$build" >"$build"
 }
 plant_extra_visibility "//visibility:public"
-if grep -qx "//$plant:${plant##*/}" <<<"$(public_library_targets)"; then
-  echo "visibility-check: a hand-set //visibility:public on //$plant is reported"
+if grep -qx "//frontend/$plant:${plant##*/}" <<<"$(public_library_targets)"; then
+  echo "visibility-check: a hand-set //visibility:public on //frontend/$plant is reported"
 else
-  echo "visibility-check: a hand-set //visibility:public on //$plant went unreported" >&2
+  echo "visibility-check: a hand-set //visibility:public on //frontend/$plant went unreported" >&2
   failed=1
 fi
 # system/system is a feature library: ADR-0001 already lets it depend on a shared ui library.
-plant_extra_visibility "//libs/vre/pages/system/system:__pkg__"
-if grep -qxF "//$plant //libs/vre/pages/system/system:__pkg__" <<<"$(stale_extra_visibility "$plant" 2>/dev/null)"; then
-  echo "visibility-check: a stale extra_visibility entry on //$plant is reported"
+plant_extra_visibility "//frontend/libs/vre/pages/system/system:__pkg__"
+if grep -qxF "//frontend/$plant //frontend/libs/vre/pages/system/system:__pkg__" <<<"$(stale_extra_visibility "$plant" 2>/dev/null)"; then
+  echo "visibility-check: a stale extra_visibility entry on //frontend/$plant is reported"
 else
-  echo "visibility-check: a stale extra_visibility entry on //$plant went unreported" >&2
+  echo "visibility-check: a stale extra_visibility entry on //frontend/$plant went unreported" >&2
   failed=1
 fi
-cp -- "$REPO/$build" "$build"
+cp -- "$APP/$build" "$build"
 
 exit "$failed"
