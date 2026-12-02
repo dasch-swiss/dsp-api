@@ -45,16 +45,29 @@ object PermissionSetBackfillQuery {
              |FILTER NOT EXISTS { GRAPH ?g { ?o $hasLink ?x } }"""
   }
 
-  /** The literals that still have unlinked objects, each with the number of those objects (`?p`, `?n`). */
-  def selectUnlinkedLiterals(graph: Option[Iri]): Select =
+  /** The distinct literals on objects (`?p`). */
+  def selectLiterals(graph: Option[Iri]): Select =
     Select(
-      sparql"""|SELECT ?p (COUNT(?o) AS ?n)
+      sparql"""|SELECT DISTINCT ?p
                |WHERE {
                |  ${scope(graph)}
-               |  ${unlinked(None)}
+               |  GRAPH ?g { ?o $hasPermissions ?p }
                |  $dataGraphsOnly
-               |}
-               |GROUP BY ?p""".render,
+               |}""".render,
+      SparqlTimeout.PermissionSetBackfill,
+    )
+
+  /**
+   * An upper bound of the objects that carry `literal`, linked or not (`?n`); it sizes the updates. It also counts
+   * permission nodes with the same literal, because the graph filter makes the count 20x slower.
+   */
+  def countObjects(graph: Option[Iri], literal: Literal): Select =
+    Select(
+      sparql"""|SELECT (COUNT(?o) AS ?n)
+               |WHERE {
+               |  ${scope(graph)}
+               |  GRAPH ?g { ?o $hasPermissions $literal }
+               |}""".render,
       SparqlTimeout.PermissionSetBackfill,
     )
 

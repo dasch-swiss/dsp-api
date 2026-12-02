@@ -162,7 +162,6 @@ class PermissionSetBackfillSpec extends E2EZSpec {
         !left,
         summary.literals == 3,
         summary.sets == 3,
-        summary.objects == literals.size.toLong,
       )
     },
     test("logs an unparseable literal with its object count, leaves its objects unlinked and links the rest") {
