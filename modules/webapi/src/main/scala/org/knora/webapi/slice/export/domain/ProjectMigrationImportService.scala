@@ -47,6 +47,7 @@ import org.knora.webapi.slice.common.jena.JenaConversions.given
 import org.knora.webapi.slice.common.jena.ModelOps.*
 import org.knora.webapi.slice.common.jena.ResourceOps.*
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.resources.domain.PermissionSet
 import org.knora.webapi.slice.resources.repo.PermissionSetBackfillQuery
 import org.knora.webapi.slice.resources.service.PermissionSetBackfill
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -114,17 +115,18 @@ final class ProjectMigrationImportService(
 
         payloadFiles              <- validateRdfPayloadFiles(bagRoot)
         (ontologyFiles, dataFiles) = payloadFiles
-        // admin.nq is exempt: its rewrite below keeps only the admin graph.
-        _ <- ZIO.foreachDiscard(ontologyFiles ++ dataFiles.filterNot(_ == bagRoot / "data" / "rdf" / "admin.nq"))(
-               PermissionSetBagSanitizer.sanitize,
-             )
+        adminNqPath                = bagRoot / "data" / "rdf" / "admin.nq"
+        dataNqPath                 = bagRoot / "data" / "rdf" / "data.nq"
+        // The admin graph is uploaded as-is, so admin.nq is sanitized like every other payload file.
+        literalsByFile <-
+          ZIO.foreach(ontologyFiles ++ dataFiles)(f => PermissionSetBagSanitizer.sanitize(f).map(f -> _))
+        _      <- validatePermissionLiterals(literalsByFile.collect { case (`dataNqPath`, ls) => ls }.flatten)
         nqFiles = ontologyFiles ++ dataFiles
         _      <- ZIO.logInfo(
                s"$taskId: Payload file validation passed for project '$projectIri', found: ${nqFiles.mkString(", ")}",
              )
 
-        _          <- ZIO.logInfo(s"$taskId: Starting admin data validation for project '$projectIri'")
-        adminNqPath = bagRoot / "data" / "rdf" / "admin.nq"
+        _ <- ZIO.logInfo(s"$taskId: Starting admin data validation for project '$projectIri'")
         // First parse of admin.nq: validate project/group uniqueness before any further validation.
         // This is intentionally separate from the second parse below because:
         // 1. The placeholder scan must check the *original* admin.nq.
@@ -515,6 +517,20 @@ final class ProjectMigrationImportService(
     // To prevent this, we insert a newline between files.
     val stream = ZStream.fromIterable(nqFiles).flatMap(p => ZStream.fromFile(p.toFile) ++ newline)
     triplestore.uploadNQuads(stream) *> ontologyCache.refreshCache().unit
+  }
+
+  private def validatePermissionLiterals(literals: Iterable[String]): Task[Unit] = {
+    val bad = literals.toList.distinct.filter(PermissionSet.from(_).isLeft).sorted
+    ZIO
+      .when(bad.nonEmpty)(
+        ZIO.fail(
+          new RuntimeException(
+            s"data.nq has ${bad.size} unparseable permission literal(s), first ${bad.take(5).size}: " +
+              bad.take(5).map(l => s"'$l'").mkString(", "),
+          ),
+        ),
+      )
+      .unit
   }
 
   /** The bag carries no set links, so every object of the uploaded project data graph is linked from its literal. */

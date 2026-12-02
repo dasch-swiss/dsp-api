@@ -36,28 +36,32 @@ import org.knora.webapi.slice.resources.repo.PermissionSetTriples
  */
 object PermissionSetBagSanitizer {
 
-  private val link       = NodeFactory.createURI(KnoraBase.HasPermissionSet)
-  private val rdfType    = NodeFactory.createURI(Rdf.Type)
-  private val setClass   = NodeFactory.createURI(KnoraBase.PermissionSet)
-  private val setsGraph  = NodeFactory.createURI(PermissionSetTriples.graph.value)
-  private val grantNodes =
+  private val link             = NodeFactory.createURI(KnoraBase.HasPermissionSet)
+  private val literalPredicate = NodeFactory.createURI(KnoraBase.HasPermissions)
+  private val rdfType          = NodeFactory.createURI(Rdf.Type)
+  private val setClass         = NodeFactory.createURI(KnoraBase.PermissionSet)
+  private val setsGraph        = NodeFactory.createURI(PermissionSetTriples.graph.value)
+  private val grantNodes       =
     Permission.ObjectAccess.all.map(l => NodeFactory.createURI(PermissionSetTriples.predicate(l).value))
 
-  /** Whether `q` is a set link, a grant, a triple of a set in `setNodes`, or in the sets graph. */
-  private[domain] def isPermissionSetQuad(q: Quad, setNodes: collection.Set[Node]): Boolean =
+  private def isPermissionSetQuad(q: Quad, setNodes: collection.Set[Node]): Boolean =
     q.getPredicate == link || grantNodes.contains(q.getPredicate) || setNodes.contains(q.getSubject) ||
       q.getGraph == setsGraph
 
-  /** Rewrites `file` in place without its permission-set quads. */
-  def sanitize(file: Path): Task[Unit] =
+  /** Rewrites `file` in place without its permission-set quads; returns its distinct permission literals. */
+  def sanitize(file: Path): Task[Set[String]] =
     ZIO.attemptBlocking {
       val source   = file.toFile.toPath
       val setNodes = mutable.Set.empty[Node]
+      val literals = mutable.Set.empty[String]
       parse(
         source,
         new StreamRDFBase {
-          override def quad(q: Quad): Unit =
+          override def quad(q: Quad): Unit = {
             if (q.getPredicate == rdfType && q.getObject == setClass) setNodes += q.getSubject
+            if (q.getPredicate == literalPredicate && q.getObject.isLiteral)
+              literals += q.getObject.getLiteralLexicalForm
+          }
         },
       )
 
@@ -77,6 +81,7 @@ object PermissionSetBagSanitizer {
         } finally out.close()
         val _ = Files.move(sanitized, source, StandardCopyOption.REPLACE_EXISTING)
       } finally { val _ = Files.deleteIfExists(sanitized) }
+      literals.toSet
     }
 
   // Blank node labels are kept as written, so a set node found in the first pass is the same node in the second.

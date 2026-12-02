@@ -257,6 +257,8 @@ The data check has these consequences:
 
 Each NQuad file must also be valid N-Quads and contain exactly one named graph.
 
+Permission-set links, sets and grants in the bag are discarded and rebuilt from the permission literals after the upload. A bag with an unparseable permission literal is rejected before anything is uploaded.
+
 ### User Handling
 
 The import handles users referenced in the export with the following logic. User merging is always additive — existing group memberships or user profile data (e.g. name) on the target instance will never be overwritten.

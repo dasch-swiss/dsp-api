@@ -822,7 +822,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `ValueContentValidator`, `ResourcesResponderV2`, `ValuesResponderV2`, `CreateResourceV2Handler`,
     `ResourceUtilV2`, `ReadResourceV2`, `ValueContentV2`, `TextValueShape`, `ResourceReadyToCreate`,
     `SparqlTemplateLinkUpdate`, `IiifImageRequestUrl`, `ValueHasXmlBackfillService`, `ValueHasXmlBackfillRepo`,
-    `ValueHasXmlRenderer`, `ValueHasXmlBackfillQuery`, `PermissionSetBackfill`, `PermissionSetBackfillQuery`, `StandoffLinkRefCountQuery`,
+    `ValueHasXmlRenderer`, `ValueHasXmlBackfillQuery`, `PermissionSetBackfill`, `PermissionSetBackfillQuery`, `PermissionSetConsistency`,
+    `PermissionSetConsistencyQuery`, `StandoffLinkRefCountQuery`,
     `StandoffLinkRefCountRepo`, `StandoffLinkRefCountRepoLive`, `StandoffLinkRefCountMismatch`, `StandoffLinkRefCountService`,
     `GetResourceInfoQuery`, `ResourceMetadataRules`, `FairResourcesLive`, `BatchEditService`, `BatchEdit`,
     `BatchEditOutcome`, the object-access gate in `slice/resources/access` (`ObjectAccess`, `AccessRequest`,
@@ -930,13 +931,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `knora-base:hasPermissionSet` link, written in the same update request as the literal. Ten classes write
         it: `ResourcesRepoLive`, `InsertValueQueryBuilder`, `ValueQueries`, `ChangeResourceMetadataQuery`,
         `CreateLinkQuery`, `DeleteLinkQuery`, `DeleteValueQuery`, `ChangeLinkTargetQuery`,
-        `ChangeLinkMetadataQuery` and `OntologyTransformer` (the v3 bulk import). Guard: the lint ratchet above;
-        the data check arrives with the consistency check. The project migration import does not yet regenerate
-        the links (planned).
-    - `PermissionSetBackfill` (`PermissionSetBackfillQuery`) is the startup writer that links objects whose
-        literal exists: `Db.init` runs it after the upgrade and before the ontologies load, and
-        `StoreRestService` after an HTTP reset. The guard `runIfNeeded` skips it when every object is linked.
-        Test: `PermissionSetBackfillSpec`.
+        `ChangeLinkMetadataQuery` and `OntologyTransformer` (the v3 bulk import). Guards: the lint ratchet above;
+        `PermissionSetConsistency` (`PermissionSetConsistencyQuery`) checks the data (operator and test tooling;
+        nothing runs it at startup), tested by `PermissionSetConsistencySpec` and
+        `ProjectMigrationImportPermissionSetsE2ESpec`.
+    - `PermissionSetBackfill` (`PermissionSetBackfillQuery`) is the writer that links objects whose
+        literal exists: `Db.init` runs it after the upgrade and before the ontologies load, `StoreRestService`
+        after an HTTP reset, and `ProjectMigrationImportService` after the upload of a migration bag. The guard
+        `runIfNeeded` skips it when every object is linked. Test: `PermissionSetBackfillSpec`.
     - `knora-base:valueHasXml` has three writers: the value and resource write paths (`InsertValueQueryBuilder`,
         `CreateResourceV2Handler`) and the backfill INSERT (`ValueHasXmlBackfillQuery.insertXml`), which render
         through `TextValueContentV2.computedValueHasXml`, and the v3 bulk import
@@ -1197,9 +1199,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     import of such a zip, and JSON-LD data-graph import, each an asynchronous task with filesystem-persisted
     state. It also straddles Resources and Values and Assets through the v3 resource CSV and OAI exporter,
     and reads Identity and Access plus Permission policy data straight out of the admin graphs. The data import
-    writes the `permissionsets` graph alongside the project data graph.
+    writes the `permissionsets` graph alongside the project data graph. The migration import drops set links,
+    set nodes and grants from every payload file (`PermissionSetBagSanitizer`) and re-derives them via the
+    backfill.
 - **Key entities**: `ProjectMigrationExportService`, `ProjectMigrationImportService`,
-    `ProjectMigrationImportValidator`, `ProjectDataImportService`, `ProjectMigrationStorageService`,
+    `ProjectMigrationImportValidator`, `PermissionSetBagSanitizer`, `ProjectDataImportService`, `ProjectMigrationStorageService`,
     `ProjectDataImportStorageService`, `DataTaskState`, `DataTaskPersistence`,
     `FilesystemDataTaskPersistence`, `CurrentDataTask`, `DataTaskId`, `DataTaskStatus`, `TaskCreator`,
     `AdminDataQuery`, `AdminModelScoping`, `ProjectDataGraphExistsQuery`, `ExportService`, `FindResourcesService`,
