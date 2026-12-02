@@ -24,10 +24,20 @@ import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.resources.domain.PermissionSet
+import org.knora.webapi.slice.resources.repo.PermissionSetTriples
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ChangeLinkTargetQuerySpec extends ZIOSpecDefault {
+
+  private val creatorSet = PermissionSet.unsafeFrom("CR knora-admin:Creator").iri.value
+
+  /** The expected update followed by the insert of the sets of every literal it writes. */
+  private def withSets(expected: String): String = {
+    val literals = "hasPermissions \"([^\"]*)\"".r.findAllMatchIn(expected).map(_.group(1)).toSeq
+    PermissionSetTriples.appendTo(expected, literals.map(PermissionSet.unsafeFrom))
+  }
 
   private def canonical(query: String): String = {
     val update = UpdateFactory.create(query)
@@ -133,7 +143,8 @@ class ChangeLinkTargetQuerySpec extends ZIOSpecDefault {
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing2> .
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValueForCurrentLink .
                |?currentLinkValueForCurrentLink knora-base:valueHasUUID ?currentLinkUUID .
-               |?currentLinkValueForCurrentLink knora-base:hasPermissions ?currentLinkPermissions . } }
+               |?currentLinkValueForCurrentLink knora-base:hasPermissions ?currentLinkPermissions .
+               |?currentLinkValueForCurrentLink knora-base:hasPermissionSet ?currentLinkPermissionSet . } }
                |INSERT { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing1/values/currentLinkValueNew> a knora-base:LinkValue .
                |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> rdf:subject <http://rdfh.ch/0001/thing1> .
                |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> rdf:predicate <http://www.knora.org/ontology/0001/anything#hasOtherThing> .
@@ -148,6 +159,7 @@ class ChangeLinkTargetQuerySpec extends ZIOSpecDefault {
                |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> knora-base:isDeleted true .
                |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> knora-base:attachedToUser <http://rdfh.ch/users/creator1> .
                |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> knora-base:hasPermissions "CR knora-admin:Creator"^^xsd:string .
+               |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> knora-base:hasPermissionSet ?currentLinkPermissionSet .
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> <http://rdfh.ch/0001/thing1/values/currentLinkValueNew> .
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing3> .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> a knora-base:LinkValue .
@@ -162,6 +174,7 @@ class ChangeLinkTargetQuerySpec extends ZIOSpecDefault {
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueCreationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:attachedToUser <http://rdfh.ch/users/creator1> .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissions "CR knora-admin:Creator"^^xsd:string .
+               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissionSet <${creatorSet}> .
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> <http://rdfh.ch/0001/thing1/values/newLinkValue> .
                |<http://rdfh.ch/0001/thing1> knora-base:lastModificationDate "2024-01-15T10:30:00Z"^^xsd:dateTime . } }
                |WHERE { <http://rdfh.ch/0001/thing1> a ?linkSourceClass .
@@ -177,6 +190,7 @@ class ChangeLinkTargetQuerySpec extends ZIOSpecDefault {
                |    knora-base:isDeleted false ;
                |    knora-base:valueHasUUID ?currentLinkUUID ;
                |    knora-base:hasPermissions ?currentLinkPermissions .
+               |OPTIONAL { ?currentLinkValueForCurrentLink knora-base:hasPermissionSet ?currentLinkPermissionSet . }
                |OPTIONAL { ?currentLinkValueForCurrentLink knora-base:valueHasOrder ?order . }
                |FILTER NOT EXISTS { <http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing3> . }
                |FILTER NOT EXISTS { <http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValueForNewLink .
@@ -191,7 +205,7 @@ class ChangeLinkTargetQuerySpec extends ZIOSpecDefault {
                |<http://www.knora.org/ontology/0001/anything#hasOtherThing> knora-base:objectClassConstraint ?expectedTargetClass .
                |?linkTargetClass rdfs:subClassOf* ?expectedTargetClass .
                |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin
-          assertTrue(canonical(query.sparql) == canonical(expected))
+          assertTrue(canonical(query.sparql) == canonical(withSets(expected)))
         }
       },
       test("should produce correct query for changing link target with comment") {
@@ -217,7 +231,8 @@ class ChangeLinkTargetQuerySpec extends ZIOSpecDefault {
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing2> .
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValueForCurrentLink .
                |?currentLinkValueForCurrentLink knora-base:valueHasUUID ?currentLinkUUID .
-               |?currentLinkValueForCurrentLink knora-base:hasPermissions ?currentLinkPermissions . } }
+               |?currentLinkValueForCurrentLink knora-base:hasPermissions ?currentLinkPermissions .
+               |?currentLinkValueForCurrentLink knora-base:hasPermissionSet ?currentLinkPermissionSet . } }
                |INSERT { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing1/values/currentLinkValueNew> a knora-base:LinkValue .
                |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> rdf:subject <http://rdfh.ch/0001/thing1> .
                |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> rdf:predicate <http://www.knora.org/ontology/0001/anything#hasOtherThing> .
@@ -232,6 +247,7 @@ class ChangeLinkTargetQuerySpec extends ZIOSpecDefault {
                |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> knora-base:isDeleted true .
                |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> knora-base:attachedToUser <http://rdfh.ch/users/creator1> .
                |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> knora-base:hasPermissions "CR knora-admin:Creator"^^xsd:string .
+               |<http://rdfh.ch/0001/thing1/values/currentLinkValueNew> knora-base:hasPermissionSet ?currentLinkPermissionSet .
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> <http://rdfh.ch/0001/thing1/values/currentLinkValueNew> .
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing3> .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> a knora-base:LinkValue .
@@ -247,6 +263,7 @@ class ChangeLinkTargetQuerySpec extends ZIOSpecDefault {
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueCreationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:attachedToUser <http://rdfh.ch/users/creator1> .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissions "CR knora-admin:Creator"^^xsd:string .
+               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissionSet <${creatorSet}> .
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> <http://rdfh.ch/0001/thing1/values/newLinkValue> .
                |<http://rdfh.ch/0001/thing1> knora-base:lastModificationDate "2024-01-15T10:30:00Z"^^xsd:dateTime . } }
                |WHERE { <http://rdfh.ch/0001/thing1> a ?linkSourceClass .
@@ -262,6 +279,7 @@ class ChangeLinkTargetQuerySpec extends ZIOSpecDefault {
                |    knora-base:isDeleted false ;
                |    knora-base:valueHasUUID ?currentLinkUUID ;
                |    knora-base:hasPermissions ?currentLinkPermissions .
+               |OPTIONAL { ?currentLinkValueForCurrentLink knora-base:hasPermissionSet ?currentLinkPermissionSet . }
                |OPTIONAL { ?currentLinkValueForCurrentLink knora-base:valueHasOrder ?order . }
                |FILTER NOT EXISTS { <http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing3> . }
                |FILTER NOT EXISTS { <http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValueForNewLink .
@@ -276,7 +294,7 @@ class ChangeLinkTargetQuerySpec extends ZIOSpecDefault {
                |<http://www.knora.org/ontology/0001/anything#hasOtherThing> knora-base:objectClassConstraint ?expectedTargetClass .
                |?linkTargetClass rdfs:subClassOf* ?expectedTargetClass .
                |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin
-          assertTrue(canonical(query.sparql) == canonical(expected))
+          assertTrue(canonical(query.sparql) == canonical(withSets(expected)))
         }
       },
     ),

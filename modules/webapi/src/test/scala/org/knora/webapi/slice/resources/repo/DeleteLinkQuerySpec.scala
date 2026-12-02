@@ -19,10 +19,21 @@ import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.resources.domain.PermissionSet
+import org.knora.webapi.slice.resources.repo.PermissionSetTriples
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class DeleteLinkQuerySpec extends ZIOSpecDefault {
+
+  private val creatorSet      = PermissionSet.unsafeFrom("CR knora-admin:Creator").iri.value
+  private val creatorKnownSet = PermissionSet.unsafeFrom("CR knora-admin:Creator|V knora-admin:KnownUser").iri.value
+
+  /** The expected update followed by the insert of the sets of every literal it writes. */
+  private def withSets(expected: String): String = {
+    val literals = "hasPermissions \"([^\"]*)\"".r.findAllMatchIn(expected).map(_.group(1)).toSeq
+    PermissionSetTriples.appendTo(expected, literals.map(PermissionSet.unsafeFrom))
+  }
 
   private def canonical(query: String): String = {
     val update = UpdateFactory.create(query)
@@ -79,43 +90,46 @@ class DeleteLinkQuerySpec extends ZIOSpecDefault {
                    )
         } yield assertTrue(
           canonical(query.sparql) == canonical(
-            """PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-              |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-              |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
-              |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-              |DELETE { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate .
-              |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing2> .
-              |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValue .
-              |?currentLinkValue knora-base:valueHasUUID ?currentLinkUUID . } }
-              |INSERT { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing1/values/newLinkValue> a knora-base:LinkValue .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:subject <http://rdfh.ch/0001/thing1> .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:predicate <http://www.knora.org/ontology/0001/anything#hasOtherThing> .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:object <http://rdfh.ch/0001/thing2> .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasString "http://rdfh.ch/0001/thing2"^^xsd:string .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasRefCount 0 .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueCreationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:deleteDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:deletedBy <http://rdfh.ch/users/root> .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:previousValue ?currentLinkValue .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasUUID ?currentLinkUUID .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:isDeleted true .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:attachedToUser <http://rdfh.ch/users/creator1> .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissions "CR knora-admin:Creator"^^xsd:string .
-              |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> <http://rdfh.ch/0001/thing1/values/newLinkValue> .
-              |<http://rdfh.ch/0001/thing1> knora-base:lastModificationDate "2024-01-15T10:30:00Z"^^xsd:dateTime . } }
-              |WHERE { <http://rdfh.ch/0001/thing1> a ?linkSourceClass ;
-              |    knora-base:isDeleted false .
-              |?linkSourceClass rdfs:subClassOf* knora-base:Resource .
-              |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing2> .
-              |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValue .
-              |?currentLinkValue a knora-base:LinkValue ;
-              |    rdf:subject <http://rdfh.ch/0001/thing1> ;
-              |    rdf:predicate <http://www.knora.org/ontology/0001/anything#hasOtherThing> ;
-              |    rdf:object <http://rdfh.ch/0001/thing2> ;
-              |    knora-base:valueHasRefCount 1 ;
-              |    knora-base:isDeleted false ;
-              |    knora-base:valueHasUUID ?currentLinkUUID .
-              |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin,
+            withSets(
+              s"""PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                 |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                 |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+                 |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+                 |DELETE { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate .
+                 |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing2> .
+                 |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValue .
+                 |?currentLinkValue knora-base:valueHasUUID ?currentLinkUUID . } }
+                 |INSERT { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing1/values/newLinkValue> a knora-base:LinkValue .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:subject <http://rdfh.ch/0001/thing1> .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:predicate <http://www.knora.org/ontology/0001/anything#hasOtherThing> .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:object <http://rdfh.ch/0001/thing2> .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasString "http://rdfh.ch/0001/thing2"^^xsd:string .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasRefCount 0 .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueCreationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:deleteDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:deletedBy <http://rdfh.ch/users/root> .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:previousValue ?currentLinkValue .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasUUID ?currentLinkUUID .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:isDeleted true .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:attachedToUser <http://rdfh.ch/users/creator1> .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissions "CR knora-admin:Creator"^^xsd:string .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissionSet <${creatorSet}> .
+                 |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> <http://rdfh.ch/0001/thing1/values/newLinkValue> .
+                 |<http://rdfh.ch/0001/thing1> knora-base:lastModificationDate "2024-01-15T10:30:00Z"^^xsd:dateTime . } }
+                 |WHERE { <http://rdfh.ch/0001/thing1> a ?linkSourceClass ;
+                 |    knora-base:isDeleted false .
+                 |?linkSourceClass rdfs:subClassOf* knora-base:Resource .
+                 |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing2> .
+                 |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValue .
+                 |?currentLinkValue a knora-base:LinkValue ;
+                 |    rdf:subject <http://rdfh.ch/0001/thing1> ;
+                 |    rdf:predicate <http://www.knora.org/ontology/0001/anything#hasOtherThing> ;
+                 |    rdf:object <http://rdfh.ch/0001/thing2> ;
+                 |    knora-base:valueHasRefCount 1 ;
+                 |    knora-base:isDeleted false ;
+                 |    knora-base:valueHasUUID ?currentLinkUUID .
+                 |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin,
+            ),
           ),
         )
       },
@@ -131,44 +145,47 @@ class DeleteLinkQuerySpec extends ZIOSpecDefault {
                    )
         } yield assertTrue(
           canonical(query.sparql) == canonical(
-            """PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-              |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-              |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
-              |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-              |DELETE { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate .
-              |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing2> .
-              |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValue .
-              |?currentLinkValue knora-base:valueHasUUID ?currentLinkUUID . } }
-              |INSERT { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing1/values/newLinkValue> a knora-base:LinkValue .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:subject <http://rdfh.ch/0001/thing1> .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:predicate <http://www.knora.org/ontology/0001/anything#hasOtherThing> .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:object <http://rdfh.ch/0001/thing2> .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasString "http://rdfh.ch/0001/thing2"^^xsd:string .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasRefCount 0 .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueCreationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:deleteDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:deletedBy <http://rdfh.ch/users/root> .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:previousValue ?currentLinkValue .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasUUID ?currentLinkUUID .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:isDeleted true .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:attachedToUser <http://rdfh.ch/users/creator1> .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissions "CR knora-admin:Creator"^^xsd:string .
-              |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> <http://rdfh.ch/0001/thing1/values/newLinkValue> .
-              |<http://rdfh.ch/0001/thing1> knora-base:lastModificationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
-              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:deleteComment "This link is no longer needed" . } }
-              |WHERE { <http://rdfh.ch/0001/thing1> a ?linkSourceClass ;
-              |    knora-base:isDeleted false .
-              |?linkSourceClass rdfs:subClassOf* knora-base:Resource .
-              |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing2> .
-              |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValue .
-              |?currentLinkValue a knora-base:LinkValue ;
-              |    rdf:subject <http://rdfh.ch/0001/thing1> ;
-              |    rdf:predicate <http://www.knora.org/ontology/0001/anything#hasOtherThing> ;
-              |    rdf:object <http://rdfh.ch/0001/thing2> ;
-              |    knora-base:valueHasRefCount 1 ;
-              |    knora-base:isDeleted false ;
-              |    knora-base:valueHasUUID ?currentLinkUUID .
-              |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin,
+            withSets(
+              s"""PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                 |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                 |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+                 |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+                 |DELETE { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate .
+                 |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing2> .
+                 |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValue .
+                 |?currentLinkValue knora-base:valueHasUUID ?currentLinkUUID . } }
+                 |INSERT { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing1/values/newLinkValue> a knora-base:LinkValue .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:subject <http://rdfh.ch/0001/thing1> .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:predicate <http://www.knora.org/ontology/0001/anything#hasOtherThing> .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:object <http://rdfh.ch/0001/thing2> .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasString "http://rdfh.ch/0001/thing2"^^xsd:string .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasRefCount 0 .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueCreationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:deleteDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:deletedBy <http://rdfh.ch/users/root> .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:previousValue ?currentLinkValue .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasUUID ?currentLinkUUID .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:isDeleted true .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:attachedToUser <http://rdfh.ch/users/creator1> .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissions "CR knora-admin:Creator"^^xsd:string .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissionSet <${creatorSet}> .
+                 |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> <http://rdfh.ch/0001/thing1/values/newLinkValue> .
+                 |<http://rdfh.ch/0001/thing1> knora-base:lastModificationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
+                 |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:deleteComment "This link is no longer needed" . } }
+                 |WHERE { <http://rdfh.ch/0001/thing1> a ?linkSourceClass ;
+                 |    knora-base:isDeleted false .
+                 |?linkSourceClass rdfs:subClassOf* knora-base:Resource .
+                 |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThing> <http://rdfh.ch/0001/thing2> .
+                 |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?currentLinkValue .
+                 |?currentLinkValue a knora-base:LinkValue ;
+                 |    rdf:subject <http://rdfh.ch/0001/thing1> ;
+                 |    rdf:predicate <http://www.knora.org/ontology/0001/anything#hasOtherThing> ;
+                 |    rdf:object <http://rdfh.ch/0001/thing2> ;
+                 |    knora-base:valueHasRefCount 1 ;
+                 |    knora-base:isDeleted false ;
+                 |    knora-base:valueHasUUID ?currentLinkUUID .
+                 |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin,
+            ),
           ),
         )
       },
@@ -192,43 +209,46 @@ class DeleteLinkQuerySpec extends ZIOSpecDefault {
                    )
         } yield assertTrue(
           canonical(query.sparql) == canonical(
-            """PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-              |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-              |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
-              |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-              |DELETE { GRAPH <http://www.knora.org/data/0803/incunabula> { <http://rdfh.ch/0803/page123> knora-base:lastModificationDate ?linkSourceLastModificationDate .
-              |<http://rdfh.ch/0803/page123> <http://www.knora.org/ontology/0803/incunabula#partOf> <http://rdfh.ch/0803/book456> .
-              |<http://rdfh.ch/0803/page123> <http://www.knora.org/ontology/0803/incunabula#partOfValue> ?currentLinkValue .
-              |?currentLinkValue knora-base:valueHasUUID ?currentLinkUUID . } }
-              |INSERT { GRAPH <http://www.knora.org/data/0803/incunabula> { <http://rdfh.ch/0803/page123/values/deletedLink> a knora-base:LinkValue .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> rdf:subject <http://rdfh.ch/0803/page123> .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> rdf:predicate <http://www.knora.org/ontology/0803/incunabula#partOf> .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> rdf:object <http://rdfh.ch/0803/book456> .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:valueHasString "http://rdfh.ch/0803/book456"^^xsd:string .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:valueHasRefCount 0 .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:valueCreationDate "2024-02-01T08:00:00Z"^^xsd:dateTime .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:deleteDate "2024-02-01T08:00:00Z"^^xsd:dateTime .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:deletedBy <http://rdfh.ch/users/incunabulaUser> .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:previousValue ?currentLinkValue .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:valueHasUUID ?currentLinkUUID .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:isDeleted true .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:attachedToUser <http://rdfh.ch/users/incunabulaUser> .
-              |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:hasPermissions "CR knora-admin:Creator|V knora-admin:KnownUser"^^xsd:string .
-              |<http://rdfh.ch/0803/page123> <http://www.knora.org/ontology/0803/incunabula#partOfValue> <http://rdfh.ch/0803/page123/values/deletedLink> .
-              |<http://rdfh.ch/0803/page123> knora-base:lastModificationDate "2024-02-01T08:00:00Z"^^xsd:dateTime . } }
-              |WHERE { <http://rdfh.ch/0803/page123> a ?linkSourceClass ;
-              |    knora-base:isDeleted false .
-              |?linkSourceClass rdfs:subClassOf* knora-base:Resource .
-              |<http://rdfh.ch/0803/page123> <http://www.knora.org/ontology/0803/incunabula#partOf> <http://rdfh.ch/0803/book456> .
-              |<http://rdfh.ch/0803/page123> <http://www.knora.org/ontology/0803/incunabula#partOfValue> ?currentLinkValue .
-              |?currentLinkValue a knora-base:LinkValue ;
-              |    rdf:subject <http://rdfh.ch/0803/page123> ;
-              |    rdf:predicate <http://www.knora.org/ontology/0803/incunabula#partOf> ;
-              |    rdf:object <http://rdfh.ch/0803/book456> ;
-              |    knora-base:valueHasRefCount 1 ;
-              |    knora-base:isDeleted false ;
-              |    knora-base:valueHasUUID ?currentLinkUUID .
-              |OPTIONAL { <http://rdfh.ch/0803/page123> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin,
+            withSets(
+              s"""PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                 |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                 |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+                 |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+                 |DELETE { GRAPH <http://www.knora.org/data/0803/incunabula> { <http://rdfh.ch/0803/page123> knora-base:lastModificationDate ?linkSourceLastModificationDate .
+                 |<http://rdfh.ch/0803/page123> <http://www.knora.org/ontology/0803/incunabula#partOf> <http://rdfh.ch/0803/book456> .
+                 |<http://rdfh.ch/0803/page123> <http://www.knora.org/ontology/0803/incunabula#partOfValue> ?currentLinkValue .
+                 |?currentLinkValue knora-base:valueHasUUID ?currentLinkUUID . } }
+                 |INSERT { GRAPH <http://www.knora.org/data/0803/incunabula> { <http://rdfh.ch/0803/page123/values/deletedLink> a knora-base:LinkValue .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> rdf:subject <http://rdfh.ch/0803/page123> .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> rdf:predicate <http://www.knora.org/ontology/0803/incunabula#partOf> .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> rdf:object <http://rdfh.ch/0803/book456> .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:valueHasString "http://rdfh.ch/0803/book456"^^xsd:string .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:valueHasRefCount 0 .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:valueCreationDate "2024-02-01T08:00:00Z"^^xsd:dateTime .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:deleteDate "2024-02-01T08:00:00Z"^^xsd:dateTime .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:deletedBy <http://rdfh.ch/users/incunabulaUser> .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:previousValue ?currentLinkValue .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:valueHasUUID ?currentLinkUUID .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:isDeleted true .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:attachedToUser <http://rdfh.ch/users/incunabulaUser> .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:hasPermissions "CR knora-admin:Creator|V knora-admin:KnownUser"^^xsd:string .
+                 |<http://rdfh.ch/0803/page123/values/deletedLink> knora-base:hasPermissionSet <${creatorKnownSet}> .
+                 |<http://rdfh.ch/0803/page123> <http://www.knora.org/ontology/0803/incunabula#partOfValue> <http://rdfh.ch/0803/page123/values/deletedLink> .
+                 |<http://rdfh.ch/0803/page123> knora-base:lastModificationDate "2024-02-01T08:00:00Z"^^xsd:dateTime . } }
+                 |WHERE { <http://rdfh.ch/0803/page123> a ?linkSourceClass ;
+                 |    knora-base:isDeleted false .
+                 |?linkSourceClass rdfs:subClassOf* knora-base:Resource .
+                 |<http://rdfh.ch/0803/page123> <http://www.knora.org/ontology/0803/incunabula#partOf> <http://rdfh.ch/0803/book456> .
+                 |<http://rdfh.ch/0803/page123> <http://www.knora.org/ontology/0803/incunabula#partOfValue> ?currentLinkValue .
+                 |?currentLinkValue a knora-base:LinkValue ;
+                 |    rdf:subject <http://rdfh.ch/0803/page123> ;
+                 |    rdf:predicate <http://www.knora.org/ontology/0803/incunabula#partOf> ;
+                 |    rdf:object <http://rdfh.ch/0803/book456> ;
+                 |    knora-base:valueHasRefCount 1 ;
+                 |    knora-base:isDeleted false ;
+                 |    knora-base:valueHasUUID ?currentLinkUUID .
+                 |OPTIONAL { <http://rdfh.ch/0803/page123> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin,
+            ),
           ),
         )
       },
