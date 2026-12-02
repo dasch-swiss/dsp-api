@@ -712,7 +712,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     the built-in `knora-base`, `knora-admin`, `salsah-gui` and `standoff-onto` Turtle ontologies, SHACL
     shapes, the schema-transformation rules between internal and API v2 schemas, and the in-memory ontology
     cache every other context reads. It also straddles Resources and Values through the instance-usage
-    queries and Lists through the v2 lists response messages.
+    queries and Lists through the v2 lists response messages. `OntologyTransformer`, the v3 bulk import's
+    transformer, derives each object's permission-set link and the sets themselves.
 - **Key entities**: `OntologyModule`, `OntologyCache`, `OntologyCacheLive`, `OntologyCacheData`,
     `OntologyRepo`, `OntologyRepoLive`, `OntologyCacheHelpers`, `OntologyTriplestoreHelpers`,
     `CardinalityService`, `CardinalityHandler`, `OntologyHelpers`, `OntologyResponderV2`,
@@ -859,7 +860,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - Permission sets live in `http://www.knora.org/data/permissionsets`, which this context owns (ADR-0011).
         Every writer renders a set through `PermissionSetTriples`, so a set shared by many objects is stored one
         way; a set's IRI follows from its grants (`PermissionSet.iri`) - enforcement: lint
-        (`//tools/lint:permission_set_rendering`, `tools/lint/permission_set_rendering_allowlist.txt`).
+        (`//tools/lint:permission_set_rendering`, `tools/lint/permission_set_rendering_allowlist.txt`). The same
+        lint keeps every `hasPermissions` write paired with its link: a main file naming `hasPermissions` must be in
+        the ratchet `tools/lint/permission_set_write_allowlist.txt`, and joins it only once it writes the link.
         Test fixtures' links and sets TTLs are written only by `just link-permission-sets`
         (`PermissionSetFixtures`, rendering through `PermissionSetTriples`) - enforcement: `PermissionSetFixturesSpec`.
     - Every v2 resource and value write runs inside `ObjectAccess.within` (resource erase:
@@ -883,7 +886,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `FairResourcesLive` and webapi-export's `ExportService` - enforcement: review.
     - Outside callers use `ReadResourcesService`, `ResourcesRepo`, `ValueRepo`, `MetadataService` and
         `ResourceInfoRepo`, not the query classes under `slice/resources/repo` - enforcement: docs-only.
-        Currently violated by `ListsResponder` (12 list-node queries), `StandoffResponderV2` and
+        `PermissionSetTriples` is the named exception: `OntologyTransformer` (webapi-ontology) uses it for the
+        bulk import. Currently violated by `ListsResponder` (12 list-node queries), `StandoffResponderV2` and
         `StandoffMappingService` (`GetMappingQuery`, `CreateNewMappingQuery`, `MappingElement`),
         `SearchResponderV2` (`GetResourcePropertiesAndValuesQuery`, `GetResourcesByClassInProjectPrequery`),
         `ResourceUtilV2` (`GetListNodeQuery`), `OntologyModule` and `ValuesServerEndpoints` (`ValueRepo`).
@@ -920,6 +924,13 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `ListsResponder`, `StandoffResponderV2`, `ProjectDataImportService.uploadNQuads` (webapi-export),
         `TopLeftCorrectionAction` and `ReplaceUserIriInProjectAction` (webapi-admin) and the upgrade plugins
         under `store/triplestore/upgrade/plugins/**` (webapi-triplestore).
+    - Invariant: every object's `knora-base:hasPermissions` literal has exactly one matching
+        `knora-base:hasPermissionSet` link, written in the same update request as the literal. Ten classes write
+        it: `ResourcesRepoLive`, `InsertValueQueryBuilder`, `ValueQueries`, `ChangeResourceMetadataQuery`,
+        `CreateLinkQuery`, `DeleteLinkQuery`, `DeleteValueQuery`, `ChangeLinkTargetQuery`,
+        `ChangeLinkMetadataQuery` and `OntologyTransformer` (the v3 bulk import). Guard: the lint ratchet above;
+        the data check arrives with the consistency check. The project migration import does not yet regenerate
+        the links (planned).
     - `knora-base:valueHasXml` has three writers: the value and resource write paths (`InsertValueQueryBuilder`,
         `CreateResourceV2Handler`) and the backfill INSERT (`ValueHasXmlBackfillQuery.insertXml`), which render
         through `TextValueContentV2.computedValueHasXml`, and the v3 bulk import
@@ -1179,7 +1190,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Purpose**: Hosts the Project Migration bounded context: whole-project export to a BagIt zip, migration
     import of such a zip, and JSON-LD data-graph import, each an asynchronous task with filesystem-persisted
     state. It also straddles Resources and Values and Assets through the v3 resource CSV and OAI exporter,
-    and reads Identity and Access plus Permission policy data straight out of the admin graphs.
+    and reads Identity and Access plus Permission policy data straight out of the admin graphs. The data import
+    writes the `permissionsets` graph alongside the project data graph.
 - **Key entities**: `ProjectMigrationExportService`, `ProjectMigrationImportService`,
     `ProjectMigrationImportValidator`, `ProjectDataImportService`, `ProjectMigrationStorageService`,
     `ProjectDataImportStorageService`, `DataTaskState`, `DataTaskPersistence`,

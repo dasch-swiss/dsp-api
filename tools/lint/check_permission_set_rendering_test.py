@@ -42,6 +42,30 @@ class CheckPermissionSetRenderingTest(unittest.TestCase):
         path = self._source("val p = KnoraBase.GrantsView\n")
         self.assertEqual(lint.check([path], set()), [])
 
+    def test_has_permissions_write_fails_in_each_spelling(self):
+        for body in (
+            "q(KnoraBase.HasPermissions)\n",
+            "q(KB.hasPermissions)\n",
+            'sparql"$v knora-base:hasPermissions $p ."\n',
+            'iri("http://www.knora.org/ontology/knora-base#hasPermissions")\n',
+        ):
+            path = self._source(body)
+            errors = lint.check_writes([path], set())
+            self.assertEqual(len(errors), 1, (body, errors))
+            self.assertIn(f"{path}:1:", errors[0])
+
+    def test_allowlisted_writer_passes(self):
+        path = self._source("q(KnoraBase.HasPermissions)\n")
+        self.assertEqual(lint.check_writes([path], {path}), [])
+
+    def test_has_permission_set_link_is_not_a_write(self):
+        path = self._source("q(KnoraBase.HasPermissionSet)\nq(KB.hasPermissionSet)\n")
+        self.assertEqual(lint.check_writes([path], set()), [])
+
+    def test_failure_message_names_the_link(self):
+        self.assertIn("hasPermissionSet link", lint.WRITE_MESSAGE)
+        self.assertIn("hasPermissionSet link", lint.HINT)
+
 
 if __name__ == "__main__":
     unittest.main()
