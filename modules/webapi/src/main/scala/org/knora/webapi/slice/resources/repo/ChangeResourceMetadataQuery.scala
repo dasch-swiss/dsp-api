@@ -83,10 +83,10 @@ object ChangeResourceMetadataQuery {
                  |  ${maybePermissions.whenSome(_ =>
           sparql"OPTIONAL { $resource knora-base:hasPermissions ?oldPermissions . } OPTIONAL { $resource knora-base:hasPermissionSet ?oldPermissionSet . }",
         )}
-                 |}""".render
+                 |}"""
 
       val sets = maybePermissions.toList.map(PermissionSet.unsafeFrom)
-      (newModificationDate, Update(if (sets.isEmpty) query else PermissionSetTriples.appendTo(query, sets)))
+      (newModificationDate, Update(PermissionSetTriples.withSets(query, sets).render))
     }
   }
 }

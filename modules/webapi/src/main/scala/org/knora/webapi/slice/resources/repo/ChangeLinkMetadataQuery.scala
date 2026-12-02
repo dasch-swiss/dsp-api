@@ -61,8 +61,9 @@ object ChangeLinkMetadataQuery {
       val setIri = Iri.unsafeFrom(set.iri.value)
 
       val query = Update(
-        PermissionSetTriples.appendTo(
-          sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+        PermissionSetTriples
+          .withSets(
+            sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                  |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                  |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
                  |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -90,9 +91,8 @@ object ChangeLinkMetadataQuery {
                  |    $newLinkValue knora-base:previousValue ?currentLinkValue .
                  |    $newLinkValue knora-base:valueHasUUID ?currentLinkUUID .
                  |    $newLinkValue knora-base:isDeleted false .
-                 |    ${maybeComment.whenSome(comment =>
-              sparql"$newLinkValue knora-base:valueHasComment ${Literal.string(comment)} .",
-            )}
+                 |    ${maybeComment
+                .whenSome(comment => sparql"$newLinkValue knora-base:valueHasComment ${Literal.string(comment)} .")}
                  |    $newLinkValue knora-base:attachedToUser $newValueCreator .
                  |    $newLinkValue knora-base:hasPermissions ${Literal.string(linkUpdate.newLinkValuePermissions)} .
                  |    $newLinkValue knora-base:hasPermissionSet $setIri .
@@ -120,9 +120,10 @@ object ChangeLinkMetadataQuery {
                  |    knora-base:valueHasUUID ?currentLinkUUID .
                  |  # Get the link source's last modification date, if it has one, so we can update it
                  |  OPTIONAL { $linkSource knora-base:lastModificationDate ?linkSourceLastModificationDate . }
-                 |}""".render,
-          List(set),
-        ),
+                 |}""",
+            List(set),
+          )
+          .render,
       )
 
       (now, query)

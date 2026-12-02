@@ -16,11 +16,9 @@ import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.v2.responder.resourcemessages.UpdateResourceMetadataRequestV2
 import org.knora.webapi.messages.v2.responder.valuemessages.UpdateValuePermissionsV2
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.rootUser
-import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
 import org.knora.webapi.slice.resources.domain.PermissionSet
-import org.knora.webapi.slice.resources.repo.PermissionSetTriples
 import org.knora.webapi.slice.resources.repo.service.ValueRepo
-import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 /**
  * Updates of permissions, and links written from Scala, keep exactly one `knora-base:hasPermissionSet` link
@@ -28,7 +26,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class PermissionSetUpdateWritesSpec extends E2EZSpec {
-  import PermissionSetUpdateWritesSpec.*
+  import PermissionSetTestSupport.*
 
   private val newPermissions = "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser"
 
@@ -118,44 +116,47 @@ class PermissionSetUpdateWritesSpec extends E2EZSpec {
         linked <- checkLinked(v2.iri.value)
       } yield assertTrue(v1.iri != v2.iri, linked)
     },
+    test("changing the permissions of a value that has no link leaves exactly one link, to the new set") {
+      for {
+        helper   <- ZIO.service[TestHelper]
+        res      <- TestHelper.createResource
+        v        <- TestHelper.createIntegerValue(res)
+        _        <- unlink(v.iri.value)
+        unlinked <- linksOf(v.iri.value)
+        request   = UpdateValuePermissionsV2(
+                    resourceIri = res.iri,
+                    resourceClassIri = res.resourceClassIri.toComplexSchema,
+                    propertyIri = res.ontologyIri.makeProperty("hasInteger").toComplexSchema,
+                    valueIri = v.iri,
+                    valueType = KA.IntValue.toSmartIri,
+                    permissions = newPermissions,
+                  )
+        _        <- helper.valuesResponder.updateValueV2(request, rootUser, java.util.UUID.randomUUID())
+        links    <- linksOf(v.iri.value)
+        linked   <- checkLinked(v.iri.value)
+        newSetIri = PermissionSet.unsafeFrom(newPermissions).iri.value
+      } yield assertTrue(unlinked.isEmpty, links == Set(newSetIri), linked)
+    },
+    test("changing the target of a link value that has no link links the deleted version and the new value") {
+      for {
+        res      <- TestHelper.createResource
+        target1  <- TestHelper.createResource
+        target2  <- TestHelper.createResource
+        v1       <- TestHelper.createLinkValue(res, target1)
+        _        <- unlink(v1.iri.value)
+        v2       <- TestHelper.updateLinkValue(v1, res, target2, "new target")
+        deleted  <- deletedVersionsOf(res)
+        newLinks <- linksOf(v2.iri.value)
+        ok       <- chainConsistent(res)
+      } yield assertTrue(deleted.nonEmpty, newLinks.size == 1, ok)
+    },
   ).provideSomeAuto(TestHelper.layer, ValueRepo.layer)
-}
 
-object PermissionSetUpdateWritesSpec {
-  private val kb       = "http://www.knora.org/ontology/knora-base#"
-  private val tokenFor = Map(
-    "grantsViewRestricted" -> ObjectAccess.RestrictedView.token,
-    "grantsView"           -> ObjectAccess.View.token,
-    "grantsModify"         -> ObjectAccess.Modify.token,
-    "grantsDelete"         -> ObjectAccess.Delete.token,
-    "grantsChangeRights"   -> ObjectAccess.ChangeRights.token,
-  )
-
-  private def select(query: String): RIO[TestHelper, Seq[Map[String, String]]] =
-    ZIO.serviceWithZIO[TestHelper](_.triplestoreService.query(Select(query))).map(_.results.bindings.map(_.rowMap))
-
-  private def objectsOf(subject: String, predicate: String): RIO[TestHelper, Set[String]] =
-    select(s"SELECT ?o WHERE { GRAPH ?g { <$subject> <$predicate> ?o } }").map(_.map(_("o")).toSet)
-
-  private def literalsOf(subject: String): RIO[TestHelper, Set[String]] = objectsOf(subject, kb + "hasPermissions")
-
-  private def linksOf(subject: String): RIO[TestHelper, Set[String]] = objectsOf(subject, kb + "hasPermissionSet")
-
-  /** The canonical grants read back from the stored triples of a set. */
-  private def storedCanonical(set: String): RIO[TestHelper, String] =
-    select(s"SELECT ?p ?o WHERE { GRAPH <${PermissionSetTriples.graph.value}> { <$set> ?p ?o } }").map(
-      _.flatMap(row => tokenFor.get(row("p").stripPrefix(kb)).map(token => s"$token ${row("o")}")).sorted.mkString("\n"),
-    )
-
-  /** The object has one literal and one link, and the linked set stores exactly the grants of the literal. */
-  private def checkLinked(subject: String): RIO[TestHelper, Boolean] =
-    for {
-      literals <- literalsOf(subject)
-      links    <- linksOf(subject)
-      expected <-
-        ZIO.foreach(literals.headOption)(l => ZIO.fromEither(PermissionSet.from(l)).mapError(IllegalStateException(_)))
-      stored <- ZIO.foreach(links.headOption)(storedCanonical)
-    } yield literals.size == 1 && links.size == 1 &&
-      expected.map(_.iri.value) == links.headOption &&
-      expected.map(_.canonical) == stored
+  /** Removes the permission-set link, as on a value written before permission sets existed. */
+  private def unlink(subject: String): RIO[TestHelper, Unit] =
+    ZIO
+      .serviceWithZIO[TestHelper](
+        _.triplestoreService.query(Update(s"DELETE WHERE { GRAPH ?g { <$subject> <${kb}hasPermissionSet> ?s } }")),
+      )
+      .unit
 }

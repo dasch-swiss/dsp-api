@@ -141,8 +141,8 @@ object CreateLinkQuery {
                    |  }
                    |}""",
           )(order => sparql"BIND(${Literal.int(order)} AS ?nextOrder)")}
-                 |}""".render
+                 |}"""
 
-      Update(PermissionSetTriples.appendTo(query, List(set)))
+      Update(PermissionSetTriples.withSets(query, List(set)).render)
     }
 }

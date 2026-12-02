@@ -129,8 +129,9 @@ private[service] object ValueQueries {
     val setIri      = Iri.unsafeFrom(set.iri.value)
 
     Update(
-      PermissionSetTriples.appendTo(
-        sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+      PermissionSetTriples
+        .withSets(
+          sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                  |
                  |WITH $graph
                  |DELETE {
@@ -147,9 +148,10 @@ private[service] object ValueQueries {
                  |  $value knora-base:hasPermissions ?currentValuePermissions .
                  |  OPTIONAL { $value knora-base:hasPermissionSet ?currentValuePermissionSet . }
                  |  OPTIONAL { $resource knora-base:lastModificationDate ?resourceLastModificationDate . }
-                 |}""".render,
-        List(set),
-      ),
+                 |}""",
+          List(set),
+        )
+        .render,
     )
   }
 
