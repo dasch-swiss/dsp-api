@@ -1,0 +1,77 @@
+<div>
+  <p>{{ 'pages.project.imageSettings.restrictions' | translate }}</p>
+  <div>
+    <div class="mb-2">
+      <mat-radio-group class="radio-group" [(ngModel)]="imageSettings" [ngModelOptions]="{standalone: true}">
+        <mat-radio-button
+          data-cy="image-settings-default"
+          [attr.aria-describedby]="inheritedSize ? 'image-settings-default-hint' : null"
+          [value]="imageSettingsEnum.Default">
+          {{ 'pages.project.imageSettings.default' | translate }}
+        </mat-radio-button>
+        @if (inheritedDimensions; as dimensions) {
+        <p class="radio-hint" id="image-settings-default-hint" data-cy="image-settings-default-hint">
+          {{ 'pages.project.imageSettings.defaultHintPixels' | translate: dimensions }}
+        </p>
+        } @else if (inheritedPercentage; as percentage) {
+        <p class="radio-hint" id="image-settings-default-hint" data-cy="image-settings-default-hint">
+          {{ 'pages.project.imageSettings.defaultHintPercentage' | translate: { percentage } }}
+        </p>
+        }
+        <mat-radio-button data-cy="image-settings-watermark" [value]="imageSettingsEnum.Watermark">
+          {{ 'pages.project.imageSettings.isWatermark' | translate }}
+        </mat-radio-button>
+        <mat-radio-button data-cy="image-settings-restrict-size" [value]="imageSettingsEnum.RestrictImageSize">
+          {{ 'pages.project.imageSettings.restrictImageSize' | translate }}
+        </mat-radio-button>
+      </mat-radio-group>
+    </div>
+  </div>
+  @if (imageSettings === imageSettingsEnum.RestrictImageSize) {
+  <div class="mb-6">
+    <mat-label>{{ 'pages.project.imageSettings.info' | translate }}</mat-label>
+    <div class="mb-2 mt-2">
+      <mat-form-field>
+        <input
+          [imask]="minMaxInputMask(1, 99)"
+          (ngModelChange)="onPercentageInputChange()"
+          matInput
+          [(ngModel)]="percentage" />
+        <mat-label>{{ 'pages.project.imageSettings.percentage' | translate }}</mat-label>
+      </mat-form-field>
+      <mat-label> %</mat-label>
+    </div>
+    <div class="mb-2">
+      <mat-form-field [floatLabel]="'always'" class="large-field">
+        <input
+          [imask]="minMaxInputMask(minWidth, maxWidth)"
+          (ngModelChange)="onFixedWidthInputChange()"
+          matInput
+          [(ngModel)]="fixedWidth" />
+        <mat-label>
+          {{ 'pages.project.imageSettings.absoluteWidth' | translate: { min: minWidth, max: maxWidth } }}
+        </mat-label>
+      </mat-form-field>
+      <mat-label class="nowrap"> x {{ fixedWidth }} Px</mat-label>
+    </div>
+    @if (isPercentageSize) {
+    <app-image-display-ratio [@replaceAnimation] [ratio]="ratio" class="child" />
+    } @if (!isPercentageSize) {
+    <app-image-display-absolute [@replaceAnimation] [widthPx]="fixedWidth" />
+    }
+  </div>
+  }
+</div>
+<div class="action-buttons mt-2">
+  <button
+    mat-raised-button
+    data-cy="image-settings-submit"
+    type="submit"
+    color="primary"
+    [disabled]="!hasChanges
+          || (imageSettings === imageSettingsEnum.RestrictImageSize
+            && ((isPercentageSize && ratio <= 0) || (!isPercentageSize && !fixedWidth)))"
+    (click)="onSubmit()">
+    {{ 'ui.common.actions.submit' | translate }}
+  </button>
+</div>

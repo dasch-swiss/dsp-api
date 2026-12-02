@@ -1,0 +1,29 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { TranslatePipe } from '@ngx-translate/core';
+
+@Component({
+  selector: 'app-hint',
+  template: `
+    <div class="hint">
+      <p>{{ 'ui.hint.useSpecialSyntax' | translate }}</p>
+      <ul>
+        <li [innerHTML]="'ui.hint.questionMark' | translate"></li>
+        <br />
+        <li [innerHTML]="'ui.hint.asterisk' | translate"></li>
+        <br />
+        <li [innerHTML]="'ui.hint.quotationMarks' | translate"></li>
+      </ul>
+    </div>
+
+    <a mat-button href="https://dasch.swiss/knowledge-hub/dsp-app/data-search" target="_blank" color="primary">
+      {{ 'ui.hint.readMore' | translate }}
+      <mat-icon class="suffix">launch</mat-icon>
+    </a>
+  `,
+  styleUrls: ['./hint.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatButtonModule, MatIconModule, TranslatePipe],
+})
+export class HintComponent {}

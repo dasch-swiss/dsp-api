@@ -1,0 +1,62 @@
+@use "config" as *;
+@use "responsive" as *;
+
+// Sticky footer: fill at least the viewport below the header so the footer stays at the bottom on short pages.
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - #{$small-header-height});
+}
+
+.content {
+  flex: 1 0 auto;
+  // Include the padding in the 100% width, otherwise the page overflows sideways.
+  box-sizing: border-box;
+}
+
+.project-overview-subtitle {
+  margin-top: 2rem;
+}
+
+.search-input-wrapper {
+  display: flex;
+  align-items: center;
+  border: 1px solid #ccc;
+  border-radius: 2rem;
+  padding: 0.5rem 1rem;
+  margin-bottom: 1rem;
+
+  .search-icon {
+    margin-right: 0.5rem;
+    color: var(--gray-500);
+    display: flex;
+    align-items: center;
+  }
+
+  input {
+    border: none;
+    outline: none;
+    flex: 1;
+    font-size: 1rem;
+    background: transparent;
+  }
+}
+
+.project-grid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 1fr;
+  min-height: 280px;
+
+  @include bp-up(sm) {
+    @media (pointer: fine) and (hover: hover) {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @include bp-up(lg) {
+    @media (pointer: fine) and (hover: hover) {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+  }
+}

@@ -1,0 +1,50 @@
+<div class="main-row">
+  <div class="paginator-item-range">{{ 'ui.pager.showing' | translate }} {{ itemRange }}</div>
+
+  <div class="paginator-container">
+    <button
+      mat-icon-button
+      [matTooltip]="'ui.pager.firstPage' | translate"
+      (click)="pageIndex = 0"
+      [disabled]="pageIndex === 0">
+      <mat-icon>first_page</mat-icon>
+    </button>
+    <button
+      mat-icon-button
+      [matTooltip]="'ui.pager.previousPage' | translate"
+      (click)="pageIndex = pageIndex - 1"
+      [attr.mat-density]="-2"
+      [disabled]="pageIndex === 0">
+      <mat-icon>chevron_left</mat-icon>
+    </button>
+    <div class="paginator-page-info">
+      <div class="page-input-container">
+        <input
+          #pageInput
+          type="number"
+          [value]="pageIndex + 1"
+          (focus)="selectText($event)"
+          (blur)="resetToCurrentPage()"
+          (keyup.enter)="goToPage()"
+          [matTooltip]="'ui.pager.inputTooltip' | translate"
+          class="page-input" />
+      </div>
+      <span class="page-label">{{ 'ui.pager.rangeLabelOf' | translate }} {{ lastPageIndex + 1 }}</span>
+    </div>
+    <button
+      mat-icon-button
+      data-testid="next-page"
+      [matTooltip]="'ui.common.actions.next' | translate"
+      (click)="pageIndex = pageIndex + 1"
+      [disabled]="pageIndex === lastPageIndex">
+      <mat-icon>chevron_right</mat-icon>
+    </button>
+    <button
+      mat-icon-button
+      [matTooltip]="'ui.pager.lastPage' | translate"
+      (click)="pageIndex = lastPageIndex"
+      [disabled]="pageIndex === lastPageIndex">
+      <mat-icon>last_page</mat-icon>
+    </button>
+  </div>
+</div>

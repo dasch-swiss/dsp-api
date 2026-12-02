@@ -1,0 +1,6 @@
+@use "config" as *;
+
+.active {
+  color: $secondary;
+  font-weight: bolder;
+}

@@ -1,0 +1,114 @@
+import { Component, Input, OnChanges, OnInit } from '@angular/core';
+import { FormsModule, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
+import { HumanReadableErrorPipe } from '@dasch-swiss/vre/ui/ui';
+import { TranslatePipe } from '@ngx-translate/core';
+import { MultiLanguageFormArray } from './multi-language-form-array.type';
+import { MultiLanguageFormService } from './multi-language-form.service';
+
+@Component({
+  selector: 'app-multi-language-input',
+  providers: [MultiLanguageFormService],
+  imports: [
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatIconModule,
+    MatInputModule,
+    MatMenuModule,
+    FormsModule,
+    ReactiveFormsModule,
+    HumanReadableErrorPipe,
+    TranslatePipe,
+  ],
+
+  template: `
+    <mat-form-field style="width: 100%">
+      <mat-label>{{ placeholder }}</mat-label>
+      <button
+        mat-button
+        type="button"
+        matPrefix
+        tabIndex="-1"
+        [matMenuTriggerFor]="selectLanguage"
+        #btnToSelectLanguage="matMenuTrigger">
+        <span
+          [class.bold]="
+            formService.getFormControlWithLanguage(
+              formService.availableLanguages[formService.selectedLanguageIndex]
+            ) !== undefined
+          "
+          >{{ formService.availableLanguages[formService.selectedLanguageIndex] }}</span
+        >
+        <mat-icon class="icon" matSuffix>keyboard_arrow_down</mat-icon>
+      </button>
+
+      <input
+        matInput
+        [placeholder]="placeholder"
+        #textInput
+        [required]="isRequired"
+        [ngModel]="formService.inputValue"
+        (ngModelChange)="formService.onInputChange($event)"
+        (blur)="formService.formArray.markAsTouched()"
+        [disabled]="formService.isDisabled"
+        [readonly]="!editable" />
+    </mat-form-field>
+    @if (formService.formArray.invalid && formService.formArray.touched) {
+      <mat-error>
+        @if (formService.invalidErrors; as errors) {
+          @if (errors.language) {
+            {{ 'ui.common.fields.language' | translate }} {{ errors.language }}:
+            {{ errors.error | humanReadableError }}
+          }
+          @if (!errors.language) {
+            {{ errors.error | humanReadableError }}
+          }
+        }
+      </mat-error>
+    }
+
+    <mat-menu #selectLanguage="matMenu" class="lang-menu">
+      @for (lang of formService.availableLanguages; track lang; let index = $index) {
+        <button mat-menu-item type="button" (click)="formService.changeLanguage(index); textInput.focus()">
+          <span [class.bold]="formService.getFormControlWithLanguage(lang) !== undefined">{{ lang }}</span>
+        </button>
+      }
+    </mat-menu>
+  `,
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+
+      .bold {
+        font-weight: bold;
+      }
+    `,
+  ],
+})
+export class MultiLanguageInputComponent implements OnInit, OnChanges {
+  @Input({ required: true }) formArray!: MultiLanguageFormArray;
+  @Input({ required: true }) placeholder!: string;
+  @Input() editable = true;
+  @Input() validators: ValidatorFn[] = [];
+  @Input({ required: true }) isRequired!: boolean;
+
+  constructor(public readonly formService: MultiLanguageFormService) {}
+
+  ngOnInit() {
+    this.initialize();
+  }
+
+  ngOnChanges() {
+    this.initialize();
+  }
+
+  private initialize() {
+    this.formService.onInit(this.formArray, this.validators);
+  }
+}

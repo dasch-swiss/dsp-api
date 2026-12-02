@@ -1,0 +1,43 @@
+site_name: DSP-APP
+
+repo_url: https://github.com/dasch-swiss/dsp-app
+repo_name: dasch-swiss/dsp-app
+edit_uri: blob/main/docs/
+copyright: "&copy; 2017 - 2021 <a href='https://dasch.swiss' target='_blank'>Data and Service Center for the Humanities (DaSCH)</a>"
+
+nav:
+  - Introduction: index.md
+  - Development:
+      - Developer Documentation: contribution/index.md
+      - Docs Documentation: contribution/docs-documentation.md
+      - Release Notes: contribution/release-notes.md
+      - Build Baselines: contribution/bazel-baselines.md
+  - Architecture Decisions:
+      - Overview: adr/index.md
+      - "ADR-0001: Library taxonomy and enforced dependency direction": adr/0001-library-taxonomy-and-dependency-direction.md
+      - "ADR-0002: The barrel is the only public interface": adr/0002-the-barrel-is-the-public-interface.md
+      - "ADR-0003: Feature state is component-provided, with one writer per value": adr/0003-feature-state-is-component-provided.md
+      - "ADR-0004: Cross-feature access": adr/0004-cross-feature-access.md
+      - "ADR-0005: What shared/ means, and what it does not": adr/0005-what-shared-means.md
+      - "ADR-0006: The end-to-end suite is its own project": adr/0006-the-e2e-suite-is-its-own-project.md
+      - "ADR-0007: Bazel builds the repository": adr/0007-bazel-builds-the-repository.md
+
+plugins:
+  - include-markdown
+  - search
+  - git-revision-date
+
+theme:
+  name: material
+  logo: "assets/icons/dasch-icon-white.svg"
+  favicon: "assets/icons/dasch-favicon.ico"
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    primary: "deep purple"
+    accent: "deep purple"
+  features:
+    - navigation.tabs
+
+extra_css:
+  - "assets/style/theme.css"

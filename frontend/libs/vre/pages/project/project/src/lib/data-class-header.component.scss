@@ -1,0 +1,166 @@
+.data-class-header {
+  border-bottom: 1px solid #e5e7eb;
+  position: relative;
+}
+
+.refresh-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  // Delayed fade-in so fast requests do not flash the bar.
+  opacity: 0;
+  animation: refresh-bar-in 150ms ease-out 200ms forwards;
+}
+
+@keyframes refresh-bar-in {
+  to {
+    opacity: 1;
+  }
+}
+
+.identity-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 24px 16px;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.class-label {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 28px;
+}
+
+.class-description {
+  margin: 0;
+  max-width: 720px;
+  font-size: 14px;
+  color: #4b5563;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+
+  &.expanded {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+    overflow: visible;
+  }
+}
+
+.description-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #336790;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #336790;
+    outline-offset: 2px;
+  }
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    transition: transform 150ms;
+
+    &.flipped {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .description-toggle mat-icon {
+    transition: none;
+  }
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.connections {
+  margin-top: 6px;
+}
+
+.count-badge {
+  // Inline, the pill sits on the text's baseline and rides below the label; as a block aligned to the
+  // text's top it is centred on the same line box.
+  display: inline-block;
+  vertical-align: text-top;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 10px;
+  background: #e8eef4;
+  color: #336790;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 24px;
+  background: #f9fafb;
+  border-top: 1px solid #e5e7eb;
+}
+
+.toolbar-search {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 24px;
+  background: #d1d5db;
+}
+
+.connections:empty {
+  display: none;
+}

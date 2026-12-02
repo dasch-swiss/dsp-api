@@ -1,0 +1,41 @@
+{
+  "dspRelease": "2023.05.03",
+  "apiProtocol": "http",
+  "apiHost": "0.0.0.0",
+  "apiPort": 3333,
+  "apiPath": "",
+  "iiifProtocol": "http",
+  "iiifHost": "0.0.0.0",
+  "iiifPort": 1024,
+  "iiifPath": "",
+  "ingestUrl": "http://0.0.0.0:3333/ingest",
+  "geonameToken": "knora",
+  "jsonWebToken": "",
+  "logErrors": false,
+  "iriBase": "http://rdfh.ch",
+  "instrumentation": {
+    "environment": "production",
+    "rollbar": {
+      "enabled": false,
+      "accessToken": ""
+    },
+    "faro": {
+      "enabled": true,
+      "collectorUrl": "https://faro.invalid/collect",
+      "appName": "dsp-app",
+      "sessionTracking": {
+        "enabled": true,
+        "persistent": true,
+        "samplingRate": 1.0
+      },
+      "console": {
+        "enabled": true,
+        "disabledLevels": []
+      },
+      "tracingCorsUrls": []
+    }
+  },
+  "featureFlags": {
+    "allowEraseProjects": false
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "dspRelease": "2023.05.03",
+  "apiProtocol": "https",
+  "apiHost": "api.ls-test-server.dasch.swiss",
+  "apiPort": 443,
+  "apiPath": "",
+  "iiifProtocol": "https",
+  "iiifHost": "iiif.ls-test-server.dasch.swiss",
+  "iiifPort": 443,
+  "iiifPath": "",
+  "ingestUrl": "https://api.ls-test-server.dasch.swiss/ingest",
+  "geonameToken": "knora",
+  "jsonWebToken": "",
+  "logErrors": true,
+  "iriBase": "http://rdfh.ch",
+  "instrumentation": {
+    "environment": "ls-test-server",
+    "rollbar": {
+      "enabled": false,
+      "accessToken": ""
+    },
+    "faro": {
+      "enabled": false,
+      "collectorUrl": "http://localhost:12345/collect",
+      "appName": "dsp-app",
+      "sessionTracking": {
+        "enabled": true,
+        "persistent": true,
+        "samplingRate": 1.0
+      },
+      "console": {
+        "enabled": true,
+        "disabledLevels": []
+      },
+      "tracingCorsUrls": []
+    }
+  },
+  "featureFlags": {
+    "allowEraseProjects": true
+  }
+}

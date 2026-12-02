@@ -1,0 +1,45 @@
+.mat-mdc-slider {
+  width: 100%;
+}
+
+.action-buttons {
+  display: flex;
+  justify-content: space-between;
+}
+
+.large-field {
+  min-width: 300px;
+}
+
+.mb-2 {
+  margin-bottom: 16px;
+}
+
+.mb-6 {
+  margin-bottom: 48px;
+}
+
+.mt-2 {
+  margin-top: 16px;
+}
+
+.ml-6 {
+  margin-left: 48px;
+}
+
+.radio-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+// Aligns under the radio label rather than the radio button itself.
+.radio-hint {
+  margin: -8px 0 8px 32px;
+  color: rgba(0, 0, 0, 0.6);
+  font-size: 12px;
+}

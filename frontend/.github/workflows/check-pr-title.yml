@@ -1,0 +1,29 @@
+name: PR Title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  test:
+    name: Check PR Title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate PR title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          MAX_LENGTH=140
+          REGEX='^(feat|fix|docs|style|refactor|perf|test|chore)(\(.+\))?!?: .+$'
+          if [ "${#TITLE}" -gt "$MAX_LENGTH" ]; then
+            echo "::error::PR title exceeds ${MAX_LENGTH} characters (got ${#TITLE})."
+            exit 1
+          fi
+          if [[ ! "$TITLE" =~ $REGEX ]]; then
+            echo "::error::PR title does not match Conventional Commits format."
+            echo "::error::Expected: <type>(<scope>)!: <description>  where type ∈ {feat,fix,docs,style,refactor,perf,test,chore}"
+            echo "::error::Got: ${TITLE}"
+            exit 1
+          fi
+          echo "PR title OK: ${TITLE}"

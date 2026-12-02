@@ -1,0 +1,19 @@
+{
+  "spaces": 2,
+  "generator-cli": {
+    "version": "7.2.0",
+    "generators":{
+      "api": {
+        "generatorName": "typescript-angular",
+        "inputSpec": "./dsp-api_spec.yaml",
+        "output": "./src/generated",
+        "additionalProperties": {
+          "fileNaming": "kebab-case",
+          "serviceFileSuffix": "-api.service",
+          "serviceSuffix": "ApiService",
+          "ngModule": false
+        }
+      }
+    }
+  }
+}

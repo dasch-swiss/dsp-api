@@ -1,0 +1,92 @@
+# See http://help.github.com/ignore-files/ for more about ignoring files.
+
+# compiled output
+/dist
+/tmp
+/out-tsc
+.swc/
+migrations.json
+
+# dependencies
+/node_modules
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+/.vscode/*
+.vscode/settings.json
+.vscode/tasks.json
+.vscode/launch.json
+.vscode/extensions.json
+
+# misc
+/.angular/cache
+/.sass-cache
+/connect.lock
+/coverage
+/libpeerconnection.log
+npm-debug.log
+yarn-error.log
+testem.log
+/typings
+metals*
+.npmrc
+!/.npmrc
+
+#Documentation Files
+docs/_site/
+docs/.sass-cache
+docs/.jekyll-metadata
+docs/vendor
+docs/bin
+
+# System Files
+.DS_Store
+Thumbs.db
+*.code-workspace
+
+# Generated docs
+/site
+
+.angular
+libs/vre/coverage/
+apps/dsp-app/coverage/
+apps/dsp-app/.nyc_output/
+
+#E2E
+apps/dsp-app/cypress/screenshots
+apps/dsp-app/cypress/downloads
+
+# `.envrc` itself is tracked and holds only `use flake`; personal env and
+# secrets go in `.envrc.local`, which it sources if present.
+.envrc.local
+
+# The configuration's environment file, which Bazel writes (apps/dsp-app/BUILD.bazel)
+apps/dsp-app/src/environments/environment.ts
+
+# The component stylesheets Bazel compiles; `just ng-serve` writes them beside their .scss
+libs/**/*.css
+apps/dsp-app/src/**/*.css
+
+# OpenAPI generated files
+libs/vre/3rd-party-services/open-api/src/generated/
+
+# Claude Code
+.claude/worktrees/
+
+# ad-hoc E2E driver scripts (scratch)
+.drive-e2e*.mjs
+
+# direnv
+.direnv/
+
+# Bazel
+/bazel-*
+/user.bazelrc

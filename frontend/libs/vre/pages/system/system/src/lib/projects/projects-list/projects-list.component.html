@@ -1,0 +1,68 @@
+@if (projectsList && !isLoading) {
+<div>
+  <!-- header toolbar -->
+  <div style="display: flex; align-items: center; padding: 16px; background-color: #f5f5f5">
+    <div style="flex: 1">
+      <div class="mat-headline-6" style="margin-bottom: 0; margin-left: 8px">
+        {{ projectsList.length | i18nPlural : itemPluralMapping['project'] }}
+      </div>
+
+      <app-sort-button [sortProps]="sortProps" [activeKey]="sortBy" (sortKeyChange)="sortList($event)" />
+    </div>
+
+    @if (createNewButtonEnabled && (isSysAdmin$ | async) === true) {
+    <button mat-flat-button [color]="'primary'" (click)="createNewProject()">
+      {{ 'pages.system.projectsList.createNew' | translate }}
+    </button>
+    }
+  </div>
+  <!-- content: projectsList -->
+  <table>
+    @for (project of projectsList; track trackByFn($index, project); let last = $last) {
+    <tr [class.no-border]="last" data-cy="project-row">
+      <!-- logo -->
+      <td style="padding: 0 16px">
+        <mat-icon mat-list-icon>
+          <span>assignment</span>
+        </mat-icon>
+      </td>
+      <td style="width: 100%; padding: 16px 0; cursor: pointer">
+        <div class="mat-subtitle-1" style="margin-bottom: 0" (click)="openProjectPage(project.id)">
+          {{ project.longname }}
+        </div>
+        <div class="mat-subtitle-2" (click)="openProjectPage(project.id)">
+          {{ project.shortcode }} | {{ project.shortname }}
+        </div>
+      </td>
+      <td>
+        @if (userIsProjectAdmin$(project.id) | async) {
+        <mat-chip-listbox>
+          <mat-chip>{{ 'pages.system.projectsList.projectAdmin' | translate }}</mat-chip>
+        </mat-chip-listbox>
+        }
+      </td>
+      <!-- action: menu with edit, remove, etc. -->
+      <td>
+        <button
+          mat-icon-button
+          [matMenuTriggerFor]="projectMenu"
+          [disabled]="(userHasPermission$(project.id) | async) === false || systemProjects.includes(project.id)"
+          data-cy="more-button">
+          <mat-icon>more_horiz</mat-icon>
+        </button>
+        <mat-menu #projectMenu="matMenu" xPosition="before">
+          <button mat-menu-item (click)="editProject(project.id)" data-cy="edit-button">
+            {{ 'pages.system.projectsList.edit' | translate }}
+          </button>
+          @if (allowEraseProject && (isSysAdmin$ | async)) {
+          <button mat-menu-item (click)="askToEraseProject(project)" data-cy="erase-button">
+            {{ 'pages.system.projectsList.erase' | translate }}
+          </button>
+          }
+        </mat-menu>
+      </td>
+    </tr>
+    }
+  </table>
+</div>
+}

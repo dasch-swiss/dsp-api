@@ -1,0 +1,40 @@
+<app-centered-layout>
+  @if ((isListsLoading$ | async)) {
+  <div class="overlay-blocker">
+    <app-progress-indicator-overlay class="floating-center" />
+  </div>
+  } @if ((isListsLoading$ | async) === false && (rootListNodeInfo$ | async); as list) {
+  <!-- The title and the description, as the other Data models sections, with the actions at the right. -->
+  <div class="dm2-head">
+    <div class="dm2-texts">
+      <h2 data-cy="label-title">{{ list.labels | appStringifyStringLiteral }}</h2>
+      @if (list.comments.length) {
+      <p class="dm2-description" data-cy="comment-title">{{ list.comments | appStringifyStringLiteral }}</p>
+      }
+    </div>
+    @if ((hasProjectAdminRights$ | async) === true) {
+    <div class="dm2-actions">
+      <button
+        mat-button
+        (click)="editList(list!)"
+        [matTooltip]="'pages.ontology.list.editInfo' | translate"
+        data-cy="edit-button">
+        <mat-icon>edit</mat-icon>
+        {{ 'ui.common.actions.edit' | translate }}
+      </button>
+      <button
+        color="warn"
+        mat-button
+        (click)="askToDeleteList(list)"
+        [matTooltip]="'pages.ontology.list.deleteList' | translate"
+        data-cy="delete-button">
+        <mat-icon>delete</mat-icon>
+        {{ 'ui.common.actions.delete' | translate }}
+      </button>
+    </div>
+    }
+  </div>
+  @if (((isListsLoading$ | async) === false)) {
+  <app-list-item [node]="list" [isAdmin]="(hasProjectAdminRights$ | async) === true" />
+  } }
+</app-centered-layout>

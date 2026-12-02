@@ -1,0 +1,91 @@
+@switch (valueType) { @case (resourceLabel) {
+<mat-form-field class="width-100-percent" appearance="fill">
+  <mat-label>{{ 'pages.search.advancedSearch.valueLabels.label' | translate }}</mat-label>
+  <input matInput type="text" [formControl]="inputControl" data-cy="label-input" required />
+  @if (inputControl.hasError('invalidRegex')) {
+  <mat-error>
+    <span class="custom-error-message"> {{ 'pages.search.advancedSearch.errors.invalidRegex' | translate }} </span>
+  </mat-error>
+  }
+</mat-form-field>
+} @case (constants.TextValue) {
+<mat-form-field class="width-100-percent" appearance="fill">
+  <mat-label>{{ 'pages.search.advancedSearch.valueLabels.text' | translate }}</mat-label>
+  <input matInput type="text" [formControl]="inputControl" data-cy="text-value-input" required />
+  @if (inputControl.hasError('invalidRegex')) {
+  <mat-error>
+    <span class="custom-error-message"> {{ 'pages.search.advancedSearch.errors.invalidRegex' | translate }} </span>
+  </mat-error>
+  }
+</mat-form-field>
+} @case (constants.BooleanValue) {
+<mat-form-field class="width-100-percent" appearance="fill">
+  <mat-label>{{ 'pages.search.advancedSearch.valueLabels.boolean' | translate }}</mat-label>
+  <mat-select [formControl]="inputControl" data-cy="value-select" required>
+    <mat-option value="true"> {{ 'pages.search.advancedSearch.valueLabels.true' | translate }}</mat-option>
+    <mat-option value="false"> {{ 'pages.search.advancedSearch.valueLabels.false' | translate }}</mat-option>
+  </mat-select>
+</mat-form-field>
+} @case (constants.UriValue) {
+<mat-form-field class="width-100-percent" appearance="fill">
+  <mat-label>{{ 'pages.search.advancedSearch.valueLabels.uri' | translate }}</mat-label>
+  <input matInput [formControl]="inputControl" [errorStateMatcher]="matcher" data-cy="uri-value-input" required />
+  @if (inputControl.hasError('pattern')) {
+  <mat-error>
+    <span class="custom-error-message"> {{ 'pages.search.advancedSearch.errors.uri' | translate }} </span>
+  </mat-error>
+  }
+</mat-form-field>
+}
+<!-- integer value -->
+@case (constants.IntValue) {
+<mat-form-field class="width-100-percent" appearance="fill">
+  <mat-label>{{ 'pages.search.advancedSearch.valueLabels.integer' | translate }}</mat-label>
+  <input
+    matInput
+    type="number"
+    [formControl]="inputControl"
+    [errorStateMatcher]="matcher"
+    data-cy="integer-input"
+    required />
+  @if (inputControl.hasError('pattern')) {
+  <mat-error>
+    <span class="custom-error-message"> {{ 'pages.search.advancedSearch.errors.integer' | translate }} </span>
+  </mat-error>
+  }
+</mat-form-field>
+}
+<!-- decimal value -->
+@case (constants.DecimalValue) {
+<mat-form-field class="width-100-percent" appearance="fill">
+  <mat-label>{{ 'pages.search.advancedSearch.valueLabels.decimal' | translate }}</mat-label>
+  <input
+    matInput
+    type="number"
+    [formControl]="inputControl"
+    [errorStateMatcher]="matcher"
+    data-cy="decimal-input"
+    required />
+  @if (inputControl.hasError('pattern')) {
+  <mat-error>
+    <span class="custom-error-message"> {{ 'pages.search.advancedSearch.errors.decimal' | translate }} </span>
+  </mat-error>
+  }
+</mat-form-field>
+}
+<!-- date value -->
+@case (constants.DateValue) {
+<!-- The calendar is chosen inside the picker's panel here. A control of its own stacked above the
+field made this column twice the height of the selects beside it, and the row centres its children,
+so the toggles sat above them and the field hung below. The picker still never changes a calendar:
+it reports the choice and is handed back a converted date. -->
+<div class="width-100-percent">
+  <app-date-picker
+    [date]="dateControl.value"
+    [calendar]="searchCalendar()"
+    [showsCalendarSelector]="true"
+    [availableCalendars]="availableCalendars()"
+    (dateChange)="onDateSelected($event)"
+    (calendarChange)="onCalendarSelected($event)" />
+</div>
+} }

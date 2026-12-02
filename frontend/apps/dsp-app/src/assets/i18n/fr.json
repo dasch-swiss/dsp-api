@@ -1,0 +1,1504 @@
+{
+  "legal": {
+    "dataSide": {
+      "heading": "Déclaration des droits de la ressource",
+      "license": "Licence",
+      "copyrightHolder": "Titulaire des droits",
+      "authorship": "Auteur·ice",
+      "placeholder": "Espace réservé",
+      "authorshipHint": "Saisissez un nom et appuyez sur Entrée pour ajouter chaque auteur·ice.",
+      "edit": "Modifier",
+      "removeAuthor": "Supprimer {{name}}",
+      "uncategorized": "Les informations légales de cette ressource n'ont pas encore été définies — veuillez les ajouter.",
+      "editLegalInfo": "Modifier les informations légales",
+      "noAuthorshipFallback": "Aucun·e auteur·ice enregistré·e pour cette ressource. Valeur par défaut du projet : {{default}}",
+      "noAuthorshipFallbackNoDefault": "Aucun·e auteur·ice enregistré·e pour cette ressource.",
+      "readOnlyValue": "{{value}}, en lecture seule",
+      "opensInNewTab": "ouvre dans un nouvel onglet",
+      "settings": {
+        "resourceSide": "Côté ressource",
+        "assetSide": "Côté asset",
+        "holderLabel": "Titulaire des droits",
+        "holderHelper": "Titulaire des droits pour chaque ressource de ce projet.",
+        "useLongname": "Utiliser le nom officiel du projet",
+        "useLongnameAria": "Utiliser {{name}} comme titulaire des droits",
+        "licensePlaceholder": "Choisir une licence Creative Commons",
+        "liveWarning": "Cette licence s'applique immédiatement à toutes les ressources du projet.",
+        "save": "Enregistrer les modifications",
+        "cancel": "Annuler",
+        "saved": "Informations légales côté ressource enregistrées.",
+        "saveError": "Échec de l'enregistrement — veuillez réessayer."
+      },
+      "summaries": {
+        "ccBy40": "CC BY 4.0 — Réutilisation libre, avec mention de l'auteur·ice",
+        "ccBySa40": "CC BY-SA 4.0 — Réutilisation avec mention ; partager les adaptations sous la même licence",
+        "ccByNc40": "CC BY-NC 4.0 — Réutilisation non commerciale, avec mention de l'auteur·ice",
+        "ccByNcSa40": "CC BY-NC-SA 4.0 — Réutilisation non commerciale avec mention ; partage dans les mêmes conditions",
+        "ccByNd40": "CC BY-ND 4.0 — Réutilisation avec mention ; pas de modifications",
+        "ccByNcNd40": "CC BY-NC-ND 4.0 — Réutilisation non commerciale avec mention ; pas de modifications"
+      }
+    }
+  },
+  "pages": {
+    "landingPage": {
+      "usersProjects": "Mes projets",
+      "notUsersProjects": "Autres projets de recherche",
+      "filterProjects": "Filtrer les projets"
+    },
+    "help": {
+      "devVersion": "Il s'agit d'une version de développement de DSP (version {{release}}) exécutée dans l'environnement {{environment}}",
+      "needHelp": "Besoin d'aide ?",
+      "userGuide": "Consulter le guide d'utilisation : explorer par thème",
+      "docs": {
+        "projectAdmin": {
+          "title": "Administration de projet",
+          "text": "En savoir plus sur l'administration de projet et la gestion des membres du projet."
+        },
+        "dataModel": {
+          "title": "Création du modèle de données",
+          "text": "Trouvez tout sur la modélisation des données et la configuration de la base de données du projet."
+        },
+        "researchTools": {
+          "title": "Outils de recherche",
+          "text": "Obtenez plus d'informations sur le traitement des données, les méthodes de recherche et l'utilisation des outils de recherche."
+        }
+      },
+      "openDocumentation": "Ouvrir la documentation",
+      "software": {
+        "heading": "Découvrez nos produits logiciels",
+        "mainProduct": "La DaSCH Service Platform (DSP) est notre produit principal, dont la version actuelle est",
+        "releaseNews": "Cliquez ici pour obtenir les dernières actualités sur cette version principale",
+        "moreDetails": "Si vous souhaitez en savoir plus sur les différentes applications de DSP, consultez les produits logiciels suivants — tous développés par l'équipe DaSCH en Suisse.",
+        "dspApp": "Il s'agit de l'outil de l'interface que vous utilisez actuellement. L'application web générique du DaSCH.",
+        "dspApi": "Cadre logiciel pour stocker, partager et exploiter des sources primaires en sciences humaines.",
+        "sipi": "Serveur de médias haute performance, compatible IIIF.",
+        "releaseNotes": "Notes de version"
+      },
+      "support": {
+        "heading": "Obtenir plus d'aide ou contribuer aux améliorations",
+        "needMoreHelp": {
+          "title": "Besoin d'aide supplémentaire ?",
+          "text": "Vous avez rencontré des problèmes en utilisant nos logiciels ? Faites-le nous savoir et contactez l'équipe de développement :",
+          "urlText": "Nous contacter"
+        },
+        "infrastructure": {
+          "title": "Infrastructure DaSCH",
+          "text": "Vous vous demandez ce qu'est exactement le Centre national suisse de données et de services pour les sciences humaines DaSCH ? Plus d'informations sur notre site web :"
+        },
+        "sourceCode": {
+          "title": "Code source",
+          "text": "Nos logiciels sont open source et disponibles sur GitHub sous licence Apache 2.0. Pour toute question ou assistance :",
+          "urlText": "Contacter le support"
+        }
+      }
+    },
+    "userSettings": {
+      "loginForm": {
+        "login": "Connexion"
+      },
+      "account": {
+        "danger": "Zone dangereuse",
+        "deleteButton": "Suspendre le compte utilisateur",
+        "deleteConfirmation": "Voulez-vous suspendre votre propre compte ?",
+        "delete": "Suspendre le compte utilisateur",
+        "editMyProfile": "Modifier mon profil",
+        "editMyPassword": "Modifier mon mot de passe"
+      },
+      "userForm": {
+        "emailValidation": "Cette adresse e-mail semble invalide.",
+        "usernameHint": "Les espaces et les caractères spéciaux ne sont pas autorisés dans le nom d'utilisateur.",
+        "language": "Langue par défaut",
+        "updateSuccess": "Vous avez mis à jour avec succès le profil de l'utilisateur.",
+        "email": "Adresse e-mail"
+      },
+      "passwordForm": {
+        "newPassword": "Nouveau mot de passe",
+        "confirmPassword": "Confirmer le mot de passe",
+        "currentPasswordStep": "Pour des raisons de sécurité, veuillez saisir votre mot de passe actuel",
+        "currentPasswordPlaceholder": "Votre mot de passe actuel",
+        "incorrectPassword": "Le mot de passe saisi est incorrect",
+        "newPasswordStep": "Entrez le nouveau mot de passe"
+      },
+      "navigation": {
+        "myProjects": "Mes projets",
+        "myAccount": "Mon compte"
+      },
+      "profile": {
+        "systemAdmin": "Administrateur système"
+      },
+      "userMenu": {
+        "signedInAs": "Connecté en tant que",
+        "systemAdministration": "Administration système",
+        "logout": "Déconnexion",
+        "login": "Connexion",
+        "myAccount": "Mon compte"
+      },
+      "editUserDialog": {
+        "editMyProfile": "Modifier mon profil",
+        "editUser": "Modifier l'utilisateur"
+      }
+    },
+    "project": {
+      "addUser": {
+        "title": "Ajouter un membre au projet",
+        "select": "Sélectionner dans la liste ...",
+        "newUser": "Nouvel utilisateur",
+        "noResults": "Aucun résultat"
+      },
+      "reusableProjectForm": {
+        "shortcode": "Shortcode",
+        "shortname": "Nom court",
+        "longname": "Nom du projet",
+        "errors": {
+          "shortcodePattern": "Ce champ doit contenir des lettres de A à F et des chiffres de 0 à 9",
+          "shortcodeExists": "Ce code court existe déjà",
+          "whitespace": "Aucun espace n'est autorisé."
+        }
+      },
+      "editProjectFormPage": {
+        "projectUpdated": "Projet mis à jour"
+      },
+      "projectDescriptionPage": {
+        "editProjectDescription": "Modifier la description du projet"
+      },
+      "settingsPage": {
+        "image": "Image"
+      },
+      "imageSettings": {
+        "default": "Par défaut",
+        "defaultHintPixels": "Les images sont limitées à {{width}} × {{height}} pixels, la valeur par défaut de la plateforme.",
+        "defaultHintPercentage": "Les images sont limitées à {{percentage}}% de l'original, la valeur par défaut de la plateforme.",
+        "isWatermark": "Appliquer un filigrane",
+        "ratio": "Rapport",
+        "restrictImageSize": "Limiter la taille de l'image",
+        "absoluteWidth": "Largeur absolue en pixels de: {{min}} à: {{max}}",
+        "percentage": "Pourcentage",
+        "updateConfirmation": "Vous avez mis à jour avec succès les paramètres de l'image du projet.",
+        "info": "Pour limiter la taille de votre image, entrez un pourcentage ou une largeur en pixels absolue. Vous ne pouvez pas fournir de valeurs pour les deux options.",
+        "restrictions": "Les paramètres de l'image peuvent être appliqués uniquement aux ressources ayant des autorisations de visualisation limitées."
+      },
+      "resourceMetadata": {
+        "tab": "Métadonnées de ressource",
+        "title": "Exporter les métadonnées",
+        "text": {
+          "description": "Exporter les métadonnées descriptives de chaque ressource de ce projet au format CSV.",
+          "note": "Remarque : ce fichier ne contient que les métadonnées, et non les données du projet.",
+          "listTitle": "Ces métadonnées comprennent:",
+          "listContent": {
+            "label": "Label (étiquette)",
+            "class": "Classe de ressource",
+            "ark": "URL ARK  (lien permanent)",
+            "timestampArk": "ARK avec horodatage",
+            "iri": "IRI de la ressource",
+            "createdBy": "Créé par",
+            "creationDate": "Date de création",
+            "modified": "Date de dernière modification (si disponible)",
+            "deleted": "Datte de suppression (si disponible)"
+          }
+        },
+        "button": "Exporter au format CSV",
+        "downloadSuccess": "Métadonnées du projet {{shortcode}} téléchargées avec succès.",
+        "downloadError": "Échec du téléchargement des métadonnées du projet {{shortcode}}.",
+        "downloadErrorWithMessage": "Erreur lors du téléchargement des métadonnées du projet {{shortcode}} : {{errorMessage}}"
+      },
+      "legalSettings": {
+        "tab": "Paramètres légaux",
+        "warning": "Attention: Toute action effectuée ici est permanente.",
+        "copyrightHolders": "Titulaires des droits",
+        "licenses": "Licences/Déclarations",
+        "authorship": "Auteur·ice",
+        "authorshipTooltip": "Cette vue d'ensemble est en lecture seule. Pour ajouter un·e nouvelle·au auteur·ice, veuillez l'ajouter directement dans la ressource.",
+        "noAuthorship": "Aucune attribution d'auteur·ice pour le moment.",
+        "recommended": "Licences recommandées",
+        "notRecommended": "Autres licences",
+        "add": "Ajouter",
+        "copyrightHolder": "Titulaire des droits",
+        "enabled": "Activé",
+        "dialog": {
+          "addCopyrightHolder": "Ajouter titulaire des droits",
+          "text": "Texte"
+        }
+      },
+      "sidenav": {
+        "advancedSearch": "Recherche avancée",
+        "projectDescription": "Description du projet",
+        "projectSettings": "Paramètres du projet",
+        "dataModel": "Modèle de données"
+      },
+      "collaboration": {
+        "permissionGroup": "Groupe de permissions",
+        "noGroupDefined": "Aucun groupe défini pour le moment",
+        "admin": "Admin",
+        "addAsProjectAdmin": "Ajouter comme administrateur du projet",
+        "removeAsProjectAdmin": "Retirer comme administrateur du projet",
+        "editMember": "Modifier le membre",
+        "changeMemberPassword": "Changer le mot de passe du membre",
+        "removeMemberFromProject": "Retirer le membre du projet",
+        "confirmRemoveMember": "Voulez-vous retirer cet utilisateur du projet ?",
+        "activeUsers": "Utilisateurs actifs",
+        "inactiveUsers": "Utilisateurs inactifs"
+      },
+      "projectShortDescription": {
+        "readMore": "Lire la suite"
+      },
+      "viewRestrictions": {
+        "tab": "Restrictions d'Affichage",
+        "title": "Restrictions d'Affichage",
+        "intro": "Chaque classe de ressource du projet avec le nombre de ressources qu'elle contient et, pour chaque audience, combien d'éléments sont masqués ou servis en vue restreinte. Ouvrez une ligne pour voir les ressources concernées et leur visibilité par audience.",
+        "filters": "Filtres",
+        "resourceClass": "Classe de ressource",
+        "resources": "Ressources",
+        "total": "Total",
+        "itemsInside": "éléments restreints à l'intérieur",
+        "noRestrictions": "Aucune restriction trouvée pour ce filtre.",
+        "audience": {
+          "anonymous": "Déconnecté",
+          "authenticated": "Connecté",
+          "projectMember": "Membre du projet"
+        },
+        "itemType": {
+          "all": "Tous les éléments",
+          "file": "Valeurs de fichier",
+          "value": "Valeurs",
+          "comment": "Commentaires"
+        },
+        "filtersAria": "Filtrer par type d'élément",
+        "visibility": {
+          "hidden": "Masqué",
+          "restrictedView": "Vue restreinte",
+          "visible": "Visible"
+        },
+        "summaryLoadFailed": "Les restrictions n'ont pas pu être chargées. Veuillez réessayer plus tard.",
+        "itemsLoadFailed": "Les ressources concernées n'ont pas pu être chargées. Fermez et rouvrez la ligne pour réessayer.",
+        "hiddenCount": "Masqué – rien n’est servi",
+        "restrictedViewCount": "Vue restreinte – une version dégradée est servie",
+        "countAria": "{{resourcesHidden}} ressources masquées, {{resourcesRestricted}} en vue restreinte ; {{itemsHidden}} valeurs masquées, {{itemsRestricted}} en vue restreinte",
+        "countNone": "Aucune restriction",
+        "resourceUnit": "Ressources entières",
+        "itemUnit": "Valeurs dans les ressources",
+        "stepFetchingClasses": "Chargement des classes de ressources…",
+        "stepGathering": "Collecte des restrictions {{done}} / {{total}}",
+        "rowFailed": "Impossible à calculer",
+        "rowRetry": "Réessayer",
+        "totalsIncomplete": "Certaines classes n'ont pas pu être calculées ; les totaux ci-dessous sont donc un minimum.",
+        "noClasses": "Ce projet n'a pas encore de classes de ressources.",
+        "classesLoadFailed": "Les classes de ressources n'ont pas pu être chargées ; le rapport ne peut pas être affiché.",
+        "reload": "Recharger",
+        "byClass": "Classe de ressource",
+        "byProperty": "Propriété",
+        "groupingAria": "Grouper par",
+        "property": "Propriété",
+        "values": "Valeurs",
+        "stepFetchingProperties": "Chargement des propriétés…",
+        "propertiesLoadFailed": "Les propriétés n'ont pas pu être chargées ; le rapport ne peut pas être affiché.",
+        "noProperties": "Ce projet n'a pas encore de propriétés de valeur.",
+        "groupBy": "Grouper par"
+      }
+    },
+    "system": {
+      "allProjects": "Tous les projets",
+      "allUsers": "Tous les utilisateurs",
+      "activeUsersCount": "Utilisateurs actifs ({{count}})",
+      "inactiveUsersCount": "Utilisateurs inactifs ({{count}})",
+      "usersList": {
+        "sortEmail": "E-mail",
+        "createNewUser": "Créer un nouvel utilisateur"
+      },
+      "users": {
+        "changePassword": "Changer le mot de passe"
+      },
+      "createUserDialog": {
+        "title": "Créer un nouvel utilisateur",
+        "isSystemAdmin": "Est un administrateur système"
+      },
+      "projectsList": {
+        "sortShortCode": "Code court",
+        "sortShortName": "Nom court",
+        "sortProjectName": "Nom du projet",
+        "createNew": "Créer un nouveau projet",
+        "projectAdmin": "Administrateur·trice du projet",
+        "edit": "Modifier les informations du projet",
+        "erase": "Effacer le projet",
+        "eraseConfirmation": "Le projet \"{{0}}\" a été effacé.",
+        "eraseConfirmationDialog": {
+          "title": "Veuillez entrer les informations requises pour effacer le projet.",
+          "subtitle": "Effacer le projet",
+          "warning": "ATTENTION : Cette action ne peut pas être annulée, utilisez-la avec précaution.",
+          "shortCode": "Code court du projet",
+          "systemAdminPassword": "Mot de passe de l'administrateur système",
+          "shortCodeValidation": "Le code court ne correspond pas",
+          "passwordValidation": "Mot de passe incorrect"
+        }
+      },
+      "cookiePolicy": {
+        "title": "Politique de cookies pour l'application web DSP-APP",
+        "whatAreCookies": "Que sont les cookies",
+        "howWeUseCookies": "Comment nous utilisons les cookies",
+        "disablingCookies": "Désactiver les cookies",
+        "cookiesWeSet": "Les cookies que nous utilisons",
+        "thirdPartyCookies": "Cookies tiers",
+        "moreInformation": "Plus d'informations"
+      }
+    },
+    "ontology": {
+      "ontologyForm": {
+        "create": "Créer un nouveau modèle de données",
+        "edit": "Personnaliser le modèle de données",
+        "name": "Définir un nom unique",
+        "label": "Label",
+        "comment": "Commentaire",
+        "nameExists": "Ce nom n'est pas autorisé ou existe déjà.",
+        "namePatternError": "Le nom doit commencer par une lettre et ne peut contenir que des lettres, des chiffres, des traits d'union, des points et des soulignements.",
+        "nameExistsError": "Ce nom n'est pas autorisé ou existe déjà."
+      },
+      "list": {
+        "deleteList": "Supprimer le vocabulaire contrôlé",
+        "editInfo": "Modifier les informations du vocabulaire contrôlé",
+        "deleteConfirmation": "Voulez-vous supprimer ce vocabulaire contrôlé ?",
+        "actionBubble": {
+          "moveUp": "déplacer vers le haut",
+          "moveDown": "déplacer vers le bas",
+          "insertChild": "insérer un nouveau nœud enfant au-dessus",
+          "edit": "modifier",
+          "delete": "supprimer",
+          "deleteNode": "Voulez-vous supprimer ce nœud ?"
+        },
+        "listItemForm": {
+          "appendItem": "Ajouter un élément à {{parent}}"
+        },
+        "listInfoForm": {
+          "labelPlaceholder": "Label du vocabulaire contrôlé",
+          "commentPlaceholder": "Description du vocabulaire contrôlé",
+          "editTitle": "Modifier les informations du vocabulaire contrôlé",
+          "createTitle": "Créer un nouveau vocabulaire contrôlé"
+        },
+        "createDialog": {
+          "title": "Insérer un nouveau nœud enfant"
+        },
+        "editDialog": {
+          "subtitle": "Modifier le nœud enfant"
+        },
+        "reusableForm": {
+          "labelPlaceholder": "Label du nœud enfant",
+          "commentPlaceholder": "Description du nœud enfant"
+        }
+      },
+      "dataModels": {
+        "info": "Un modèle de données organise les éléments de données et spécifie comment ils se rapportent les uns aux autres et par quelles propriétés ils sont décrits.",
+        "vocabularies": {
+          "info": "Les vocabulaires contrôlés sont des lexiques hiérarchiques ou non hiérarchiques de termes de référence. En raison de leur nature normative ou normalisée, les vocabulaires contrôlés améliorent la qualité des données et rendent les recherches dans les bases de données plus efficaces que les champs de texte libre."
+        }
+      },
+      "cardinality": {
+        "multipleValues": "Valeurs multiples",
+        "required": "Requis"
+      },
+      "cardinalityDialog": {
+        "title": "Mettre à jour la cardinalité",
+        "subtitle": "Définir la cardinalité pour la propriété « {{label}} »",
+        "notPossible": "La modification de la cardinalité n'est pas possible.",
+        "attention": "Attention",
+        "confirmMessage": "Veuillez noter que cette modification peut être irréversible. Voulez-vous modifier la cardinalité ?",
+        "multiplePropertiesError": "Au moins une ressource de la classe \"{{className}}\" possède plusieurs propriétés \"{{propertyLabel}}\" dans vos données.",
+        "multiplePropertiesHint": "Pour définir la cardinalité de \"{{propertyLabel}}\" sur unique, chaque ressource \"{{className}}\" doit avoir une seule valeur \"{{propertyLabel}}\" avant cette modification.",
+        "missingPropertyError": "Au moins une ressource de la classe \"{{className}}\" ne possède pas de propriété \"{{propertyLabel}}\" dans vos données.",
+        "missingPropertyHint": "Pour définir la cardinalité de \"{{propertyLabel}}\" sur obligatoire, chaque ressource \"{{className}}\" doit avoir une valeur \"{{propertyLabel}}\" avant cette modification."
+      },
+      "resourceClassInfo": {
+        "collapse": "Réduire",
+        "expand": "Développer",
+        "noProperties": "Aucune propriété définie pour le moment.",
+        "edit": "Modifier",
+        "openInstances": "Ouvrir les instances",
+        "copyId": "Copier l'ID de la classe",
+        "delete": "Supprimer",
+        "idCopied": "ID de classe copié dans le presse-papiers !"
+      },
+      "propertyForm": {
+        "editTitle": "Modifier la propriété",
+        "createTitle": "Créer une propriété",
+        "type": "Type de propriété",
+        "name": "Nom de la propriété",
+        "labelPlaceholder": "Label de la propriété",
+        "commentPlaceholder": "Description",
+        "selectResourceClass": "Sélectionner la classe de ressource",
+        "selectList": "Sélectionner la liste"
+      },
+      "addPropertyMenu": {
+        "usedBy": "dans {{classes}}",
+        "notUsed": "pas encore utilisée",
+        "addProperty": "Ajouter une propriété",
+        "createNewFromType": "Créer nouveau à partir du type",
+        "addExistingProperty": "Ajouter une propriété existante"
+      },
+      "resourceClassForm": {
+        "createSubtitle": "Créer une classe de ressource",
+        "editSubtitle": "Personnaliser la classe de ressource",
+        "name": "Nom de la classe",
+        "patternError": "Ce modèle n'est pas pris en charge",
+        "labelPlaceholder": "Label",
+        "commentPlaceholder": "Commentaire"
+      },
+      "service": {
+        "classCreated": "La classe {{classLabel}} a été créée avec succès.",
+        "imageAnnotationClass": "Annotation d'image"
+      }
+    },
+    "notAllowed": {
+      "title": "Accès refusé",
+      "message": "Vous n'êtes pas autorisé à voir cette page."
+    },
+    "search": {
+      "propertyFormListValue": "Sélectionner un élément",
+      "fullTextSearch": {
+        "switchToAdvancedSearch": "Passer à la recherche avancée",
+        "placeholder": "Entrez un terme de recherche..."
+      },
+      "noResultsFound": "Aucun résultat trouvé",
+      "searchFailed": {
+        "title": "La recherche a échoué",
+        "message": "Une erreur s'est produite et la recherche n'a pas pu être effectuée. Veuillez réessayer."
+      },
+      "termValidation": {
+        "tooShort": "Saisissez au moins 3 caractères",
+        "wildcardTooShort": "Un caractère générique nécessite au moins 3 autres caractères dans le même mot",
+        "unclosedPhrase": "Fermez les guillemets pour rechercher une expression",
+        "trailingEscape": "Une barre oblique inverse doit être suivie d'un caractère",
+        "danglingOperator": "AND, OR et NOT doivent être accompagnés d'un terme de recherche"
+      },
+      "searchTips": {
+        "title": "Conseils de recherche",
+        "exactPhrases": "Utilisez des guillemets pour des phrases exactes : \"down the rabbit hole\"",
+        "booleanSearch": "Utilisez AND, OR, NOT pour des recherches booléennes : Alice AND Wonderland",
+        "wildcards": "Utilisez des caractères génériques : Alice* trouvera Alice, Alices, etc."
+      },
+      "advancedSearch": {
+        "allResourceClasses": "Toutes les ressources",
+        "switchToFulltextSearch": "Passer à la recherche plein texte",
+        "dataModel": "Modèle de données",
+        "orderBy": "Trier par",
+        "property": "Propriété",
+        "propertyOfClass": "Propriété de {{class}}",
+        "resourceClass": "Classe de ressource",
+        "resourceLabel": "Libellé de ressource",
+        "switchToRegular": "Passer à la recherche standard",
+        "title": "Recherche avancée",
+        "tooltips": {
+          "addCriteria": "Ajouter un critère de recherche",
+          "addSubCriteria": "Ajouter un sous-critère",
+          "orderByDisabled": "La recherche ne peut pas être triée par une propriété URI ou une propriété qui renvoie à une ressource.",
+          "removeCriteria": "Supprimer le critère de recherche",
+          "switchToHorizontal": "Passer à la disposition horizontale",
+          "switchToVertical": "Passer à la disposition verticale",
+          "clearResourceClass": "Effacer la classe de ressource",
+          "removeFilter": "Supprimer le filtre",
+          "removeSubcriteria": "Supprimer le sous-critère",
+          "sortAscending": "Trié par ordre croissant — cliquer pour décroissant",
+          "sortDescending": "Trié par ordre décroissant — cliquer pour croissant"
+        },
+        "usePreviousSearch": "Utiliser la recherche précédente",
+        "fulltextSearch": "Recherche plein texte",
+        "reset": "Réinitialiser",
+        "clearSearch": "Effacer la recherche",
+        "addFilter": "Ajouter un filtre",
+        "add": "Ajouter",
+        "operator": "Opérateur",
+        "noResultsFound": "Nous n'avons trouvé aucune ressource correspondant à vos critères de recherche. Essayez d'ajuster vos paramètres de recherche.",
+        "resultsTitle": "Résultats de la recherche avancée",
+        "searchForResource": "Rechercher une ressource",
+        "noResourcesFound": "Aucune ressource trouvée pour « {{term}} »",
+        "typeToSearch": "Saisissez au moins 3 caractères pour rechercher",
+        "loadingResources": "Chargement des ressources...",
+        "showingResults": "Affichage de {{count}} résultats sur {{total}}",
+        "valueLabels": {
+          "label": "Valeur du libellé",
+          "text": "Valeur textuelle",
+          "boolean": "Valeur",
+          "uri": "Valeur URI",
+          "integer": "Valeur entière",
+          "decimal": "Valeur décimale",
+          "true": "Vrai",
+          "false": "Faux"
+        },
+        "errors": {
+          "uri": "La valeur doit être une valeur URI.",
+          "integer": "La valeur doit être un nombre entier.",
+          "decimal": "La valeur doit être une valeur décimale.",
+          "invalidRegex": "Expression régulière non valide. Utilisez .* pour n'importe quels caractères, p. ex. .*mot.*"
+        },
+        "fulltextSearchPlaceholder": "Rechercher…",
+        "noDataModel": "Ce projet n'a pas encore de modèle de données. Un modèle de données est nécessaire pour rechercher ses ressources."
+      }
+    },
+    "dataBrowser": {
+      "resourceLinkDialog": {
+        "linkResources": "Lier des ressources",
+        "collectionLabel": "Étiquettes de collection",
+        "comment": "Commentaire",
+        "resourcesWillBeConnected": "Les ressources suivantes seront connectées :",
+        "createCollection": "Créer une collection de {{count}} ressources"
+      },
+      "dataClassPanel": {
+        "createResource": "Créer une ressource"
+      },
+      "resourceListSelection": {
+        "resourcesSelected": "{{count}} ressources sélectionnées",
+        "createLinkObject": "Créer un objet de lien",
+        "createLinkObjectTooltip": "Un objet de lien ne peut être créé qu'entre des ressources appartenant au même projet.",
+        "noResourcesSelected": "Aucune ressource sélectionnée",
+        "resourcesMustBeSameProject": "Les ressources doivent appartenir au même projet"
+      },
+      "resourcesList": {
+        "resultsCount": "{{count}} résultats",
+        "countUnavailable": "Nombre de résultats indisponible"
+      },
+      "resourcesListFetcher": {
+        "noResourcesFound": "Aucune ressource trouvée pour cette classe.",
+        "noPermissions": "Il semble que vous n'ayez pas les autorisations nécessaires.",
+        "checkPermissions": "Vérifiez auprès d'un administrateur de projet si vous avez les autorisations nécessaires ou si vous êtes connecté.",
+        "noResourcesMatchFilters": "Aucune ressource ne correspond à ces filtres."
+      },
+      "multipleViewer": {
+        "selectResource": "Sélectionnez une ressource dans le panneau de gauche",
+        "chooseResources": "Choisissez une ou plusieurs ressources dans le panneau de gauche pour les afficher et les comparer ici.",
+        "tooManyResources": "Trop de ressources sélectionnées.",
+        "maxResources": "Un maximum de {{count}} ressources peuvent être comparées en même temps."
+      },
+      "dataClassView": {
+        "noData": "Il n'y a pas de données correspondant à votre demande."
+      },
+      "resourceListItem": {
+        "foundIn": "Trouvé dans : ",
+        "resourceLabel": "Libellé"
+      },
+      "downloadDialog": {
+        "downloadAll": "Tout télécharger",
+        "heading": "Télécharger {{className}}",
+        "resourceCount": "{{count}} ressources",
+        "properties": "Propriétés",
+        "filterProperties": "Filtrer les propriétés",
+        "csvSummary": "CSV · {{rows}} lignes × {{columns}} colonnes",
+        "noMatchingProperties": "Aucune propriété ne correspond au filtre.",
+        "includeIrisLabel": "Inclure les IRI de ressources pour les propriétés de référence",
+        "includeIrisExplanation": "Lorsque cette option est activée, les propriétés de référence exportent à la fois des valeurs lisibles par l'homme (p. ex. 'Alice') et des IRI de ressources pour un référencement correct des données.",
+        "includeArkUrlsLabel": "Inclure les identifiants ARK",
+        "includeArkUrlsExplanation": "Ajoute une colonne ARK URL en première position dans le CSV pour chaque ressource.",
+        "downloadResources": "Télécharger {{count}} ressources",
+        "downloadOneResource": "Télécharger 1 ressource",
+        "downloadSuccess": "CSV téléchargé avec succès.",
+        "downloadError": "Échec du téléchargement du CSV. Veuillez réessayer.",
+        "largeExportWarning": "Cet export contient {{count}} ressources et peut prendre plusieurs minutes. Veuillez garder cet onglet ouvert.",
+        "progressXofN": "{{x}} sur {{n}} ressources exportées",
+        "buildingCsv": "Création de votre fichier CSV — veuillez garder cet onglet ouvert. Le téléchargement démarrera dès que le fichier sera prêt.",
+        "preparing": "Préparation…",
+        "scopeAll": "Le fichier contient toutes les ressources de cette classe. La recherche et les filtres actuels ne sont pas appliqués."
+      },
+      "dataClassHeader": {
+        "searchLabel": "Rechercher",
+        "searchPlaceholder": "Rechercher",
+        "descriptionShowMore": "Afficher plus",
+        "descriptionShowLess": "Afficher moins"
+      },
+      "resultMeta": {
+        "range": "{{start}} – {{end}} sur {{total}}",
+        "ofPages": "sur {{total}}",
+        "pageNumber": "Numéro de page",
+        "pageNumberHint": "Saisissez un numéro de page et appuyez sur Entrée.",
+        "updating": "Mise à jour des résultats"
+      },
+      "sortHeader": {
+        "sortBy": "Trier par",
+        "chooseProperty": "Choisir une propriété de tri",
+        "sortAscending": "Trier par ordre croissant",
+        "sortDescending": "Trier par ordre décroissant"
+      },
+      "viewToggle": {
+        "label": "Afficher les ressources en",
+        "list": "Liste",
+        "table": "Tableau"
+      },
+      "table": {
+        "label": "Ressources de cette classe",
+        "notSet": "— non défini",
+        "showMore": "Afficher {{count}} de plus",
+        "showLess": "Afficher moins",
+        "resizeColumn": "Redimensionner la colonne {{column}}",
+        "sortColumnAscending": "Trier par {{column}}, ordre croissant",
+        "sortColumnDescending": "Trier par {{column}}, ordre décroissant",
+        "filterByColumn": "Filtrer par {{column}}",
+        "readOnly": "Lecture seule",
+        "readOnlyInTable": "Non modifiable dans le tableau. Ouvrez la ressource pour voir comment cette valeur est définie.",
+        "readOnlyProjectWide": "Défini pour tout le projet, dans les paramètres du projet.",
+        "pinColumn": "Épingler {{column}}",
+        "unpinColumn": "Désépingler {{column}}",
+        "labelColumn": "Libellé",
+        "imageColumn": "Image",
+        "previewImage": "Aperçu de l'image de {{label}}",
+        "editColumnFilter": "Modifier le filtre sur {{column}}",
+        "sortAscending": "Trier par ordre croissant",
+        "sortDescending": "Trier par ordre décroissant",
+        "filter": "Filtrer",
+        "editFilter": "Modifier le filtre",
+        "pin": "Épingler",
+        "unpin": "Désépingler",
+        "scrollBackToStart": "Cliquez pour revenir à la première colonne.",
+        "oneColumnScrolledUnder": "1 colonne masquée dessous",
+        "columnsScrolledUnder": "{{count}} colonnes masquées dessous",
+        "selectRow": "Ajouter {{label}} à la comparaison",
+        "openRow": "Ouvrir {{label}}",
+        "resizeRow": "Redimensionner la ligne de {{label}}"
+      },
+      "viewOptions": {
+        "title": "Options d'affichage",
+        "columns": "Colonnes",
+        "showAll": "Afficher toutes les colonnes",
+        "hideAll": "Masquer toutes les colonnes",
+        "showAllShort": "Tout afficher",
+        "hideAllShort": "Tout masquer",
+        "rowHeight": "Hauteur des lignes",
+        "rowHeightAuto": "Auto",
+        "rowHeightManual": "Manuelle",
+        "comments": "Commentaires",
+        "showComments": "Afficher les commentaires"
+      },
+      "dataModelMap": {
+        "anyResource": "Toute ressource",
+        "legendLink": "propriété de lien, pointe vers la classe liée"
+      }
+    },
+    "ontologyMap": {
+      "filterNote": {
+        "classesOnlyOne": "Seulement {{names}} et les classes qui y sont liées",
+        "classesOnlyNamed": "Seulement {{names}} et les classes qui y sont liées",
+        "classesOnlyMany": "Seulement {{count}} classes et les classes qui y sont liées",
+        "classesAllButOne": "Toutes les classes sauf {{names}}",
+        "classesAllButNamed": "Toutes les classes sauf {{names}}",
+        "classesAllButMany": "Toutes les classes sauf {{count}}",
+        "linksOnlyOne": "Seulement les liens {{names}}",
+        "linksOnlyNamed": "Seulement les liens {{names}}",
+        "linksOnlyMany": "Seulement {{count}} sortes de liens",
+        "linksAllButOne": "Tous les liens sauf {{names}}",
+        "linksAllButNamed": "Tous les liens sauf {{names}}",
+        "linksAllButMany": "Tous les liens sauf {{count}} sortes",
+        "showAll": "Retour au diagramme complet"
+      },
+      "dataModels": "Modèles de données",
+      "noDataModels": "Ce projet n'a pas encore de modèle de données.",
+      "classPanel": {
+        "close": "Fermer les détails de la classe",
+        "otherModel": "Classe de ressource · autre modèle de données : {{model}}",
+        "builtIn": "Classe intégrée de DSP",
+        "otherModelText": "{{current}} ne définit pas cette classe : il la relie depuis {{model}}, un autre modèle de données.",
+        "builtInText": "Cette classe fait partie de DSP, et tout projet peut l’utiliser.",
+        "openIn": "Ouvrir dans {{model}}",
+        "properties": "Propriétés · {{count}}",
+        "noProperties": "Cette classe n'a pas de propriétés propres.",
+        "required": "obligatoire",
+        "optional": "facultative",
+        "many": "plusieurs",
+        "oneOrMore": "une ou plusieurs",
+        "none": "Aucune",
+        "edit": "Modifier",
+        "editProperty": "Modifier la propriété {{property}}"
+      },
+      "filters": "Filtrer",
+      "fit": "Ajuster à l'écran",
+      "graphFailed": "Le graphe n'a pas pu être chargé.",
+      "graphEmpty": "Ce modèle de données est vide. Créez une classe de ressource pour la voir ici.",
+      "graphNoMatch": "Aucune classe ne correspond au filtre.",
+      "legendDashed": "autre modèle de données",
+      "classFilter": "Classe",
+      "allClasses": "Toutes les classes",
+      "resetFilter": "Réinitialiser",
+      "size": "Taille",
+      "sizes": {
+        "small": "Petit",
+        "normal": "Normal",
+        "large": "Grand"
+      },
+      "classesChosen": "{{count}} classes",
+      "propertyFilter": "Propriété",
+      "search": {
+        "placeholder": "Rechercher, ou ↓ pour parcourir",
+        "found": "{{count}} trouvé(s)",
+        "none": "Aucun résultat",
+        "clear": "Effacer la recherche",
+        "results": "Résultats de recherche",
+        "all": "Tous les résultats",
+        "resetFilter": "Afficher toutes les classes",
+        "usedByOne": "1 classe",
+        "usedBy": "{{count}} classes",
+        "classes": "Classes · {{count}}",
+        "properties": "Propriétés · {{count}}",
+        "subclasses": "{{count}} sous-classes"
+      },
+      "allProperties": "Toutes les propriétés",
+      "propertiesChosen": "{{count}} propriétés",
+      "levelLabels": "Libellés des liens à l’horizontale",
+      "viewMenu": {
+        "textSize": "Taille du texte",
+        "links": "Liens",
+        "levelLabelsHint": "Plus lisibles que le long de la ligne"
+      },
+      "propertyPanel": {
+        "close": "Fermer les détails de la propriété",
+        "subPropertyOf": "Sous-propriété de",
+        "standardTerm": "Terme standard",
+        "through": "via {{property}}",
+        "subProperties": "Sous-propriétés :",
+        "usedBy": "Utilisée par · {{count}} classes",
+        "inheritedFrom": "héritée de {{class}}",
+        "edit": "Modifier la propriété",
+        "type": "Type"
+      },
+      "zoom": "Zoom",
+      "zoomIn": "Zoom avant",
+      "zoomOut": "Zoom arrière",
+      "filterNone": "aucune",
+      "allButOne": "toutes sauf {{name}}",
+      "allBut": "toutes sauf {{count}}",
+      "filterMenu": {
+        "search": "Chercher par nom",
+        "clearSearch": "Effacer la recherche",
+        "allMatches": "Les {{count}} résultats",
+        "onlyThese": "Seulement celles-ci",
+        "only": "Seulement",
+        "ticked": "{{count}} sur {{total}}",
+        "noMatch": "Aucun résultat",
+        "matching": "{{count}} sur {{total}} trouvées",
+        "hidden": "Masquées :",
+        "showAll": "Tout afficher"
+      },
+      "export": "Exporter",
+      "exportMenu": {
+        "imageCopied": "Image copiée",
+        "exportFailed": "L’image n’a pas pu être créée."
+      },
+      "exportDialog": {
+        "title": "Exporter l'image",
+        "previewView": "Aperçu : ce que vous voyez",
+        "previewAlt": "Aperçu de l'image exportée",
+        "resolution": "Résolution",
+        "legend": "Légende",
+        "copy": "Copier dans le presse-papiers",
+        "download": "Télécharger en {{format}}",
+        "close": "Fermer",
+        "modelName": "Nom du modèle de données",
+        "include": "Inclure",
+        "filteredOn": "Filtré sur : {{filter}}",
+        "low": "Basse",
+        "standard": "Standard",
+        "high": "Haute",
+        "format": "Format",
+        "pngHint": "Une image en pixels, pour des diapositives et des documents",
+        "svgHint": "Des vecteurs, nets à toute taille, à modifier ou imprimer"
+      },
+      "labelsMenu": {
+        "heading": "Écrire sur les classes et les liens",
+        "labels": "Labels",
+        "labelsHint": "Tels qu’on les lit",
+        "names": "Noms",
+        "namesHint": "linkToVideo",
+        "both": "Les deux",
+        "bothHint": "Libellé · nom"
+      },
+      "copyName": "Copier le nom",
+      "nameCopied": "Nom copié",
+      "islands": {
+        "legend": "Légende",
+        "subclass": "Sous-classe, sous sa classe parente",
+        "link": "Lien",
+        "fileKinds": {
+          "StillImageRepresentation": "Image",
+          "MovingImageRepresentation": "Vidéo",
+          "AudioRepresentation": "Audio",
+          "DocumentRepresentation": "Document",
+          "TextRepresentation": "Texte",
+          "ArchiveRepresentation": "Archive",
+          "DDDRepresentation": "Modèle 3D"
+        }
+      },
+      "links": "liens",
+      "expandLinks": "Cliquer pour afficher les {{count}} liens",
+      "tour": {
+        "filterTitle": "N'afficher que l'essentiel",
+        "filterBody": "Recherchez une classe, ou affichez et masquez des classes et des liens avec les filtres.",
+        "exportTitle": "Exporter le diagramme",
+        "exportBody": "Téléchargez le diagramme en PNG ou en SVG, par exemple pour une publication ou une présentation."
+      }
+    },
+    "dataModels": {
+      "classActions": "Actions pour {{class}}",
+      "objectWithoutRepresentation": "Objet sans représentation",
+      "dataModels": "Modèles de données",
+      "createDataModel": "Créer un modèle de données",
+      "documentation": "Documentation",
+      "showSections": "Afficher ou masquer les sections de {{model}}",
+      "editDataModel": "Modifier le modèle de données",
+      "deleteDataModel": "Supprimer le modèle de données",
+      "cannotDeleteDataModel": "Des ressources ou d’autres modèles de données l’utilisent",
+      "deleteDataModelConfirm": "Supprimer le modèle de données « {{model}} » ? Cette action est irréversible.",
+      "cannotDeletePropertyShort": "Une classe ou une valeur l’utilise",
+      "editProperty": "Modifier la propriété",
+      "deleteClass": "Supprimer la classe",
+      "checkingDelete": "Vérification de la suppression…",
+      "cannotDeleteClass": "Des ressources, sous-classes ou liens l’utilisent",
+      "deleteClassConfirm": "Supprimer la classe « {{class}} » ? Ses propriétés restent dans le modèle de données. Cette action est irréversible.",
+      "removeFromClass": "Retirer de {{class}}",
+      "removeFromClassConfirm": "Retirer « {{property}} » de la classe « {{class}} » ? La propriété reste dans le modèle de données.",
+      "cannotRemove": "« {{property}} » ne peut pas être retiré de « {{class}} ».",
+      "cannotRemoveOneValue": "« {{property}} » ne peut pas être retiré de « {{class}} » : 1 ressource a encore une valeur pour celle-ci. Supprimez d’abord cette valeur.",
+      "cannotRemoveValues": "« {{property}} » ne peut pas être retiré de « {{class}} » : {{count}} ressources ont encore une valeur pour celle-ci. Supprimez d’abord ces valeurs.",
+      "cannotRemoveHiddenValues": "« {{property}} » ne peut pas être retiré de « {{class}} » : des valeurs marquées comme supprimées, ou que vous ne pouvez pas voir, l’utilisent encore. Contactez DaSCH pour les effacer.",
+      "deleteProperty": "Supprimer la propriété",
+      "deletePropertyConfirm": "Supprimer la propriété « {{property}} » ? Cette action est irréversible.",
+      "cannotDeleteProperty": "« {{property}} » ne peut pas être supprimée tant qu’une classe ou une valeur l’utilise.",
+      "cardinalityBlocked": "Des ressources existantes ne s’y conforment pas",
+      "cardinalitySaved": "« {{property}} » dans « {{class}} » : {{cardinality}}",
+      "undo": "Annuler",
+      "cardinalityRule": "Enregistré après votre confirmation, et annulable juste après. Les valeurs existantes ne sont jamais modifiées : un changement qu’elles ne permettent pas est grisé.",
+      "propertyShared": "{{count}} classes utilisent cette propriété ({{classes}}). Vos modifications s’appliquent à toutes.",
+      "andMore": "{{names}} et {{count}} autres",
+      "booleanOne": "Une propriété oui/non n’a qu’une valeur",
+      "findInCards": "Rechercher classes et propriétés",
+      "dragToReorder": "Glisser pour changer l’ordre",
+      "showMore": "Afficher {{count}} de plus",
+      "showLess": "Afficher moins",
+      "cardinality": {
+        "requiredOne": "Obligatoire, une valeur",
+        "optionalOne": "Facultatif, une valeur",
+        "requiredMultiple": "Obligatoire, plusieurs valeurs",
+        "optionalMultiple": "Facultatif, plusieurs valeurs"
+      },
+      "createVocabulary": "Créer un vocabulaire contrôlé",
+      "createClass": "Créer une classe de ressource",
+      "createProperty": "Créer une propriété",
+      "noProperties": "Aucune propriété pour l'instant",
+      "valueActions": "Actions pour {{value}}",
+      "addValueInside": "Ajouter une valeur dedans",
+      "addValueAfter": "Ajouter une valeur après",
+      "editValue": "Modifier le nom et la description",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "deleteValue": "Supprimer",
+      "colVocabulary": "Vocabulaire / valeur",
+      "expandAll": "Tout déplier",
+      "collapseAll": "Tout replier",
+      "expandRow": "Déplier",
+      "collapseRow": "Replier",
+      "notUsed": "Pas utilisé dans ce modèle de données",
+      "graph": "Diagramme",
+      "classes": "Classes de ressources",
+      "properties": "Propriétés",
+      "lists": "Vocabulaires contrôlés",
+      "findProperty": "Rechercher dans le tableau",
+      "findList": "Rechercher dans les vocabulaires",
+      "colProperty": "Propriété",
+      "colType": "Type",
+      "colPointsTo": "Pointe vers",
+      "colUsedBy": "Utilisée par",
+      "notUsedByClass": "Utilisée par aucune classe",
+      "noMatch": "Rien ne correspond à la recherche.",
+      "noLists": "Ce projet n’a pas encore de listes.",
+      "colDescription": "Description",
+      "filterOn": "Filtrer par {{column}}",
+      "noTarget": "Pas un lien",
+      "clearFilter": "Effacer",
+      "contains": "Contient…",
+      "selectAll": "Tout sélectionner",
+      "deselectAll": "Tout désélectionner",
+      "resizeColumn": "Redimensionner la colonne",
+      "descriptionEditor": {
+        "edit": "Modifier la description ({{language}}) de {{class}}",
+        "add": "Ajouter une description ({{language}}) à {{class}}",
+        "editLabel": "Modifier le libellé ({{language}}) de {{class}}",
+        "addLabel": "Ajouter un libellé ({{language}}) à {{class}}"
+      },
+      "tour": {
+        "overviewTitle": "Tout au même endroit",
+        "overviewBody": "Vous trouvez ici vos modèles de données avec leurs classes de ressources, leurs propriétés et leur diagramme, et en dessous les vocabulaires contrôlés.",
+        "sectionsTitle": "Classes et propriétés en un clic",
+        "sectionsBody": "Les classes de ressources et les propriétés sont désormais toutes deux accessibles directement ici. Vous trouvez ainsi rapidement les propriétés que partagent plusieurs classes.",
+        "diagramTitle": "Votre modèle de données en diagramme",
+        "diagramBody": "Le diagramme montre comment les classes de ressources de votre modèle de données sont liées entre elles."
+      },
+      "teaser": {
+        "label": "Nouveau dans l'onglet Modèles de données",
+        "title": "Une nouvelle vue pour les modèles de données",
+        "body": "L'onglet Modèles de données a été repensé et affiche désormais aussi le modèle de données sous forme de diagramme."
+      }
+    }
+  },
+  "resourceEditor": {
+    "properties": "Propriétés",
+    "labelAnnotations": "Annotations",
+    "representation": "Représentation",
+    "restricted": "Accès restreint : les images sont susceptibles d'être de qualité inférieure et certaines valeurs d'être masquées.",
+    "versioned": "Ceci est une version obsolète de cette ressource.",
+    "seeCurrentVersion": "Aller à la version actuelle",
+    "versionNotValid": "La version que vous avez demandée n'est pas valide. La dernière version est affichée.",
+    "notFound": "Ressource introuvable. Cette ressource a peut-être été supprimée par le projet.",
+    "deleted": "Cette ressource a été supprimée.",
+    "unauthorized": "You do not have access to this resource.",
+    "toolbar": {
+      "openInNewTab": "Ouvrir la ressource dans un nouvel onglet",
+      "shareResource": "Partager la ressource : {{arkUrl}}",
+      "copyArkUrl": "Copier l'URL ARK",
+      "copyArkUrlToClipboard": "Copier l'URL ARK dans le presse-papiers",
+      "arkUrlCopied": "URL ARK copiée dans le presse-papiers !",
+      "copyInternalLink": "Copier le lien interne",
+      "copyInternalLinkToClipboard": "Copier le lien interne dans le presse-papiers",
+      "internalLinkCopied": "Lien interne copié dans le presse-papiers !"
+    },
+    "moreMenu": {
+      "more": "Plus",
+      "editLabel": "Modifier l'étiquette",
+      "editLabelTooltip": "Modifier l'étiquette de cette ressource",
+      "moveToTrash": "Déplacer la ressource dans la corbeille.",
+      "checkingPermission": "Vérification si la ressource peut être supprimée...",
+      "checkingPermissionErase": "Vérification si la ressource peut être supprimée...",
+      "eraseResource": "Supprimer définitivement",
+      "eraseResourceTooltip": "Supprimer définitivement la ressource. Cette action ne peut pas être annulée.",
+      "noPermission": "Vous n'avez pas l'autorisation de supprimer cette ressource.",
+      "cannotDeleteIncomingLinks": "La ressource ne peut pas être supprimée car elle possède des liens entrants (voir ci-dessous).",
+      "cannotEraseIncomingLinks": "La ressource ne peut pas être effacée car elle possède des liens entrants (voir ci-dessous)."
+    },
+    "infoBar": {
+      "resourceOfProject": "Ressource du projet",
+      "created": "créé",
+      "by": "par",
+      "on": "le"
+    },
+    "segmentTab": {
+      "goToSegment": "Aller au segment"
+    },
+    "legal": {
+      "copyrightHolder": "Titulaire des droits d'auteur",
+      "authorship": "Auteur·ice",
+      "license": "Licence",
+      "placeholder": "Espace réservé"
+    },
+    "navigation": {
+      "firstPage": "Première page",
+      "previousPage": "Page précédente",
+      "of": " de ",
+      "nextPage": "Page suivante",
+      "lastPage": "Dernière page"
+    },
+    "segmentSupport": {
+      "createSegmentDialog": {
+        "createAnnotation": "Créer une annotation",
+        "label": "Étiquette",
+        "start": "Début",
+        "end": "Fin",
+        "title": "Titre"
+      }
+    },
+    "representations": {
+      "addRegionFormDialog": {
+        "createAnnotation": "Créer une annotation",
+        "subtitle": "Ajouter d'autres propriétés",
+        "label": "Étiquette",
+        "comment": "Commentaire"
+      },
+      "downloadFile": "Télécharger le fichier",
+      "copyLink": "Copier le lien",
+      "fileLinkCopied": "Lien du fichier copié dans le presse-papiers",
+      "replaceFile": "Remplacer le fichier",
+      "archive": {
+        "title": "Archive"
+      },
+      "audio": {
+        "cannotPlay": "La vidéo ne peut pas être lue pour le moment.",
+        "openInNewTab": "Ouvrir l'audio dans un nouvel onglet",
+        "copyUrl": "Copier l'URL audio dans le presse-papiers",
+        "download": "Télécharger l'audio",
+        "title": "Audio"
+      },
+      "video": {
+        "createAnnotation": "Créer une annotation",
+        "cannotPlay": "La vidéo ne peut pas être lue pour le moment.",
+        "openInNewTab": "Ouvrir la vidéo dans un nouvel onglet",
+        "urlCopied": "URL copiée dans le presse-papiers !",
+        "copyUrl": "Copier l'URL vidéo dans le presse-papiers",
+        "download": "Télécharger la vidéo",
+        "title": "Vidéo",
+        "pause": "Pause",
+        "play": "Lire",
+        "stop": "Arrêter et revenir au début",
+        "defaultView": "Vue par défaut",
+        "cinemaMode": "Mode cinéma",
+        "errors": {
+          "playbackAborted": "La lecture de la vidéo a été interrompue.",
+          "networkError": "Une erreur réseau a empêché le téléchargement de la vidéo.",
+          "decodingError": "La vidéo n'a pas pu être décodée.",
+          "formatNotSupported": "Le format vidéo n'est pas pris en charge.",
+          "unknownError": "Une erreur vidéo inconnue s'est produite."
+        }
+      },
+      "document": {
+        "searchPlaceholder": "Rechercher dans le pdf...",
+        "zoomOut": "Dézoomer",
+        "resetZoom": "Réinitialiser le zoom",
+        "zoomIn": "Zoomer",
+        "fullscreen": "Plein écran",
+        "title": "Document"
+      },
+      "text": {
+        "title": "Texte (csv, txt, xml)"
+      },
+      "noPermission": "Vous n’avez pas la permission de consulter ce fichier multimédia.",
+      "placeholder": {
+        "title": "Espace réservé – fichier pas encore disponible",
+        "message": "Cette ressource référence un espace réservé. Le fichier réel n’a pas encore été livré."
+      },
+      "stillImage": {
+        "createAnnotation": "Créer une annotation",
+        "more": "Plus",
+        "share": "Partager",
+        "download": "Télécharger",
+        "settings": "Paramètres",
+        "iiifUrlCopied": "URL IIIF copiée dans le presse-papiers !",
+        "copyIiifUrl": "Copier l'URL IIIF dans le presse-papiers",
+        "openIiifInNewTab": "Ouvrir IIIF dans un nouvel onglet",
+        "copyArkUrl": "Copier l'URL ARK",
+        "arkUrlCopied": "URL ARK copiée dans le presse-papiers !",
+        "zoomOut": "Dézoomer",
+        "zoomIn": "Zoomer",
+        "resetZoom": "Réinitialiser le zoom",
+        "openInFullscreen": "Ouvrir en plein écran",
+        "backgroundColor": "Couleur d'arrière-plan",
+        "bgWhite": "Blanc",
+        "bgDark": "Foncé",
+        "bgTransparent": "Transparent",
+        "errors": {
+          "unknownImageType": "Type d'image inconnu.",
+          "failedToLoadImage": "Échec du chargement de l'image.",
+          "cannotOpenIiifUrl": "Impossible d'ouvrir l'URL IIIF externe.",
+          "failedToFetchInfoJson": "Échec de la récupération du fichier IIIF info.json : {{status}} {{statusText}}.",
+          "invalidIiifSource": "Source d'image IIIF externe invalide : width, height ou id manquant.",
+          "failedToLoadExternalImage": "Échec du chargement de l'image IIIF externe : {{error}}."
+        }
+      },
+      "replaceFileDialog": {
+        "willBeReplaced": "Ce fichier sera remplacé."
+      },
+      "iiifControl": {
+        "label": "URL IIIF",
+        "placeholder": "Saisir l'URL IIIF (p.ex. https://example.com/iiif/2/image.jp2/info.json)",
+        "errors": {
+          "invalidUrl": "Format d'URL IIIF invalide",
+          "previewImageError": "Impossible de charger l'image d'aperçu",
+          "infoJsonError": "Impossible de charger info.json",
+          "invalidHost": "L'hôte externe n'est pas autorisé"
+        }
+      }
+    },
+    "propertiesDisplay": {
+      "incomingLinkTooltip": "Indique que cette ressource est référencée par une autre ressource",
+      "incomingLinkLabel": "a un lien entrant",
+      "standoffLinkTooltip": "Représente un lien en balisage standoff d'une ressource à une autre",
+      "standoffLinkLabel": "a un lien standoff",
+      "deleteResource": {
+        "title": "Voulez-vous supprimer cette ressource ?",
+        "label": "Commentez pourquoi la ressource est supprimée",
+        "placeholder": "Ex. La ressource a été créée par erreur...",
+        "noKeep": "Non, la garder",
+        "yesDelete": "Oui, supprimer"
+      },
+      "annotationToolbar": {
+        "highlightAnnotation": "Surligner l'annotation",
+        "openInNewTab": "Ouvrir l'annotation dans un nouvel onglet",
+        "shareResource": "Partager l'annotation : {{arkUrl}}",
+        "copyArkUrl": "Copier l'URL ARK",
+        "copyArkUrlToClipboard": "Copier l'URL ARK dans le presse-papier",
+        "arkUrlCopied": "URL ARK copiée dans le presse-papier !",
+        "copyInternalLink": "Copier le lien interne",
+        "copyInternalLinkToClipboard": "Copier le lien interne dans le presse-papier",
+        "internalLinkCopied": "Lien interne copié dans le presse-papier !"
+      },
+      "comments": "Commentaires",
+      "properties": "Propriétés",
+      "hide": "Masquer",
+      "hideComments": "Masquer les commentaires",
+      "hideEmptyProperties": "Masquer les propriétés vides",
+      "showAllComments": "Afficher tous les commentaires",
+      "showAllProperties": "Afficher toutes les propriétés"
+    },
+    "permissionInfo": {
+      "label": "Autorisations",
+      "tooltip": "Autorisations de la ressource",
+      "projectAdmin": "Administrateur·trice du projet",
+      "projectMember": "Membre du projet",
+      "knownUser": "Connecté",
+      "unknownUser": "Déconnecté",
+      "usersPermissions": "Vos autorisations",
+      "interactions": {
+        "restrictedView": "Autorisation de vue restreinte (RV)",
+        "view": "Autorisation de vue (V)",
+        "modify": "Autorisation de modification (M)",
+        "delete": "Autorisation de suppression (D)",
+        "changeRights": "Autorisation de changement des droits (CR)"
+      }
+    },
+    "resourceProperties": {
+      "comment": "Commentaire",
+      "delete": "Marquer comme supprimé",
+      "footnotes": "Notes de bas de page",
+      "actions": {
+        "creationInfo": "Créé le {{date}} par {{creator}}",
+        "edit": "Modifier",
+        "delete": "Supprimer",
+        "cannotDeleteRequired": "Impossible de supprimer la propriété requise",
+        "addValue": "Ajouter une valeur",
+        "cancel": "Annuler",
+        "addComment": "Ajouter un commentaire",
+        "removeComment": "Supprimer le commentaire",
+        "save": "Enregistrer",
+        "reorderStale": "L'ordre des valeurs a changé. Veuillez actualiser et réessayer.",
+        "reorderForbidden": "Vous n'avez pas la permission de réordonner ces valeurs.",
+        "reorderFailed": "Le réordonnancement a échoué. Veuillez réessayer.",
+        "dragToReorder": "Glisser pour réordonner"
+      },
+      "deleteValue": {
+        "title": "Supprimer {{label}}",
+        "explanation": "Cela supprimera définitivement la valeur. Veuillez indiquer une raison pour la suppression.",
+        "reason": "Raison",
+        "reasonPlaceholder": "Entrer la raison de la suppression...",
+        "noKeep": "Non, conserver",
+        "yesDelete": "Oui, supprimer"
+      },
+      "editLabel": {
+        "subtitle": "Modifier le label de la ressource",
+        "label": "Label"
+      },
+      "eraseResource": {
+        "title": "Voulez-vous effacer définitivement cette ressource ?",
+        "subtitle": "Effacer l'instance de ressource",
+        "warning": "ATTENTION : Cette action ne peut pas être annulée, utilisez-la avec précaution.",
+        "reason": "Raison",
+        "noKeep": "Non, la garder",
+        "yesErase": "Oui, effacer"
+      },
+      "valueComponents": {
+        "searchHelp": "Tapez 3 lettres pour rechercher une ressource existante."
+      },
+      "valueAlreadyExists": "La valeur saisie existe déjà."
+    },
+    "resourceCreator": {
+      "form": {
+        "file": "Fichier",
+        "properties": "Propriétés",
+        "resourceLabel": "Label de la ressource",
+        "resourceLabelTooltip": "Chaque ressource nécessite un label (de préférence unique). Il servira d'identifiant de ressource.",
+        "resourceLabelPlaceholder": "p.ex. Lorem ipsum ..."
+      },
+      "legal": {
+        "copyrightHolder": "Titulaire des droits d'auteur",
+        "choose": "Choisir",
+        "none": "Aucun",
+        "license": "Licence/Déclaration",
+        "licenseStatement": "Licence/Déclaration",
+        "authorship": "Auteur·ice"
+      },
+      "authorship": {
+        "label": "Auteur·ice",
+        "placeholder": "Nouvel·le auteur·ice...",
+        "pressEnterOrTab": "Appuyez sur Entrée ou Tab pour ajouter un élément.",
+        "removeItem": "Supprimer {{name}}"
+      },
+      "image": {
+        "label": "Image",
+        "uploadFile": "Télécharger un fichier",
+        "linkExternalIIIF": "Lier un IIIF externe"
+      },
+      "upload": {
+        "dragAndDrop": "Glissez-déposez le fichier ici ou cliquez pour parcourir",
+        "fileTypesSupported": "Types de fichiers pris en charge : {{types}}",
+        "processing": "Traitement du fichier sur le serveur...",
+        "processingFile": "Traitement du fichier sur le serveur...",
+        "extensionNotSupported": "L'extension {{extension}} n'est pas prise en charge."
+      },
+      "representation": {
+        "file": "Fichier"
+      },
+      "propertyValueCreator": {
+        "remove": "Supprimer",
+        "addComment": "Ajouter un commentaire",
+        "removeComment": "Supprimer le commentaire"
+      },
+      "propertyValuesCreator": {
+        "addNewValue": "Ajouter une nouvelle valeur"
+      }
+    },
+    "templateSwitcher": {
+      "nullableEditor": {
+        "add": "Ajouter",
+        "addTooltip": "Ajouter",
+        "remove": "Supprimer",
+        "removeTooltip": "Supprimer"
+      },
+      "createResourceDialog": {
+        "title": "Créer une nouvelle ressource de type : {{type}}"
+      },
+      "linkValue": {
+        "label": "Lien vers la ressource",
+        "placeholder": "Rechercher une ressource à lier...",
+        "noResults": "Aucun résultat trouvé",
+        "createNew": "Ajouter"
+      },
+      "intervalValue": {
+        "start": "Début",
+        "end": "Fin"
+      },
+      "timeViewer": {
+        "at": "à"
+      },
+      "timeValue": {
+        "date": "Date",
+        "datePlaceholder": "Cliquez pour sélectionner une date",
+        "time": "Heure"
+      },
+      "geonameValue": {
+        "placeholder": "Rechercher un lieu...",
+        "label": "Lieu"
+      },
+      "geolocationValue": {
+        "crsLabel": "Système de référence de coordonnées",
+        "crs": {
+          "crs84": "WGS84 (longitude/latitude)",
+          "lv95": "Suisse LV95",
+          "lv03": "Suisse LV03"
+        },
+        "longitude": "Longitude",
+        "latitude": "Latitude",
+        "easting": "Coordonnée est",
+        "northing": "Coordonnée nord",
+        "reinterpretationWarning": "Changer le système de référence réinterprète ces coordonnées, il ne les convertit pas. Les nombres restent identiques et désignent désormais un autre lieu.",
+        "outOfRange": "{{ordinate}} doit être comprise entre {{min}} et {{max}} pour {{crs}}."
+      },
+      "example": "p.ex."
+    },
+    "annotationPreview": {
+      "annotation": "Annotation",
+      "iriInputLabel": "IRI de l'annotation",
+      "notAValidIri": "La ressource fournie n'est pas un IRI valide."
+    }
+  },
+  "ui": {
+    "common": {
+      "actions": {
+        "cancel": "Annuler",
+        "update": "Mettre à jour",
+        "delete": "Supprimer",
+        "edit": "Modifier",
+        "create": "Créer",
+        "add": "Ajouter",
+        "reset": "Réinitialiser",
+        "close": "Fermer",
+        "next": "Suivant",
+        "back": "Retour",
+        "submit": "Soumettre",
+        "confirm": "Confirmer",
+        "search": "Rechercher",
+        "retry": "Réessayer",
+        "yes": "Oui",
+        "no": "Non"
+      },
+      "fields": {
+        "username": "Nom d'utilisateur",
+        "firstName": "Prénom",
+        "lastName": "Nom",
+        "language": "Langue",
+        "description": "Description"
+      },
+      "errors": {
+        "crossProjectLink": "Ce champ contient des liens vers des ressources d'autres projets. Seuls les liens vers des ressources du projet actuel sont autorisés.",
+        "badLinks": "Liens incorrects :"
+      },
+      "status": {
+        "loading": "Chargement..."
+      },
+      "entities": {
+        "user": "Utilisateur",
+        "users": "Utilisateurs",
+        "project": "Projet",
+        "projects": "Projets",
+        "member": "Membre",
+        "members": "Membres"
+      }
+    },
+    "pager": {
+      "of": "de",
+      "previous": "Précédent",
+      "firstPage": "Première page",
+      "lastPage": "Dernière page",
+      "inputTooltip": "Entrez le numéro de la page et appuyez sur Entrée pour aller à la page.",
+      "previousPage": "Page précédente",
+      "rangeLabelOf": "de",
+      "showing": "Affichage"
+    },
+    "header": {
+      "help": "Aide",
+      "changeLanguage": "Changer la langue",
+      "changeLanguageInfo": "Les contenus des projets, tels que les données, les modèles de données ou les listes, sont affichés dans la langue originale s'ils ne sont pas disponibles dans la langue choisie."
+    },
+    "chipListInput": {
+      "keywords": "Mots clés"
+    },
+    "dialog": {
+      "confirmationNeeded": "Confirmation requise",
+      "yes": "Oui",
+      "no": "Non"
+    },
+    "hint": {
+      "useSpecialSyntax": "Utilisez une syntaxe spéciale :",
+      "questionMark": "point d'interrogation<strong>?</strong> peut être utilisé comme caractère de remplacement pour un seul caractère.<br /><code>Exemple : <i>bi?re</i> trouvera <i>bière</i> mais aussi <i>boire</i></code>",
+      "asterisk": "astérisque<strong>*</strong> peut être utilisé comme caractère de remplacement pour zéro, un ou plusieurs caractères.<br /><code>Exemple : <i>b*r</i> trouvera <i>bière</i> mais aussi <i>bar</i></code>",
+      "quotationMarks": "<strong>\"</strong>guillemets<strong>\"</strong> recherche le motif entier.<br /><code class=\"\">Exemple : <i>\"Lorem ipsum\"</i> trouvera des textes avec le contenu exact <i>Lorem ipsum</i></code>",
+      "readMore": "En savoir plus dans le guide d'utilisation"
+    },
+    "timeInput": {
+      "placeholder": "hh:mm:ss",
+      "invalidFormat": "Veuillez entrer une heure valide au format hh:mm:ss"
+    },
+    "datePicker": {
+      "clickToSelect": "Cliquez pour sélectionner une date",
+      "startDate": "Date de début",
+      "endDate": "Date de fin",
+      "done": "Terminé",
+      "calendar": "Calendrier",
+      "today": "Aujourd'hui",
+      "month": "Mois",
+      "none": "Aucun",
+      "noDay": "Précision au mois (aucun jour)",
+      "yearPrecisionShortcut": "Précision à l'année",
+      "suggestedMonth": "Le mois en cours est affiché comme suggestion. Rien n'est saisi tant que vous ne choisissez pas un jour ou un mois.",
+      "skippedByReform": "Supprimé par la réforme grégorienne",
+      "yearPrecision": "Précision à l'année. Choisissez un mois pour sélectionner un jour.",
+      "year": "Année",
+      "bceWarning": "Attention : Date <strong>avant l'ère commune</strong>.",
+      "storedValue": "Valeur enregistrée : {{date}}",
+      "convertedStored": "{{to}} a été converti depuis {{from}} (valeur enregistrée).",
+      "convertedStoredSameDay": "{{to}} a été converti depuis {{from}} (valeur enregistrée), ce qui correspond au même jour.",
+      "convertedStoredSamePeriod": "{{to}} a été converti depuis {{from}} (valeur enregistrée), ce qui correspond à la même période.",
+      "preHijraNote": "Le calendrier islamique n'est pas disponible : cette date est antérieure à l'Hégire. Les années islamiques commencent à 1 AH et n'ont pas d'années négatives.",
+      "endBeforeStart": "La date de fin doit être postérieure à la date de début.",
+      "era": "Ère",
+      "yearMustBePositive": "Une année valide est supérieure à 0.",
+      "addEndDate": "Ajouter une date de fin",
+      "removeEndDate": "Supprimer la date de fin",
+      "dateRequired": "Une date est requise",
+      "endDateRequired": "Une date de fin est requise"
+    },
+    "calendarMarker": {
+      "calendars": {
+        "GREGORIAN": "Grégorien",
+        "JULIAN": "Julien",
+        "ISLAMIC": "Islamique (tabulaire)"
+      },
+      "beforeHijra": "Avant l'Hégire",
+      "inEachCalendar": "{{calendar}}. Cette date dans chaque calendrier",
+      "jdn": "JJ",
+      "periodOfDays": "Période de {{count}} jours",
+      "reformGapNote": "{{date}} tombe dans les dix jours supprimés par la réforme grégorienne en octobre 1582. La date est enregistrée telle quelle, dans le calendrier grégorien proleptique — le même jour que {{julian}}.",
+      "machineReadable": "ISO 8601 · EDTF",
+      "copy": "Copier",
+      "prolepticGregorian": "Grégorien proleptique"
+    },
+    "weekdays": {
+      "monday": {
+        "long": "lundi",
+        "short": "L"
+      },
+      "tuesday": {
+        "long": "mardi",
+        "short": "M"
+      },
+      "wednesday": {
+        "long": "mercredi",
+        "short": "M"
+      },
+      "thursday": {
+        "long": "jeudi",
+        "short": "J"
+      },
+      "friday": {
+        "long": "vendredi",
+        "short": "V"
+      },
+      "saturday": {
+        "long": "samedi",
+        "short": "S"
+      },
+      "sunday": {
+        "long": "dimanche",
+        "short": "D"
+      }
+    },
+    "featureTour": {
+      "new": "Nouveau",
+      "progress": "{{current}} sur {{total}}",
+      "close": "Fermer la visite",
+      "back": "Retour",
+      "next": "Suivant",
+      "done": "Compris",
+      "closeTeaser": "Fermer",
+      "dismiss": "Non merci",
+      "start": "Commencer la visite"
+    }
+  },
+  "shared": {
+    "status": {
+      "representationError": "Une erreur s'est produite lors du chargement de la représentation du fichier {{type}}. Essayez de l'ouvrir directement en cliquant sur l'URL du fichier ci-dessous:",
+      "resourceNotLoaded": "La ressource n'a pas été chargée.",
+      "responseInDetail": "Réponse en détail",
+      "goBackToStartPage": "Veuillez retourner à la page de démarrage.",
+      "reloadPrompt": "Veuillez revenir dans quelques minutes et essayer de <a (click)=\"reload()\">recharger la page</a>."
+    },
+    "header": {
+      "searchEverywhere": "Rechercher partout",
+      "projectTabs": {
+        "data": "Données",
+        "dataModels": "Modèles de données",
+        "settings": "Paramètres"
+      }
+    },
+    "grid": {
+      "readMore": "En savoir plus"
+    },
+    "footer": {
+      "legalNotice": "Mentions légales",
+      "privacyPolicy": "Politique de confidentialité",
+      "privacyPolicyEnglish": "Politique de confidentialité (anglais)",
+      "impressum": "Impressum",
+      "contact": "Contact",
+      "downloads": "Téléchargements",
+      "termsAndConditions": "Conditions générales (CG)",
+      "depositAgreement": "Convention de dépôt",
+      "statutes": "Statuts DaSCH 2026",
+      "termsOfService": "Conditions d'utilisation",
+      "copyright": "© {{year}} DaSCH – Centre national suisse de données et de services pour les sciences humaines. Tous droits réservés."
+    }
+  },
+  "core": {
+    "errorHandler": {
+      "serverUnreachable": "Le serveur n'a pas pu être joint. Veuillez vérifier votre connexion et réessayer.",
+      "iiifServerError": "Erreur du serveur IIIF : L'image n'a pas pu être chargée. Veuillez réessayer plus tard.",
+      "noPermission": "Vous n'avez pas la permission de voir une ou plusieurs ressources.",
+      "notFound": "La ressource demandée n'a pas été trouvée.",
+      "timeout": "Il y a eu un problème de délai d'attente avec une ou plusieurs requêtes. La ou les ressource(s) ou une partie de celle-ci ne peuvent pas être affichées correctement. Échec sur {{url}}",
+      "contactSupport": "Il y a une erreur de notre côté. Veuillez contacter support@dasch.swiss"
+    },
+    "auth": {
+      "invalidCredentials": "Le nom d'utilisateur et / ou le mot de passe ne correspondent pas."
+    }
+  },
+  "app": {
+    "cookieBanner": {
+      "message": "Cette application web utilise des cookies pour vous offrir une meilleure expérience utilisateur. En utilisant l'application, vous acceptez notre",
+      "useOfCookies": "utilisation des cookies",
+      "accept": "ACCEPTER"
+    }
+  }
+}

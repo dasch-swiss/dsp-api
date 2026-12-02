@@ -1,0 +1,289 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabled": false,
+  "description": [
+    "enabled: false: Renovate is switched off for this repository. Library updates that are not security relevant are analysed and made by hand. The rest of this file stays because its rules record why each package is coupled or frozen. The file also has to exist with this setting: without a config, the Renovate app would open an onboarding PR.",
+    "prConcurrentLimit: 2 — allows one automated PR and one unmerged major PR to coexist. A single slot would let a major PR waiting for manual merge block the entire automated queue. rebaseWhen: behind-base-branch on automated rules makes the automated slot effectively serial (each merge triggers a rebase + CI re-run on the next), so two slots do not cause package-lock.json race conditions.",
+    "schedule: before 5am on monday through friday — Renovate opens new PRs only during the midnight-to-5am window on weekdays (Europe/Zurich). platformAutomerge merges a PR the moment CI passes, so the last batch (Fri 00:00-05:00) runs CI during Friday and merges before the weekend. lockFileMaintenance keeps its own Monday schedule.",
+    "rebaseWhen: conflicted (global) — major PRs sit unmerged intentionally; rebasing them on every automated merge would waste CI runs on a PR nobody is about to merge. Automated rules override this with behind-base-branch to keep the automerge chain moving.",
+    "vulnerabilityAlerts disabled — Dependabot handles security advisories instead. Its native GitHub Security Advisory integration links CVEs to the Security tab with GHSA references and co-locates with secret scanning and code scanning, which Renovate cannot replicate. Tradeoff: Dependabot covers only direct dependencies and is slower than Renovate would be, but the GitHub-native security workflow outweighs that for this project.",
+    "lockFileMaintenance.postUpdateOptions: npmInstallTwice — lock file maintenance deletes package-lock.json and regenerates it from scratch, and npm 10 gets that single pass wrong for the @noble/hashes conflict: pkijs (via webpack-dev-server > selfsigned) pins 1.4.0 exactly while @exodus/bytes (via jsdom 28, arrived with Angular 21 in #3189) peer-requires ^1.8.0 || ^2.0.0. npm hoists 1.4.0 to the root and drops the nested copy, leaving the peer unsatisfied, so every npm ci in CI fails with EUSAGE. A second install pass converges to the correct tree (2.2.0 hoisted, 1.4.0 nested under pkijs). Not skipInstalls: false — a full install reproduces the same broken lock. npm 11 resolves it correctly in one pass, so this workaround can be dropped once devEngines.packageManager moves off ^10.9.0.",
+    "npm version: Renovate takes it from package.json devEngines.packageManager, which it reads before engines.npm. engines.npm is deliberately wide (^10.9.0 || ^11 || ^12) so developers on a newer npm can install under engine-strict; resolving that range gave Renovate npm 12, whose lock layout npm 10 in CI rejects (npm ci EUSAGE: Missing yaml@2.9.1, #3458, #3459). The lock layout only holds within one npm major, so devEngines names the major that writes the lock: CI installs the same range via .github/actions/setup-npm, and npm warns (onFail: warn) a developer on another npm. Moving to another npm major is a one-value change there plus a lock regeneration; no constraints entry here."
+  ],
+  "extends": ["config:recommended"],
+  "semanticCommitType": "chore",
+  "commitMessagePrefix": "chore(deps):",
+  "timezone": "Europe/Zurich",
+  "schedule": ["before 5am on monday through friday"],
+  "prConcurrentLimit": 2,
+  "dependencyDashboard": true,
+  "labels": ["dependencies"],
+  "commitMessageExtra": "{{#if currentVersion}}from {{currentVersion}} to {{newVersion}}{{/if}}",
+  "rebaseWhen": "conflicted",
+  "dependencyDashboardOSVVulnerabilitySummary": "all",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 9am on Monday"],
+    "automerge": true,
+    "platformAutomerge": true,
+    "rebaseWhen": "behind-base-branch",
+    "postUpdateOptions": ["npmInstallTwice"]
+  },
+  "ignorePaths": ["libs/**/package.json"],
+  "vulnerabilityAlerts": {
+    "enabled": false
+  },
+  "packageRules": [
+    {
+      "description": "Add javascript label to match Dependabot language label convention",
+      "matchManagers": ["npm"],
+      "addLabels": ["javascript"]
+    },
+    {
+      "description": "Add github-actions label to match Dependabot convention",
+      "matchManagers": ["github-actions"],
+      "addLabels": ["github-actions"],
+      "groupName": "github-actions"
+    },
+    {
+      "description": "Add docker label to match Dependabot convention",
+      "matchManagers": ["dockerfile", "docker-compose"],
+      "addLabels": ["docker"],
+      "groupName": "docker-deps"
+    },
+    {
+      "description": "Angular: manual upgrade only (ng update)",
+      "enabled": false,
+      "matchPackageNames": [
+        "/^@angular//",
+        "/^@angular-devkit//",
+        "/^@angular-eslint//",
+        "angular-eslint",
+        "/^@schematics/angular/"
+      ]
+    },
+    {
+      "description": "TypeScript: tightly coupled to the Angular version",
+      "matchPackageNames": ["typescript"],
+      "enabled": false
+    },
+    {
+      "description": "ts-node: major updates disabled — each major drops older TypeScript versions; must align with frozen TypeScript",
+      "matchPackageNames": ["ts-node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "ESLint core + TypeScript ESLint: major updates disabled — eslint 10 / ts-eslint 9 are coupled to the manually-managed Angular and TypeScript versions; minor and patch updates are managed by Renovate",
+      "matchPackageNames": [
+        "eslint",
+        "typescript-eslint",
+        "/^@typescript-eslint//"
+      ],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "ESLint plugins: major updates disabled — a plugin major dropping ESLint 9 support would break the lint pipeline; majors are adopted manually alongside an ESLint upgrade",
+      "matchPackageNames": [
+        "eslint-plugin-import",
+        "eslint-plugin-ban",
+        "eslint-plugin-unused-imports",
+        "eslint-config-prettier",
+        "eslint-plugin-prettier"
+      ],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "ng-packagr: coupled to Angular version",
+      "matchPackageNames": ["ng-packagr"],
+      "enabled": false
+    },
+    {
+      "description": "@ngrx/*: all packages are Angular-version coupled — upgrade only after ng update",
+      "matchPackageNames": ["/^@ngrx//"],
+      "enabled": false
+    },
+    {
+      "description": "@types/node: must match Node.js version used in CI and local toolchain",
+      "matchPackageNames": ["@types/node"],
+      "enabled": false
+    },
+    {
+      "description": "jsdom: exact-pinned in devDependencies and managed manually. It is not imported by the app — it arrives only as a peer of jest-preset-angular (peer jsdom >=26.0.0), so while unpinned npm was free to pick the newest release on every full lock regeneration. Each jsdom major moves both its engines.node floor and its peerOptional canvas range: 28.x wants canvas ^3.0.0, 30.x wants ^3.2.3 and node ^22.22.2. Because the Node of the time (22.23.1) satisfied jsdom 30's engines, lock file maintenance regenerated a tree with jsdom 30 against the canvas@3.0.0 stub in mocks/canvas, which npm cannot resolve (ERESOLVE) — Renovate could then produce no lock at all and every lock refresh stayed red. Pinning also keeps the canvas peer range fixed, so the stub version stops drifting. Bump deliberately alongside ng update, and move mocks/canvas/package.json in lockstep if the canvas range changes. If a jest-preset-angular update fails on an unsatisfiable jsdom peer range, raise this pin to the lowest jsdom satisfying the new floor rather than unpinning it. Revisit 2027-01: check whether jest-preset-angular still needs jsdom as a peer and whether the mocks/canvas stub is still required — if either is gone, this pin can be dropped.",
+      "matchPackageNames": ["jsdom"],
+      "enabled": false
+    },
+    {
+      "description": "Node.js (package.json engines): all updates managed manually — minor/patch must stay in sync with MODULE.bazel's node.toolchain and the Nix shell's nodejs_24; @types/node is also frozen, so any Node.js bump is a coordinated toolchain decision; the ^ range means Renovate would only bump on version outside the current range anyway, so disabling prevents partial updates",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["node"],
+      "enabled": false
+    },
+    {
+      "description": "npm major: managed manually — not Angular-coupled but major npm releases have behavioural changes worth evaluating before adopting",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["npm"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "CKEditor: both packages frozen pending full architectural migration (DEV-6294). ckeditor5-custom-build has no newer tags so this freeze is a no-op for it. @ckeditor/ckeditor5-angular v6 is low-value, v7 would cause ckeditor-duplicated-modules, and v8+ requires replacing the custom build with the ckeditor5 npm package and rewriting the footnote plugin — tracked in DEV-6294.",
+      "matchPackageNames": [
+        "ckeditor5-custom-build",
+        "@ckeditor/ckeditor5-angular"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "zone.js: maintenance mode — allow patches only (disable minor and major)",
+      "matchPackageNames": ["zone.js"],
+      "matchUpdateTypes": ["minor", "major"],
+      "enabled": false
+    },
+    {
+      "description": "@storybook/test-runner: fully disabled — each minor release tracks a Storybook major and requires a matching Jest major; both are frozen, so any update is a coordinated toolchain decision",
+      "matchPackageNames": ["@storybook/test-runner"],
+      "enabled": false
+    },
+    {
+      "description": "eslint-plugin-storybook: major updates disabled — its peer dependency pins storybook to the same major, and storybook's own major is ceiling-locked by @storybook/angular (peer @angular <23.0.0). It is therefore bound by the Angular major coupling, and is upgraded in lockstep during ng update",
+      "matchPackageNames": ["eslint-plugin-storybook"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "@jscutlery/swc-angular and @jscutlery/swc-angular-plugin: fully disabled, exact-pinned, and moved together with @swc/core. The plugin is a compiled WASM swc plugin, loaded via swcAngularJestTransformer in jest.preset.js on every unit-test run, and works only with the @swc/core minor it was built for. It is a peer of swc-angular, so it must stay a direct exact devDependency: as a bare peer, lock file maintenance resolved it to the newest release, 0.23.1 built for @swc/core 1.16, against @swc/core 1.15 and every jest suite failed with \"Failed to deserialize program received from host\" (#3591). Package is v0.x, so the major-disable rule is a no-op.",
+      "matchPackageNames": ["@jscutlery/swc-angular", "@jscutlery/swc-angular-plugin"],
+      "enabled": false
+    },
+    {
+      "description": "@swc/core: capped at the @swc/core peer range of the pinned @jscutlery/swc-angular (0.23.1: ~1.16.0, patches only). The range is the author's ABI contract for the companion WASM plugin, not conservatism: overriding the peer breaks the jest transform, and a minor bump makes npm lock regeneration fail with ERESOLVE, so Renovate produces no lock and every npm ci in CI fails with EUSAGE (#3346). Lift this cap only together with a swc-angular + plugin release that widens the range, and set allowedVersions to that new range verbatim. Only @swc/core needs the cap: @swc/helpers and @swc/jest are not peer-constrained by swc-angular, and the @swc/core-* platform binaries are lock-only.",
+      "matchPackageNames": ["@swc/core"],
+      "allowedVersions": "~1.16.0"
+    },
+    {
+      "description": "Angular-coupled ecosystem: major version must align with Angular major — upgrade only after ng update",
+      "matchPackageNames": [
+        "rxjs",
+        "ng-mocks",
+        "@ngx-translate/core",
+        "@ngx-translate/http-loader"
+      ],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "webpack ecosystem: fully disabled. These four packages are not dependencies, only overrides (one webpack instance, #3083), and each override is set to the exact version @angular-devkit/build-angular pins, because build-angular deep-imports webpack internals (webpack/lib/dependencies/...) that move between webpack minors. A ^5 override let lock file maintenance float webpack past build-angular's pin: 5.112 moved AMDDefineDependency and broke build-storybook (#3591). On every Angular update, copy build-angular's webpack, webpack-dev-middleware, webpack-dev-server and webpack-merge versions into the overrides.",
+      "matchPackageNames": ["webpack", "webpack-dev-middleware", "webpack-dev-server", "webpack-merge"],
+      "enabled": false
+    },
+    {
+      "description": "playwright-core override for @pixeleye/cli-install: fully disabled, held at 1.59.0. cli-install imports playwright-core/lib/server, a subpath playwright-core stopped exporting in 1.60.0, so pixeleye:ci fails with ERR_PACKAGE_PATH_NOT_EXPORTED on anything newer. Renovate grouped this override with the root playwright-core and bumped it to 1.64.x (#3508, #3539); the stale lock kept the nested 1.59.0 until a from-scratch regeneration applied the override (#3593). The root playwright-core devDependency is unaffected and keeps updating. Lift only when a @pixeleye/cli-install release drops the lib/server import.",
+      "matchPackageNames": ["playwright-core"],
+      "matchDepTypes": ["overrides"],
+      "enabled": false
+    },
+    {
+      "description": "Major updates: PRs open automatically but require manual merge. Timing matters — merging a major before a release or production deployment could introduce undetected breakage that poor test coverage would miss. Human decides when it is safe to merge.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "description": "SWC compiler suite — all packages must update together to avoid ABI mismatches between core, helpers, and jest transform",
+      "matchPackageNames": [
+        "/^@swc//",
+        "@jscutlery/swc-angular",
+        "@jscutlery/swc-angular-plugin"
+      ],
+      "groupName": "swc-deps"
+    },
+    {
+      "description": "Grafana Faro observability SDK — packages are released together and must stay in sync",
+      "matchPackageNames": ["/^@grafana/faro/"],
+      "groupName": "grafana-faro-deps"
+    },
+    {
+      "description": "ngx-translate i18n — core and http-loader are always used together",
+      "matchPackageNames": ["/^@ngx-translate//"],
+      "groupName": "ngx-translate-deps"
+    },
+    {
+      "description": "ESLint plugins — group patch/minor together; major is disabled above",
+      "matchPackageNames": [
+        "eslint-plugin-import",
+        "eslint-plugin-ban",
+        "eslint-plugin-unused-imports"
+      ],
+      "groupName": "eslint-plugins-deps"
+    },
+    {
+      "description": "Jest test framework and utilities — jest-preset-angular bridges Jest and Angular so it must move with the Jest group",
+      "matchPackageNames": [
+        "@types/jest",
+        "jest-preset-angular",
+        "reflect-metadata",
+        "ng-mocks",
+        "/^jest/"
+      ],
+      "groupName": "jest-deps"
+    },
+    {
+      "description": "Prettier and ESLint-prettier bridge (prettier is not in the ESLint monorepo group)",
+      "matchPackageNames": [
+        "prettier",
+        "eslint-config-prettier",
+        "eslint-plugin-prettier"
+      ],
+      "groupName": "prettier-deps"
+    },
+    {
+      "description": "PostCSS",
+      "matchPackageNames": ["/^postcss/"],
+      "groupName": "postcss-deps"
+    },
+    {
+      "description": "UUID",
+      "matchPackageNames": ["uuid", "@types/uuid"],
+      "groupName": "uuid-deps"
+    },
+    {
+      "description": "Third-party Angular-compatible packages (not strictly version-coupled to Angular)",
+      "matchPackageNames": [
+        "angular-split",
+        "angular-imask",
+        "ng2-pdf-viewer",
+        "ngx-color-picker"
+      ],
+      "groupName": "angular-ecosystem-deps"
+    },
+    {
+      "description": "Automerge all dev dependency updates (patch + minor) — 3-day age guard prevents adopting a broken release before it gets yanked; dev deps don't affect production.",
+      "matchUpdateTypes": ["patch", "minor"],
+      "matchDepTypes": ["devDependencies"],
+      "automerge": true,
+      "platformAutomerge": true,
+      "minimumReleaseAge": "3 days",
+      "rebaseWhen": "behind-base-branch"
+    },
+    {
+      "description": "Automerge production patch and minor updates — 3-day age guard prevents adopting broken releases",
+      "matchUpdateTypes": ["patch", "minor"],
+      "matchDepTypes": ["dependencies"],
+      "automerge": true,
+      "platformAutomerge": true,
+      "minimumReleaseAge": "3 days",
+      "rebaseWhen": "behind-base-branch"
+    },
+    {
+      "description": "Automerge github-actions and docker patch/minor updates — 3-day age guard matches devDep policy and guards against supply chain attacks on newly-published action versions; matchDepTypes: devDependencies does not apply to these managers so they need an explicit rule",
+      "matchManagers": ["github-actions", "dockerfile", "docker-compose"],
+      "matchUpdateTypes": ["patch", "minor"],
+      "automerge": true,
+      "platformAutomerge": true,
+      "minimumReleaseAge": "3 days",
+      "rebaseWhen": "behind-base-branch"
+    }
+  ]
+}

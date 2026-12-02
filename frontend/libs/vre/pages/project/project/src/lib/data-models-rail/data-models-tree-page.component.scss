@@ -1,0 +1,220 @@
+@use 'config' as *;
+
+:host {
+  display: block;
+  height: 100%;
+}
+
+// The split lays out the rail and the content itself.
+.page {
+  height: 100%;
+}
+
+// The rail, as the Data tab's class list: full-width rows, a line at its right, then the split's gutter.
+.rail {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 8px 0 16px;
+  border-right: 1px solid $cool_gray_200;
+  overflow: auto;
+  background: white;
+}
+
+// "Data models" and "Controlled vocabularies", with their "+", as the Data tab's data model headings.
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 4px 0 16px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: $cool_gray_500;
+
+  &.project {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid $cool_gray_200;
+  }
+
+  .title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  // A discreet outlined "i", grey as the heading: what the heading's items are, on hover or focus.
+  .info {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+    color: $cool_gray_400;
+    cursor: help;
+    border-radius: 50%;
+    transition: color 0.15s;
+
+    &:hover,
+    &:focus-visible {
+      color: $cool_gray_700;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary;
+      outline-offset: 1px;
+    }
+  }
+}
+
+// A data model's line: fold, name, and on hover its pen and bin.
+.model {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 4px 0 6px;
+
+  &:hover {
+    background: $cool_gray_100;
+  }
+
+  .hover-action {
+    flex: none;
+    visibility: hidden;
+  }
+
+  &:hover .hover-action,
+  .hover-action:focus-within,
+  .hover-action:focus-visible {
+    visibility: visible;
+  }
+
+  .fold {
+    color: $cool_gray_500;
+  }
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: $cool_gray_900;
+  // A long name wraps onto a second line rather than being cut short, whatever the rail's width.
+  text-align: left;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+// Sized by Material's own tokens, so the icon sits in the middle of its round hover: set apart, the button's
+// text size stays 24 px and its line pushes the smaller icon down.
+.small.mat-mdc-icon-button {
+  --mat-icon-button-state-layer-size: 32px;
+  --mat-icon-button-icon-size: 18px;
+  // A global rule gives icon buttons 12 px around their icon, which would push it off centre.
+  padding: 7px;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+// The data model's pen and bin in the app's blue, as elsewhere; the bin turns red only while pointed at.
+.model button.hover-action:not([disabled]),
+.model .delete:not([disabled]) {
+  color: $primary;
+}
+
+.model .delete:not([disabled]):hover {
+  color: $red_800;
+  background: $red_50;
+}
+
+// A data model's sections, under its name, their icons set in past its fold.
+.sections {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 8px;
+}
+
+.rail .sections .rail-link.mat-mdc-list-item {
+  --mat-list-list-item-leading-icon-start-space: 32px;
+}
+
+.rail .sections.flat .rail-link.mat-mdc-list-item {
+  --mat-list-list-item-leading-icon-start-space: 12px;
+}
+
+// Rail rows as the Data tab's class list: 34px, square, grey icons and counts; the current one marked with a pale
+// blue and a bar at its left. Specific enough to win over Material's own list item rules.
+.rail .rail-link.mat-mdc-list-item {
+  --mat-list-list-item-one-line-container-height: 34px;
+  --mat-list-list-item-leading-icon-size: 16px;
+  --mat-list-list-item-leading-icon-end-space: 8px;
+  --mat-list-list-item-label-text-size: 14px;
+  --mat-list-list-item-label-text-line-height: 18px;
+  --mat-list-list-item-label-text-color: #{$cool_gray_800};
+  --mat-list-list-item-hover-label-text-color: #{$cool_gray_800};
+  --mat-list-list-item-leading-icon-color: #{$cool_gray_400};
+  --mat-list-list-item-hover-leading-icon-color: #{$cool_gray_400};
+  --mat-list-list-item-hover-state-layer-color: #{$cool_gray_500};
+  --mat-list-list-item-hover-state-layer-opacity: 0.08;
+  --mat-list-active-indicator-shape: 0;
+  --mat-list-active-indicator-color: transparent;
+  height: auto;
+  min-height: 34px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  cursor: pointer;
+
+  // Long names wrap rather than end in an ellipsis.
+  .rail-text {
+    white-space: normal;
+  }
+
+  &.current {
+    border-left-color: $primary;
+    background: $primary_100;
+  }
+
+  &.docs {
+    --mat-list-list-item-label-text-color: #{$cool_gray_500};
+  }
+}
+
+.count {
+  font-size: 12px;
+  font-weight: 400;
+  color: $cool_gray_400;
+  font-variant-numeric: tabular-nums;
+}
+
+// As the line over "Controlled vocabularies".
+.docs-divider {
+  margin: 8px 0;
+  border-top-color: $cool_gray_200;
+}
+
+.main {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+// White, as the Data tab's content: no grey ground with the sections floating on it.
+.content {
+  flex: 1;
+  min-height: 0;
+  background: white;
+}
