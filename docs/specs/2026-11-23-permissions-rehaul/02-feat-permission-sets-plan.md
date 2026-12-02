@@ -224,36 +224,36 @@ literal later must migrate it.
 
 #### Phase 4: Writers write the link
 
-- [ ] Resource create (`ResourcesRepoLive.scala:299,334,356`): write the link and the set triples for the
+- [x] Resource create (`ResourcesRepoLive.scala:299,334,356`): write the link and the set triples for the
   resource, its values and standoff link values.
-- [ ] Value create and new version (`InsertValueQueryBuilder.scala:148,165,210,494,588,643`): the new version
+- [x] Value create and new version (`InsertValueQueryBuilder.scala:148,165,210,494,588,643`): the new version
   gets the link, and the old version loses its link along with its literal (D8).
-- [ ] Value permission update (`ValueQueries.scala:114-144`): replace the link along with the literal.
-- [ ] Resource metadata update (`ChangeResourceMetadataQuery.scala:64,70,80`): replace the link when
+- [x] Value permission update (`ValueQueries.scala:114-144`): replace the link along with the literal.
+- [x] Resource metadata update (`ChangeResourceMetadataQuery.scala:64,70,80`): replace the link when
   permissions change.
-- [ ] Link create (`CreateLinkQuery.scala:102`) and link change metadata (`ChangeLinkMetadataQuery.scala:92`):
+- [x] Link create (`CreateLinkQuery.scala:102`) and link change metadata (`ChangeLinkMetadataQuery.scala:92`):
   write the link from Scala.
-- [ ] Link change target (`ChangeLinkTargetQuery.scala:134-195`), link delete (`DeleteLinkQuery.scala:101`) and
+- [x] Link change target (`ChangeLinkTargetQuery.scala:134-195`), link delete (`DeleteLinkQuery.scala:101`) and
   value delete (`DeleteValueQuery.scala:132`): copy `?ps` wherever the literal is copied, matched with
   `OPTIONAL`.
-- [ ] Bulk JSON-LD import (`OntologyTransformer.scala:195-303,823-843`): strip any `kb:hasPermissionSet` from the
+- [x] Bulk JSON-LD import (`OntologyTransformer.scala:195-303,823-843`): strip any `kb:hasPermissionSet` from the
   payload, as `hasPermissions` is stripped, then add the link derived from the literal, and emit the sets into the
   sets graph.
-- [ ] Add a lint under `tools/lint` that fails when `grants(ChangeRights|Delete|Modify|View|ViewRestricted)`,
+- [x] Add a lint under `tools/lint` that fails when `grants(ChangeRights|Delete|Modify|View|ViewRestricted)`,
   `knora-base#PermissionSet` or `permissionsets/v1/` appears in `modules/webapi/src/main` outside
   `PermissionSet.scala` and `PermissionSetTriples.scala`, so writers cannot render sets their own way. The
   constants files, the v2 transformation rules and the ontology and SHACL files are on its allow-list.
-- [ ] Update the query-builder golden files that change (`*Spec__*.txt` under `modules`); each diff only adds
+- [x] Update the query-builder golden files that change (`*Spec__*.txt` under `modules`); each diff only adds
   link or set triples.
-- [ ] Integration test per writer, as a round trip: write through the service, then query the store. The object
+- [x] Integration test per writer, as a round trip: write through the service, then query the store. The object
   has exactly one link, the linked set's grants equal `from` of its literal, and a superseded value version has
   neither. Catches a writer that drops or misplaces the link.
-- [ ] Integration test: two objects with the same grants share one set node, and writing the same set twice
+- [x] Integration test: two objects with the same grants share one set node, and writing the same set twice
   leaves one copy of its triples.
-- [ ] Integration test: the standoff link value of a new resource links to the set of
+- [x] Integration test: the standoff link value of a new resource links to the set of
   `CR knora-admin:SystemUser|V knora-admin:UnknownUser`.
-- [ ] Run `just test-unit`, `just test-it` and `just test-e2e`; they pass.
-- [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
+- [x] Run `just test-unit`, `just test-it` and `just test-e2e`; they pass.
+- [x] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
 
 #### Phase 5: Startup backfill
 

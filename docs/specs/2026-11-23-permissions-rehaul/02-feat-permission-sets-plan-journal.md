@@ -28,6 +28,7 @@ status: in-progress
 | 1 | reviewed | dsp-api@b520cc4de | 1 |
 | 2 | reviewed | dsp-api@0e5ad9fdb | 1 |
 | 3 | reviewed | dsp-api@1eda35fc9 | 1 |
+| 4 | reviewed | dsp-api@bc9a598f2 | 1 |
 
 ## Chunk queue
 
@@ -48,18 +49,28 @@ status: in-progress
 | 3.1 | dsp-api | complete | bbf95fe60 | link_permission_sets generator (test scope, through PermissionSetTriples); 30,697 objects in 14 fixtures linked to 28 sets; sets TTL in DefaultRdfData; PermissionSetFixturesSpec | none |
 | 3.2 | dsp-api | complete | 386d8f0f0 | e2e: v2 resource (complex, simple), label and full-text search identical with and without links | none |
 | 3.3 | dsp-api | complete | 7a3ecb4ce, 8492053a9, d8f127a68 | review fixes: both specs guard against vacuous passes; failures name `just link-permission-sets`; generator replaces stale links; test stack loads the sets graph; CONVENTIONS and ARCH-MAP route fixture authors to the generator | none |
+| 4.1 | dsp-api | complete | 42e222d47 | resource create, value create and new version write link + sets in one update request; superseded version loses its link | none |
+| 4.2 | dsp-api | complete | 8b29b5455 | value permission update, resource metadata update, link create, link metadata change | none |
+| 4.3 | dsp-api | complete | a9c5814cf | link change target, link delete, value delete carry the link with the literal | none |
+| 4.4 | dsp-api | complete | bd036afb6 | bulk import strips client links/sets/grants, derives links, uploads the sets graph before the data | none |
+| 4.5 | dsp-api | complete | bcc2e76b3 | lint //tools/lint:permission_set_rendering | none |
+| 4.6 | dsp-api | complete | 26fb49995, db5dbee26, 1f548cecf, 5b0caad62, 0e8e67fe9 | review fixes: typed Fragment composition (`withSets`), ChangeLinkTarget marker link from the same literal, linkAll guards non-literals, write-allowlist ratchet in the lint, shared test support, legacy-data ITs, ARCH-MAP durable-state paragraph | none |
 
 ## Deferrals
 
 - Phase 1: ARCH-MAP and CONTEXT.md entries for the new types (dune review) moved to Phase 2 checklist
 - Phase 1: lint that only PermissionSetTriples renders set triples (dune review) moved to Phase 4 checklist
 - Phase 2: JSON-LD equality test (resource with and without links) moved to Phase 3, where linked fixtures exist
+- Phase 4: project migration import still loads bags verbatim (no link regeneration) - Phase 6 as planned
+- Phase 4: typed PermissionSet at the API gate instead of unsafeFrom in query builders - follow-up; all 76 stage literals parse, client input is validated first
 - Phase 2: bulk import must strip a payload hasPermissionSet; added to Phase 4 checklist
 
 ## Deviations
 
 - Phase 1: the triples fragment lives in slice/resources/repo/PermissionSetTriples, not on the PermissionSet
   companion, so the domain value stays free of SPARQL; plan wording updated
+- Phase 4: the lint scans Scala main sources only (the ontology and SHACL files are not on the allow-list); it also ratchets writers of hasPermissions
+- Phase 4: the bulk import writes the sets to a separate N-Quads file, because the SHACL validator takes one graph per file
 - Phase 3: links are inserted before the hasPermissions line (pure-addition diffs), not after it as the plan said
 - Phase 2: no SHACL shape for PermissionSet nodes; only the hasPermissionSet link is shaped (maxCount 1, IRI)
 
@@ -77,3 +88,6 @@ status: in-progress
   regex insertion brittleness (fails loudly, never corrupts); fail on fixtures in unregistered directories (Bazel only
   exposes declared data, so the spec cannot see them; CONVENTIONS and ARCH-MAP route authors instead); webapi unit
   test reading the e2e bulk-import fixtures (small data-only dependency)
+- Phase 4: e2e: the Sipi failures as before, plus one 404 in KnoraSipiIntegrationV2ITSpec after a failed upload
+- Phase 4: history: the shared helpers are in the last writer commit, so earlier writer commits do not compile alone
+  once squashed; the PR finalization must merge or reorder them
