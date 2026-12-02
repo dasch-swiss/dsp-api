@@ -33,7 +33,7 @@ object PermissionSetConsistencyQuery {
       sparql"""|SELECT ?withoutLink ?withoutLiteral
                |WHERE {
                |  {
-               |    SELECT (COUNT(?o) AS ?withoutLink)
+               |    SELECT (COUNT(DISTINCT ?o) AS ?withoutLink)
                |    WHERE {
                |      GRAPH ?g { ?o $hasPermissions ?p }
                |      $dataGraphsOnly
@@ -41,7 +41,7 @@ object PermissionSetConsistencyQuery {
                |    }
                |  }
                |  {
-               |    SELECT (COUNT(?o) AS ?withoutLiteral)
+               |    SELECT (COUNT(DISTINCT ?o) AS ?withoutLiteral)
                |    WHERE {
                |      GRAPH ?g { ?o $hasLink ?s }
                |      $dataGraphsOnly
