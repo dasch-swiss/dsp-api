@@ -1,0 +1,13 @@
+@prefix xsd:         <http://www.w3.org/2001/XMLSchema#> .
+@prefix knora-admin: <http://www.knora.org/ontology/knora-admin#> .
+
+# The project of permsearch-data.ttl. Search reads look the project up, so it must exist in the admin graph.
+
+<http://rdfh.ch/projects/0877> a knora-admin:knoraProject ;
+  knora-admin:projectShortname "permsearch"^^xsd:string ;
+  knora-admin:projectLongname "Permission search characterization"^^xsd:string ;
+  knora-admin:projectShortcode "0877"^^xsd:string ;
+  knora-admin:projectDescription "Fixture project for SearchPermissionsCharacterizationE2ESpec"^^xsd:string ;
+  knora-admin:projectKeyword "permsearch"^^xsd:string ;
+  knora-admin:hasSelfJoinEnabled "false"^^xsd:boolean ;
+  knora-admin:status "true"^^xsd:boolean .
