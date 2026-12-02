@@ -120,10 +120,11 @@ final class ProjectDataImportService(
 
         _ <- ZIO.logInfo(s"$taskId: Uploading data to triplestore for project '${project.id}'")
         // Sets first: a failed data upload then leaves only unreferenced sets, never a dangling link.
-        _ <- uploadToTriplestore(Path.fromJava(transformed.permissionSets))
-        _ <- uploadToTriplestore(Path.fromJava(transformed.data))
-        _ <- state.complete(taskId).ignore
-        _ <- ZIO.logInfo(s"$taskId: Data import completed for project '${project.id}'")
+        setsFile = Path.fromJava(transformed.permissionSets)
+        _       <- uploadToTriplestore(setsFile).whenZIO(Files.size(setsFile).map(_ > 0))
+        _       <- uploadToTriplestore(Path.fromJava(transformed.data))
+        _       <- state.complete(taskId).ignore
+        _       <- ZIO.logInfo(s"$taskId: Data import completed for project '${project.id}'")
       } yield ()
     }.catchAll(e =>
       ZIO.logError(s"$taskId: Data import failed for project '${project.id}' with error: ${e.getMessage}") *>

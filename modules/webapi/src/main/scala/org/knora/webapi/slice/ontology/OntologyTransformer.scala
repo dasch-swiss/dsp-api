@@ -103,16 +103,10 @@ final class OntologyTransformer(
 
   /**
    * Converts a JSON-LD payload in the public Knora-API v2 representation into the internal `knora-base` graph
-   * representation, written out as NQuads. The returned file is a scoped temp file: it is deleted when the caller's
-   * `Scope` closes.
-   */
-  def toKnoraBase(rdf: Path, ctx: ConversionContext): ZIO[Scope, TransformerError, Path] =
-    toKnoraBaseWithSets(rdf, ctx).map(_.data)
-
-  /**
-   * As [[toKnoraBase]], also returning the permission sets that the data's `hasPermissionSet` links point to, as
-   * NQuads in the sets graph. The two files are separate because the import validates the data file alone, which must
-   * hold exactly one named graph.
+   * representation, written out as NQuads, together with the permission sets that the data's `hasPermissionSet`
+   * links point to, as NQuads in the sets graph. The files are scoped temp files: they are deleted when the caller's
+   * `Scope` closes. They are separate because the import validates the data file alone, which must hold exactly one
+   * named graph.
    */
   def toKnoraBaseWithSets(rdf: Path, ctx: ConversionContext): ZIO[Scope, TransformerError, KnoraBaseOutput] =
     toInternalSchema(rdf).flatMap(restructure(_, ctx))

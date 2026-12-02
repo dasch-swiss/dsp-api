@@ -8,6 +8,7 @@ package org.knora.webapi.slice.resources.repo
 import org.apache.jena.rdf.model.Model
 import org.apache.jena.rdf.model.ModelFactory
 import org.apache.jena.rdf.model.Property
+import org.apache.jena.rdf.model.Resource
 
 import scala.jdk.CollectionConverters.*
 
@@ -25,7 +26,7 @@ object PermissionSetTriples {
   /** The graph that holds every permission set. */
   val graph: InternalIri = InternalIri(s"$DataNamedGraphStart/permissionsets")
 
-  private def predicate(level: Permission.ObjectAccess): Iri = Iri.unsafeFrom(level match {
+  def predicate(level: Permission.ObjectAccess): Iri = Iri.unsafeFrom(level match {
     case Permission.ObjectAccess.RestrictedView => KnoraBase.GrantsViewRestricted
     case Permission.ObjectAccess.View           => KnoraBase.GrantsView
     case Permission.ObjectAccess.Modify         => KnoraBase.GrantsModify
@@ -43,24 +44,24 @@ object PermissionSetTriples {
     (sparql"$subject a ${Iri.unsafeFrom(KnoraBase.PermissionSet)} ." +: grants).joinLines
   }
 
-  /** An `INSERT DATA` of the sets' triples into [[graph]]; shared sets are written once. */
-  def insertData(sets: Iterable[PermissionSet]): Fragment = {
-    val triples = sets.toSeq.distinctBy(_.iri).map(apply).joinLines
-    sparql"INSERT DATA { GRAPH ${Iri.unsafeFrom(graph.value)} { $triples } }"
-  }
+  /** An `INSERT DATA` of the sets' triples into [[graph]]; shared sets are written once. Empty for no sets. */
+  def insertData(sets: Iterable[PermissionSet]): Fragment =
+    if (sets.isEmpty) Fragment.empty
+    else {
+      val triples = sets.toSeq.distinctBy(_.iri).map(apply).joinLines
+      sparql"INSERT DATA { GRAPH ${Iri.unsafeFrom(graph.value)} { $triples } }"
+    }
 
   /** `operation` followed by the sets' insert, so object and sets are written in one update request. */
-  def appendTo(operation: String, sets: Iterable[PermissionSet]): String =
-    List(Fragment.raw(s"$operation ;"), insertData(sets)).joinLines.render
+  def withSets(operation: Fragment, sets: Iterable[PermissionSet]): Fragment =
+    if (sets.isEmpty) operation else operation ++ Fragment.raw("\n;\n") ++ insertData(sets)
+
+  /** As [[withSets]] for an operation rendered elsewhere; the separator sits on its own line so a trailing comment cannot swallow it. */
+  def withSets(operation: String, sets: Iterable[PermissionSet]): String =
+    withSets(Fragment.raw(operation), sets).render
 
   private val grantPredicates: List[String] =
-    List(
-      KnoraBase.GrantsViewRestricted,
-      KnoraBase.GrantsView,
-      KnoraBase.GrantsModify,
-      KnoraBase.GrantsDelete,
-      KnoraBase.GrantsChangeRights,
-    )
+    Permission.ObjectAccess.all.toList.map(predicate(_).value)
 
   /** Removes every client-sent set link, set node and grant triple from `model`; links are derived, never trusted. */
   def stripClientSets(model: Model): Unit = {
@@ -76,24 +77,30 @@ object PermissionSetTriples {
 
   /**
    * Adds `kb:hasPermissionSet` to every subject of `model` that has a `kb:hasPermissions` literal, and returns the
-   * triples of the sets it links, each distinct set once. Fails with the first literal that is not a valid set.
+   * triples of the sets it links, each distinct set once. Fails with the first object that is not a valid set literal;
+   * `model` is left untouched then.
    */
   def linkAll(model: Model): Either[String, Model] = {
-    val hasPermissions: Property = model.createProperty(KnoraBase.HasPermissions)
-    val link: Property           = model.createProperty(KnoraBase.HasPermissionSet)
-    val literals                 = model.listStatements(null, hasPermissions, null).asScala.toList
-    val sets                     = ModelFactory.createDefaultModel()
-    literals
-      .foldLeft[Either[String, Unit]](Right(())) { (acc, st) =>
-        for {
-          _   <- acc
-          set <- PermissionSet.from(st.getObject.asLiteral.getLexicalForm)
-        } yield {
-          model.add(st.getSubject, link, model.createResource(set.iri.value))
-          val _ = sets.add(setModel(set))
+    val hasPermissions: Property                                = model.createProperty(KnoraBase.HasPermissions)
+    val link: Property                                          = model.createProperty(KnoraBase.HasPermissionSet)
+    val parsed: Either[String, List[(Resource, PermissionSet)]] =
+      model
+        .listStatements(null, hasPermissions, null)
+        .asScala
+        .toList
+        .foldLeft(Right(Nil): Either[String, List[(Resource, PermissionSet)]]) { (acc, st) =>
+          for {
+            done <- acc
+            set  <- if (st.getObject.isLiteral) PermissionSet.from(st.getObject.asLiteral.getLexicalForm)
+                   else Left(s"${KnoraBase.HasPermissions} of ${st.getSubject} is not a literal")
+          } yield (st.getSubject -> set) :: done
         }
-      }
-      .map(_ => sets)
+    parsed.map { linked =>
+      val sets = ModelFactory.createDefaultModel()
+      linked.foreach((subject, set) => model.add(subject, link, model.createResource(set.iri.value)))
+      linked.map(_._2).distinctBy(_.iri).foreach(set => sets.add(setModel(set)))
+      sets
+    }
   }
 
   private def setModel(set: PermissionSet): Model = {

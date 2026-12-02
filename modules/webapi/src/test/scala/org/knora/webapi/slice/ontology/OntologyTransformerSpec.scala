@@ -175,7 +175,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
   private val dataNamedGraph = ProjectService.projectDataNamedGraphV2(project).value
 
   /**
-   * Stage-2: drives the full `toKnoraBase` with a fixed clock so synthesised dates are deterministic. The output is
+   * Stage-2: drives the full `toKnoraBaseWithSets` with a fixed clock so synthesised dates are deterministic. The output is
    * NQuads with every quad in the project's data named graph; the assertion extracts that named model and checks
    * nothing landed in any other graph.
    */
@@ -184,7 +184,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
       for {
         inputPath   <- ZIO.acquireRelease(writeTempFile(".jsonld", jsonLd).orDie)(deleteIfExists)
         _           <- TestClock.setTime(knownInstant)
-        outputPath  <- transformer(_.toKnoraBase(inputPath, ctx))
+        outputPath  <- transformer(_.toKnoraBaseWithSets(inputPath, ctx).map(_.data))
         actualNQ    <- ZIO.attempt(new String(Files.readAllBytes(outputPath), StandardCharsets.UTF_8))
         dataset     <- DatasetOps.from(actualNQ, Lang.NQUADS).mapError(new RuntimeException(_))
         graphNames   = dataset.listModelNames().asScala.map(_.getURI).toList
@@ -203,13 +203,13 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     copy.removeAll(null, copy.createProperty(KnoraBase.HasPermissionSet), null)
   }
 
-  /** Stage-2: drives `toKnoraBase` expecting a `TransformerError`, returning the `Exit` for message assertions. */
+  /** Stage-2: drives `toKnoraBaseWithSets` expecting a `TransformerError`, returning the `Exit` for message assertions. */
   private def runTransformStage2Failure(jsonLd: String) =
     ZIO.scoped {
       for {
         inputPath <- ZIO.acquireRelease(writeTempFile(".jsonld", jsonLd).orDie)(deleteIfExists)
         _         <- TestClock.setTime(knownInstant)
-        exit      <- transformer(_.toKnoraBase(inputPath, ctx)).exit
+        exit      <- transformer(_.toKnoraBaseWithSets(inputPath, ctx).map(_.data)).exit
       } yield exit
     }
 
@@ -1214,7 +1214,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
       for {
         inputPath <- ZIO.acquireRelease(writeTempFile(".jsonld", jsonLd).orDie)(deleteIfExists)
         _         <- TestClock.setTime(knownInstant)
-        exit      <- transformer(_.toKnoraBase(inputPath, ctx)).exit
+        exit      <- transformer(_.toKnoraBaseWithSets(inputPath, ctx).map(_.data)).exit
       } yield exit
     }
 
@@ -1487,7 +1487,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
       for {
         inputPath  <- ZIO.acquireRelease(writeTempFile(".jsonld", jsonLd).orDie)(deleteIfExists)
         _          <- TestClock.setTime(knownInstant)
-        outputPath <- transformer(_.toKnoraBase(inputPath, ctx))
+        outputPath <- transformer(_.toKnoraBaseWithSets(inputPath, ctx).map(_.data))
         actualNQ   <- ZIO.attempt(new String(Files.readAllBytes(outputPath), StandardCharsets.UTF_8))
         dataset    <- DatasetOps.from(actualNQ, Lang.NQUADS).mapError(new RuntimeException(_))
       } yield dataset.getNamedModel(dataNamedGraph)
@@ -2692,6 +2692,33 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
         case Left(_)  => assertTrue(true)
         case Right(_) => assertTrue(false)
       }
+    },
+    test("rejects a permission object that is not a literal, naming its subject") {
+      val model = ModelFactory.createDefaultModel()
+      model.add(
+        model.createResource(resourceIri.value),
+        model.createProperty(KnoraBase.HasPermissions),
+        model.createResource("http://rdfh.ch/0001/not-a-literal"),
+      )
+      PermissionSetTriples.linkAll(model) match {
+        case Left(message) => assertTrue(message.contains(resourceIri.value))
+        case Right(_)      => assertTrue(false)
+      }
+    },
+    test("adds no link when a later literal is invalid") {
+      val model   = ModelFactory.createDefaultModel()
+      val hasPerm = model.createProperty(KnoraBase.HasPermissions)
+      model.add(model.createResource(resourceIri.value), hasPerm, "CR knora-admin:Creator")
+      model.add(model.createResource("http://rdfh.ch/0001/other"), hasPerm, "not a permission")
+      val result = PermissionSetTriples.linkAll(model)
+      assertTrue(
+        result.isLeft,
+        !model.contains(
+          null,
+          model.createProperty(KnoraBase.HasPermissionSet),
+          null.asInstanceOf[org.apache.jena.rdf.model.RDFNode],
+        ),
+      )
     },
   )
 
