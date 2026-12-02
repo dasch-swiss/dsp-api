@@ -50,6 +50,8 @@ import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.jena.DatasetOps
 import org.knora.webapi.slice.common.jena.ModelOps
+import org.knora.webapi.slice.resources.domain.PermissionSet
+import org.knora.webapi.slice.resources.repo.PermissionSetTriples
 import org.knora.webapi.slice.resources.repo.service.value.queries.InsertValueQueryBuilder
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.slice.standoff.service.StandoffMappingServiceInMemory
@@ -186,12 +188,20 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
         actualNQ    <- ZIO.attempt(new String(Files.readAllBytes(outputPath), StandardCharsets.UTF_8))
         dataset     <- DatasetOps.from(actualNQ, Lang.NQUADS).mapError(new RuntimeException(_))
         graphNames   = dataset.listModelNames().asScala.map(_.getURI).toList
-        actual       = dataset.getNamedModel(dataNamedGraph)
+        actual       = withoutSetLinks(dataset.getNamedModel(dataNamedGraph))
         defaultEmpty = dataset.getDefaultModel.isEmpty
         expected    <- ModelOps.fromTurtle(expectedTurtle)
         iso          = actual.isIsomorphicWith(expected)
       } yield assertTrue(iso, defaultEmpty, graphNames == List(dataNamedGraph)).label(actualNQ)
     }
+
+  private val setsGraph = PermissionSetTriples.graph.value
+
+  /** The expected Turtle of the stage-2 suites predates the set link, which the permission-set suite covers. */
+  private def withoutSetLinks(model: Model): Model = {
+    val copy = ModelFactory.createDefaultModel().add(model)
+    copy.removeAll(null, copy.createProperty(KnoraBase.HasPermissionSet), null)
+  }
 
   /** Stage-2: drives `toKnoraBase` expecting a `TransformerError`, returning the `Exit` for message assertions. */
   private def runTransformStage2Failure(jsonLd: String) =
@@ -2620,6 +2630,71 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     },
   )
 
+  private val permissionSets = suite("Stage 2 — permission sets")(
+    test("links each hasPermissions literal to its set, emits each distinct set once, and ignores a forged link") {
+      val forged = "http://rdfh.ch/permissionsets/v1/00000000000000000000000000000000"
+      val json   =
+        s"""
+           |[{
+           |    "@id": "$resourceIri",
+           |    "@type": "${onto}Example",
+           |    "rdfs:label": "test",
+           |    "${knoraApi}hasPermissionSet": { "@id": "$forged" },
+           |    "${onto}testBoolean": {
+           |      "@id": "$valueIri",
+           |      "@type": "${knoraApi}BooleanValue",
+           |      "${knoraApi}booleanValueAsBoolean": { "@type": "${xsd}boolean", "@value": true }
+           |    },
+           |    "@context": { "rdfs": "http://www.w3.org/2000/01/rdf-schema#" }
+           |}, {
+           |    "@id": "$forged",
+           |    "@type": "http://www.knora.org/ontology/knora-base#PermissionSet",
+           |    "http://www.knora.org/ontology/knora-base#grantsView": { "@id": "http://www.knora.org/ontology/knora-admin#UnknownUser" }
+           |}]""".stripMargin
+      ZIO.scoped {
+        for {
+          input   <- ZIO.acquireRelease(writeTempFile(".jsonld", json).orDie)(deleteIfExists)
+          _       <- TestClock.setTime(knownInstant)
+          output  <- transformer(_.toKnoraBaseWithSets(input, ctx))
+          dataNq  <- ZIO.attempt(new String(Files.readAllBytes(output.data), StandardCharsets.UTF_8))
+          setsNq  <- ZIO.attempt(new String(Files.readAllBytes(output.permissionSets), StandardCharsets.UTF_8))
+          dataDs  <- DatasetOps.from(dataNq, Lang.NQUADS).mapError(new RuntimeException(_))
+          setsDs  <- DatasetOps.from(setsNq, Lang.NQUADS).mapError(new RuntimeException(_))
+          data     = dataDs.getNamedModel(dataNamedGraph)
+          sets     = setsDs.getNamedModel(setsGraph)
+          link     = data.createProperty(KnoraBase.HasPermissionSet)
+          linked   = data.listObjectsOfProperty(link).asScala.map(_.asResource.getURI).toSet
+          expected = PermissionSet.from(defaultDoap).toOption.get.iri.value
+          setNodes =
+            sets
+              .listSubjectsWithProperty(sets.createProperty(Rdf.Type), sets.createResource(KnoraBase.PermissionSet))
+              .asScala
+              .map(_.getURI)
+              .toList
+          linkCount = data.listStatements(null, link, null).asScala.size
+        } yield assertTrue(
+          linked == Set(expected),
+          linkCount == 2,
+          setNodes == List(expected),
+          !data.contains(data.createResource(forged), null, null.asInstanceOf[org.apache.jena.rdf.model.RDFNode]),
+          !sets.containsResource(sets.createResource(forged)),
+        )
+      }
+    },
+    test("rejects a payload permission literal that is not a valid set") {
+      val model = ModelFactory.createDefaultModel()
+      model.add(
+        model.createResource(resourceIri.value),
+        model.createProperty(KnoraBase.HasPermissions),
+        "not a permission",
+      )
+      PermissionSetTriples.linkAll(model) match {
+        case Left(_)  => assertTrue(true)
+        case Right(_) => assertTrue(false)
+      }
+    },
+  )
+
   override def spec = suite("OntologyTransformerSpec")(
     simpleScalarValues,
     iriRefValues,
@@ -2627,6 +2702,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     dateValues,
     graphHandling,
     resourceMetadata,
+    permissionSets,
     valueHasString,
     dateValuesStage2,
     linkValuesStage2,

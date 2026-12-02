@@ -69,11 +69,15 @@ import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.jena.RdfDataMgr
+import org.knora.webapi.slice.resources.repo.PermissionSetTriples
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.store.iiif.api.FileMetadataSipiResponse
 import org.knora.webapi.store.iiif.api.SipiService
 
 final case class TransformerError(message: String)
+
+/** The stage-2 output: the data in the project's data graph, and the permission sets it links to in the sets graph. */
+final case class KnoraBaseOutput(data: Path, permissionSets: Path)
 
 /**
  * Supplies the metadata that cannot be derived from the input JSON-LD or from `Clock`.
@@ -103,6 +107,14 @@ final class OntologyTransformer(
    * `Scope` closes.
    */
   def toKnoraBase(rdf: Path, ctx: ConversionContext): ZIO[Scope, TransformerError, Path] =
+    toKnoraBaseWithSets(rdf, ctx).map(_.data)
+
+  /**
+   * As [[toKnoraBase]], also returning the permission sets that the data's `hasPermissionSet` links point to, as
+   * NQuads in the sets graph. The two files are separate because the import validates the data file alone, which must
+   * hold exactly one named graph.
+   */
+  def toKnoraBaseWithSets(rdf: Path, ctx: ConversionContext): ZIO[Scope, TransformerError, KnoraBaseOutput] =
     toInternalSchema(rdf).flatMap(restructure(_, ctx))
 
   /**
@@ -131,12 +143,14 @@ final class OntologyTransformer(
   /**
    * Stage 2 — structural transformations on the stage-1 NQuads to produce valid `knora-base`. Loads the bounded
    * intermediate file into a Jena [[Model]] so cross-triple context is available. The output is written as NQuads
-   * with every quad assigned to the project's data named graph, ready to stream into the triplestore.
+   * with every quad of the data assigned to the project's data named graph, ready to stream into the triplestore; the
+   * permission sets go to a second file in their own graph.
    */
-  private def restructure(nq: Path, ctx: ConversionContext): ZIO[Scope, TransformerError, Path] =
+  private def restructure(nq: Path, ctx: ConversionContext): ZIO[Scope, TransformerError, KnoraBaseOutput] =
     (for {
       now   <- Clock.instant
       model <- RdfDataMgr.loadModel(nq, Lang.NTRIPLES)
+      _     <- ZIO.attempt(PermissionSetTriples.stripClientSets(model))
       _     <- addResourceMetadata(model, ctx, now)
       _     <- addValueMetadata(model, ctx, now)
       // addTextValueType must precede convertRichtextValues: the latter drops textValueAsXml, the FormattedText vs
@@ -150,12 +164,15 @@ final class OntologyTransformer(
       _ <- convertRichtextValues(model, now)
       // convertFileValues must precede addValueHasString: it emits internalFilename, from which the string
       // pass derives valueHasString. It is a real effect (it fetches file metadata from dsp-ingest).
-      _    <- convertFileValues(model, ctx)
-      _    <- ZIO.attempt(addValueHasString(model))
-      kb   <- tempFile("onto-transformer-kb-", ".nq")
-      graph = ProjectService.projectDataNamedGraphV2(ctx.attachedToProject)
-      _    <- writeNQuads(model, graph.value, kb)
-    } yield kb)
+      _      <- convertFileValues(model, ctx)
+      _      <- ZIO.attempt(addValueHasString(model))
+      sets   <- ZIO.fromEither(PermissionSetTriples.linkAll(model)).mapError(new IllegalArgumentException(_))
+      kb     <- tempFile("onto-transformer-kb-", ".nq")
+      setsNq <- tempFile("onto-transformer-sets-", ".nq")
+      graph   = ProjectService.projectDataNamedGraphV2(ctx.attachedToProject)
+      _      <- writeNQuads(model, graph.value, kb)
+      _      <- writeNQuads(sets, PermissionSetTriples.graph.value, setsNq)
+    } yield KnoraBaseOutput(kb, setsNq))
       .mapError(e => TransformerError(s"Failed to restructure RDF: ${e.getMessage}"))
 
   /** Writes the model as NQuads with every quad assigned to the given named graph. */
