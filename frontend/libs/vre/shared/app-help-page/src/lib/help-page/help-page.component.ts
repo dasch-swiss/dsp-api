@@ -50,7 +50,7 @@ export class HelpPageComponent implements OnInit {
     {
       title: 'DSP-APP ',
       text: 'pages.help.software.dspApp',
-      url: 'https://github.com/dasch-swiss/dsp-app/releases/tag/v',
+      url: 'https://github.com/dasch-swiss/dsp-api/releases/tag/dsp-app-v',
       urlText: 'pages.help.software.releaseNotes',
     },
     {
@@ -99,7 +99,7 @@ export class HelpPageComponent implements OnInit {
 
     this.support[0].url += `${this.dsp.environment}: ${this.dsp.release}`;
 
-    this.releaseNotesUrl = `https://github.com/dasch-swiss/dsp-app/releases/tag/v${this.appVersion}`;
+    this.releaseNotesUrl = `https://github.com/dasch-swiss/dsp-api/releases/tag/dsp-app-v${this.appVersion}`;
 
     this._versionApiService.getVersion().subscribe(apiVersion => {
       this.apiVersion = apiVersion;

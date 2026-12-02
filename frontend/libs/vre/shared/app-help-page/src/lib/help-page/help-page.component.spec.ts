@@ -83,6 +83,13 @@ describe('HelpPageComponent', () => {
     expect(text).toContain('Sipi');
   });
 
+  it('links the release notes to the dsp-app tag in dsp-api', () => {
+    const component = fixture.componentInstance;
+    expect(component.releaseNotesUrl).toMatch(
+      /^https:\/\/github\.com\/dasch-swiss\/dsp-api\/releases\/tag\/dsp-app-v\d+\.\d+\.\d+/
+    );
+  });
+
   it('renders no unresolved translation keys', () => {
     expect(fixture.nativeElement.textContent).not.toContain('pages.help.');
   });
