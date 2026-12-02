@@ -30,6 +30,7 @@ status: in-progress
 | 3 | reviewed | dsp-api@1eda35fc9 | 1 |
 | 4 | reviewed | dsp-api@bc9a598f2 | 1 |
 | 5 | reviewed | dsp-api@eb0b4f66d | 1 |
+| 6 | reviewed | dsp-api@d77082c28 | 1 |
 
 ## Chunk queue
 
@@ -59,6 +60,9 @@ status: in-progress
 | 5.1 | dsp-api | complete | 2dadf8bdf | PermissionSetBackfill + PermissionSetBackfillQuery, run from Db.init behind an ASK guard; AppState BackfillingPermissionSets; SparqlTimeout tier; IT spec | none |
 | 5.2 | dsp-api | complete | 6c7852f69 | bench tuning: DISTINCT literals and an unfiltered per-literal count instead of a grouped NOT EXISTS count; 1 M batches planned from the count | none |
 | 5.3 | dsp-api | complete | b7765c094 | review fixes: failure logged, not fatal; per-literal ASK skips linked literals (no blind batches on resume, no rework for unparseable leftovers); capped drain; 10 min timeout; graph constants; HTTP store reset runs the backfill; ARCH-MAP and timeout docs | none |
+| 6.1 | dsp-api | complete | 5a0bbf9b4 | migration import sanitizes the bag (Jena two-pass stream) and backfills the project data graph, failing if an object stays unlinked; e2e round trip and forged-bag specs | none |
+| 6.2 | dsp-api | complete | f3bdb323b | PermissionSetConsistency: distinct (literal, set) pairs compared in Scala, plus one-sided counts; IT spec | none |
+| 6.3 | dsp-api | complete | bee9d7aeb, b6aa57c4b | review fixes: admin.nq sanitized too (its admin graph is uploaded as-is); unparseable data literals rejected before upload; COUNT(DISTINCT); ARCH-MAP and migration docs | none |
 
 ## Deferrals
 
@@ -77,6 +81,7 @@ status: in-progress
   rescan already-linked objects, the prototype's 64 k/s used one unbounded update per literal; kept bounded for
   transaction size and resumability; dev's 11.8 M links take about 4.5 min instead of 3
 - Phase 5: a backfill failure is logged and startup continues (the plan implied it ran like the other init steps)
+- Phase 6: the project data import needs no backfill step: since Phase 4 it derives links and sets itself
 - Phase 4: the lint scans Scala main sources only (the ontology and SHACL files are not on the allow-list); it also ratchets writers of hasPermissions
 - Phase 4: the bulk import writes the sets to a separate N-Quads file, because the SHACL validator takes one graph per file
 - Phase 3: links are inserted before the hasPermissions line (pure-addition diffs), not after it as the plan said
@@ -105,4 +110,13 @@ status: in-progress
   the API against it (local benchmark data only)
 - Phase 5: dismissed: summary type kept removed per review; the guard ASK cost on a fully linked prod store is
   unmeasured (one full scan per boot; about 3 s per 1.3 M objects on the bench)
-- Phase 5: full e2e green, including the Sipi specs that failed locally in Phases 2-4
+- Phase 5: correction: the closing test-it and e2e runs overlapped a local API holding port 3333, so they likely
+  ran no tests; the "full e2e green" was not evidence. Phase 6 reran both on the Phase 5 code plus Phase 6:
+  test-it 1033 tests green; e2e 1915 tests, 44 failures, all Sipi/ingest uploads (the ingest could not reach the
+  Docker daemon), as in Phases 2-4
+- Phase 6: after the review fixes: test-unit green; test-it 1033 tests green; e2e 1915 tests, the same 44 Sipi/ingest
+  upload failures (ingest cannot reach the Docker daemon at /var/run/docker.sock), nothing else
+- Phase 6: H2 (run the consistency check on stage and prod) has no runner: the check is a repo method with no
+  endpoint or startup hook; decide at ship
+- Phase 7: the read check must take grants only from the permission-sets graph (`GRAPH <.../permissionsets>`),
+  so a link or grant written into another graph is never trusted (Phase 6 security review)

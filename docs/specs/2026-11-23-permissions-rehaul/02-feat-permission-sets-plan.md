@@ -287,19 +287,20 @@ literal later must migrate it.
 
 #### Phase 6: Imports and the consistency check
 
-- [ ] Project migration import (`ProjectMigrationImportService.scala:494-507`): drop every `kb:hasPermissionSet`
+- [x] Project migration import (`ProjectMigrationImportService.scala:494-507`): drop every `kb:hasPermissionSet`
   triple and every set from the bag's data, then run the backfill for the project's data graph after upload.
-- [ ] Project data import (`ProjectDataImportService.scala:192`): run the backfill for the uploaded graph.
-- [ ] Integration test: export a project and import it into an empty store; the links and sets match the
+- [x] Project data import (`ProjectDataImportService.scala:192`): run the backfill for the uploaded graph.
+  Covered since Phase 4: the bulk import derives the links and sets itself, so no backfill runs after it.
+- [x] Integration test: export a project and import it into an empty store; the links and sets match the
   source.
-- [ ] Integration test: a bag whose objects link to a forged set, or whose set triples add a grant, is imported
+- [x] Integration test: a bag whose objects link to a forged set, or whose set triples add a grant, is imported
   with sets and links regenerated from the literals.
-- [ ] Add the consistency check from D5 as a repo method:
+- [x] Add the consistency check from D5 as a repo method:
     - `SELECT DISTINCT ?literal ?set` over data graphs, each pair compared in Scala with `PermissionSet.from`;
     - a second query counting objects with only one of the two.
-- [ ] Integration test: the consistency check reports nothing on the test data, and reports a seeded mismatch.
-- [ ] Run `just test-unit`, `just test-it` and `just test-e2e`; they pass.
-- [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
+- [x] Integration test: the consistency check reports nothing on the test data, and reports a seeded mismatch.
+- [x] Run `just test-unit`, `just test-it` and `just test-e2e`; they pass.
+- [x] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
 
 #### Phase 7: Read check and characterization tests
 
