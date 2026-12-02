@@ -1,0 +1,10 @@
+FILTER EXISTS {
+  ?res <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?psSet .
+  {
+    GRAPH <http://www.knora.org/data/permissionsets> { ?psSet ?psLevel ?psPrincipal }
+    VALUES ?psLevel { <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-base#grantsDelete> <http://www.knora.org/ontology/knora-base#grantsModify> <http://www.knora.org/ontology/knora-base#grantsView> <http://www.knora.org/ontology/knora-base#grantsViewRestricted> }
+    VALUES (?project ?psPrincipal) {
+      (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+    }
+  }
+}
