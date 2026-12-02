@@ -22,6 +22,7 @@ modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/DeleteLinkQu
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/DeleteValueQuery.scala  # writer; writes the hasPermissionSet link alongside
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/GetGraphDataQuery.scala  # reader, query projection only
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/GetResourcePropertiesAndValuesQuery.scala  # reader, query projection only
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/PermissionSetBackfillQuery.scala  # backfill; links objects whose literal already exists
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/PermissionSetTriples.scala  # the link renderer
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/SearchResultResourcesQuery.scala  # reader, query projection only
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/ValueObjectPredicates.scala  # reader, query projection only
@@ -30,4 +31,3 @@ modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/service/Reso
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/service/ValueQueries.scala  # writer; writes the hasPermissionSet link alongside
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/service/value/queries/InsertValueQueryBuilder.scala  # writer; writes the hasPermissionSet link alongside
 modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/upgrade/plugins/UpgradePluginPR1372.scala  # upgrade plugin, runs before permission sets exist
-modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/PermissionSetBackfillQuery.scala  # writer; writes the hasPermissionSet link alongside

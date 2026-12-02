@@ -96,7 +96,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         inventory a new slice usually registers in too.
 - **Durable state**: `State`, an in-memory `Ref[AppState]`, single writer `Db` via `setState` during boot.
     Process-local, not persisted. Triplestore and ontology-cache writes belong to webapi-triplestore and
-    webapi-ontology; `Db.init` only orchestrates the sequence.
+    webapi-ontology; `Db.init` only orchestrates the sequence. It calls the webapi-resources
+    `PermissionSetBackfill` in state `BackfillingPermissionSets`, between `RepositoryUpToDate` and
+    `LoadingOntologies`; a failure there is logged, not fatal.
     - `modules/webapi/BUILD.bazel` defines the `webapi` library, the `app` binary, the `test` junit target
         and the `image_amd64` / `image_arm64` / `index` / `load` / `push` targets for `daschswiss/knora-api`.
         Both images layer `//modules/sipi:runtime_fs_{amd64,arm64}` (Sipi CLI, `ffmpeg`, `ffprobe` for ingest).
@@ -524,7 +526,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - The test-only `TriplestoreServiceInMemory` lets most unit specs avoid a live Fuseki;
         `TriplestoreServiceLive` behavior is exercised only by test-it.
     - The `SparqlTimeout` tiers (Standard, Maintenance, Gravsearch, Search, SearchProbe, ViewRestrictions,
-        ViewRestrictionsCounts, added in DEV-6864) are a load-bearing budget scheme; a new caller picks a tier
+        ViewRestrictionsCounts, added in DEV-6864; PermissionSetBackfill for the startup link backfill) are a load-bearing budget scheme; a new caller picks a tier
         deliberately.
 
 ### webapi-sipi-client
@@ -820,7 +822,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `ValueContentValidator`, `ResourcesResponderV2`, `ValuesResponderV2`, `CreateResourceV2Handler`,
     `ResourceUtilV2`, `ReadResourceV2`, `ValueContentV2`, `TextValueShape`, `ResourceReadyToCreate`,
     `SparqlTemplateLinkUpdate`, `IiifImageRequestUrl`, `ValueHasXmlBackfillService`, `ValueHasXmlBackfillRepo`,
-    `ValueHasXmlRenderer`, `ValueHasXmlBackfillQuery`, `StandoffLinkRefCountQuery`,
+    `ValueHasXmlRenderer`, `ValueHasXmlBackfillQuery`, `PermissionSetBackfill`, `PermissionSetBackfillQuery`, `StandoffLinkRefCountQuery`,
     `StandoffLinkRefCountRepo`, `StandoffLinkRefCountRepoLive`, `StandoffLinkRefCountMismatch`, `StandoffLinkRefCountService`,
     `GetResourceInfoQuery`, `ResourceMetadataRules`, `FairResourcesLive`, `BatchEditService`, `BatchEdit`,
     `BatchEditOutcome`, the object-access gate in `slice/resources/access` (`ObjectAccess`, `AccessRequest`,
@@ -931,6 +933,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `ChangeLinkMetadataQuery` and `OntologyTransformer` (the v3 bulk import). Guard: the lint ratchet above;
         the data check arrives with the consistency check. The project migration import does not yet regenerate
         the links (planned).
+    - `PermissionSetBackfill` (`PermissionSetBackfillQuery`) is the startup writer that links objects whose
+        literal exists: `Db.init` runs it after the upgrade and before the ontologies load, and
+        `StoreRestService` after an HTTP reset. The guard `runIfNeeded` skips it when every object is linked.
+        Test: `PermissionSetBackfillSpec`.
     - `knora-base:valueHasXml` has three writers: the value and resource write paths (`InsertValueQueryBuilder`,
         `CreateResourceV2Handler`) and the backfill INSERT (`ValueHasXmlBackfillQuery.insertXml`), which render
         through `TextValueContentV2.computedValueHasXml`, and the v3 bulk import

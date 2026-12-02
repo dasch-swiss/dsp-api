@@ -70,10 +70,12 @@ object Db { self =>
       ZIO.serviceWithZIO[RepositoryUpdater](_.maybeUpgradeRepository).tap(r => ZIO.logInfo(r.message)) *>
       setState(AppState.RepositoryUpToDate)
 
-  // A failure dies like any startup step; an unparseable literal is logged, not failed.
+  // The step is resumable and no reader depends on the links yet, so a failure is logged and startup goes on.
   private def backfillPermissionSets =
     setState(AppState.BackfillingPermissionSets) *>
-      ZIO.serviceWithZIO[PermissionSetBackfill](_.runIfNeeded).unit
+      ZIO
+        .serviceWithZIO[PermissionSetBackfill](_.runIfNeeded)
+        .catchAll(e => ZIO.logErrorCause("Permission set backfill failed, continuing startup", Cause.fail(e)))
 
   private def refreshCache =
     setState(AppState.LoadingOntologies) *>

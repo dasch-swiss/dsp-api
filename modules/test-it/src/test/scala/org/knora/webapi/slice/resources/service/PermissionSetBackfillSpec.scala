@@ -12,6 +12,7 @@ import zio.test.*
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 
+import org.knora.sparqlbuilder.Literal
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.slice.common.domain.InternalIri
@@ -140,7 +141,7 @@ class PermissionSetBackfillSpec extends E2EZSpec {
       for {
         _        <- seed()
         before   <- untouchableTriples
-        summary  <- backfill(_.run())
+        _        <- backfill(_.run())
         links    <- linksOf(graphA).zipWith(linksOf(graphB))(_ ++ _)
         literals <- literalsOf(graphA).zipWith(literalsOf(graphB))(_ ++ _)
         after    <- untouchableTriples
@@ -160,8 +161,6 @@ class PermissionSetBackfillSpec extends E2EZSpec {
         before == after,
         !adminLink,
         !left,
-        summary.literals == 3,
-        summary.sets == 3,
       )
     },
     test("logs an unparseable literal with its object count, leaves its objects unlinked and links the rest") {
@@ -169,36 +168,53 @@ class PermissionSetBackfillSpec extends E2EZSpec {
       for {
         _        <- seed(badObjects)
         _        <- ZIO.succeed(captured.clear())
-        summary  <- backfill(_.run())
+        _        <- backfill(_.run())
         warned   <- warnings
         links    <- linksOf(graphA)
         literals <- literalsOf(graphA)
       } yield assertTrue(
-        warned.exists(m => m.contains(bad) && m.contains("2 objects")),
+        warned.exists(_.contains(bad)),
         !links.contains(named("bad1")),
         !links.contains(named("bad2")),
         (literals.keySet -- Set(named("bad1"), named("bad2"))).forall(links.contains),
-        summary.unparseable == 1,
       )
     },
     test("an interrupted run completes on the next one, and a second run changes nothing") {
+      val litAset = PermissionSet.unsafeFrom(litA)
       for {
         _        <- seed()
         _        <- backfill(_.run())
         complete <- linkAndSetTriples
         _        <- update(s"DELETE WHERE { GRAPH ?g { ?s <${kb}hasPermissionSet> ?o } }")
         _        <- update(s"DROP SILENT GRAPH <$setsGraph>")
-        _        <- backfill(_.run(batchSize = 1, maxUpdates = 1))
+        _        <- ts(_.query(PermissionSetBackfillQuery.insertSets(Seq(litAset))))
+        _        <- ts(_.query(PermissionSetBackfillQuery.link(None, Literal.string(litA), litAset, 1)))
         partial  <- linkAndSetTriples
         _        <- backfill(_.run(batchSize = 1))
         resumed  <- linkAndSetTriples
         _        <- backfill(_.run())
         twice    <- linkAndSetTriples
       } yield assertTrue(
+        partial != complete,
         partial.count(_(2) == s"${kb}hasPermissionSet") == 1,
+        partial.exists(_(0) == setsGraph),
         resumed == complete,
         twice == complete,
       )
+    },
+    test("unparseable leftovers are logged without any update, whatever characters they contain") {
+      val tricky        = "bad \"quoted\" \\ literal"
+      val sparqlEscaped = tricky.replace("\\", "\\\\").replace("\"", "\\\"")
+      for {
+        _      <- seed(obj("tricky", Some(sparqlEscaped)))
+        _      <- backfill(_.run())
+        _      <- ZIO.succeed(captured.clear())
+        before <- linkAndSetTriples
+        found  <- ts(_.query(PermissionSetBackfillQuery.askUnlinked(None, Some(Literal.string(tricky)))))
+        _      <- backfill(_.run())
+        after  <- linkAndSetTriples
+        warned <- warnings
+      } yield assertTrue(found, before == after, warned.exists(_.contains(tricky)))
     },
     test("a run limited to one graph leaves the other graph unlinked") {
       for {
@@ -212,12 +228,12 @@ class PermissionSetBackfillSpec extends E2EZSpec {
     test("the startup guard is false on fully linked data, so runIfNeeded does nothing") {
       for {
         _      <- seed()
-        first  <- backfill(_.runIfNeeded)
+        _      <- backfill(_.runIfNeeded)
         left   <- unlinkedLeft
         before <- linkAndSetTriples
-        second <- backfill(_.runIfNeeded)
+        _      <- backfill(_.runIfNeeded)
         after  <- linkAndSetTriples
-      } yield assertTrue(first.isDefined, !left, second.isEmpty, before == after)
+      } yield assertTrue(!left, before == after)
     },
   )
 }

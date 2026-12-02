@@ -14,9 +14,6 @@ import org.knora.webapi.slice.resources.domain.PermissionSet
 import org.knora.webapi.slice.resources.repo.PermissionSetBackfillQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
-/** What a [[PermissionSetBackfill]] run did. */
-final case class PermissionSetBackfillSummary(literals: Int, sets: Int, unparseable: Int)
-
 /**
  * Links every object that has a permissions literal but no permission-set link to the
  * set of that literal, writing missing sets first. Each update links a bounded number of objects, and an object
@@ -26,87 +23,74 @@ final case class PermissionSetBackfillSummary(literals: Int, sets: Int, unparsea
 final class PermissionSetBackfill(triplestore: TriplestoreService) {
 
   /** Runs the backfill over the data graphs, unless every object is linked already. */
-  def runIfNeeded: Task[Option[PermissionSetBackfillSummary]] =
+  def runIfNeeded: Task[Unit] =
     triplestore
       .query(PermissionSetBackfillQuery.askUnlinked(None, None))
-      .flatMap(needed => if (needed) run().asSome else ZIO.logInfo("Permission set backfill: nothing to do").as(None))
+      .flatMap(needed => if (needed) run() else ZIO.logInfo("Permission set backfill: nothing to do"))
 
   /**
    * @param graph      limits the run to one data graph
    * @param batchSize  the most objects one update links
-   * @param maxUpdates stops the run after this many link updates, as an interruption would
    */
-  def run(
-    graph: Option[InternalIri] = None,
-    batchSize: Int = PermissionSetBackfill.BatchSize,
-    maxUpdates: Int = Int.MaxValue,
-  ): Task[PermissionSetBackfillSummary] =
+  def run(graph: Option[InternalIri] = None, batchSize: Int = PermissionSetBackfill.BatchSize): Task[Unit] =
     for {
       start    <- Clock.nanoTime
       iri      <- ZIO.foreach(graph)(g => ZIO.fromEither(Iri.from(g.value)).mapError(new IllegalArgumentException(_)))
       literals <- triplestore.query(PermissionSetBackfillQuery.selectLiterals(iri))
-      counts   <- ZIO.foreach(literals.results.bindings.map(_.rowMap("p"))) { literal =>
-                  triplestore
-                    .query(PermissionSetBackfillQuery.countObjects(iri, Literal.string(literal)))
-                    .map(r => literal -> r.results.bindings.headOption.fold(0L)(_.rowMap("n").toLong))
-                }
-      parsed = counts.map((literal, n) => (literal, n, PermissionSet.from(literal)))
-      _     <- ZIO.foreachDiscard(parsed) {
-             case (literal, n, Left(reason)) =>
+      parsed    = literals.results.bindings.map(_.rowMap("p")).map(l => l -> PermissionSet.from(l))
+      _        <- ZIO.foreachDiscard(parsed.collect { case (literal, Left(reason)) => (literal, reason) }) {
+             (literal, reason) =>
                ZIO.logWarning(
-                 s"Permission set backfill: skipped up to $n objects with an unparseable literal '$literal': $reason",
+                 s"Permission set backfill: skipped an unparseable literal '${literal.take(200)}': $reason",
                )
-             case _ => ZIO.unit
            }
-      valid = parsed.collect { case (literal, n, Right(set)) => (literal, n, set) }
-      _    <- ZIO.foreachDiscard(valid.map(_._3).distinctBy(_.iri).grouped(PermissionSetBackfill.SetsPerInsert).toSeq)(
+      pending <- ZIO.filter(parsed.collect { case (literal, Right(set)) => (literal, set) }) { (literal, _) =>
+                   triplestore.query(PermissionSetBackfillQuery.askUnlinked(iri, Some(Literal.string(literal))))
+                 }
+      _ <- ZIO.foreachDiscard(pending.map(_._2).distinctBy(_.iri).grouped(PermissionSetBackfill.SetsPerInsert).toSeq)(
              sets => triplestore.query(PermissionSetBackfillQuery.insertSets(sets)),
            )
-      left <- ZIO.foldLeft(valid)(maxUpdates) { case (budget, (literal, n, set)) =>
-                linkPlanned(iri, literal, n, set, batchSize, budget)
-              }
-      // An object written during the run, or a count below the objects linked, leaves some unlinked.
-      rest <- triplestore.query(PermissionSetBackfillQuery.askUnlinked(iri, None)).when(left > 0).map(_.contains(true))
-      _    <- ZIO
-             .foldLeft(valid)(left) { case (budget, (literal, _, set)) => drain(iri, literal, set, batchSize, budget) }
-             .when(rest)
-      end    <- Clock.nanoTime
-      summary = PermissionSetBackfillSummary(
-                  literals = counts.size,
-                  sets = valid.map(_._3.iri).distinct.size,
-                  unparseable = counts.size - valid.size,
-                )
-      _ <- ZIO.logInfo(
-             s"Permission set backfill: ${summary.literals} literals, ${summary.sets} sets, " +
-               s"${summary.unparseable} unparseable literals, " +
-               s"${Duration.fromNanos(end - start).render}",
+      _   <- ZIO.foreachDiscard(pending)((literal, set) => linkLiteral(iri, literal, set, batchSize))
+      end <- Clock.nanoTime
+      _   <- ZIO.logInfo(
+             s"Permission set backfill: ${parsed.size} literals, ${pending.size} linked, " +
+               s"${parsed.count(_._2.isLeft)} unparseable, ${Duration.fromNanos(end - start).render}",
            )
-    } yield summary
+    } yield ()
 
   private def link(graph: Option[Iri], literal: String, set: PermissionSet, batchSize: Int) =
     triplestore.query(PermissionSetBackfillQuery.link(graph, Literal.string(literal), set, batchSize))
 
-  /** Runs as many bounded updates as `objects` needs, without checking in between; returns the budget left. */
-  private def linkPlanned(
+  private def hasUnlinked(graph: Option[Iri], literal: String) =
+    triplestore.query(PermissionSetBackfillQuery.askUnlinked(graph, Some(Literal.string(literal))))
+
+  /**
+   * Runs the updates the object count plans without checking in between, then checks before each further update.
+   * An object written during the run, or a count below the objects to link, leaves some unlinked; the further
+   * updates are capped so a literal that never gets linked cannot loop.
+   */
+  private def linkLiteral(graph: Option[Iri], literal: String, set: PermissionSet, batchSize: Int): Task[Unit] =
+    for {
+      count  <- triplestore.query(PermissionSetBackfillQuery.countObjects(graph, Literal.string(literal)))
+      objects = count.results.bindings.headOption.fold(0L)(_.rowMap("n").toLong)
+      planned = math.max(1, ((objects + batchSize - 1) / batchSize).toInt)
+      _      <- link(graph, literal, set, batchSize).repeatN(planned - 1)
+      _      <- drain(graph, literal, set, batchSize, planned)
+    } yield ()
+
+  private def drain(
     graph: Option[Iri],
     literal: String,
-    objects: Long,
     set: PermissionSet,
     batchSize: Int,
-    budget: Int,
-  ): Task[Int] = {
-    val planned = math.min(((objects + batchSize - 1) / batchSize).toInt, budget)
-    link(graph, literal, set, batchSize).repeatN(planned - 1).when(planned > 0).as(budget - planned)
-  }
-
-  /** Links the rest of one literal's objects, checking before each update; returns the budget left. */
-  private def drain(graph: Option[Iri], literal: String, set: PermissionSet, batchSize: Int, budget: Int): Task[Int] =
-    if (budget <= 0) ZIO.succeed(budget)
-    else
-      triplestore.query(PermissionSetBackfillQuery.askUnlinked(graph, Some(Literal.string(literal)))).flatMap {
-        case false => ZIO.succeed(budget)
-        case true  => link(graph, literal, set, batchSize) *> drain(graph, literal, set, batchSize, budget - 1)
-      }
+    remaining: Int,
+  ): Task[Unit] =
+    hasUnlinked(graph, literal).flatMap {
+      case false                  => ZIO.unit
+      case true if remaining <= 0 =>
+        ZIO.logWarning(s"Permission set backfill: objects of the literal '$literal' are still unlinked, giving up")
+      case true => link(graph, literal, set, batchSize) *> drain(graph, literal, set, batchSize, remaining - 1)
+    }
 }
 
 object PermissionSetBackfill {

@@ -8,6 +8,7 @@ package org.knora.webapi.slice.resources.repo
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
 import org.knora.webapi.messages.OntologyConstants.NamedGraphs.DataNamedGraphStart
+import org.knora.webapi.slice.admin.AdminConstants
 import org.knora.webapi.slice.resources.domain.PermissionSet
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
@@ -26,7 +27,12 @@ object PermissionSetBackfillQuery {
 
   private val nonObjectGraphs =
     Fragment.join(
-      List("admin", "permissions", "permissionsets").map(n => Iri.unsafeFrom(s"$DataNamedGraphStart/$n").toFragment),
+      List(
+        AdminConstants.adminDataNamedGraph.value,
+        AdminConstants.permissionsDataNamedGraph.value,
+        PermissionSetTriples.graph.value,
+      )
+        .map(g => Iri.unsafeFrom(g).toFragment),
       Fragment.raw(", "),
     )
 

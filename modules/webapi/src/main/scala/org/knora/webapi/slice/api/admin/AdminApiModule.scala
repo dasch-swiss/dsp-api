@@ -41,6 +41,7 @@ import org.knora.webapi.slice.api.admin.service.ViewRestrictionsRestService
 import org.knora.webapi.slice.common.api.*
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.resources.service.PermissionSetBackfill
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
 import org.knora.webapi.slice.resources.service.ValueHasXmlBackfillService
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -66,6 +67,7 @@ object AdminApiModule { self =>
       MaintenanceService &
       OntologyCache &
       PasswordService &
+      PermissionSetBackfill &
       PermissionsResponder &
       ProjectEraseService &
       ProjectExportService &
