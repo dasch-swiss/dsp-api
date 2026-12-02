@@ -1,0 +1,23 @@
+FILTER(BOUND(?project) && EXISTS {
+  {
+    ?res <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+    {
+      GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+      VALUES (?project ?permissionSetReadCheckPrincipal) {
+        (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+        (UNDEF <http://www.knora.org/ontology/knora-admin#KnownUser>)
+        (<http://rdfh.ch/projects/0001> <http://www.knora.org/ontology/knora-admin#ProjectAdmin>)
+        (<http://rdfh.ch/projects/0001> <http://www.knora.org/ontology/knora-admin#ProjectMember>)
+      }
+    }
+    UNION
+    {
+      GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel <http://www.knora.org/ontology/knora-admin#Creator> }
+      ?res <http://www.knora.org/ontology/knora-base#attachedToUser> <http://rdfh.ch/users/admin> .
+    }
+  }
+  UNION
+  {
+    VALUES ?project { <http://rdfh.ch/projects/0001> }
+  }
+})

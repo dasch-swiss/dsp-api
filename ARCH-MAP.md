@@ -919,6 +919,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         the ratchet `tools/lint/permission_set_write_allowlist.txt`, and joins it only once it writes the link.
         Test fixtures' links and sets TTLs are written only by `just link-permission-sets`
         (`PermissionSetFixtures`, rendering through `PermissionSetTriples`) - enforcement: `PermissionSetFixturesSpec`.
+    - Object reads check access only through `PermissionSetReadCheck`, which matches grants in the sets graph
+        only - enforcement: `PermissionSetReadCheckSemanticsSpec` (equivalence with
+        `PermissionUtilADM.getUserPermissionADM`).
     - Every v2 resource and value write runs inside `ObjectAccess.within` (resource erase:
         `withinAsProjectAdmin`; `candelete`: `decideOnly`, no lock, no grant) and takes what it writes from
         the `Grant`'s target; validation that reads object data runs inside the closure, and rules over values

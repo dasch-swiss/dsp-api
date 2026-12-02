@@ -384,6 +384,13 @@ oci_push(
     repository = "index.docker.io/daschswiss/knora-api",
 )
 
+# The dev permission literals, read by the triplestore-backed read-check spec in //modules/test-it.
+filegroup(
+    name = "permission_set_dev_literals",
+    srcs = ["src/test/resources/permission-sets/dev-permission-literals.tsv"],
+    visibility = ["//modules/test-it:__pkg__"],
+)
+
 # Scala sources for the Apache-2.0 SPDX header check (//tools/license). Globs
 # don't cross package boundaries, so each module exposes its own sources.
 filegroup(
