@@ -16,6 +16,7 @@ import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.resources.domain.PermissionSet
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -56,8 +57,12 @@ object ChangeLinkMetadataQuery {
       val newValueCreator   = Iri.unsafeFrom(linkUpdate.newLinkValueCreator)
       val nowLiteral        = Literal.dateTime(now)
 
+      val set    = PermissionSet.unsafeFrom(linkUpdate.newLinkValuePermissions)
+      val setIri = Iri.unsafeFrom(set.iri.value)
+
       val query = Update(
-        sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+        PermissionSetTriples.appendTo(
+          sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                  |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                  |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
                  |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -86,10 +91,11 @@ object ChangeLinkMetadataQuery {
                  |    $newLinkValue knora-base:valueHasUUID ?currentLinkUUID .
                  |    $newLinkValue knora-base:isDeleted false .
                  |    ${maybeComment.whenSome(comment =>
-            sparql"$newLinkValue knora-base:valueHasComment ${Literal.string(comment)} .",
-          )}
+              sparql"$newLinkValue knora-base:valueHasComment ${Literal.string(comment)} .",
+            )}
                  |    $newLinkValue knora-base:attachedToUser $newValueCreator .
                  |    $newLinkValue knora-base:hasPermissions ${Literal.string(linkUpdate.newLinkValuePermissions)} .
+                 |    $newLinkValue knora-base:hasPermissionSet $setIri .
                  |    # Attach the new LinkValue to its containing resource
                  |    $linkSource $linkValueProperty $newLinkValue .
                  |    # Update the link source's last modification date
@@ -115,6 +121,8 @@ object ChangeLinkMetadataQuery {
                  |  # Get the link source's last modification date, if it has one, so we can update it
                  |  OPTIONAL { $linkSource knora-base:lastModificationDate ?linkSourceLastModificationDate . }
                  |}""".render,
+          List(set),
+        ),
       )
 
       (now, query)

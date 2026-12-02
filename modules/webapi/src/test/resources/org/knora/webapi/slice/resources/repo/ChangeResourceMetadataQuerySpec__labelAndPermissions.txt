@@ -7,16 +7,18 @@ WITH <http://www.knora.org/data/0001/anything>
 DELETE {
   <http://rdfh.ch/0001/a-thing> knora-base:lastModificationDate "2023-08-01T10:30:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
   <http://rdfh.ch/0001/a-thing> rdfs:label ?oldLabel .
-  <http://rdfh.ch/0001/a-thing> knora-base:hasPermissions ?oldPermissions .
+  <http://rdfh.ch/0001/a-thing> knora-base:hasPermissions ?oldPermissions . <http://rdfh.ch/0001/a-thing> knora-base:hasPermissionSet ?oldPermissionSet .
 }
 INSERT {
   <http://rdfh.ch/0001/a-thing> knora-base:lastModificationDate "2023-08-02T15:45:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
   <http://rdfh.ch/0001/a-thing> rdfs:label "New Label" .
-  <http://rdfh.ch/0001/a-thing> knora-base:hasPermissions "CR knora-admin:Creator" .
+  <http://rdfh.ch/0001/a-thing> knora-base:hasPermissions "CR knora-admin:Creator" . <http://rdfh.ch/0001/a-thing> knora-base:hasPermissionSet <http://rdfh.ch/permissionsets/v1/b1480c04a4980d0061eded2635bcd683> .
 }
 WHERE {
   <http://rdfh.ch/0001/a-thing> a <http://www.knora.org/ontology/0001/anything#Thing> .
   <http://rdfh.ch/0001/a-thing> knora-base:lastModificationDate "2023-08-01T10:30:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
   OPTIONAL { <http://rdfh.ch/0001/a-thing> rdfs:label ?oldLabel . }
-  OPTIONAL { <http://rdfh.ch/0001/a-thing> knora-base:hasPermissions ?oldPermissions . }
-}
+  OPTIONAL { <http://rdfh.ch/0001/a-thing> knora-base:hasPermissions ?oldPermissions . } OPTIONAL { <http://rdfh.ch/0001/a-thing> knora-base:hasPermissionSet ?oldPermissionSet . }
+} ;
+INSERT DATA { GRAPH <http://www.knora.org/data/permissionsets> { <http://rdfh.ch/permissionsets/v1/b1480c04a4980d0061eded2635bcd683> a <http://www.knora.org/ontology/knora-base#PermissionSet> .
+<http://rdfh.ch/permissionsets/v1/b1480c04a4980d0061eded2635bcd683> <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-admin#Creator> . } }
