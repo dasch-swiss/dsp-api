@@ -22,8 +22,8 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
  */
 object PermissionSetBackfillQuery {
 
-  private val hasPermissions = Iri.unsafeFrom(KnoraBase.HasPermissions)
-  private val hasLink        = Iri.unsafeFrom(KnoraBase.HasPermissionSet)
+  private[repo] val hasPermissions = Iri.unsafeFrom(KnoraBase.HasPermissions)
+  private[repo] val hasLink        = Iri.unsafeFrom(KnoraBase.HasPermissionSet)
 
   private val nonObjectGraphs =
     Fragment.join(
@@ -42,7 +42,7 @@ object PermissionSetBackfillQuery {
   private def scope(graph: Option[Iri]): Fragment =
     graph.fold(Fragment.empty)(g => sparql"VALUES ?g { $g }")
 
-  private val dataGraphsOnly: Fragment =
+  private[repo] val dataGraphsOnly: Fragment =
     sparql"FILTER(STRSTARTS(STR(?g), $dataGraphPrefix) && ?g NOT IN ($nonObjectGraphs))"
 
   private def unlinked(literal: Option[Literal]): Fragment = {

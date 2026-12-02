@@ -53,6 +53,7 @@ import org.knora.webapi.slice.ontology.domain.service.FairClassesLive
 import org.knora.webapi.slice.resources.ResourcesModule
 import org.knora.webapi.slice.resources.access.ObjectAccess
 import org.knora.webapi.slice.resources.access.ObjectLoader
+import org.knora.webapi.slice.resources.repo.PermissionSetConsistency
 import org.knora.webapi.slice.resources.repo.service.ResourcesRepo
 import org.knora.webapi.slice.resources.repo.service.ResourcesRepoLive
 import org.knora.webapi.slice.resources.repo.service.StandoffLinkRefCountRepo
@@ -105,6 +106,7 @@ object LayersLive { self =>
     OntologyResponderV2 &
     OntologyTransformer &
     PermissionSetBackfill &
+    PermissionSetConsistency &
     PermissionUtilADM &
     PermissionsResponder &
     PrometheusPublisher &
