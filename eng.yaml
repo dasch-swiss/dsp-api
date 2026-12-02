@@ -44,3 +44,34 @@ overrides:
 
   - when: "*.nix"
     reviewers: [eng:review:nix-reviewer]
+
+  # The app in frontend/: its own conventions and just recipes. The recipes need the `frontend` shell
+  # (pnpm, Node, GNU realpath), so each command enters it rather than relying on direnv.
+  - when: "frontend/**"
+    conventions: [frontend/CLAUDE.md, frontend/CONVENTIONS.md, frontend/ARCH-MAP.md]
+    commands:
+      test: nix develop .#frontend --command just -f frontend/justfile test
+      lint: nix develop .#frontend --command just -f frontend/justfile lint
+      gate: nix develop .#frontend --command just -f frontend/justfile ci
+      test_targeted: nix develop .#frontend --command just -f frontend/justfile test-files -- {files}
+
+  - when: "frontend/apps/**"
+    reviewers: [eng:review:angular-reviewer]
+
+  - when: "frontend/libs/**"
+    reviewers: [eng:review:angular-reviewer]
+
+  - when: "frontend/libs/vre/ui/**"
+    verify:
+      - skill: eng:test-browser
+
+  - when: "frontend/libs/vre/pages/**"
+    verify:
+      - skill: eng:test-browser
+
+  - when: "frontend/libs/vre/resource-editor/**"
+    verify:
+      - skill: eng:test-browser
+
+  - when: "frontend/justfile"
+    reviewers: [eng:review:devops-reviewer]

@@ -6,7 +6,7 @@ const config: TestRunnerConfig = {
   async postVisit(page) {
     if (!(await page.evaluate(() => Boolean((globalThis as { ngDevMode?: unknown }).ngDevMode)))) {
       throw new Error(
-        'Angular runs in production mode: run the tests against //:storybook, not //:storybook_breakpoints'
+        'Angular runs in production mode: run the tests against //frontend:storybook, not //frontend:storybook_breakpoints'
       );
     }
   },

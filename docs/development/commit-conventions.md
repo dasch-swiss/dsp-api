@@ -120,6 +120,9 @@ the root `ARCH-MAP.md`, with the `webapi-` prefix dropped, plus three cross-cutt
   `testkit`, `test-it`, `test-e2e`, `build-toolchain`, `docs`, `observability`
 - **Cross-cutting:** `ci` (workflows, CI scripts, the commit hygiene check, agent hooks), `deps` (dependency
   bumps), `release` (release-please, versioning, publishing images)
+- **The app in `frontend/`:** the last segment of a component name in `frontend/ARCH-MAP.md` (`dsp-js`, `open-api`,
+  `resource-editor`, `advanced-search`, `ci-release`), or `frontend` for a change across the app or one whose
+  segment would read as a dsp-api scope (`search`, `ontology`). Never `app`: that is `webapi-app`.
 
 Rules:
 

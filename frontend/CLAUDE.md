@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working under `frontend/` of dsp-api. Commands run from `frontend/` in the `frontend` dev shell (`direnv allow` in `frontend/`, or `nix develop ..#frontend`).
 
 ## Claude Code Operating Rules
 

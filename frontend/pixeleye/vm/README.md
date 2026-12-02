@@ -68,7 +68,7 @@ openssl rand -base64 32 | tr -d '/+=' | head -c 32
 
 ## Review flow
 
-The PR check is the commit status **`Pixeleye – dasch-swiss/dsp-app`** (en dash), posted
+The PR check is the commit status **`Pixeleye – dasch-swiss/dsp-api`** (en dash), posted
 by the pixeleye GitHub App (see [GitHub App](#github-app)). Approving a build in the
 dashboard turns it green within seconds — no CI re-run.
 
@@ -112,8 +112,8 @@ Then:
 1. Put the five `GITHUB_APP_*` values in `.env` (see `.env.example`; the private key is
    the whole `.pem`, double-quoted), `./render.sh`, `docker compose up -d`.
 2. Log in to the dashboard **with GitHub**, then `/add` → *Github* → install the app on
-   `dsp-app` only.
-3. Create the project from the `dsp-app` repo. Set `autoApprove` to `main` on it (see
+   `dsp-api` only.
+3. Create the `dsp-api` project (and `dsp-api-responsiveness`) from the `dsp-api` repo. Set `autoApprove` to `main` on it (see
    "After first start") and replace the `PIXELEYE_TOKEN` repository secret with the new
    project's token. Baselines do not carry over; the next build on `main` reseeds them.
 4. After a build has posted once, the status can be added to required checks.

@@ -20,17 +20,17 @@ for chunk in $preloads; do
 done
 
 if grep -l 'fonts.googleapis' "$dist"/*.js "$dist"/*.css; then
-  fail "a stylesheet above imports Google's font CSS, which blocks rendering; apps/dsp-app/src/styles/_font.scss declares the face"
+  fail "a stylesheet above imports Google's font CSS, which blocks rendering; frontend/apps/dsp-app/src/styles/_font.scss declares the face"
 fi
 if grep -l 'fonts.gstatic' "$dist"/*.js; then
-  fail "a component style above declares the icon font face; it belongs in apps/dsp-app/src/styles/_font.scss only"
+  fail "a component style above declares the icon font face; it belongs in frontend/apps/dsp-app/src/styles/_font.scss only"
 fi
 faces="$(cat "$dist"/styles-*.css | tr -d ' \n' | { grep -oE "@font-face\{font-family:['\"]?MaterialIcons['\"]?;" || true; } | wc -l | tr -d ' ')"
 [ "$faces" -eq 1 ] || fail "the global stylesheet declares the Material Icons face $faces times, not once"
 
 # Inside the components whose Sass uses `config` (28 when written), and 3 with plain-CSS inline
 # styles that copy the rule, icons stay 24px. The bound sits well above the inline copies alone.
-owners="libs/vre/ui/styles/_config.scss must use _material-icons.scss, and the inline copies must equal it"
+owners="frontend/libs/vre/ui/styles/_config.scss must use _material-icons.scss, and the inline copies must equal it"
 scoped_rules="$(cat "$dist"/*.js | tr -d ' \n' | { grep -oE '\.material-icons\[_ngcontent-%COMP%\]\{[^}]*\}' || true; })"
 scoped="$(echo -n "$scoped_rules" | grep -c . || true)"
 [ "$scoped" -ge 20 ] || fail "$scoped component styles scope .material-icons; $owners"

@@ -1,7 +1,7 @@
 ---
 dune_map: true
 schema_version: 2
-date: 2026-11-30
+date: 2026-12-02
 ---
 
 # dsp-api architecture map
@@ -14,6 +14,7 @@ is one Bazel monorepo: `modules/webapi` is still a single compilation target tha
 to the ingest library it serves under `/ingest/` (`modules/ingest`), separate deployables (`modules/sipi`,
 `modules/fuseki`), leaf libraries
 (`modules/bagit`, `modules/jwt`, `modules/shacl-validator`, `modules/sparql-builder`) and three test modules.
+The browser client lives in `frontend/`, mapped as one component here and in detail in `frontend/ARCH-MAP.md`.
 Because webapi is one target with public visibility, nearly every boundary rule below is enforced at `review`
 or `docs-only` rather than structurally. Bounded-context vocabulary lives in [`CONTEXT.md`](./CONTEXT.md) and
 the per-context files under `docs/contexts/*/CONTEXT.md`; the target module structure and its sequencing live
@@ -1919,7 +1920,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Used by**: every other component, namely webapi-app, webapi-api, webapi-common, webapi-security,
     webapi-infrastructure, webapi-triplestore, webapi-sipi-client, webapi-admin, webapi-ontology,
     webapi-resources, webapi-standoff, webapi-search, webapi-export, ingest, sipi, fuseki, bagit, jwt,
-    shacl-validator, sparql-builder, testkit, test-it, test-e2e, docs and observability. All Bazel modules
+    shacl-validator, sparql-builder, testkit, test-it, test-e2e, docs, observability and frontend. All Bazel modules
     build via the `tools/scalafmt/defs.bzl` macros and are license- and lint-checked via `tools/license` and
     `tools/lint`; the image-building components consume `tools/oci`, `tools/buildinfo` and
     `tools/image_versions`.
@@ -2091,6 +2092,48 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         before assuming CI exercises it.
     - `grafana-dashboards/CLAUDE.md` records extensive metric-naming tribal knowledge about the dual OTLP and
         legacy-scrape pipelines for sipi and fuseki, with no enforcement beyond a human reading it first.
+
+### frontend
+
+- **Paths**:
+    - `frontend/**`
+- **Purpose**: DSP-APP, the Angular browser client of the platform, and `@dasch-swiss/dsp-js`, its v2 API client
+    library, also published to npm. Its internal components are mapped in `frontend/ARCH-MAP.md`, the map to
+    load for any change under `frontend/`.
+- **Key entities**: `vre_library`, `LIBRARIES` (`frontend/tools/angular/visibility.bzl`), `//frontend/apps/dsp-app:dist`,
+    `//frontend/libs/dsp-js:npm_package`, `dsp-api_spec.yaml`, `devShells.frontend`, `frontend-e2e`
+- **Public interface**: the built app image `daschswiss/dsp-app`, the npm package `@dasch-swiss/dsp-js`, and the
+    `just` recipes of `frontend/justfile`. Nothing outside `frontend/` imports its code.
+- **Local-context kit**:
+    - `frontend/ARCH-MAP.md`
+    - `frontend/CLAUDE.md`
+    - `frontend/CONVENTIONS.md`
+    - `frontend/justfile`
+    - `frontend/tools/angular/visibility.bzl`
+    - `eng.yaml` (the `frontend/**` overrides)
+    - Sufficiency gap: the app's two skills, `.claude/skills/update-openapi-client/` and
+        `.claude/skills/format-project-image/`, sit under build-toolchain's `.claude/**`.
+- **Depends on**: build-toolchain (its section of the root `MODULE.bazel`, the `frontend` and `frontend-e2e`
+    shells of the root `flake.nix`, and the `app-*.yml`, `release-dsp-js.yml` and `create-release.yml`
+    workflows with the release-please components `dsp-app` and `dsp-js`). At run time it calls webapi-api over
+    HTTP, through `dsp-js` (v2) and an OpenAPI client generated from the vendored `dsp-api_spec.yaml` (admin);
+    that is a wire contract, not a code import, and the vendored spec trails the API by a dev deploy.
+- **Used by**: none.
+- **Boundary rules**:
+    - No target outside `//frontend/...` depends on a `//frontend/...` target, and no app code imports API code -
+        enforcement: review.
+    - The app's internal dependency rules (library types and scopes, frontend ADR-0001) are Bazel `visibility`
+        derived from `LIBRARIES` - enforcement: structure.
+    - The app's CI jobs skip a change that touches neither `frontend/` nor a shared build file, and the API's
+        test jobs skip a change that touches only `frontend/` - enforcement: structure (job-level `if:` in
+        `app-ci.yml` and `build-and-test.yml`).
+    - Commits under `frontend/` take a `frontend/ARCH-MAP.md` component as scope, or `frontend`
+        (`docs/development/commit-conventions.md`) - enforcement: review (the commit check verifies only that a
+        scope is present).
+- **Durable state**: the `frontend` and `frontend/libs/dsp-js` versions in `.github/release-please/manifest.json`,
+    single writer release-please; the vendored `dsp-api_spec.yaml`, single writer `app-openapi-sync.yml` or
+    `just openapi-update`.
+- **Fingerprint**: c4726b0a70e4
 
 ## Cross-cutting concerns
 

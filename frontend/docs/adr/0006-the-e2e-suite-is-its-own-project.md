@@ -1,7 +1,7 @@
 # ADR-0006: The end-to-end suite is its own project
 
-- **Status:** Accepted (2026-09-13); decision revised (2026-11-06) when Bazel replaced Nx ([ADR-0007](0007-bazel-builds-the-repository.md))
-- **Relates to:** ADR-0001 (library taxonomy), ADR-0002 (the barrel is the public interface), ADR-0007 (Bazel builds the repository)
+- **Status:** Accepted (2026-09-13); decision revised (2026-11-06) when Bazel replaced Nx ([frontend ADR-0007](0007-bazel-builds-the-repository.md))
+- **Relates to:** frontend ADR-0001 (library taxonomy), frontend ADR-0002 (the barrel is the public interface), frontend ADR-0007 (Bazel builds the repository)
 
 ## Context
 
@@ -54,7 +54,7 @@ The suite being a directory rather than a project is what made 2, 3 and 4 possib
 
 ## Decision
 
-The first version of this record made the suite an Nx project, `dsp-app-e2e`, with `implicitDependencies: ["dsp-app"]`, an Nx `e2e` target and a `type:e2e` tag constrained to `type:data-access` and `type:util`. Bazel replaced Nx before that move was made (ADR-0007), so none of it exists. The intent survives: the suite has its own type-check, its own run and its own import rule, each a `just` recipe or a stated review rule rather than a hand-rolled CI step.
+The first version of this record made the suite an Nx project, `dsp-app-e2e`, with `implicitDependencies: ["dsp-app"]`, an Nx `e2e` target and a `type:e2e` tag constrained to `type:data-access` and `type:util`. Bazel replaced Nx before that move was made (frontend ADR-0007), so none of it exists. The intent survives: the suite has its own type-check, its own run and its own import rule, each a `just` recipe or a stated review rule rather than a hand-rolled CI step.
 
 1. **The suite stays at `apps/dsp-app/cypress/`, with its own tsconfig and its own recipes, and is no Bazel target.** (**structure**)
 
@@ -82,7 +82,7 @@ The first version of this record made the suite an Nx project, `dsp-app-e2e`, wi
 
 **Positive.** The suite's type-check runs in the gate, so a rotted import fails the PR that causes it. CI lost a backgrounded process, a polling loop and a hardcoded port, and a developer runs the same recipes CI does.
 
-**Negative and costs.** The import rule in decision 3 is review, not a tool, and the suite is still unlinted. The `type:e2e` taxonomy entry ADR-0001 once anticipated does not exist.
+**Negative and costs.** The import rule in decision 3 is review, not a tool, and the suite is still unlinted. The `type:e2e` taxonomy entry frontend ADR-0001 once anticipated does not exist.
 
 **This record no longer waits on anything.** Decisions 1 to 4 hold today; decision 5 is one `ignores` entry and whatever ESLint then reports.
 
@@ -90,5 +90,5 @@ The first version of this record made the suite an Nx project, `dsp-app-e2e`, wi
 
 - **Keep the suite inside `apps/dsp-app` and fix the three defects in place.** Genuinely viable, and cheaper. Remove the `ignores` entry, add a type-check target, point CI at the existing `e2e` target. It fixes all four numbered problems above without moving a single file. Rejected at the time because the suite would inherit the application's tags, so the boundary rule would grant it whatever the application may import, which is everything. Under Bazel this is what happened after all, by the route decision 1 states: the suite stays in place, with recipes of its own.
 - **Move the suite to its own repository.** Decouples the test cadence from the application's, and is how some teams run cross-service suites. Rejected: it would lose the shared change detection, so every change would run every spec, and it puts a repository boundary between a UI change and the test that covers it. The suite already depends on the app's dev server.
-- **Ban workspace imports from the suite entirely (`onlyDependOnLibsWithTags: []`).** The strict reading, and consistent with ADR-0004's "share concepts, never shapes": the suite would declare its own request shapes rather than borrowing the client's. Rejected for now as disproportionate. It would mean hand-maintaining fixture types that already exist and drift, to remove a dependency that is type-only and points at the two most stable libraries in the workspace. Worth revisiting if the fixtures start breaking on client changes.
+- **Ban workspace imports from the suite entirely (`onlyDependOnLibsWithTags: []`).** The strict reading, and consistent with frontend ADR-0004's "share concepts, never shapes": the suite would declare its own request shapes rather than borrowing the client's. Rejected for now as disproportionate. It would mean hand-maintaining fixture types that already exist and drift, to remove a dependency that is type-only and points at the two most stable libraries in the workspace. Worth revisiting if the fixtures start breaking on client changes.
 - **Switch runners to Playwright while moving things anyway.** The move touches every file in the suite, so it is the cheapest moment to change tooling, and Playwright is now the Nx default for new applications. Rejected: it would conflate a structural fix with a rewrite of twenty specs and all their page objects, and the current Cypress setup has no defect that Playwright fixes. This ADR is about where the suite lives, not what it is written in.

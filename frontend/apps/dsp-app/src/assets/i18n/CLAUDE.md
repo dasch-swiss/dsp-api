@@ -30,7 +30,7 @@ Every key that exists in English must exist in all other language files.
 
 ## Key Parity Verification
 
-Verify key parity against `en.json` after any change. There is no script for this — run the check inline from the repository root (`json.load` also fails loudly on a syntax error, so this covers validation too):
+Verify key parity against `en.json` after any change. There is no script for this — run the check inline from `frontend/` (`json.load` also fails loudly on a syntax error, so this covers validation too):
 
 ```bash
 python3 - <<'PY'

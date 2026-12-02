@@ -27,7 +27,7 @@ A rule recorded as `review` or `docs-only` is not a weaker rule. It is an honest
 
 ## How these seven relate
 
-ADR-0001 is the anchor: it defines the types and scopes, the dependency direction, and the exceptions the build still allows. The others each take one part of it further.
+frontend ADR-0001 is the anchor: it defines the types and scopes, the dependency direction, and the exceptions the build still allows. The others each take one part of it further.
 
 - **0002** covers what a library exposes once the direction is enforced.
 - **0003** covers what lives inside a feature and who is allowed to write it.
@@ -40,7 +40,7 @@ ADR-0001 is the anchor: it defines the types and scopes, the dependency directio
 
 ## Related documents
 
-- `ARCH-MAP.md` at the repository root records the current topology: every component, its files, and its edges. It describes what is, where these records describe what should be.
-- `CONTEXT.md` at the repository root records the domain vocabulary. dsp-api's `CONTEXT.md` and its per-context files own the domain terms; the root file here defers to them and adds the client-side notes.
-- `CLAUDE.md` records operating rules and conventions that are not architectural decisions.
-- The `dasch-ops-platform` repository keeps its own ADRs. ADR-0004 here adapts its ADR-0013. Records in the two repositories are numbered independently, so always cite the repository by name.
+- `frontend/ARCH-MAP.md` records the current topology: every component, its files, and its edges. It describes what is, where these records describe what should be.
+- `frontend/CONTEXT.md` records the domain vocabulary. dsp-api's root `CONTEXT.md` and its per-context files own the domain terms; `frontend/CONTEXT.md` defers to them and adds the client-side notes.
+- `frontend/CLAUDE.md` records operating rules and conventions that are not architectural decisions.
+- The `dasch-ops-platform` repository keeps its own ADRs. frontend ADR-0004 here adapts its ADR-0013. Records in the two repositories are numbered independently, so always cite the repository by name.

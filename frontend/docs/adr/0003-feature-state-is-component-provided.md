@@ -1,7 +1,7 @@
 # ADR-0003: Feature state is component-provided, with one writer per value
 
 - **Status:** Accepted (2026-09-13)
-- **Relates to:** ADR-0001 (library taxonomy), ADR-0004 (cross-feature access)
+- **Relates to:** frontend ADR-0001 (library taxonomy), frontend ADR-0004 (cross-feature access)
 
 ## Context
 
@@ -25,7 +25,7 @@ The benefit is concrete and already being collected: no stale state when a page 
 
 Where the codebase does not do this, the costs are visible and have been filed as defects. Two of the four below were fixed between this record being written and being merged; they stay here because they are the evidence for the rule:
 
-- `ProjectPageService` (`pages/project/project`) and `AllProjectsService` (`pages/user-settings/user`) are `providedIn: 'root'` inside page libraries. Being root singletons is precisely why three and two other page libraries respectively import them: the instance is already there, so reaching for it costs nothing at the call site. Root provision inside a feature library is what makes cross-feature coupling cheap (ADR-0004).
+- `ProjectPageService` (`pages/project/project`) and `AllProjectsService` (`pages/user-settings/user`) are `providedIn: 'root'` inside page libraries. Being root singletons is precisely why three and two other page libraries respectively import them: the instance is already there, so reaching for it costs nothing at the call site. Root provision inside a feature library is what makes cross-feature coupling cheap (frontend ADR-0004).
 - `KnoraApiConfig.jsonWebToken` was written from more than one place. After auto-login cleared storage, an expired token continued to be sent (DEV-7249, fixed in #3436). It was a security defect whose direct cause was that no single component owned the value.
 - The advanced search URL parameter names had two sources of truth: the literals inside `SearchUrlSyncService`, which were live, and five constants on `RouteConstants`, which nothing read (DEV-7252, fixed in #3433 by deleting the constants).
 - `MultipleViewerService`, `ResourceResultService`, `LocalizationService` and `OntologyEditService.latestChangedItem` each accept writes from more than one library.
@@ -38,7 +38,7 @@ The useful vocabulary here is **connascence** (Page-Jones, as popularised by Ric
 
    Feature state means anything whose correct lifetime is the page or the component: drafts, selections, the result of the query this page ran, form state, view mode. If the answer to "what should happen to this value when the user leaves the page?" is "it should be gone", it is feature state.
 
-   `ProjectPageService` is the worked example, and ADR-0004 decision 2 reaches the same answer from the other side. It holds two `BehaviorSubject`s (the current project id and a reload trigger), so it is feature state, not a stateless lookup. Because three other page libraries need it, the class moves to `scope:shared, type:data-access`. Because it is feature state, the provision moves off `providedIn: 'root'`. It moves to the **route**, not to `ProjectPageComponent`, and one existing caller decides that: `ProjectPageGuard.canActivate` seeds the service today. A guard cannot inject a component-provided instance, and a resolver cannot either, because the router resolves guards and resolvers alike from the route's *environment* injector (`futureARS._environmentInjector`, `@angular/router` 21) and never from a component's node injector. `Route.providers` is the form that satisfies both sides:
+   `ProjectPageService` is the worked example, and frontend ADR-0004 decision 2 reaches the same answer from the other side. It holds two `BehaviorSubject`s (the current project id and a reload trigger), so it is feature state, not a stateless lookup. Because three other page libraries need it, the class moves to `scope:shared, type:data-access`. Because it is feature state, the provision moves off `providedIn: 'root'`. It moves to the **route**, not to `ProjectPageComponent`, and one existing caller decides that: `ProjectPageGuard.canActivate` seeds the service today. A guard cannot inject a component-provided instance, and a resolver cannot either, because the router resolves guards and resolvers alike from the route's *environment* injector (`futureARS._environmentInjector`, `@angular/router` 21) and never from a component's node injector. `Route.providers` is the form that satisfies both sides:
 
    ```ts
    {
@@ -76,12 +76,12 @@ The useful vocabulary here is **connascence** (Page-Jones, as popularised by Ric
      ignores: ['**/*.guard.ts', '**/*.resolver.ts', '**/*.spec.ts', '**/*.stories.ts'],
      rules: { 'no-restricted-syntax': ['error', { selector:
        'Property[key.name="providedIn"][value.value="root"]',
-       message: 'Feature state is provided by the feature (ADR-0003).' }] } }
+       message: 'Feature state is provided by the feature (frontend ADR-0003).' }] } }
    ```
 
    The selector was run against the workspace: it reports the ten declarations this decision's backlog lists, `project-page.service.ts:10` among them, and none of the guards. The `ignores` entry is decision 3's guard-and-resolver exemption expressed as configuration. The gate lands once the nine declarations in the backlog below are cleared or carry their `@Injectable` comment, and an `eslint-disable-next-line` with that comment is the reviewable form of "it may still be correct".
 
-   **This block and ADR-0002's must be merged, not stacked.** Both configure `no-restricted-syntax`, and a later flat-config block replaces that rule's options for every file it matches rather than adding to them. Stacked as two blocks, the nine barrels under `libs/vre/pages/**` and `libs/vre/resource-editor/**` silently lose the `ExportAllDeclaration` check: measured, 15 of the 24 `export *` barrels are still reported instead of 24. One block carrying both selectors reports all 24.
+   **This block and frontend ADR-0002's must be merged, not stacked.** Both configure `no-restricted-syntax`, and a later flat-config block replaces that rule's options for every file it matches rather than adding to them. Stacked as two blocks, the nine barrels under `libs/vre/pages/**` and `libs/vre/resource-editor/**` silently lose the `ExportAllDeclaration` check: measured, 15 of the 24 `export *` barrels are still reported instead of 24. One block carrying both selectors reports all 24.
 
 4. **One writer per value.** (**review**)
 
@@ -99,7 +99,7 @@ The useful vocabulary here is **connascence** (Page-Jones, as popularised by Ric
 
 **Negative and costs.** Two components that genuinely need to share state must have a common ancestor providing it, which occasionally forces a container component that would not otherwise exist. Contributors used to reaching for `providedIn: 'root'` have to think about lifetime, which is slower at the point of writing. The rule is `review`-enforced and not mechanically checkable: nothing in the toolchain will flag a root-provided service in a feature library, so it depends on reviewers knowing this ADR exists.
 
-**The size of the backlog this creates, stated so the rule is not mistaken for describing the status quo.** Twelve `providedIn: 'root'` declarations currently sit in libraries that ADR-0001 tags `type:feature`. Two are the route guards exempted above and one is an API service, which decision 3 also permits. That leaves nine to review, six of them in `resource-editor` (`geoname`, `math-jax`, `representation`, `segment-api`, `upload-file`, `open-sea-dragon`). Several will turn out to be correct: a MathJax loader is plausibly application-wide. The rule requires that the reason be written down, not that every one of them move.
+**The size of the backlog this creates, stated so the rule is not mistaken for describing the status quo.** Twelve `providedIn: 'root'` declarations currently sit in libraries that frontend ADR-0001 tags `type:feature`. Two are the route guards exempted above and one is an API service, which decision 3 also permits. That leaves nine to review, six of them in `resource-editor` (`geoname`, `math-jax`, `representation`, `segment-api`, `upload-file`, `open-sea-dragon`). Several will turn out to be correct: a MathJax loader is plausibly application-wide. The rule requires that the reason be written down, not that every one of them move.
 
 **Interaction with Storybook.** Stories that mount a real container break when its injected dependencies change, and stories that mock it do not. `CLAUDE.md` already records this. Grouping providers behind `provide<Feature>()` reduces the blast radius, because a story stubs one function rather than tracking a list.
 

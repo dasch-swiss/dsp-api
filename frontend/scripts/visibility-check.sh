@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: scripts/visibility-check.sh
-# Asserts that Bazel visibility rejects one forbidden dependency per ADR-0001 tier rule. Each seed
+# Asserts that Bazel visibility rejects one forbidden dependency per frontend ADR-0001 tier rule. Each seed
 # adds a dependency to a real library's `deps` in a scratch copy of the working tree, never in the
 # checkout, and the analysis must fail with the visibility error for exactly that edge, matched on
 # Bazel's message text. Feature and app libraries may depend on every type, so only the scope rule
@@ -125,7 +125,7 @@ public_library_targets() {
 }
 
 # Prints "<library> <entry>" for each extra_visibility entry the tree analyses without: its package
-# no longer depends on the library, or ADR-0001 allows the edge anyway. Each entry is removed in
+# no longer depends on the library, or frontend ADR-0001 allows the edge anyway. Each entry is removed in
 # the scratch copy only, one at a time. Takes library packages, every library by default.
 stale_extra_visibility() {
   local lib build entry libs=("$@")
@@ -175,7 +175,7 @@ if ! stale="$(stale_extra_visibility)"; then
   failed=1
 elif [ -n "$stale" ]; then
   echo "$stale" >&2
-  echo "visibility-check: these extra_visibility entries are stale (no direct dependency, or ADR-0001 allows it); remove them" >&2
+  echo "visibility-check: these extra_visibility entries are stale (no direct dependency, or frontend ADR-0001 allows it); remove them" >&2
   failed=1
 fi
 
@@ -193,7 +193,7 @@ else
   echo "visibility-check: a hand-set //visibility:public on //frontend/$plant went unreported" >&2
   failed=1
 fi
-# system/system is a feature library: ADR-0001 already lets it depend on a shared ui library.
+# system/system is a feature library: frontend ADR-0001 already lets it depend on a shared ui library.
 plant_extra_visibility "//frontend/libs/vre/pages/system/system:__pkg__"
 if grep -qxF "//frontend/$plant //frontend/libs/vre/pages/system/system:__pkg__" <<<"$(stale_extra_visibility "$plant" 2>/dev/null)"; then
   echo "visibility-check: a stale extra_visibility entry on //frontend/$plant is reported"

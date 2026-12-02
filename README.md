@@ -2,7 +2,8 @@
 
 [![Github](https://img.shields.io/github/v/tag/dasch-swiss/dsp-api?include_prereleases&label=Github%20tag)](https://github.com/dasch-swiss/dsp-api)
 [![Docker](https://img.shields.io/docker/v/daschswiss/knora-api?label=Docker%20image)](https://hub.docker.com/r/daschswiss/knora-api)
-[![CI](https://github.com/dasch-swiss/dsp-app/workflows/CI/badge.svg)](https://github.com/dasch-swiss/dsp-api/actions?query=workflow%3ACI)
+[![CI](https://github.com/dasch-swiss/dsp-api/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/dasch-swiss/dsp-api/actions/workflows/build-and-test.yml)
+[![App CI](https://github.com/dasch-swiss/dsp-api/actions/workflows/app-ci.yml/badge.svg)](https://github.com/dasch-swiss/dsp-api/actions/workflows/app-ci.yml)
 
 [DSP](https://app.dasch.swiss/) is a server application for storing, sharing, and working with primary sources and data in the humanities.
 
@@ -24,7 +25,7 @@ released under the [Apache License, Version 2.0](http://www.apache.org/licenses/
     * Provides automatic versioning of data.
 * Uses [Sipi](https://sipi.io), a high-performance media server implemented in C++.
 * Designed to be be used with [DSP-APP](https://docs.dasch.swiss/DSP-APP/), a general-purpose, browser-based virtual research environment,
-  as well as with custom user interfaces.
+  as well as with custom user interfaces. DSP-APP is developed in this repository, in [`frontend/`](frontend/README.md).
 
 ## Requirements
 

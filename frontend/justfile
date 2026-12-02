@@ -1,4 +1,4 @@
-# dsp-app's task runner: CI runs `nix develop --command just <recipe>`.
+# dsp-app's task runner: CI runs `nix develop ..#frontend --command just <recipe>` from frontend/.
 #
 #   just build [CONFIG | TARGETS...]  the bundle in a configuration (production, development,
 #                                     dev-server, ls-test-server, stage-server), or the named
@@ -197,7 +197,7 @@ lint: install openapi-generate
     bazel build --config=lint //frontend/... $BAZEL_FLAGS || status=1
     node scripts/inline-styles-check.mjs || status=1
     # The aspect lints only a ts_project's `srcs`; specs, stories, templates, JavaScript configs,
-    # libs/dsp-js/test and apps/dsp-app stay with pnpm until a Bazel target carries them.
+    # frontend/libs/dsp-js/test and frontend/apps/dsp-app stay with pnpm until a Bazel target carries them.
     # Labels to app paths: //frontend:a.ts is a.ts, //frontend/libs/x:src/a.ts is libs/x/src/a.ts.
     linted="$(bazel query 'labels(srcs, kind(ts_project, //frontend/...))' | sed -E 's|^//frontend[:/]||; s|:|/|')"
     patterns=()
@@ -249,7 +249,7 @@ knip: install openapi-generate
 # The gate CI runs
 ci: build test lint knip node-version-check playwright-version-check tsconfig-paths-check storybook-build typecheck-e2e visibility-check
 
-# Type-check the Cypress suite, its own project (ADR-0006); its specs import the generated client
+# Type-check the Cypress suite, its own project (frontend ADR-0006); its specs import the generated client
 typecheck-e2e: install openapi-generate
     pnpm exec tsc --noEmit -p apps/dsp-app/cypress/tsconfig.json
 
@@ -341,7 +341,7 @@ playwright-version-check:
     done
     echo "playwright $driver"
 
-# Check that Bazel visibility rejects a seeded forbidden dependency for each ADR-0001 tier rule, that
+# Check that Bazel visibility rejects a seeded forbidden dependency for each frontend ADR-0001 tier rule, that
 # no library target is public by hand, and that no extra_visibility entry is stale
 visibility-check:
     scripts/visibility-check.sh

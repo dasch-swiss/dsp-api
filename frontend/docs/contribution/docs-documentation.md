@@ -5,13 +5,13 @@ under [https://docs.dasch.swiss/DSP-APP/](https://docs.dasch.swiss/DSP-APP/).
 
 Images like screenshots and so on have to be stored in `assets/images`.
 
-The `mkdocs.yml` file is present in the top-level directory of the repo and the source files are in the `docs/` folder.
+The `mkdocs.yml` file is present in `frontend/` of the repository and the source files are in the `docs/` folder.
 
 MkDocs and its plugins come from the Nix dev shell; they are declared in `nix/mkdocs.nix`.
 
 ## Getting Started
 
-Enter the dev shell (`nix develop`, or automatically through direnv) from the repository root. It
+Enter the `frontend` dev shell from `frontend/` (`nix develop ..#frontend`, or automatically through direnv). It
 provides MkDocs, its plugins and `markdownlint`; nothing else needs installing.
 
 ### Running the documentation locally

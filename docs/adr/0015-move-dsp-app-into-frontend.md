@@ -10,9 +10,9 @@ Proposed
 
 ## Context
 
-An API change and the app change that uses it cannot land as one change: the app's vendored OpenAPI client trails the API by a dev deploy, and the app's E2E tests run against dsp-api `main`, not against the API a PR needs. Both repositories build with Bazel 9 on the same NativeLink RBE, so the move is a repository move, not a build migration. The frontend team accepts dsp-api's merge rules (rebase-merge, one commit per PR, mandatory commit scope) from the cutover on.
+An API change and the app change that uses it cannot land as one change: the app's vendored OpenAPI client trails the API by a dev deploy, and the app's E2E tests run against dsp-api `main`, not against the API a PR needs. Both repositories build with Bazel 9 on the same NativeLink RBE, so the move is a repository move, not a build migration. The frontend team accepts dsp-api's merge rules (rebase-merge, one commit per scope per slice, mandatory commit scope) from the cutover on.
 
-dsp-api's `main` ruleset requires linear history, PRs, rebase-only merges and five checks, and has no bypass actor; the repository has merge commits disabled. Work continues in dsp-app until cutover day, so the import must be repeatable on the newest dsp-app `main`.
+dsp-api's `main` ruleset requires linear history, PRs, rebase-only merges and five checks, and has one bypass actor, user `subotic` with bypass mode "always"; the repository has merge commits disabled. Work continues in dsp-app until cutover day, so the import must be repeatable on the newest dsp-app `main`.
 
 ## Decision
 
@@ -23,10 +23,10 @@ dsp-api's `main` ruleset requires linear history, PRs, rebase-only merges and fi
 5. **One merge commit.** The import is one `--allow-unrelated-histories` merge with dsp-api `main` as first parent. The app's history keeps its own merge commits; `git log --first-parent` and `git bisect --first-parent` keep the API's view linear.
 6. **Landing.** The import merge and the integration commits are built on an integration branch by a re-runnable script and checked by CI as a draft PR. The PR merge button is never used for it. On cutover day, with dsp-app locked, merges to dsp-api `main` paused, and the script re-run on the frozen dsp-app `main`:
     1. Record the SHA of dsp-api `main`.
-    2. Add a bypass actor with bypass mode "always" to the `main` ruleset.
+    2. Either `subotic`, the standing bypass actor, does steps 3 and 4, or a temporary bypass actor with bypass mode "always" is added to the `main` ruleset for them.
     3. Push the imported `dsp-app-v*` and `dsp-js-v*` tags, so release-please finds the app's last release on the first run.
     4. Fast-forward `main`: `git push origin <integration-branch>:main`.
-    5. Remove the bypass actor.
+    5. Remove a temporary bypass actor.
     6. Go or no-go: the first `main` run of every required check is green and release-please proposes one release PR per component; otherwise roll back (Consequences).
 7. **Required checks.** Checks are scoped by path with a job-level `if:`, never a workflow-level `paths:` filter, which would leave a required check unreported. Changes to shared root files (`MODULE.bazel`, `.bazelrc`, `flake.nix`, `.github/`) run everything. The app's job names stay (`DSP-APP Unit tests`, `DSP-APP Linting`, `DSP-APP E2E tests`, `Docs Build Test`) and join the ruleset after cutover.
 8. **Releases.** release-please gets the app and `libs/dsp-js` as components next to the root package. The app's tags are `dsp-app-v*`; its image stays `daschswiss/dsp-app` with tag `v14.x`, so ops-deploy keeps its version format and only remaps `app` to dsp-api with an environment and a tag prefix. The API's version stamp matches `v[0-9]*` only.

@@ -28,7 +28,7 @@
   "ignoreDependencies": [
     // k6's runtime module, provided by the k6 binary.
     "k6",
-    // rules_jest's jest_test links both from //:node_modules without naming them anywhere here.
+    // rules_jest's jest_test links both from //frontend:node_modules without naming them anywhere here.
     "jest-cli",
     "jest-junit",
     // The justfile's `pixeleye` recipe runs both: `pnpm exec pixeleye`, and playwright-core's cli.js.

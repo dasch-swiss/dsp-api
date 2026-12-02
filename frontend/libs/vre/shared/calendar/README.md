@@ -2,8 +2,8 @@
 
 ## Building
 
-Run `just build //libs/vre/shared/calendar` to build the library.
+Run `just build //frontend/libs/vre/shared/calendar` to build the library.
 
 ## Running unit tests
 
-Run `just test //libs/vre/shared/calendar/...` to execute the unit tests via [Jest](https://jestjs.io).
+Run `just test //frontend/libs/vre/shared/calendar/...` to execute the unit tests via [Jest](https://jestjs.io).

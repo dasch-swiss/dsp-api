@@ -2,5 +2,5 @@
 
 ## Running unit tests
 
-Run `just test //libs/vre/pages/data-browser/...` to execute the unit tests.
+Run `just test //frontend/libs/vre/pages/data-browser/...` to execute the unit tests.
 

@@ -73,7 +73,7 @@ def vre_jest_test(name, srcs, deps = [], data = [], config = "jest.config.js", s
         **kwargs
     )
 
-# A library's specs; never part of its compile (ADR-0007, decision 4).
+# A library's specs; never part of its compile (frontend ADR-0007, decision 4).
 TEST_SRCS = [
     "src/**/*.spec.ts",
     "src/test-setup.ts",
@@ -106,19 +106,19 @@ _STRICT_FLAGS = [
 ]
 
 def eslint_config():
-    """The package's eslint.config.mjs, one of the configs the lint aspect (tools/lint) carries.
+    """The package's eslint.config.mjs, one of the configs the lint aspect (frontend/tools/lint) carries.
 
     With it the files ESLint reads beside the config: package.json, without which
     eslint-plugin-import's `import/order` crashes on the aspect's bin-tree copies, and the
     tsconfigs a typed config names.
     """
     js_library(
-        # tools/lint/linters.bzl names every package's `:eslintrc`.
+        # frontend/tools/lint/linters.bzl names every package's `:eslintrc`.
         name = "eslintrc",
         srcs = ["eslint.config.mjs"] + native.glob(["package.json", "tsconfig*.json"], allow_empty = True),
         deps = [Label("//frontend:eslintrc")],
         # Not the library's visibility: the aspect reads every package's config. The public-target
-        # check in scripts/visibility-check.sh allows this name.
+        # check in frontend/scripts/visibility-check.sh allows this name.
         visibility = ["//visibility:public"],
     )
 
@@ -226,7 +226,7 @@ def vre_library(
     its dependencies' `sources`, which a dependent library's Jest target runs on, and `eslintrc`
     (`eslint_config`).
 
-    The library's visibility is derived from its ADR-0001 type and scope in `LIBRARIES` in
+    The library's visibility is derived from its frontend ADR-0001 type and scope in `LIBRARIES` in
     visibility.bzl, which fails the load for a package it does not list. The generated tsconfig
     maps only the declared library `deps` to their compiled `.d.ts`, so an import of any other
     library fails with TS2307 (evidence in docs/contribution/bazel-baselines.md); visibility then
@@ -244,7 +244,7 @@ def vre_library(
         sass_deps: sass_library targets the stylesheets `@use`; a bare `@use 'config'` resolves
             in the package of each local one.
         assets: templates and other files the compiler reads.
-        extra_visibility: packages ADR-0001 does not allow but that depend on the library today,
+        extra_visibility: packages frontend ADR-0001 does not allow but that depend on the library today,
             each with a comment naming the ADR and the issue that removes it.
         test_srcs: specs and test-setup.ts; no Jest target without a spec.
         test_deps: what only the specs import.

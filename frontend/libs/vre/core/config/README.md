@@ -2,4 +2,4 @@
 
 ## Running unit tests
 
-Run `just test //libs/vre/core/config/...` to execute the unit tests.
+Run `just test //frontend/libs/vre/core/config/...` to execute the unit tests.

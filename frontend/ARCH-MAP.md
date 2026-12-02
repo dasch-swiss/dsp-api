@@ -8,9 +8,9 @@ date: 2026-11-06
 
 ## Overview
 
-DSP-APP is the Angular browser client for the DaSCH Service Platform, built with Bazel (ADR-0007): one application (`apps/dsp-app`) composed from 28 libraries, one of which (`libs/dsp-js`) is also published to NPM, plus the shared Sass library `libs/vre/ui/styles`. Each is one Bazel package. The application shell holds only bootstrap, routing and configuration; every page lives in a `libs/vre/pages/*` library, and the resource viewer/editor is its own large library. The client talks to DSP-API through two separate clients, `libs/dsp-js` (hand-written, JSON-LD, the v2 surface) and `libs/vre/3rd-party-services/open-api` (generated from a vendored spec, the admin surface); knowing which one carries a given field is the single most load-bearing fact about this codebase. Vocabulary is defined in [CONTEXT.md](CONTEXT.md), which also records where UI wording deliberately differs from code wording. Component names below are the TypeScript path aliases from `tsconfig.base.json`, because that is what import statements match on; each entry also gives its Bazel package label, which is what `just test`, `just build` and `visibility` name.
+DSP-APP is the Angular browser client for the DaSCH Service Platform, built with Bazel (frontend ADR-0007): one application (`apps/dsp-app`) composed from 28 libraries, one of which (`libs/dsp-js`) is also published to NPM, plus the shared Sass library `libs/vre/ui/styles`. Each is one Bazel package. The application shell holds only bootstrap, routing and configuration; every page lives in a `libs/vre/pages/*` library, and the resource viewer/editor is its own large library. The client talks to DSP-API through two separate clients, `libs/dsp-js` (hand-written, JSON-LD, the v2 surface) and `libs/vre/3rd-party-services/open-api` (generated from a vendored spec, the admin surface); knowing which one carries a given field is the single most load-bearing fact about this codebase. Vocabulary is defined in [CONTEXT.md](CONTEXT.md), which also records where UI wording deliberately differs from code wording. Component names below are the TypeScript path aliases from `tsconfig.base.json`, because that is what import statements match on; each entry also gives its Bazel package label, which is what `just test`, `just build` and `visibility` name. Paths in this map are relative to `frontend/`, and files outside it carry a `../` prefix (for example `../.github/workflows/app-ci.yml`, `../MODULE.bazel`).
 
-**Depends on** and **Used by** list each package's declared Bazel dependencies on other workspace packages (`deps`, not `test_deps`), which equal its alias imports in runtime code plus `vre/ui/styles` for Sass. `*.spec.ts`, `*.stories.ts` and `stories.helpers.ts` are outside a library's compile, so a story-only edge appears nowhere in the build graph. Six exist today: `ui/string-literal`, `pages/ontology/ontology`, `pages/search/search-filters` and `pages/search/search` reach `core/session` from a story or a `stories.helpers.ts`, and `ui/nested-menu` reaches `core/config` and `shared/app-helper-services` the same way. ADR-0001 decision 5 names the `ui/nested-menu` and `ui/string-literal` edges as examples of why stories are outside the boundary graph.
+**Depends on** and **Used by** list each package's declared Bazel dependencies on other workspace packages (`deps`, not `test_deps`), which equal its alias imports in runtime code plus `vre/ui/styles` for Sass. `*.spec.ts`, `*.stories.ts` and `stories.helpers.ts` are outside a library's compile, so a story-only edge appears nowhere in the build graph. Six exist today: `ui/string-literal`, `pages/ontology/ontology`, `pages/search/search-filters` and `pages/search/search` reach `core/session` from a story or a `stories.helpers.ts`, and `ui/nested-menu` reaches `core/config` and `shared/app-helper-services` the same way. frontend ADR-0001 decision 5 names the `ui/nested-menu` and `ui/string-literal` edges as examples of why stories are outside the boundary graph.
 
 Load this file on demand for blast-radius and boundary questions. It is not meant to be read end to end.
 
@@ -18,7 +18,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### dsp-js
 
-- **Bazel package**: `//libs/dsp-js`
+- **Bazel package**: `//frontend/libs/dsp-js`
 - **Paths**: `libs/dsp-js/**`
 - **Purpose**: The hand-written DSP-API client covering the v2 (JSON-LD) and admin surfaces, with the domain model as decorated classes. Also published to NPM, so its public surface is a external contract, not just an internal one.
 - **Key entities**: `KnoraApiConnection`, `KnoraApiConfig`, `ReadResource`, `ReadValue`, `ReadOntology`, `ResourceClassDefinition`, `ResourcePropertyDefinition`, `IHasProperty`, `Cardinality`, `Constants`, `ListNodeV2`, `ReadProject`, `ReadUser`, `PermissionUtil`, `ResourcesConversionUtil`, `OntologyConversionUtil`, `ApiResponseError`
@@ -38,7 +38,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### dsp-app
 
-- **Bazel package**: `//apps/dsp-app`
+- **Bazel package**: `//frontend/apps/dsp-app`
 - **Paths**: `apps/dsp-app/**`
   - exclude: `apps/dsp-app/cypress/**`
 - **Purpose**: The application shell and composition root: runtime config loading, bootstrap, the single routing table, interceptors, global providers, and all i18n and image assets. It holds no page components.
@@ -52,7 +52,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
   - Config is fetched at runtime by `src/main.ts` before `bootstrapApplication`, not compiled in. `src/environments/*` only selects which `src/config/config.<name>.json` to fetch. `structure`
   - i18n keys must exist in all four of `en/de/fr/it`. Romansh is bound to English at runtime by `src/app/i18n-fallback-translate-loader.ts` and has no file (DEV-6629). See `src/assets/i18n/CLAUDE.md`. `docs-only`
   - Project cover images are keyed by project shortcode at `src/assets/images/project/width-500/{shortcode}.webp`. See that directory's `CLAUDE.md`. `docs-only`
-  - The bundle is `//apps/dsp-app:dist`, built per configuration (`just build <config>`, the `ENVIRONMENTS` dict in `BUILD.bazel`); the image is `//apps/dsp-app/image`. Its `i18n` target is visible to `vre/shared/app-help-page` as test data only, so no library compiles against the application. `structure`
+  - The bundle is `//frontend/apps/dsp-app:dist`, built per configuration (`just build <config>`, the `ENVIRONMENTS` dict in `BUILD.bazel`); the image is `//frontend/apps/dsp-app/image`. Its `i18n` target is visible to `vre/shared/app-help-page` as test data only, so no library compiles against the application. `structure`
 - **Durable state**:
   - `localStorage['cookieBanner']`, written by `src/app/cookie-banner.component.ts`. The only localStorage key this component owns; the others are owned by libraries.
   - `window.Sentry`, set in `src/main.ts`.
@@ -62,24 +62,24 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 - **Bazel package**: none; `just typecheck-e2e` and `just e2e <specs>` are its interface
 - **Paths**: `apps/dsp-app/cypress/**`
-- **Purpose**: The Cypress end-to-end suite: 20 specs across `logged-out-user`, `project-member`, `system-admin` and `performance`. It is recorded as its own component rather than folded into `dsp-app` because it is built and checked by a different toolchain from everything else in the repository.
+- **Purpose**: The Cypress end-to-end suite: 20 specs across `logged-out-user`, `project-member`, `system-admin` and `performance`. It is recorded as its own component rather than folded into `dsp-app` because it is built and checked by a different toolchain from everything else in the frontend.
 - **Key entities**: `projectPage`, `ontology-command`, `file-uploader`
 - **Public interface**: None.
-- **Local-context kit**: `apps/dsp-app/cypress.config.ts`, `apps/dsp-app/cypress/tsconfig.json`, `cypress/support/commands.ts`, `cypress/support/pages/project-page.ts`, `.github/workflows/ci.yml` (the `dsp-app-e2e-tests` job)
+- **Local-context kit**: `apps/dsp-app/cypress.config.ts`, `apps/dsp-app/cypress/tsconfig.json`, `cypress/support/commands.ts`, `cypress/support/pages/project-page.ts`, `../.github/workflows/app-ci.yml` (the `dsp-app-e2e-tests` job)
 - **Depends on**: none in the build graph. The specs import `dsp-js` and `vre/3rd-party-services/open-api` type-only, through their `@dasch-swiss/*` aliases; those edges are not Bazel deps, so the two entries do not list this one under Used by.
 - **Used by**: none
 - **Boundary rules**:
-  - The suite is no Bazel target: Cypress, its browser and the dsp-api stack are not hermetic. `just e2e <specs>` builds `//apps/dsp-app:dist` with Bazel, serves it on port 4200, runs `pnpm exec cypress run` over the specs and stops the server; `just e2e-stack-up` brings up the stack from `DSP_API_DIR`. `just e2e-stack-up` is `just e2e-stack-start` then `just e2e-stack-wait`; CI's `dsp-app-e2e-tests` job runs the start in the background, type-checks and builds meanwhile, and waits for the API before `just e2e`, as a two-runner matrix (`heavy` and `rest`). See ADR-0006. `structure`
+  - The suite is no Bazel target: Cypress, its browser and the dsp-api stack are not hermetic. `just e2e <specs>` builds `//frontend/apps/dsp-app:dist` with Bazel, serves it on port 4200, runs `pnpm exec cypress run` over the specs and stops the server; `just e2e-stack-up` brings up the stack from the repository root (`repo_root := ".."` in the `justfile`). `just e2e-stack-up` is `just e2e-stack-start` then `just e2e-stack-wait`; CI's `dsp-app-e2e-tests` job runs the start in the background, type-checks and builds meanwhile, and waits for the API before `just e2e`, as a two-runner matrix (`heavy` and `rest`). See frontend ADR-0006. `structure`
   - The matrix mixes two styles: `project-member`, `logged-out-user` and `performance` are globbed, while the `system-admin` specs are enumerated one by one. A new `system-admin` spec will not run until the matrix is edited, and nothing reports that omission. `docs-only`
   - `dsp-app-e2e-tests-status` is the required gate that aggregates the matrix. `static-analysis`
   - `just typecheck-e2e` (`tsc --noEmit -p apps/dsp-app/cypress/tsconfig.json`) type-checks the suite and is part of `just ci`. Before a type-check existed, Cypress bundled the specs transpile-only, five files imported from two deleted libraries, and the suite stayed green (#3434, DEV-7251). `static-analysis`
-  - `eslint.config.mjs` still lists `apps/dsp-app/cypress/` under `ignores`, so no lint rule, the import boundary included, sees this subtree. Keep its imports to `dsp-js` and the generated client, through their aliases (ADR-0006 decision 3). `review`
+  - `eslint.config.mjs` still lists `apps/dsp-app/cypress/` under `ignores`, so no lint rule, the import boundary included, sees this subtree. Keep its imports to `dsp-js` and the generated client, through their aliases (frontend ADR-0006 decision 3). `review`
 - **Durable state**: `cypress.config.ts` carries a hardcoded JWT literal in `env.authToken`, alongside localhost URLs for api, ingest and IIIF. It is a local-stack fixture, not a credential for a deployed environment.
 - **Fingerprint**: `f7f6306edc93`
 
 ### vre/3rd-party-services/api
 
-- **Bazel package**: `//libs/vre/3rd-party-services/api`
+- **Bazel package**: `//frontend/libs/vre/3rd-party-services/api`
 - **Paths**: `libs/vre/3rd-party-services/api/**`
 - **Purpose**: Hand-written Angular services over DSP-API REST endpoints.
 - **Key entities**: `BaseApi`, `ProjectApiService`, `UserApiService`, `ListApiService`, `LegalInfoApiService`, `ResourceLegalV2ApiService`, `ProjectIdentifier`
@@ -97,12 +97,12 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/3rd-party-services/open-api
 
-- **Bazel package**: `//libs/vre/3rd-party-services/open-api`
+- **Bazel package**: `//frontend/libs/vre/3rd-party-services/open-api`
 - **Paths**: `libs/vre/3rd-party-services/open-api/**`
 - **Purpose**: The vendored DSP-API OpenAPI spec plus the generator config that produces a typed Angular client in a Bazel action from a hermetic JDK: the library compiles the declared outs of `:generated`, while `:generated_tree` only feeds the manifest refresh and the copy `just openapi-generate` makes to the gitignored `src/generated` for the IDE. The only hand-written source is one string-literal type guard.
 - **Key entities**: `AdminAPIApiService`, `APIV2ApiService`, `APIV3ApiService`, `SegmentApiService`, `StringLiteralV2`, `ProjectLicenseDto`, `ensureWithDefaultLanguage`, `StringLiteralWithLanguage`
 - **Public interface**: `export * from './generated/index'` and `export * from './lib/type-guards'`.
-- **Local-context kit**: `README.md`, `BUILD.bazel`, `openapitools.json`, `dsp-api_spec.yaml` (head only), `src/index.ts`, `src/lib/type-guards.ts`, `.claude/skills/update-openapi-client/SKILL.md`, `tools/openapi/write_manifest.sh`
+- **Local-context kit**: `README.md`, `BUILD.bazel`, `openapitools.json`, `dsp-api_spec.yaml` (head only), `src/index.ts`, `src/lib/type-guards.ts`, `../.claude/skills/update-openapi-client/SKILL.md`, `tools/openapi/write_manifest.sh`
 - **Depends on**: none
 - **Used by**: `dsp-app`, `vre/3rd-party-services/api`, `vre/pages/data-browser`, `vre/pages/ontology/list`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/system/system`, `vre/resource-editor/resource-editor`, `vre/shared/app-helper-services`, `vre/ui/string-literal`
 - **Boundary rules**:
@@ -114,7 +114,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/3rd-party-services/analytics
 
-- **Bazel package**: `//libs/vre/3rd-party-services/analytics`
+- **Bazel package**: `//frontend/libs/vre/3rd-party-services/analytics`
 - **Paths**: `libs/vre/3rd-party-services/analytics/**`
 - **Purpose**: Lazy-loads and wraps the Grafana Faro Web SDK for real-user monitoring, tracing, custom events and pseudonymised user identification.
 - **Key entities**: `GrafanaFaroService`, `setup`, `trackEvent`, `trackError`, `setUser`, `removeUser`
@@ -131,7 +131,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/core/config
 
-- **Bazel package**: `//libs/vre/core/config`
+- **Bazel package**: `//frontend/libs/vre/core/config`
 - **Paths**: `libs/vre/core/config/**`
 - **Purpose**: Parses and validates the runtime config file into typed objects, and holds the application's DI tokens. In practice it also holds the routing vocabulary and a set of unrelated global constants; see the note below.
 - **Key entities**: `AppConfigService`, `AppConfigToken`, `DspApiConfigToken`, `DspApiConnectionToken`, `RouteConstants`, `ApiConstants`, `Auth`, `AvailableLanguages`, `LocalStorageLanguageKey`, `DspDialogConfig`, `buildTagFactory`
@@ -149,7 +149,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/core/session
 
-- **Bazel package**: `//libs/vre/core/session`
+- **Bazel package**: `//frontend/libs/vre/core/session`
 - **Paths**: `libs/vre/core/session/**`
 - **Purpose**: Owns the JWT lifecycle: storage, expiry checking, login and logout orchestration, auto-login at boot, and the current-user stream.
 - **Key entities**: `AccessTokenService`, `AuthService`, `AutoLoginService`, `LocalStorageWatcherService`, `UserService`, `hasCheckedCredentials$`, `afterSuccessfulLogin$`, `isSysAdmin$`
@@ -168,7 +168,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/core/error-handler
 
-- **Bazel package**: `//libs/vre/core/error-handler`
+- **Bazel package**: `//frontend/libs/vre/core/error-handler`
 - **Paths**: `libs/vre/core/error-handler/**`
 - **Purpose**: The global Angular `ErrorHandler`. Turns dsp-api, dsp-js and HTTP failures into user-facing snackbars and, separately, into Sentry and Faro telemetry.
 - **Key entities**: `AppErrorHandler`, `provideAppErrorHandler`, `ErrorReportingService`, `reasonFromErrorBody`, `declaredMessageOf`, `AppError`, `UserFeedbackError`, `DEDUP_WINDOW_MS`
@@ -185,7 +185,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/ui/ui
 
-- **Bazel package**: `//libs/vre/ui/ui`
+- **Bazel package**: `//frontend/libs/vre/ui/ui`
 - **Paths**: `libs/vre/ui/ui/**`
 - **Purpose**: The shared component kit: dialogs, form controls, layout primitives, pipes and directives. It also carries a tail of page-shaped and domain-specific components that do not belong in a kit.
 - **Key entities**: `DialogService`, `ConfirmDialogComponent`, `DialogHeaderComponent`, `CkEditorComponent`, `CommonInputComponent`, `ChipListInputComponent`, `TimeInputComponent`, `PagerComponent`, `KnoraDatePipe`, `HumanReadableErrorPipe`, `AdminImageDirective`, `NotAllowedPageComponent`, `NoResultsFoundPageComponent`, `ResourceRightsStatementComponent`, `CalendarMarkerComponent`, `CalendarDateService`, `FeatureTourComponent`, `FeatureTourTeaserComponent`, `FEATURE_TOURS`
@@ -204,7 +204,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/ui/date-picker
 
-- **Bazel package**: `//libs/vre/ui/date-picker`
+- **Bazel package**: `//frontend/libs/vre/ui/date-picker`
 - **Paths**: `libs/vre/ui/date-picker/**`
 - **Purpose**: The date editor: a calendar choice, a picker that picks a date in the calendar it is told, and a form control for a DSP date value — one date or a period, edited against what is stored. It orchestrates; the calendar rules it applies live in `CalendarDateService` (`vre/ui/ui`).
 - **Key entities**: `CalendarSelectorComponent`, `DatePickerComponent`, `DateValueComponent`
@@ -222,7 +222,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/ui/string-literal
 
-- **Bazel package**: `//libs/vre/ui/string-literal`
+- **Bazel package**: `//frontend/libs/vre/ui/string-literal`
 - **Paths**: `libs/vre/ui/string-literal/**`
 - **Purpose**: Multi-language form inputs for `StringLiteral` values, and the pipe that renders one in the current UI language.
 - **Key entities**: `MultiLanguageInputComponent`, `MultiLanguageTextareaComponent`, `StringifyStringLiteralPipe`, `MultiLanguageFormService`, `MultiLanguageFormArray`, `DEFAULT_MULTILANGUAGE_FORM`
@@ -239,7 +239,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/ui/progress-indicator
 
-- **Bazel package**: `//libs/vre/ui/progress-indicator`
+- **Bazel package**: `//frontend/libs/vre/ui/progress-indicator`
 - **Paths**: `libs/vre/ui/progress-indicator/**`
 - **Purpose**: Spinner and loading-overlay widgets, plus a directive that places a spinner inside a button.
 - **Key entities**: `AppProgressIndicatorComponent`, `ProgressIndicatorOverlayComponent`, `ProgressSpinnerComponent`, `LoadingButtonDirective`
@@ -253,7 +253,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/ui/nested-menu
 
-- **Bazel package**: `//libs/vre/ui/nested-menu`
+- **Bazel package**: `//frontend/libs/vre/ui/nested-menu`
 - **Paths**: `libs/vre/ui/nested-menu/**`
 - **Purpose**: A recursive Material menu for picking a node out of a controlled vocabulary.
 - **Key entities**: `NestedMenuComponent`, `selectMenuWithChildren`, `openSubMenu`
@@ -267,7 +267,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/ui/notification
 
-- **Bazel package**: `//libs/vre/ui/notification`
+- **Bazel package**: `//frontend/libs/vre/ui/notification`
 - **Paths**: `libs/vre/ui/notification/**`
 - **Purpose**: A one-method wrapper over `MatSnackBar` for success and error toasts. It contains a service, not a UI component, and sits under the `ui/` tier by name only.
 - **Key entities**: `NotificationService`, `openSnackBar`
@@ -281,7 +281,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/ui/styles
 
-- **Bazel package**: `//libs/vre/ui/styles`
+- **Bazel package**: `//frontend/libs/vre/ui/styles`
 - **Paths**: `libs/vre/ui/styles/**`
 - **Purpose**: The shared Sass partials every library stylesheet may `@use`: `config`, `mixins`, `responsive` and the Material icon face. Moved out of `apps/dsp-app/src/styles/` so no library reaches into the application for Sass.
 - **Key entities**: `_config.scss`, `_mixins.scss`, `_responsive.scss`, `_material-icons.scss`, `styles` (`sass_library`), `material` (`npm_sass_library`), `storybook_sources`
@@ -290,7 +290,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Depends on**: none
 - **Used by**: `dsp-app`, `vre/pages/data-browser`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/search/advanced-search`, `vre/pages/search/search`, `vre/pages/search/search-filters`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-common-to-move`, `vre/shared/app-help-page`, `vre/ui/ui`
 - **Boundary rules**:
-  - A stylesheet's `@use 'config'`, `'mixins'` or `'responsive'` resolves only when its library lists `//libs/vre/ui/styles` in `sass_deps`; otherwise `sass_binary` fails in the sandbox. `structure`
+  - A stylesheet's `@use 'config'`, `'mixins'` or `'responsive'` resolves only when its library lists `//frontend/libs/vre/ui/styles` in `sass_deps`; otherwise `sass_binary` fails in the sandbox. `structure`
   - The targets are `//visibility:public` and not in `LIBRARIES`: the partials carry no code, so a tier would add nothing. `structure`
   - The Storybook build reads the partials as plain files through `storybook_sources` (its webpack Sass, `angular.json`'s `stylePreprocessorOptions`). A new partial is added to both. `docs-only`
 - **Durable state**: none.
@@ -298,7 +298,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/shared/app-common
 
-- **Bazel package**: `//libs/vre/shared/app-common`
+- **Bazel package**: `//frontend/libs/vre/shared/app-common`
 - **Paths**: `libs/vre/shared/app-common/**`
 - **Purpose**: Framework-level utilities shared by everything: regex, validators, RxJS operators, IRI helpers. Roughly half of it is actually resource-editor domain model.
 - **Key entities**: `ResourceService`, `DspResource`, `DspCompoundPosition`, `CustomRegex`, `GenerateProperty`, `generateDspResource`, `UserPermissions`, `PropertyInfoValues`, `PLACEHOLDER_SENTINEL`, `fulltextSearchTermValidator`, `filterNull`, `listRootIriFromGuiAttributes`, `triggerBlobDownload`
@@ -312,7 +312,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/shared/app-common-to-move
 
-- **Bazel package**: `//libs/vre/shared/app-common-to-move`
+- **Bazel package**: `//frontend/libs/vre/shared/app-common-to-move`
 - **Paths**: `libs/vre/shared/app-common-to-move/**`
 - **Purpose**: The application shell chrome (the header bar and its sub-components) plus the auth and user form widgets. Despite the name it is not a staging area; it is a feature and shell library mis-filed under `shared/`.
 - **Key entities**: `HeaderComponent`, `HeaderLogoComponent`, `HeaderUserActionsComponent`, `GlobalSearchComponent`, `LanguageSwitcherComponent`, `UserMenuComponent`, `LoginFormComponent`, `PasswordFormFieldComponent`, `PasswordConfirmFormComponent`, `SearchTipsComponent`, `UserFormComponent`, `SplitPipe`
@@ -321,7 +321,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Depends on**: `dsp-js`, `vre/3rd-party-services/api`, `vre/core/config`, `vre/core/session`, `vre/shared/app-common`, `vre/shared/app-helper-services`, `vre/ui/notification`, `vre/ui/progress-indicator`, `vre/ui/styles`, `vre/ui/ui`
 - **Used by**: `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/search/advanced-search`, `vre/pages/search/search`, `vre/pages/system/system`, `vre/pages/user-settings/user`
 - **Boundary rules**:
-  - It depends on more libraries than depend on it (ADR-0005 counts them), which is backwards for a shared library and is the diagnostic that it is not one. Shared libraries are leaves.
+  - It depends on more libraries than depend on it (frontend ADR-0005 counts them), which is backwards for a shared library and is the diagnostic that it is not one. Shared libraries are leaves.
   - No record exists anywhere of an intended destination. The name has been unexplained since the library was created in May 2024 as the residue of an unrelated refactor. Items have left it over time, so the mechanism works; what remains is the app shell, which is hard to move because it requires deciding where the shell lives. `docs-only`
   - Do not add to it. `docs-only`
 - **Durable state**: none of its own, but `src/lib/header/language-switcher.component.ts` writes `LocalizationService.currentLanguage`, which is owned by `vre/shared/app-helper-services`. That value has three writers across three libraries.
@@ -329,7 +329,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/shared/app-helper-services
 
-- **Bazel package**: `//libs/vre/shared/app-helper-services`
+- **Bazel package**: `//frontend/libs/vre/shared/app-helper-services`
 - **Paths**: `libs/vre/shared/app-helper-services/**`
 - **Purpose**: Nominally a set of root-scoped helper services. In practice it holds four different kinds of thing: the ontology-editor property-type registry, application-wide i18n infrastructure, a stateful cache with a security contract, and page-scoped view state.
 - **Key entities**: `DefaultProperties`, `DefaultProperty`, `PropertyCategory`, `DefaultResourceClasses`, `OntologyService`, `getDefaultProperty`, `ProjectService`, `IriToUuid`, `uuidToIri`, `LocalizationService`, `ProjectDataRightsService`, `ResourceResultService`, `SortingHelper`, `pickPreferredLanguageString`
@@ -350,7 +350,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/shared/app-help-page
 
-- **Bazel package**: `//libs/vre/shared/app-help-page`
+- **Bazel package**: `//frontend/libs/vre/shared/app-help-page`
 - **Paths**: `libs/vre/shared/app-help-page/**`
 - **Purpose**: The static `/help` route: a grid of documentation and support links, an application and API version panel, and the application footer.
 - **Key entities**: `HelpPageComponent`, `FooterComponent`, `GridComponent`, `GridItem`, `releaseNotesUrl`
@@ -358,13 +358,13 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Local-context kit**: `src/index.ts`, `src/lib/help-page/help-page.component.ts`, `src/lib/help-page/help-page.component.html`, `src/lib/grid/grid.component.ts`, `src/lib/footer/footer.component.ts`, `src/lib/i18n.spec-helper.ts`, `BUILD.bazel`
 - **Depends on**: `vre/3rd-party-services/api`, `vre/core/config`, `vre/ui/styles`
 - **Used by**: `dsp-app`, `vre/pages/user-settings/user`
-- **Boundary rules**: The version panel reads the application version from `APP_VERSION` (`vre/core/config`) and the API version through `VersionApiService` (`vre/3rd-party-services/api`). Its specs read the application's translation files from disk through `//apps/dsp-app:i18n`, a test-data target; importing them would make the library depend on the application. `structure`
+- **Boundary rules**: The version panel reads the application version from `APP_VERSION` (`vre/core/config`) and the API version through `VersionApiService` (`vre/3rd-party-services/api`). Its specs read the application's translation files from disk through `//frontend/apps/dsp-app:i18n`, a test-data target; importing them would make the library depend on the application. `structure`
 - **Durable state**: none.
 - **Fingerprint**: `e728cc3e106c`
 
 ### vre/shared/calendar
 
-- **Bazel package**: `//libs/vre/shared/calendar`
+- **Bazel package**: `//frontend/libs/vre/shared/calendar`
 - **Paths**: `libs/vre/shared/calendar/**`
 - **Purpose**: A framework-free multi-calendar date library (Gregorian, Julian, Islamic) using the Julian Day Number as the conversion pivot, with comparison and period validation.
 - **Key entities**: `CalendarSystem`, `CALENDAR_SYSTEMS`, `Era`, `DatePrecision`, `CalendarDate`, `CalendarPeriod`, `CalendarOperations`, `CalendarError`, `createDate`, `convertCalendar`, `compareDates`, `isPeriodOutOfOrder`, `validatePeriod`, `GregorianCalendar`, `JulianCalendar`, `IslamicCalendar`, `getCalendar`, `convertCalendarResult`, `ConversionResult`, `ConversionRefusalReason`, `ISLAMIC_EPOCH_JDN`
@@ -385,7 +385,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/pages/project/project
 
-- **Bazel package**: `//libs/vre/pages/project/project`
+- **Bazel package**: `//frontend/libs/vre/pages/project/project`
 - **Paths**: `libs/vre/pages/project/project/**`
 - **Purpose**: The project area: the project shell and its navigation, the data browser page, the Data models pages (classes as cards, properties, controlled vocabularies and the diagram, in `src/lib/data-models-rail/` and `src/lib/ontology-map/`), collaboration and all project settings (image, legal, resource metadata, view restrictions), and the project create and edit forms.
 - **Key entities**: `ProjectPageService`, `DataBrowserPageService`, `ProjectPageGuard`, `ProjectAdminGuard`, `CollaborationPageService`, `ViewRestrictionsPageService`, `ResourceClassSidenavComponent`, `ResourcesListFetcherComponent`, `DataTableFetcherComponent`, `DataClassViewComponent`, `DataClassHeaderComponent`, `DataClassQueryService`, `DataClassUrlStateService`, `provideDataClassSearch`, `ReusableProjectFormComponent`, `LicenseCaptionsMapping`, `shortcode-exists.validator`, `DataModelsTreePageComponent`, `DataModelsRailState`, `DATA_MODEL_EDITOR`, `injectDataModelEditing`, `OntologyGraphComponent`
@@ -409,7 +409,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/pages/data-browser
 
-- **Bazel package**: `//libs/vre/pages/data-browser`
+- **Bazel package**: `//frontend/libs/vre/pages/data-browser`
 - **Paths**: `libs/vre/pages/data-browser/**`
 - **Purpose**: The resource list, the resource table and the viewer split pane used to browse a project's data. It is a component library, not a routed page; the route and the fetchers that feed it live in `vre/pages/project/project`.
 - **Key entities**: `ResourceBrowserComponent`, `MultipleViewerService`, `MultipleViewerComponent`, `ComparisonComponent`, `ResourcesListComponent`, `ResourceListItemComponent`, `ResourceLinkDialogComponent`, `ResourceClassCountApi`, `ProjectShortnameService`, `DataTableComponent`, `TableColumn`, `buildColumnModel`, `buildRow`, `TablePropertyCellComponent`, `TableViewStateService`, `TableLayoutService`, `TableViewOptionsComponent`
@@ -424,13 +424,13 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Durable state**:
   - `MultipleViewerService`, provided in two different places, so which instance a component sees depends on its ancestor. It holds `_selectedResourcesSubject` plus two plain mutable public fields, `selectMode` and `searchKeyword`, written from outside this library. See Cross-cutting concerns.
   - `ProjectShortnameService`, a root-provided `Map` keyed by project IRI, `shareReplay`d and never invalidated, so a renamed project keeps its old shortname for the session. It is not exported from the barrel, so the cache is undiscoverable from outside.
-  - `TableViewStateService`, root-provided, holds the current class's table columns and layout; `init()` replaces them per class and is called by `DataTableFetcherComponent`, while `TableViewOptionsComponent` (in the class header) writes visibility and row height. Not reset when the table is left. Root scope is contrary to ADR-0003 and is a known follow-up.
+  - `TableViewStateService`, root-provided, holds the current class's table columns and layout; `init()` replaces them per class and is called by `DataTableFetcherComponent`, while `TableViewOptionsComponent` (in the class header) writes visibility and row height. Not reset when the table is left. Root scope is contrary to frontend ADR-0003 and is a known follow-up.
   - `TableLayoutService`, reached only through `TableViewStateService` and not exported from the barrel, is the single writer of `localStorage['dsp.dataBrowser.tableLayout.v<N>.<classIri>']` (one key per resource class; bump `SCHEMA_VERSION` on a breaking layout change).
 - **Fingerprint**: `36913325fbae`
 
 ### vre/pages/ontology/ontology
 
-- **Bazel package**: `//libs/vre/pages/ontology/ontology`
+- **Bazel package**: `//frontend/libs/vre/pages/ontology/ontology`
 - **Paths**: `libs/vre/pages/ontology/ontology/**`
 - **Purpose**: Editing a data model for the Data models pages: the dialogs that create and edit data models, resource classes and properties, and the service that saves classes' properties, cardinalities and form order. It has no page of its own.
 - **Key entities**: `DataModelEditorService`, `OntologyEditService`, `MakeOntologyFor`, `PropertyForm`, `CreatePropertyData`, `EditPropertyFormDialogComponent`, `CreateResourceClassDialogComponent`, `GuiAttrListComponent`
@@ -447,7 +447,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/pages/ontology/list
 
-- **Bazel package**: `//libs/vre/pages/ontology/list`
+- **Bazel package**: `//frontend/libs/vre/pages/ontology/list`
 - **Paths**: `libs/vre/pages/ontology/list/**`
 - **Purpose**: The controlled-vocabulary editor: the list page and its recursive node tree, plus the create and edit dialogs.
 - **Key entities**: `ListPageComponent`, `ListInfoFormComponent`, `ListItemComponent`, `ListItemService`, `ListItemFormComponent`, `ReusableListItemFormComponent`, `ActionBubbleComponent`
@@ -464,7 +464,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/pages/search/advanced-search
 
-- **Bazel package**: `//libs/vre/pages/search/advanced-search`
+- **Bazel package**: `//frontend/libs/vre/pages/search/advanced-search`
 - **Paths**: `libs/vre/pages/search/advanced-search/**`
 - **Purpose**: The Search tab page. It hosts the chip bar from `vre/pages/search/search-filters`, keeps the search state in the URL and runs the compiled Gravsearch query. The filter UI, statement builder and query generation live in `search-filters`; this library adds the page, the data-model and resource-class chips, ordering and the URL binding.
 - **Key entities**: `AdvancedSearchPageComponent`, `AdvancedSearchResultsComponent`, `SearchUrlSyncService`, `DerivedSearchStateService`, `DataModelChipComponent`, `ResourceClassChipComponent`, `OrderByComponent`
@@ -482,7 +482,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/pages/search/search-filters
 
-- **Bazel package**: `//libs/vre/pages/search/search-filters`
+- **Bazel package**: `//frontend/libs/vre/pages/search/search-filters`
 - **Paths**: `libs/vre/pages/search/search-filters/**`
 - **Purpose**: The filter chip bar, statement builder and Gravsearch generation, extracted from `vre/pages/search/advanced-search` so the Data tab's class view can filter with the same UI. State reaches it through the `SearchFilterState` port, which each host provides.
 - **Key entities**: `SearchFilterState`, `ConfirmedSearchStateService`, `StatementDraftStore`, `GravsearchService`, `GravsearchWriter`, `OntologyDataService`, `FilterEditorRequestService`, `AdvancedSearchBarComponent`, `FilterEditorPopoverComponent`, `StatementFieldsComponent`, `FilterParam`
@@ -501,7 +501,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/pages/search/search
 
-- **Bazel package**: `//libs/vre/pages/search/search`
+- **Bazel package**: `//frontend/libs/vre/pages/search/search`
 - **Paths**: `libs/vre/pages/search/search/**`
 - **Purpose**: Full-text search results pages, plus the shared result component. It also hosts `GlobalPageComponent`, the application shell for the home, help and profile routes, which does not belong here.
 - **Key entities**: `SearchResultComponent`, `FulltextSearchResultsPageComponent`, `GlobalPageComponent`
@@ -517,7 +517,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/pages/system/system
 
-- **Bazel package**: `//libs/vre/pages/system/system`
+- **Bazel package**: `//frontend/libs/vre/pages/system/system`
 - **Paths**: `libs/vre/pages/system/system/**`
 - **Purpose**: The system administration area: the `/system` shell and the all-projects and all-users lists with their dialogs. It also holds the cookie policy page and a generic sort button, neither of which is system administration.
 - **Key entities**: `SystemPageComponent`, `ProjectsComponent`, `ProjectsListComponent`, `UsersTabComponent`, `UsersTabService`, `UsersListComponent`, `CreateUserDialogComponent`, `EraseProjectDialogComponent`, `MembershipComponent`, `SortButtonComponent`, `CookiePolicyComponent`
@@ -534,7 +534,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/pages/user-settings/user
 
-- **Bazel package**: `//libs/vre/pages/user-settings/user`
+- **Bazel package**: `//frontend/libs/vre/pages/user-settings/user`
 - **Paths**: `libs/vre/pages/user-settings/user/**`
 - **Purpose**: Nominally the account area. It also owns the public landing page and the application-wide `AllProjectsService`, neither of which is user settings.
 - **Key entities**: `UserComponent`, `ProfileComponent`, `AccountComponent`, `EditUserDialogComponent`, `EditPasswordDialogComponent`, `ProjectOverviewComponent`, `ProjectCardComponent`, `AllProjectsService`, `existingNamesAsyncValidator`
@@ -550,7 +550,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 ### vre/resource-editor/resource-editor
 
-- **Bazel package**: `//libs/vre/resource-editor/resource-editor`
+- **Bazel package**: `//frontend/libs/vre/resource-editor/resource-editor`
 - **Paths**: `libs/vre/resource-editor/resource-editor/**`
 - **Purpose**: The resource viewer and editor: media representations, property and value display and editing, regions, segments, compound navigation and the resource creation flow. The largest library in the repository at 413 files, with only four exports.
 - **Key entities**: `ResourceFetcherService`, `ResourceDispatcherComponent`, `getResourceType`, `ResourceType`, `RegionService`, `SegmentsService`, `CompoundService`, `PropertiesDisplayService`, `PropertyValueService`, `FootnoteService`, `OsdDrawerService`, `RepresentationService`, `propertiesTypeMapping`, `fileValueMapping`, `TemplateViewerSwitcherComponent`, `TemplateEditorSwitcherComponent`
@@ -577,49 +577,49 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 ### build-tooling
 
 - **Bazel package**: none
-- **Paths**: `tools/**`, `scripts/**`, `.storybook/**`, `types/**`, `mocks/**`, `nix/**`, `platforms/**`, `MODULE.bazel`, `MODULE.bazel.lock`, `BUILD.bazel`, `.bazelrc`, `.bazelversion`, `.bazelignore`, `justfile`, `flake.nix`, `flake.lock`, `.envrc`, `angular.json`, `tsconfig.base.json`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `vendor/**`, `eslint.config.mjs`, `eslint.config.angular.mjs`, `jest.preset.js`, `jest.resolver.js`, `.editorconfig`, `.prettierrc`, `.prettierignore`, `.markdownlint.json`, `.remarkrc.json`, `.kodus-readiness.yml`, `knip.jsonc`, `.gitignore`, `pixeleye.config.ts`, `pixeleye.breakpoints.config.ts`, `pixeleye/**`, `libs/.gitkeep`
-- **Purpose**: The Bazel module, the `vre_library` and `vre_application` macros, the `just` recipes, the Nix dev shell, and the lint, test, Storybook and Pixeleye configuration for the whole workspace, plus ambient type declarations and test mocks.
+- **Paths**: `tools/**`, `scripts/**`, `.storybook/**`, `types/**`, `mocks/**`, `nix/**`, `../platforms/**`, `../MODULE.bazel`, `../MODULE.bazel.lock`, `BUILD.bazel`, `../.bazelrc`, `../.bazelversion`, `../.bazelignore`, `justfile`, `../flake.nix`, `../flake.lock`, `.envrc`, `angular.json`, `tsconfig.base.json`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `vendor/**`, `eslint.config.mjs`, `eslint.config.angular.mjs`, `jest.preset.js`, `jest.resolver.js`, `.editorconfig`, `.prettierrc`, `.prettierignore`, `.markdownlint.json`, `.remarkrc.json`, `.kodus-readiness.yml`, `knip.jsonc`, `.gitignore`, `pixeleye.config.ts`, `pixeleye.breakpoints.config.ts`, `pixeleye/**`, `libs/.gitkeep`
+- **Purpose**: The app's part of the root Bazel module (`../MODULE.bazel`), the `vre_library` and `vre_application` macros, the `just` recipes, the Nix dev shells (`devShells.frontend` and `devShells.frontend-e2e` in `../flake.nix`), and the lint, test, Storybook and Pixeleye configuration for the whole workspace, plus ambient type declarations and test mocks.
 - **Key entities**: `vre_library`, `vre_application`, `vre_jest_test`, `LIBRARIES`, `APPLICATIONS`, `TYPE_MAY_DEPEND_ON`, `package_visibility`, `extra_visibility`, `LOOSE_LIBRARIES`, `visibility-check.sh`, `check-openapi-sync.sh`
 - **Public interface**: The `just` recipes (`just help`); `vre_library` in `tools/angular/defs.bzl` for a library's `BUILD.bazel`; `LIBRARIES` in `tools/angular/visibility.bzl` for its type and scope. `tsconfig.base.json` `paths` stays the list of aliases the IDE and the ESLint rules read; the build generates each library's own tsconfig.
-- **Local-context kit**: `tools/angular/defs.bzl`, `tools/angular/visibility.bzl`, `justfile`, `MODULE.bazel`, `.bazelrc`, `tsconfig.base.json`, `eslint.config.mjs`
+- **Local-context kit**: `tools/angular/defs.bzl`, `tools/angular/visibility.bzl`, `justfile`, `../MODULE.bazel`, `../.bazelrc`, `tsconfig.base.json`, `eslint.config.mjs`
 - **Depends on**: none
 - **Used by**: every component, implicitly
 - **Boundary rules**:
-  - Adding a library means a `BUILD.bazel` calling `vre_library`, a `LIBRARIES` entry with its ADR-0001 type and scope, and its alias in `tsconfig.base.json`. Nothing generates them. A package missing from `LIBRARIES` fails to load (`structure`); an alias whose directory has no `BUILD.bazel` fails `just tsconfig-paths-check` in `just ci` (`static-analysis`); a package without an alias is caught by nothing until its first importer fails with TS2307 (`docs-only`).
-  - A library's `visibility` is derived from its type and scope, so a dependency the tiers forbid fails `bazel build` (`structure`). The exceptions are `extra_visibility` entries (ADR-0001 decision 6); nothing but review stops a new one, so never add one to make a build pass (`review`).
-  - The ESLint `no-restricted-imports` rule rejects an `@dasch-swiss/*/src/*` import and a relative import across a library root (ADR-0002). It does not see a dynamic `import()`, and `apps/dsp-app/cypress/` is in its `ignores`. `static-analysis`
+  - Adding a library means a `BUILD.bazel` calling `vre_library`, a `LIBRARIES` entry with its frontend ADR-0001 type and scope, and its alias in `tsconfig.base.json`. Nothing generates them. A package missing from `LIBRARIES` fails to load (`structure`); an alias whose directory has no `BUILD.bazel` fails `just tsconfig-paths-check` in `just ci` (`static-analysis`); a package without an alias is caught by nothing until its first importer fails with TS2307 (`docs-only`).
+  - A library's `visibility` is derived from its type and scope, so a dependency the tiers forbid fails `bazel build` (`structure`). The exceptions are `extra_visibility` entries (frontend ADR-0001 decision 6); nothing but review stops a new one, so never add one to make a build pass (`review`).
+  - The ESLint `no-restricted-imports` rule rejects an `@dasch-swiss/*/src/*` import and a relative import across a library root (frontend ADR-0002). It does not see a dynamic `import()`, and `apps/dsp-app/cypress/` is in its `ignores`. `static-analysis`
   - `tools/angular/loose.bzl` lists four libraries that compile without the strict TypeScript flags, each with its issue (DEV-7796 to DEV-7799). Do not add to it. `review`
-  - `rules_angular` and `rules_sass` are `git_override` commit pins in `MODULE.bazel`, moved only to a commit Angular CLI or `angular/components` pins (ADR-0007). `review`
-  - Every command CI runs is a `just` recipe run in `nix develop`; a tool Bazel cannot provide comes from `flake.nix`. `just node-version-check` and `just playwright-version-check` hold the Nix shell and the npm pins together. `static-analysis`
+  - `rules_angular` and `rules_sass` are `git_override` commit pins in `../MODULE.bazel`, moved only to a commit Angular CLI or `angular/components` pins (frontend ADR-0007). `review`
+  - Every command CI runs is a `just` recipe run in `nix develop ..#frontend`; a tool Bazel cannot provide comes from `../flake.nix`. `just node-version-check` and `just playwright-version-check` hold the Nix shell and the npm pins together. `static-analysis`
 - **Durable state**: `LIBRARIES` in `tools/angular/visibility.bzl`, the single writer of every library's type and scope. `tsconfig.base.json` `paths`: one alias per library, a `testing` secondary entry for `app-helper-services`, and `@dsp-app/*` for the application; `just tsconfig-paths-check` keeps them in step with the packages.
 - **Fingerprint**: `bd62a0082364`
 
 ### ci-release
 
 - **Bazel package**: none
-- **Paths**: `.github/**`, `renovate.json`, `release-please-config.json`, `.release-please-manifest.json`, `CHANGELOG.md`
-- **Purpose**: Continuous integration workflows, the disabled Renovate configuration, and release automation for both the application and the published `dsp-js` package.
-- **Key entities**: `release-dsp-js.yml`, `openapi-sync.yml`, `check-openapi-sync`, `release-please`
+- **Paths**: `../.github/workflows/app-*.yml`, `../.github/workflows/release-dsp-js.yml`, `../.github/actions/bazel-setup/**`, `../.github/release-please/**`, `renovate.json`, `CHANGELOG.md`
+- **Purpose**: The application's continuous integration workflows and release automation for both the application and the published `dsp-js` package, all in the root `.github/`. The release-please configuration is shared with the dsp-api component.
+- **Key entities**: `release-dsp-js.yml`, `app-openapi-sync.yml`, `check-openapi-sync`, `release-please`
 - **Public interface**: None.
-- **Local-context kit**: `.github/workflows/`, `release-please-config.json`, `.release-please-manifest.json`
+- **Local-context kit**: `../.github/workflows/app-ci.yml`, `../.github/release-please/config.json`, `../.github/release-please/manifest.json`
 - **Depends on**: none
 - **Used by**: none
 - **Boundary rules**:
-  - release-please owns `CHANGELOG.md` and every version field. Never hand-edit either. `review`
-  - Every job runs `nix develop --command just <recipe>`; `.github/actions/bazel-setup` sets up Nix, the Bazel caches and the NativeLink remote flags in `BAZEL_FLAGS`. `structure`
-  - Renovate is disabled (`enabled: false`); dependency updates are made by hand, and Dependabot opens security PRs only. `docs-only`
-  - `dsp-js` publishes to NPM on `dsp-js-v*` tags via `.github/workflows/release-dsp-js.yml`. `docs-only`
-  - `check-openapi-sync` (`openapi-sync.yml`) runs on `main` pushes, the spec-bump branches and a weekday schedule, never on feature branches, and opens an auto-bump PR on mismatch. A red check is expected while a dsp-api change is undeployed. `static-analysis`
-  - `ci.yml` runs the Cypress suite as the `dsp-app-e2e-tests` matrix, gated by the required `dsp-app-e2e-tests-status` job. The matrix skips when the `changes` job's `docs_only` is true: every changed file is under `docs/`, `k6/` or `.claude/`, or a root `*.md`. Add a path to that list only if nothing the built app or the E2E run reads lives there. `static-analysis`
-  - The E2E jobs run in `.#e2e`, which is `flake.nix`'s `base` package list plus Chromium; a tool they call goes in `base`. `review`
-- **Durable state**: `.release-please-manifest.json`, the released version of record.
+  - release-please owns `CHANGELOG.md` and every version field. Never hand-edit either. It runs from the root `create-release.yml` with `../.github/release-please/config.json`, where `dsp-app` is the component at path `frontend` and `dsp-js` the one at `frontend/libs/dsp-js`. `review`
+  - Every job runs with `working-directory: frontend` as `nix develop ..#frontend --command just <recipe>`, the E2E jobs in `..#frontend-e2e`; `../.github/actions/bazel-setup` sets up Nix, the Bazel caches and the NativeLink remote flags in `BAZEL_FLAGS`. `structure`
+  - Dependency updates are made by hand, and Dependabot opens security PRs only; Renovate is disabled for the repository (`../.github/renovate.json`); `renovate.json` here is read by no tool and keeps the rules that record why packages are coupled. `docs-only`
+  - `dsp-js` publishes to NPM on `dsp-js-v*` tags via `../.github/workflows/release-dsp-js.yml`. `docs-only`
+  - `check-openapi-sync` (`../.github/workflows/app-openapi-sync.yml`) runs on `main` pushes and a weekday schedule, never on feature branches, and opens an auto-bump PR on mismatch. A red check is expected while a dsp-api change is undeployed. `static-analysis`
+  - `../.github/workflows/app-ci.yml` runs the Cypress suite as the `dsp-app-e2e-tests` matrix, gated by the required `dsp-app-e2e-tests-status` job. The matrix skips when the `changes` job's `docs_only` is true: every changed file is under `frontend/docs/` or `frontend/k6/`, or a `*.md` directly in `frontend/`. Add a path to that list only if nothing the built app or the E2E run reads lives there. `static-analysis`
+  - The E2E jobs run in `..#frontend-e2e`, which is the `frontendBase` package list of `../flake.nix` plus Chromium on Linux; a tool they call goes in `frontendBase`. `review`
+- **Durable state**: `../.github/release-please/manifest.json`, the released version of record.
 - **Fingerprint**: `f7c7c0204b21`
 
 ### deployment
 
 - **Bazel package**: none
 - **Paths**: `nginx/**`, `docker-compose.observability.yml`
-- **Purpose**: The nginx configuration the image serves the built application with, including security headers and runtime config templating, and the local observability stack. The image itself is `//apps/dsp-app/image` (`rules_oci`), in `dsp-app`.
+- **Purpose**: The nginx configuration the image serves the built application with, including security headers and runtime config templating, and the local observability stack. The image itself is `//frontend/apps/dsp-app/image` (`rules_oci`), in `dsp-app`.
 - **Key entities**: `default.conf.template`, `nginx-security-headers.conf`
 - **Public interface**: The files the image layers copy.
 - **Local-context kit**: `apps/dsp-app/image/BUILD.bazel`, `scripts/nginx-smoke-test.sh`, `nginx/default.conf.template`, `nginx/nginx-security-headers.conf`, `apps/dsp-app/src/config/`
@@ -649,13 +649,13 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Paths**: `docs/**`, `mkdocs.yml`, `README.md`, `LICENSE`
 - **Purpose**: The MkDocs documentation site, the architecture decision records in `docs/adr/`, and the repository-level readme.
 - **Key entities**: `mkdocs.yml` nav, `docs/adr/index.md`
-- **Public interface**: The published documentation site. `docs/adr/` is the authoritative record of architectural decisions; `ARCH-MAP.md` describes what is, the ADRs decide what should be.
+- **Public interface**: The published documentation site. `docs/adr/` is the authoritative record of architectural decisions; `ARCH-MAP.md` describes what is, the ADRs decide what should be. The repository root has its own `../docs/adr/` with separate numbering, so a bare `ADR-NNNN` is ambiguous: cite these as frontend ADRs.
 - **Local-context kit**: `mkdocs.yml`, `docs/index.md`, `docs/contribution/index.md`, `docs/adr/index.md`
 - **Depends on**: none
 - **Used by**: none
 - **Boundary rules**:
   - Per-library `README.md` files are not part of this component. See Cross-cutting concerns. `docs-only`
-  - Every ADR carries an enforcement level from the same enum this map uses (`structure | static-analysis | review | docs-only`). ADR-0001 through ADR-0007 are Accepted; none is superseded. ADR-0001, 0002, 0004, 0005 and 0006 were revised in place for the Bazel build, each saying so in its status line. `docs-only`
+  - Every ADR carries an enforcement level from the same enum this map uses (`structure | static-analysis | review | docs-only`). frontend ADRs 0001 to 0007 are Accepted; none is superseded. Frontend ADRs 0001, 0002, 0004, 0005 and 0006 were revised in place for the Bazel build, each saying so in its status line. `docs-only`
   - A new ADR must be added to the `nav` in `mkdocs.yml` and to the table in `docs/adr/index.md`. `mkdocs build --strict` does not catch an omission from either, because an un-navigated page is an INFO, not a warning. `review`
 - **Durable state**: none.
 - **Fingerprint**: `ffaa4a837784`
@@ -663,16 +663,16 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 ### agent-context
 
 - **Bazel package**: none
-- **Paths**: `CLAUDE.md`, `CONVENTIONS.md`, `REVIEW.md`, `CONTEXT.md`, `eng.yaml`, `.claude/**`
+- **Paths**: `CLAUDE.md`, `CONVENTIONS.md`, `REVIEW.md`, `CONTEXT.md`
 - **Purpose**: The instructions, skills and architecture records that agents read.
-- **Key entities**: `update-openapi-client`, `format-project-image`, `eng.yaml`
-- **Public interface**: `CLAUDE.md` is loaded automatically. `CONVENTIONS.md`, `REVIEW.md`, `ARCH-MAP.md` and `CONTEXT.md` are pull-on-demand and must not be `@`-imported; `CLAUDE.md` links `CONVENTIONS.md`, and the review job in `claude.yml` reads `REVIEW.md`. `eng.yaml` binds the `just` recipes for the eng plugin's agents.
-- **Local-context kit**: `CLAUDE.md`, `CONVENTIONS.md`, `REVIEW.md`, `ARCH-MAP.md`, `CONTEXT.md`, `.claude/skills/`
+- **Key entities**: `update-openapi-client`, `format-project-image` (skills in `../.claude/skills/`), the `frontend/**` overrides in `../eng.yaml`
+- **Public interface**: `CLAUDE.md` is loaded automatically. `CONVENTIONS.md`, `REVIEW.md`, `ARCH-MAP.md` and `CONTEXT.md` are pull-on-demand and must not be `@`-imported; `CLAUDE.md` links `CONVENTIONS.md`, and the review job in `../.github/workflows/claude.yml` reads `REVIEW.md`. `eng.yaml` binds the `just` recipes for the eng plugin's agents.
+- **Local-context kit**: `CLAUDE.md`, `CONVENTIONS.md`, `REVIEW.md`, `ARCH-MAP.md`, `CONTEXT.md`, `../.claude/skills/`
 - **Depends on**: none
 - **Used by**: none
 - **Boundary rules**:
   - Two further `CLAUDE.md` files exist outside this component and are authoritative in their directories: `apps/dsp-app/src/assets/i18n/CLAUDE.md` and `apps/dsp-app/src/assets/images/project/CLAUDE.md`. `docs-only`
-  - No library has its own `CLAUDE.md`. Architectural decisions live in `docs/adr/` (ADR-0001 through ADR-0007) and are owned by the `project-docs` component, not this one. `docs-only`
+  - No library has its own `CLAUDE.md`. Architectural decisions live in `docs/adr/` (frontend ADRs 0001 to 0007) and are owned by the `project-docs` component, not this one. `docs-only`
 - **Durable state**: none.
 - **Fingerprint**: `3ed18d0fbcae`
 
@@ -702,20 +702,20 @@ These are values or mechanisms that span components and would multiply-map if tr
 
 - **Local-context kit budget: 7 files.** One library exceeds it honestly: `vre/resource-editor/resource-editor` needs two axis-specific kits of six, and no bounded kit at all for cross-cutting state changes. That is recorded as a sufficiency problem rather than hidden by raising the budget.
 - **One component per Bazel package.** The package is the unit `visibility` and the build graph see, and its barrel `src/index.ts` is the seam the import rules check, so components are drawn at that boundary.
-- **Component names in this map are `tsconfig.base.json` path aliases.** Each entry records its Bazel package label, which is the alias's path under `//libs` or `//apps`.
+- **Component names in this map are `tsconfig.base.json` path aliases.** Each entry records its Bazel package label, which is the alias's path under `//frontend/libs` or `//frontend/apps`.
 
 ### Dependency direction
 
-ADR-0001's type and scope rules are Bazel `visibility`, derived from `LIBRARIES` in `tools/angular/visibility.bzl`.
+The type and scope rules of frontend ADR-0001 are Bazel `visibility`, derived from `LIBRARIES` in `tools/angular/visibility.bzl`.
 
 | Rule | Enforcement |
 | --- | --- |
 | No dependency cycles between libraries. Bazel rejects a cycle in the target graph. | `structure` |
-| No library depends on the application. `//apps/dsp-app` makes only its translation files visible to a library, as `vre/shared/app-help-page`'s test data. | `structure` |
+| No library depends on the application. `//frontend/apps/dsp-app` makes only its translation files visible to a library, as `vre/shared/app-help-page`'s test data. | `structure` |
 | Imports cross a library boundary through the `@dasch-swiss/*` alias, never a deep path. ESLint `no-restricted-imports`, blind to dynamic `import()`; `apps/dsp-app/cypress/**` is ignored. | `static-analysis` |
 | No library imports application SCSS. The shared partials are `vre/ui/styles`, declared in `sass_deps`; an undeclared `@use` fails the compile. | `structure` |
-| Type tiers: `ui` depends on `ui` and `util`, `data-access` on `data-access` and `util`, `util` on `util`. **Four exceptions**, all into `ui/string-literal` or `ui/ui`: from `core/config`, `shared/app-common`, `shared/app-helper-services` and `3rd-party-services/open-api` (ADR-0001 decision 7, DEV-7552). `dsp-js` is visible to every library (ADR-0001 decision 8). | `structure` |
-| `pages/*` libraries of different scopes do not depend on each other. **Seven exceptions**: `project/project` is visible to `ontology/list`, `ontology/ontology` and `search/advanced-search`; `user-settings/user` to `ontology/ontology`, `project/project` and `system/system`; `system/system` to `project/project` (ADR-0004, DEV-7555). | `structure` |
+| Type tiers: `ui` depends on `ui` and `util`, `data-access` on `data-access` and `util`, `util` on `util`. **Four exceptions**, all into `ui/string-literal` or `ui/ui`: from `core/config`, `shared/app-common`, `shared/app-helper-services` and `3rd-party-services/open-api` (frontend ADR-0001 decision 7, DEV-7552). `dsp-js` is visible to every library (frontend ADR-0001 decision 8). | `structure` |
+| `pages/*` libraries of different scopes do not depend on each other. **Seven exceptions**: `project/project` is visible to `ontology/list`, `ontology/ontology` and `search/advanced-search`; `user-settings/user` to `ontology/ontology`, `project/project` and `system/system`; `system/system` to `project/project` (frontend ADR-0004, DEV-7555). | `structure` |
 
 Each exception is an `extra_visibility` entry on the target library with a comment naming the ADR and the issue; removing it is part of the change that moves the code. `just visibility-check` seeds one forbidden edge per tier rule and asserts the build rejects it; it also fails on a library target made public by hand and on an `extra_visibility` entry the tree analyses without.
 

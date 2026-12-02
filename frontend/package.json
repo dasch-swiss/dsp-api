@@ -3,7 +3,8 @@
   "version": "14.3.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/dasch-swiss/dsp-app.git"
+    "url": "https://github.com/dasch-swiss/dsp-api.git",
+    "directory": "frontend"
   },
   "engines": {
     "node": "^24.20.0"

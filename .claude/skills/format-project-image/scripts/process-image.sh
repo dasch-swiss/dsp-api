@@ -20,7 +20,7 @@ QUALITY="${3:-80}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 
-OUTPUT_DIR="$REPO_ROOT/apps/dsp-app/src/assets/images/project/width-500"
+OUTPUT_DIR="$REPO_ROOT/frontend/apps/dsp-app/src/assets/images/project/width-500"
 OUTPUT_FILE="$OUTPUT_DIR/${SHORTCODE}.webp"
 
 # ── Validate ────────────────────────────────────────────────────────

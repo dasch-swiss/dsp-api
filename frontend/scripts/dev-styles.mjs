@@ -1,5 +1,5 @@
 // Local development only (`just ng-serve`): compiles each component stylesheet to the `.css`
-// beside it that `styleUrl` names, as Bazel's sass_binary does (tools/angular/defs.bzl), so the
+// beside it that `styleUrl` names, as Bazel's sass_binary does (frontend/tools/angular/defs.bzl), so the
 // Angular CLI finds it. The `.css` files are gitignored. With `--watch`, recompiles on any change.
 import { execFileSync } from 'node:child_process';
 import { watch, writeFileSync } from 'node:fs';

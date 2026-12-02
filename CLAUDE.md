@@ -7,6 +7,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 DSP-API is the Digital Humanities Service Platform API - a Scala-based REST API for managing semantic data and digital assets in the humanities. 
 The project uses ZIO for functional programming, zio-http as HTTP server and tapir for defining endpoints of the API, and integrates with Apache Jena Fuseki triplestore and Sipi media server.
 
+## Frontend
+
+The browser client DSP-APP (Angular, with the `@dasch-swiss/dsp-js` client library) lives in `frontend/`; there `frontend/CLAUDE.md`, `frontend/CONVENTIONS.md` and `frontend/ARCH-MAP.md` apply. Run its `just` recipes from `frontend/` in the `frontend` dev shell (`direnv allow` once in `frontend/`, or `nix develop ..#frontend --command just <recipe>`). Its Bazel targets are `//frontend/...` in the root module.
+
 ## Naming Conventions
 
 The legacy project name **"Knora"** still appears in the codebase (package `org.knora.webapi`, class names like `KnoraGroupService`). This is acceptable in code — do not rename packages or classes without an explicit refactoring task.

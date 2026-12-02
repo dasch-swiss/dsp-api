@@ -38,61 +38,9 @@ See the Linear project. In short: an API change and its client change cannot lan
 
 `assets/import-dsp-app.sh` in this folder builds and rebuilds the integration branch. It lives on the integration branch as part of the Phase 1 commit; a re-run executes a copy taken from the previous branch tip.
 
-```bash
-#!/usr/bin/env bash
-# Rebuild the integration branch: import the newest dsp-app main into frontend/,
-# merge it into a branch cut from dsp-api main, replay the integration commits.
-# Usage: import-dsp-app.sh <integration-branch>   (run from a clean dsp-api checkout)
-set -euo pipefail
-branch="$1"
-lock_subject='build(build-toolchain): regenerate MODULE.bazel.lock after the frontend import'
-git filter-repo --version | grep -qx "$FILTER_REPO_VERSION"   # pinned; output must not drift between runs
-work="$(mktemp -d)"
-git clone --single-branch --branch main https://github.com/dasch-swiss/dsp-app.git "$work/app"
-printf '%s\n' 'regex:(?<![\w/-])#([0-9]+)==>dasch-swiss/dsp-app#\1' > "$work/messages.txt"
-git -C "$work/app" filter-repo --force \
-  --to-subdirectory-filter frontend \
-  --tag-rename 'v:dsp-app-v' \
-  --replace-message "$work/messages.txt"
-git fetch origin main
-if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
-  git fetch origin "$branch"
-  old_tip="$(git rev-parse "origin/$branch")"
-else
-  old_tip=""
-fi
-git fetch --no-tags "$work/app" main:refs/import/dsp-app \
-  'refs/tags/dsp-app-v*:refs/tags/dsp-app-v*' 'refs/tags/dsp-js-v*:refs/tags/dsp-js-v*'
-git checkout -B "$branch" origin/main
-git -c rerere.enabled=true merge --no-ff --allow-unrelated-histories refs/import/dsp-app \
-  -m "build(frontend): import the dsp-app history into frontend/"
-if [ -n "$old_tip" ]; then
-  # The import merge is the only merge between dsp-api main and the old tip.
-  [ "$(git rev-list --count --merges --first-parent "origin/main..$old_tip")" -eq 1 ] \
-    || { echo "expected exactly one merge on $branch" >&2; exit 1; }
-  merges="$(git rev-list --merges --first-parent "origin/main..$old_tip")"
-  # Integration commits only; the lockfile commit is regenerated, never replayed.
-  while read -r c; do
-    [ "$(git log -1 --format=%s "$c")" = "$lock_subject" ] && continue
-    git -c rerere.enabled=true cherry-pick "$c"
-  done < <(git rev-list --reverse --no-merges "$merges..$old_tip")
-fi
-bazel mod deps --lockfile_mode=update
-git add MODULE.bazel.lock
-git commit -m "$lock_subject"
-# The replayed rewrites cover only files that existed at the last run; app files added since must be caught here.
-! git grep -nE '(^|[^[:alnum:]@:/])//(:|apps/|libs/|tools/|nginx[:/]|mocks[:/])' -- 'frontend/*BUILD.bazel' 'frontend/*.bzl' \
-  || { echo "stale app labels: fix them in a fix-up commit" >&2; exit 1; }
-for c in frontend frontend/libs/dsp-js; do
-  [ "$c" = frontend ] && key="." || key="libs/dsp-js"   # the package's path in dsp-app's own manifest
-  app="$(git show "refs/import/dsp-app:frontend/.release-please-manifest.json" | jq -r --arg k "$key" '.[$k]')"
-  api="$(jq -r --arg k "$c" '.[$k] // empty' .github/release-please/manifest.json)"
-  [ -z "$api" ] || [ "$app" = "$api" ] || { echo "manifest $c: dsp-app $app, root $api" >&2; exit 1; }
-done
-echo "Review, then: git push --force-with-lease origin $branch"
-```
+The script is the reference for its steps. In order: it refuses to run as a copy inside the checkout or on a dirty tree, checks the pinned `git filter-repo`, clones dsp-app `main` and fetches all its tags (nine `v*` release tags sit outside `main`), rewrites the clone into `frontend/` with `dsp-app-v*` tags and `dasch-swiss/dsp-app#NNN` references, keeps only release-shaped tags, merges it into a branch cut from dsp-api `main`, replays the integration commits with rerere (auto-continuing on a recorded resolution), regenerates `MODULE.bazel.lock` only when it changed, and ends with the stale-label and manifest checks. The label check is skipped while `frontend/MODULE.bazel` exists, which is the state before Phase 2's commit is replayed.
 
-The snippet shows the shape; Phase 1 owns the final version. A cherry-pick conflict stops the script. The usual cause is a root file that changed on dsp-api `main` (`MODULE.bazel`, `build-and-test.yml`, `justfile`, `CLAUDE.md`, `ARCH-MAP.md`); resolve it, `git cherry-pick --continue`, and rerere remembers the resolution for the next run. A modify/delete conflict means dsp-app changed a file an integration commit deletes (a release bump of `.release-please-manifest.json`, a freeze breach in `ci.yml` or `MODULE.bazel`): rerere does not record those, so carry the change to the file that replaced it (the root manifest, `app-ci.yml`, the root `MODULE.bazel`), `git rm` the file, and continue. The lockfile is regenerated on every run because it would conflict on every dsp-api dependency change. The checks at the end catch what a replay cannot: Bazel labels in app files added since the last run, and a dsp-app release that moved its manifest past the root manifest's entry.
+A cherry-pick conflict stops the script. The usual cause is a root file that changed on dsp-api `main` (`MODULE.bazel`, `build-and-test.yml`, `justfile`, `CLAUDE.md`, `ARCH-MAP.md`); resolve it, `git cherry-pick --continue`, and rerere remembers the resolution for the next run. A modify/delete conflict means dsp-app changed a file an integration commit deletes (a release bump of `.release-please-manifest.json`, a freeze breach in `ci.yml` or `MODULE.bazel`): rerere does not record those, so carry the change to the file that replaced it (the root manifest, `app-ci.yml`, the root `MODULE.bazel`), `git rm` the file, and continue. The lockfile is regenerated on every run because it would conflict on every dsp-api dependency change. The checks at the end catch what a replay cannot: Bazel labels in app files added since the last run, and a dsp-app release that moved its manifest past the root manifest's entry.
 
 ### Cutover day
 
@@ -267,23 +215,25 @@ Every phase lands as one commit on the integration branch, in this order.
 
 #### Phase 6: Readers and agents find the app in frontend/
 
-- [ ] Root `CLAUDE.md`: a short Frontend section (the app lives in `frontend/`, its own `CLAUDE.md` applies there, commands run from `frontend/` in the `frontend` dev shell)
-- [ ] Root `eng.yaml`: an override `frontend/**` with `conventions: [frontend/CLAUDE.md, frontend/CONVENTIONS.md, frontend/ARCH-MAP.md]` and `commands` `test: just -f frontend/justfile test`, `lint: just -f frontend/justfile lint`, `gate: just -f frontend/justfile ci`, `test_targeted: just -f frontend/justfile test-files -- {files}` (dsp-app declares it today; `test-files` takes root-relative paths after Phase 3); the app's reviewer and verify overrides with `frontend/`-prefixed globs; delete `frontend/eng.yaml`; `uv run <eng plugin>/scripts/eng_yaml.py validate` passes
-- [ ] Register `frontend` as a component of the root `ARCH-MAP.md` with `dune:dune-map`, pointing at `frontend/ARCH-MAP.md` for its internals
-- [ ] `docs/development/commit-conventions.md`: commits under `frontend/` take the component names of `frontend/ARCH-MAP.md` as scope, or `frontend`
-- [ ] `frontend/CLAUDE.md`, `frontend/CONVENTIONS.md`, `frontend/README.md` and `frontend/docs/contribution/`: replace the lines that assume the repository root, the sibling `../dsp-api` checkout and squash-merge with their merged-repo forms (rebase-merge, one commit per PR, mandatory scope)
-- [ ] `frontend/README.md` setup: clone dsp-api, `direnv allow` at the root and once in `frontend/`; switching between the two shells discards Bazel's analysis cache once (Technical Considerations)
-- [ ] Move `frontend/.claude/skills/format-project-image` and `frontend/.claude/skills/update-openapi-client` to the root `.claude/skills/` with their paths prefixed by `frontend/`; merge the `just` and `bazel` permissions of `frontend/.claude/settings.json` into the root one and delete `frontend/.claude/`
-- [ ] `frontend/mkdocs.yml`: `repo_url` and `repo_name` name dsp-api, `edit_uri` is `blob/main/frontend/docs/`
-- [ ] `frontend/package.json` `repository.url` names dsp-api
-- [ ] Root `README.md`: the CI badge names dsp-api's workflow (it points at dsp-app today) and the app is listed with a link to `frontend/`
-- [ ] Rewrite the app labels left in docs and comments (`frontend/ARCH-MAP.md`'s Bazel packages, the libraries' `README.md` test commands, `frontend/docs/`, `knip.jsonc`, `.storybook/test-runner.ts`); `git grep -I -nE '(^|[^[:alnum:]@:/])//(:|apps/|libs/|tools/|nginx[:/]|mocks[:/])' -- frontend` returns nothing
-- [ ] Docs and skills under `frontend/` that name the app's old workflow files point at the root ones: `frontend/ARCH-MAP.md` (`.github/workflows/ci.yml`, the CI component's `.github/workflows/` and `.github/actions/bazel-setup` lines, `nix develop --command`), `frontend/REVIEW.md` (`claude.yml`, now dsp-api's; the `Pixeleye – dasch-swiss/dsp-app` context, now `Pixeleye – dasch-swiss/dsp-api`, also in `frontend/pixeleye/vm/README.md`, whose GitHub App steps name the dsp-app repo and project), and `frontend/.claude/skills/update-openapi-client/SKILL.md` (`openapi-sync.yml` is `app-openapi-sync.yml`); and the release files Phase 5 moved: `frontend/ARCH-MAP.md`'s CI component (`release-please-config.json`, `.release-please-manifest.json`, `release-dsp-js.yml`), `frontend/REVIEW.md` (`.release-please-manifest.json`), `frontend/CONVENTIONS.md` (the changelog sections are now the root config's ten types, `perf` included) and `frontend/README.md` (`publish-from-branch.yml` is `app-publish-from-branch.yml`)
-- [ ] Prose paths and ADR citations under `frontend/` that now read as repository-root ones are made unambiguous: paths in comments and messages (`fail()` in `frontend/tools/angular/visibility.bzl`, comments naming `tools/lint/linters.bzl`) and bare `ADR-NNNN` citations, which also match the root's `docs/adr/` (`git grep -nE 'ADR-[0-9]{4}' -- frontend`)
-- [ ] `docs/adr/0015-move-dsp-app-into-frontend.md`: its context says the `main` ruleset has no bypass actor, but user `subotic` is one (mode "always"); the landing steps 2 and 5 read as H6 now does (`subotic` pushes, or a temporary actor is added and removed)
-- [ ] Run `just check`; it passes
-- [ ] Every commit after the import merge passes commitlint, which CI never checks on this branch (the draft skips it and the landing is a push): `git rev-list --no-merges --reverse "$(git rev-list --merges --first-parent -1 HEAD)..HEAD" | while read -r c; do git log -1 --format=%B "$c" | commitlint >/dev/null || echo "$c"; done` prints nothing
-- [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
+- [x] Root `CLAUDE.md`: a short Frontend section (the app lives in `frontend/`, its own `CLAUDE.md` applies there, commands run from `frontend/` in the `frontend` dev shell)
+- [x] Root `eng.yaml`: an override `frontend/**` with `conventions: [frontend/CLAUDE.md, frontend/CONVENTIONS.md, frontend/ARCH-MAP.md]` and `commands` `test: just -f frontend/justfile test`, `lint: just -f frontend/justfile lint`, `gate: just -f frontend/justfile ci`, `test_targeted: just -f frontend/justfile test-files -- {files}` (dsp-app declares it today; `test-files` takes root-relative paths after Phase 3); the app's reviewer and verify overrides with `frontend/`-prefixed globs; delete `frontend/eng.yaml`; `uv run <eng plugin>/scripts/eng_yaml.py validate` passes
+- [x] Register `frontend` as a component of the root `ARCH-MAP.md` with `dune:dune-map`, pointing at `frontend/ARCH-MAP.md` for its internals
+- [x] `docs/development/commit-conventions.md`: commits under `frontend/` take the component names of `frontend/ARCH-MAP.md` as scope, or `frontend`
+- [x] `frontend/CLAUDE.md`, `frontend/CONVENTIONS.md`, `frontend/README.md` and `frontend/docs/contribution/`: replace the lines that assume the repository root, the sibling `../dsp-api` checkout and squash-merge with their merged-repo forms (rebase-merge, one commit per PR, mandatory scope)
+- [x] `frontend/README.md` setup: clone dsp-api, `direnv allow` at the root and once in `frontend/`; switching between the two shells discards Bazel's analysis cache once (Technical Considerations)
+- [x] Move `frontend/.claude/skills/format-project-image` and `frontend/.claude/skills/update-openapi-client` to the root `.claude/skills/` with their paths prefixed by `frontend/`, and delete `frontend/.claude/`
+- [x] Merge the `Bash(just:*)` and `Bash(bazel:*)` permissions of the deleted `frontend/.claude/settings.json` into the root `.claude/settings.json`
+- [x] `frontend/mkdocs.yml`: `repo_url` and `repo_name` name dsp-api, `edit_uri` is `blob/main/frontend/docs/`
+- [x] `frontend/package.json` `repository.url` names dsp-api
+- [x] Root `README.md`: the CI badge names dsp-api's workflow (it points at dsp-app today) and the app is listed with a link to `frontend/`
+- [x] Rewrite the app labels left in docs and comments (`frontend/ARCH-MAP.md`'s Bazel packages, the libraries' `README.md` test commands, `frontend/docs/`, `knip.jsonc`, `.storybook/test-runner.ts`); `git grep -I -nE '(^|[^[:alnum:]@:/])//(:|apps/|libs/|tools/|nginx[:/]|mocks[:/])' -- frontend` returns nothing
+- [x] Docs and skills under `frontend/` that name the app's old workflow files point at the root ones: `frontend/ARCH-MAP.md` (`.github/workflows/ci.yml`, the CI component's `.github/workflows/` and `.github/actions/bazel-setup` lines, `nix develop --command`), `frontend/REVIEW.md` (`claude.yml`, now dsp-api's; the `Pixeleye – dasch-swiss/dsp-app` context, now `Pixeleye – dasch-swiss/dsp-api`, also in `frontend/pixeleye/vm/README.md`, whose GitHub App steps name the dsp-app repo and project), and `frontend/.claude/skills/update-openapi-client/SKILL.md` (`openapi-sync.yml` is `app-openapi-sync.yml`); and the release files Phase 5 moved: `frontend/ARCH-MAP.md`'s CI component (`release-please-config.json`, `.release-please-manifest.json`, `release-dsp-js.yml`), `frontend/REVIEW.md` (`.release-please-manifest.json`), `frontend/CONVENTIONS.md` (the changelog sections are now the root config's ten types, `perf` included) and `frontend/README.md` (`publish-from-branch.yml` is `app-publish-from-branch.yml`)
+- [x] Prose paths and ADR citations under `frontend/` that now read as repository-root ones are made unambiguous: paths in comments and messages (`fail()` in `frontend/tools/angular/visibility.bzl`, comments naming `tools/lint/linters.bzl`) and bare `ADR-NNNN` citations, which also match the root's `docs/adr/` (`git grep -nE 'ADR-[0-9]{4}' -- frontend`)
+- [x] `docs/adr/0015-move-dsp-app-into-frontend.md`: its context says the `main` ruleset has no bypass actor, but user `subotic` is one (mode "always"); the landing steps 2 and 5 read as H6 now does (`subotic` pushes, or a temporary actor is added and removed)
+- [x] The help page's release-notes links (`help-page.component.ts`) point at `dsp-api/releases/tag/dsp-app-v<version>`, the tag form of every app release, imported or new; its spec asserts the link
+- [x] Run `just check`; it passes
+- [x] Every commit after the import merge passes commitlint, which CI never checks on this branch (the draft skips it and the landing is a push): `git rev-list --no-merges --reverse "$(git rev-list --merges --first-parent -1 HEAD)..HEAD" | while read -r c; do git log -1 --format=%B "$c" | commitlint >/dev/null || echo "$c"; done` prints nothing
+- [x] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
 
 ## Human Actions
 
@@ -296,11 +246,11 @@ Every phase lands as one commit on the integration branch, in this order.
 | H5 | Cutover: confirm DEV-8064 is done and dsp-app #3620 is merged; close dsp-app's open release-please and bot PRs unmerged, disable its scheduled workflows (`openapi-sync`) and lock dsp-app `main`; pause merges to dsp-api `main` and disable auto-merge in its settings until H11; run the script on the frozen dsp-app `main`, wait for every check on the integration PR | Project lead, repository admin | after ship | Timing and the freeze are a team decision; repository settings need admin rights |
 | H6 | Record dsp-api `main`'s SHA; `subotic`, the ruleset's standing bypass actor, pushes, or a temporary bypass actor with mode "always" is added for the push and removed after it (decided before H6); push the imported `dsp-app-v*` and `dsp-js-v*` tags first (release-please needs them; a push of more than three tags fires no workflow), then `git push origin <integration-branch>:main`; remove a temporary bypass actor; apply the go or no-go rule from Cutover day | Repository admin | after ship | Needs admin rights on the ruleset |
 | H7 | Add `DSP-APP Unit tests`, `DSP-APP Linting`, `DSP-APP E2E tests` and `Docs Build Test` to the ruleset's required checks; `just -f frontend/justfile check-required-checks` reports no drift; the first `main` run's Pixeleye status is named `Pixeleye – dasch-swiss/dsp-api`, the context `app-ci.yml`'s fallback posts | Repository admin | after ship | Needs admin rights on the ruleset |
-| H8 | Carry over open dsp-app PRs: update each to the frozen `main`, `git diff --binary main...<branch>` in dsp-app, `git apply --3way --directory=frontend` on a dsp-api branch, one commit per PR with the original author; a PR that touches a deleted or moved root file (`MODULE.bazel`, `.bazelrc`, `.github/`, `flake.nix`) is ported by hand, and a PR that adds a `BUILD.bazel` gets the Phase 2 label rewrite; release-please, Dependabot and OpenAPI-sync PRs are not carried, dsp-api regenerates them | PR authors or project lead | after ship | Authors decide which PRs survive |
+| H8 | Carry over open dsp-app PRs: update each to the frozen `main`, `git diff --binary main...<branch>` in dsp-app, `git apply --3way --directory=frontend` on a dsp-api branch, one commit per PR with the original author; a PR that touches a deleted or moved root file (`MODULE.bazel`, `.bazelrc`, `.github/`, `flake.nix`) is ported by hand, and a PR that adds a `BUILD.bazel` gets the Phase 2 label rewrite; release-please, Dependabot and OpenAPI-sync PRs are not carried, dsp-api regenerates them; each carried PR's body starts with `Carried over from dasch-swiss/dsp-app#NNN` and keeps its Linear issue, the old PR gets the comment `Moved to dasch-swiss/dsp-api#MMMM` and is closed unmerged (its review threads stay there), and one table of old number, new number and author goes on the Move issue as a comment | PR authors or project lead | after ship | Authors decide which PRs survive |
 | H9 | Merge the ops-deploy PR from DEV-8063 | Project lead | after ship | Merge decision |
 | H10 | Commit the README notice in dsp-app; archive dsp-app after the first app release from dsp-api has reached prod | Project lead | after ship | Archiving is irreversible in practice and waits on a prod release |
 | H11 | Re-enable auto-merge, resume merges to dsp-api `main`, and announce that the app now follows dsp-api's merge rules; a developer with Nix confirms that `direnv` in `frontend/` loads the `frontend` shell | Project lead, repository admin | after ship | Team communication; the agent's shell has no Nix |
-| H12 | Within two days before merging the first `dsp-js` release PR from dsp-api, add dsp-api's `release-dsp-js.yml` as a second trusted publisher of `@dasch-swiss/dsp-js`; delete dsp-app's publisher after that release has published | npm admin | after ship | Needs npm admin rights; a new trusted publisher expires unless it publishes within two days, and adding rather than replacing keeps the cutover rollback free of npm steps |
+| H12 | Tracked in DEV-8166, which has the step-by-step instructions. Within two days before merging the first `dsp-js` release PR from dsp-api, add dsp-api's `release-dsp-js.yml` as a second trusted publisher of `@dasch-swiss/dsp-js`; delete dsp-app's publisher after that release has published | npm admin | after ship | Needs npm admin rights; a new trusted publisher expires unless it publishes within two days, and adding rather than replacing keeps the cutover rollback free of npm steps |
 
 ## Acceptance Criteria
 

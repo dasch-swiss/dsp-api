@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Prints the passing spec files, passing tests and skipped tests per library from the JUnit reports
-# of the last `bazel test`, in scripts/test-counts.sh's format, so the two compare line by line
+# of the last `bazel test`, in frontend/scripts/test-counts.sh's format, so the two compare line by line
 # (docs/contribution/bazel-baselines.md). One <testsuite> is one spec file.
 # Exits non-zero when any test failed or no report exists.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-# The app's reports only, so packages read as in scripts/test-counts.sh (libs/..., not frontend/libs/...).
+# The app's reports only, so packages read as in frontend/scripts/test-counts.sh (libs/..., not frontend/libs/...).
 TESTLOGS="$(bazel info bazel-testlogs 2>/dev/null)/frontend"
 [ -d "$TESTLOGS" ] || { echo "no app test reports under $TESTLOGS; run just test first" >&2; exit 1; }
 

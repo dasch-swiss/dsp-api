@@ -2,7 +2,7 @@
 
 Agent reference card for the review phase. Pair with `CONVENTIONS.md` (work phase). Authoritative detail lives in `docs/`.
 
-What blocks a merge is set by the review prompt in `.github/workflows/claude.yml`. This file adds what to check and what to skip; it does not change severity.
+What blocks a merge is set by the review prompt in the repository root's `.github/workflows/claude.yml` (dsp-api's workflow). This file adds what to check and what to skip; it does not change severity.
 
 ## Always Check
 
@@ -15,11 +15,11 @@ What blocks a merge is set by the review prompt in `.github/workflows/claude.yml
 ### Architecture & layering
 
 - Read the Boundary rules of every `ARCH-MAP.md` component the diff touches. Most are tagged `docs-only`: review is the only check they get.
-- No feature library imports another feature library (ADR-0004 d1). Bazel `visibility` rejects a declared edge the ADR-0001 tiers forbid; the edges that exist today are `extra_visibility` exceptions on the library they reach, each naming its issue.
-- Two features needing the same code: relocate it (ADR-0004 d2), or declare a port in the consumer and wire it in `apps/dsp-app` (d4). Cross-feature references are opaque ids (d5). A generated OpenAPI DTO does not become shared code because two places need a similar shape (d6).
-- Feature state is provided by the feature, not `providedIn: 'root'` (ADR-0003 d1, d3). One writer per value (d4). State that must survive navigation lives in the URL (d5).
-- A new library barrel uses curated named exports (ADR-0002 d3). A boundary-rule suppression carries a reason (d2). Removing an export from `libs/dsp-js/src/index.ts` breaks NPM consumers (d5).
-- Code that two features need goes into a new library named for what it holds, not added to `app-common`, `app-helper-services` or `app-common-to-move` (ADR-0005 d3, d4); changing code already there is fine. A generic `ui/*` library takes no domain logic.
+- No feature library imports another feature library (frontend ADR-0004 d1). Bazel `visibility` rejects a declared edge the frontend ADR-0001 tiers forbid; the edges that exist today are `extra_visibility` exceptions on the library they reach, each naming its issue.
+- Two features needing the same code: relocate it (frontend ADR-0004 d2), or declare a port in the consumer and wire it in `apps/dsp-app` (d4). Cross-feature references are opaque ids (d5). A generated OpenAPI DTO does not become shared code because two places need a similar shape (d6).
+- Feature state is provided by the feature, not `providedIn: 'root'` (frontend ADR-0003 d1, d3). One writer per value (d4). State that must survive navigation lives in the URL (d5).
+- A new library barrel uses curated named exports (frontend ADR-0002 d3). A boundary-rule suppression carries a reason (d2). Removing an export from `libs/dsp-js/src/index.ts` breaks NPM consumers (d5).
+- Code that two features need goes into a new library named for what it holds, not added to `app-common`, `app-helper-services` or `app-common-to-move` (frontend ADR-0005 d3, d4); changing code already there is fine. A generic `ui/*` library takes no domain logic.
 - DSP-API calls live in a `*ApiService` under `3rd-party-services/api`, and a new API field is added to the client the consuming path reads (`CONVENTIONS.md` § Library Boundaries, `CLAUDE.md` § Working with APIs).
 - An existing component, pipe or helper that already does the job is reused, not reimplemented next to it.
 
@@ -68,11 +68,11 @@ What blocks a merge is set by the review prompt in `.github/workflows/claude.yml
 - "Verify X" without a named failure: compatibility checks on dependency bumps, "this import should be verified", informational or "good practice" notes.
 - Asking to run what CI already runs: lint, Jest, Storybook interaction tests, E2E.
 - JSON-LD single values serialized as scalars: that is how compaction works (`CLAUDE.md` § JSON-LD Gotchas).
-- Version skew between dsp-app and dsp-api: they ship in the same release. The dsp-js NPM barrel is the exception (ADR-0002 d5).
+- Version skew between dsp-app and dsp-api: they ship in the same release. The dsp-js NPM barrel is the exception (frontend ADR-0002 d5).
 - Behaviour the linked Linear issue explicitly requires.
 - States DSP does not produce, such as a resource without a label or without a class.
 - Formatting and import order: Prettier and ESLint enforce them.
 - Translation wording in `de.json`, `fr.json` and `it.json`; key parity is still checked above.
-- Visual diffs: the `Pixeleye – dasch-swiss/dsp-app` status check owns them.
-- Generated and release-managed files: `libs/vre/3rd-party-services/open-api/dsp-api_spec.yaml` (not the rest of that library: `src/lib/` is hand-written), `pnpm-lock.yaml`, `vendor/*.tgz`, `CHANGELOG.md`, `.release-please-manifest.json`.
+- Visual diffs: the `Pixeleye – dasch-swiss/dsp-api` status check owns them.
+- Generated and release-managed files: `libs/vre/3rd-party-services/open-api/dsp-api_spec.yaml` (not the rest of that library: `src/lib/` is hand-written), `pnpm-lock.yaml`, `vendor/*.tgz`, `CHANGELOG.md`, `.github/release-please/manifest.json` (repository root).
 - PRs opened by `renovate[bot]` or `dasch-bot-app[bot]`.

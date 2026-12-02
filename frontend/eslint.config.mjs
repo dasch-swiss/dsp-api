@@ -11,7 +11,7 @@ import tseslint from 'typescript-eslint';
 const tsFiles = ['**/*.ts', '**/*.tsx', '**/*.cts', '**/*.mts'];
 const jsFiles = ['**/*.js', '**/*.jsx', '**/*.cjs', '**/*.mjs'];
 
-// ADR-0002: a library's barrel is its whole public interface, so an import reaches another library
+// frontend ADR-0002: a library's barrel is its whole public interface, so an import reaches another library
 // only through its `@dasch-swiss/*` alias. Every library's sources sit under its `src/`, so a
 // relative import that climbs into a `src`, `libs` or `apps` directory crosses a library root.
 // Flat config replaces a rule's options per block, so every block sets the rule through
@@ -19,11 +19,12 @@ const jsFiles = ['**/*.js', '**/*.jsx', '**/*.cjs', '**/*.mjs'];
 const libraryBoundaryPatterns = [
   {
     regex: '^@dasch-swiss/.+/src(/|$)',
-    message: "Import the library's barrel through its @dasch-swiss alias, not a file under src/ (ADR-0002).",
+    message: "Import the library's barrel through its @dasch-swiss alias, not a file under src/ (frontend ADR-0002).",
   },
   {
     regex: '^\\.\\./(.*/)?(src|libs|apps)(/|$)',
-    message: "A relative import must not cross a library root; use the library's @dasch-swiss alias (ADR-0002).",
+    message:
+      "A relative import must not cross a library root; use the library's @dasch-swiss alias (frontend ADR-0002).",
   },
 ];
 const restrictImports = (options = {}) => ['error', { ...options, patterns: libraryBoundaryPatterns }];

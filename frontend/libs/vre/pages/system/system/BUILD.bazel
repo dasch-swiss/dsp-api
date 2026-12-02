@@ -11,7 +11,7 @@ vre_library(
     sass_deps = ["//frontend/libs/vre/ui/styles"],
     test_size = "small",
     test_srcs = glob(TEST_SRCS),
-    # ADR-0004: CreateUserDialogComponent and UserDescriptionComponent move with the user dialogs
+    # frontend ADR-0004: CreateUserDialogComponent and UserDescriptionComponent move with the user dialogs
     # (DEV-7555).
     extra_visibility = [
         "//frontend/libs/vre/pages/project/project:__pkg__",

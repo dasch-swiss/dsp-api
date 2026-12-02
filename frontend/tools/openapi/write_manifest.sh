@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: tools/openapi/write_manifest.sh <generator output dir>
-# Rewrites tools/openapi/openapi_files.bzl from the generator's .openapi-generator/FILES.
+# Rewrites frontend/tools/openapi/openapi_files.bzl from the generator's .openapi-generator/FILES.
 set -euo pipefail
 
 OUT="${1:?usage: $0 <generator output dir>}"

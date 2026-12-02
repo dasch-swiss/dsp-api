@@ -2,4 +2,4 @@
 
 ## Running unit tests
 
-Run `just test //libs/vre/ui/date-picker/...` to execute the unit tests.
+Run `just test //frontend/libs/vre/ui/date-picker/...` to execute the unit tests.

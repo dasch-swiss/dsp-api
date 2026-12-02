@@ -123,7 +123,7 @@ jobs:
           # skips. An allow-list, not "nothing under apps/ or libs/": the lockfile, MODULE.bazel,
           # the justfile, flake.nix, tools/ and .storybook all change what E2E runs against.
           # Never true on main: a push to main runs the full pipeline.
-          if [ "$EVENT" != "pull_request" ] || grep -qvE '^frontend/(docs/|k6/|\.claude/|[^/]+\.md$)' <<<"$files"; then
+          if [ "$EVENT" != "pull_request" ] || grep -qvE '^frontend/(docs/|k6/|[^/]+\.md$)' <<<"$files"; then
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
           else
             echo "docs_only=true" >> "$GITHUB_OUTPUT"

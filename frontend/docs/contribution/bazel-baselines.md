@@ -9,7 +9,7 @@ from them is a defect to explain, not a new baseline.
 | ------ | ------- |
 | Passing spec files, passing and skipped tests per library | `scripts/test-counts.sh` |
 | The same, for the Bazel test targets, after `just test` | `scripts/test-counts-bazel.sh` |
-| Bundle inventory | `just build`, then `scripts/bundle-inventory.sh bazel-bin/apps/dsp-app/dist` (before the migration: `pnpm exec nx build dsp-app` over `dist/apps/dsp-app`) |
+| Bundle inventory | `just build`, then `scripts/bundle-inventory.sh bazel-bin/frontend/apps/dsp-app/dist` (before the migration: `pnpm exec nx build dsp-app` over `dist/apps/dsp-app`) |
 | Hash of a generated tree | `scripts/tree-hash.sh <dir>` |
 | Stories | `just storybook-build`, then the `type: story` entries of `bazel-bin/storybook/index.json` (before: `pnpm run build-storybook` over `dist/storybook`) |
 | Storybook interaction tests | `just storybook-test` (before: `pnpm run test-storybook` against that build) |
@@ -534,12 +534,12 @@ Apple-silicon Mac (10 cores, 64 GB) with no Docker container running.
 ### Build times on a GitHub-hosted runner
 
 4 vCPU, 16 GB, no remote cache and no disk cache, `--lockfile_mode=error` on a clean clone, wall
-clock around `nix develop --command bazel` with the dev shell already built. Six samples, three per
+clock around `nix develop ..#frontend --command bazel` with the dev shell already built. Six samples, three per
 run.
 
 | Measure | Now | Spike | Exit criterion |
 | ------- | --- | ----- | -------------- |
-| Cold build, `//apps/dsp-app:dist` | 147, 150, 155, 158, 164, 171 s | 157-208 s | fits 45 min: yes |
+| Cold build, `//frontend/apps/dsp-app:dist` | 147, 150, 155, 158, 164, 171 s | 157-208 s | fits 45 min: yes |
 | Warm no-op, server running | 9.1-11.7 s | not separately measured | |
 | Warm no-op after `bazel shutdown` | 14.3, 15.2, 19.1, 19.1, 19.2, 19.3 s | 8.9-9.5 s | under 15 s: **missed in 5 of 6** |
 | One-line edit in `libs/vre/ui/ui` to a rebuilt bundle | 25.0, 29.1, 29.8 s (3 samples) | 25.9-26.4 s | under 2 min: yes |
@@ -598,7 +598,7 @@ and a new `@Input` with a fresh default on `NoResultsFoundComponent`.
 | Stylesheet edit | 28.6, 27.8, 27.6 s | 28.6, 27.6, 27.5 s | 31.5-35.2 s |
 | Public signature change | 45.0, 44.1, 46.1 s, 16 compile actions re-ran | 45.9, 44.1, 43.1 s | 35.5-40.2 s |
 
-The `ibazel` column stops when the new content is in `bazel-bin/apps/dsp-app/dist`, which
+The `ibazel` column stops when the new content is in `bazel-bin/frontend/apps/dsp-app/dist`, which
 `just serve` serves; the browser reload the spike's column includes (about 1.5 s) is not in it, and
 no browser was driven. No `ng serve` exists any more to compare with; the spike measured it at
 about 2.8 s with a reload and under 1 s with HMR. The signature change is 3-10 s slower than the
@@ -653,13 +653,13 @@ the end-of-migration section, all in `libs/vre/ui/ui`: the inline template of
 
 | Measure | Samples |
 | ------- | ------- |
-| Cold build, `//apps/dsp-app:dist` | 64.5, 64.9, 63.5 s |
+| Cold build, `//frontend/apps/dsp-app:dist` | 64.5, 64.9, 63.5 s |
 | After a plain `bazel clean`, disk cache kept | 55.4, 3.8, 3.4 s |
 | Warm no-op, server running | 0.3, 0.3, 0.3 s |
 | Warm no-op after `bazel shutdown` | 5.1, 5.0, 5.0 s |
 | One-line template edit to a rebuilt bundle, production | 44.0, 19.2, 18.6 s |
 
-- **Cold:** `bazel clean --expunge`, then `bazel build //apps/dsp-app:dist --disk_cache=
+- **Cold:** `bazel clean --expunge`, then `bazel build //frontend/apps/dsp-app:dist --disk_cache=
   --lockfile_mode=error`, no remote; the repository cache stayed warm, so downloads are not in the
   numbers. All 1625 spawned actions ran locally (2539 processes, 914 of them internal); critical
   path 43.7-45.3 s.
@@ -733,8 +733,8 @@ Jest does not read the generated `paths`: `jest.resolver.js` falls back to TypeS
 resolution against `tsconfig.base.json`, which lists every alias. A library's test therefore
 holds to its declared `deps` only through its runfiles, which carry the `sources` of those deps
 and nothing else. Seeded check on `core/session`, whose `error-handler` dependency no other dep
-of it carries: with `//libs/vre/core/error-handler` removed from `deps`,
-`bazel test //libs/vre/core/session:test` fails three of five suites with `Cannot find module
+of it carries: with `//frontend/libs/vre/core/error-handler` removed from `deps`,
+`bazel test //frontend/libs/vre/core/session:test` fails three of five suites with `Cannot find module
 '@dasch-swiss/vre/core/error-handler'` in the local darwin sandbox. The resolver follows the
 runfiles symlinks into the execroot's output tree, where a missing dependency's sources are
 absent as long as nothing copies them there; remote execution, whose inputs are the declared

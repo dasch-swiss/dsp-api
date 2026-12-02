@@ -16,7 +16,7 @@ vre_library(
     test_srcs = glob(TEST_SRCS),
     testing_deps = ["//frontend:node_modules/@types/jest"],
     testing_srcs = TESTING_SRCS,
-    # ADR-0001 decision 7: pickPreferredLanguageString moves to a `type:util` library and
+    # frontend ADR-0001 decision 7: pickPreferredLanguageString moves to a `type:util` library and
     # ui/string-literal stops injecting LocalizationService (DEV-7552).
     extra_visibility = [
         "//frontend/libs/vre/ui/string-literal:__pkg__",

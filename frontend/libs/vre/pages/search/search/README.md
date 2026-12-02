@@ -2,5 +2,5 @@
 
 ## Running unit tests
 
-Run `just test //libs/vre/pages/search/search/...` to execute the unit tests.
+Run `just test //frontend/libs/vre/pages/search/search/...` to execute the unit tests.
 

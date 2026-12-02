@@ -2,13 +2,13 @@
 
 Agent reference card for the work phase. Pair with `REVIEW.md`. Authoritative detail lives in `docs/`.
 
-Project-specific architectural context for the dsp-app repository.
+Project-specific architectural context for the app under `frontend/` of dsp-api.
 Build commands and gotchas live in [`CLAUDE.md`](CLAUDE.md), the library topology in [`ARCH-MAP.md`](ARCH-MAP.md), and the domain vocabulary in [`CONTEXT.md`](CONTEXT.md).
 
 ## Stack
 
 - Angular 21, TypeScript 5.9, RxJS, Angular Material, ngx-translate — see [`package.json`](package.json) for exact versions.
-- Bazel monorepo ([ADR 0007](docs/adr/0007-bazel-builds-the-repository.md)): the app in `apps/dsp-app`, feature libraries under `libs/vre/` (one `vre_library` package each), the API client in `libs/dsp-js/`. Every command is a `just` recipe run inside the Nix dev shell; `just help` lists them.
+- Bazel monorepo ([frontend ADR-0007](docs/adr/0007-bazel-builds-the-repository.md)): the app in `apps/dsp-app`, feature libraries under `libs/vre/` (one `vre_library` package each), the API client in `libs/dsp-js/`. Every command is a `just` recipe run from `frontend/` inside the `frontend` Nix dev shell; `just help` lists them.
 - pnpm with a strict `node_modules` layout: a package a library imports must be a declared dependency.
 - Jest for unit tests, Cypress for e2e, Storybook for component interaction tests.
 - ESLint (`eslint.config.mjs`, `eslint.config.angular.mjs`) and Prettier.
@@ -59,8 +59,8 @@ Layer ownership, barrel exports and cross-feature access are recorded in [`ARCH-
 - HTTP calls to DSP-API live in `libs/vre/3rd-party-services/api` as a dedicated `*ApiService`, never inline in a component or in `shared/` (precedent: `ResourceLegalV2ApiService`, `LegalInfoApiService`).
 - Per-project caching of API data goes into a helper service, not into each consuming component (precedent: `ProjectDataRightsService` in `shared/app-helper-services`).
 - Imports cross libraries only through the `@dasch-swiss/vre/*` aliases and a library's barrel `index.ts`; ESLint rejects a deep `src/` import and a relative import across a library root. Moving a file between libraries means updating both barrels.
-- A new import of another library needs that library's label in the importing library's `BUILD.bazel` `deps`; without it the compile fails with TS2307. A visibility error on that label means ADR-0001 forbids the edge: change the design, never add an `extra_visibility` entry or a `tools/angular/loose.bzl` entry to make the build pass.
-- A new library is a `BUILD.bazel` calling `vre_library`, its ADR-0001 type and scope in `LIBRARIES` (`tools/angular/visibility.bzl`), its alias in `tsconfig.base.json` and a barrel `src/index.ts`; its Bazel `visibility` follows from the type and scope.
+- A new import of another library needs that library's label in the importing library's `BUILD.bazel` `deps`; without it the compile fails with TS2307. A visibility error on that label means frontend ADR-0001 forbids the edge: change the design, never add an `extra_visibility` entry or a `tools/angular/loose.bzl` entry to make the build pass.
+- A new library is a `BUILD.bazel` calling `vre_library`, its frontend ADR-0001 type and scope in `LIBRARIES` (`tools/angular/visibility.bzl`), its alias in `tsconfig.base.json` and a barrel `src/index.ts`; its Bazel `visibility` follows from the type and scope.
 - Know which client carries your data: dsp-js models or the generated OpenAPI client. See "Working with APIs" in [`CLAUDE.md`](CLAUDE.md).
 
 ## RxJS
@@ -95,7 +95,7 @@ Per-environment settings live in `apps/dsp-app/src/config/config.*.json` and rea
 
 ## Testing Conventions
 
-- Tested means: a Jest spec beside the file (`*.spec.ts`) for logic and component behaviour, and a Storybook story with a `play()` assertion for a UI component (see [Storybook Convention](#storybook-convention)). Cypress e2e lives in its own project ([ADR 0006](docs/adr/0006-the-e2e-suite-is-its-own-project.md)), type-checked by `just typecheck-e2e`.
+- Tested means: a Jest spec beside the file (`*.spec.ts`) for logic and component behaviour, and a Storybook story with a `play()` assertion for a UI component (see [Storybook Convention](#storybook-convention)). Cypress e2e lives in its own project ([frontend ADR-0006](docs/adr/0006-the-e2e-suite-is-its-own-project.md)), type-checked by `just typecheck-e2e`.
 - Each library's specs run in its Bazel `jest_test` target, on sources with the SWC preset; `just test-files -- <spec>` runs the one library's target.
 - Component specs use `TestBed.configureTestingModule()` with `imports: [TheComponent]`, `CUSTOM_ELEMENTS_SCHEMA` for child elements, `.overrideComponent()` to stub a template, and `provideTranslateService()`.
 - Type mocks as `jest.Mocked<Partial<Service>>` and provide them with `useValue`. Clear mocks in `afterEach()`.
@@ -117,13 +117,13 @@ Per-environment settings live in `apps/dsp-app/src/config/config.*.json` and rea
 
 ## Commit Conventions
 
-- Conventional Commits: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, with an optional scope such as `feat(resource-editor):`. release-please bumps the version on `feat` and `fix`; every type except `perf` also gets a changelog section (`release-please-config.json`).
-- The repo squash-merges, so the PR title becomes the commit on `main`. The `Check PR Title` workflow requires the Conventional Commits format and at most 140 characters.
-- Put the Linear issue id in the title when there is one, for example `fix(ontology): translate validator error messages (DEV-7283)`.
+- Conventional Commits with a mandatory scope: `type(scope): subject`, where `type` is one of `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `chore`, `deprecated`. The scope for a change under `frontend/` is the last segment of a component name of [`ARCH-MAP.md`](ARCH-MAP.md) (such as `resource-editor`, `dsp-js` or `ci-release`), or `frontend` when that segment would read as a dsp-api scope (`search`, `ontology`); never `app`, which is a dsp-api backend scope. Version bumps and changelog sections: [`docs/development/commit-conventions.md`](../docs/development/commit-conventions.md).
+- dsp-api rebase-merges, so every branch commit lands on `main` verbatim: one commit per scope per slice, curated before merge. The `Commit Hygiene` workflow and `just commit-lint` (from the repository root) check it; the rules are in [`docs/development/commit-conventions.md`](../docs/development/commit-conventions.md).
+- Put the Linear issue id in the commit subject when there is one, for example `fix(frontend): translate validator error messages (DEV-7283)`.
 
 ## Reviewers & Git History
 
-Before opening a PR, read `main`'s `git log` and recent merged PRs. Use them for two things: to confirm the commit-message and PR-title conventions above hold in practice, and to find reviewers — the people who have recently authored or committed changes to the files this PR touches. This repo keeps no `CODEOWNERS`, so git history is the reviewer signal, and it is the ground truth for PR-title format wherever the Commit Conventions section above doesn't cover an edge case.
+Before opening a PR, read `main`'s `git log` and recent merged PRs. Use them for two things: to confirm the commit-message and PR-title conventions above hold in practice, and to find reviewers — the people who have recently authored or committed changes to the files this PR touches. `frontend/` has no `CODEOWNERS` entry of its own, so git history is the reviewer signal, and it is the ground truth for commit-subject format wherever the Commit Conventions section above doesn't cover an edge case.
 
 ## Before Committing
 

@@ -2,4 +2,4 @@
 
 ## Running unit tests
 
-Run `just test //libs/vre/ui/progress-indicator/...` to execute the unit tests.
+Run `just test //frontend/libs/vre/ui/progress-indicator/...` to execute the unit tests.

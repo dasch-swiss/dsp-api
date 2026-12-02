@@ -1,11 +1,11 @@
-"""ADR-0001's dependency rules as Bazel visibility: who may depend on a library of a given type and scope.
+"""frontend ADR-0001's dependency rules as Bazel visibility: who may depend on a library of a given type and scope.
 
 A library takes its visibility from `package_visibility()`, which reads its `LIBRARIES` entry. The
-package groups it names are declared in `tools/angular/BUILD.bazel` from `LIBRARIES` and
+package groups it names are declared in `frontend/tools/angular/BUILD.bazel` from `LIBRARIES` and
 `APPLICATIONS`.
 """
 
-# Decision 2 of ADR-0001: the types a library of each type may depend on.
+# Decision 2 of frontend ADR-0001: the types a library of each type may depend on.
 TYPE_MAY_DEPEND_ON = {
     "app": ["feature", "ui", "data-access", "util"],
     "feature": ["feature", "ui", "data-access", "util"],
@@ -16,7 +16,7 @@ TYPE_MAY_DEPEND_ON = {
 
 SCOPES = ["shared", "project", "ontology", "search", "user", "system", "app"]
 
-# Every library package with its ADR-0001 type and scope, e.g.
+# Every library package with its frontend ADR-0001 type and scope, e.g.
 # "//frontend/libs/vre/ui/ui": struct(type = "ui", scope = "shared"). The only place a library's type and
 # scope are written: `package_visibility()` reads a library's own entry.
 LIBRARIES = {
@@ -37,7 +37,7 @@ LIBRARIES = {
     "//frontend/libs/vre/pages/user-settings/user": struct(type = "feature", scope = "user"),
     "//frontend/libs/vre/resource-editor/resource-editor": struct(type = "feature", scope = "shared"),
     "//frontend/libs/vre/shared/app-common": struct(type = "data-access", scope = "shared"),
-    # ADR-0001 assigns no tags until the library is split; feature/shared keeps its importers legal.
+    # frontend ADR-0001 assigns no tags until the library is split; feature/shared keeps its importers legal.
     "//frontend/libs/vre/shared/app-common-to-move": struct(type = "feature", scope = "shared"),
     "//frontend/libs/vre/shared/app-help-page": struct(type = "feature", scope = "shared"),
     "//frontend/libs/vre/shared/app-helper-services": struct(type = "data-access", scope = "shared"),
@@ -50,21 +50,21 @@ LIBRARIES = {
     "//frontend/libs/vre/ui/ui": struct(type = "ui", scope = "shared"),
 }
 
-# Application packages with their ADR-0001 type and scope; they depend on libraries, never the
+# Application packages with their frontend ADR-0001 type and scope; they depend on libraries, never the
 # reverse, and are not libraries for vre_library.
 APPLICATIONS = {
     "//frontend/apps/dsp-app": struct(type = "app", scope = "app"),
 }
 
 def scope_may_depend_on(src_scope, dst_scope):
-    """Decision 3 of ADR-0001: a domain stays in itself or uses shared; app uses anything."""
+    """Decision 3 of frontend ADR-0001: a domain stays in itself or uses shared; app uses anything."""
     return src_scope == "app" or dst_scope == "shared" or src_scope == dst_scope
 
 def _check(type, scope):
     if type not in TYPE_MAY_DEPEND_ON:
-        fail("unknown type %r; ADR-0001 types: %s" % (type, ", ".join(TYPE_MAY_DEPEND_ON)))
+        fail("unknown type %r; frontend ADR-0001 types: %s" % (type, ", ".join(TYPE_MAY_DEPEND_ON)))
     if scope not in SCOPES:
-        fail("unknown scope %r; ADR-0001 scopes: %s" % (scope, ", ".join(SCOPES)))
+        fail("unknown scope %r; frontend ADR-0001 scopes: %s" % (scope, ", ".join(SCOPES)))
 
 def dependents_group_name(type, scope):
     _check(type, scope)
@@ -74,7 +74,7 @@ def package_visibility():
     """The calling package's library is visible to the packages whose type and scope may depend on it."""
     package = "//" + native.package_name()
     if package not in LIBRARIES:
-        fail("%s is not in LIBRARIES in tools/angular/visibility.bzl; add it with its ADR-0001 type and scope" % package)
+        fail("%s is not in LIBRARIES in frontend/tools/angular/visibility.bzl; add it with its frontend ADR-0001 type and scope" % package)
     kind = LIBRARIES[package]
     return [Label("//frontend/tools/angular:" + dependents_group_name(kind.type, kind.scope))]
 

@@ -1,8 +1,8 @@
 site_name: DSP-APP
 
-repo_url: https://github.com/dasch-swiss/dsp-app
-repo_name: dasch-swiss/dsp-app
-edit_uri: blob/main/docs/
+repo_url: https://github.com/dasch-swiss/dsp-api
+repo_name: dasch-swiss/dsp-api
+edit_uri: blob/main/frontend/docs/
 copyright: "&copy; 2017 - 2021 <a href='https://dasch.swiss' target='_blank'>Data and Service Center for the Humanities (DaSCH)</a>"
 
 nav:
