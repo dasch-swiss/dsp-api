@@ -223,6 +223,7 @@ final case class Triplestore(
   viewRestrictionsTimeout: Duration,
   viewRestrictionsCountTimeout: Duration,
   maintenanceTimeout: Duration,
+  permissionSetBackfillTimeout: Duration,
   fuseki: Fuseki,
   profileQueries: Boolean,
   sparqlPassthrough: SparqlPassthroughConfig,
@@ -323,6 +324,9 @@ object AppConfig {
     // Same load-shed argument, guarded for the same env override (KNORA_WEBAPI_TRIPLESTORE_VIEW_RESTRICTIONS_COUNT_TIMEOUT).
     .validate("app.triplestore.view-restrictions-count-timeout must be <= app.triplestore.gravsearch-timeout")(c =>
       c.triplestore.viewRestrictionsCountTimeout.compareTo(c.triplestore.gravsearchTimeout) <= 0,
+    )
+    .validate("app.triplestore.permission-set-backfill-timeout must be positive")(
+      _.triplestore.permissionSetBackfillTimeout.compareTo(Duration.ZERO) > 0,
     )
     .validate("app.file-permission-cache.ttl must be positive")(_.filePermissionCache.ttl.compareTo(Duration.ZERO) > 0)
     .validate("app.file-permission-cache.ttl must be at most 10 minutes (permission-staleness guard)")(
