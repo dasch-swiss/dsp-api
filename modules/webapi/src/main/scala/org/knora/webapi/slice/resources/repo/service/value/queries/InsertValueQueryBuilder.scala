@@ -131,7 +131,7 @@ object InsertValueQueryBuilder extends QueryBuilderHelper {
       .prefix(KB.NS, RDF.NS, RDFS.NS, XSD.NS, OWL.NS)
 
     val sets = (valuePermissions +: linkUpdates.map(_.newLinkValuePermissions)).map(PermissionSet.unsafeFrom)
-    Update(PermissionSetTriples.appendTo(query.getQueryString(), sets))
+    Update(PermissionSetTriples.withSets(query.getQueryString(), sets))
   }
 
   private def buildDeletePatterns(

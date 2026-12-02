@@ -287,7 +287,7 @@ object ResourcesRepoLive {
         (resourceToCreate.valueInfos
           .map(_.permissions) ++ resourceToCreate.standoffLinks.map(_.newLinkValuePermissions)))
         .map(PermissionSet.unsafeFrom)
-    Update(PermissionSetTriples.appendTo(query.getQueryString(), sets))
+    Update(PermissionSetTriples.withSets(query.getQueryString(), sets))
   }
 
   private object CreateResourceQueryBuilder {

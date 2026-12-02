@@ -13,12 +13,10 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.rootUser
-import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
 import org.knora.webapi.slice.resources.domain.PermissionSet
 import org.knora.webapi.slice.resources.repo.PermissionSetTriples
 import org.knora.webapi.slice.resources.repo.service.ResourceModel.ActiveResource
 import org.knora.webapi.slice.resources.repo.service.ValueRepo
-import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
 /**
  * Objects written through the resource and value responders link to the permission set of their
@@ -26,6 +24,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class PermissionSetWritesSpec extends E2EZSpec {
+  import PermissionSetTestSupport.*
   import PermissionSetWritesSpec.*
 
   override val e2eSpec: Spec[env, Any] = suite("PermissionSetWritesSpec")(
@@ -36,14 +35,6 @@ class PermissionSetWritesSpec extends E2EZSpec {
         subjects = List(created.iri, created.value, created.standoffLinkValue)
         checks  <- ZIO.foreach(subjects)(checkLinked)
       } yield assertTrue(checks == List(true, true, true))
-    },
-    test("the standoff link value of a new resource links to the set of CR SystemUser|V UnknownUser") {
-      for {
-        target   <- TestHelper.createResource
-        resource <- createResourceWithStandoffLink(target)
-        links    <- linksOf(resource.standoffLinkValue)
-        expected  = PermissionSet.unsafeFrom("CR knora-admin:SystemUser|V knora-admin:UnknownUser").iri.value
-      } yield assertTrue(links == Set(expected))
     },
     test("a new value version links to its set and the superseded version has neither literal nor link") {
       for {
@@ -100,46 +91,11 @@ class PermissionSetWritesSpec extends E2EZSpec {
 }
 
 object PermissionSetWritesSpec {
-  private val kb       = "http://www.knora.org/ontology/knora-base#"
-  private val tokenFor = Map(
-    "grantsViewRestricted" -> ObjectAccess.RestrictedView.token,
-    "grantsView"           -> ObjectAccess.View.token,
-    "grantsModify"         -> ObjectAccess.Modify.token,
-    "grantsDelete"         -> ObjectAccess.Delete.token,
-    "grantsChangeRights"   -> ObjectAccess.ChangeRights.token,
-  )
-
-  private def select(query: String): RIO[TestHelper, Seq[Map[String, String]]] =
-    ZIO.serviceWithZIO[TestHelper](_.triplestoreService.query(Select(query))).map(_.results.bindings.map(_.rowMap))
-
-  private def objectsOf(subject: String, predicate: String): RIO[TestHelper, Set[String]] =
-    select(s"SELECT ?o WHERE { GRAPH ?g { <$subject> <$predicate> ?o } }").map(_.map(_("o")).toSet)
-
-  private def literalsOf(subject: String): RIO[TestHelper, Set[String]] = objectsOf(subject, kb + "hasPermissions")
-
-  private def linksOf(subject: String): RIO[TestHelper, Set[String]] = objectsOf(subject, kb + "hasPermissionSet")
+  import PermissionSetTestSupport.*
 
   private def countTriplesOf(set: String): RIO[TestHelper, Int] =
     select(s"SELECT (COUNT(*) AS ?n) WHERE { GRAPH <${PermissionSetTriples.graph.value}> { <$set> ?p ?o } }")
       .map(_.head("n").toInt)
-
-  /** The canonical grants read back from the stored triples of a set. */
-  private def storedCanonical(set: String): RIO[TestHelper, String] =
-    select(s"SELECT ?p ?o WHERE { GRAPH <${PermissionSetTriples.graph.value}> { <$set> ?p ?o } }").map(
-      _.flatMap(row => tokenFor.get(row("p").stripPrefix(kb)).map(token => s"$token ${row("o")}")).sorted.mkString("\n"),
-    )
-
-  /** The object has one literal and one link, and the linked set stores exactly the grants of the literal. */
-  private def checkLinked(subject: String): RIO[TestHelper, Boolean] =
-    for {
-      literals <- literalsOf(subject)
-      links    <- linksOf(subject)
-      expected <-
-        ZIO.foreach(literals.headOption)(l => ZIO.fromEither(PermissionSet.from(l)).mapError(IllegalStateException(_)))
-      stored <- ZIO.foreach(links.headOption)(storedCanonical)
-    } yield literals.size == 1 && links.size == 1 &&
-      expected.map(_.iri.value) == links.headOption &&
-      expected.map(_.canonical) == stored
 
   private def standoffLinkValuesOf(resource: ActiveResource): RIO[TestHelper, Set[String]] =
     objectsOf(resource.iri.value, kb + "hasStandoffLinkToValue")

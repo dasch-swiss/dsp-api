@@ -43,7 +43,8 @@ BIND( IRI( "http://www.knora.org/ontology/knora-base#TextValue" ) AS ?valueType 
 ?currentValue knora-base:hasPermissions ?currentValuePermissions .
 OPTIONAL { ?currentValue knora-base:hasPermissionSet ?currentValuePermissionSet . }
 OPTIONAL { ?currentValue knora-base:valueHasOrder ?existingOrder . }
-BIND( IF( BOUND( ?existingOrder ), ?existingOrder, 0 ) AS ?nextOrder ) } ;
+BIND( IF( BOUND( ?existingOrder ), ?existingOrder, 0 ) AS ?nextOrder ) }
+;
 INSERT DATA { GRAPH <http://www.knora.org/data/permissionsets> { <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> a <http://www.knora.org/ontology/knora-base#PermissionSet> .
 <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-admin#Creator> .
 <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> <http://www.knora.org/ontology/knora-base#grantsModify> <http://www.knora.org/ontology/knora-admin#ProjectMember> .

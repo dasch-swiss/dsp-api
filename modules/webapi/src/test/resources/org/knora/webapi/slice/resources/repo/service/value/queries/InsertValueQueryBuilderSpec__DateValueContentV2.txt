@@ -37,7 +37,8 @@ BIND( IRI( "http://www.knora.org/ontology/knora-base#DateValue" ) AS ?valueType 
 WHERE { <http://0.0.0.0:3333/0001/thing/resource> <http://www.knora.org/ontology/0001/anything#hasText> ?otherValue .
 ?otherValue knora-base:valueHasOrder ?order ;
     knora-base:isDeleted false . }
- } } ;
+ } }
+;
 INSERT DATA { GRAPH <http://www.knora.org/data/permissionsets> { <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> a <http://www.knora.org/ontology/knora-base#PermissionSet> .
 <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-admin#Creator> .
 <http://rdfh.ch/permissionsets/v1/d356d2fd7983b349163878ae7969b981> <http://www.knora.org/ontology/knora-base#grantsModify> <http://www.knora.org/ontology/knora-admin#ProjectMember> .
