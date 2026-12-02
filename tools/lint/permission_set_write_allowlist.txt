@@ -13,6 +13,7 @@ modules/webapi/src/main/scala/org/knora/webapi/slice/admin/repo/ViewRestrictions
 modules/webapi/src/main/scala/org/knora/webapi/slice/admin/repo/ViewRestrictionsRepo.scala  # admin DOAP/AP or file-value permission code, not an object write
 modules/webapi/src/main/scala/org/knora/webapi/slice/admin/repo/service/AdministrativePermissionRepoLive.scala  # admin DOAP/AP or file-value permission code, not an object write
 modules/webapi/src/main/scala/org/knora/webapi/slice/admin/repo/service/DefaultObjectAccessPermissionRepoLive.scala  # admin DOAP/AP or file-value permission code, not an object write
+modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/PermissionSetBagSanitizer.scala  # reader of bag literals; strips set quads, writes none
 modules/webapi/src/main/scala/org/knora/webapi/slice/ontology/OntologyTransformer.scala  # writer; writes the hasPermissionSet link alongside
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/ChangeLinkMetadataQuery.scala  # writer; writes the hasPermissionSet link alongside
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/ChangeLinkTargetQuery.scala  # writer; writes the hasPermissionSet link alongside
