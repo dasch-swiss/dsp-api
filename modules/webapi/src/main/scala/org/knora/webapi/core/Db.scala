@@ -11,6 +11,7 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.core.domain.AppState
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.resources.service.PermissionSetBackfill
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.domain.TriplestoreStatus.Available
 import org.knora.webapi.store.triplestore.upgrade.RepositoryUpdater
@@ -23,7 +24,7 @@ object Db { self =>
   private def setState(s: AppState) = ZIO.serviceWithZIO[State](_.set(s))
   private val triplestore           = ZIO.serviceWithZIO[TriplestoreService]
 
-  type DbInitEnv = AppConfig & OntologyCache & RepositoryUpdater & State & TriplestoreService
+  type DbInitEnv = AppConfig & OntologyCache & PermissionSetBackfill & RepositoryUpdater & State & TriplestoreService
 
   val init: URIO[DbInitEnv, Unit]                                        = init(None)
   def initWithTestData(data: List[RdfDataObject]): URIO[DbInitEnv, Unit] = init(Some(data))
@@ -37,6 +38,7 @@ object Db { self =>
       ZIO.logInfo("=> Startup checks initiated") *>
         checkTriplestore *>
         dataMaybe.map(resetTripleStoreContent).getOrElse(upgradeRepository) *>
+        backfillPermissionSets *>
         refreshCache *>
         ZIO.logInfo("=> Startup checks finished") *>
         ZIO.logWarning("Resetting DB over HTTP is turned ON").when(appConfig.allowReloadOverHttp) *>
@@ -67,6 +69,11 @@ object Db { self =>
     setState(AppState.UpdatingRepository) *>
       ZIO.serviceWithZIO[RepositoryUpdater](_.maybeUpgradeRepository).tap(r => ZIO.logInfo(r.message)) *>
       setState(AppState.RepositoryUpToDate)
+
+  // A failure dies like any startup step; an unparseable literal is logged, not failed.
+  private def backfillPermissionSets =
+    setState(AppState.BackfillingPermissionSets) *>
+      ZIO.serviceWithZIO[PermissionSetBackfill](_.runIfNeeded).unit
 
   private def refreshCache =
     setState(AppState.LoadingOntologies) *>

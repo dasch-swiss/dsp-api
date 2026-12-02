@@ -30,3 +30,4 @@ modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/service/Reso
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/service/ValueQueries.scala  # writer; writes the hasPermissionSet link alongside
 modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/service/value/queries/InsertValueQueryBuilder.scala  # writer; writes the hasPermissionSet link alongside
 modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/upgrade/plugins/UpgradePluginPR1372.scala  # upgrade plugin, runs before permission sets exist
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/PermissionSetBackfillQuery.scala  # writer; writes the hasPermissionSet link alongside

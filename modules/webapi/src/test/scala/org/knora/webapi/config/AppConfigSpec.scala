@@ -37,6 +37,7 @@ class AppConfigSpec extends ZIOSpecDefault {
           appConfig.triplestore.searchTimeout == Duration.ofSeconds(60),
           appConfig.triplestore.viewRestrictionsTimeout == Duration.ofSeconds(40),
           appConfig.triplestore.viewRestrictionsCountTimeout == Duration.ofSeconds(120),
+          appConfig.triplestore.permissionSetBackfillTimeout == Duration.ofSeconds(120),
           appConfig.v2.fulltextSearch.probe.cap == 250000,
           appConfig.v2.fulltextSearch.probe.cacheCapacity == 1024,
           appConfig.v2.fulltextSearch.probe.cacheTtl == Duration.ofMinutes(10),
