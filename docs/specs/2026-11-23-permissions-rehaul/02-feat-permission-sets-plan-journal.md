@@ -29,6 +29,7 @@ status: in-progress
 | 2 | reviewed | dsp-api@0e5ad9fdb | 1 |
 | 3 | reviewed | dsp-api@1eda35fc9 | 1 |
 | 4 | reviewed | dsp-api@bc9a598f2 | 1 |
+| 5 | reviewed | dsp-api@eb0b4f66d | 1 |
 
 ## Chunk queue
 
@@ -55,6 +56,9 @@ status: in-progress
 | 4.4 | dsp-api | complete | bd036afb6 | bulk import strips client links/sets/grants, derives links, uploads the sets graph before the data | none |
 | 4.5 | dsp-api | complete | bcc2e76b3 | lint //tools/lint:permission_set_rendering | none |
 | 4.6 | dsp-api | complete | 26fb49995, db5dbee26, 1f548cecf, 5b0caad62, 0e8e67fe9 | review fixes: typed Fragment composition (`withSets`), ChangeLinkTarget marker link from the same literal, linkAll guards non-literals, write-allowlist ratchet in the lint, shared test support, legacy-data ITs, ARCH-MAP durable-state paragraph | none |
+| 5.1 | dsp-api | complete | 2dadf8bdf | PermissionSetBackfill + PermissionSetBackfillQuery, run from Db.init behind an ASK guard; AppState BackfillingPermissionSets; SparqlTimeout tier; IT spec | none |
+| 5.2 | dsp-api | complete | 6c7852f69 | bench tuning: DISTINCT literals and an unfiltered per-literal count instead of a grouped NOT EXISTS count; 1 M batches planned from the count | none |
+| 5.3 | dsp-api | complete | b7765c094 | review fixes: failure logged, not fatal; per-literal ASK skips linked literals (no blind batches on resume, no rework for unparseable leftovers); capped drain; 10 min timeout; graph constants; HTTP store reset runs the backfill; ARCH-MAP and timeout docs | none |
 
 ## Deferrals
 
@@ -69,6 +73,10 @@ status: in-progress
 
 - Phase 1: the triples fragment lives in slice/resources/repo/PermissionSetTriples, not on the PermissionSet
   companion, so the domain value stays free of SPARQL; plan wording updated
+- Phase 5: backfill rate 45 k/s on the bench (2.13 M links in 47-49 s) against the 50 k/s target; bounded 1 M updates
+  rescan already-linked objects, the prototype's 64 k/s used one unbounded update per literal; kept bounded for
+  transaction size and resumability; dev's 11.8 M links take about 4.5 min instead of 3
+- Phase 5: a backfill failure is logged and startup continues (the plan implied it ran like the other init steps)
 - Phase 4: the lint scans Scala main sources only (the ontology and SHACL files are not on the allow-list); it also ratchets writers of hasPermissions
 - Phase 4: the bulk import writes the sets to a separate N-Quads file, because the SHACL validator takes one graph per file
 - Phase 3: links are inserted before the hasPermissions line (pure-addition diffs), not after it as the plan said
@@ -91,3 +99,10 @@ status: in-progress
 - Phase 4: e2e: the Sipi failures as before, plus one 404 in KnoraSipiIntegrationV2ITSpec after a failed upload
 - Phase 4: history: the shared helpers are in the last writer commit, so earlier writer commits do not compile alone
   once squashed; the PR finalization must merge or reorder them
+- Phase 5: no ops-deploy PR: the API container healthcheck passes in every startup state (severity "non fatal"),
+  so Swarm does not restart it during the backfill, and the deploy job's wait has no timeout
+- Phase 5: the bench store lacked the built-in ontology graphs and a version marker; they were loaded locally to run
+  the API against it (local benchmark data only)
+- Phase 5: dismissed: summary type kept removed per review; the guard ASK cost on a fully linked prod store is
+  unmeasured (one full scan per boot; about 3 s per 1.3 M objects on the bench)
+- Phase 5: full e2e green, including the Sipi specs that failed locally in Phases 2-4

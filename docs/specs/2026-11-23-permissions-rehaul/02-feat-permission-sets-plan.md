@@ -257,32 +257,33 @@ literal later must migrate it.
 
 #### Phase 5: Startup backfill
 
-- [ ] Add the backfill as a `final class` service with `ZLayer.derive`, owned by Resources & Values:
+- [x] Add the backfill as a `final class` service with `ZLayer.derive`, owned by Resources & Values:
     - `SELECT DISTINCT` the literals on objects in data graphs;
     - parse each with `PermissionSet.from`;
     - insert each parseable set's triples;
-    - link objects per literal with bounded `INSERT … WHERE { { SELECT ?g ?o … LIMIT 250000 } }` updates,
-      repeated until one links nothing;
+    - link objects per literal with bounded `INSERT … WHERE { { SELECT ?g ?o … LIMIT 1000000 } }` updates, as
+      many as a per-literal count needs, then checked updates until none is left (capped);
     - log each unparseable literal with its object count.
-- [ ] The backfill can be limited to one graph, for imports.
-- [ ] Add a `SparqlTimeout` tier for the backfill updates, configurable in `application.conf`.
-- [ ] Run the backfill in `Db.init` after the repository upgrade and before `AppState.Running`, guarded by an
+- [x] The backfill can be limited to one graph, for imports.
+- [x] Add a `SparqlTimeout` tier for the backfill updates, configurable in `application.conf`.
+- [x] Run the backfill in `Db.init` after the repository upgrade and before `AppState.Running`, guarded by an
   `ASK` for an object in a data graph that has a literal and no link.
-- [ ] Integration test:
+- [x] Integration test:
     - every literal gets exactly one matching link;
     - nothing without a literal gets one;
     - deleted objects and old value versions that carry a literal get one (D8);
     - the admin and permissions graphs are untouched, including a node whose literal equals an object's.
-- [ ] Integration test: an unparseable literal is logged, its objects stay unlinked, and every other object is
+- [x] Integration test: an unparseable literal is logged, its objects stay unlinked, and every other object is
   linked.
-- [ ] Integration test: a run interrupted after its first bounded update completes on the next run, and
+- [x] Integration test: a run interrupted after its first bounded update completes on the next run, and
   running it twice gives the same triples as once.
-- [ ] Time the backfill on the local copy of mssl and lhtt (26.6 M quads) with its links removed, at the deployed
-  Fuseki heap of 4 GB; it meets the rate in Success Metrics.
-- [ ] Look up the readiness and liveness probe settings for dsp-api in ops-deploy. If the expected backfill time
-  on prod exceeds them, open an ops-deploy PR that allows for it.
-- [ ] Run `just test-unit`, `just test-it` and `just test-e2e`; they pass.
-- [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
+- [x] Time the backfill on the local copy of mssl and lhtt (26.6 M quads) with its links removed, at the deployed
+  Fuseki heap of 4 GB. Result: 2.13 M links in 47-49 s (about 45 k/s), below the 50 k/s target; see the journal.
+- [x] Look up the readiness and liveness probe settings for dsp-api in ops-deploy. If the expected backfill time
+  on prod exceeds them, open an ops-deploy PR that allows for it. Result: no PR needed; the container healthcheck
+  passes in every startup state (severity "non fatal") and the deploy job waits without a timeout.
+- [x] Run `just test-unit`, `just test-it` and `just test-e2e`; they pass.
+- [x] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
 
 #### Phase 6: Imports and the consistency check
 
