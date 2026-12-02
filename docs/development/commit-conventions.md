@@ -48,7 +48,7 @@ not optional.
 
     body
 
-**Every commit has a type and a scope**; both are mandatory. There are nine types; their changelog sections are
+**Every commit has a type and a scope**; both are mandatory. There are ten types; their changelog sections are
 configured in `.github/release-please/config.json` (`changelog-sections`):
 
 | Type         | Meaning                                            | Changelog section        |
@@ -60,6 +60,7 @@ configured in `.github/release-please/config.json` (`changelog-sections`):
 | `docs`       | Documentation                                      | Documentation            |
 | `test`       | Adding or refactoring tests                        | Tests                    |
 | `refactor`   | Code restructuring, no behavior change             | Maintenances             |
+| `style`      | Formatting only, no behavior change                | Maintenances             |
 | `build`      | Build system or dependencies                       | Maintenances             |
 | `chore`      | Miscellaneous maintenance, CI                      | Maintenances             |
 
@@ -68,11 +69,9 @@ and bumps the major version; `feat` bumps the minor version, every other type th
 
     feat(api)!: remove the deprecated v2 search route
 
-`ci`, `style` and `revert` are **not** types; the commit hygiene check rejects them:
+`ci` and `revert` are **not** types; the commit hygiene check rejects them:
 
 - **CI and automation** → `chore(ci): ...`. `ci` stays a valid *scope*.
-- **Formatting-only changes** → fold them into the commit they belong to. `just fmt` is a CI gate, so a standalone
-  formatting commit should be rare.
 - **Reverts** → `fix(<scope>): revert ...` when the reverted change shipped, otherwise `chore(<scope>): revert ...`.
 
 ### Subject
@@ -141,7 +140,7 @@ composite action `.github/actions/commit-lint`. On a draft it skips the history 
 runs `just test-scripts`, the tests of the check's own scripts. It checks:
 
 - **Messages:** [`commitlint-rs`](https://github.com/KeisukeYamashita/commitlint-rs) against
-  `.commitlintrc.yml`: one of the nine types, a scope, a non-empty subject. `fixup!` and
+  `.commitlintrc.yml`: one of the ten types, a scope, a non-empty subject. `fixup!` and
   `squash!` commits do not parse as Conventional Commits, so they fail here too.
 - **Count:** at most 100 commits, GitHub's rebase-merge limit, so the check fails with a clear message before the
   merge button fails with a misleading one.

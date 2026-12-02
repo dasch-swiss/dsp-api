@@ -11,7 +11,7 @@ load("@tar.bzl", "mtree_mutate", "mtree_spec", "tar")
 expand_template(
     name = "build_json",
     out = "build.json",
-    stamp_substitutions = {"0.0.0-unstamped": "{{STABLE_GIT_VERSION}}"},
+    stamp_substitutions = {"0.0.0-unstamped": "{{STABLE_APP_GIT_VERSION}}"},
     template = ['{"build_tag": "0.0.0-unstamped"}'],
 )
 

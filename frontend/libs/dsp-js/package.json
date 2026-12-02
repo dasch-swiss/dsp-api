@@ -7,13 +7,13 @@
   "license": "AGPL-3.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/dasch-swiss/dsp-app.git",
-    "directory": "libs/dsp-js"
+    "url": "https://github.com/dasch-swiss/dsp-api.git",
+    "directory": "frontend/libs/dsp-js"
   },
   "bugs": {
-    "url": "https://github.com/dasch-swiss/dsp-app/issues"
+    "url": "https://github.com/dasch-swiss/dsp-api/issues"
   },
-  "homepage": "https://github.com/dasch-swiss/dsp-app/tree/main/libs/dsp-js#readme",
+  "homepage": "https://github.com/dasch-swiss/dsp-api/tree/main/frontend/libs/dsp-js#readme",
   "keywords": [
     "typescript",
     "javascript",

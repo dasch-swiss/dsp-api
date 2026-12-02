@@ -14,7 +14,7 @@ pull-request is merged into the `main` branch.
 
 Each image is tagged with a version number, which is derived by
 using the result of `git describe`. The describe version is built from the
-`last tag + number of commits since tag + short hash`, e.g., `8.0.0-7-ga7827e9`.
+`last v* tag + number of commits since tag + short hash`, e.g., `8.0.0-7-ga7827e9`.
 
 The images can be published locally by running:
 

@@ -1,5 +1,7 @@
 name: Publish-release
 
+# `release` takes no tag filter, so every GitHub Release reaches this workflow; the jobs' `refs/tags/v`
+# guard keeps the app's (dsp-app-v*) and dsp-js's (dsp-js-v*) releases from publishing API images.
 on:
   release:
     types: [published]
@@ -8,7 +10,7 @@ jobs:
   publish-release:
     name: Publish release
     runs-on: ubuntu-latest
-    if: github.event_name == 'release' && startsWith(github.ref, 'refs/tags')
+    if: github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v')
     steps:
       - name: Run preparatory steps
         uses: dasch-swiss/dsp-api/.github/actions/preparation@main
@@ -37,7 +39,7 @@ jobs:
     name: Send google chat notification
     needs: [publish-release]
     runs-on: ubuntu-latest
-    if: github.event_name == 'release' && startsWith(github.ref, 'refs/tags')
+    if: github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v')
     steps:
       - name: Send notification to google chat room "DSP releases"
         uses: lakto/google-chat-action@main

@@ -3,6 +3,8 @@
   "release-type": "simple",
   "include-component-in-tag": false,
   "draft-pull-request": true,
+  "separate-pull-requests": true,
+  "commit-search-depth": 1000,
   "pull-request-title-pattern": "chore${scope}: Release${component} ${version}",
   "plugins": ["sentence-case"],
   "changelog-sections": [
@@ -13,13 +15,28 @@
     { "type": "fix", "section": "Bug Fixes" },
     { "type": "perf", "section": "Performance Improvements" },
     { "type": "refactor", "section": "Maintenances" },
+    { "type": "style", "section": "Maintenances" },
     { "type": "test", "section": "Tests" },
     { "type": "deprecated", "section": "Deprecated" }
   ],
   "packages": {
     ".": {
       "package-name": "dsp-api",
-      "component": "dsp-api"
+      "component": "dsp-api",
+      "exclude-paths": ["frontend"]
+    },
+    "frontend": {
+      "release-type": "node",
+      "package-name": "DSP-APP",
+      "component": "dsp-app",
+      "include-component-in-tag": true,
+      "extra-files": ["libs/vre/core/config/src/lib/app-version.ts"]
+    },
+    "frontend/libs/dsp-js": {
+      "release-type": "node",
+      "package-name": "@dasch-swiss/dsp-js",
+      "component": "dsp-js",
+      "include-component-in-tag": true
     }
   }
 }

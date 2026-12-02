@@ -1954,15 +1954,17 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and committed.
     - `maven_install.json`, single writer: `bazel run @unpinned_maven//:pin`, run by hand after a
         `maven.install` change.
-    - `version.txt`, `CHANGELOG.md` and `.github/release-please/manifest.json`, single writer: release-please
+    - `version.txt`, `CHANGELOG.md`, `frontend/CHANGELOG.md`, `frontend/libs/dsp-js/CHANGELOG.md` and
+        `.github/release-please/manifest.json` (versions of the API, `frontend` and `frontend/libs/dsp-js`), single writer: release-please
         via the `create-release` workflow on push to `main` (configured in `.github/release-please/config.json`).
         Hand edits are a violation.
     - The CI repository cache, keyed on the `MODULE.bazel.lock` hash, not source-controlled.
     - Release flow: the `Commit hygiene` job (`commit-hygiene.yml`, `just commit-lint` locally) checks every
         commit of a PR. Rebase merge puts each curated commit on `main` as its own `CHANGELOG.md` line;
-        release-please opens or updates a release PR bumping `version.txt`, `.github/release-please/manifest.json`
-        (one version in two files) and `CHANGELOG.md`, and tagging a GitHub Release triggers `publish-release.yml`,
-        which builds and pushes all four images.
+        release-please opens or updates one release PR per component (API `v*`, `dsp-app-v*`, `dsp-js-v*`); the
+        API's bumps `version.txt`, the manifest and `CHANGELOG.md`, and its `v*` GitHub Release triggers
+        `publish-release.yml`, which builds and pushes the API's images; `dsp-app-v*` tags publish the app image
+        (`app-deploy.yml`), `dsp-js-v*` tags the npm package (`release-dsp-js.yml`).
         Rules: `docs/development/commit-conventions.md`.
     - `.claude/settings.json` and `.mcp.json` configure the agent harness itself, the Metals MCP server,
         the permission lists and hooks; they affect agent behavior, not the build.

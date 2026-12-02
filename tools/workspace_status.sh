@@ -11,7 +11,11 @@ set -euo pipefail
 commit="$(git rev-parse HEAD)"
 short="$(git rev-parse --short HEAD)"
 branch="$(git rev-parse --abbrev-ref HEAD)"
-describe="$(git describe --tag --dirty --abbrev=7 --always)"
+# --match keeps the imported app tags (dsp-app-v*, dsp-js-v*) out of the API's version.
+describe="$(git describe --tag --match 'v[0-9]*' --dirty --abbrev=7 --always)"
+# The app's image version (STABLE_APP_GIT_VERSION, stamped into frontend/apps/dsp-app/image's build.json),
+# from its own release tags; no branch suffix: frontend/justfile's build_tag reads this key.
+app_describe="$(git describe --tag --match 'dsp-app-v[0-9]*' --dirty --abbrev=7 --always)"
 
 suffix=""
 if [ "$branch" != "main" ] && [ "$branch" != "HEAD" ]; then
@@ -28,6 +32,7 @@ build_time="${BUILD_TIME:-dev}"
 # @dsp_image_versions module extension, and sipi is read from the pinned base
 # image's OCI label (//tools/buildinfo:oci_config_label). This script is pure git.
 echo "STABLE_GIT_VERSION ${version}"
+echo "STABLE_APP_GIT_VERSION ${app_describe#dsp-app-}"
 echo "STABLE_GIT_COMMIT ${commit}"
 echo "STABLE_GIT_SHORT ${short}"
 echo "STABLE_BUILD_TIME ${build_time}"

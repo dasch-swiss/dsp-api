@@ -68,7 +68,7 @@ runs:
         # Only main and release tags upload locally executed results; a branch still reads them.
         # Remotely executed results are stored by NativeLink itself, whatever the ref.
         case "$GITHUB_REF" in
-          refs/heads/main | refs/tags/v*) UPLOAD=true ;;
+          refs/heads/main | refs/tags/v* | refs/tags/dsp-app-v*) UPLOAD=true ;;
           *) UPLOAD=false ;;
         esac
         FLAGS="$FLAGS --noremote_cache_compression --remote_upload_local_results=$UPLOAD --experimental_remote_cache_eviction_retries=5"

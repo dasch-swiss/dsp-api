@@ -1,0 +1,180 @@
+name: App deploy
+
+on:
+  workflow_run:
+    workflows: ["App CI"]
+    types:
+      - completed
+    branches:
+      - main
+  push:
+    tags:
+      - 'dsp-app-v[0-9]*'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+
+  # A green App CI run on main publishes the app only when its push changed frontend/: App CI concludes
+  # `success` on an API-only push too, with every app job skipped.
+  # App CI also runs on pull requests, and `head_branch` is only a name: a fork PR from its own `main`
+  # matches it. Only a push to this repository's main may reach the publish job and its secrets.
+  changes:
+    name: Detect an app change
+    runs-on: ubuntu-latest
+    if: |
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main'
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      frontend: ${{ steps.detect.outputs.frontend }}
+      current: ${{ steps.current.outputs.current }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # A workflow_run event's github.sha is main's head when CI finished, not the commit it tested.
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # The event has no `before`: the pushed range starts at the commit the previous App CI main run
+      # tested (every push to main gets its own run). Without one, treat the push as an app change.
+      - name: Check the push changed frontend/
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+        run: |
+          before=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_ID/runs?branch=main&event=push&per_page=50" \
+            --jq "[.workflow_runs[] | select(.run_number < $RUN_NUMBER)] | max_by(.run_number) | .head_sha // empty")
+          frontend=true
+          if [ -n "$before" ] && git cat-file -e "$before^{commit}" 2>/dev/null; then
+            git diff --quiet "$before" "$HEAD_SHA" -- . && frontend=false
+          else
+            echo "::notice::no previous App CI run on main found; publishing as an app change"
+          fi
+          echo "frontend=$frontend" | tee -a "$GITHUB_OUTPUT"
+        shell: bash
+      # A rerun or a slow CI run can finish after a newer app change's; its image is published, but it
+      # must not move :latest or DEV back. An API merge since does not count: frontend/ is unchanged.
+      - name: Check frontend/ on main's head is the tested tree
+        id: current
+        if: steps.detect.outputs.frontend == 'true'
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          git fetch --no-tags --quiet origin main
+          [ "$(git rev-parse FETCH_HEAD:frontend)" = "$(git rev-parse "$HEAD_SHA:frontend")" ] && current=true || current=false
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          # Skipping is otherwise silent: the run is green and DEV simply does not move.
+          if [ "$current" = false ]; then
+            echo "::notice::frontend/ on main changed after $HEAD_SHA: its image is published, but DEV and :latest stay put until the next green app change."
+          fi
+        shell: bash
+
+  publish:
+    name: Publish to Dockerhub
+    runs-on: ubuntu-latest
+    needs: [changes]
+    # `changes` is skipped on a tag push; !cancelled() keeps that from skipping this job.
+    if: |
+      !cancelled() && (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/dsp-app-v')) ||
+        needs.changes.outputs.frontend == 'true'
+      )
+    # Two main runs publishing at once race on the multi-arch index and :latest. A pending run in
+    # the group is replaced by a newer one; tags each get their own group, so a release never is.
+    concurrency:
+      group: app-publish-${{ github.ref }}
+      cancel-in-progress: false
+    outputs:
+      tag: ${{ steps.output_docker_image_tag.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0 # the image tag is `git describe` over the dsp-app-v* tags
+      - name: Install Nix
+        uses: DeterminateSystems/determinate-nix-action@v3
+      - name: Output docker image tag
+        id: output_docker_image_tag
+        run: echo "tag=$(nix develop ..#frontend --command just docker-image-tag | tr -d '\n')" >> "$GITHUB_OUTPUT"
+        shell: bash # Explicit for fail-fast behaviour
+      - name: Configure RBE
+        id: rbe
+        uses: ./.github/actions/bazel-rbe
+        with:
+          runner-endpoint: ${{ vars.REMOTEBUILD_RUNNER_ENDPOINT }}
+          ca-cert: ${{ secrets.REMOTEBUILD_CA_CERT }}
+          client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
+          client-key: ${{ secrets.REMOTEBUILD_CLIENT_KEY }}
+      # crane and oci_push read the credentials it writes to ~/.docker/config.json.
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USER }}
+          password: ${{ secrets.DOCKER_HUB_TOKEN }}
+      - name: Build and publish Docker image
+        env:
+          BAZEL_FLAGS: ${{ steps.rbe.outputs.flags }} --lockfile_mode=error --build_event_json_file=${{ runner.temp }}/bep-publish.json
+          DOCKER_PUBLISH_LATEST: ${{ github.event_name == 'push' || needs.changes.outputs.current == 'true' }}
+        run: nix develop ..#frontend --command just docker-publish
+      - name: Upload the build event logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bep-publish
+          path: ${{ runner.temp }}/bep-*.json
+          if-no-files-found: ignore
+
+  trigger-dev-deployment:
+    name: Trigger deployment to DEV
+    runs-on: ubuntu-latest
+    needs: [changes, publish]
+    # main only, never a tag; ops-deploy deploys releases.
+    if: |
+      github.event_name == 'workflow_run' &&
+      needs.changes.outputs.current == 'true'
+    steps:
+      - name: Trigger deployment to DEV
+        env:
+          IMAGE_TAG: ${{ needs.publish.outputs.tag }}
+          JENKINS_BASIC_AUTH_USER: ${{ secrets.JENKINS_BASIC_AUTH_USER }}
+          JENKINS_BASIC_AUTH_PASS: ${{ secrets.JENKINS_BASIC_AUTH_PASS }}
+          JENKINS_DEV_WEBHOOK: ${{ secrets.JENKINS_DEV_WEBHOOK }}
+        working-directory: .
+        run: |
+          curl -f -u "${JENKINS_BASIC_AUTH_USER}:${JENKINS_BASIC_AUTH_PASS}" \
+               -X POST "${JENKINS_DEV_WEBHOOK}" \
+               -d "Service=app&Version=${IMAGE_TAG}"
+
+  send-chat-notification:
+    name: Send google chat notification
+    needs: [publish]
+    runs-on: ubuntu-latest
+    # Only send notifications for tag releases
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/dsp-app-v')
+    steps:
+      - name: Extract version from tag
+        id: version
+        working-directory: .
+        run: echo "version=${GITHUB_REF_NAME#dsp-app-v}" >> "$GITHUB_OUTPUT"
+      - name: Send notification to google chat room "DSP releases"
+        uses: google-github-actions/send-google-chat-webhook@v0.0.4
+        with:
+          webhook_url: ${{ secrets.GOOGLE_CHAT_DSP_RELEASES_WEBHOOK_URL }}
+          mention: '<users/all>'
+          text: '🚀 *DSP-APP* ${{ steps.version.outputs.version }} released\n\n<https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}|Release Notes> · <https://hub.docker.com/r/daschswiss/dsp-app|Docker Hub>'

@@ -73,7 +73,8 @@ flags (e.g. a different `--disk_cache` path or size) go in a gitignored `user.ba
 Every RBE-using CI job runs the `bazel-rbe` action, which enables the remote cache **and** executor:
 `build-and-test.yml` (PR + push-to-main build/test jobs), the three publish workflows
 (`docker-publish.yml`, `publish-release.yml`, `publish-from-branch.yml`), and the app's `app-ci.yml`
-(through `.github/actions/bazel-setup`) and `app-cloud-run-pr-preview.yml`. Build, compile, and
+(through `.github/actions/bazel-setup`), `app-cloud-run-pr-preview.yml` and its two publish workflows
+(`app-deploy.yml`, `app-publish-from-branch.yml`). Build, compile, and
 unit-test actions run on the NativeLink worker; only `bazel run //modules/*:push` (registry auth) and
 the `no-remote` Docker/testcontainer suites run locally.
 

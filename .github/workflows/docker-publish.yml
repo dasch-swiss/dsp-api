@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+    # An app change, or an app or dsp-js release merge (it bumps the shared manifest), publishes no API
+    # image and deploys nothing to DEV; app-deploy.yml publishes the app.
+    paths-ignore:
+      - 'frontend/**'
+      - '.github/release-please/manifest.json'
 
 jobs:
   publish-from-branch:

@@ -20,7 +20,8 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 export BAZEL_FLAGS := env("BAZEL_FLAGS", "")
 
 dsp_app_repo := "daschswiss/dsp-app"
-build_tag := env("BUILD_TAG", `git describe --tag --match 'v[0-9]*' --dirty --abbrev=7 --always`)
+# The same value the image stamps into build.json.
+build_tag := env("BUILD_TAG", `../tools/workspace_status.sh | awk '/^STABLE_APP_GIT_VERSION /{print $2}'`)
 open_api := "libs/vre/3rd-party-services/open-api"
 # The repository root: its justfile and docker-compose.yml define the dsp-api stack Cypress runs against.
 repo_root := ".."
@@ -409,11 +410,11 @@ docker-publish-app repository=("index.docker.io/" + dsp_app_repo):
       bazel run --stamp $BAZEL_FLAGS "//frontend/apps/dsp-app/image:push_$arch" -- --repository "$repo" --tag "$tag-$arch"
     done
     crane index append -m "$repo:$tag-amd64" -m "$repo:$tag-arm64" -t "$repo:$tag"
-    # Only deploy.yml sets it, for main's head and v* tags; a publish from any other branch leaves :latest.
+    # Only app-deploy.yml sets it, for main's current app tree and dsp-app-v* tags; a publish from any other branch leaves :latest.
     if [ "${DOCKER_PUBLISH_LATEST:-}" = true ]; then
       crane tag "$repo:$tag" latest
     else
-      echo "Not tagging :latest; only deploy.yml sets DOCKER_PUBLISH_LATEST=true." >&2
+      echo "Not tagging :latest; only app-deploy.yml sets DOCKER_PUBLISH_LATEST=true." >&2
     fi
 
 # Push a stamped amd64 image of a configuration's bundle and print its digest last (Cloud Run preview)

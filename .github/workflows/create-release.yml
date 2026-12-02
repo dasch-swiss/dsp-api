@@ -12,9 +12,8 @@ concurrency:
   group: release-please
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  pull-requests: write
+# The release-please run uses the app token below, never GITHUB_TOKEN.
+permissions: {}
 
 jobs:
   create-release:
@@ -22,11 +21,25 @@ jobs:
     runs-on: ubuntu-latest
     if: github.repository_owner == 'dasch-swiss'
     steps:
-      - name: Run release please action
-        uses: googleapis/release-please-action@v4
+      # A DaSCH Bot App token, not GITHUB_TOKEN: releases, tags and PRs created with GITHUB_TOKEN trigger
+      # no further workflows, so publish-release.yml (API), app-deploy.yml and release-dsp-js.yml (tags)
+      # would never run. SHA-pinned since this action handles private-key material.
+      - name: Mint App token (write, dsp-api only)
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510  # v3.3.0
         with:
-          # A PAT, not GITHUB_TOKEN: a release created with GITHUB_TOKEN triggers no further
-          # workflows, so publish-release.yml (on `release`) would never run.
-          token: ${{ secrets.GH_TOKEN }}
+          app-id: ${{ secrets.DASCH_BOT_APP_ID }}
+          private-key: ${{ secrets.DASCH_BOT_APP_PRIVATE_KEY }}
+          owner: dasch-swiss
+          repositories: dsp-api
+          permission-contents: write
+          permission-pull-requests: write
+      # One run serves the three components (API, dsp-app, dsp-js), each with its own release PR. A
+      # component whose release merge changes files outside frontend/ other than the manifest needs
+      # docker-publish.yml's paths-ignore extended, or each of its releases publishes the API.
+      - name: Run release please action
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ steps.app-token.outputs.token }}
           config-file: .github/release-please/config.json
           manifest-file: .github/release-please/manifest.json
