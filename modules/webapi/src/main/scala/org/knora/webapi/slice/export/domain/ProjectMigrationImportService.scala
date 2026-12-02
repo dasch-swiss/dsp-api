@@ -23,6 +23,7 @@ import scala.language.implicitConversions
 import org.knora.bagit.BagIt
 import org.knora.bagit.BagItError
 import org.knora.bagit.domain.Bag
+import org.knora.sparqlbuilder.Iri
 import org.knora.webapi.KnoraBaseVersion
 import org.knora.webapi.http.version.BuildInfo
 import org.knora.webapi.messages.OntologyConstants.KnoraAdmin
@@ -46,6 +47,8 @@ import org.knora.webapi.slice.common.jena.JenaConversions.given
 import org.knora.webapi.slice.common.jena.ModelOps.*
 import org.knora.webapi.slice.common.jena.ResourceOps.*
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.resources.repo.PermissionSetBackfillQuery
+import org.knora.webapi.slice.resources.service.PermissionSetBackfill
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 // This error is used to indicate that an import already exists.
@@ -63,6 +66,7 @@ final class ProjectMigrationImportService(
   triplestore: TriplestoreService,
   ontologyCache: OntologyCache,
   userService: KnoraUserService,
+  permissionSetBackfill: PermissionSetBackfill,
   slot: ImportSlot,
 ) { self =>
 
@@ -110,8 +114,12 @@ final class ProjectMigrationImportService(
 
         payloadFiles              <- validateRdfPayloadFiles(bagRoot)
         (ontologyFiles, dataFiles) = payloadFiles
-        nqFiles                    = ontologyFiles ++ dataFiles
-        _                         <- ZIO.logInfo(
+        // admin.nq is exempt: its rewrite below keeps only the admin graph.
+        _ <- ZIO.foreachDiscard(ontologyFiles ++ dataFiles.filterNot(_ == bagRoot / "data" / "rdf" / "admin.nq"))(
+               PermissionSetBagSanitizer.sanitize,
+             )
+        nqFiles = ontologyFiles ++ dataFiles
+        _      <- ZIO.logInfo(
                s"$taskId: Payload file validation passed for project '$projectIri', found: ${nqFiles.mkString(", ")}",
              )
 
@@ -176,6 +184,8 @@ final class ProjectMigrationImportService(
         _ <- ZIO.logInfo(s"$taskId: Uploading RDF data to triplestore for project '$projectIri'")
         _ <- uploadRdfDataToTriplestore(rewrittenNqFiles)
         _ <- ZIO.logInfo(s"$taskId: RDF data uploaded to triplestore for project '$projectIri'")
+        _ <- linkPermissionSets(projectIri)
+        _ <- ZIO.logInfo(s"$taskId: Permission sets linked for project '$projectIri'")
         _ <- state.complete(taskId).ignore
         _ <- ZIO.logInfo(s"$taskId: Import completed for project '$projectIri'")
       } yield ()
@@ -507,6 +517,21 @@ final class ProjectMigrationImportService(
     triplestore.uploadNQuads(stream) *> ontologyCache.refreshCache().unit
   }
 
+  /** The bag carries no set links, so every object of the uploaded project data graph is linked from its literal. */
+  private def linkPermissionSets(projectIri: ProjectIri): Task[Unit] =
+    for {
+      project <- projectService
+                   .findById(projectIri)
+                   .someOrFail(new RuntimeException(s"Project '$projectIri' not found after the upload"))
+      graph     = projectService.getDataGraphForProject(project)
+      _        <- permissionSetBackfill.run(Some(graph))
+      iri      <- ZIO.fromEither(Iri.from(graph.value)).mapError(new RuntimeException(_))
+      unlinked <- triplestore.query(PermissionSetBackfillQuery.askUnlinked(Some(iri), None))
+      _        <- ZIO.when(unlinked)(
+             ZIO.fail(new RuntimeException(s"Objects of project '$projectIri' have a permission literal but no set")),
+           )
+    } yield ()
+
   private def getUniqueField(fields: List[(String, String)], name: String): Task[String] =
     fields.filter(_._1 == name) match {
       case Nil          => ZIO.fail(new RuntimeException(s"Required field '$name' is missing from bag-info.txt"))
@@ -532,7 +557,8 @@ final class ProjectMigrationImportService(
 object ProjectMigrationImportService {
   val layer: URLayer[
     DspIngestClient & KnoraGroupService & KnoraProjectService & ProjectMigrationImportValidator &
-      ProjectMigrationStorageService & TriplestoreService & OntologyCache & KnoraUserService & ImportSlot,
+      ProjectMigrationStorageService & TriplestoreService & OntologyCache & KnoraUserService & PermissionSetBackfill &
+      ImportSlot,
     ProjectMigrationImportService,
   ] = FilesystemDataTaskPersistence.importLayer >>> ZLayer.derive[ProjectMigrationImportService]
 }
