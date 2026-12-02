@@ -20,7 +20,7 @@ import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.resources.domain.PermissionSet
-import org.knora.webapi.slice.resources.repo.PermissionSetTriples
+import org.knora.webapi.slice.resources.repo.PermissionSetExpectations.withSets
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -28,12 +28,6 @@ class DeleteLinkQuerySpec extends ZIOSpecDefault {
 
   private val creatorSet      = PermissionSet.unsafeFrom("CR knora-admin:Creator").iri.value
   private val creatorKnownSet = PermissionSet.unsafeFrom("CR knora-admin:Creator|V knora-admin:KnownUser").iri.value
-
-  /** The expected update followed by the insert of the sets of every literal it writes. */
-  private def withSets(expected: String): String = {
-    val literals = "hasPermissions \"([^\"]*)\"".r.findAllMatchIn(expected).map(_.group(1)).toSeq
-    PermissionSetTriples.appendTo(expected, literals.map(PermissionSet.unsafeFrom))
-  }
 
   private def canonical(query: String): String = {
     val update = UpdateFactory.create(query)
@@ -129,6 +123,7 @@ class DeleteLinkQuerySpec extends ZIOSpecDefault {
                  |    knora-base:isDeleted false ;
                  |    knora-base:valueHasUUID ?currentLinkUUID .
                  |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin,
+              testNewLinkValuePerms,
             ),
           ),
         )
@@ -185,6 +180,7 @@ class DeleteLinkQuerySpec extends ZIOSpecDefault {
                  |    knora-base:isDeleted false ;
                  |    knora-base:valueHasUUID ?currentLinkUUID .
                  |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin,
+              testNewLinkValuePerms,
             ),
           ),
         )
@@ -248,6 +244,7 @@ class DeleteLinkQuerySpec extends ZIOSpecDefault {
                  |    knora-base:isDeleted false ;
                  |    knora-base:valueHasUUID ?currentLinkUUID .
                  |OPTIONAL { <http://rdfh.ch/0803/page123> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin,
+              "CR knora-admin:Creator|V knora-admin:KnownUser",
             ),
           ),
         )

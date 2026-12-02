@@ -25,19 +25,13 @@ import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.resources.domain.PermissionSet
-import org.knora.webapi.slice.resources.repo.PermissionSetTriples
+import org.knora.webapi.slice.resources.repo.PermissionSetExpectations.withSets
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class DeleteValueQuerySpec extends ZIOSpecDefault {
 
   private val creatorSet = PermissionSet.unsafeFrom("CR knora-admin:Creator").iri.value
-
-  /** The expected update followed by the insert of the sets of every literal it writes. */
-  private def withSets(expected: String): String = {
-    val literals = "hasPermissions \"([^\"]*)\"".r.findAllMatchIn(expected).map(_.group(1)).toSeq
-    PermissionSetTriples.appendTo(expected, literals.map(PermissionSet.unsafeFrom))
-  }
 
   private def canonical(query: String): String = {
     val update = UpdateFactory.create(query)
@@ -225,6 +219,7 @@ class DeleteValueQuerySpec extends ZIOSpecDefault {
                    |    knora-base:isDeleted false ;
                    |    knora-base:valueHasUUID ?linkValueUUID0 .
                    |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?resourceLastModificationDate . } }""".stripMargin,
+                testNewLinkValuePerms,
               ),
             ),
         )
@@ -292,6 +287,7 @@ class DeleteValueQuerySpec extends ZIOSpecDefault {
                    |    knora-base:isDeleted false ;
                    |    knora-base:valueHasUUID ?linkValueUUID0 .
                    |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?resourceLastModificationDate . } }""".stripMargin,
+                testNewLinkValuePerms,
               ),
             ),
         )

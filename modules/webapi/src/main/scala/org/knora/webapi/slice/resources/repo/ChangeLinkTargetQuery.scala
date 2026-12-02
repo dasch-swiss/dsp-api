@@ -107,20 +107,23 @@ object ChangeLinkTargetQuery {
       val creatorOfNewLinkValue      = Iri.unsafeFrom(linkUpdateForNewLink.newLinkValueCreator)
       val currentTimeLiteral         = Literal.dateTime(currentTime)
 
-      val currentLinkTargetString = Literal.string(linkUpdateForCurrentLink.linkTargetIri)
-      val currentLinkRefCount     = Literal.int(linkUpdateForCurrentLink.newReferenceCount)
-      val currentLinkPermissions  = Literal.string(linkUpdateForCurrentLink.newLinkValuePermissions)
-      val newLinkTargetString     = Literal.string(linkUpdateForNewLink.linkTargetIri)
-      val newLinkRefCount         = Literal.int(linkUpdateForNewLink.newReferenceCount)
-      val newLinkPermissions      = Literal.string(linkUpdateForNewLink.newLinkValuePermissions)
-      val newLinkSet              = PermissionSet.unsafeFrom(linkUpdateForNewLink.newLinkValuePermissions)
-      val newLinkPermissionSet    = Iri.unsafeFrom(newLinkSet.iri.value)
-      val newLinkValueUUIDLiteral = Literal.string(UuidUtil.base64Encode(newLinkValueUUID))
-      val currentRefCount         = Literal.int(linkUpdateForCurrentLink.currentReferenceCount)
+      val currentLinkTargetString  = Literal.string(linkUpdateForCurrentLink.linkTargetIri)
+      val currentLinkRefCount      = Literal.int(linkUpdateForCurrentLink.newReferenceCount)
+      val currentLinkPermissions   = Literal.string(linkUpdateForCurrentLink.newLinkValuePermissions)
+      val currentLinkSet           = PermissionSet.unsafeFrom(linkUpdateForCurrentLink.newLinkValuePermissions)
+      val currentLinkPermissionSet = Iri.unsafeFrom(currentLinkSet.iri.value)
+      val newLinkTargetString      = Literal.string(linkUpdateForNewLink.linkTargetIri)
+      val newLinkRefCount          = Literal.int(linkUpdateForNewLink.newReferenceCount)
+      val newLinkPermissions       = Literal.string(linkUpdateForNewLink.newLinkValuePermissions)
+      val newLinkSet               = PermissionSet.unsafeFrom(linkUpdateForNewLink.newLinkValuePermissions)
+      val newLinkPermissionSet     = Iri.unsafeFrom(newLinkSet.iri.value)
+      val newLinkValueUUIDLiteral  = Literal.string(UuidUtil.base64Encode(newLinkValueUUID))
+      val currentRefCount          = Literal.int(linkUpdateForCurrentLink.currentReferenceCount)
 
       val query = Update(
-        PermissionSetTriples.appendTo(
-          sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+        PermissionSetTriples
+          .withSets(
+            sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                  |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                  |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
                  |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -135,8 +138,8 @@ object ChangeLinkTargetQuery {
                  |    $linkSource $linkValueProperty ?currentLinkValueForCurrentLink .
                  |    # Delete the UUID and the permissions from the current version of the link value
                  |    ?currentLinkValueForCurrentLink knora-base:valueHasUUID ?currentLinkUUID .
-                 |    ?currentLinkValueForCurrentLink knora-base:hasPermissions ?currentLinkPermissions .
-                 |    ?currentLinkValueForCurrentLink knora-base:hasPermissionSet ?currentLinkPermissionSet .
+                 |    ?currentLinkValueForCurrentLink knora-base:hasPermissions ?storedLinkPermissions .
+                 |    ?currentLinkValueForCurrentLink knora-base:hasPermissionSet ?storedLinkPermissionSet .
                  |  }
                  |}
                  |INSERT {
@@ -156,7 +159,7 @@ object ChangeLinkTargetQuery {
                  |    $newLinkValueForCurrentLink knora-base:isDeleted true .
                  |    $newLinkValueForCurrentLink knora-base:attachedToUser $creatorOfCurrentLinkValue .
                  |    $newLinkValueForCurrentLink knora-base:hasPermissions $currentLinkPermissions .
-                 |    $newLinkValueForCurrentLink knora-base:hasPermissionSet ?currentLinkPermissionSet .
+                 |    $newLinkValueForCurrentLink knora-base:hasPermissionSet $currentLinkPermissionSet .
                  |    $linkSource $linkValueProperty $newLinkValueForCurrentLink .
                  |    # Insert the new direct link
                  |    $linkSource $linkProperty $linkTargetForNewLink .
@@ -167,8 +170,8 @@ object ChangeLinkTargetQuery {
                  |    $newLinkValueForNewLink rdf:object $linkTargetForNewLink .
                  |    $newLinkValueForNewLink knora-base:valueHasString $newLinkTargetString .
                  |    ${maybeComment.whenSome(comment =>
-              sparql"$newLinkValueForNewLink knora-base:valueHasComment ${Literal.string(comment)} .",
-            )}
+                sparql"$newLinkValueForNewLink knora-base:valueHasComment ${Literal.string(comment)} .",
+              )}
                  |    $newLinkValueForNewLink knora-base:valueHasRefCount $newLinkRefCount .
                  |    $newLinkValueForNewLink knora-base:valueHasOrder ?order .
                  |    $newLinkValueForNewLink knora-base:isDeleted false .
@@ -199,9 +202,9 @@ object ChangeLinkTargetQuery {
                  |    knora-base:valueHasRefCount $currentRefCount ;
                  |    knora-base:isDeleted false ;
                  |    knora-base:valueHasUUID ?currentLinkUUID ;
-                 |    knora-base:hasPermissions ?currentLinkPermissions .
+                 |    knora-base:hasPermissions ?storedLinkPermissions .
                  |  # Values written before permission sets existed have no link
-                 |  OPTIONAL { ?currentLinkValueForCurrentLink knora-base:hasPermissionSet ?currentLinkPermissionSet . }
+                 |  OPTIONAL { ?currentLinkValueForCurrentLink knora-base:hasPermissionSet ?storedLinkPermissionSet . }
                  |  # Get the order from the current link value, if it has one
                  |  OPTIONAL { ?currentLinkValueForCurrentLink knora-base:valueHasOrder ?order . }
                  |  # Do nothing if a direct link already exists to the new target
@@ -224,9 +227,10 @@ object ChangeLinkTargetQuery {
                  |  ?linkTargetClass rdfs:subClassOf* ?expectedTargetClass .
                  |  # Get the link source's last modification date, if it has one, so we can update it
                  |  OPTIONAL { $linkSource knora-base:lastModificationDate ?linkSourceLastModificationDate . }
-                 |}""".render,
-          Seq(newLinkSet),
-        ),
+                 |}""",
+            Seq(currentLinkSet, newLinkSet),
+          )
+          .render,
       )
 
       (newLinkValueUUID, query)
