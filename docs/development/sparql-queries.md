@@ -888,7 +888,8 @@ true` on the spec, run once, then turn it off again; review the resulting diff. 
 for new golden files, see `code-conventions.md` § Golden snapshot tests.
 
 ```scala
-object CreateLinkQuerySpec extends ZIOSpecDefault with GoldenTest {
+@RunWith(classOf[DspZTestJUnitRunner])
+class CreateLinkQuerySpec extends ZIOSpecDefault with GoldenTest {
   test("should produce correct INSERT query") {
     for {
       query <- CreateLinkQuery.build(project, resourceIri, linkUpdate, uuid, instant, None)

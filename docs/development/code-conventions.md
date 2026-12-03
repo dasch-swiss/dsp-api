@@ -290,7 +290,8 @@ object BulkIngestService {
 ## Testing
 
 ```scala
-object GroupIriSpec extends ZIOSpecDefault {
+@RunWith(classOf[DspZTestJUnitRunner])
+class GroupIriSpec extends ZIOSpecDefault {
   override val spec: Spec[Any, Nothing] = suite("GroupIri should")(
     test("not be created from an empty value") {
       assertTrue(GroupIri.from("") == Left("Group IRI cannot be empty."))
@@ -306,7 +307,8 @@ object GroupIriSpec extends ZIOSpecDefault {
 
 ```scala
 // With layer composition
-object AuthServiceLiveSpec extends ZIOSpecDefault {
+@RunWith(classOf[DspZTestJUnitRunner])
+class AuthServiceLiveSpec extends ZIOSpecDefault {
   val spec = suite("AuthServiceLive")(
     test("expired token should fail") {
       for {
@@ -321,7 +323,10 @@ object AuthServiceLiveSpec extends ZIOSpecDefault {
 **Rules:**
 
 - **Every feature is tested** — unit tests for logic (parsers, query builders, services) and an integration/E2E round-trip for user-facing behaviour (write → read-back reflects the change). A feature merged without tests is under-tested and should be flagged in review.
-- `object XSpec extends ZIOSpecDefault`
+- `@RunWith(classOf[DspZTestJUnitRunner]) class XSpec extends ZIOSpecDefault` (or `extends E2EZSpec` for
+  container-backed specs), importing `org.junit.runner.RunWith` and `org.knora.testrunner.DspZTestJUnitRunner`.
+  Bazel's test discovery runs only classes annotated `@RunWith` (or with JUnit `@Test` methods): an `object`
+  spec, or a class without the annotation, compiles and is silently never run
 - `suite("description")(test("...") { ... })`
 - Use `.provide(layers...)` for dependency injection
 - Use `@@ TestAspect.withLiveClock` for time-dependent tests
