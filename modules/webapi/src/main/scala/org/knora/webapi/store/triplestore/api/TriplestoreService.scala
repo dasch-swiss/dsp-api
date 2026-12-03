@@ -172,6 +172,13 @@ trait TriplestoreService extends QueryBuilderHelper {
   def checkTriplestore(): Task[TriplestoreStatus]
 
   /**
+   * Sends Fuseki one cheap request and succeeds on any answer, whatever its status: the [[FusekiAvailability]] probe.
+   * Fails with the HTTP client's own exception when no answer came. Neither traced nor recorded in
+   * [[FusekiAvailability]], since it runs every second.
+   */
+  def probeConnection(): Task[Unit]
+
+  /**
    * Dumps the whole repository in N-Quads format, saving the response in a file.
    *
    * @param outputFile the output file.

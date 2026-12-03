@@ -125,6 +125,7 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     override def dropDataGraphByGraph(): Task[Unit]                                               = refuse("dropDataGraphByGraph")
     override def insertDataIntoTriplestore(r: List[RdfDataObject], prepend: Boolean): Task[Unit]  = refuse("insert")
     override def checkTriplestore(): Task[TriplestoreStatus]                                      = refuse("checkTriplestore")
+    override def probeConnection(): Task[Unit]                                                    = refuse("probeConnection")
     override def downloadRepository(out: Path, graphs: GraphsForMigration): Task[Unit]            = refuse("downloadRepository")
     override def uploadRepository(inputFile: Path): Task[Unit]                                    = refuse("uploadRepository")
     override def dropGraph(graphName: String): Task[Unit]                                         = refuse("dropGraph")

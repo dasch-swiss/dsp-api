@@ -9,6 +9,7 @@ import org.apache.commons.lang3.StringUtils
 import sttp.capabilities.Effect
 import sttp.capabilities.zio.ZioStreams
 import sttp.client4.*
+import sttp.client4.httpclient.zio.HttpClientZioBackend
 import sttp.model.HeaderNames
 import zio.*
 import zio.json.*
@@ -38,6 +39,7 @@ import org.knora.webapi.messages.store.triplestoremessages.SparqlResultProtocol.
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.infrastructure.TracingHttpClient
+import org.knora.webapi.store.triplestore.api.FusekiAvailability
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.*
 import org.knora.webapi.store.triplestore.defaults.DefaultRdfData
@@ -53,6 +55,8 @@ import org.knora.webapi.store.triplestore.upgrade.MigrateSpecificGraphs
 case class TriplestoreServiceLive(
   triplestoreConfig: Triplestore,
   backend: StreamBackend[Task, ZioStreams],
+  fusekiAvailability: FusekiAvailability,
+  probeBackend: TriplestoreServiceLive.ProbeBackend,
 ) extends TriplestoreService
     with FusekiTriplestore {
 
@@ -222,8 +226,10 @@ case class TriplestoreServiceLive(
       case e                             =>
         // The store URI belongs here, in the server-side log, and nowhere near the caller's response or the span
         // status: the error handed back is storeless.
-        ZIO.logError(s"SPARQL passthrough: request to $storeUri failed: ${e.getClass.getSimpleName}") *>
-          ZIO.fail(SparqlStoreUnavailableException.make)
+        fusekiAvailability.recordFailure(e).flatMap { alreadyDown =>
+          val msg = s"SPARQL passthrough: request to $storeUri failed: ${e.getClass.getSimpleName}"
+          if (alreadyDown) ZIO.logDebug(msg) else ZIO.logError(msg)
+        } *> ZIO.fail(SparqlStoreUnavailableException.make)
     }
 
   private def toRawSparqlResponse(
@@ -388,6 +394,16 @@ case class TriplestoreServiceLive(
       )
       .catchAll(ex => ZIO.succeed(Unavailable(s"Triplestore not available: ${ex.getMessage}")))
 
+  // A fixed, not-sampled trace parent: Fuseki's OpenTelemetry agent samples by parent, so it records no span for the
+  // probe either.
+  override def probeConnection(): Task[Unit] =
+    basicRequest
+      .get(targetHostUri.addPath(paths.ping))
+      .header("traceparent", "00-0000000000000000000000000000d5a1-000000000000d5a1-00")
+      .response(ignore)
+      .send(probeBackend.backend)
+      .unit
+
   /**
    * Call an endpoint that returns all datasets and check if our required dataset is present.
    */
@@ -549,10 +565,10 @@ case class TriplestoreServiceLive(
       .catchSome {
         case e: SttpClientException.TimeoutException =>
           val msg = s"$context: triplestore timeout"
-          ZIO.logError(msg) *> ZIO.fail(TriplestoreTimeoutException(msg, e))
+          failed(TriplestoreTimeoutException(msg, e), msg)
         case e: Exception =>
           val msg = s"$context: failed to connect to triplestore"
-          ZIO.logError(msg) *> ZIO.fail(TriplestoreConnectionException(msg, Some(e)))
+          failed(TriplestoreConnectionException(msg, Some(e)), msg)
       }
       .flatMap { response =>
         response.body match {
@@ -600,10 +616,10 @@ case class TriplestoreServiceLive(
       .catchSome {
         case e: SttpClientException.TimeoutException =>
           val msg = "The triplestore took too long to process the NQuads upload."
-          ZIO.logError(msg) *> ZIO.fail(TriplestoreTimeoutException(msg, e))
+          failed(TriplestoreTimeoutException(msg, e), msg)
         case e: Exception =>
           val msg = s"Failed to connect to triplestore during NQuads upload: ${request.uri.toString}"
-          ZIO.logError(msg) *> ZIO.fail(TriplestoreConnectionException(msg, Some(e)))
+          failed(TriplestoreConnectionException(msg, Some(e)), msg)
       }
       .flatMap { response =>
         ZIO
@@ -613,6 +629,12 @@ case class TriplestoreServiceLive(
           .unit
       }
   }
+
+  /** While Fuseki is known to be down, its connection failures (one per probe and request) are logged at debug. */
+  private def failed(error: TriplestoreException, logMessage: String): IO[TriplestoreException, Nothing] =
+    fusekiAvailability.recordFailure(error).flatMap { alreadyDown =>
+      (if (alreadyDown) ZIO.logDebug(logMessage) else ZIO.logError(logMessage)) *> ZIO.fail(error)
+    }
 
   private def doHttpRequest[T](
     request: Request[Either[String, String]],
@@ -626,11 +648,11 @@ case class TriplestoreServiceLive(
           val message =
             "The triplestore took too long to process a request. This can happen because the triplestore needed too much time to search through the data that is currently in the triplestore. Query optimisation may help."
           val error = TriplestoreTimeoutException(message, timeout)
-          ZIO.logError(error.toString) *> ZIO.fail(error)
+          failed(error, error.toString)
         case e: Exception =>
           val message = s"Failed to connect to triplestore: ${request.uri.toString}"
           val error   = TriplestoreConnectionException(message, Some(e))
-          ZIO.logError(error.toString) *> ZIO.fail(error)
+          failed(error, error.toString)
       }
     } <* ZIO.logTrace(s"Executing Query: $request")
 
@@ -665,6 +687,19 @@ case class TriplestoreServiceLive(
 
 object TriplestoreServiceLive {
 
-  val layer: URLayer[Triplestore & Tracing, TriplestoreService] =
-    TracingHttpClient.layer(FiniteDuration(1, TimeUnit.MINUTES)) >>> ZLayer.derive[TriplestoreServiceLive]
+  /** The HTTP client of [[TriplestoreServiceLive.probeConnection]]: untraced, with a connect timeout of its own. */
+  final case class ProbeBackend(backend: StreamBackend[Task, ZioStreams])
+
+  object ProbeBackend {
+    val layer: ULayer[ProbeBackend] = ZLayer.scoped(
+      HttpClientZioBackend
+        .scoped(BackendOptions.Default.connectionTimeout(FusekiAvailability.probeConnectTimeout.asFiniteDuration))
+        .map(ProbeBackend(_))
+        .orDie,
+    )
+  }
+
+  val layer: URLayer[Triplestore & Tracing & FusekiAvailability, TriplestoreService] =
+    (TracingHttpClient.layer(FiniteDuration(1, TimeUnit.MINUTES)) ++ ProbeBackend.layer) >>>
+      ZLayer.derive[TriplestoreServiceLive]
 }

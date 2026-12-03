@@ -12,6 +12,7 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.Triplestore
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.store.triplestore.api.FusekiAvailability
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.impl.TriplestoreServiceLive
 
@@ -19,8 +20,8 @@ object CommonModule { self =>
 
   type Dependencies = AppConfig & Tracing & Triplestore
 
-  type Provided = IriConverter & StringFormatter & TriplestoreService
+  type Provided = IriConverter & StringFormatter & FusekiAvailability & TriplestoreService
 
   val layer: URLayer[self.Dependencies, self.Provided] =
-    StringFormatter.live >+> IriConverter.layer >+> TriplestoreServiceLive.layer
+    StringFormatter.live >+> IriConverter.layer >+> FusekiAvailability.layer >+> TriplestoreServiceLive.layer
 }

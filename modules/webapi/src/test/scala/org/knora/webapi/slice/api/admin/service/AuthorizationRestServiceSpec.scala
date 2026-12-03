@@ -40,6 +40,7 @@ import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.OtelSetup
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoInMemory
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
+import org.knora.webapi.store.triplestore.api.FusekiAvailability
 import org.knora.webapi.store.triplestore.impl.TriplestoreServiceLive
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -297,6 +298,7 @@ class AuthorizationRestServiceSpec extends ZIOSpecDefault {
     OntologyRepoInMemory.emptyLayer,
     PasswordService.layer,
     StringFormatter.live,
+    FusekiAvailability.layer,
     TriplestoreServiceLive.layer,
     OtelSetup.stdOut,
   )

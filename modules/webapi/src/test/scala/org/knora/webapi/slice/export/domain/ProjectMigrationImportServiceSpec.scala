@@ -213,6 +213,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
         ZIO.unit
       override def checkTriplestore(): Task[TriplestoreStatus] =
         ZIO.succeed(TriplestoreStatus.Available)
+      override def probeConnection(): Task[Unit] = ZIO.unit
       override def downloadRepository(
         outputFile: java.nio.file.Path,
         graphs: GraphsForMigration,
