@@ -21,7 +21,9 @@ defaults:
     working-directory: frontend
 
 # Every app job is skipped for a change that does not touch the app (`needs.changes.outputs.app`) and
-# for release-please PRs, like the API jobs in build-and-test.yml. Never move this to a `paths:`
+# for release-please PRs, like the API jobs in build-and-test.yml. `DSP-APP Unit tests` and
+# `DSP-APP E2E tests` also run for a change to the API (`needs.changes.outputs.api`): the client is
+# generated from the API's spec and E2E runs against the API built from the same tree. Never move this to a `paths:`
 # filter: a workflow skipped by `paths:` never reports, and a required check that never reports blocks
 # the PR. The guards use `!cancelled()` and test `!= 'false'` / `!= 'true'`, so a failed `changes`
 # job runs the app jobs instead of skipping them as passed.
@@ -35,6 +37,7 @@ jobs:
       contents: read
     outputs:
       app: ${{ steps.detect.outputs.app }}
+      api: ${{ steps.detect.outputs.api }}
       automation_skip: ${{ steps.detect.outputs.automation_skip }}
       only_workflows: ${{ steps.detect.outputs.only_workflows }}
       docs_only: ${{ steps.detect.outputs.docs_only }}
@@ -97,7 +100,7 @@ jobs:
           printf '%s\n' "$files"
           if [ -z "$files" ]; then
             echo "::notice::no changed files computed; running every app job"
-            printf '%s\n' app=true only_workflows=false docs_only=false >> "$GITHUB_OUTPUT"
+            printf '%s\n' app=true api=true only_workflows=false docs_only=false >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -107,6 +110,14 @@ jobs:
             app=true
           fi
           echo "app=$app" | tee -a "$GITHUB_OUTPUT"
+
+          # api: the change touches a file outside frontend/ other than documentation (docs/, *.md),
+          # which neither the spec nor an image reads. Narrower than build-and-test.yml's `api`.
+          api=false
+          if grep -qvE '^(frontend/|docs/)|\.md$' <<<"$files"; then
+            api=true
+          fi
+          echo "api=$api" | tee -a "$GITHUB_OUTPUT"
 
           # only_workflows: a bot PR whose every changed file is under .github/workflows/. Human edits
           # to workflow files often change job logic that needs validating in the same PR, so they
@@ -170,7 +181,7 @@ jobs:
     needs: [changes]
     if: |
       !cancelled() && !startsWith(github.head_ref, 'release-please') &&
-      needs.changes.outputs.app != 'false' &&
+      (needs.changes.outputs.app != 'false' || needs.changes.outputs.api != 'false') &&
       needs.changes.outputs.automation_skip != 'true' &&
       needs.changes.outputs.only_workflows != 'true'
     runs-on: ubuntu-latest
@@ -218,7 +229,7 @@ jobs:
     needs: [changes]
     if: |
       !cancelled() && !startsWith(github.head_ref, 'release-please') &&
-      needs.changes.outputs.app != 'false' &&
+      (needs.changes.outputs.app != 'false' || needs.changes.outputs.api != 'false') &&
       needs.changes.outputs.automation_skip != 'true' &&
       needs.changes.outputs.only_workflows != 'true' &&
       needs.changes.outputs.docs_only != 'true'
