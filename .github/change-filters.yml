@@ -1,0 +1,55 @@
+# Which CI suites a change can affect. dorny/paths-filter reads this file in the `changes` jobs of
+# build-and-test.yml and app-ci.yml, with `predicate-quantifier: some-with-excludes`: a file matches a
+# filter if it matches one of its patterns and none of its `!` patterns.
+
+# Files every app build and every API build read. tools/workspace_status.sh stamps every Bazel
+# build (.bazelrc) and gives the app its build tag.
+shared: &shared
+  - 'MODULE.bazel'
+  - 'MODULE.bazel.lock'
+  - '.bazelrc'
+  - '.bazelversion'
+  - '.bazelignore'
+  - 'flake.nix'
+  - 'flake.lock'
+  - 'tools/workspace_status.sh'
+  - 'platforms/**'
+  - '.github/actions/**'
+
+app:
+  - *shared
+  - 'frontend/**'
+  - '.github/workflows/app-*.yml'
+
+# Every path not excluded here counts as an API change, so a new build input runs the API suites
+# until someone classifies it. Exclude a path only if no Bazel target, image or gated PR job reads
+# it (the lint configs are read only by the always-on checks). build-and-test.yml is not excluded:
+# an edit to it must run the jobs it defines.
+api:
+  - '**'
+  - '!frontend/**'
+  - '!.github/workflows/app-*.yml'
+  - '!docs/**'
+  - '!mkdocs.yml'
+  - '!*.md'
+  - '!.claude/**'
+  - '!eng.yaml'
+  - '!.commitlintrc.yml'
+  - '!.markdownlint.yml'
+  - '!.github/renovate.json'
+  - '!.github/workflows/claude.yml'
+  - '!.github/workflows/commit-hygiene.yml'
+  - '!.github/workflows/create-release.yml'
+  - '!.github/workflows/docker-publish.yml'
+  - '!.github/workflows/publish-*.yml'
+  - '!.github/workflows/readiness.yml'
+  - '!.github/workflows/release-dsp-js.yml'
+
+# Files under docs/ that a Bazel target reads: the ones the root BUILD.bazel exports. An exclude in
+# `api` cannot be undone there, so the `changes` jobs OR this filter into `api`.
+api_docs_input:
+  - 'docs/03-endpoints/ingest.md'
+
+docs:
+  - 'docs/**'
+  - 'mkdocs.yml'

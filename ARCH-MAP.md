@@ -1938,7 +1938,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and `_LINT_SRCS` in `tools/lint/BUILD.bazel`. A module missing from these silently skips `just fmt`
         and `just check` - enforcement: docs-only (no test fails if a module is omitted).
     - A `build-and-test.yml` job that only exercises the API declares `needs: changes` and guards with
-        `!cancelled() && ... && needs.changes.outputs.api != 'false'`; a required check is never scoped
+        `!cancelled() && ... && needs.changes.outputs.api != 'false'` (`Docs Test` with `docs`); a required
+        check is never scoped
         by a workflow-level `paths:` filter, because a workflow that never reports blocks the PR -
         enforcement: review.
     - No top-level relative Scala imports; identifiers are fully qualified - enforcement: static-analysis
@@ -2129,7 +2130,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         enforcement: review.
     - The app's internal dependency rules (library types and scopes, frontend ADR-0001) are Bazel `visibility`
         derived from `LIBRARIES` - enforcement: structure.
-    - The app's CI jobs skip a change that touches neither `frontend/` nor a shared build file, except `DSP-APP Unit tests` and the E2E matrix, which also run for an API change (`app-ci.yml`'s `api` output); the API's test jobs skip a change that touches only `frontend/` - enforcement: structure (job-level `if:` in `app-ci.yml` and `build-and-test.yml`).
+    - `.github/change-filters.yml` sets the `changes` jobs' `app`, `api` and `docs` outputs for
+        `build-and-test.yml` and `app-ci.yml` (dorny/paths-filter); a path the `api` filter does not exclude
+        counts as an API change, a path is excluded only if no Bazel target, image or gated PR job reads it,
+        and a `docs/` file the root `BUILD.bazel` exports is listed in `api_docs_input` - enforcement: review.
+    - The app's CI jobs skip a change that touches neither `frontend/`, an `app-*.yml` workflow nor a shared build file, except `DSP-APP Unit tests` and the E2E matrix, which also run for an API change (`app-ci.yml`'s `api` output); the API's test jobs skip a change that touches only `frontend/`, docs or files no build reads - enforcement: structure (job-level `if:` in `app-ci.yml` and `build-and-test.yml`).
     - Commits under `frontend/` take a `frontend/ARCH-MAP.md` component as scope, or `frontend`
         (`docs/development/commit-conventions.md`) - enforcement: review (the commit check verifies only that a
         scope is present).

@@ -6,5 +6,7 @@ exports_files([
     # (referenced as //:.scalafmt.conf by scala_deps.scalafmt in MODULE.bazel).
     ".scalafmt.conf",
     # Read by //modules/ingest:test (SupportedFileTypeSpec) to keep the documented extensions in sync.
+    # A docs/ file exported here also goes in `api_docs_input` in .github/change-filters.yml, or a
+    # change to it skips the API tests.
     "docs/03-endpoints/ingest.md",
 ])
