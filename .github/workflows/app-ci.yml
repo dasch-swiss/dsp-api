@@ -63,15 +63,15 @@ jobs:
         run: |
           set -euo pipefail
 
-          # bot_push: a bot opened the PR (Renovate, Dependabot, dasch-bot-app incl. the OpenAPI
-          # spec-bump PRs). Used to skip pixeleye capture — bot updates don't need a visual review.
+          # bot_push: a bot opened the PR (Renovate, Dependabot, dasch-bot-app). Used to skip
+          # pixeleye capture — bot updates don't need a visual review.
           # main is never skipped so the baseline stays complete.
           bot_push="false"
           case "$PR_AUTHOR" in
             renovate\[bot\]|dependabot\[bot\]|dasch-bot-app\[bot\]) bot_push="true" ;;
           esac
           case "$HEAD_REF" in
-            renovate/*|dependabot/*|chore/update-dsp-api-openapi-spec-*) bot_push="true" ;;
+            renovate/*|dependabot/*) bot_push="true" ;;
           esac
           echo "bot_push=$bot_push" >> "$GITHUB_OUTPUT"
 

@@ -304,15 +304,6 @@ openapi-generate:
     cp -R "$bin/frontend/{{ open_api }}/generated_tree" {{ open_api }}/src/generated
     chmod -R u+w {{ open_api }}/src/generated
 
-# Compare the vendored dsp-api spec with the dev API's (`--verbose` shows the differences)
-openapi-check *ARGS:
-    ./scripts/check-openapi-sync.sh {{ ARGS }}
-
-# Download the dev API's spec and regenerate the client
-openapi-update:
-    curl -fsSL -o {{ open_api }}/dsp-api_spec.yaml https://api.dev.dasch.swiss/api/docs/docs.yaml
-    just openapi-generate
-
 # Fail when the dev shell's Node and Bazel's Node differ in major version
 node-version-check:
     #!/usr/bin/env bash
