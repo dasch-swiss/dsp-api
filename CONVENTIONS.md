@@ -184,7 +184,8 @@ Do **not** use "Knora" in free-form human-readable text — commit messages, PR 
 ## Testing Conventions
 
 - **Every feature is tested.** Logic (parsers, query builders, services) gets unit tests; user-facing behaviour gets an integration/E2E round-trip (write → read-back reflects the change). "It compiles" is not coverage — a feature merged without tests should be flagged in review (see `REVIEW.md`).
-- `object XSpec extends ZIOSpecDefault`; `suite("X should")(test("...") { … })`; layers via `.provide(...)`. Use `TestAspect.withLiveClock` for time-dependent tests.
+- `@RunWith(classOf[DspZTestJUnitRunner]) class XSpec extends ZIOSpecDefault` (or `extends E2EZSpec`); `suite("X should")(test("...") { … })`; layers via `.provide(...)`. Use `TestAspect.withLiveClock` for time-dependent tests.
+- A spec must be a `class` annotated `@RunWith(classOf[DspZTestJUnitRunner])` (`org.junit.runner.RunWith`, `org.knora.testrunner.DspZTestJUnitRunner`). Bazel's test discovery runs only classes with `@RunWith` or JUnit `@Test` methods: an `object` spec, or one without the annotation, compiles and is silently never run.
 - New repo traits ship an in-memory companion under `modules/webapi/src/test/.../service/<Name>InMemory.scala`.
 - Test data: prefer self-contained fixtures next to the component. Only fall back to shared `test_data/` sets when unavoidable. When adding to a shared set, verify an actual *instance* of the scenario exists — not just that the schema supports it.
 - Repeated datatype triples are **unordered** — never assert their insertion order in tests (use sorted lists or sets; entity reads sort small literal lists at the read boundary, see `keywords` / `defaultDataAuthorship` in `KnoraProjectRepoLive`). If result order matters in production, it is `ORDER BY` in the query, not post-hoc sorting. See `docs/development/sparql-queries.md` § Repeated Properties Have No Order.
