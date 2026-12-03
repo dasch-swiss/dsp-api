@@ -3,11 +3,12 @@ load("//frontend/tools/angular:defs.bzl", "vre_library")
 load("//frontend/tools/openapi:openapi_files.bzl", "OPENAPI_FILES")
 
 # openapi-generator-cli's `generate` arguments, restating openapitools.json's `generators.api`;
-# change both together (the file is an input, so an edit to it reruns the actions).
+# change both together (the file is an input, so an edit to it reruns the actions). The input spec is
+# only here: the API's Bazel target, which openapitools.json cannot name.
 GENERATOR_ARGS = [
     "generate",
     "--generator-name=typescript-angular",
-    "--input-spec=$(execpath dsp-api_spec.yaml)",
+    "--input-spec=$(execpath //modules/webapi:openapi_spec)",
     "--additional-properties=fileNaming=kebab-case,serviceFileSuffix=-api.service,serviceSuffix=ApiService,ngModule=false",
 ]
 
@@ -16,8 +17,8 @@ GENERATOR_ARGS = [
 run_binary(
     name = "generated",
     srcs = [
-        "dsp-api_spec.yaml",
         "openapitools.json",
+        "//modules/webapi:openapi_spec",
     ],
     outs = ["src/generated/" + f for f in OPENAPI_FILES],
     args = GENERATOR_ARGS + ["--output=$(RULEDIR)/src/generated"],
@@ -31,14 +32,15 @@ run_binary(
 run_binary(
     name = "generated_tree",
     srcs = [
-        "dsp-api_spec.yaml",
         "openapitools.json",
+        "//modules/webapi:openapi_spec",
     ],
     out_dirs = ["generated_tree"],
     args = GENERATOR_ARGS + ["--output=$(RULEDIR)/generated_tree"],
     execution_requirements = {"block-network": "1"},
     mnemonic = "OpenApiGenerate",
     tool = "//frontend/tools/openapi:openapi_generator",
+    visibility = ["//frontend/tools/openapi:__pkg__"],
 )
 
 vre_library(

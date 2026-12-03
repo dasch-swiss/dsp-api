@@ -1,4 +1,4 @@
-"""The files the OpenAPI generator writes for dsp-api_spec.yaml, from its .openapi-generator/FILES.
+"""The files the OpenAPI generator writes for the API's OpenAPI spec, from its .openapi-generator/FILES.
 
 ng_project needs its sources by name, so the generator output cannot be a tree artifact.
 `just openapi-generate` rewrites this file; do not edit it by hand.
@@ -130,6 +130,7 @@ OPENAPI_FILES = [
     "model/lists-get-response-adm.ts",
     "model/login-payload.ts",
     "model/logout-response.ts",
+    "model/message-response.ts",
     "model/models.ts",
     "model/node-adm.ts",
     "model/node-info-get-response-adm.ts",
@@ -174,6 +175,7 @@ OPENAPI_FILES = [
     "model/projects-get-response.ts",
     "model/projects-keywords-get-response.ts",
     "model/property-mapping-response.ts",
+    "model/rdf-data-object.ts",
     "model/reorder-values-request.ts",
     "model/reorder-values-response.ts",
     "model/replace-user-iri-request.ts",

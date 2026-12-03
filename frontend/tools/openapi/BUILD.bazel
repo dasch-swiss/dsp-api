@@ -1,5 +1,6 @@
 load("@rules_java//java:java_binary.bzl", "java_binary")
 load("@rules_java//java:java_import.bzl", "java_import")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 java_import(
     name = "openapi_generator_cli_jar",
@@ -11,4 +12,22 @@ java_binary(
     main_class = "org.openapitools.codegen.OpenAPIGenerator",
     visibility = ["//frontend/libs/vre/3rd-party-services/open-api:__pkg__"],
     runtime_deps = [":openapi_generator_cli_jar"],
+)
+
+# An API change that adds or removes a model must refresh openapi_files.bzl: a missing name fails
+# :generated, but an extra file would otherwise be dropped from the library silently.
+sh_test(
+    name = "openapi_files_test",
+    size = "small",
+    srcs = ["openapi_files_test.sh"],
+    args = [
+        "$(rootpath write_manifest.sh)",
+        "$(rootpath //frontend/libs/vre/3rd-party-services/open-api:generated_tree)",
+        "$(rootpath openapi_files.bzl)",
+    ],
+    data = [
+        "openapi_files.bzl",
+        "write_manifest.sh",
+        "//frontend/libs/vre/3rd-party-services/open-api:generated_tree",
+    ],
 )
