@@ -23,6 +23,7 @@ import java.time.Instant
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.FairConfig
 import org.knora.webapi.config.KnoraApi
+import org.knora.webapi.config.ShutdownConfig
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
@@ -53,7 +54,8 @@ class FairEndpointsHttpSpec extends ZIOSpecDefault {
 
   private val fairConfig =
     FairConfig(Some("https://app.example.org"), "https://app.example.org/index.html", "https://example.org/oai", "")
-  private val api = KnoraApi("0.0.0.0", 3333, "https", "api.example.org", 443, 5555)
+  private val api =
+    KnoraApi("0.0.0.0", 3333, "https", "api.example.org", 443, 5555, ShutdownConfig(10.seconds, 5.seconds))
 
   private val shell = "<html><head><title>x</title></head><body>app</body></html>"
 

@@ -67,6 +67,7 @@ final class DspApiServer(
   c: KnoraApi,
   ctxStore: ContextStorage,
   tracing: Tracing,
+  gate: RequestGate,
 ) {
 
   // Both the interceptor chain and the tracing middleware live on the companion so a spec can run requests through
@@ -79,7 +80,9 @@ final class DspApiServer(
     _                         <- ZIO.logInfo("Starting DSP API server...")
     app: Routes[Any, Response] = ZioHttpInterpreter(serverOptions).toHttp(endpoints.serverEndpoints)
     actualPort                <-
-      Server.install(app @@ DspApiServer.otelMiddleWare(ctxStore, tracing)).provide(ZLayer.succeed(server))
+      Server
+        .install(app @@ gate.middleware @@ DspApiServer.otelMiddleWare(ctxStore, tracing))
+        .provide(ZLayer.succeed(server))
     _ <- ZIO.logInfo(s"API available at http://${c.externalHost}:$actualPort/version")
   } yield ()
 }
@@ -187,12 +190,13 @@ object DspApiServer {
    */
   private[core] def serverOptions(ctxStore: ContextStorage): ZioHttpServerOptions[Any] =
     ZioHttpServerOptions.customiseInterceptors
+      // RequestGate.corsHeaders mirrors this policy on its refusals; change both together.
       .corsInterceptor(
         CORSInterceptor.customOrThrow(
           CORSConfig.default.allowCredentials
             .allowMethods(GET, POST, PUT, DELETE, OPTIONS, HEAD, PATCH)
             .allowMatchingOrigins(_ => true)
-            .exposeAllHeaders
+            .exposeHeaders(RequestGate.exposedHeaders*)
             .maxAge(30.minutes.asScala),
         ),
       )
@@ -428,16 +432,35 @@ object DspApiServer {
         .binding(host, port)
         .requestStreaming(RequestStreaming.Hybrid(maxAggregatedRequestBodySize))
         .responseCompression(ResponseCompressionConfig.default)
+        .gracefulShutdownTimeout(cfg.get.shutdown.gracefulShutdownTimeout)
       ZLayer.fromZIO(ZIO.logInfo(s"Binding DSP API server to $host:$port")) >>>
         (ZLayer.succeed(serverConfig) ++ ZLayer.succeed(nettyConfig)) >>> Server.customized,
     )
     .orDie
 
-  val layer = layerWith(NettyConfig.default)
+  /**
+   * Netty's defaults (a 2 s quiet period, up to 15 s to stop the event loops) would come on top of the drain budget and
+   * the graceful-shutdown timeout, pushing the exit past the container's stop grace period.
+   */
+  private[core] val productionNettyConfig: NettyConfig = {
+    val default = NettyConfig.default
+    default.copy(
+      shutdownQuietPeriodDuration = Duration.Zero,
+      shutdownTimeoutDuration = 2.seconds,
+      bossGroup =
+        default.bossGroup.copy(shutdownQuietPeriodDuration = Duration.Zero, shutdownTimeOutDuration = 2.seconds),
+    )
+  }
+
+  val layer = layerWith(productionNettyConfig)
 
   /**
    * The server with a given Netty configuration. E2E specs start and stop one server per spec class and pass a
    * zero shutdown quiet period: Netty's default waits 2 s for its event loops to go quiet before it stops them.
    */
-  def layerWith(nettyConfig: NettyConfig) = serverLayer(nettyConfig) >>> ZLayer.derive[DspApiServer]
+  def layerWith(nettyConfig: NettyConfig) = gatedServerLayer(nettyConfig) >>> ZLayer.derive[DspApiServer]
+
+  /** The server and its gate, in the order whose finalizers drain before the listener closes. */
+  private[core] def gatedServerLayer(nettyConfig: NettyConfig): URLayer[KnoraApi, Server & RequestGate] =
+    serverLayer(nettyConfig) >+> RequestGate.layer
 }

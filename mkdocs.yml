@@ -15,6 +15,7 @@ nav:
       - The SALSAH GUI Ontology: 02-dsp-ontologies/salsah-gui.md
   - DSP-API Endpoints:
       - OpenAPI Documentation: 03-endpoints/openapi.md
+      - Service Unavailable (503): 03-endpoints/service-unavailable.md
       - DSP-API V2:
           - Introduction: 03-endpoints/api-v2/introduction.md
           - Authentication: 03-endpoints/api-v2/authentication.md

@@ -20,6 +20,7 @@ import org.knora.webapi.InternalSchema
 import org.knora.webapi.Rendering
 import org.knora.webapi.StandoffSelection
 import org.knora.webapi.config.KnoraApi
+import org.knora.webapi.config.ShutdownConfig
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
@@ -49,7 +50,8 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
 
   private given sf: StringFormatter = StringFormatter.getInitializedTestInstance
 
-  private val api     = KnoraApi("0.0.0.0", 3333, "https", "api.example.org", 443, 3333)
+  private val api =
+    KnoraApi("0.0.0.0", 3333, "https", "api.example.org", 443, 3333, ShutdownConfig(10.seconds, 5.seconds))
   private val apiBase = api.externalKnoraApiBaseUrl
 
   private def readValue(n: Int, content: ValueContentV2): ReadValueV2 =

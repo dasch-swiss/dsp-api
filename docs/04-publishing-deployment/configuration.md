@@ -34,6 +34,8 @@ A number of core settings is additionally configurable through system environmen
 | app.knora-api.external-protocol                           | KNORA_WEBAPI_KNORA_API_EXTERNAL_PROTOCOL               | http                                              |
 | app.knora-api.external-host                               | KNORA_WEBAPI_KNORA_API_EXTERNAL_HOST                   | 0.0.0.0                                           |
 | app.knora-api.external-port                               | KNORA_WEBAPI_KNORA_API_EXTERNAL_PORT                   | 3333                                              |
+| app.knora-api.shutdown.drain-budget                       | KNORA_WEBAPI_SHUTDOWN_DRAIN_BUDGET                     | 10 seconds                                        |
+| app.knora-api.shutdown.graceful-shutdown-timeout          | KNORA_WEBAPI_SHUTDOWN_GRACEFUL_TIMEOUT                 | 5 seconds                                         |
 | app.sipi.internal-protocol                                | KNORA_WEBAPI_SIPI_INTERNAL_PROTOCOL                    | http                                              |
 | app.sipi.internal-host                                    | KNORA_WEBAPI_SIPI_INTERNAL_HOST                        | localhost                                         |
 | app.sipi.internal-port                                    | KNORA_WEBAPI_SIPI_INTERNAL_PORT                        | 1024                                              |
@@ -50,6 +52,13 @@ A number of core settings is additionally configurable through system environmen
 | app.triplestore.fuseki.username                           | KNORA_WEBAPI_TRIPLESTORE_FUSEKI_USERNAME               | admin                                             |
 | app.triplestore.fuseki.password                           | KNORA_WEBAPI_TRIPLESTORE_FUSEKI_PASSWORD               | test                                              |
 | app.service-identity.trusted-keys                         | KNORA_WEBAPI_SERVICE_IDENTITY_TRUSTED_KEYS             | `[]` (a JSON array, see below)                    |
+
+On `SIGTERM` the API stops in two steps. For up to `drain-budget` it answers every new request with `503`
+(see [Service Unavailable](../03-endpoints/service-unavailable.md)) while the running ones finish;
+then the HTTP server waits up to `graceful-shutdown-timeout` for responses still being written, and its event loops
+take up to 2 more seconds to stop.
+The container's stop grace period must exceed the sum of both plus those 2 seconds, or the process is killed mid-drain:
+with the defaults that is 17 seconds, so a grace period of at least 20 seconds.
 
 `app.dsp-ingest.audience` is the audience the API writes into every token it issues and the audience ingest requires;
 it is an identifier, not an address the API calls.

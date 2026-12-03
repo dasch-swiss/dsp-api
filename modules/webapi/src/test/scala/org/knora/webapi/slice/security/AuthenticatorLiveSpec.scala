@@ -26,6 +26,7 @@ import org.knora.jwt.JwtClaim
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.KnoraApi
+import org.knora.webapi.config.ShutdownConfig
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.Email
@@ -105,7 +106,8 @@ class AuthenticatorLiveSpec extends ZIOSpecDefault {
   private val trustedKeys = TrustedServiceKeys
     .parse(s"""[{"name":"svc-a","kid":"a-1","publicKey":"${Ed25519TestSigner.spkiBase64(serviceKeys.getPublic)}"}]""")
     .fold(e => throw new IllegalStateException(e), identity)
-  private val knoraApi = KnoraApi("0.0.0.0", 3333, "https", "api.example.org", 443, 3333)
+  private val knoraApi =
+    KnoraApi("0.0.0.0", 3333, "https", "api.example.org", 443, 3333, ShutdownConfig(10.seconds, 5.seconds))
 
   /** The claims of a current service token, valid for the service verifier unless `subject` names someone else. */
   private def serviceClaim(subject: String = "svc-a"): UIO[JwtClaim] =

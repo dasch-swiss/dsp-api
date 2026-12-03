@@ -43,14 +43,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     runnable program, loads and validates typed configuration, runs the triplestore-upgrade and
     ontology-cache bootstrap, serves HTTP plus metrics, and defines the Bazel targets that produce the
     `knora-api` image.
-- **Key entities**: `Main`, `LayersLive`, `DspApiServer`, `Db`, `State`, `AppState`, `AppConfig`,
-    `AppConfig.AppConfigurations`, `KnoraApi`, `Sipi`, `Triplestore`, `JwtConfig`, `DspIngestConfig`,
+- **Key entities**: `Main`, `LayersLive`, `DspApiServer`, `RequestGate`, `Db`, `State`, `AppState`, `AppConfig`,
+    `AppConfig.AppConfigurations`, `KnoraApi`, `ShutdownConfig`, `Sipi`, `Triplestore`, `JwtConfig`, `DspIngestConfig`,
     `GraphRoute`, `Resources`, `InstrumentationServerConfig`, `Features`, `MetricsServer`, `FairConfig`,
     `ServiceIdentityConfig`
 - **Public interface**: `Main.run`; `LayersLive.bootstrap` / `LayersLive.remainingLayer`;
-    `DspApiServer.layer` / `DspApiServer.startup`; `Db.init` / `Db.initWithTestData`; `State`
-    (`getAppState` / `set`); `AppConfig.layer` and the individual config case classes that other slices
-    import for their own `Dependencies` types.
+    `DspApiServer.layer` / `DspApiServer.startup` (the server built with its `RequestGate`); `Db.init` /
+    `Db.initWithTestData`; `State` (`getAppState` / `set`); `AppConfig.layer` and the individual config case
+    classes that other slices import for their own `Dependencies` types.
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/core/LayersLive.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/Main.scala`
@@ -61,9 +61,12 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/BUILD.bazel`
 - **Depends on**: webapi-api, webapi-common, webapi-security, webapi-infrastructure, webapi-triplestore,
     webapi-sipi-client, webapi-admin, webapi-ontology, webapi-resources, webapi-standoff, webapi-search,
-    webapi-export, webapi-fair (all in-process ZLayer composition); ingest (in-process, `LayersLive` wires
-    `IngestModule` and ingest's `Configuration.layer`); sipi (build time, the image layers its `runtime_fs`;
-    remote-owned in the `docker-compose.yml` dev stack), fuseki (remote-owned, dev stack); build-toolchain.
+    webapi-export, webapi-fair (all in-process ZLayer composition; `RequestGate` reads webapi-triplestore's
+    `FusekiAvailability` and runs its probe loop over `TriplestoreService.checkTriplestore`); ingest (in-process,
+    `LayersLive` wires `IngestModule` and ingest's `Configuration.layer`, and `Main.run` calls
+    `IngestModule.deleteLeftoverTempFolders` through `IngestModule.Internals`); sipi (build time, the image
+    layers its `runtime_fs`; remote-owned in the `docker-compose.yml` dev stack), fuseki (remote-owned, dev
+    stack); build-toolchain.
 - **Used by**: webapi-api, webapi-common, webapi-security, webapi-infrastructure, webapi-triplestore,
     webapi-admin, webapi-ontology, webapi-resources, webapi-standoff, webapi-search, webapi-export, webapi-fair,
     ingest, testkit, test-it, test-e2e, frontend (`frontend/justfile`'s E2E stack loads `//modules/webapi:load` and runs `docker-compose.yml`). About 60 main-source files import `org.knora.webapi.config`, 40 of them under
@@ -91,17 +94,32 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         (`negotiatesItsOwnAccept`), the SPARQL passthrough and the fair routes - enforcement: review.
     - `DspApiServer` closes the connection on a rejection that leaves a streamed request body unread; the marker
         rule for routes is in webapi-api - enforcement: see webapi-api.
+    - `RequestGate` is built after `Server` (its layer requires `Server`), so on shutdown its drain finalizer runs
+        first and the listener stays open while it answers `503`; it is wired only through
+        `DspApiServer.gatedServerLayer` - enforcement: structure (`RequestGate.layer` is `private[core]` and
+        requires `Server`).
+    - The gate answers outside tapir: a refusal is `503` with `Retry-After`, `DSP-Not-Processed: true` and its own
+        CORS headers, which mirror `DspApiServer.serverOptions`' CORS policy; `OPTIONS` and the paths in
+        `RequestGate.exemptPaths` (`/health`, `/version`, `/ingest/{health,info,metrics}`) always pass - enforcement:
+        review (mutual "change both together" comments). Client contract: `docs/03-endpoints/service-unavailable.md`.
+    - `Main.run` deletes ingest's leftover temp folders before `DspApiServer.startup` installs routes, because a
+        request's own folder would match the cutoff too - enforcement: docs-only (call order and doc comments).
+    - `shutdown.drain-budget` + `shutdown.graceful-shutdown-timeout` + the ~2 s event-loop stop
+        (`DspApiServer.productionNettyConfig`) must stay below the container's stop grace period, set in ops-deploy
+        - enforcement: docs-only (`application.conf`, `docs/04-publishing-deployment/configuration.md`).
     - Wiring: shared inventory. `LayersLive.scala` is the one file every slice's `*Module.layer` is added to,
         and `AppConfig.AppConfigurations` is the one place a new config section is projected. `Main.bootstrap`
         composes `LayersLive.bootstrap >+> ApiModule.layer`, so `ApiModule` (webapi-api) is a second adjacent
         inventory a new slice usually registers in too.
 - **Durable state**: `State`, an in-memory `Ref[AppState]`, single writer `Db` via `setState` during boot.
-    Process-local, not persisted. Triplestore and ontology-cache writes belong to webapi-triplestore and
+    Process-local, not persisted. `RequestGate`'s draining flag and in-flight count, single writer `RequestGate`
+    (`admit` and `drain`), process-local. Triplestore and ontology-cache writes belong to webapi-triplestore and
     webapi-ontology; `Db.init` only orchestrates the sequence.
     - `modules/webapi/BUILD.bazel` defines the `webapi` library, the `app` binary, the `test` junit target
         and the `image_amd64` / `image_arm64` / `index` / `load` / `push` targets for `daschswiss/knora-api`.
         It also defines webapi-api's OpenAPI targets `openapi_spec_lib`, `openapi_spec_jars` and the `openapi_spec` genrule, which compile against `:webapi`.
         Both images layer `//modules/sipi:runtime_fs_{amd64,arm64}` (Sipi CLI, `ffmpeg`, `ffprobe` for ingest).
+- **Fingerprint**: `0cb59ba9960f`
 
 ### webapi-api
 

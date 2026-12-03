@@ -16,6 +16,7 @@ import org.knora.jwt.Ed25519TestSigner
 import org.knora.jwt.JwtClaim
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.KnoraApi
+import org.knora.webapi.config.ShutdownConfig
 import org.knora.webapi.slice.security.ServiceTokenRejection.*
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -35,7 +36,7 @@ class ServiceTokenVerifierSpec extends ZIOSpecDefault {
   private val audience = "https://api.example.org"
 
   private def server(protocol: String = "https", host: String = "api.example.org", port: Int = 443) =
-    KnoraApi("0.0.0.0", 3333, protocol, host, port, 3333)
+    KnoraApi("0.0.0.0", 3333, protocol, host, port, 3333, ShutdownConfig(10.seconds, 5.seconds))
 
   private def claim(
     iss: Option[String] = Some("svc-a"),

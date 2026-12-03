@@ -106,6 +106,7 @@ final case class KnoraApi(
   externalHost: String,
   externalPort: Int,
   externalZioPort: Int,
+  shutdown: ShutdownConfig,
 ) {
   val internalKnoraApiBaseUrl: String = "http://" + internalHost + (if (internalPort != 80)
                                                                       ":" + internalPort
@@ -130,6 +131,12 @@ final case class KnoraApi(
       externalHost
     }
 }
+
+/**
+ * How long a stopping API waits: `drainBudget` for running requests while it refuses new ones, then
+ * `gracefulShutdownTimeout` for the HTTP server's own in-flight responses.
+ */
+final case class ShutdownConfig(drainBudget: Duration, gracefulShutdownTimeout: Duration)
 
 final case class Sipi(
   internalProtocol: String,
