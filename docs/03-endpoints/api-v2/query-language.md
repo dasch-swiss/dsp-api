@@ -87,6 +87,13 @@ see [API Schema](introduction.md#api-schema).
 All examples hereafter run with the DSP stack started locally. If you access another stack, you can check 
 the IRI of the ontology you are targeting by requesting the [ontologies metadata](ontology-information.md#querying-ontology-metadata).
 
+A project ontology's IRI contains the host of the server that serves it, so the same ontology has a different IRI on
+each server (e.g. `http://api.stage.dasch.swiss/ontology/...` on stage, `http://api.dasch.swiss/ontology/...` on
+production). The class IRIs a query uses with `rdf:type` must be IRIs of this server's ontologies, the value types
+and `knora-api` classes that Gravsearch defines, or a class of another vocabulary that a class of this server's
+ontologies is a subclass of (e.g. `foaf:Person`). Any other class IRI is rejected with `400 Bad Request` naming the
+class; for a class of another server's ontology, the message says that the ontology belongs to another server.
+
 ### Using the Simple Schema
 
 To write a query in the simple schema, use the `knora-api` ontology in

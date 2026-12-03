@@ -566,7 +566,9 @@ The result is a lattice with *unscoped* as top. Statements of one group intersec
 different projects give the empty scope. UNION branches unite, with unscoped absorbing: one branch that does not type
 the main resource with a project class leaves the whole UNION unscoped. The rule applies recursively to a UNION
 inside a branch. A result of more than `LuceneScopeInference.maxInferredGraphs` (5) graphs falls back to unscoped:
-each graph repeats the lookup with its own hit limit. A class the ontology cache does not know yields no scope.
+each graph repeats the lookup with its own hit limit. A class of another vocabulary that type inspection accepts, such as
+`foaf:Person` as the base class of a project class, yields no scope; a class that is not a class of this server is
+rejected with a 400 by type inspection before the scope is derived.
 
 An empty scope, from two classes of different projects or from a class of a project other than `limitToProject`,
 matches no resource. The prequery is still generated, so a malformed query is still rejected with a 400, but it is not
