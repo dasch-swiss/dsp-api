@@ -10,6 +10,7 @@ import zio.test.*
 import zio.test.Assertion.failsWithA
 
 import dsp.errors.GravsearchException
+import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
@@ -1214,5 +1215,123 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       inspectTypes(queryWithInconsistentTypes2).exit.map(actual => assert(actual)(failsWithA[GravsearchException]))
     },
+    suite("a class that is not a class of this server")(
+      test("reject a class of another server's ontology, saying the ontology belongs to another server") {
+        val otherHostClass = "http://api.dasch.swiss/ontology/0803/incunabula/v2#book"
+        val query          =
+          s"""
+             |PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
+             |
+             |CONSTRUCT {
+             |    ?book knora-api:isMainResource true .
+             |} WHERE {
+             |    ?book a <$otherHostClass> .
+             |    FILTER knora-api:matchFulltext(?book, "Zeitglöcklein")
+             |}
+             |""".stripMargin
+        inspectTypes(query).flip.map(error =>
+          assertTrue(
+            error.isInstanceOf[GravsearchException],
+            error.getMessage.contains(s"<$otherHostClass>"),
+            error.getMessage.contains("another server"),
+          ),
+        )
+      },
+      test("reject a class of a made-up namespace") {
+        val madeUpClass = "http://example.org/ontology#Book"
+        val query       =
+          s"""
+             |PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
+             |
+             |CONSTRUCT {
+             |    ?book knora-api:isMainResource true .
+             |} WHERE {
+             |    ?book a <$madeUpClass> .
+             |    FILTER knora-api:matchLabel(?book, "Zeitglöcklein")
+             |}
+             |""".stripMargin
+        inspectTypes(query).flip.map(error =>
+          assertTrue(
+            error.isInstanceOf[GravsearchException],
+            error.getMessage.contains(s"<$madeUpClass>"),
+            !error.getMessage.contains("another server"),
+          ),
+        )
+      },
+      test("accept an xsd value type in the simple schema") {
+        val query =
+          """
+            |PREFIX anything: <http://0.0.0.0:3333/ontology/0001/anything/simple/v2#>
+            |PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
+            |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+            |
+            |CONSTRUCT {
+            |    ?thing knora-api:isMainResource true .
+            |} WHERE {
+            |    ?thing a anything:Thing .
+            |    ?thing anything:hasDecimal ?decimal .
+            |    ?decimal a xsd:decimal .
+            |}
+            |""".stripMargin
+        inspectTypes(query).map(actual =>
+          assertTrue(
+            actual.entities
+              .get(TypeableVariable("decimal"))
+              .contains(
+                NonPropertyTypeInfo(typeIri = "http://www.w3.org/2001/XMLSchema#decimal".toSmartIri, isValueType = true),
+              ),
+          ),
+        )
+      },
+      test("accept a class of another vocabulary that a class of this server's ontologies is a subclass of") {
+        val query =
+          """
+            |PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
+            |PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+            |
+            |CONSTRUCT {
+            |    ?person knora-api:isMainResource true .
+            |} WHERE {
+            |    ?person a foaf:Person .
+            |    ?person a knora-api:Resource .
+            |}
+            |""".stripMargin
+        inspectTypes(query).map(actual => assertTrue(actual.entities.contains(TypeableVariable("person"))))
+      },
+      test("accept knora-api:Resource") {
+        val query =
+          """
+            |PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
+            |
+            |CONSTRUCT {
+            |    ?res knora-api:isMainResource true .
+            |} WHERE {
+            |    ?res a knora-api:Resource .
+            |    FILTER knora-api:matchLabel(?res, "Zeitglöcklein")
+            |}
+            |""".stripMargin
+        inspectTypes(query).map(actual => assertTrue(actual.entities.contains(TypeableVariable("res"))))
+      },
+      test("keep the not-found error for a misspelled class of a known ontology") {
+        val query =
+          """
+            |PREFIX incunabula: <http://0.0.0.0:3333/ontology/0803/incunabula/v2#>
+            |PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
+            |
+            |CONSTRUCT {
+            |    ?book knora-api:isMainResource true .
+            |} WHERE {
+            |    ?book a incunabula:bok .
+            |    FILTER knora-api:matchFulltext(?book, "Zeitglöcklein")
+            |}
+            |""".stripMargin
+        inspectTypes(query).flip.map(error =>
+          assertTrue(
+            error.isInstanceOf[NotFoundException],
+            error.getMessage.contains("entities were not found"),
+          ),
+        )
+      },
+    ),
   )
 }

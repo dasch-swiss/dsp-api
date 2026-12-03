@@ -10,6 +10,7 @@ import zio.ZIO
 import zio.ZLayer
 
 import scala.annotation.tailrec
+import scala.util.matching.Regex
 
 import dsp.errors.AssertionException
 import dsp.errors.GravsearchException
@@ -800,6 +801,8 @@ final class InferringGravsearchTypeInspector(
    * An index of entity usage in a Gravsearch query.
    *
    * @param knoraClassIris                  the Knora class IRIs that are used in the query.
+   * @param otherClassIris                  the other rdf:type object IRIs used in the query that are not type
+   *                                        annotations, e.g. foaf:Person.
    * @param knoraPropertyIris               the Knora property IRIs that are used in the query.
    * @param subjectIndex                    a map of all statement subjects to the statements they occur in.
    * @param predicateIndex                  map of all statement predicates to the statements they occur in.
@@ -811,6 +814,7 @@ final class InferringGravsearchTypeInspector(
    */
   case class UsageIndex(
     knoraClassIris: Set[SmartIri] = Set.empty,
+    otherClassIris: Set[SmartIri] = Set.empty,
     knoraPropertyIris: Set[SmartIri] = Set.empty,
     subjectIndex: Map[TypeableEntity, Set[StatementPattern]] = Map.empty,
     predicateIndex: Map[TypeableEntity, Set[StatementPattern]] = Map.empty,
@@ -874,6 +878,7 @@ final class InferringGravsearchTypeInspector(
     for {
       // Make an index of entity usage in the query.
       usageIndex <- ZIO.attempt(makeUsageIndex(whereClause))
+      _          <- checkOtherClassIris(usageIndex.otherClassIris)
 
       // Ask the ontology responder about all the Knora class and property IRIs mentioned in the query.
       initialEntityInfo <- ontologyCacheHelpers.getEntityInfoResponseV2(
@@ -1300,6 +1305,22 @@ final class InferringGravsearchTypeInspector(
         case _ => None
       })
 
+      // Any other rdf:type object IRI that is not a type-annotation object, checked against the ontology cache
+      // by checkOtherClassIris.
+      val otherClassIris: Set[SmartIri] = usageIndex.otherClassIris ++ (statementPattern.pred match {
+        case IriRef(predIri, _) if predIri.toString == OntologyConstants.Rdf.Type =>
+          statementPattern.obj match {
+            case IriRef(objIri, _)
+                if !objIri.isKnoraEntityIri &&
+                  !GravsearchTypeInspectionUtil.GravsearchAnnotationTypeIris.contains(objIri.toString) =>
+              Some(objIri)
+
+            case _ => None
+          }
+
+        case _ => None
+      })
+
       // If the statement's predicate is a Knora property, and isn't a type annotation predicate or a Gravsearch option predicate,
       // add it to the set of Knora property IRIs.
       val knoraPropertyIris: Set[SmartIri] = usageIndex.knoraPropertyIris ++ (statementPattern.pred match {
@@ -1316,6 +1337,7 @@ final class InferringGravsearchTypeInspector(
 
       usageIndex.copy(
         knoraClassIris = knoraClassIris,
+        otherClassIris = otherClassIris,
         knoraPropertyIris = knoraPropertyIris,
         subjectIndex = subjectIndex,
         predicateIndex = predicateIndex,
@@ -1633,7 +1655,31 @@ final class InferringGravsearchTypeInspector(
         querySchema = whereClause.querySchema.getOrElse(throw AssertionException(s"WhereClause has no querySchema")),
       ),
     )
+
+  /**
+   * Rejects an rdf:type object that is not a DSP class unless a class of this server's ontologies has it as a base
+   * class (e.g. foaf:Person): any other such class IRI would leave the subject typed only as a resource, and the
+   * query would run and silently match nothing.
+   */
+  private def checkOtherClassIris(otherClassIris: Set[SmartIri]): Task[Unit] =
+    // classToSubclassLookup is keyed by every base class of a cached class, external ones such as foaf:Person included.
+    ontologyCacheHelpers.ontologyCache.getCacheData.flatMap { cacheData =>
+      ZIO.foreachDiscard(otherClassIris.find(iri => !cacheData.classToSubclassLookup.contains(iri))) { classIri =>
+        ZIO.fail(GravsearchException(InferringGravsearchTypeInspector.notAClassOfThisServer(classIri)))
+      }
+    }
 }
 object InferringGravsearchTypeInspector {
   val layer = ZLayer.derive[InferringGravsearchTypeInspector]
+
+  // A DSP ontology class IRI on any host: /ontology/[shared/][<shortcode>/]<name>[/simple]/v2#<class>.
+  // Only correct as "another server" because this server's class IRIs are Knora entity IRIs and never get here.
+  private val DspOntologyClassIriOfAnyHost: Regex =
+    """^https?://[^/]+/ontology/(?:shared/)?(?:\p{XDigit}{4}/)?[^/#]+(?:/simple)?/v2#.+$""".r
+
+  private def notAClassOfThisServer(classIri: SmartIri): String =
+    if (DspOntologyClassIriOfAnyHost.matches(classIri.toString))
+      s"Class ${classIri.toSparql} belongs to an ontology of another server: an ontology IRI contains the host of " +
+        "the server that serves it, so use the class IRI of this server's ontology"
+    else s"Class ${classIri.toSparql} is not a class of this server's ontologies"
 }
