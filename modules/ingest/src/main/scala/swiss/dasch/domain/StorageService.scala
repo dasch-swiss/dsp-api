@@ -28,11 +28,19 @@ import java.nio.file.StandardCopyOption.*
 import java.nio.file.StandardOpenOption.*
 import java.nio.file.attribute.FileAttribute
 import java.text.ParseException
+import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.UUID
 import scala.language.implicitConversions
+
+/** A folder under the temp folder that [[StorageService.createTempDirectoryScoped]] may put its folders in. */
+enum TempFolderPrefix(val folderName: String) {
+  case Upload extends TempFolderPrefix("upload")
+  case Import extends TempFolderPrefix("import")
+}
 
 trait StorageService {
   def createProjectFolder(projectShortcode: ProjectShortcode): IO[IOException, ProjectFolder]
@@ -48,7 +56,21 @@ trait StorageService {
    * Creates `<temp>[/<prefix>]/<yyyyMMdd_HHmmss>/<uuid>/<directoryName>` and deletes its `<uuid>` folder when the
    * scope closes. Every call gets its own folder, so concurrent callers may pass the same name.
    */
-  def createTempDirectoryScoped(directoryName: String, prefix: Option[String] = None): ZIO[Scope, IOException, Path]
+  def createTempDirectoryScoped(
+    directoryName: String,
+    prefix: Option[TempFolderPrefix] = None,
+  ): ZIO[Scope, IOException, Path]
+
+  /**
+   * Deletes the `<yyyyMMdd_HHmmss>` folders of [[createTempDirectoryScoped]] dated at or before `startedAt`, with
+   * everything in them, under the temp folder and each [[TempFolderPrefix]], and logs each one. Nothing else in the
+   * temp folder is touched: `import/<shortcode>/` is bulk-ingest staging that outlives a process.
+   *
+   * Only safe before the server takes requests, and while no other process uses the temp folder: a folder of a
+   * running request is dated at or before `startedAt` too.
+   */
+  def deleteLeftoverTempFolders(startedAt: Instant): UIO[Unit]
+
   def loadJsonFile[A](file: Path)(implicit decoder: JsonDecoder[A]): Task[A]
 
   /**
@@ -112,7 +134,7 @@ object StorageService {
     ZIO.serviceWithZIO[StorageService](_.createDirectories(path, attrs*))
   def createTempDirectoryScoped(
     directoryName: String,
-    prefix: Option[String] = None,
+    prefix: Option[TempFolderPrefix] = None,
   ): ZIO[Scope & StorageService, IOException, Path] =
     ZIO.serviceWithZIO[StorageService](_.createTempDirectoryScoped(directoryName, prefix))
   def loadJsonFile[A](file: Path)(implicit decoder: JsonDecoder[A]): ZIO[StorageService, Throwable, A] =
@@ -122,6 +144,9 @@ object StorageService {
 }
 
 final case class StorageServiceLive(config: StorageConfig) extends StorageService {
+
+  private val tempFolderTimeFormat =
+    DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss") `withZone` ZoneId.from(ZoneOffset.UTC)
 
   override def getTempFolder(): UIO[TempFolder] =
     ZIO.succeed(TempFolder.from(config))
@@ -143,20 +168,46 @@ final case class StorageServiceLive(config: StorageConfig) extends StorageServic
 
   override def createTempDirectoryScoped(
     directoryName: String,
-    prefix: Option[String],
+    prefix: Option[TempFolderPrefix],
   ): ZIO[Scope, IOException, Path] = {
-    val formatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss") `withZone` ZoneId.from(ZoneOffset.UTC)
-    val basePath  = prefix.map(config.tempPath / _).getOrElse(config.tempPath)
+    val basePath = prefix.map(config.tempPath / _.folderName).getOrElse(config.tempPath)
     for {
       now <- Clock.instant
       // Not ZIO's Random: TestRandom's fixed seed would give parallel tests the same folder.
       uuid         <- ZIO.succeed(UUID.randomUUID())
-      scopeFolder   = basePath / formatter.format(now) / uuid.toString
+      scopeFolder   = basePath / tempFolderTimeFormat.format(now) / uuid.toString
       directoryPath = scopeFolder / directoryName
       _            <- ZIO.acquireRelease(Files.createDirectories(directoryPath))(_ =>
              ZIO.attemptBlockingIO(FileUtils.deleteDirectory(scopeFolder.toFile)).logError.ignore,
            )
     } yield directoryPath
+  }
+
+  override def deleteLeftoverTempFolders(startedAt: Instant): UIO[Unit] =
+    ZIO.foreachDiscard(config.tempPath :: TempFolderPrefix.values.toList.map(config.tempPath / _.folderName)) { base =>
+      Files
+        .list(base)
+        .filter(folder => tempFolderTime(folder).exists(!_.isAfter(startedAt)))
+        .filterZIO(Files.isDirectory(_))
+        .mapZIO(folder =>
+          Files
+            .deleteRecursive(folder)
+            .foldZIO(
+              e => ZIO.logErrorCause(s"Could not delete the leftover temp folder $folder", Cause.fail(e)),
+              _ => ZIO.logInfo(s"Deleted the leftover temp folder $folder"),
+            ),
+        )
+        .runDrain
+        .whenZIO(Files.isDirectory(base))
+        .catchAll(e => ZIO.logErrorCause(s"Could not list the temp folder $base", Cause.fail(e)))
+    }
+
+  private def tempFolderTime(folder: Path): Option[Instant] = {
+    val name = folder.filename.toString
+    Option.when(name.matches("\\d{8}_\\d{6}"))(name).flatMap { n =>
+      try Some(Instant.from(tempFolderTimeFormat.parse(n)))
+      catch { case _: DateTimeParseException => None }
+    }
   }
 
   def loadJsonFile[A](file: Path)(implicit decoder: JsonDecoder[A]): Task[A] =

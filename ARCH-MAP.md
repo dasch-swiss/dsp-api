@@ -1433,15 +1433,17 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `IngestExecutor`, `ReportService`, `MaintenanceActionsLive`, `CsvService`, `FileChecksumServiceLive`,
     `AuthService`, `AuthorizationHandler`, `FetchAssetPermissions`, `Configuration`, `IngestModule`,
     `IngestServerEndpoints`, `MigrateSizes`, `MigrateMimeTypes`, `ApiProblem`, `IngestFailure`,
-    `HandlerFunctions`, `CorrelationId`, `SipiReport`, `ImageHeaderReader`
+    `HandlerFunctions`, `CorrelationId`, `SipiReport`, `ImageHeaderReader`, `TempFolderPrefix`,
+    `IngestModule.Internals`
 - **Public interface**: HTTP on the API port under `/ingest/`: `/ingest/projects/{shortcode}/...` (assets,
     bulk-ingest, export, import, erase), `/ingest/maintenance/...`, `/ingest/report/...` and
     `/ingest/{info,health,metrics}`, with ingest's own token check and error bodies (a 500 or 422 body holds
     `correlation_id`, `error_code` and `message`, documented in `docs/03-endpoints/ingest.md`). In process:
     `IngestModule.layer` provides `AssetInfoService` and webapi-admin's `DspIngestClient`;
-    `IngestModule.endpointsLayer` provides `IngestServerEndpoints`; ingest's `FetchAssetPermissions` port is
-    implemented in webapi-admin. The backfills `swiss.dasch.MigrateSizes` and `MigrateMimeTypes` are main
-    classes on the API image's classpath.
+    `IngestModule.endpointsLayer` provides `IngestServerEndpoints`; `IngestModule.deleteLeftoverTempFolders`
+    (through `IngestModule.Internals`, which is in `LayersLive.Environment`) is called once by `Main.run`;
+    ingest's `FetchAssetPermissions` port is implemented in webapi-admin. The backfills
+    `swiss.dasch.MigrateSizes` and `MigrateMimeTypes` are main classes on the API image's classpath.
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/ingest/IngestModule.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/ingest/IngestServerEndpoints.scala`
@@ -1478,6 +1480,13 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `HandlerFunctions.guarded`, and every failure reaches the client only through
         `IngestFailure.toApiProblem`, so no error body holds a server path, a command line or process
         output - enforcement: review (`HandlerFunctionsSpec`, `IngestFailureSpec`).
+    - Temp folders: `StorageService.createTempDirectoryScoped` puts a request's folder under the temp folder or a
+        `TempFolderPrefix` (`upload/`, `import/`) as `<yyyyMMdd_HHmmss>/<uuid>`, deleted when its scope closes;
+        `deleteLeftoverTempFolders` deletes the dated folders an earlier process left and nothing else
+        (`import/<shortcode>/` bulk-ingest staging outlives a process). It is safe only before routes are installed
+        and with one process per temp folder (the deploy stops the old container first) - enforcement: docs-only.
+    - `IngestService` removes a half-ingested asset with `onError`, so an interrupted ingest (a drain) is cleaned
+        up too, not only a failed one - enforcement: review (`IngestServiceSpec`).
     - Wiring: shared inventory. New services go in `IngestModule`'s layer list and, for HTTP-exposed ones,
         the handler list of `IngestServerEndpoints`.
 - **Durable state**:
@@ -1486,8 +1495,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - The `<assetId>.info` JSON sidecar per asset, single writer `AssetInfoServiceLive.updateAssetInfo` /
         `saveJsonFile`, also rewritten in bulk by the one-off `AssetSizeMigrationService` and
         `AssetMimeTypeMigrationService`, which are in-component and not concurrent with normal ingest.
+    - Request temp folders under `INGEST_STORAGE_TEMP_DIR`, single writer `StorageServiceLive`
+        (`createTempDirectoryScoped`); two deleters: scope release and the startup cleanup.
     - Colocated docs: `modules/ingest/README.md`, `CLAUDE.md`, `CHANGELOG.md` and `modules/ingest/docs/`.
-- **Fingerprint**: `0767ff2acd7c`
+- **Fingerprint**: `21d183253a5a`
 
 ### sipi
 

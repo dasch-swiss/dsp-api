@@ -95,6 +95,7 @@ object LayersLive { self =>
     CreateResourceV2Handler &
     DefaultObjectAccessPermissionService &
     InfrastructureModule.Provided &
+    IngestModule.Internals &
     IriService &
     ListsResponder &
     ObjectAccess &

@@ -17,6 +17,8 @@ import swiss.dasch.infrastructure.*
 import zio.*
 import zio.metrics.connectors.prometheus.PrometheusPublisher
 
+import java.time.Instant
+
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.responders.admin.AssetPermissionsCache
 import org.knora.webapi.slice.admin.domain.service.DspIngestClient
@@ -57,7 +59,15 @@ object IngestModule {
     StorageService
     // format: on
 
-  final class Internals private[IngestModule] (private[IngestModule] val services: ZEnvironment[Services])
+  final class Internals private[IngestModule] (private[IngestModule] val services: ZEnvironment[Services]) {
+
+    /** See [[StorageService.deleteLeftoverTempFolders]]; call it before the server installs its routes. */
+    def deleteLeftoverTempFolders(startedAt: Instant): UIO[Unit] =
+      services.get[StorageService].deleteLeftoverTempFolders(startedAt)
+  }
+
+  def deleteLeftoverTempFolders(startedAt: Instant): URIO[Internals, Unit] =
+    ZIO.serviceWithZIO[Internals](_.deleteLeftoverTempFolders(startedAt))
 
   private val jwtConfig: URLayer[AppConfig, JwtConfig] =
     ZLayer.fromFunction((c: AppConfig) => JwtConfig(c.jwt.secret, c.dspIngest.audience, c.jwt.issuerAsString()))

@@ -49,7 +49,7 @@ final class ImportServiceLive(
 
   private def saveStreamToFile(shortcode: ProjectShortcode, stream: ZStream[Any, Nothing, Byte]) =
     storageService
-      .createTempDirectoryScoped(s"import-$shortcode", Some("upload"))
+      .createTempDirectoryScoped(s"import-$shortcode", Some(TempFolderPrefix.Upload))
       .map(_ / s"import-$shortcode.zip")
       .tap(Files.createFile(_))
       .tap(zipFile =>
@@ -66,7 +66,7 @@ final class ImportServiceLive(
     for {
       _        <- ZIO.logInfo(s"Importing project $shortcode from $zipFile to $importPath")
       bagItDir <- storageService
-                    .createTempDirectoryScoped(s"bagit-$shortcode", Some("import"))
+                    .createTempDirectoryScoped(s"bagit-$shortcode", Some(TempFolderPrefix.Import))
                     .mapError(IoError.apply)
       result <- ingestExecutor
                   .withPermit(BagIt.readAndValidateZip(zipFile, Some(bagItDir)))
