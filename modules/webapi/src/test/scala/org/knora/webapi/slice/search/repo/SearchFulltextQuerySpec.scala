@@ -17,6 +17,10 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
+import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
+import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo.builtIn
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.search.DataGraphs
@@ -28,6 +32,23 @@ import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
 class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
 
   implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+
+  private val knownUser = User(
+    id = "http://rdfh.ch/users/known",
+    username = "u",
+    email = "u@example.com",
+    givenName = "u",
+    familyName = "u",
+    status = true,
+    lang = "en",
+    permissions = PermissionsDataADM(Map.empty, Map.empty),
+  )
+
+  private val projectMember = knownUser.copy(
+    permissions = PermissionsDataADM(
+      groupsPerProject = Map("http://rdfh.ch/projects/0001" -> Seq(builtIn.ProjectMember.id.value)),
+    ),
+  )
 
   private val searchTerms     = LuceneQueryString("test")
   private val anything        = InternalIri("http://www.knora.org/data/0001/anything")
@@ -112,6 +133,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
             limit = 1,
             offset = 0,
             countQuery = true,
+            user = SystemUser,
           ),
         )
         matchesLegacy(query, "countNoFilters") && assertTrue(query.timeout == SparqlTimeout.Search)
@@ -128,6 +150,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
             limit = 1,
             offset = 0,
             countQuery = true,
+            user = SystemUser,
           ),
         )
         matchesLegacyWithoutProjectJoin(query, "countWithProjectAndClass")
@@ -146,6 +169,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
             limit = 25,
             offset = 0,
             countQuery = false,
+            user = SystemUser,
           ),
         )
         matchesLegacy(query, "searchNoFilters")
@@ -162,6 +186,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
             limit = 25,
             offset = 50,
             countQuery = false,
+            user = SystemUser,
           ),
         )
         matchesLegacyWithoutProjectJoin(query, "searchWithAllFilters")
@@ -190,6 +215,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
             limit = 1,
             offset = 0,
             countQuery = true,
+            user = SystemUser,
           ),
         )
         assertGolden(query.sparql, "scopedCountWithClass")
@@ -206,6 +232,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
             limit = 25,
             offset = 50,
             countQuery = false,
+            user = SystemUser,
           ),
         )
         assertGolden(query.sparql, "scopedSearchWithAllFilters")
@@ -214,6 +241,76 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
         val query =
           SearchFulltextQuery.buildProbe(LuceneQueryString("test search"), Some(testStandoffIri), scopedToProject)
         assertGolden(query.sparql, "scopedProbeWithStandoff")
+      },
+      test("count query for a project member") {
+        val query = render(
+          SearchFulltextQuery.build(
+            searchTerms = searchTerms,
+            dataGraphs = scopedToProject,
+            limitToResourceClass = None,
+            limitToStandoffClass = None,
+            returnFiles = false,
+            separator = None,
+            limit = 1,
+            offset = 0,
+            countQuery = true,
+            user = projectMember,
+          ),
+        )
+        assertGolden(query.sparql, "scopedPermissionCheckedCount")
+      },
+      test("regular query for a project member") {
+        val query = render(
+          SearchFulltextQuery.build(
+            searchTerms = searchTerms,
+            dataGraphs = scopedToProject,
+            limitToResourceClass = None,
+            limitToStandoffClass = None,
+            returnFiles = false,
+            separator = Some(separator),
+            limit = 25,
+            offset = 0,
+            countQuery = false,
+            user = projectMember,
+          ),
+        )
+        assertGolden(query.sparql, "scopedPermissionCheckedSearch")
+      },
+    ),
+    suite("for a user who is not a system admin")(
+      test("count query") {
+        val query = render(
+          SearchFulltextQuery.build(
+            searchTerms = searchTerms,
+            dataGraphs = None,
+            limitToResourceClass = None,
+            limitToStandoffClass = None,
+            returnFiles = false,
+            separator = None,
+            limit = 1,
+            offset = 0,
+            countQuery = true,
+            user = knownUser,
+          ),
+        )
+        assertGolden(query.sparql, "permissionCheckedCount")
+      },
+      test("page query") {
+        val query = render(
+          SearchFulltextQuery.build(
+            searchTerms = searchTerms,
+            dataGraphs = None,
+            limitToResourceClass = None,
+            limitToStandoffClass = None,
+            returnFiles = false,
+            separator = Some(separator),
+            limit = 25,
+            offset = 0,
+            countQuery = false,
+            user = knownUser,
+          ),
+        )
+        assertGolden(query.sparql, "permissionCheckedSearch")
       },
     ),
     suite("scoped to two projects")(
@@ -229,6 +326,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
             limit = 1,
             offset = 0,
             countQuery = true,
+            user = SystemUser,
           ),
         )
         assertGolden(query.sparql, "twoGraphsCountWithClass")
@@ -252,6 +350,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
           limit = 1,
           offset = 0,
           countQuery = true,
+          user = SystemUser,
         )
         // ' is escaped even inside a double-quoted literal (valid SPARQL, just conservative). The escape set is
         // byte-for-byte the one Rdf.literalOf applied before the migration.
@@ -268,6 +367,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
           limit = 1,
           offset = 0,
           countQuery = true,
+          user = SystemUser,
         )
         // " is escaped to \" for the SPARQL double-quoted literal
         assertZIO(actual.map(_.sparql))(Assertion.containsString(""""say \"hello\"""""))
@@ -285,6 +385,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
           limit = 25,
           offset = 0,
           countQuery = false,
+          user = SystemUser,
         )
         assertZIO(effect.exit)(
           Assertion.failsWithA[SparqlGenerationException] &&

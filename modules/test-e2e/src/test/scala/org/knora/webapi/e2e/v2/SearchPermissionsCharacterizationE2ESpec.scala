@@ -28,8 +28,10 @@ import org.knora.webapi.testservices.TestApiClient
  * Pins what Gravsearch, full-text search and label search return over a fixture of 36 resources in project 0877 plus one in
  * project 0001, 12 of them hidden from an anonymous user, with a page size of 25.
  *
- * pinned: counts ignore permissions and pages are cut before permissions are filtered (DEV-7718); the expected
- * values below are today's DEV-7718 behaviour, wrong ones included.
+ * Gravsearch cases pin today's DEV-7718 behaviour, wrong values included: counts ignore permissions and pages are cut
+ * before permissions are filtered. Full-text and label search check read access inside the query, so their counts are
+ * the 24 (full-text) and 21 (label) resources the anonymous user can read, and page 1 is empty. r22 is readable but
+ * matches full-text only through a value the anonymous user cannot read, so full-text search leaves it out.
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
@@ -221,7 +223,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
       observeFulltext("Qzpermsearch", None).map { observed =>
         assertTrue(
           observed == Observed(
-            37,
+            24,
             List(
               List(
                 crossProject,
@@ -239,10 +241,17 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
                 "r17",
                 "r19",
                 "r20",
-                "r22",
                 "r23",
+                "r25",
+                "r26",
+                "r28",
+                "r29",
+                "r31",
+                "r32",
+                "r34",
+                "r35",
               ),
-              List("r25", "r26", "r28", "r29", "r31", "r32", "r34", "r35"),
+              List(),
             ),
           ),
         )
@@ -252,7 +261,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
       observeLabel("Qzpermsearch", None).map { observed =>
         assertTrue(
           observed == Observed(
-            33,
+            21,
             List(
               List(
                 crossProject,
@@ -271,8 +280,13 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
                 "r23",
                 "r25",
                 "r26",
+                "r28",
+                "r29",
+                "r32",
+                "r34",
+                "r35",
               ),
-              List("r28", "r29", "r32", "r34", "r35"),
+              List(),
             ),
           ),
         )

@@ -319,7 +319,7 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
         sparql             <- Ref.make(List.empty[String])
         built              <- refusingResponder(calls, Some(sparql))
         (responder, probed) = built
-        count              <- responder.fulltextSearchCountV2("Basel Bern", None, Some(incunabulaBook), None).exit
+        count              <- responder.fulltextSearchCountV2("Basel Bern", None, Some(incunabulaBook), None, rootUser).exit
         ranProbe           <- probed.await.timeout(10.seconds)
         page               <- responder
                   .fulltextSearchV2(
@@ -346,7 +346,7 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
         calls     <- Ref.make(List.empty[String])
         sparql    <- Ref.make(List.empty[String])
         responder <- refusingResponder(calls, Some(sparql)).map(_._1)
-        count     <- responder.searchResourcesByLabelCountV2("Narrenschiff", None, Some(incunabulaBook)).exit
+        count     <- responder.searchResourcesByLabelCountV2("Narrenschiff", None, Some(incunabulaBook), rootUser).exit
         page      <- responder
                   .searchResourcesByLabelV2("Narrenschiff", 0, None, Some(incunabulaBook), ApiV2Complex, rootUser)
                   .exit
@@ -361,7 +361,7 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
       for {
         calls     <- Ref.make(List.empty[String])
         responder <- refusingResponder(calls).map(_._1)
-        count     <- responder.fulltextSearchCountV2("Basel Bern", Some(known), Some(incunabulaBook), None)
+        count     <- responder.fulltextSearchCountV2("Basel Bern", Some(known), Some(incunabulaBook), None, rootUser)
         page      <- responder.fulltextSearchV2(
                   "Basel Bern",
                   0,
@@ -372,8 +372,9 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
                   SchemaRendering.default,
                   rootUser,
                 )
-        labelCount <- responder.searchResourcesByLabelCountV2("Narrenschiff", Some(known), Some(incunabulaBook))
-        labelPage  <-
+        labelCount <-
+          responder.searchResourcesByLabelCountV2("Narrenschiff", Some(known), Some(incunabulaBook), rootUser)
+        labelPage <-
           responder
             .searchResourcesByLabelV2("Narrenschiff", 0, Some(known), Some(incunabulaBook), ApiV2Complex, rootUser)
         made <- calls.get

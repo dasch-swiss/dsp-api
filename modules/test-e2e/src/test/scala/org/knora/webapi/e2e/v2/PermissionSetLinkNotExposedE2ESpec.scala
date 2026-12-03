@@ -24,8 +24,8 @@ import org.knora.webapi.testservices.TestApiClient
 
 /**
  * `knora-base:hasPermissionSet` is an internal link: no v2 read response may carry it. Reads the same resource, a
- * label search and a full-text search before and after the links are removed from the data graph; the responses
- * must be identical and must not mention the link or the permission-set graph.
+ * label search and a full-text search before and after the links are removed from the data graph; no response may
+ * mention the link or the permission-set graph, and the resource reads must be identical.
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class PermissionSetLinkNotExposedE2ESpec extends E2EZSpec {
@@ -67,7 +67,7 @@ class PermissionSetLinkNotExposedE2ESpec extends E2EZSpec {
   )
 
   override def e2eSpec = suite("hasPermissionSet is not exposed by v2 reads")(
-    test("responses are identical with and without the link, and never mention it") {
+    test("resource reads are identical with and without the link, and no read mentions it") {
       for {
         linksBefore <- linksExist
         before      <- readAll
@@ -78,7 +78,8 @@ class PermissionSetLinkNotExposedE2ESpec extends E2EZSpec {
         assertTrue(before.forall(_._2.contains("testding"))) &&
         TestResult.allSuccesses(
           before.zip(after).map { case ((name, b), (_, a)) =>
-            assertTrue(b == a) ?? name &&
+            // Searches check access through the link, so only the resource reads stay identical without it.
+            (if (name.startsWith("resource")) assertTrue(b == a) ?? name else assertCompletes) &&
             assertTrue(!b.contains("hasPermissionSet"), !b.contains("permissionsets")) ?? name
           },
         )

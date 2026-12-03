@@ -263,6 +263,7 @@ trait SearchResponderV2 {
    * @param searchValue          the values to search for.
    * @param limitToProject       limit search to given project.
    * @param limitToResourceClass limit search to given resource class.
+   * @param requestingUser       the client making the request.
    * @return a [[ResourceCountV2]] representing the number of resources that have been found.
    */
   def fulltextSearchCountV2(
@@ -270,6 +271,7 @@ trait SearchResponderV2 {
     limitToProject: Option[ProjectIri],
     limitToResourceClass: Option[ResourceClassIri],
     limitToStandoffClass: Option[SmartIri],
+    requestingUser: User,
   ): Task[ResourceCountV2]
 
   /**
@@ -302,12 +304,14 @@ trait SearchResponderV2 {
    * @param searchValue          the values to search for.
    * @param limitToProject       limit search to given project.
    * @param limitToResourceClass limit search to given resource class.
+   * @param requestingUser       the client making the request.
    * @return a [[ResourceCountV2]] representing the resources that have been found.
    */
   def searchResourcesByLabelCountV2(
     searchValue: String,
     limitToProject: Option[ProjectIri],
     limitToResourceClass: Option[ResourceClassIri],
+    requestingUser: User,
   ): Task[ResourceCountV2]
 
   /**
@@ -626,6 +630,7 @@ final class SearchResponderV2Live(
     limitToProject: Option[ProjectIri],
     limitToResourceClass: Option[ResourceClassIri],
     limitToStandoffClass: Option[SmartIri],
+    requestingUser: User,
   ): Task[ResourceCountV2] =
     for {
       _                    <- ensureIsFulltextSearch(searchValue)
@@ -640,7 +645,7 @@ final class SearchResponderV2Live(
           limitToResourceClass,
           ifNothing = ResourceCountV2(0),
         ) { dataGraphs =>
-          fulltextSearchCount(searchValue, dataGraphs, limitToResourceClass, limitToStandoffClass)
+          fulltextSearchCount(searchValue, dataGraphs, limitToResourceClass, limitToStandoffClass, requestingUser)
         }
     } yield count
 
@@ -649,6 +654,7 @@ final class SearchResponderV2Live(
     dataGraphs: Option[DataGraphs],
     limitToResourceClass: Option[ResourceClassIri],
     limitToStandoffClass: Option[SmartIri],
+    requestingUser: User,
   ): Task[ResourceCountV2] =
     for {
       countSparql <- SearchFulltextQuery.build(
@@ -661,6 +667,7 @@ final class SearchResponderV2Live(
                        limit = 1,
                        offset = 0,
                        countQuery = true, // do not get the resources themselves, but the sum of results
+                       user = requestingUser,
                      )
       bindings <-
         fulltextBreadthGuard
@@ -751,6 +758,7 @@ final class SearchResponderV2Live(
                         limit = appConfig.v2.resourcesSequence.resultsPerPage,
                         offset = offset * appConfig.v2.resourcesSequence.resultsPerPage, // determine the actual offset
                         countQuery = false,
+                        user = requestingUser,
                       )
 
       prequeryResponseNotMerged <-
@@ -1312,6 +1320,7 @@ final class SearchResponderV2Live(
     searchValue: String,
     limitToProject: Option[ProjectIri],
     limitToResourceClass: Option[ResourceClassIri],
+    requestingUser: User,
   ): Task[ResourceCountV2] =
     for {
       _          <- validateSearchString(searchValue)
@@ -1329,7 +1338,9 @@ final class SearchResponderV2Live(
         ) { dataGraphs =>
           for {
             countResponse <-
-              triplestore.query(SearchQueries.selectCountByLabel(searchTerm, dataGraphs, limitToResourceClass))
+              triplestore.query(
+                SearchQueries.selectCountByLabel(searchTerm, dataGraphs, limitToResourceClass, requestingUser),
+              )
             count <- // query response should contain one result with one row with the name "count"
               ZIO
                 .fail(
@@ -1426,7 +1437,14 @@ final class SearchResponderV2Live(
     val searchLimit                 = appConfig.v2.resourcesSequence.resultsPerPage
     val searchOffset                = offset * appConfig.v2.resourcesSequence.resultsPerPage
     val searchResourceByLabelSparql =
-      SearchQueries.constructSearchByLabel(searchTerm, dataGraphs, limitToResourceClass, searchLimit, searchOffset)
+      SearchQueries.constructSearchByLabel(
+        searchTerm,
+        dataGraphs,
+        limitToResourceClass,
+        searchLimit,
+        searchOffset,
+        requestingUser,
+      )
     for {
       searchResourceByLabelResponse <- triplestore.query(searchResourceByLabelSparql).flatMap(_.asExtended)
 

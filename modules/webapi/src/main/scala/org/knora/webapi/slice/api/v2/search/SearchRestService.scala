@@ -8,8 +8,6 @@ package org.knora.webapi.slice.api.v2.search
 import sttp.model.MediaType
 import zio.*
 
-import scala.annotation.unused
-
 import dsp.errors.BadRequestException
 import org.knora.webapi.responders.v2.SearchResponderV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
@@ -47,7 +45,7 @@ final class SearchRestService(
     response <- renderer.render(searchResult, opts)
   } yield response
 
-  def searchResourcesByLabelCountV2(@unused ignored: User)(
+  def searchResourcesByLabelCountV2(user: User)(
     query: String,
     opts: FormatOptions,
     project: Option[ProjectIri],
@@ -57,7 +55,7 @@ final class SearchRestService(
                        iriConverter.asResourceClassIri(iri).mapError(BadRequestException(_)),
                      )
     searchResult <-
-      searchResponderV2.searchResourcesByLabelCountV2(query, project, resourceClass)
+      searchResponderV2.searchResourcesByLabelCountV2(query, project, resourceClass, user)
     response <- renderer.render(searchResult, opts)
   } yield response
 
@@ -199,7 +197,7 @@ final class SearchRestService(
     } yield response
   }
 
-  def fullTextSearchCount(@unused ignored: User)(
+  def fullTextSearchCount(user: User)(
     query: RenderedResponse,
     opts: FormatOptions,
     project: Option[ProjectIri],
@@ -213,7 +211,7 @@ final class SearchRestService(
                          iriConverter.asResourceClassIri(iri).mapError(BadRequestException(_)),
                        )
     standoffClass <- ZIO.foreach(standoffClass.map(_.value))(iriConverter.asSmartIri)
-    searchResult  <- searchResponderV2.fulltextSearchCountV2(query, project, resourceClass, standoffClass)
+    searchResult  <- searchResponderV2.fulltextSearchCountV2(query, project, resourceClass, standoffClass, user)
     response      <- renderer.render(searchResult, opts)
   } yield response
 }

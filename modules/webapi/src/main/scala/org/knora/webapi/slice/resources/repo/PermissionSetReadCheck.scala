@@ -24,9 +24,20 @@ import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo.builtIn
  */
 object PermissionSetReadCheck {
 
+  /**
+   * [[apply]] preceded by the binding of `project` from `owner`'s `knora-base:attachedToProject`, for queries that
+   * do not otherwise bind it. Empty, binding included, for SystemAdmin and SystemUser.
+   */
+  def withOwnerProject(obj: Variable, owner: Variable, project: Variable, user: User): Fragment =
+    sparql"""|$owner ${Iri.unsafeFrom(KnoraBase.AttachedToProject)} $project .
+             |${apply(obj, project, user)}""".unless(isUnchecked(user))
+
+  /** SystemAdmin and SystemUser read everything, so no check is needed. */
+  def isUnchecked(user: User): Boolean = user.isSystemAdmin || user.isSystemUser
+
   /** Empty for SystemAdmin and SystemUser, who read everything. */
   def apply(obj: Variable, project: Variable, user: User): Fragment =
-    if (user.isSystemAdmin || user.isSystemUser) Fragment.empty
+    if (isUnchecked(user)) Fragment.empty
     else {
       val setsGraph  = Iri.unsafeFrom(PermissionSetTriples.graph.value)
       val hasSet     = Iri.unsafeFrom(KnoraBase.HasPermissionSet)

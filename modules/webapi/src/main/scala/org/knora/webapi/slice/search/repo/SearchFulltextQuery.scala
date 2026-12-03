@@ -12,7 +12,9 @@ import dsp.errors.SparqlGenerationException
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.resources.repo.PermissionSetReadCheck
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
@@ -128,10 +130,11 @@ object SearchFulltextQuery {
    *
    * `dataGraphs` are the data graphs the search is scoped to: of the project it is limited to, or of the project whose
    * ontology defines `limitToResourceClass`, or both intersected. They scope the Lucene lookup (luceneLookupClause),
-   * and no `attachedToProject` is emitted: a hit's value, list value and resource all live in the hit's data graph,
-   * so every resource reached from an in-graph hit belongs to those projects and the join would only repeat the
-   * restriction (docs/adr/0012-graph-scoped-lucene-text-lookups.md). An unknown project never
-   * reaches this builder: the responder answers it with no results.
+   * and no `attachedToProject` restriction is emitted: a hit's value, list value and resource all live in the hit's
+   * data graph, so every resource reached from an in-graph hit belongs to those projects and it would only repeat the
+   * restriction; the read check binds `attachedToProject` only to find the project its grants apply in
+   * (docs/adr/0012-graph-scoped-lucene-text-lookups.md). An unknown project never reaches this builder: the
+   * responder answers it with no results.
    */
   def build(
     searchTerms: LuceneQueryString,
@@ -143,11 +146,33 @@ object SearchFulltextQuery {
     limit: Int,
     offset: Int,
     countQuery: Boolean,
+    user: User,
   ): IO[SparqlGenerationException, Select] =
     for {
       _ <- failIf(!countQuery && separator.isEmpty, "Separator expected for non count query, but none given")
     } yield {
       val luceneLookup = luceneLookupClause(searchTerms, dataGraphs)
+      // The checks sit in the query so that LIMIT/OFFSET and COUNT see only readable resources. A value the user
+      // cannot read leaves its OPTIONAL unmatched, which drops the hit, since ?resource then has no creationDate.
+      val valueProject     = Variable("valueProject")
+      val listValueProject = Variable("listValueProject")
+      val resourceProject  = Variable("resourceProject")
+      val valueCheck       =
+        PermissionSetReadCheck.withOwnerProject(
+          Variable("matchingSubject"),
+          Variable("containingResource"),
+          valueProject,
+          user,
+        )
+      val listValueCheck =
+        PermissionSetReadCheck.withOwnerProject(
+          Variable("listValue"),
+          Variable("subjectWithListValue"),
+          listValueProject,
+          user,
+        )
+      val resourceCheck =
+        PermissionSetReadCheck.withOwnerProject(Variable("resource"), Variable("resource"), resourceProject, user)
       Select.search(
         sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                  |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -173,6 +198,7 @@ object SearchFulltextQuery {
                  |        FILTER NOT EXISTS {
                  |            ?matchingSubject knora-base:isDeleted true .
                  |        }
+                 |        $valueCheck
                  |        BIND(?matchingSubject AS ?valueObject)
                  |    }
                  |    OPTIONAL {
@@ -183,10 +209,12 @@ object SearchFulltextQuery {
                  |        FILTER NOT EXISTS {
                  |            ?matchingSubject knora-base:isDeleted true .
                  |        }
+                 |        $listValueCheck
                  |        BIND(?listValue AS ?valueObject)
                  |    }
                  |    BIND(COALESCE(?containingResource, ?subjectWithListValue, ?matchingSubject) AS ?resource)
                  |    ?resource knora-base:creationDate ?resourceCreationDate .
+                 |    $resourceCheck
                  |    ${limitToResourceClass.whenSome(cls => sparql"""|?resource a ?resourceClass .
                      |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.smartIri.toInternalSchema.toIri)} .""")}
                  |    ${sparql"""|OPTIONAL {
