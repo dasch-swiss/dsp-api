@@ -20,7 +20,7 @@ hangs off, and that scoping is a domain concern rather than an administrative de
   composition above the domain modules, not evidence that Projects owns those concepts.
 - Restricted View configuration is a Project setting; enforcement belongs to Assets.
 - `ProjectIri` is a shared-kernel value type. Project details cross a context boundary only through
-  a port the consuming context declares, and Projects implements those adapters, for example the
+  the contract Projects publishes, which each consumer calls from its own gateway, for example the
   project snapshot Project Migration needs
   ([ADR-0011](../../adr/0011-cross-context-access-ports-and-adapters.md)).
 
@@ -52,8 +52,9 @@ _Avoid_: Object-access permission
   project-scoped.
 - **Assets** depends on **Projects**: asset settings and policies are project-scoped.
 - **Resources & Values** depends on **Projects**: every **Resource** is project-owned.
-- **Project Migration**, **Operations** and **Search** read **Projects** through ports they declare
-  and **Projects** implements; **Search**'s `ProjectDataGraphs` port returns only a Project's data graph.
+- **Project Migration**, **Operations** and **Search** read **Projects** through its contract, each from
+  its own gateway. **Search**'s `ProjectDataGraphs` port, an earlier form that **Projects** implements and
+  that stays until migrated, returns only a Project's data graph.
 - **Restricted View** is configured as a **Project setting** and enforced by **Assets**.
 
 ## Example dialogue

@@ -23,7 +23,7 @@ Scala 3, ZIO 2, Tapir, zio-json, Bazel. Package root: `org.knora.webapi` (new co
 ### Services
 
 - `final class ServiceName(dep: Dep, …)` (plain params, no `val`, not `case class`) with `val layer = ZLayer.derive[ServiceName]` in the companion. No trait + `*Live` split for new domain services.
-- **Carve-out**: trait + `*Live` is allowed for repos and other seams that need in-memory test doubles (`KnoraGroupRepo` / `KnoraGroupRepoLive`, `OntologyRepo`, `JwtService`, `Authenticator`). New repo traits ship an in-memory companion at `modules/webapi/src/test/.../service/<Name>InMemory.scala`. It is also allowed for cross-context **ports** (`docs/adr/0011-cross-context-access-ports-and-adapters.md`): the consumer declares the trait in its `ports` package, the provider implements `<Port>Live` next to its data, `LayersLive` wires it, and a `<Port>InMemory` double lives in the consumer's tests.
+- **Carve-out**: trait + `*Live` is allowed for repos and other seams that need in-memory test doubles (`KnoraGroupRepo` / `KnoraGroupRepoLive`, `OntologyRepo`, `JwtService`, `Authenticator`). New repo traits ship an in-memory companion at `modules/webapi/src/test/.../service/<Name>InMemory.scala`. It is also allowed for cross-context access (`docs/adr/0011-cross-context-access-ports-and-adapters.md`): the provider's **contract** is a trait in `slice/<b>/contract` with a `<Contract>InMemory` double and a contract suite run against both; the consumer's **gateway** is a trait in `slice/<a>/gateways`, implemented there as `<Gateway>Live` by calling that contract and tested against the double; `LayersLive` wires both. Existing `ports` with provider-side `<Port>Live` stay until migrated; add no new ones.
 
 ### API layer — three-tier split (mandatory)
 
@@ -215,5 +215,6 @@ the recent authors of the touched files: `git log origin/main --format='%an' -n 
 - `docs/development/text-value-type-parity.md` — three-write-path parity for text-value-type IRIs and scalar decimals
 - `docs/development/sparql-queries.md` — SPARQL: new code with the `sparql"..."` interpolator, grandfathered rdf4j SparqlBuilder
 - `docs/development/shacl-shapes.md` — SHACL shape files, layering, `sh:description`/`sh:not`/`sh:message` conventions, testing
-- `docs/adr/0011-cross-context-access-ports-and-adapters.md` - how contexts may depend on each other (ports, adapters, graph sovereignty)
+- `docs/adr/0011-cross-context-access-ports-and-adapters.md` - how contexts may depend on each other (contracts, gateways, graph sovereignty, sagas)
+- `docs/adr/0016-bulk-import-saga.md` - Bulk Import as a context run as a saga
 - `docs/adr/` — architectural decisions
