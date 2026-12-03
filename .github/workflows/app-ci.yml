@@ -256,9 +256,14 @@ jobs:
           path: ~/.cache/Cypress
           key: cypress-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
           restore-keys: cypress-${{ runner.os }}-
+      # Its own step, not part of the background start: a second Bazel command would wait for the app
+      # build's output-base lock.
+      - name: Load the API, Sipi and Fuseki images
+        env:
+          BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-e2e-images.json
+        run: nix develop ..#frontend-e2e --command just e2e-images-load
       # The install, type-check and build below run while the stack starts; `Wait for the API`
       # joins it before Cypress. A background process outlives its step, not its job.
-      # The stack runs the published daschswiss/knora-api:latest image, not this checkout's API.
       - name: Start the API in the background
         run: |
           (rc=0; nix develop ..#frontend-e2e --command just e2e-stack-start || rc=$?; echo "$rc" >"$RUNNER_TEMP/e2e-stack.status") \

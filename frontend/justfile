@@ -25,6 +25,8 @@ build_tag := env("BUILD_TAG", `../tools/workspace_status.sh | awk '/^STABLE_APP_
 open_api := "libs/vre/3rd-party-services/open-api"
 # The repository root: its justfile and docker-compose.yml define the dsp-api stack Cypress runs against.
 repo_root := ".."
+# The id of the API image `just e2e-images-load` loaded; `just e2e-stack-wait` checks the stack runs it.
+e2e_api_image_id := justfile_directory() / "tmp" / "e2e-api-image-id"
 
 # Serves a directory (append `--port <port> <dir>`) with `Cache-Control: no-store`, answering
 # unknown paths with its index.html, as a deep link into the app needs.
@@ -253,8 +255,20 @@ ci: build test lint knip node-version-check playwright-version-check tsconfig-pa
 typecheck-e2e: install openapi-generate
     pnpm exec tsc --noEmit -p apps/dsp-app/cypress/tsconfig.json
 
-# Start the dsp-api stack Cypress runs against and wait until the API answers
-e2e-stack-up: e2e-stack-start e2e-stack-wait
+# Load this checkout's images, start the dsp-api stack Cypress runs against and wait until the API answers
+e2e-stack-up: e2e-images-load e2e-stack-start e2e-stack-wait
+
+# Build the API, Sipi and Fuseki images from this checkout and load them at the `:latest` tags
+# docker-compose.yml runs, so E2E tests the API this tree builds, not a published image
+e2e-images-load:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -f "{{ e2e_api_image_id }}"
+    bazel build //modules/webapi:load //modules/sipi:load //modules/fuseki:load $BAZEL_FLAGS
+    for module in webapi sipi fuseki; do bazel run $BAZEL_FLAGS "//modules/$module:load"; done
+    mkdir -p "$(dirname "{{ e2e_api_image_id }}")"
+    docker image inspect --format '{{{{.Id}}' daschswiss/knora-api:latest >"{{ e2e_api_image_id }}"
+    echo "loaded daschswiss/knora-api:latest $(cat "{{ e2e_api_image_id }}")"
 
 # Start the dsp-api stack without waiting for the API: a fresh test database, sipi, API (serving ingest)
 e2e-stack-start:
@@ -264,9 +278,20 @@ e2e-stack-start:
     just init-db-test
     docker compose -f docker-compose.yml up -d sipi api
 
-# Wait until the API `just e2e-stack-start` started answers
+# Wait until the API `just e2e-stack-start` started answers; fail when its container does not run
+# the image `just e2e-images-load` loaded (a pulled or older one)
 e2e-stack-wait:
-    cd "{{ repo_root }}" && ./modules/webapi/scripts/wait-for-api.sh
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ -f "{{ e2e_api_image_id }}" ] || { echo "no loaded API image recorded; run 'just e2e-images-load', then restart the stack" >&2; exit 1; }
+    loaded="$(cat "{{ e2e_api_image_id }}")"
+    cd "{{ repo_root }}"
+    container="$(docker compose -f docker-compose.yml ps --all --quiet api)"
+    [ -n "$container" ] || { echo "no api container; run 'just e2e-stack-start'" >&2; exit 1; }
+    running="$(docker inspect --format '{{{{.Image}}' "$container")"
+    [ "$running" = "$loaded" ] || { echo "the api container runs image $running, not the loaded $loaded; run 'just e2e-images-load', then restart the stack" >&2; exit 1; }
+    echo "the api container runs the loaded image $loaded"
+    ./modules/webapi/scripts/wait-for-api.sh
 
 # Stop the dsp-api stack
 e2e-stack-down:
