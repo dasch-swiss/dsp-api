@@ -16,6 +16,7 @@ import org.knora.webapi.slice.ingest.IngestServerEndpoints
 
 object ApiModule {
 
+  // OpenApiSpecGenerator (modules/webapi/src/openapi) provides every member of this type by hand, real or stubbed.
   type Dependencies =
     // format: off
     AdminApiModule.Dependencies &

@@ -102,6 +102,7 @@ object IngestModule {
         ZLayer.fromZIO(ZIO.environment[Services].map(Internals(_)))
     )
 
+  // OpenApiSpecGenerator (modules/webapi/src/openapi) wires the same handlers by hand; a new one goes there too.
   val endpointsLayer: URLayer[Internals & AssetPermissionsCache & Authenticator, IngestServerEndpoints] =
     ZLayer.service[Internals].flatMap { internals =>
       ZLayer.makeSome[AssetPermissionsCache & Authenticator, IngestServerEndpoints](

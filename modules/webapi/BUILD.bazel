@@ -111,6 +111,41 @@ scala_library(
     ],
 )
 
+# Build-time OpenAPI spec generator. Its sources sit outside :webapi's glob so they stay out of the image.
+scala_library(
+    name = "openapi_spec_lib",
+    srcs = glob(["src/openapi/scala/**/*.scala"]),
+    format = True,
+    deps = [
+        ":webapi",
+        "//modules/ingest",
+        "@maven//:com_softwaremill_sttp_apispec_openapi_circe_yaml_3",
+        "@maven//:com_softwaremill_sttp_tapir_tapir_openapi_docs_3",
+        "@maven//:com_typesafe_config",
+        "@maven//:dev_zio_zio_3",
+        "@maven//:dev_zio_zio_config_3",
+        "@maven//:dev_zio_zio_config_typesafe_3",
+    ],
+)
+
+runtime_jars(
+    name = "openapi_spec_jars",
+    deps = [":openapi_spec_lib"],
+)
+
+# A genrule over the target-configuration jars, not a run_binary: a tool is built in the exec configuration and
+# would compile :webapi a second time.
+genrule(
+    name = "openapi_spec",
+    srcs = [":openapi_spec_jars"],
+    outs = ["openapi.yaml"],
+    cmd = "$(JAVA) -cp \"$$(echo $(locations :openapi_spec_jars) | tr ' ' ':')\" org.knora.webapi.slice.api.OpenApiSpecGenerator $@",
+    tags = ["block-network"],
+    toolchains = ["@rules_java//toolchains:current_host_java_runtime"],
+    tools = ["@rules_java//toolchains:current_host_java_runtime"],
+    visibility = ["//frontend/libs/vre/3rd-party-services/open-api:__pkg__"],
+)
+
 scala_binary(
     name = "app",
     main_class = "org.knora.webapi.Main",
@@ -146,6 +181,7 @@ scala_junit_test(
     ],
     deps = [
         ":webapi",
+        ":openapi_spec_lib",
         ":export_spec_fixtures",  # ExportServiceSpec .ttl at the webapi/src/test/resources/... key
         "//modules/jwt:testkit",
         "//modules/test-runner",
