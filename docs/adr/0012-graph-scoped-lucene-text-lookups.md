@@ -4,6 +4,7 @@ Date: 2026-10-20
 
 Relates to: DEV-7377 (spike), DEV-7492 (lifting the Lucene hit limit behind the breadth guard),
 DEV-6851 (label search field), DEV-6809 (c) (GRAPH-scoping the post-Lucene patterns),
+DEV-8172 (scoping by the main resource's classes and by `limitToResourceClass`),
 `modules/fuseki/dsp-repo.ttl` (the index configuration).
 
 ## Status
@@ -64,6 +65,17 @@ existing data, while new writes are indexed with their graph, so the index is si
    *Note (2026-10-23):* `/v2/searchbylabel` (page and count) with `limitToProject` is scoped the same way and
    drops `attachedToProject` (DEV-7613). Measured on dev over 8 project-restricted cases, it is 1.5–8× faster,
    at most 0.5 s scoped on the beol, LIMC and ekws cases (1.1 s on lhtt), with identical results.
+   *Note (2026-12-03):* a Gravsearch query whose main resource is typed with classes of project ontologies is
+   project-restricted too, without `limitToProject`: a resource of a project class lies in that project's data
+   graph (creating a resource with a class of another project's non-shared ontology is refused, and
+   `LuceneScopeFixtureInvariantSpec` checks the test data keeps it), so the lookup is scoped to the data graphs of
+   those classes' projects, intersected with `limitToProject` when both are given (DEV-8172). Built-in and shared
+   classes restrict nothing, so unscoped searches stay unscoped.
+   Several graphs render as a UNION of `GRAPH <g> { ... }` blocks around the same Lucene statement, and the hit
+   limit applies per graph. The rule: `docs/05-internals/design/api-v2/gravsearch.md`, "Project Scoping".
+   `/v2/search` and `/v2/searchbylabel` (page and count) apply the same rule to `limitToResourceClass`: a class of
+   a project ontology scopes the lookup and the breadth probe to that project's data graph, intersected with
+   `limitToProject`, and a class of another project than `limitToProject` answers no results without a query.
 3. **The list-node branch needs no scope of its own.** It starts from the scoped hit, so it only reaches list
    nodes in the project data graph. No union with the system-lists graph, because no cross-graph list references
    exist and the platform does not allow them.
@@ -89,10 +101,10 @@ existing data, while new writes are indexed with their graph, so the index is si
   out-of-project hit, and most of them stop being silently truncated. Unrestricted searches are unchanged.
   *Note (2026-10-22):* "Unrestricted searches are unchanged" no longer holds for Gravsearch `matchFulltext`,
   see the note under Decision 7.
-- Scoping applies only to Lucene lookups anchored on the main resource. `limitToProject` restricts the main
-  resource; a lookup anchored elsewhere (`matchFulltext` on a linked resource, `matchText` on a linked resource's
-  value) may legitimately hit another project's graph, because links across projects are allowed, so it stays
-  unscoped.
+- Scoping applies only to Lucene lookups anchored on the main resource. `limitToProject`, the main resource's classes
+  or `limitToResourceClass` restricts the main resource; a lookup anchored elsewhere
+  (`matchFulltext` on a linked resource, `matchText` on a linked resource's value) may legitimately hit another
+  project's graph, because links across projects are allowed, so it stays unscoped.
 - Each environment rebuilds its index once, automatically, on the first deploy of an image whose configuration
   differs from the host's, with the database down for the rebuild (about 6.5 minutes plus container start).
   That is an item for the deploy checklist, not for the release notes: users do not see it.

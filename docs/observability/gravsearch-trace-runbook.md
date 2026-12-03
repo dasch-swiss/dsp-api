@@ -8,7 +8,7 @@ a trace cold and name the dominant stage and read the time decomposition without
 To see whether Gravsearch is slow at all, and for which query shapes, start from the
 **[Gravsearch Performance dashboard](https://dasch.grafana.net/d/dsp-gravsearch/gravsearch-performance)**:
 volume, error/interrupt share and duration percentiles by query shape, from span metrics. It counts
-only queries that got past parsing (see [§7](#7-absent-spans-five-normal-topologies)) and has no
+only queries that got past parsing (see [§7](#7-absent-spans-six-normal-topologies)) and has no
 per-stage breakdown; that lives in the trace.
 
 Open **Grafana → Explore → `grafanacloud-dasch-traces`** (Tempo), TraceQL tab, and run the
@@ -70,7 +70,8 @@ span can end after `gravsearch.prequery.execute` and the root span.
 A **count** query (`/v2/searchextended/count`) runs only the prequery side: `gravsearch.parse`,
 `gravsearch.type_inspection`, `gravsearch.prequery.generate`, `gravsearch.prequery.execute` under
 the root — four prequery-side stages, no main-query or result-transform spans. This is expected
-(see [§7](#7-absent-spans-five-normal-topologies)), not a truncated trace.
+(see [§7](#7-absent-spans-six-normal-topologies)), not a truncated trace. A count query with an empty Lucene scope
+has only three: it ends after `gravsearch.prequery.generate`, like a page query with an empty scope (§7).
 
 ## 4. Root-span attributes
 
@@ -87,11 +88,20 @@ see [§5](#5-read-the-submitted-query) — it is on the same span, as an event.
 | `gravsearch.schema_predicates` | `hasTitle,isPartOf` | Sorted, de-duplicated **ontology** predicate names only (never instance IRIs). Drill-down detail, not a metric label |
 | `gravsearch.project_shortcodes` | `0803` | Sorted, de-duplicated shortcodes of the projects the query **refers to**, inferred from its IRIs. Usually one; a cross-project query lists several. Always present — an empty value means no project was identifiable (a query over built-in ontologies only). Drill-down detail, not a metric label |
 | `gravsearch.project_restriction` | `http://rdfh.ch/projects/0803` | The project the request was explicitly **scoped to** (`limitToProject` and the project-restricted entry points). Present only when the search was restricted |
+| `gravsearch.lucene_scope.source` | `inferred` | What restricted the data graphs the Lucene lookups run in: `none`, `limit_to_project`, `inferred` (from the main resource's classes) or `both`. Set when the prequery is sent or skipped, so absent when the request failed or was interrupted before that. Meaningful on full-text queries (`gravsearch.shape.is_fulltext`) |
+| `gravsearch.lucene_scope.graph_count` | `2` | The number of data graphs the Lucene lookups are scoped to, at most 5. Present only when scoped: absent next to a `source` means unscoped, `0` means an empty scope, answered without a triplestore query |
 
 The two project attributes answer different questions, which is why they are separate. `project_shortcodes`
 is inferred from the query — "which projects does this query touch". `project_restriction` is stated by the
 caller — "which project was this search scoped to". A cross-project query has several of the first and none
 of the second.
+
+The Lucene scope is the set of project data graphs the `matchText`, `matchFulltext` and `matchLabel` lookups on the
+main resource and its values run in; lookups on linked resources stay unscoped. A main resource typed with project
+classes scopes them to those projects' graphs even without `limitToProject`. `source = none` on a slow full-text query
+means it searched every project's text index: its main resource has no project class, only some branches of a type
+`UNION` give it one, or its classes are of more than 5 projects; and `limitToProject`, if given, names a project
+this server does not know. Neither attribute is a metric label.
 
 !!! note "Why the restriction is an IRI, not a shortcode"
     `limitToProject` arrives from the request as a `ProjectIri`, and a project IRI created after the
@@ -115,7 +125,7 @@ On a failed or interrupted stage span you may also see:
 | span status `ERROR`, description `"<stage>: <ClassName>"` | A typed stage failure other than a `BadRequestException` (below), e.g. `gravsearch.prequery.execute: TriplestoreException`. The message is sanitized — never the raw SPARQL or FILTER literal |
 | `error.type` | The exception class simple name, on an `ERROR` span only |
 | `gravsearch.exit_reason = bad_request`, status `UNSET` | A client rejection: a `BadRequestException`, always a 400. No description and no `error.type`; set on the failed stage and on the root. On `gravsearch.prequery.execute` of a `matchFulltext` query it is usually the breadth guard refusing an over-broad term (on a first refusal the prequery is interrupted, a repeat refusal never starts it); otherwise invalid Lucene syntax or a generator input check. Not a triplestore failure |
-| `gravsearch.exit_reason = interrupted` | The fiber was interrupted (client disconnect / timeout / cancellation) — see [§7](#7-absent-spans-five-normal-topologies) |
+| `gravsearch.exit_reason = interrupted` | The fiber was interrupted (client disconnect / timeout / cancellation) — see [§7](#7-absent-spans-six-normal-topologies) |
 
 ## 5. Read the submitted query
 
@@ -130,11 +140,12 @@ that came in, and the SPARQL that went out:
 `gravsearch.query` is on every Gravsearch execution, client-submitted or internally generated (see
 [§7](#not-every-captured-query-came-from-a-researcher)).
 
-`gravsearch.prequery` is recorded on both the page path and the count path, right after
-`gravsearch.prequery.generate` closes — so it is present even when the execution that follows is slow
+`gravsearch.prequery` is recorded on both the page path and the count path, right before
+`gravsearch.prequery.execute` opens — so it is present even when the execution that follows is slow
 enough to be interrupted, which is the trace you most want it on. It is absent whenever generation
-never ran (a parse failure, an interrupt before that point); its absence therefore means the same
-thing as a missing `gravsearch.prequery.generate` span, not a broken capture.
+never ran (a parse failure, an interrupt before that point), and when the prequery was generated but
+not sent because its Lucene scope is empty ([§7](#7-absent-spans-six-normal-topologies)); neither is a
+broken capture.
 
 The two are complementary: the Gravsearch says what was asked for, the prequery is the thing to paste
 into Fuseki to reproduce the cost. When the prequery looks nothing like the Gravsearch's pattern order,
@@ -160,7 +171,7 @@ Regex matches are fully anchored, hence the leading and trailing `.*`.
 
 `gravsearch.query` is recorded **before** the parse stage, so it is present even when the query is
 malformed. That is deliberate: the parse-failure and shape-less-early-interrupt topologies in
-[§7](#7-absent-spans-five-normal-topologies) have almost nothing else on them, and the query text is
+[§7](#7-absent-spans-six-normal-topologies) have almost nothing else on them, and the query text is
 what makes those traces diagnosable at all.
 
 !!! note "Why an event and not a span attribute"
@@ -179,16 +190,17 @@ what makes those traces diagnosable at all.
 4. Stage durations do not perfectly sum to the root (there is glue between stages), but one stage
    normally dominates. `gravsearch.prequery.execute` is the most common hotspot.
 
-## 7. Absent spans: five normal topologies
+## 7. Absent spans: six normal topologies
 
 The instrumentation deliberately **omits** spans for work that did not happen rather than emitting
-zero-duration placeholders. So a trace with fewer than eight spans is usually *correct*. Five
+zero-duration placeholders. So a trace with fewer than eight spans is usually *correct*. Six
 distinct shapes look like "missing spans" but each means something specific — do not read any of
 them as broken instrumentation, and do not mistake one for another.
 
 | Topology | What you see | What it means | Tell-tale |
 | --- | --- | --- | --- |
 | **Empty result** | parse → type_inspection → prequery.generate → prequery.execute present; **no** `mainquery.*`, **no** `result_transform` | The prequery returned zero main resources, so there was nothing to fetch — "no rows", not an error | All present spans are `OK`; root has its shape attributes |
+| **Empty Lucene scope** | parse → type_inspection → prequery.generate present; **no** `prequery.execute`, **no** `mainquery.*`, **no** `result_transform` | `limitToProject` and the main resource's classes, or classes of two projects, leave no data graph to search, so no resource can match: the prequery was generated (its input checks ran) but never sent | `gravsearch.lucene_scope.graph_count = 0` on the root; all present spans are `OK`, no `exit_reason`, and **no** `gravsearch.prequery` event |
 | **Parse failure** | root + `gravsearch.parse` only, parse span is `ERROR` | The Gravsearch string was malformed; the pipeline never started | Only the parse span exists and it is `ERROR` (`gravsearch.parse: <Class>`) |
 | **Interruption / timeout** | early stages present, later stages absent, **last open span + root are `ERROR`** | The request fiber was interrupted (client disconnect, timeout, cancellation) mid-query | `gravsearch.exit_reason = interrupted` on the open span and the root |
 | **Client rejection** | early stages present, later stages absent, **no span is `ERROR`** | A stage refused the client's input with a 400 (`BadRequestException`): an over-broad `matchFulltext` term, invalid Lucene syntax, a generator input check | `gravsearch.exit_reason = bad_request` on the failed stage and the root, both `UNSET` |
@@ -196,7 +208,9 @@ them as broken instrumentation, and do not mistake one for another.
 
 How to tell them apart quickly:
 
-- **Later stages missing + everything `OK` + shape present** → empty result. Benign.
+- **Later stages missing + `prequery.execute` present + everything `OK` + shape present** → empty result. Benign.
+- **`prequery.generate` is the last stage + `gravsearch.lucene_scope.graph_count = 0` on the root** → empty Lucene
+  scope. Benign: the answer is zero resources without a triplestore query.
 - **Only the parse span + it is `ERROR`** → parse failure. Look at the client's query, not the
   instrumentation — read it off the root span's `gravsearch.query` event ([§5](#5-read-the-submitted-query)).
 - **Later stages missing + no `ERROR` span + `exit_reason = bad_request` on the last stage and the root** →

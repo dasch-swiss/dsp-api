@@ -92,6 +92,31 @@ Searches the client explicitly scoped to a project, as opposed to queries that m
 { span:name = "gravsearch" && span.gravsearch.project_restriction = "http://rdfh.ch/projects/0803" }
 ```
 
+Slow full-text queries whose Lucene scope was inferred from the main resource's classes. These are the ones
+scoping does not fix:
+
+```traceql
+{ span:name = "gravsearch" && span.gravsearch.lucene_scope.source = "inferred" && span.gravsearch.shape.is_fulltext = true && span:duration > 2s }
+```
+
+Full-text latency by what scoped the lookup, to compare scoped against unscoped queries:
+
+```traceql
+{ span:name = "gravsearch" && span.gravsearch.shape.is_fulltext = true } | quantile_over_time(span:duration, .95) by (span.gravsearch.lucene_scope.source)
+```
+
+Full-text queries that searched every project's text index (no project class, or classes of more than 5 projects):
+
+```traceql
+{ span:name = "gravsearch" && span.gravsearch.shape.is_fulltext = true && span.gravsearch.lucene_scope.source = "none" }
+```
+
+Queries answered without a triplestore query, because their Lucene scope was empty:
+
+```traceql
+{ span:name = "gravsearch" && span.gravsearch.lucene_scope.graph_count = 0 }
+```
+
 Cross-project queries — those referencing more than one project, a shape worth knowing about on its own:
 
 ```traceql

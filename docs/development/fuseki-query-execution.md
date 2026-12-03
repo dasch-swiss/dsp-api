@@ -246,7 +246,9 @@ with the changed configuration (see `modules/fuseki/README.md`, "Configuration c
 dsp-api emits the scoped form for project-restricted lookups (ADR-0012): `/v2/search` with `limitToProject`,
 `/v2/searchbylabel` with `limitToProject` (page and count, since 2026-10-23), and the Gravsearch text functions
 when anchored on the main resource, wrap only the `text:query` statement in `GRAPH <projectDataGraph> { }`,
-never the patterns that follow it.
+never the patterns that follow it. Gravsearch also scopes when the main resource is typed with project classes,
+without `limitToProject`, and to several data graphs as a UNION of such `GRAPH` blocks, one per graph.
+`/v2/search` and `/v2/searchbylabel` also scope when `limitToResourceClass` is a class of a project ontology.
 
 ## Fact 11 — Replacing a property path with a plain pattern can be much slower
 

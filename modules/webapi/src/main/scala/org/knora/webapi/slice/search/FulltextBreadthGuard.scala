@@ -14,7 +14,6 @@ import java.time.Instant
 import dsp.errors.BadRequestException
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.search.repo.SearchFulltextQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
@@ -28,11 +27,11 @@ import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
  *
  * It guards both `/v2/search` and Gravsearch `matchFulltext` queries; the probe always counts the `/v2/search`
  * candidate set, which is the same Lucene lookup `matchFulltext` expands to. A Gravsearch caller passes the term and
- * data graph its generator recorded, see
+ * data graphs its generator recorded, see
  * [[org.knora.webapi.messages.util.search.gravsearch.prequery.MatchFulltextLookup]].
  *
- * For a search scoped to a project's data graph the probe counts only that project's candidates, so the cap
- * applies to the in-project count: a term refused unscoped can pass when scoped to a project where it is rare.
+ * For a search scoped to project data graphs the probe counts only those projects' candidates, so the cap
+ * applies to the in-scope count: a term refused unscoped can pass when scoped to projects where it is rare.
  *
  * Only queries that can be broad are probed ([[FulltextSearchTerms.shouldProbe]] — a wildcard or more than one
  * term); a single plain term runs unguarded. Running the probe concurrently with (not before) the query is what
@@ -69,12 +68,12 @@ final case class FulltextBreadthGuard(
   def guarded[A](
     searchTerms: LuceneQueryString,
     limitToStandoffClass: Option[SmartIri],
-    dataGraph: Option[InternalIri],
+    dataGraphs: Option[DataGraphs],
   )(query: Task[A]): Task[A] =
     if (!FulltextSearchTerms.shouldProbe(searchTerms)) query
     else {
-      // The data graph is part of the probe SPARQL, so a scoped and an unscoped probe never share a cache entry.
-      val key = BreadthKey(SearchFulltextQuery.buildProbe(searchTerms, limitToStandoffClass, dataGraph))
+      // The data graphs are part of the probe SPARQL, so probes over different scopes never share a cache entry.
+      val key = BreadthKey(SearchFulltextQuery.buildProbe(searchTerms, limitToStandoffClass, dataGraphs))
       // The probe must not run in a request fiber: zio-cache 0.2.4 runs a lookup in the first `get` caller's fiber,
       // and interrupting that fiber interrupts every waiter on the entry. Observe it with `await`, never `join`, so a
       // failed or interrupted probe fails open. `ZIO.interruptible` keeps the probe and the awaits interruptible under
@@ -116,7 +115,7 @@ object FulltextBreadthGuard {
 
   /**
    * The cache key is the probe SPARQL itself: it encodes exactly the inputs the probe measures (the term, the
-   * standoff restriction and the data graph) and doubles as the query the lookup runs. Keep it that way: an input
+   * standoff restriction and the data graphs) and doubles as the query the lookup runs. Keep it that way: an input
    * the probe does not measure (e.g. a resource class) must not enter the key, or equal verdicts split into separate
    * entries; an input the probe starts measuring changes the SPARQL and therefore the key.
    */

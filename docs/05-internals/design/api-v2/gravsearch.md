@@ -503,12 +503,21 @@ Lucene hit; `SearchFulltextQuery`'s source comment explains why these substituti
 
 ### Project Scoping
 
-With `limitToProject`, the prequery restricts the main resource with `?mainRes knora-base:attachedToProject <p>`.
-If the `matchFulltext` resource variable is the main resource, the expansion also scopes its Lucene lookup to the
-project's data graph ([ADR-0012](../../../adr/0012-graph-scoped-lucene-text-lookups.md)): only the `text:query`
-statement inside the subselect is wrapped, so the index returns that graph's hits alone. Every `matchFulltext`
-lookup passes the explicit hit limit (`OntologyConstants.Fuseki.luceneHitLimit`); in a scoped lookup it applies
-after that filter.
+A Lucene lookup on the main resource is scoped to the data graphs the main resource must lie in
+([ADR-0012](../../../adr/0012-graph-scoped-lucene-text-lookups.md)). Two things restrict them:
+
+- `limitToProject`: the project's data graph. The prequery also restricts the main resource with
+  `?mainRes knora-base:attachedToProject <p>`.
+- The classes the main resource is typed with: a resource of a class of a project's ontology lies in that project's
+  data graph, so `?mainRes a anything:Thing` scopes the lookup to the anything data graph. No `limitToProject` is
+  needed.
+
+`/v2/search` and `/v2/searchbylabel` intersect `limitToProject` with the project of `limitToResourceClass` the same
+way (`SearchResponderV2Live.withSearchScope`).
+
+Only the `text:query` statement inside the subselect is wrapped, so the index returns those graphs' hits alone.
+Every `matchFulltext` lookup passes the explicit hit limit (`OntologyConstants.Fuseki.luceneHitLimit`); in a scoped
+lookup it applies after that filter, per graph.
 
 ```sparql
 {
@@ -521,12 +530,12 @@ after that filter.
 ```
 
 Everything after the lookup (the value branch, the list-node branch, the `BIND(COALESCE(...))` and the
-`creationDate` check) stays on the union graph, and so does the main resource's `attachedToProject`. Nothing else
-may go into the GRAPH block: the patterns that check types or walk the class hierarchy resolve against ontology
-graphs and match nothing inside a data graph. The list-node branch needs no scope of its own: a list value never
-points into another project's graph or into the system lists.
+`creationDate` check) stays on the union graph, and so does the main resource's `attachedToProject` when
+`limitToProject` is given. Nothing else may go into the GRAPH block: the patterns that check types or walk the class
+hierarchy resolve against ontology graphs and match nothing inside a data graph. The list-node branch needs no scope
+of its own: a list value never points into another project's graph or into the system lists.
 
-The scope follows the main-resource rule, because `limitToProject` restricts only the main resource and links
+The scope follows the main-resource rule, because both restrictions apply only to the main resource and links
 across projects are allowed:
 
 - `matchFulltext(?r, ...)` and `matchLabel(?r, ...)` are scoped iff `?r` is the main resource.
@@ -537,18 +546,66 @@ across projects are allowed:
   `FILTER NOT EXISTS` included, before generation.
 - Any other lookup, for example `matchFulltext` on a linked resource, stays unscoped.
 
-`SearchResponderV2` resolves the project's data graph once per request through the `ProjectDataGraphs` port. An
-unknown project yields no graph, so the query is exactly the unscoped one, and `attachedToProject` returns
-nothing.
+#### The scope inferred from the main resource's classes
+
+`LuceneScopeInference` reads the input WHERE clause, type annotations removed and before class inference turns a
+class into a `VALUES` of its subclasses, and considers only `rdf:type` statements whose subject is the CONSTRUCT
+clause's main resource:
+
+| The main resource is typed by | Scope |
+| --- | --- |
+| `?mainRes a <C>` at top level | data graph of C's project |
+| a UNION where every branch has `?mainRes a <C>` at its own top level | union of the branches' graphs |
+| several top-level type statements | intersection of their graphs |
+| a type statement only inside OPTIONAL, MINUS or FILTER NOT EXISTS | ignored, not a restriction |
+| any class from a built-in or shared ontology, or `?mainRes a ?t` | unscoped |
+| together with `limitToProject` | intersection of both |
+
+The result is a lattice with *unscoped* as top. Statements of one group intersect, with unscoped as identity:
+`?mainRes a anything:Thing . ?mainRes a knora-api:Resource` scopes to the anything graph, and two classes of
+different projects give the empty scope. UNION branches unite, with unscoped absorbing: one branch that does not type
+the main resource with a project class leaves the whole UNION unscoped. The rule applies recursively to a UNION
+inside a branch. A result of more than `LuceneScopeInference.maxInferredGraphs` (5) graphs falls back to unscoped:
+each graph repeats the lookup with its own hit limit. A class the ontology cache does not know yields no scope.
+
+An empty scope, from two classes of different projects or from a class of a project other than `limitToProject`,
+matches no resource. The prequery is still generated, so a malformed query is still rejected with a 400, but it is not
+run: the count answers 0, and the page answers no resources with the usual response shape. Neither the prequery nor
+the breadth probe reaches the triplestore.
+
+`SearchResponderV2Live.deriveLuceneScope` is the one derivation `gravsearchV2`, `gravsearchCountV2` and the prequery
+goldens use. It reads the main resource from the CONSTRUCT clause and resolves `limitToProject` and each class
+(through the class's ontology to its project) to a data graph with the `ProjectDataGraphs` port. An unknown project
+yields no graph and restricts nothing, and its `attachedToProject` returns nothing.
+
+With several graphs the lookup becomes a UNION of `GRAPH` blocks, one per graph, each around the same statement:
+
+```sparql
+{
+  SELECT DISTINCT ?match__matchFulltext WHERE {
+    {
+      GRAPH <http://www.knora.org/data/0001/anything> {
+        ?match__matchFulltext <http://jena.apache.org/text#query> ("Basel" 1000000) .
+      }
+    } UNION {
+      GRAPH <http://www.knora.org/data/0803/incunabula> {
+        ?match__matchFulltext <http://jena.apache.org/text#query> ("Basel" 1000000) .
+      }
+    }
+  }
+}
+```
+
+The UNION stays one unit for the pattern ordering, so a multi-graph lookup is ordered like a single-graph one.
 
 ### Breadth Guard
 
 With the full hit limit, a broad term can make the prequery slow, so a `matchFulltext` query runs behind the
 same `FulltextBreadthGuard` as `/v2/search`. While generating, `handleMatchFulltextFunction` records the
-lookup's raw term and the data graph it is scoped to (`MatchFulltextLookup`, `None` when unscoped); the
+lookup's raw term and the data graphs it is scoped to (`MatchFulltextLookup`, `None` when unscoped); the
 generator exposes it once the query has been traversed. `gravsearchV2` and `gravsearchCountV2` run every
 prequery through `SearchResponderV2Live.executePrequery`, which, given the generator, wraps a `matchFulltext`
-prequery in `FulltextBreadthGuard.guarded` with that term and graph, so the probe counts exactly the candidates
+prequery in `FulltextBreadthGuard.guarded` with that term and those graphs, so the probe counts exactly the candidates
 the lookup searches. An over-cap term is refused with a 400, a probe error fails open, and only a
 wildcard or multi-term query is probed. A query without `matchFulltext` runs unguarded.
 

@@ -30,7 +30,9 @@ object SearchEndpointE2ESpecHelper {
       path = "test_data/project_ontologies/books-onto.ttl",
       name = "http://www.knora.org/ontology/0001/books",
     ),
-    RdfDataObject(path = "test_data/project_data/books-data.ttl", name = "http://www.knora.org/data/0001/books"),
+    // The books ontology belongs to the anything project, so its data lies in that project's data graph: a class limit
+    // scopes the Lucene lookup to the graph of the class's project.
+    RdfDataObject(path = "test_data/project_data/books-data.ttl", name = "http://www.knora.org/data/0001/anything"),
     RdfDataObject(
       path = "test_data/generated_test_data/e2e.v2.SearchRouteV2R2RSpec/gravsearchtest1-admin.ttl",
       name = "http://www.knora.org/data/admin",

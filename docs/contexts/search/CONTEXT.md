@@ -38,10 +38,19 @@ The variable a Gravsearch query returns as its top-level result, marked in the C
 _Avoid_: result resource
 
 **Full-text retrieval**:
-Text-oriented Resource retrieval that currently requires little Data Model knowledge. A
-project-restricted lookup is scoped to the project's data graph
-([ADR-0012](../../adr/0012-graph-scoped-lucene-text-lookups.md)).
+Text-oriented Resource retrieval that currently requires little Data Model knowledge. A lookup on the main
+resource is scoped to the data graphs of its Lucene scope: of `limitToProject`, of the project classes that type the
+main resource, or of `limitToResourceClass` ([ADR-0012](../../adr/0012-graph-scoped-lucene-text-lookups.md)).
 _Avoid_: Gravsearch
+
+**Lucene scope**:
+The set of data graphs a full-text lookup on the main resource is restricted to: those of `limitToProject` and of
+the projects whose classes type the main resource (in Gravsearch) or whose class is `limitToResourceClass` (in
+`/v2/search` and `/v2/searchbylabel`), intersected. Restrictions that contradict each other give an empty scope,
+which matches no Resource, so a query with it answers without a lookup. Distinct from the
+one graph the **ProjectDataGraphs port** returns for one Project. It relies on a Resource of a Project's Class lying
+in that Project's data graph.
+_Avoid_: project filter, graph scope
 
 **Type inspection**:
 The inference of the Data Model type of each variable in a Gravsearch query.

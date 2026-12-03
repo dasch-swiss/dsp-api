@@ -1,0 +1,35 @@
+SELECT DISTINCT ?mainRes
+WHERE {
+{
+GRAPH <http://www.knora.org/data/0001/anything> {
+?text <http://jena.apache.org/text#query> ("sind" 1000000) .
+}
+} UNION {
+GRAPH <http://www.knora.org/data/0803/incunabula> {
+?text <http://jena.apache.org/text#query> ("sind" 1000000) .
+}
+}
+{
+?mainRes <http://www.knora.org/ontology/0001/anything#hasText> ?text .
+VALUES ?mainRes__resTypes__79b1027c { <http://www.knora.org/ontology/0001/anything#BlueThing> <http://www.knora.org/ontology/0001/anything#Thing> <http://www.knora.org/ontology/0001/anything#ThingWithSeqnum> }
+?mainRes <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ?mainRes__resTypes__79b1027c .
+FILTER NOT EXISTS {
+ ?mainRes <http://www.knora.org/ontology/knora-base#isDeleted> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+
+}
+FILTER NOT EXISTS {
+ ?text <http://www.knora.org/ontology/knora-base#isDeleted> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+
+}
+} UNION {
+?mainRes <http://www.knora.org/ontology/0803/incunabula#description> ?text .
+?mainRes <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.knora.org/ontology/0803/incunabula#page> .
+FILTER NOT EXISTS {
+ ?text <http://www.knora.org/ontology/knora-base#isDeleted> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+
+}
+}
+}
+GROUP BY ?mainRes
+ORDER BY ASC(?mainRes)
+LIMIT 25

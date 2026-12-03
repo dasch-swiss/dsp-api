@@ -103,7 +103,7 @@ mainQueryResults <-
 ```
 
 Absent spans are a documented, legible signal — see the runbook's
-[five absent-data topologies](gravsearch-trace-runbook.md#7-absent-spans-five-normal-topologies).
+[six absent-data topologies](gravsearch-trace-runbook.md#7-absent-spans-six-normal-topologies).
 The triplestore `CLIENT` span nests automatically under the `*.execute` stage because it runs inside
 that stage's effect.
 
@@ -131,6 +131,7 @@ Split the cardinality deliberately:
 | Per-flag booleans | `gravsearch.shape.has_filter` = `true` | Bounded (fixed flag set) | Span attribute (for TraceQL filtering) |
 | Ontology predicate names | `gravsearch.schema_predicates` = `hasTitle,isPartOf` | Higher (but ontology-bounded, never instance IRIs) | **Span attribute only — never a metric label** |
 | Bounded projection of an identifier | `gravsearch.project_shortcodes` = `0803` | Bounded (one value per project) | **Span attribute only — never a metric label** |
+| Small enum or capped count | `gravsearch.lucene_scope.source` = `inferred`, `gravsearch.lucene_scope.graph_count` = `2` | Bounded (four values; at most 5) | **Span attribute only — never a metric label** |
 
 Bucket open-ended counts (pattern count, join count) into ranges (`0`, `1`, `2-3`, `4-7`, `8+`) so
 the shape label stays bounded. Set the shape on the root immediately after parse succeeds.
@@ -181,7 +182,8 @@ Naming follows OpenTelemetry Semantic Conventions where they reach:
 A vertical may capture more than one payload, as long as each stays an event on the root span with its
 own name. Gravsearch records both ends of its translation: `gravsearch.query` holds the submitted
 Gravsearch, `gravsearch.prequery` the generated SELECT prequery actually sent to the triplestore,
-recorded right after the generate stage closes so it survives an interrupted execution.
+recorded just before the execute stage opens, and only when the prequery is sent, so it survives an interrupted
+execution.
 
 Two caveats worth stating rather than glossing: semconv scopes `db.*` to database queries, so it fits
 the generated SPARQL exactly and the client's Gravsearch only by extension; and the event carries **unredacted user input**, which is a deliberate, signed-off position for

@@ -42,6 +42,7 @@ import org.knora.webapi.responders.v2.SearchResponderV2Live
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.ProjectDataGraphsLive
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 /**
  * Shared by [[GravsearchToPrequeryTransformerE2ESpec]] and [[GravsearchToCountPrequeryTransformerE2ESpec]]:
@@ -89,12 +90,11 @@ object GravsearchInferencePipelineTestSupport {
     ) => AbstractPrequeryGenerator,
     dropOrderBy: Boolean = false,
     limitResultsToProject: Option[ProjectIri] = None,
-    scopeLuceneToProject: Boolean = false,
   )(implicit
     sf: StringFormatter,
   ): ZIO[
     AppConfig & QueryTraverser & GravsearchTypeInspectionRunner & OntologyInferencer & InferenceOptimizationService &
-      KnoraProjectService,
+      OntologyRepo & KnoraProjectService,
     Throwable,
     SelectQuery,
   ] = for {
@@ -106,7 +106,7 @@ object GravsearchInferencePipelineTestSupport {
     querySchema <-
       ZIO.fromOption(parsedQuery.querySchema).orElseFail(AssertionException(s"WhereClause has no querySchema"))
     appConfig           <- ZIO.service[AppConfig]
-    luceneScope         <- luceneScopeFor(limitResultsToProject, scopeLuceneToProject, sanitizedWhereClause)
+    luceneScope         <- luceneScopeFor(parsedQuery.constructClause, limitResultsToProject, sanitizedWhereClause)
     prequeryTransformer <-
       ZIO.attempt(
         buildTransformer(parsedQuery.constructClause, typeInspectionResult, querySchema, appConfig, luceneScope),
@@ -139,27 +139,23 @@ object GravsearchInferencePipelineTestSupport {
                            )
   } yield transformedPrequery
 
-  /**
-   * Derives the scope from the same project as `limitResultsToProject`, the way the responder does, so a golden never
-   * pairs a data graph with a missing `attachedToProject` or the reverse. A requested scope that does not resolve
-   * fails, so a golden cannot silently pin an unscoped prequery.
-   */
+  /** Derives the scope the way the responder does, so a golden pins what production generates. */
   private def luceneScopeFor(
+    constructClause: ConstructClause,
     limitResultsToProject: Option[ProjectIri],
-    scopeLuceneToProject: Boolean,
     inputWhere: WhereClause,
-  ): ZIO[KnoraProjectService, Throwable, Option[LuceneScope]] =
-    ZIO.serviceWithZIO[KnoraProjectService] { projectService =>
-      SearchResponderV2Live
-        .luceneScopeFor(
-          ProjectDataGraphsLive(projectService),
-          limitResultsToProject.filter(_ => scopeLuceneToProject),
-          inputWhere,
-        )
-        .filterOrFail(scope => scope.isDefined || !scopeLuceneToProject)(
-          AssertionException(s"No Lucene scope for limitResultsToProject = $limitResultsToProject"),
-        )
-    }
+  ): ZIO[OntologyRepo & KnoraProjectService, Throwable, Option[LuceneScope]] =
+    for {
+      ontologyRepo   <- ZIO.service[OntologyRepo]
+      projectService <- ZIO.service[KnoraProjectService]
+      scope          <- SearchResponderV2Live.deriveLuceneScope(
+                 ontologyRepo,
+                 ProjectDataGraphsLive(projectService),
+                 limitResultsToProject,
+                 constructClause,
+                 inputWhere,
+               )
+    } yield scope.luceneScope(inputWhere.patterns)
 
   /**
    * Renders one line per top-level pattern of `query.whereClause.patterns`, in traversal order, so pattern

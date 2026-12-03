@@ -24,6 +24,7 @@ import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInsp
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
@@ -60,10 +61,9 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
   private def transformQueryWithInference(
     query: String,
     limitResultsToProject: Option[ProjectIri] = None,
-    scopeLuceneToProject: Boolean = false,
   ): ZIO[
     AppConfig & QueryTraverser & GravsearchTypeInspectionRunner & OntologyInferencer & InferenceOptimizationService &
-      KnoraProjectService,
+      OntologyRepo & KnoraProjectService,
     Throwable,
     SelectQuery,
   ] =
@@ -78,7 +78,6 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
           luceneScope = luceneScope,
         ),
       limitResultsToProject = limitResultsToProject,
-      scopeLuceneToProject = scopeLuceneToProject,
     )
 
   val inputQueryWithDateNonOptionalSortCriterion: String =
@@ -643,7 +642,7 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
 
   /** Restricted to a project, with its main-resource-anchored Lucene lookups scoped to the project's data graph. */
   private def transformScoped(query: String, project: ProjectIri = anythingProject) =
-    transformQueryWithInference(query, limitResultsToProject = Some(project), scopeLuceneToProject = true)
+    transformQueryWithInference(query, limitResultsToProject = Some(project))
 
   val queryMatchTextSimple: String =
     """PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
@@ -1094,6 +1093,26 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
     test("scope a matchLabel on the main resource inside FILTER NOT EXISTS") {
       transformScoped(queryMatchLabelInFilterNotExists)
         .map(actual => assertGolden(actual.toSparql, "matchLabelInFilterNotExistsScoped"))
+    },
+    test("scope a matchFulltext to the data graph of the main resource's class") {
+      transformQueryWithInference(InferredLuceneScopeQueries.singleClassMatchFulltext)
+        .map(actual => assertGolden(actual.toSparql, "inferredScopeSingleClass"))
+    },
+    test("scope a matchFulltext to the data graphs of a UNION of two projects' classes") {
+      transformQueryWithInference(InferredLuceneScopeQueries.twoProjectUnionMatchFulltext)
+        .map(actual => assertGolden(actual.toSparql, "inferredScopeTwoProjectUnionMatchFulltext"))
+    },
+    test("scope a matchLabel to the data graphs of a UNION of two projects' classes") {
+      transformQueryWithInference(InferredLuceneScopeQueries.twoProjectUnionMatchLabel)
+        .map(actual => assertGolden(actual.toSparql, "inferredScopeTwoProjectUnionMatchLabel"))
+    },
+    test("scope a matchText to the data graphs of a UNION of two projects' classes") {
+      transformQueryWithInference(InferredLuceneScopeQueries.twoProjectUnionMatchText)
+        .map(actual => assertGolden(actual.toSparql, "inferredScopeTwoProjectUnionMatchText"))
+    },
+    test("scope a matchFulltext to the intersection of limitToProject and the inferred data graphs") {
+      transformScoped(InferredLuceneScopeQueries.twoProjectUnionMatchFulltext)
+        .map(actual => assertGolden(actual.toSparql, "inferredScopeIntersectedWithLimitToProject"))
     },
     test("transform a query anchored on a list-node value") {
       transformQueryWithInference(GravsearchInferencePipelineTestSupport.queryListNodeAnchor)

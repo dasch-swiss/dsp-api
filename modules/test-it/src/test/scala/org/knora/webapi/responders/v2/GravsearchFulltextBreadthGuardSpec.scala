@@ -32,6 +32,7 @@ import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.slice.search.FulltextBreadthGuard
 import org.knora.webapi.slice.search.FulltextBreadthGuard.BreadthKey
 import org.knora.webapi.slice.search.repo.SearchFulltextQuery
@@ -96,7 +97,7 @@ class GravsearchFulltextBreadthGuardSpec extends E2EZSpec {
   private val scopedProbe = SearchFulltextQuery.buildProbe(
     LuceneQueryString(term),
     None,
-    Some(InternalIri("http://www.knora.org/data/0803/incunabula")),
+    Some(DataGraphs(InternalIri("http://www.knora.org/data/0803/incunabula"))),
   )
 
   private val unscopedProbe = SearchFulltextQuery.buildProbe(LuceneQueryString(term), None, None)
@@ -190,19 +191,23 @@ class GravsearchFulltextBreadthGuardSpec extends E2EZSpec {
         keys      <- probed.get
       } yield assertTrue(counted.numberOfResources > 0, keys == List(unscopedProbe))
     },
-    // The probe does not measure the resource class, so a class restriction must not split the cache entry.
-    test("probes a /v2/search count once for the same term with and without a resource class") {
+    // The probe does not measure the resource class, so a class that leaves the scope as it is must not split the
+    // cache entry; a project class scopes the probe to its data graph, so its probe is another entry.
+    test("probes a /v2/search count once per scope for the same term, whatever the resource class") {
+      def classIri(iri: String) =
+        ZIO.serviceWithZIO[IriConverter](_.asResourceClassIri(iri).mapError(BadRequestException(_)))
       for {
         (probes, probe) <- countingProbe(1L)
         responder       <- responderWith(probe)
-        bookClass       <- ZIO.serviceWithZIO[IriConverter](
-                       _.asResourceClassIri("http://0.0.0.0:3333/ontology/0803/incunabula/v2#book")
-                         .mapError(BadRequestException(_)),
-                     )
-        _      <- responder.fulltextSearchCountV2("Zeitgl*", None, None, None)
-        _      <- responder.fulltextSearchCountV2("Zeitgl*", None, Some(bookClass), None)
-        probed <- probes.get
-      } yield assertTrue(probed == 1)
+        regionClass     <- classIri("http://api.knora.org/ontology/knora-api/v2#Region")
+        bookClass       <- classIri("http://0.0.0.0:3333/ontology/0803/incunabula/v2#book")
+        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, None, None)
+        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, Some(regionClass), None)
+        unscoped        <- probes.get
+        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, Some(bookClass), None)
+        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, Some(bookClass), None)
+        probed          <- probes.get
+      } yield assertTrue(unscoped == 1, probed == 2)
     },
     test("never probes a single plain term") {
       for {

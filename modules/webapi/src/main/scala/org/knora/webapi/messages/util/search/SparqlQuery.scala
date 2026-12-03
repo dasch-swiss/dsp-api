@@ -6,13 +6,12 @@
 package org.knora.webapi.messages.util.search
 
 import dsp.errors.GravsearchException
-import org.knora.sparqlbuilder.Iri
 import org.knora.webapi.*
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.search.DataGraphs
 
 /**
  * Represents something that can generate SPARQL source code.
@@ -544,22 +543,23 @@ case class SubSelectPattern(variable: QueryVariable, patterns: Seq[QueryPattern]
 }
 
 /**
- * `GRAPH <graph> { statement }`: evaluates one statement against a single named graph instead of the union graph.
- * Wraps only the Lucene `text:query` statement of a project-scoped fulltext lookup, and the constructor rejects any
- * other statement (`docs/adr/0012-graph-scoped-lucene-text-lookups.md`): every other pattern stays on the union
- * graph, because ontology-backed patterns (`rdf:type`, `rdfs:subClassOf*`) match nothing inside a project data graph.
- * The graph is rendered through the validated sparql-builder [[Iri]], so it cannot break out of `<...>`.
+ * `GRAPH <graph> { statement }`: evaluates one statement against named data graphs instead of the union graph. One
+ * graph renders as that single block; several render as a UNION of such blocks, one per graph, around the same
+ * statement, the shape [[DataGraphs.scope]] renders for sparql-builder queries; change both. Wraps only the Lucene
+ * `text:query` statement of a project-scoped fulltext lookup, and the constructor rejects any other statement
+ * (`docs/adr/0012-graph-scoped-lucene-text-lookups.md`): every other pattern stays on the union graph, because
+ * ontology-backed patterns (`rdf:type`, `rdfs:subClassOf*`) match nothing inside a project data graph.
  *
  * Opaque like [[GroupPattern]]: [[QueryTraverser]] and
  * [[org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil]] pass it through unchanged, so
  * inference never expands the wrapped statement. Unlike a [[SubSelectPattern]] it exposes the bindings of its
  * statement: [[org.knora.webapi.messages.util.search.gravsearch.transformers.PrequeryPatternOrdering]] ranks it exactly
- * as it ranks the bare statement.
+ * as it ranks the bare statement, whatever the number of graphs.
  *
- * @param graph     the named graph, e.g. a project's data graph.
+ * @param graphs    the data graphs the statement is evaluated against.
  * @param statement the single wrapped statement.
  */
-case class GraphPattern(graph: InternalIri, statement: StatementPattern) extends QueryPattern {
+case class GraphPattern(graphs: DataGraphs, statement: StatementPattern) extends QueryPattern {
   require(
     statement.pred match {
       case IriRef(pred, None) => pred.toIri == OntologyConstants.Fuseki.luceneQueryPredicate
@@ -568,16 +568,17 @@ case class GraphPattern(graph: InternalIri, statement: StatementPattern) extends
     s"GraphPattern wraps only a Lucene text:query statement, got: ${statement.toSparql}",
   )
 
-  private val graphIri: Iri = Iri.unsafeFrom(graph.value)
-
-  override def toSparql: String = s"GRAPH ${graphIri.render} {\n${statement.toSparql}}\n"
+  override def toSparql: String = {
+    val blocks = graphs.iris.map(iri => s"GRAPH ${iri.render} {\n${statement.toSparql}}\n")
+    if (blocks.size == 1) blocks.head else "{\n" + blocks.mkString("} UNION {\n") + "}\n"
+  }
 }
 
 object GraphPattern {
 
-  /** The Lucene `lookup`, wrapped in `GRAPH <dataGraph> { }` when a data graph is given. */
-  def scoped(lookup: StatementPattern, dataGraph: Option[InternalIri]): QueryPattern =
-    dataGraph.fold[QueryPattern](lookup)(GraphPattern(_, lookup))
+  /** The Lucene `lookup`, wrapped in a [[GraphPattern]] when data graphs are given. */
+  def scoped(lookup: StatementPattern, dataGraphs: Option[DataGraphs]): QueryPattern =
+    dataGraphs.fold[QueryPattern](lookup)(GraphPattern(_, lookup))
 }
 
 /**

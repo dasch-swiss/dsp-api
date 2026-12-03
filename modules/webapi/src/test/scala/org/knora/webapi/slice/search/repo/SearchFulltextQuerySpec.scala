@@ -19,6 +19,7 @@ import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
 import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
@@ -29,8 +30,11 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
   implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
 
   private val searchTerms     = LuceneQueryString("test")
-  private val scopedToProject = Some(InternalIri("http://www.knora.org/data/0001/anything"))
-  private val testResourceIri =
+  private val anything        = InternalIri("http://www.knora.org/data/0001/anything")
+  private val scopedToProject = Some(DataGraphs(anything))
+  // Given out of IRI order, so the goldens also pin that the graphs render sorted.
+  private val scopedToTwoProjects = Some(DataGraphs(InternalIri("http://www.knora.org/data/0803/incunabula"), anything))
+  private val testResourceIri     =
     ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing".toSmartIri)
   private val testStandoffIri = "http://www.knora.org/ontology/standoff#StandoffBoldTag".toSmartIri
   private val separator       = StringFormatter.INFORMATION_SEPARATOR_ONE
@@ -90,7 +94,8 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
   //  - A data graph wraps only the text:query statement in GRAPH <dataGraph> { }, in the page, count and probe
   //    queries alike, and no attachedToProject is emitted. The standoff filter and every outer pattern stay outside:
   //    the class walk reads ontology graphs, so a wider GRAPH returns no rows. Without a data graph the lookup is
-  //    unscoped (docs/adr/0012-graph-scoped-lucene-text-lookups.md).
+  //    unscoped (docs/adr/0012-graph-scoped-lucene-text-lookups.md). Several data graphs render as a UNION of such
+  //    GRAPH blocks, one per graph in IRI order, around the same statement.
   //
   // New cases use exact-text goldens (`GoldenTest`), not legacy fixtures.
   override def spec: Spec[TestEnvironment, Any] = suite("SearchFulltextQuery")(
@@ -99,7 +104,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
         val query = render(
           SearchFulltextQuery.build(
             searchTerms = searchTerms,
-            dataGraph = None,
+            dataGraphs = None,
             limitToResourceClass = None,
             limitToStandoffClass = None,
             returnFiles = false,
@@ -115,7 +120,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
         val query = render(
           SearchFulltextQuery.build(
             searchTerms = searchTerms,
-            dataGraph = None,
+            dataGraphs = None,
             limitToResourceClass = Some(testResourceIri),
             limitToStandoffClass = None,
             returnFiles = false,
@@ -133,7 +138,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
         val query = render(
           SearchFulltextQuery.build(
             searchTerms = searchTerms,
-            dataGraph = None,
+            dataGraphs = None,
             limitToResourceClass = None,
             limitToStandoffClass = None,
             returnFiles = false,
@@ -149,7 +154,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
         val query = render(
           SearchFulltextQuery.build(
             searchTerms = LuceneQueryString("test search"),
-            dataGraph = None,
+            dataGraphs = None,
             limitToResourceClass = Some(testResourceIri),
             limitToStandoffClass = Some(testStandoffIri),
             returnFiles = true,
@@ -177,7 +182,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
         val query = render(
           SearchFulltextQuery.build(
             searchTerms = searchTerms,
-            dataGraph = scopedToProject,
+            dataGraphs = scopedToProject,
             limitToResourceClass = Some(testResourceIri),
             limitToStandoffClass = None,
             returnFiles = false,
@@ -193,7 +198,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
         val query = render(
           SearchFulltextQuery.build(
             searchTerms = LuceneQueryString("test search"),
-            dataGraph = scopedToProject,
+            dataGraphs = scopedToProject,
             limitToResourceClass = Some(testResourceIri),
             limitToStandoffClass = Some(testStandoffIri),
             returnFiles = true,
@@ -211,12 +216,35 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
         assertGolden(query.sparql, "scopedProbeWithStandoff")
       },
     ),
+    suite("scoped to two projects")(
+      test("count query with class limit") {
+        val query = render(
+          SearchFulltextQuery.build(
+            searchTerms = searchTerms,
+            dataGraphs = scopedToTwoProjects,
+            limitToResourceClass = Some(testResourceIri),
+            limitToStandoffClass = None,
+            returnFiles = false,
+            separator = None,
+            limit = 1,
+            offset = 0,
+            countQuery = true,
+          ),
+        )
+        assertGolden(query.sparql, "twoGraphsCountWithClass")
+      },
+      test("probe query with standoff") {
+        val query =
+          SearchFulltextQuery.buildProbe(LuceneQueryString("test search"), Some(testStandoffIri), scopedToTwoProjects)
+        assertGolden(query.sparql, "twoGraphsProbeWithStandoff")
+      },
+    ),
     suite("escaping of user input")(
       test("apostrophe in search term is correctly escaped") {
         // The caller passes the raw user input — the typed Literal hole handles SPARQL escaping.
         val actual = SearchFulltextQuery.build(
           searchTerms = LuceneQueryString("Knight's"),
-          dataGraph = None,
+          dataGraphs = None,
           limitToResourceClass = None,
           limitToStandoffClass = None,
           returnFiles = false,
@@ -232,7 +260,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
       test("double quote in search term is correctly escaped") {
         val actual = SearchFulltextQuery.build(
           searchTerms = LuceneQueryString("""say "hello""""),
-          dataGraph = None,
+          dataGraphs = None,
           limitToResourceClass = None,
           limitToStandoffClass = None,
           returnFiles = false,
@@ -249,7 +277,7 @@ class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
       test("should fail when separator is missing for non-count query") {
         val effect = SearchFulltextQuery.build(
           searchTerms = searchTerms,
-          dataGraph = None,
+          dataGraphs = None,
           limitToResourceClass = None,
           limitToStandoffClass = None,
           returnFiles = false,

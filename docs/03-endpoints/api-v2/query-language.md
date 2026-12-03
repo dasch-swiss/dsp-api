@@ -407,7 +407,9 @@ pass an explicit hit limit of 1,000,000 to the full-text index instead of inheri
 default of 10,000, so a broad or wildcard term is not truncated to an arbitrary subset.
 With the `limitToProject` parameter, a lookup on the main resource or on one of its own values counts only
 that project's hits against the limit; a lookup on a linked resource or its values is not scoped and counts
-hits from every project.
+hits from every project. The same holds without `limitToProject` when the main resource is typed with classes of
+project ontologies (see [Project scoping from resource classes](#project-scoping-from-resource-classes)): then only
+the hits of those classes' projects count.
 
 In all four full-text functions (`knora-api:matchText`, `knora-api:matchLabel`,
 `knora-api:matchTextInStandoff` and `knora-api:matchFulltext`), a search term containing
@@ -726,15 +728,16 @@ structured criteria in one query.
 `matchFulltext` covers the same fields as the `GET /v2/search/{term}` endpoint and passes the same explicit hit
 limit to the full-text index, so a broad term is not silently truncated.
 With the `limitToProject` parameter and `matchFulltext` on the main resource, the lookup is scoped to that
-project. `matchFulltext` on a linked resource is not scoped, because a linked resource may belong to another
-project.
+project; typing the main resource with project classes scopes it too (see
+[Project Scoping from Resource Classes](#project-scoping-from-resource-classes)). `matchFulltext` on a linked
+resource is not scoped, because a linked resource may belong to another project.
 
 Like `/v2/search`, a `matchFulltext` term with a wildcard or more than one word is checked for breadth: if the
 full-text index matches more candidates than can be searched efficiently (more than 250,000 by default), the
 query, or the count query, is refused with `400 Bad Request` and a message asking for a more specific term.
 The check runs alongside the query; if it has not finished a few seconds after the query has, the query's
 results are returned, and the term is refused on the next request.
-When the lookup is scoped to a project, only that project's candidates count.
+When the lookup is scoped to projects, only those projects' candidates count.
 
 The first argument is a variable representing a resource (main or linked). The
 second argument is a string literal containing the search terms, with the same
@@ -758,6 +761,25 @@ the deletion check is on the matched list node, not on the intervening list valu
 As with `knora-api:matchText`, a search term containing `"`, `\`, or a newline is safely
 escaped before being passed to the full-text index, and is otherwise passed through to
 Lucene as-is.
+
+#### Project Scoping from Resource Classes
+
+Typing the main resource with classes of project ontologies scopes its full-text lookup to those projects, as
+`limitToProject` does for one project. The results are the same as without the scope, as only the projects whose
+classes the main resource may have can hold a match; the query only gets faster. A query over the resources of two
+projects types the main resource with a UNION:
+
+```sparql
+{ ?mainRes a ekws:Object . } UNION { ?mainRes a sva:Object . }
+FILTER knora-api:matchFulltext(?mainRes, "Basel")
+```
+
+- Every branch of the UNION must type the main resource with a project class; otherwise the lookup is not scoped.
+- A class of a built-in or shared ontology (such as `knora-api:Resource`), a type given by a variable, or a type
+  statement only inside `OPTIONAL`, `MINUS` or `FILTER NOT EXISTS` does not scope the lookup.
+- Together with `limitToProject`, the lookup is scoped to the projects both name.
+- This applies to `knora-api:matchFulltext` and `knora-api:matchLabel` on the main resource and to
+  `knora-api:matchText` and `knora-api:matchTextInStandoff` on its own values, the lookups `limitToProject` scopes.
 
 ### Filtering on Resource IRIs
 
