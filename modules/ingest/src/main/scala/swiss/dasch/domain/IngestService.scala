@@ -57,7 +57,8 @@ class IngestServiceLive(
       _        <- projectService.findOrCreateProject(ref.belongsToProject)
       assetDir <- ensureAssetDirectoryExists(ref)
       asset    <- ingestAsset(fileToIngest, assetDir)
-                 .tapError(_ => tryCleanup(assetDir).logError.ignore)
+                 // onError, not tapError: it also runs when the ingest is interrupted, e.g. while the API drains.
+                 .onError(_ => tryCleanup(assetDir).logError.ignore)
                  .mapError {
                    case e: SipiCliError => e.copy(uploadFilename = Some(fileToIngest.filename.toString))
                    case e               => e
