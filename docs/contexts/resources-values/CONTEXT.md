@@ -21,17 +21,17 @@ aggregate root and the consistency scope for everything a researcher edits.
 - File Values remain here because they are Values. They reference Assets but do not transfer Resource
   ownership to the Assets context.
 - `ResourceIri` is a shared-kernel value type; Resource details cross a context boundary only
-  through a port that the consuming context declares.
+  through the contract Resources & Values publishes, called from the consumer's own gateway.
 - Resources & Values is the sole reader and writer of the project data graphs
   ([ADR-0011](../../adr/0011-cross-context-access-ports-and-adapters.md) decision 1).
 - A project's Resources, Values and list nodes live in exactly one data graph, derived only by
   `ProjectService.projectDataNamedGraphV2`. Graph-scoped text lookups rely on it
   ([ADR-0012](../../adr/0012-graph-scoped-lucene-text-lookups.md)): a Resource, Value or list node stored
   in any other graph is invisible to a lookup scoped to its project.
-- It implements the `InstanceUsage` port that Data Model declares, as an adapter next to its own
-  data.
-- It implements the `ResourceSearch` port that Search declares. The SPARQL generation and result
-  assembly for Gravsearch and full-text search live behind that adapter, because they encode how a
+- Its contract answers Data Model's `InstanceUsage` gateway: whether a Class or Property is used by
+  any Resource.
+- Its contract carries the search operation that Search's `ResourceSearch` gateway calls. The SPARQL
+  generation and result assembly for Gravsearch and full-text search live behind that operation, because they encode how a
   Resource and its Values are stored as triples.
 
 ## Language
@@ -71,7 +71,7 @@ lock.
 _Avoid_: Token, permission, ProjectAdminGrant (the proof of the project-admin role, a separate thing)
 
 **Prequery / main query**:
-The two-phase internal query process behind the **ResourceSearch port** that first identifies paged
+The two-phase internal query process behind the search operation of the **Resources & Values** contract that first identifies paged
 Resource IRIs and then retrieves complete Resources.
 _Avoid_: Two public searches
 
@@ -88,10 +88,11 @@ _Avoid_: Two public searches
 - Every **Resource** and **Value** write states an **Access request** and runs only with the
   **Grant** the gate answers it with; the gate decides visibility before the level, so a write
   never answers about an object the caller cannot see.
-- **Resources & Values** implements the **InstanceUsage** port for **Data Model**, so the
-  compile-time edge runs from Resources & Values to Data Model and the graph stays acyclic.
-- **Resources & Values** implements the **ResourceSearch port** for **Search**, so the compile-time
-  edge runs from Resources & Values to Search.
+- **Data Model**'s **InstanceUsage** gateway calls the **Resources & Values** contract, so the
+  compile-time edge runs from Data Model to that contract, which depends only on the shared kernel; the
+  graph stays acyclic.
+- **Search**'s **ResourceSearch gateway** calls the **Resources & Values** contract, so the
+  compile-time edge runs from Search to that contract.
 - **Search** returns **Resources**.
 
 ## Example dialogue
