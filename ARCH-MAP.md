@@ -1573,10 +1573,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/fuseki/healthcheck.sh`
     - `modules/fuseki/README.md`
     - `MODULE.bazel`
-- **Depends on**: build-toolchain (rules_oci, `//tools/oci:defs.bzl` `oci_stamped_labels`, the generated
-    `@dsp_image_versions//:defs.bzl`), plus the upstream Apache Jena Fuseki distribution fetched by exact
-    version and sha256, and the shared `@tini_*`, `@static_curl_*`, `@otel_javaagent` and `@pyroscope_otel`
-    artifacts.
+- **Depends on**: build-toolchain (rules_oci, the generated `@dsp_image_versions//:defs.bzl`), plus the
+    upstream Apache Jena Fuseki distribution fetched by exact version and sha256, and the shared `@tini_*`,
+    `@static_curl_*`, `@otel_javaagent` and `@pyroscope_otel` artifacts.
 - **Used by**: webapi-triplestore (remote-owned over HTTP and SPARQL, the sole in-process client), testkit
     (`FusekiTestContainer`, image ref injected as `FUSEKI_IMAGE`), webapi-app (`docker-compose.yml` `db`
     service), frontend (`frontend/justfile`'s `e2e-images-load` loads `:load` for the app's E2E stack), observability (`grafana-dashboards/fuseki` reads the OTLP `service.version` attribute this
@@ -1591,6 +1590,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `=pw` is still present after substitution, so the container fails to boot).
     - The Jena engine version (`FUSEKI_DIST_VERSION`) and the image's own OCI tag are two deliberately
         separate version spaces and must not be conflated - enforcement: docs-only.
+    - The image's labels carry no git value (no `STABLE_GIT_*`, no `oci_stamped_labels`), so an unchanged
+        image keeps its digest across dsp-api releases and a digest-pinned deploy does not restart Fuseki -
+        enforcement: structure for the labels (a plain `FUSEKI_LABELS` dict, which cannot stamp); docs-only
+        against swapping in a stamped labels target as knora-api uses (the `FUSEKI_LABELS` comment; manual
+        digest check in `docs/05-internals/development/third-party.md`).
     - Wiring: shared inventory. The dataset assembly is one hand-maintained Turtle file loaded from
         `/fuseki/configuration/`, installed from the image on every start; image layers are individually
         named `pkg_tar` and `pkg_files` targets registered by hand in the `oci_image.tars` list.
@@ -1605,6 +1609,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `SKIP_AUTO_INDEX_REBUILD=true` opts out and leaves the index stale.
     - The image keeps no `USER` directive because ops-deploy expects the root-uid contract, a different
         constraint from sipi's NFS rationale.
+- **Fingerprint**: `6f5a5b276128`
 
 ### bagit
 

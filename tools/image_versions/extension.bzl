@@ -5,8 +5,9 @@ BUILD files cannot `load()` from MODULE.bazel, so this module extension takes th
 and generates a small `@dsp_image_versions//:defs.bzl` that BUILD files load. It
 is consumed by modules/fuseki/BUILD.bazel (image env: FUSEKI_VERSION + the OTLP
 service.version resource attribute) and modules/webapi buildinfo (the /version
-report). The Fuseki *image* tag is NOT here — the image is versioned by
-release-please (git version, stamped into the image label), like knora-api.
+report). The Fuseki *image* tag is NOT here — the image is tagged with the
+release-please (git) version at push time, like knora-api, but no git value is
+stamped into its labels.
 
 (sipi needs no entry here: its version is extracted from the pulled base image's
 OCI label — see //tools/buildinfo oci_config_label — so the MODULE.bazel digest

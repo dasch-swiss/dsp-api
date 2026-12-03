@@ -2,7 +2,6 @@ load("@dsp_image_versions//:defs.bzl", "FUSEKI_DIST_VERSION")
 load("@rules_oci//oci:defs.bzl", "oci_image", "oci_image_index", "oci_load", "oci_push")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
-load("//tools/oci:defs.bzl", "oci_stamped_labels")
 
 # rules_oci has no ADD-from-URL or apt-install, so the Fuseki tarball and tini/curl
 # are prefetched hermetically in MODULE.bazel (@fuseki_dist, @tini_{amd64,arm64},
@@ -106,29 +105,21 @@ pkg_tar(
     package_dir = "/usr/local/lib",
 )
 
-# org.opencontainers.image.* labels + stamped version/revision (see
-# oci_stamped_labels' doc in //tools/oci:defs.bzl). `.version`/`.revision` are
-# stamped from git (STABLE_GIT_VERSION / STABLE_GIT_COMMIT), so the Fuseki image
-# is versioned by release-please exactly like knora-api. The Jena
-# engine (jar) version is NOT the image version — it's carried separately in the
-# image env (FUSEKI_VERSION + the OTLP service.version resource attribute).
-oci_stamped_labels(
-    name = "image_labels",
-    labels = {
-        "maintainer": "support@dasch.swiss",
-        "org.opencontainers.image.authors": "DaSCH — https://dasch.swiss",
-        "org.opencontainers.image.description": "Fuseki is a SPARQL 1.1 server with a web interface, backed by the Apache Jena TDB RDF triple store.",
-        "org.opencontainers.image.documentation": "https://jena.apache.org/documentation/fuseki2/",
-        "org.opencontainers.image.licenses": "(Apache-2.0 AND (GPL-2.0 WITH Classpath-exception-2.0) AND GPL-3.0)",
-        "org.opencontainers.image.source": "https://github.com/dasch-swiss/dsp-api",
-        "org.opencontainers.image.title": "Apache Jena Fuseki",
-        "org.opencontainers.image.url": "https://github.com/dasch-swiss/dsp-api/tree/main/modules/fuseki",
-    },
-    stamp_labels = {
-        "org.opencontainers.image.revision": "STABLE_GIT_COMMIT",
-        "org.opencontainers.image.version": "STABLE_GIT_VERSION",
-    },
-)
+# Static labels only, as a plain dict (which cannot stamp): never use
+# oci_stamped_labels or git values (STABLE_GIT_*) here. An unchanged image must keep
+# its digest across dsp-api releases, so a deploy that pins it by digest does not
+# restart the triplestore. The Jena engine version is carried in the image env
+# (FUSEKI_VERSION + the OTLP service.version resource attribute).
+FUSEKI_LABELS = {
+    "maintainer": "support@dasch.swiss",
+    "org.opencontainers.image.authors": "DaSCH — https://dasch.swiss",
+    "org.opencontainers.image.description": "Fuseki is a SPARQL 1.1 server with a web interface, backed by the Apache Jena TDB RDF triple store.",
+    "org.opencontainers.image.documentation": "https://jena.apache.org/documentation/fuseki2/",
+    "org.opencontainers.image.licenses": "(Apache-2.0 AND (GPL-2.0 WITH Classpath-exception-2.0) AND GPL-3.0)",
+    "org.opencontainers.image.source": "https://github.com/dasch-swiss/dsp-api",
+    "org.opencontainers.image.title": "Apache Jena Fuseki",
+    "org.opencontainers.image.url": "https://github.com/dasch-swiss/dsp-api/tree/main/modules/fuseki",
+}
 
 # No `user` (root): ops-deploy expects the root-uid contract. HEALTHCHECK isn't
 # emitted (rules_oci can't); it's a docker-compose concern.
@@ -157,7 +148,7 @@ oci_image(
         "JAVA_VERSION": "jdk-25.0.5.1+2",
     },
     exposed_ports = ["3030"],
-    labels = ":image_labels",
+    labels = FUSEKI_LABELS,
     volumes = ["/fuseki"],
     workdir = "/jena-fuseki",
     tars = [
@@ -193,7 +184,7 @@ oci_image(
         "OTEL_RESOURCE_ATTRIBUTES": "service.version=" + FUSEKI_DIST_VERSION,
     },
     exposed_ports = ["3030"],
-    labels = ":image_labels",
+    labels = FUSEKI_LABELS,
     volumes = ["/fuseki"],
     workdir = "/jena-fuseki",
     tars = [

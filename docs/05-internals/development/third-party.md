@@ -60,6 +60,13 @@ The required Docker image versions of Sipi and Fuseki are also declared in `MODU
   the image's OCI label rather than a separate version string.
 - **Fuseki** is declared via `image_versions.fuseki` and consumed through `@dsp_image_versions`.
 
+The `knora-sipi` and `apache-jena-fuseki` images carry no dsp-api version or git commit label: their labels
+are static or come from the pinned base image. An image whose inputs did not change therefore keeps its
+digest across dsp-api releases, even though each release tags it with the new version, and a deploy that
+pins images by digest does not restart Sipi or Fuseki. Do not stamp git values into these images' labels.
+To check, build `//modules/fuseki:index` (or `//modules/sipi:index`) twice with different
+`--workspace_status_command` scripts and compare the digest in each output's `index.json`.
+
 ### Bumping Sipi
 
 The Sipi version lives in **one place**: the two `oci.pull` digests in `MODULE.bazel`. There is no

@@ -144,8 +144,8 @@ target's `env`), not by reading a version-report object.
 - Prefer deriving a value from the artifact itself over a redundant copy: the **sipi** version is read
   from the pinned base image's `org.opencontainers.image.version` OCI label
   (`//tools/buildinfo:oci_config_label`); the MODULE.bazel digest is its sole source.
-- The **fuseki** image is versioned by **release-please** (git version, stamped into
-  `org.opencontainers.image.version`), exactly like knora-api — not by a hand-typed tag.
+- The **fuseki** image is tagged with the **release-please** (git) version like knora-api — not by a
+  hand-typed tag — but no git value is stamped into its labels, so an unchanged image keeps its digest.
   The one thing declared in-repo is the **Jena dist (jar) version** (`FUSEKI_DIST_VERSION` in
   `MODULE.bazel`), which drives the `@fuseki_dist` tarball URL, the `/version` report, and the image's
   OTLP `service.version` resource attribute (which surfaces the deployed engine version in Grafana). It
