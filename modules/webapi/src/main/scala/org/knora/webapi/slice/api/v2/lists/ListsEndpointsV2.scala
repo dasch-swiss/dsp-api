@@ -8,7 +8,6 @@ package org.knora.webapi.slice.api.v2.lists
 import sttp.tapir.*
 import zio.*
 
-import dsp.valueobjects.UuidUtil
 import org.knora.webapi.slice.admin.domain.model.ListProperties.ListIri
 import org.knora.webapi.slice.api.v2.ApiV2
 import org.knora.webapi.slice.common.api.BaseEndpoints
@@ -22,7 +21,7 @@ final class ListsEndpointsV2(base: BaseEndpoints) {
     path[ListIri]
       .name("listIri")
       .description("The iri to a list.")
-      .example(ListIri.unsafeFrom("http://rdfh.ch/lists/0001/" + UuidUtil.makeRandomBase64EncodedUuid))
+      .example(ListIri.unsafeFrom("http://rdfh.ch/lists/0001/treeList01"))
 
   val getV2Lists = base
     .publicPolicyEndpointWithUser(publicReason)

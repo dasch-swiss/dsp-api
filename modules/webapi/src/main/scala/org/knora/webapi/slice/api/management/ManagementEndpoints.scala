@@ -37,6 +37,10 @@ object VersionResponse {
     BuildInfo.sipi.split(":").last,
   )
 
+  // Not `current`: the spec is generated at build time, and stamped values would change it on every commit.
+  val example: VersionResponse =
+    VersionResponse("v41.1.0", "a1b2c3d4e", "2026-12-01T12:00:00Z", "6.2.0", "3.8.4", "v31.0.0")
+
   implicit val codec: JsonCodec[VersionResponse] = DeriveJsonCodec.gen[VersionResponse]
 }
 
@@ -74,7 +78,7 @@ final case class ManagementEndpoints(baseEndpoints: BaseEndpoints) {
     .publicPolicyEndpoint(publicReason)
     .get
     .in("version")
-    .out(jsonBody[VersionResponse].example(VersionResponse.current))
+    .out(jsonBody[VersionResponse].example(VersionResponse.example))
     .description(s"Get version information. $publicRequirement")
 
   val getHealth = baseEndpoints
