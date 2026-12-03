@@ -32,6 +32,8 @@ class AppConfigSpec extends ZIOSpecDefault {
       } yield {
         assertTrue(
           appConfig.sipi.timeout == Duration.ofSeconds(120),
+          appConfig.knoraApi.shutdown.drainBudget == Duration.ofSeconds(10),
+          appConfig.knoraApi.shutdown.gracefulShutdownTimeout == Duration.ofSeconds(5),
           appConfig.triplestore.queryTimeout == Duration.ofSeconds(20),
           appConfig.triplestore.gravsearchTimeout == Duration.ofSeconds(120),
           appConfig.triplestore.searchTimeout == Duration.ofSeconds(60),

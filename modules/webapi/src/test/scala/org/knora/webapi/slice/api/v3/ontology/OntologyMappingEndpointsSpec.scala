@@ -11,6 +11,7 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.KnoraApi
+import org.knora.webapi.config.ShutdownConfig
 import org.knora.webapi.slice.admin.domain.model.Email
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.model.UserIri
@@ -44,7 +45,10 @@ class OntologyMappingEndpointsSpec extends ZIOSpecDefault {
   private val baseEndpoint = V3BaseEndpoint(
     stubAuthenticator,
     new AuthorizationRestService(null, null),
-    ServiceTokenVerifier(TrustedServiceKeys.empty, KnoraApi("0.0.0.0", 3333, "http", "localhost", 3333, 3333)),
+    ServiceTokenVerifier(
+      TrustedServiceKeys.empty,
+      KnoraApi("0.0.0.0", 3333, "http", "localhost", 3333, 3333, ShutdownConfig(10.seconds, 5.seconds)),
+    ),
   )
   private val endpoints = new OntologyMappingEndpoints(baseEndpoint)
 

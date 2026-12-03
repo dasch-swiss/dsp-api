@@ -22,6 +22,7 @@ import org.knora.jwt.Ed25519TestSigner
 import org.knora.jwt.JwtClaim
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.KnoraApi
+import org.knora.webapi.config.ShutdownConfig
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.messages.util.KnoraSystemInstances.Users.AnonymousUser
 import org.knora.webapi.slice.admin.domain.model.User
@@ -57,8 +58,9 @@ class V3BaseEndpointSpec extends ZIOSpecDefault {
   private val trustedKeys = TrustedServiceKeys
     .parse(s"""[{"name":"svc-a","kid":"a-1","publicKey":"${Ed25519TestSigner.spkiBase64(serviceKeys.getPublic)}"}]""")
     .fold(e => throw new IllegalStateException(e), identity)
-  private val knoraApi = KnoraApi("0.0.0.0", 3333, "https", "api.example.org", 443, 3333)
-  private val now      = 1_800_000_000L
+  private val knoraApi =
+    KnoraApi("0.0.0.0", 3333, "https", "api.example.org", 443, 3333, ShutdownConfig(10.seconds, 5.seconds))
+  private val now = 1_800_000_000L
 
   private val serviceClaim = JwtClaim(
     issuer = Some("svc-a"),

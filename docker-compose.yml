@@ -85,6 +85,9 @@ services:
 
   api:
     image: daschswiss/knora-api:latest
+    # Above the API's own worst-case stop of about 17 s (drain budget 10 s, graceful shutdown 5 s, event loops 2 s),
+    # so `docker compose stop` lets it drain instead of killing it after Docker's default 10 s.
+    stop_grace_period: 20s
     # Health-gate the dependencies: the API does a single triplestore availability
     # check at startup (core/Db.scala) with no retry and dies if it isn't ready, so
     # it must not start before Fuseki (db) is healthy. Short-form depends_on only
