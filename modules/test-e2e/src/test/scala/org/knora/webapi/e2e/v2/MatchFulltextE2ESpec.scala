@@ -18,6 +18,7 @@ import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.rdf.JsonLDObject
 import org.knora.webapi.messages.util.rdf.JsonLDString
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.rootUser
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.testservices.ResponseOps.assert200
 import org.knora.webapi.testservices.ResponseOps.assert400
 import org.knora.webapi.testservices.TestApiClient
@@ -112,17 +113,17 @@ class MatchFulltextE2ESpec extends E2EZSpec {
     actualCount <- ZIO.fromEither(jsonLd.body.getRequiredInt(OntologyConstants.SchemaOrg.NumberOfItems))
   } yield actualCount
 
-  private def newEndpointCount(query: String) = for {
-    response    <- TestApiClient.postJsonLdDocument(uri"/v2/searchextended/count", query)
+  private def newEndpointCount(query: String, user: Option[User] = None) = for {
+    response    <- TestApiClient.postJsonLdDocument(uri"/v2/searchextended/count", query, user)
     jsonLd      <- response.assert200
     actualCount <- ZIO.fromEither(jsonLd.body.getRequiredInt(OntologyConstants.SchemaOrg.NumberOfItems))
   } yield actualCount
 
-  // The IRIs of the main resources on every page of a Gravsearch query that ends without OFFSET, as the system
-  // administrator, so that no resource is hidden from the page that the count includes.
-  private def allMainResources(query: String) = {
+  // The IRIs of the main resources on every page of a Gravsearch query that ends without OFFSET. Page and count
+  // check the user's read access, so compare them for the same user.
+  private def allMainResources(query: String, user: Option[User]) = {
     def page(offset: Int) = for {
-      response <- TestApiClient.postJsonLdDocument(uri"/v2/searchextended", s"$query OFFSET $offset", rootUser)
+      response <- TestApiClient.postJsonLdDocument(uri"/v2/searchextended", s"$query OFFSET $offset", user)
       jsonLd   <- response.assert200
       resources = jsonLd.body.getArray("@graph").fold(Seq(jsonLd.body))(_.value.collect { case o: JsonLDObject => o })
     } yield resources.flatMap(_.value.get("@id")).collect { case JsonLDString(iri) => iri }
@@ -303,13 +304,20 @@ class MatchFulltextE2ESpec extends E2EZSpec {
             |    { ?mainRes a anything:Thing . } UNION { ?mainRes a incunabula:page . }
             |    FILTER knora-api:matchFulltext(?mainRes, "sind")
             |}""".stripMargin
+        // The anything:Thing matches only through values of a resource that anonymous users cannot read.
+        val projectMembersOnly = "http://rdfh.ch/0001/a-thing-with-text-values"
         for {
-          resources <- allMainResources(query)
-          count     <- newEndpointCount(query)
+          resources          <- allMainResources(query, Some(rootUser))
+          count              <- newEndpointCount(query, Some(rootUser))
+          anonymousResources <- allMainResources(query, None)
+          anonymousCount     <- newEndpointCount(query, None)
         } yield assertTrue(
           resources.exists(_.startsWith("http://rdfh.ch/0001/")),
           resources.exists(_.startsWith("http://rdfh.ch/0803/")),
           resources.distinct.size == count,
+          !anonymousResources.contains(projectMembersOnly),
+          anonymousResources.distinct.size == anonymousCount,
+          anonymousCount == count - 1,
         )
       },
       test("limitToProject leaves a lookup on a linked resource of another project unscoped") {

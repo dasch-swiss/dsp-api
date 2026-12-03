@@ -8,9 +8,12 @@ package org.knora.webapi.messages.util.search.gravsearch.prequery
 import zio.Task
 import zio.ZIO
 
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import scala.collection.mutable
 
 import dsp.errors.*
+import org.knora.sparqlbuilder.Variable
 import org.knora.webapi.*
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
@@ -23,6 +26,8 @@ import org.knora.webapi.messages.util.search.gravsearch.transformers.SparqlTrans
 import org.knora.webapi.messages.util.search.gravsearch.transformers.WhereTransformer
 import org.knora.webapi.messages.util.search.gravsearch.types.*
 import org.knora.webapi.messages.v2.responder.valuemessages.DateValueContentV2
+import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.resources.repo.PermissionSetReadCheck
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
 
@@ -36,6 +41,7 @@ import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
  * @param luceneScope           set when the main resource's data graphs are known, from `limitToProject` or from the
  *                              main resource's classes; scopes the Lucene lookups anchored on the main resource to
  *                              those data graphs.
+ * @param user                  the requesting user, whose read access the prequery checks (see [[readChecksFor]]).
  */
 abstract class AbstractPrequeryGenerator(
   constructClause: ConstructClause,
@@ -43,6 +49,7 @@ abstract class AbstractPrequeryGenerator(
   querySchema: ApiV2Schema,
   searchValueMinLength: Int,
   luceneScope: Option[LuceneScope],
+  user: User,
 ) extends WhereTransformer {
 
   /**
@@ -177,6 +184,8 @@ abstract class AbstractPrequeryGenerator(
       .empty[QueryVariable, Set[GeneratedQueryVariable]] :: valueVariablesAutomaticallyGenerated
 
     variablesInUnionBlocks = Set.empty[QueryVariable] :: variablesInUnionBlocks
+
+    readCheckScopes = ReadCheckScope(Set.empty, Set.empty, isolated = true) :: readCheckScopes
   }
 
   /**
@@ -187,6 +196,24 @@ abstract class AbstractPrequeryGenerator(
     valueVariablesAutomaticallyGenerated = valueVariablesAutomaticallyGenerated.tail
 
     variablesInUnionBlocks = variablesInUnionBlocks.tail
+
+    readCheckScopes = readCheckScopes.tail
+  }
+
+  override def enteringOptionalBlock(): Task[Unit] = ZIO.attempt {
+    readCheckScopes = ReadCheckScope(Set.empty, Set.empty, isolated = false) :: readCheckScopes
+  }
+
+  override def leavingOptionalBlock(): Task[Unit] = ZIO.attempt {
+    readCheckScopes = readCheckScopes.tail
+  }
+
+  override def enteringNegationBlock(): Task[Unit] = ZIO.attempt {
+    negationDepth += 1
+  }
+
+  override def leavingNegationBlock(): Task[Unit] = ZIO.attempt {
+    negationDepth -= 1
   }
 
   private def inUnionBlock: Boolean =
@@ -261,6 +288,99 @@ abstract class AbstractPrequeryGenerator(
    */
   val mainResourceVariable: QueryVariable =
     GravsearchQueryChecker.mainResourceVariable(constructClause).fold(error => throw error, identity)
+
+  /**
+   * What is in force in one group of the WHERE clause: the entities whose read check is, and the owners whose
+   * project variable is bound. A UNION branch is `isolated`: its solutions are joined with the enclosing group only
+   * afterwards, so a check or binding outside it does not cover it. An OPTIONAL sees the bindings of its enclosing
+   * group.
+   */
+  private case class ReadCheckScope(checked: Set[Entity], projectBound: Set[Entity], isolated: Boolean)
+
+  // The main resource is checked, and its project bound, at the top level by `mainResourceReadChecks`.
+  private var readCheckScopes: List[ReadCheckScope] =
+    List(ReadCheckScope(Set(mainResourceVariable), Set(mainResourceVariable), isolated = true))
+
+  // MINUS and FILTER NOT EXISTS keep matching regardless of visibility.
+  private var negationDepth = 0
+
+  private def inForce(in: ReadCheckScope => Set[Entity])(entity: Entity): Boolean = {
+    val (nested, outer) = readCheckScopes.span(!_.isolated)
+    (nested ++ outer.headOption).exists(scope => in(scope).contains(entity))
+  }
+
+  private def isReadChecked(entity: Entity): Boolean = inForce(_.checked)(entity)
+  private def isProjectBound(owner: Entity): Boolean = inForce(_.projectBound)(owner)
+
+  private def markReadChecked(entity: Entity): Unit =
+    readCheckScopes = readCheckScopes.head.copy(checked = readCheckScopes.head.checked + entity) :: readCheckScopes.tail
+
+  private def markProjectBound(owner: Entity): Unit =
+    readCheckScopes =
+      readCheckScopes.head.copy(projectBound = readCheckScopes.head.projectBound + owner) :: readCheckScopes.tail
+
+  /** The generated variable holding the project of `owner`; it cannot clash with a user variable. */
+  private def projectVariableOf(owner: Entity): QueryVariable = owner match {
+    case QueryVariable(name) => QueryVariable(name + "__readProject")
+    case IriRef(iri, _)      => QueryVariable("readProject__" + sha256Hex(iri.toString).take(16))
+    case other               => throw GravsearchException(s"Cannot check read access to ${other.toSparql}")
+  }
+
+  private def sha256Hex(value: String): String =
+    MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)).map("%02x".format(_)).mkString
+
+  private def bindProjectOf(owner: Entity): StatementPattern =
+    StatementPattern(
+      subj = owner,
+      pred = IriRef(OntologyConstants.KnoraBase.AttachedToProject.toSmartIri),
+      obj = projectVariableOf(owner),
+    )
+
+  private def sparqlVariable(variable: QueryVariable): Variable =
+    Variable.from(variable.variableName).fold(msg => throw GravsearchException(msg), identity)
+
+  /**
+   * The patterns that keep only a readable `obj`: optionally the binding of the project of `owner` (`obj` itself for a
+   * resource, the containing resource for a value), and the check. Nothing if the user reads everything.
+   */
+  private def readCheckPatterns(obj: QueryVariable, owner: Entity, bindProject: Boolean): Seq[QueryPattern] = {
+    val project = projectVariableOf(owner)
+    val check   = PermissionSetReadCheck(sparqlVariable(obj), sparqlVariable(project), user)
+    if (PermissionSetReadCheck.isUnchecked(user)) Seq.empty
+    else Option.when(bindProject)(bindProjectOf(owner)).toSeq :+ PermissionReadCheckPattern(obj, project, check)
+  }
+
+  /**
+   * The check of `obj` in the current group, unless a negation block (which keeps matching regardless of visibility)
+   * or an enclosing group already has it. The owner's project is bound here unless an enclosing group binds it.
+   */
+  private def readChecksFor(obj: QueryVariable, owner: Entity): Seq[QueryPattern] =
+    if (negationDepth > 0 || isReadChecked(obj)) Seq.empty
+    else {
+      val patterns = readCheckPatterns(obj, owner, bindProject = !isProjectBound(owner))
+      if (patterns.nonEmpty) {
+        markReadChecked(obj)
+        markProjectBound(owner)
+      }
+      patterns
+    }
+
+  /** The read check of a resource variable, if the type inspection says it is a resource. */
+  private def resourceReadChecks(entity: Entity): Seq[QueryPattern] = entity match {
+    case resourceVar: QueryVariable if typeInspectionResult.getTypeOfEntity(resourceVar).exists {
+          case info: NonPropertyTypeInfo => info.isResourceType
+          case _                         => false
+        } =>
+      readChecksFor(resourceVar, resourceVar)
+    case _ => Seq.empty
+  }
+
+  /**
+   * The check of the main resource, which the query traverser adds at the top level after the query is traversed,
+   * so that it applies however the input query places the main resource.
+   */
+  def mainResourceReadChecks: Seq[QueryPattern] =
+    readCheckPatterns(mainResourceVariable, mainResourceVariable, bindProject = true)
 
   /**
    * Creates additional statements for a non property type (e.g., a resource).
@@ -552,7 +672,7 @@ abstract class AbstractPrequeryGenerator(
               Seq(
                 statementPatternToInternalSchema(statementPattern, typeInspectionResult),
                 valueObjectIsNotDeleted,
-              ) ++ orderByStatement
+              ) ++ orderByStatement ++ readChecksFor(objectVar, statementPattern.subj)
             } else {
               // The variable doesn't refer to a value object. Just convert the statement pattern to the internal schema.
               Seq(statementPatternToInternalSchema(statementPattern, typeInspectionResult))
@@ -658,6 +778,10 @@ abstract class AbstractPrequeryGenerator(
         // No. look at the statement's subject, predicate, and object and generate additional statements if needed based on the given type information.
         // transform the originally given statement if necessary when processing the predicate
 
+        // The checks of the statement's resources come first, so that a value's check finds its resource's project bound.
+        val readChecksForResources: Seq[QueryPattern] =
+          resourceReadChecks(statementPattern.subj) ++ resourceReadChecks(statementPattern.obj)
+
         // check if there exists type information for the given statement's subject
         val additionalStatementsForSubj: Seq[QueryPattern] = checkForNonPropertyTypeInfoForEntity(
           entity = statementPattern.subj,
@@ -687,7 +811,8 @@ abstract class AbstractPrequeryGenerator(
 
         recordLiteralVariables(statementPattern)
 
-        additionalStatementsForSubj ++ additionalStatementsForWholeStatement ++ additionalStatementsForObj
+        additionalStatementsForSubj ++ additionalStatementsForWholeStatement ++ additionalStatementsForObj ++
+          readChecksForResources
     },
   )
 

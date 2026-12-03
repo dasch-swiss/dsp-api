@@ -135,7 +135,13 @@ trait SearchResponderV2 {
   private def parseGravsearch(query: String): Task[ConstructQuery] =
     ZIO
       .attempt(GravsearchParser.parseQuery(query))
-      .flatMap(parsed => ZIO.fromEither(GravsearchQueryChecker.removeMainResourceStatementsFromWhereClause(parsed)))
+      .flatMap(parsed =>
+        ZIO.fromEither(
+          GravsearchQueryChecker
+            .checkNoReservedVariableNames(parsed)
+            .flatMap(_ => GravsearchQueryChecker.removeMainResourceStatementsFromWhereClause(parsed)),
+        ),
+      )
 
   /**
    * Performs a search using a Gravsearch query provided by the client.
@@ -773,7 +779,8 @@ final class SearchResponderV2Live(
       prequeryResponse = mergePrequeryResults(prequeryResponseNotMerged, mainResourceVar)
 
       // a sequence of resource IRIs that match the search criteria
-      // attention: no permission checking has been done so far
+      // The prequery has checked read access to the main resources; values and link values are checked in the main
+      // query's results.
       resourceIris: Seq[IRI] = prequeryResponse.getColOrThrow(FullTextSearchConstants.resourceVar.variableName)
 
       // If the prequery returned some results, prepare a main query.
@@ -885,6 +892,7 @@ final class SearchResponderV2Live(
                                   querySchema = querySchema,
                                   searchValueMinLength = appConfig.v2.fulltextSearch.searchValueMinLength,
                                   luceneScope = derivedScope.luceneScope(whereClauseWithoutAnnotations.patterns),
+                                  user = user,
                                 ),
                               )
                             prequery <-
@@ -979,6 +987,7 @@ final class SearchResponderV2Live(
                                      querySchema = querySchema,
                                      appConfig = appConfig,
                                      luceneScope = derivedScope.luceneScope(whereClauseWithoutAnnotations.patterns),
+                                     user = user,
                                    ),
                                  )
                                ontologiesForInferenceMaybe <-
@@ -1034,7 +1043,8 @@ final class SearchResponderV2Live(
         )
 
       // a sequence of resource IRIs that match the search criteria
-      // attention: no permission checking has been done so far
+      // The prequery has checked read access to the main resources; values and link values are checked in the main
+      // query's results.
       mainResourceIris: Seq[IRI] = prequeryResponse.getColOrThrow(mainResourceVar.variableName)
 
       mainQueryResults <-

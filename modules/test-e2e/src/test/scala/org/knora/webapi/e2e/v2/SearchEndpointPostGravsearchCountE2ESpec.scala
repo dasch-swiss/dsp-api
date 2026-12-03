@@ -59,7 +59,7 @@ class SearchEndpointPostGravsearchCountE2ESpec extends E2EZSpec {
             |}
             |ORDER BY DESC(?date)
             |""".stripMargin
-        verifySearchCountResult(query, 44)
+        verifySearchCountResult(query, 37)
       },
       test(
         "perform a Gravsearch count query for books that have the title 'Zeitglöcklein des Lebens' returning the title in the answer",
@@ -317,7 +317,7 @@ class SearchEndpointPostGravsearchCountE2ESpec extends E2EZSpec {
             |}
             |ORDER BY DESC(?date)
             |""".stripMargin
-        verifySearchCountResult(query, 44)
+        verifySearchCountResult(query, 37)
       },
       test(
         "perform a Gravsearch count query for books that have the title 'Zeitglöcklein des Lebens' returning the title in the answer (submitting the complex schema)",
@@ -444,9 +444,9 @@ class SearchEndpointPostGravsearchCountE2ESpec extends E2EZSpec {
             |  }
             |}
             |""".stripMargin
-        // The prequery now emits the class statement before the MINUS block, so the MINUS
-        // excludes the two Things that have anything:hasBoolean, matching the FILTER NOT EXISTS test below.
-        verifySearchCountResult(query, 50, Some(anythingUser1))
+        // The prequery emits the class statement before the MINUS block, so the MINUS excludes the two Things that
+        // have anything:hasBoolean, matching the FILTER NOT EXISTS test below. One Thing is creator-only.
+        verifySearchCountResult(query, 49, Some(anythingUser1))
       },
       test("count anything:Thing that doesn't have a boolean property (FILTER NOT EXISTS)") {
         val query =
@@ -465,7 +465,7 @@ class SearchEndpointPostGravsearchCountE2ESpec extends E2EZSpec {
             |}
             |
             """.stripMargin
-        verifySearchCountResult(query, 50, Some(anythingUser1))
+        verifySearchCountResult(query, 49, Some(anythingUser1))
       },
     ),
     suite("Escaping the term of matchText and matchLabel")(
@@ -531,9 +531,13 @@ class SearchEndpointPostGravsearchCountE2ESpec extends E2EZSpec {
       },
       test("a regex escape reaches the triplestore intact") {
         def count(filter: String) = for {
-          response <- TestApiClient.postJsonLdDocument(uri"/v2/searchextended/count", textFilterCountQuery(filter))
-          jsonLd   <- response.assert200
-          count    <- ZIO.fromEither(jsonLd.body.getRequiredInt(OntologyConstants.SchemaOrg.NumberOfItems))
+          response <- TestApiClient.postJsonLdDocument(
+                        uri"/v2/searchextended/count",
+                        textFilterCountQuery(filter),
+                        Some(anythingUser1),
+                      )
+          jsonLd <- response.assert200
+          count  <- ZIO.fromEither(jsonLd.body.getRequiredInt(OntologyConstants.SchemaOrg.NumberOfItems))
         } yield count
         for {
           escaped <- count("""FILTER regex(?text, "\\s")""")

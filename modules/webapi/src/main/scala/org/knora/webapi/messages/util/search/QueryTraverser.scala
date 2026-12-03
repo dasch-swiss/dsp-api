@@ -77,6 +77,14 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
     whereTransformer: WhereTransformer,
     limitInferenceToOntologies: Option[Set[SmartIri]],
   ): Task[Seq[QueryPattern]] =
+    def inBlock(blockPatterns: Seq[QueryPattern], enter: Task[Unit], leave: Task[Unit]): Task[Seq[QueryPattern]] =
+      enter *> transformWherePatterns(
+        blockPatterns,
+        inputOrderBy,
+        whereTransformer,
+        limitInferenceToOntologies,
+      ) <* leave
+
     for {
       // Optimization has to be called before WhereTransformer.transformStatementInWhere,
       // because optimisation might remove statements that would otherwise be expanded by transformStatementInWhere.
@@ -93,56 +101,48 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
                                  whereTransformer.transformFilter(filterPattern)
 
                                case filterNotExistsPattern: FilterNotExistsPattern =>
-                                 transformWherePatterns(
-                                   patterns = filterNotExistsPattern.patterns,
-                                   whereTransformer = whereTransformer,
-                                   inputOrderBy = inputOrderBy,
-                                   limitInferenceToOntologies = limitInferenceToOntologies,
+                                 inBlock(
+                                   filterNotExistsPattern.patterns,
+                                   whereTransformer.enteringNegationBlock(),
+                                   whereTransformer.leavingNegationBlock(),
                                  ).map(patterns => Seq(FilterNotExistsPattern(patterns)))
 
                                case minusPattern: MinusPattern =>
-                                 transformWherePatterns(
-                                   patterns = minusPattern.patterns,
-                                   whereTransformer = whereTransformer,
-                                   inputOrderBy = inputOrderBy,
-                                   limitInferenceToOntologies = limitInferenceToOntologies,
+                                 inBlock(
+                                   minusPattern.patterns,
+                                   whereTransformer.enteringNegationBlock(),
+                                   whereTransformer.leavingNegationBlock(),
                                  ).map(patterns => Seq(MinusPattern(patterns)))
 
                                case optionalPattern: OptionalPattern =>
-                                 transformWherePatterns(
-                                   patterns = optionalPattern.patterns,
-                                   whereTransformer = whereTransformer,
-                                   inputOrderBy = inputOrderBy,
-                                   limitInferenceToOntologies = limitInferenceToOntologies,
+                                 inBlock(
+                                   optionalPattern.patterns,
+                                   whereTransformer.enteringOptionalBlock(),
+                                   whereTransformer.leavingOptionalBlock(),
                                  ).map(patterns => Seq(OptionalPattern(patterns)))
 
                                case unionPattern: UnionPattern =>
-                                 val transformedBlocks: Seq[Task[Seq[QueryPattern]]] = unionPattern.blocks.map {
-                                   (blockPatterns: Seq[QueryPattern]) =>
-                                     whereTransformer
-                                       .enteringUnionBlock()
-                                       .zipRight(
-                                         transformWherePatterns(
-                                           patterns = blockPatterns,
-                                           whereTransformer = whereTransformer,
-                                           inputOrderBy = inputOrderBy,
-                                           limitInferenceToOntologies = limitInferenceToOntologies,
-                                         ),
-                                       )
-                                       .zipLeft(
+                                 ZIO
+                                   .collectAll(
+                                     unionPattern.blocks.map(
+                                       inBlock(
+                                         _,
+                                         whereTransformer.enteringUnionBlock(),
                                          whereTransformer.leavingUnionBlock(),
-                                       )
-                                 }
-                                 ZIO.collectAll(transformedBlocks).map(blocks => Seq(UnionPattern(blocks)))
+                                       ),
+                                     ),
+                                   )
+                                   .map(blocks => Seq(UnionPattern(blocks)))
 
                                case valuesPattern: ValuesPattern => ZIO.succeed(Seq(valuesPattern))
 
                                case bindPattern: BindPattern => ZIO.succeed(Seq(bindPattern))
 
                                // Opaque: rendered verbatim, never optimised or inference-expanded.
-                               case groupPattern: GroupPattern  => ZIO.succeed(Seq(groupPattern))
-                               case subSelect: SubSelectPattern => ZIO.succeed(Seq(subSelect))
-                               case graph: GraphPattern         => ZIO.succeed(Seq(graph))
+                               case groupPattern: GroupPattern        => ZIO.succeed(Seq(groupPattern))
+                               case subSelect: SubSelectPattern       => ZIO.succeed(Seq(subSelect))
+                               case graph: GraphPattern               => ZIO.succeed(Seq(graph))
+                               case check: PermissionReadCheckPattern => ZIO.succeed(Seq(check))
                              }
     } yield transformedPatterns.flatten
 
@@ -292,13 +292,14 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
     transformedOrderBy              <- transformer.getOrderBy(inputQuery.orderBy)
     patterns                         = transformedWherePatterns ++ transformedOrderBy.statementPatterns
     patternsEnsuringNotOnlyNegation <- ensureNotOnlyNegationPatterns(patterns, inputQuery)
+    patternsWithMainResourceCheck    = patternsEnsuringNotOnlyNegation ++ transformer.mainResourceReadChecks
     groupBy                         <- transformer.getGroupBy(transformedOrderBy)
     limit                           <- transformer.getLimit
     offset                          <- transformer.getOffset(inputQuery.offset, limit)
     variables                       <- transformer.getSelectColumns
   } yield SelectQuery(
     variables = variables,
-    whereClause = WhereClause(patterns = patternsEnsuringNotOnlyNegation),
+    whereClause = WhereClause(patterns = patternsWithMainResourceCheck),
     groupBy = groupBy,
     orderBy = transformedOrderBy.orderBy,
     limit = Some(limit),

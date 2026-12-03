@@ -208,7 +208,7 @@ service's audit line, and checks ownership with `mayAccess`, a by-id handler thr
 `ExportCaller` exhaustively, never with `case _`.
 
 - `withUserEndpoint` and `bearerSystemAdminEndpoint` declare no policy. Do not use them for new
-  endpoints; `withUserEndpoint` remains only for the five count endpoints that wait on DEV-7718.
+  endpoints; `withUserEndpoint` remains only for the five count endpoints that have not yet migrated to `ObjectAccess` (DEV-7725).
 - A `Public` or `Authenticated` reason says why the endpoint needs no stronger rule; it is reviewed.
 - A `ProjectAdmin` handler receives a `ProjectCandidate` and must obtain a `ProjectAdminGrant` from
   `AuthorizationRestService.authorizeProjectAdminById` before it acts. The domain write acts on `grant.project`.

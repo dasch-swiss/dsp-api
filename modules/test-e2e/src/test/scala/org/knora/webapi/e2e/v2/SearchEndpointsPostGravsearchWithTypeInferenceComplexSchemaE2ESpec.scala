@@ -1895,7 +1895,7 @@ class SearchEndpointsPostGravsearchWithTypeInferenceComplexSchemaE2ESpec extends
            |""".stripMargin
       verifyQueryResultWithUser(query, "ThingWithTimeStamp.jsonld", anythingUser1)
     },
-    test("get a resource with a link to another resource that the user doesn't have permission to see") {
+    test("not get a resource that matches only through values that the user doesn't have permission to see") {
       val query =
         s"""PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
            |PREFIX anything: <http://0.0.0.0:3333/ontology/0001/anything/v2#>
@@ -1915,7 +1915,17 @@ class SearchEndpointsPostGravsearchWithTypeInferenceComplexSchemaE2ESpec extends
            |    ?visibleThing anything:hasInteger ?intValInVisibleThing .
            |    ?intValInVisibleThing knora-api:intValueAsInt 543212345 .
            |}""".stripMargin
-      verifyQueryResult(query, "ThingWithHiddenThing.jsonld")
+      for {
+        response <- postGravsearchQuery(query)
+        actual   <- response.assert200
+        _        <- ZIO.attempt(checkSearchResponseNumberOfResults(actual, 0))
+        // Positive control: a user who can see the hidden values gets the resource.
+        adminResponse <- postGravsearchQuery(query, Some(anythingAdminUser))
+        adminActual   <- adminResponse.assert200
+        adminIri      <- ZIO
+                      .fromEither(JsonLDUtil.parseJsonLD(adminActual).body.getRequiredString(JsonLDKeywords.ID))
+                      .mapError(new Exception(_))
+      } yield assertTrue(adminIri == "http://rdfh.ch/0001/55UrkgTKR2SEQgnsLWI9mg")
     },
     test("not return duplicate results when there are UNION branches with different variables") {
       val query =
@@ -2323,7 +2333,7 @@ class SearchEndpointsPostGravsearchWithTypeInferenceComplexSchemaE2ESpec extends
       for {
         response <- postGravsearchQuery(query, Some(anythingUser1))
         actual   <- response.assert200
-        _        <- ZIO.attempt(checkSearchResponseNumberOfResults(actual, 24))
+        _        <- ZIO.attempt(checkSearchResponseNumberOfResults(actual, 25))
       } yield assertCompletes
     },
     test("search for anything:Thing that doesn't have a link property (FILTER NOT EXISTS)") {
@@ -2345,7 +2355,7 @@ class SearchEndpointsPostGravsearchWithTypeInferenceComplexSchemaE2ESpec extends
       for {
         response <- postGravsearchQuery(query, Some(anythingUser1))
         actual   <- response.assert200
-        _        <- ZIO.attempt(checkSearchResponseNumberOfResults(actual, 24))
+        _        <- ZIO.attempt(checkSearchResponseNumberOfResults(actual, 25))
       } yield assertCompletes
     },
     test(

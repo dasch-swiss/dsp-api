@@ -11,6 +11,7 @@ import zio.ZIO
 import org.knora.webapi.ApiV2Schema
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionResult
+import org.knora.webapi.slice.admin.domain.model.User
 
 /**
  * Transforms a preprocessed CONSTRUCT query into a SELECT query that returns only the IRIs and sort order of the main resources that matched
@@ -21,6 +22,7 @@ import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInsp
  * @param querySchema          the ontology schema used in the input query.
  * @param searchValueMinLength the minimum length required for a `matchFulltext` search term.
  * @param luceneScope          see [[AbstractPrequeryGenerator]].
+ * @param user                 the requesting user, see [[AbstractPrequeryGenerator]].
  */
 class GravsearchToCountPrequeryTransformer(
   constructClause: ConstructClause,
@@ -28,12 +30,14 @@ class GravsearchToCountPrequeryTransformer(
   querySchema: ApiV2Schema,
   searchValueMinLength: Int,
   luceneScope: Option[LuceneScope],
+  user: User,
 ) extends AbstractPrequeryGenerator(
       constructClause = constructClause,
       typeInspectionResult = typeInspectionResult,
       querySchema = querySchema,
       searchValueMinLength = searchValueMinLength,
       luceneScope = luceneScope,
+      user = user,
     ) {
 
   override def getSelectColumns: Task[Seq[SelectQueryColumn]] =

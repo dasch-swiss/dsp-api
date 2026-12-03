@@ -44,15 +44,17 @@ class PermissionSetLinkNotExposedE2ESpec extends E2EZSpec {
 
   private def resourceUri(schema: String): Uri = uri"/v2/resources/$thingWithLabel?schema=$schema"
 
-  private val reads: List[(String, Uri)] = List(
-    "resource, complex schema" -> resourceUri("complex"),
-    "resource, simple schema"  -> resourceUri("simple"),
-    "label search"             -> uri"/v2/searchbylabel/testding",
-    "full-text search"         -> uri"/v2/search/testding",
+  // The flag marks the reads whose response must not change when the links are removed. Searches check access
+  // through the link, so they may.
+  private val reads: List[(String, Uri, Boolean)] = List(
+    ("resource, complex schema", resourceUri("complex"), true),
+    ("resource, simple schema", resourceUri("simple"), true),
+    ("label search", uri"/v2/searchbylabel/testding", false),
+    ("full-text search", uri"/v2/search/testding", false),
   )
 
   private def readAll: ZIO[TestApiClient, Throwable, List[(String, String)]] =
-    ZIO.foreach(reads) { case (name, uri) =>
+    ZIO.foreach(reads) { case (name, uri, _) =>
       TestApiClient.getJsonLd(uri, anythingUser1).flatMap(_.assert200).map(name -> _)
     }
 
@@ -77,9 +79,8 @@ class PermissionSetLinkNotExposedE2ESpec extends E2EZSpec {
       } yield assertTrue(linksBefore, !linksAfter) &&
         assertTrue(before.forall(_._2.contains("testding"))) &&
         TestResult.allSuccesses(
-          before.zip(after).map { case ((name, b), (_, a)) =>
-            // Searches check access through the link, so only the resource reads stay identical without it.
-            (if (name.startsWith("resource")) assertTrue(b == a) ?? name else assertCompletes) &&
+          before.zip(after).zip(reads.map(_._3)).map { case (((name, b), (_, a)), identicalWithoutLink) =>
+            (if (identicalWithoutLink) assertTrue(b == a) ?? name else assertCompletes) &&
             assertTrue(!b.contains("hasPermissionSet"), !b.contains("permissionsets")) ?? name
           },
         )

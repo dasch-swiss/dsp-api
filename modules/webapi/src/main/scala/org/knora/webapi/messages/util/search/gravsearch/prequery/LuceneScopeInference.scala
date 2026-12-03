@@ -140,7 +140,7 @@ object LuceneScopeInference {
       case GroupPattern(nested) => group(nested)
       // Exhaustive on purpose: a pattern that does not restrict the main resource's type must stay unscoped.
       case _: OptionalPattern | _: MinusPattern | _: FilterNotExistsPattern | _: FilterPattern | _: BindPattern |
-          _: ValuesPattern | _: SubSelectPattern | _: GraphPattern =>
+          _: ValuesPattern | _: SubSelectPattern | _: GraphPattern | _: PermissionReadCheckPattern =>
         Restriction.Unrestricted
     }
 

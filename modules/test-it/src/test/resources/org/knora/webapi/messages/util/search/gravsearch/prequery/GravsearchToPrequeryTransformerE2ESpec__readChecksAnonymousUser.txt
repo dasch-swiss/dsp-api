@@ -1,0 +1,101 @@
+SELECT DISTINCT ?thing (GROUP_CONCAT(DISTINCT(IF(BOUND(?otherInt), STR(?otherInt), "")); SEPARATOR='') AS ?otherInt__Concat) (GROUP_CONCAT(DISTINCT(IF(BOUND(?other), STR(?other), "")); SEPARATOR='') AS ?other__Concat) (GROUP_CONCAT(DISTINCT(IF(BOUND(?text), STR(?text), "")); SEPARATOR='') AS ?text__Concat) (GROUP_CONCAT(DISTINCT(IF(BOUND(?thing__httpwwwknoraorgontology0001anythinghasOtherThing__other__LinkValue), STR(?thing__httpwwwknoraorgontology0001anythinghasOtherThing__other__LinkValue), "")); SEPARATOR='') AS ?thing__httpwwwknoraorgontology0001anythinghasOtherThing__other__LinkValue__Concat)
+WHERE {
+VALUES ?thing__resTypes__2fdb3955 { <http://www.knora.org/ontology/0001/anything#BlueThing> <http://www.knora.org/ontology/0001/anything#Thing> <http://www.knora.org/ontology/0001/anything#ThingWithSeqnum> }
+?thing <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ?thing__resTypes__2fdb3955 .
+?thing <http://www.knora.org/ontology/knora-base#attachedToProject> ?thing__readProject .
+?thing <http://www.knora.org/ontology/0001/anything#hasText> ?text .
+VALUES ?thing__subProp__848b7c28 { <http://www.knora.org/ontology/0001/anything#hasBlueThing> <http://www.knora.org/ontology/0001/anything#hasOtherThing> }
+?thing ?thing__subProp__848b7c28 ?other .
+?other <http://www.knora.org/ontology/knora-base#attachedToProject> ?other__readProject .
+?other <http://www.knora.org/ontology/0001/anything#hasInteger> ?otherInt .
+VALUES ?thing__subProp__fc0818e6 { <http://www.knora.org/ontology/0001/anything#hasBlueThingValue> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> }
+?thing ?thing__subProp__fc0818e6 ?thing__httpwwwknoraorgontology0001anythinghasOtherThing__other__LinkValue .
+?thing__httpwwwknoraorgontology0001anythinghasOtherThing__other__LinkValue <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> ?other .
+?thing__httpwwwknoraorgontology0001anythinghasOtherThing__other__LinkValue <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.knora.org/ontology/knora-base#LinkValue> .
+OPTIONAL {
+?thing <http://www.knora.org/ontology/0001/anything#hasInteger> ?int .
+?int <http://www.knora.org/ontology/knora-base#valueHasInteger> ?int__valueHasInteger .
+FILTER(BOUND(?thing__readProject) && EXISTS {
+  {
+    ?int <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+    {
+      GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+      VALUES (?thing__readProject ?permissionSetReadCheckPrincipal) {
+        (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+      }
+    }
+  }
+})
+FILTER NOT EXISTS {
+ ?int <http://www.knora.org/ontology/knora-base#isDeleted> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+
+}
+}
+FILTER(BOUND(?thing__readProject) && EXISTS {
+  {
+    ?text <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+    {
+      GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+      VALUES (?thing__readProject ?permissionSetReadCheckPrincipal) {
+        (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+      }
+    }
+  }
+})
+FILTER(BOUND(?other__readProject) && EXISTS {
+  {
+    ?other <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+    {
+      GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+      VALUES (?other__readProject ?permissionSetReadCheckPrincipal) {
+        (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+      }
+    }
+  }
+})
+FILTER(BOUND(?other__readProject) && EXISTS {
+  {
+    ?otherInt <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+    {
+      GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+      VALUES (?other__readProject ?permissionSetReadCheckPrincipal) {
+        (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+      }
+    }
+  }
+})
+FILTER(BOUND(?thing__readProject) && EXISTS {
+  {
+    ?thing <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+    {
+      GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+      VALUES (?thing__readProject ?permissionSetReadCheckPrincipal) {
+        (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+      }
+    }
+  }
+})
+FILTER NOT EXISTS {
+ ?thing <http://www.knora.org/ontology/knora-base#isDeleted> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+
+}
+FILTER NOT EXISTS {
+ ?text <http://www.knora.org/ontology/knora-base#isDeleted> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+
+}
+FILTER NOT EXISTS {
+ ?thing__httpwwwknoraorgontology0001anythinghasOtherThing__other__LinkValue <http://www.knora.org/ontology/knora-base#isDeleted> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+
+}
+FILTER NOT EXISTS {
+ ?other <http://www.knora.org/ontology/knora-base#isDeleted> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+
+}
+FILTER NOT EXISTS {
+ ?otherInt <http://www.knora.org/ontology/knora-base#isDeleted> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+
+}
+}
+GROUP BY ?thing ?int__valueHasInteger
+ORDER BY ASC(?int__valueHasInteger) ASC(?thing)
+LIMIT 25

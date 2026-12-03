@@ -16,6 +16,7 @@ import org.knora.webapi.GoldenTest
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
 import org.knora.webapi.messages.util.search.gravsearch.GravsearchQueryChecker
@@ -23,6 +24,7 @@ import org.knora.webapi.messages.util.search.gravsearch.transformers.OntologyInf
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionRunner
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
@@ -50,6 +52,7 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
                        querySchema = querySchema,
                        appConfig = appConfig,
                        luceneScope = None,
+                       user = SystemUser,
                      ),
                    )
     preQuery <- queryTraverser(
@@ -61,6 +64,7 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
   private def transformQueryWithInference(
     query: String,
     limitResultsToProject: Option[ProjectIri] = None,
+    user: User = SystemUser,
   ): ZIO[
     AppConfig & QueryTraverser & GravsearchTypeInspectionRunner & OntologyInferencer & InferenceOptimizationService &
       OntologyRepo & KnoraProjectService,
@@ -76,6 +80,7 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
           querySchema = querySchema,
           appConfig = appConfig,
           luceneScope = luceneScope,
+          user = user,
         ),
       limitResultsToProject = limitResultsToProject,
     )
@@ -879,7 +884,90 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
       |    FILTER knora-api:matchText(?text, "der")
       |}""".stripMargin
 
+  val queryWithLinkedResourceAndValues: String =
+    """PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
+      |PREFIX anything: <http://0.0.0.0:3333/ontology/0001/anything/simple/v2#>
+      |
+      |CONSTRUCT {
+      |  ?thing knora-api:isMainResource true .
+      |  ?thing anything:hasText ?text .
+      |  ?thing anything:hasOtherThing ?other .
+      |  ?other anything:hasInteger ?otherInt .
+      |} WHERE {
+      |  ?thing a anything:Thing .
+      |  ?thing anything:hasText ?text .
+      |  ?thing anything:hasOtherThing ?other .
+      |  ?other anything:hasInteger ?otherInt .
+      |  OPTIONAL {
+      |    ?thing anything:hasInteger ?int .
+      |  }
+      |} ORDER BY ?int""".stripMargin
+
+  val queryWithLinkValueComplex: String =
+    """PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
+      |PREFIX anything: <http://0.0.0.0:3333/ontology/0001/anything/v2#>
+      |
+      |CONSTRUCT {
+      |  ?thing knora-api:isMainResource true .
+      |  ?thing anything:hasOtherThingValue ?linkValue .
+      |} WHERE {
+      |  ?thing a anything:Thing .
+      |  ?thing anything:hasOtherThingValue ?linkValue .
+      |}""".stripMargin
+
   override val e2eSpec = suite("The NonTriplestoreSpecificGravsearchToPrequeryGenerator object")(
+    test("check read access to the main resource, linked resources and values in required patterns") {
+      transformQueryWithInference(
+        queryWithLinkedResourceAndValues,
+        user = GravsearchInferencePipelineTestSupport.knownUser,
+      )
+        .map(actual => assertGolden(actual.toSparql, "readChecksKnownUser"))
+    },
+    test("check read access to a project member, anonymous user and system administrator differently") {
+      for {
+        member <- transformQueryWithInference(
+                    queryWithLinkedResourceAndValues,
+                    user = GravsearchInferencePipelineTestSupport.anythingMember,
+                  )
+        anonymous <- transformQueryWithInference(
+                       queryWithLinkedResourceAndValues,
+                       user = GravsearchInferencePipelineTestSupport.anonymousUser,
+                     )
+        admin <- transformQueryWithInference(queryWithLinkedResourceAndValues)
+      } yield assertGolden(member.toSparql, "readChecksProjectMember") &&
+        assertGolden(anonymous.toSparql, "readChecksAnonymousUser") &&
+        assertGolden(admin.toSparql, "readChecksSystemUser")
+    },
+    test(
+      "reject a link value property in the complex schema, so no link value of the user's query escapes the read check",
+    ) {
+      transformQueryWithInference(
+        queryWithLinkValueComplex,
+        user = GravsearchInferencePipelineTestSupport.knownUser,
+      ).either.map(result =>
+        assertTrue(result.left.exists(_.getMessage.startsWith("Type not allowed in Gravsearch queries"))),
+      )
+    },
+    test("check read access inside an OPTIONAL and in every branch of a UNION, but not in a MINUS") {
+      for {
+        optional <-
+          transformQueryWithInference(queryWithOptional, user = GravsearchInferencePipelineTestSupport.knownUser)
+        union <- transformQueryWithInference(
+                   InputQueryWithUnionScopes,
+                   user = GravsearchInferencePipelineTestSupport.knownUser,
+                 )
+        minus <-
+          transformQueryWithInference(queryToReorderWithMinus, user = GravsearchInferencePipelineTestSupport.knownUser)
+      } yield assertGolden(optional.toSparql, "readChecksOptional") &&
+        assertGolden(union.toSparql, "readChecksUnion") &&
+        assertGolden(minus.toSparql, "readChecksMinus")
+    },
+    test("check read access to the matchFulltext hits of a type UNION") {
+      transformQueryWithInference(
+        GravsearchInferencePipelineTestSupport.queryTypeUnionMatchFulltext,
+        user = GravsearchInferencePipelineTestSupport.anonymousUser,
+      ).map(actual => assertGolden(actual.toSparql, "readChecksUnionMatchFulltext"))
+    },
     test("transform an input query with an optional property criterion without removing the rdf:type statement") {
       transformQueryWithInference(queryWithOptional)
         .map(actual => assertGolden(actual.toSparql, "optional"))

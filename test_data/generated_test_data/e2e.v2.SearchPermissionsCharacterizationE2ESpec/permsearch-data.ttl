@@ -9,7 +9,7 @@
 # 0877 (registered by permsearch-admin.ttl), 12 of them hidden from an anonymous
 # user (6 hidden from every non-member, 6 visible to known users), plus 3 deleted ones. Their IRI order, label order
 # and creation order all differ. The label token "Qzpermsearch" occurs only here; 4 resources match it by value only.
-# Also present: an old value version, a deleted value, a deleted link value, links to the cross-project target and a
+# Also present: a link target in 0001 readable only by members of 0001 (permsearch-memberonly), an old value version, a deleted value, a deleted link value, links to the cross-project target and a
 # standoff link value owned by the system user. Resources are listed in shuffled order on purpose.
 
 # The link target lives in project 0001 and is visible to everyone.
@@ -31,8 +31,8 @@
     knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
     knora-base:creationDate      "2026-10-01T10:05:00Z"^^xsd:dateTime ;
     anything:hasText <http://rdfh.ch/0877/permsearch-r02/values/text> ;
-    anything:hasOtherThingValue  <http://rdfh.ch/0877/permsearch-r02/values/link> ;
-    anything:hasOtherThing       <http://rdfh.ch/0001/permsearch-crossproject> ;
+    anything:hasOtherThingValue  <http://rdfh.ch/0877/permsearch-r02/values/link>, <http://rdfh.ch/0877/permsearch-r02/values/link-memberonly> ;
+    anything:hasOtherThing       <http://rdfh.ch/0001/permsearch-crossproject>, <http://rdfh.ch/0001/permsearch-memberonly> ;
     knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
 
@@ -57,6 +57,31 @@
     knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
     knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
     knora-base:valueHasString    "http://rdfh.ch/0001/permsearch-crossproject" ;
+    knora-base:valueHasRefCount  1 ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+# Link target in project 0001 that only members of 0001 can read: visible to anythingUser1, hidden from anonymous users.
+<http://rdfh.ch/0001/permsearch-memberonly>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch member-only target" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:creationDate      "2026-10-01T09:30:00Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r02/values/link-memberonly>
+    a                            knora-base:LinkValue ;
+    knora-base:valueHasUUID      "nQ4xS1e5f_gGi6DcaAgzdQ"^^xsd:string ;
+    rdf:subject                  <http://rdfh.ch/0877/permsearch-r02> ;
+    rdf:predicate                anything:hasOtherThing ;
+    rdf:object                   <http://rdfh.ch/0001/permsearch-memberonly> ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/permsearch-memberonly" ;
     knora-base:valueHasRefCount  1 ;
     knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .

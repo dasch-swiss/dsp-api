@@ -27,12 +27,32 @@ trait WhereTransformer {
   /**
    * Called before entering a UNION block.
    */
-  def enteringUnionBlock(): Task[Unit]
+  def enteringUnionBlock(): Task[Unit] = ZIO.unit
 
   /**
    * Called before leaving a UNION block.
    */
-  def leavingUnionBlock(): Task[Unit]
+  def leavingUnionBlock(): Task[Unit] = ZIO.unit
+
+  /**
+   * Called before entering an OPTIONAL block.
+   */
+  def enteringOptionalBlock(): Task[Unit] = ZIO.unit
+
+  /**
+   * Called before leaving an OPTIONAL block.
+   */
+  def leavingOptionalBlock(): Task[Unit] = ZIO.unit
+
+  /**
+   * Called before entering a MINUS or FILTER NOT EXISTS block.
+   */
+  def enteringNegationBlock(): Task[Unit] = ZIO.unit
+
+  /**
+   * Called before leaving a MINUS or FILTER NOT EXISTS block.
+   */
+  def leavingNegationBlock(): Task[Unit] = ZIO.unit
 
   /**
    * Transforms a [[StatementPattern]] in a WHERE clause into zero or more query patterns.

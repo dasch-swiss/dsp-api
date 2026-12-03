@@ -282,7 +282,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     TriplestoreService`); `BaseEndpoints.retryAfterSeconds` and `triplestoreConnectionLostBody`, the shared
     `503` wire values;
     `StringFormatter.live`; `IriConverter`; the `BaseEndpoints` policy factories (`*PolicyEndpoint`, ADR-0013;
-    `withUserEndpoint` only for the five count routes waiting on DEV-7718); the `AuthorizationRestService` PDP
+    `withUserEndpoint` only for the five count routes not yet migrated to `ObjectAccess`); the `AuthorizationRestService` PDP
     (`authorize*` minting `ProjectAdminGrant` / `ProjectMemberGrant` from a `ProjectCandidate`; webapi-resources'
     `ObjectAccess.withinAsProjectAdmin` takes the `ProjectAdminGrant` for resource erase); `KnoraResponseRenderer`; value-type companions via `WithFrom.from` and
     `unsafeFrom`; `Repository` / `CrudRepository`; `IriLocker.runWithIriLock`; `IriService`;
@@ -879,7 +879,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `GetResourceInfoQuery`, `ResourceMetadataRules`, `FairResourcesLive`, `BatchEditService`, `BatchEdit`,
     `BatchEditOutcome`, the object-access gate in `slice/resources/access` (`ObjectAccess`, `AccessRequest`,
     `Grant`, `AccessDecision`, `ObjectLoader`, `IntegrityRules`, `LinkValueWrites`, `ReorderSlots`),
-    `PermissionSet`, `PermissionSetIri`, `Principal`, `PermissionSetTriples`
+    `PermissionSet`, `PermissionSetIri`, `Principal`, `PermissionSetTriples`, `PermissionSetReadCheck`
 - **Public interface**: `ReadResourcesService` (10 external importers), `BatchEditService` (the v3 batch
     route's domain service; its layer is wired in `ApiV3Module`, since `ResourcesModule` provides no responders), `ResourcesRepo`, `ValueRepo`,
     `MetadataService`, `ResourceInfoRepo`, `ValueContentValidator`, `ResourcesResponderV2`,
@@ -1143,7 +1143,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `FulltextBreadthGuard`, `FulltextSearchTerms`, `SearchFulltextQuery`,
     `DataGraphs`, `LuceneScope`, `LuceneScopeInference`, `MatchFulltextLookup`, `GraphPattern`, `SearchQueries`,
     `ApacheLuceneSupport`, `LuceneQueryString`,
-    `SearchTimeoutException`, `ResourceCountV2`, and the port `ProjectDataGraphs`
+    `SearchTimeoutException`, `ResourceCountV2`, `PermissionReadCheckPattern`, and the port `ProjectDataGraphs`
 - **Public interface**: the `SearchResponderV2` trait (`gravsearchV2`, `gravsearchCountV2`,
     `fulltextSearchV2`, `fulltextSearchCountV2`, `searchResourcesByLabelV2`,
     `searchResourcesByLabelCountV2`, `searchIncomingLinksV2`, `searchIncomingRegionsV2`,
@@ -1188,8 +1188,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `OntologyInferencer` importing `slice.ontology.repo.service.OntologyCache` and
         `slice.ontology.repo.model.OntologyCacheData`.
     - Search consumes webapi-resources through its public surface, not its repo layer - enforcement:
-        docs-only. Currently violated by `SearchResponderV2` importing
-        `slice.resources.repo.GetResourcePropertiesAndValuesQuery` and `GetResourcesByClassInProjectPrequery`.
+        docs-only. `PermissionSetReadCheck` is the intended shared piece, which the read checks in the prequery and
+        the full-text and label queries use. Currently violated by `SearchResponderV2` importing
+        `slice.resources.repo.GetResourcePropertiesAndValuesQuery` and `GetResourcesByClassInProjectPrequery`, and
+        by `AbstractPrequeryGenerator`, `SearchQueries` and `SearchFulltextQuery` importing
+        `slice.resources.repo.PermissionSetReadCheck`.
     - `core/LayersLive.scala` should depend on `SearchResponderV2Module.Provided`, not on individual
         internals - enforcement: docs-only. Currently violated by its direct import of
         `messages.util.search.gravsearch.transformers.OntologyInferencer`.

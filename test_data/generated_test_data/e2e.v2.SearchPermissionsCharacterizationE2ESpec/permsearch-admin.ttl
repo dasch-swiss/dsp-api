@@ -11,3 +11,16 @@
   knora-admin:projectKeyword "permsearch"^^xsd:string ;
   knora-admin:hasSelfJoinEnabled "false"^^xsd:boolean ;
   knora-admin:status "true"^^xsd:boolean .
+
+# A member of 0877 only, not of 0001.
+<http://rdfh.ch/users/permsearch-member>
+  a knora-admin:User ;
+  knora-admin:username "permsearch.member"^^xsd:string ;
+  knora-admin:givenName "Permsearch"^^xsd:string ;
+  knora-admin:familyName "Member"^^xsd:string ;
+  knora-admin:password "$2a$12$7XEBehimXN1rbhmVgQsyve08.vtDmKK7VMin4AdgCEtE4DWgfQbTK"^^xsd:string ;
+  knora-admin:email "permsearch.member@example.org"^^xsd:string ;
+  knora-admin:preferredLanguage "en"^^xsd:string ;
+  knora-admin:status "true"^^xsd:boolean ;
+  knora-admin:isInProject <http://rdfh.ch/projects/0877> ;
+  knora-admin:isInSystemAdminGroup "false"^^xsd:boolean .
