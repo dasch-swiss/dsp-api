@@ -5,11 +5,9 @@
 
 package org.knora.webapi.slice.infrastructure
 import sttp.apispec.openapi
-import sttp.apispec.openapi.Contact
-import sttp.apispec.openapi.Info
 import sttp.apispec.openapi.OpenAPI
 import sttp.tapir.server.ziohttp.ZioHttpInterpreter
-import sttp.tapir.swagger.bundle.SwaggerInterpreter
+import sttp.tapir.swagger.SwaggerUI
 import zio.*
 import zio.http.*
 import zio.metrics.connectors.MetricsConfig
@@ -22,6 +20,7 @@ import org.knora.webapi.config.KnoraApi
 import org.knora.webapi.core.State
 import org.knora.webapi.http.version.BuildInfo
 import org.knora.webapi.slice.api.Endpoints
+import org.knora.webapi.slice.api.OpenApiDocs
 import org.knora.webapi.slice.infrastructure.api.PrometheusRoutes
 
 object MetricsServer {
@@ -72,16 +71,8 @@ object DocsServer {
     for {
       config       <- ZIO.service[KnoraApi]
       allEndpoints <- ZIO.serviceWith[Endpoints](_.serverEndpoints)
-      info          = Info(
-               title = "DSP-API",
-               version = BuildInfo.version,
-               summary = Some(
-                 "DSP-API is part of the DaSCH Service Platform, a repository for the long-term preservation and reuse of data in the humanities.",
-               ),
-               contact = Some(Contact(name = Some("DaSCH"), url = Some("https://www.dasch.swiss/"))),
-             )
-    } yield SwaggerInterpreter(customiseDocsModel = addServer(config))
-      .fromServerEndpoints[Task](allEndpoints, info)
+      openApi       = addServer(config)(OpenApiDocs.openApi(allEndpoints, BuildInfo.version))
+    } yield SwaggerUI[Task](OpenApiDocs.yaml(openApi))
 
   private def addServer(config: KnoraApi) = (openApi: OpenAPI) => {
     openApi.copy(servers =

@@ -37,7 +37,7 @@ object PathVars {
     path[UserIri]
       .name("userIri")
       .description("The user IRI. Must be URL-encoded.")
-      .example(UserIri.makeNew)
+      .example(UserIri.unsafeFrom("http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q"))
 
   val emailPathVar: EndpointInput.PathCapture[Email] =
     path[Email]
