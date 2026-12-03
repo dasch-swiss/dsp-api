@@ -1,6 +1,8 @@
 SELECT DISTINCT ?thing (GROUP_CONCAT(DISTINCT(IF(BOUND(?text), STR(?text), "")); SEPARATOR='') AS ?text__Concat)
 WHERE {
+GRAPH <http://www.knora.org/data/0001/anything> {
 ?text <http://jena.apache.org/text#query> ("interesting text" 1000000) .
+}
 ?thing <http://www.knora.org/ontology/0001/anything#hasRichtext> ?text .
 ?text <http://www.knora.org/ontology/knora-base#valueHasStandoff> ?standoffTag .
 ?standoffTag <http://www.knora.org/ontology/knora-base#standoffTagHasEnd> ?standoffTag__end .

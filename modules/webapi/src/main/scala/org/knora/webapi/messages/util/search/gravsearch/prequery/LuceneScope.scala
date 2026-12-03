@@ -7,19 +7,20 @@ package org.knora.webapi.messages.util.search.gravsearch.prequery
 
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.util.search.*
-import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.search.DataGraphs
 
 /**
- * Lets [[AbstractPrequeryGenerator]] wrap the Lucene statement of a lookup anchored on the main resource in
- * `GRAPH <dataGraph> { }` (`docs/adr/0012-graph-scoped-lucene-text-lookups.md`). Set only when the query is restricted
- * to a project whose data graph is known; the caller keeps the main resource's `attachedToProject` either way.
+ * Lets [[AbstractPrequeryGenerator]] wrap the Lucene statement of a lookup anchored on the main resource in a
+ * [[GraphPattern]] over `dataGraphs` (`docs/adr/0012-graph-scoped-lucene-text-lookups.md`). Set only when
+ * `limitToProject` or the main resource's classes restrict the query to known data graphs ([[LuceneScopeInference]]).
+ * With `limitToProject`, the caller keeps the main resource's `attachedToProject` whether or not a scope is set.
  *
- * @param dataGraph  the data graph of the project the query is restricted to.
+ * @param dataGraphs the data graphs the main resource must lie in.
  * @param inputWhere the input WHERE patterns, type annotations removed. `matchFulltext` and `matchLabel` are anchored
  *                   on the main resource by their resource variable alone; a value-anchored lookup (`matchText`,
  *                   `matchTextInStandoff`) needs the statements that bind its value, taken from these patterns.
  */
-final case class LuceneScope(dataGraph: InternalIri, inputWhere: Seq[QueryPattern])
+final case class LuceneScope(dataGraphs: DataGraphs, inputWhere: Seq[QueryPattern])
 
 object LuceneScope {
 

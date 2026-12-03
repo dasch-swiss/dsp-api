@@ -44,7 +44,9 @@ class FulltextBreadthGuardSpec extends ZIOSpecDefault {
   private val wildcard = LuceneQueryString("der*") // shouldProbe = true
   private val single   = LuceneQueryString("der")  // shouldProbe = false
 
-  private val scoped = Some(InternalIri("http://www.knora.org/data/0001/anything"))
+  private val anything   = InternalIri("http://www.knora.org/data/0001/anything")
+  private val incunabula = InternalIri("http://www.knora.org/data/0803/incunabula")
+  private val scoped     = Some(DataGraphs(anything))
 
   // A query failure unrelated to the breadth cap (stands in for e.g. a TriplestoreTimeoutException).
   private final class QueryBoom extends Exception("boom")
@@ -137,6 +139,18 @@ class FulltextBreadthGuardSpec extends ZIOSpecDefault {
         unscoped <- guard.guarded(wildcard, None, None)(ZIO.succeed("ok")).exit
         admitted <- guard.guarded(wildcard, None, scoped)(ZIO.succeed("ok"))
       } yield assert(unscoped)(failsWithA[BadRequestException]) && assertTrue(admitted == "ok")
+    },
+    // Different graph sets measure different candidate sets, so each gets its own probe; the same set given in another
+    // order is the same scope and reuses the cached verdict.
+    test("keys the cache by graph set, independent of the order the graphs are given in") {
+      for {
+        probes <- Ref.make(0)
+        guard  <- guardWith(_ => probes.update(_ + 1).as(1L))
+        _      <- guard.guarded(wildcard, None, scoped)(ZIO.unit)
+        _      <- guard.guarded(wildcard, None, Some(DataGraphs(anything, incunabula)))(ZIO.unit)
+        _      <- guard.guarded(wildcard, None, Some(DataGraphs(incunabula, anything)))(ZIO.unit)
+        count  <- probes.get
+      } yield assertTrue(count == 2)
     },
     // A known over-cap term is refused before anything starts: the repeat call's query never runs (no HTTP request,
     // no Fuseki thread) and no second probe is made. The repeat call runs uninterruptibly so a forked query inherits

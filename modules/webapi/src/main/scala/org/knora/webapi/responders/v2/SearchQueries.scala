@@ -8,7 +8,7 @@ package org.knora.webapi.responders.v2
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
-import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.util.FusekiLucenceQuery
@@ -18,25 +18,20 @@ object SearchQueries {
   private val luceneHitLimit = Literal.int(OntologyConstants.Fuseki.luceneHitLimit)
 
   // The Lucene lookup both label queries start from, shared so the count and the page scope the same candidate set.
-  private def labelLookupClause(luceneQuery: FusekiLucenceQuery, dataGraph: Option[InternalIri]): Fragment = {
+  private def labelLookupClause(luceneQuery: FusekiLucenceQuery, dataGraphs: Option[DataGraphs]): Fragment = {
     // `Literal.string` escapes for SPARQL itself, so the raw Lucene query goes in — not `getQueryString`,
     // which is already SPARQL-escaped and would be escaped twice.
     val query  = Literal.string(luceneQuery.value)
     val lookup = sparql"?resource <http://jena.apache.org/text#query> (rdfs:label $query $luceneHitLimit) ."
-    dataGraph match {
-      case Some(graph) =>
-        sparql"""|GRAPH ${Iri.unsafeFrom(graph.value)} {
-                 |    $lookup
-                 |}"""
-      case None => lookup
-    }
+    dataGraphs.fold(lookup)(_.scope(lookup))
   }
 
   /*
    * Both label queries below emit the same optional project scope and resource-class restriction.
    *
-   * `dataGraph` is the data graph of the project the search is limited to. It wraps only the `text:query` statement in
-   * `GRAPH <dataGraph> { }` (labelLookupClause); every other pattern stays outside, since the class walk reads ontology
+   * `dataGraphs` are the data graphs the search is scoped to: of the project it is limited to, or of the project whose
+   * ontology defines the class restriction, or both intersected. They wrap only the `text:query` statement
+   * in `GRAPH <g> { }` (labelLookupClause); every other pattern stays outside, since the class walk reads ontology
    * graphs and a wider GRAPH returns no rows. No `attachedToProject` is emitted: a label hit is the resource itself, and
    * a resource lives in its project's data graph (the one-graph rule), so the join would only repeat the scope. An
    * unknown project never reaches these builders: the responder answers it with no results
@@ -67,7 +62,7 @@ object SearchQueries {
    */
   def selectCountByLabel(
     luceneQuery: FusekiLucenceQuery,
-    dataGraph: Option[InternalIri],
+    dataGraphs: Option[DataGraphs],
     limitToResourceClass: Option[ResourceClassIri],
   ): Select =
     Select(
@@ -75,7 +70,7 @@ object SearchQueries {
                |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |SELECT (count(distinct ?resource) as ?count)
                |WHERE {
-               |    ${labelLookupClause(luceneQuery, dataGraph)}
+               |    ${labelLookupClause(luceneQuery, dataGraphs)}
                |    ?resource knora-base:creationDate ?resourceCreationDate .
                |    ${limitToResourceClass.whenSome(cls => sparql"""|?resource a ?resourceClass .
                      |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.smartIri.toInternalSchema.toIri)} .""")}
@@ -97,7 +92,7 @@ object SearchQueries {
    */
   def constructSearchByLabel(
     luceneQuery: FusekiLucenceQuery,
-    dataGraph: Option[InternalIri],
+    dataGraphs: Option[DataGraphs],
     limitToResourceClass: Option[ResourceClassIri],
     limit: Int,
     offset: Int,
@@ -123,7 +118,7 @@ object SearchQueries {
                |    {
                |        SELECT DISTINCT ?resource ?label
                |        WHERE {
-               |            ${labelLookupClause(luceneQuery, dataGraph)}
+               |            ${labelLookupClause(luceneQuery, dataGraphs)}
                |            ?resource rdfs:label ?label .
                |            ${limitToResourceClass.whenSome(cls => sparql"""|?resource a ?resourceClass .
                      |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.smartIri.toInternalSchema.toIri)} .""")}

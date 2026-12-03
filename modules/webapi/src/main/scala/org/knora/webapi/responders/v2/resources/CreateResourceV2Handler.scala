@@ -113,6 +113,10 @@ final class CreateResourceV2Handler(
                     )
     } yield taskResult
 
+  /**
+   * Keeps every resource of a project's class in that project's data graph, which the Gravsearch Lucene scope inferred
+   * from the main resource's classes relies on (`LuceneScopeInference`).
+   */
   private def ensureClassBelongsToProjectOntology(createResourceRequestV2: CreateResourceRequestV2): Task[Unit] = for {
     projectIri             <- ZIO.succeed(createResourceRequestV2.createResource.projectADM.id)
     isSystemOrSharedProject =

@@ -486,6 +486,11 @@ in `app/v2` in `application.conf`.
 `limitToProject` restricts the search to the resources of that project. A project IRI that does not
 identify an existing project returns no results.
 
+`limitToResourceClass` restricts the search to the resources of that class and its subclasses. A class of a
+project ontology also restricts the search to that project's resources, so together with `limitToProject` of
+another project it returns no results. A class of a built-in or shared ontology does not restrict the project.
+The count query below is restricted the same way.
+
 For performance reasons, standoff markup is not queried for this route.
 
 To request the number of results rather than the results themselves, you can
@@ -549,6 +554,12 @@ The default value for the parameter `offset` is 0 which returns the
 first page of search results. Subsequent pages of results can be fetched
 by increasing `offset` by one. The amount of results per page is defined
 in `results-per-page` in `application.conf`.
+
+If the parameter `limitToResourceClass` is provided, DSP will only return resources of that class and its
+subclasses. A class of a project ontology also restricts the search to that project's resources, so together
+with `limitToProject` of another project it returns no results. A class of a built-in or shared ontology does not
+restrict the project.
+The count query below is restricted the same way.
 
 If the parameter `limitToStandoffClass` is provided, DSP will look for search terms
 that are marked up with the indicated standoff class.

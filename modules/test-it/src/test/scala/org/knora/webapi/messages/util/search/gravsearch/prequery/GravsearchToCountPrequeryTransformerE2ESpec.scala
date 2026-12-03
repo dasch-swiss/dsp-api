@@ -19,6 +19,7 @@ import org.knora.webapi.messages.util.search.gravsearch.transformers.OntologyInf
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionRunner
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchToCountPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
@@ -29,10 +30,9 @@ class GravsearchToCountPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTe
   private def transformQueryWithInference(
     query: String,
     limitResultsToProject: Option[ProjectIri] = None,
-    scopeLuceneToProject: Boolean = false,
   ): ZIO[
     AppConfig & QueryTraverser & GravsearchTypeInspectionRunner & OntologyInferencer & InferenceOptimizationService &
-      KnoraProjectService,
+      OntologyRepo & KnoraProjectService,
     Throwable,
     SelectQuery,
   ] =
@@ -48,7 +48,6 @@ class GravsearchToCountPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTe
         ),
       dropOrderBy = true,
       limitResultsToProject = limitResultsToProject,
-      scopeLuceneToProject = scopeLuceneToProject,
     )
 
   val queryClasslessMatchFulltext: String =
@@ -128,7 +127,6 @@ class GravsearchToCountPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTe
       transformQueryWithInference(
         queryClasslessMatchFulltext,
         limitResultsToProject = Some(ProjectIri.unsafeFrom("http://rdfh.ch/projects/0001")),
-        scopeLuceneToProject = true,
       ).map(actual => assertGolden(actual.toSparql, "classlessMatchFulltextScoped"))
     },
     test("pass the Lucene hit limit for a matchLabel count query") {
@@ -139,7 +137,6 @@ class GravsearchToCountPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTe
       transformQueryWithInference(
         queryMatchLabel,
         limitResultsToProject = Some(ProjectIri.unsafeFrom("http://rdfh.ch/projects/0803")),
-        scopeLuceneToProject = true,
       ).map(actual =>
         assertGolden(actual.toSparql, "matchLabelScoped") &&
           assertGolden(GravsearchInferencePipelineTestSupport.shapeSummary(actual), "matchLabelScopedShape"),

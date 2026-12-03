@@ -32,6 +32,7 @@ import org.knora.webapi.messages.util.rdf.JsonLDObject
 import org.knora.webapi.messages.util.rdf.JsonLDString
 import org.knora.webapi.messages.util.rdf.SparqlSelectResult
 import org.knora.webapi.messages.util.rdf.SparqlSelectResultBody
+import org.knora.webapi.messages.util.rdf.SparqlSelectResultHeader
 import org.knora.webapi.messages.util.rdf.VariableResultsRow
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
@@ -41,7 +42,7 @@ import org.knora.webapi.messages.util.search.gravsearch.prequery.AbstractPrequer
 import org.knora.webapi.messages.util.search.gravsearch.prequery.GravsearchToCountPrequeryTransformer
 import org.knora.webapi.messages.util.search.gravsearch.prequery.GravsearchToPrequeryTransformer
 import org.knora.webapi.messages.util.search.gravsearch.prequery.InferenceOptimizationService
-import org.knora.webapi.messages.util.search.gravsearch.prequery.LuceneScope
+import org.knora.webapi.messages.util.search.gravsearch.prequery.LuceneScopeInference
 import org.knora.webapi.messages.util.search.gravsearch.transformers.ConstructTransformer
 import org.knora.webapi.messages.util.search.gravsearch.transformers.OntologyInferencer
 import org.knora.webapi.messages.util.search.gravsearch.transformers.SelectTransformer
@@ -55,13 +56,13 @@ import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
-import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.SanitizedSpan
 import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.resources.repo.GetResourcesByClassInProjectPrequery
 import org.knora.webapi.slice.resources.repo.SearchResultResourcesQuery
+import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.slice.search.FulltextBreadthGuard
 import org.knora.webapi.slice.search.FulltextSearchTerms
 import org.knora.webapi.slice.search.SearchTimeoutException
@@ -126,6 +127,10 @@ trait SearchResponderV2 {
   /** Sets `gravsearch.project_shortcodes` + `gravsearch.project_restriction` on the root span. */
   protected final def setProjectsOnRoot(query: ConstructQuery, limitToProject: Option[ProjectIri]): UIO[Unit] =
     SearchResponderV2.setProjectsOnRoot(tracing, query, limitToProject)
+
+  /** Sets `gravsearch.lucene_scope.source` + `gravsearch.lucene_scope.graph_count` on the root span. */
+  protected final def setLuceneScopeOnRoot(scope: LuceneScopeInference.Derived): UIO[Unit] =
+    SearchResponderV2.setLuceneScopeOnRoot(tracing, scope)
 
   private def parseGravsearch(query: String): Task[ConstructQuery] =
     ZIO
@@ -594,21 +599,26 @@ final class SearchResponderV2Live(
   /**
    * The one place a Gravsearch prequery (page or count) reaches the triplestore; never run one any other way. A
    * prequery whose `generator` recorded a `matchFulltext` lookup runs behind the same breadth guard as /v2/search,
-   * probing the scope that lookup runs in; any other prequery runs unguarded.
+   * probing the scope that lookup runs in; any other prequery runs unguarded. A `scope` that matches nothing answers
+   * `ifMatchesNothing` without querying, probing or recording the prequery on the root span. The scope is recorded
+   * on the root span either way.
    */
   private def executePrequery(
     prequerySparql: String,
     generator: AbstractPrequeryGenerator,
-  ): Task[SparqlSelectResult] = {
-    val prequery = triplestore.query(Select.gravsearch(prequerySparql)).tapError(logPrequeryFailure(prequerySparql))
-    stageSpan("gravsearch.prequery.execute")(
-      generator.matchFulltextLookup.fold(prequery)(lookup =>
-        fulltextBreadthGuard.guarded(lookup.searchTerm, limitToStandoffClass = None, dataGraph = lookup.dataGraph)(
-          prequery,
-        ),
-      ),
-    )
-  }
+    scope: LuceneScopeInference.Derived,
+    ifMatchesNothing: SparqlSelectResult,
+  ): Task[SparqlSelectResult] =
+    setLuceneScopeOnRoot(scope) *> {
+      if (scope.matchesNothing) ZIO.succeed(ifMatchesNothing)
+      else {
+        val prequery = triplestore.query(Select.gravsearch(prequerySparql)).tapError(logPrequeryFailure(prequerySparql))
+        val guarded  = generator.matchFulltextLookup.fold(prequery)(lookup =>
+          fulltextBreadthGuard.guarded(lookup.searchTerm, limitToStandoffClass = None, lookup.dataGraphs)(prequery),
+        )
+        recordPrequeryOnRoot(prequerySparql) *> stageSpan("gravsearch.prequery.execute")(guarded)
+      }
+    }
 
   override def fulltextSearchCountV2(
     searchValue: IRI,
@@ -622,22 +632,27 @@ final class SearchResponderV2Live(
       _                    <- ensureWildcardTermsLongEnough(searchValue)
       limitToStandoffClass <- ZIO.foreach(limitToStandoffClass)(ensureStandoffClass)
       count                <-
-        SearchResponderV2Live.withProjectDataGraph(projectDataGraphs, limitToProject, ifUnknown = ResourceCountV2(0)) {
-          dataGraph =>
-            fulltextSearchCount(searchValue, dataGraph, limitToResourceClass, limitToStandoffClass)
+        SearchResponderV2Live.withSearchScope(
+          ontologyRepo,
+          projectDataGraphs,
+          limitToProject,
+          limitToResourceClass,
+          ifNothing = ResourceCountV2(0),
+        ) { dataGraphs =>
+          fulltextSearchCount(searchValue, dataGraphs, limitToResourceClass, limitToStandoffClass)
         }
     } yield count
 
   private def fulltextSearchCount(
     searchValue: IRI,
-    dataGraph: Option[InternalIri],
+    dataGraphs: Option[DataGraphs],
     limitToResourceClass: Option[ResourceClassIri],
     limitToStandoffClass: Option[SmartIri],
   ): Task[ResourceCountV2] =
     for {
       countSparql <- SearchFulltextQuery.build(
                        searchTerms = LuceneQueryString(searchValue),
-                       dataGraph = dataGraph,
+                       dataGraphs = dataGraphs,
                        limitToResourceClass = limitToResourceClass,
                        limitToStandoffClass = limitToStandoffClass,
                        returnFiles = false, // not relevant for a count query
@@ -648,7 +663,7 @@ final class SearchResponderV2Live(
                      )
       bindings <-
         fulltextBreadthGuard
-          .guarded(LuceneQueryString(searchValue), limitToStandoffClass, dataGraph)(
+          .guarded(LuceneQueryString(searchValue), limitToStandoffClass, dataGraphs)(
             triplestore.query(countSparql).catchSome(translateSearchTimeout(searchValue)),
           )
           .map(_.results.bindings)
@@ -689,15 +704,17 @@ final class SearchResponderV2Live(
       _                    <- validateSearchString(searchValue)
       _                    <- ensureWildcardTermsLongEnough(searchValue)
       limitToStandoffClass <- ZIO.foreach(limitToStandoffClass)(ensureStandoffClass)
-      page                 <- SearchResponderV2Live.withProjectDataGraph(
+      page                 <- SearchResponderV2Live.withSearchScope(
+                ontologyRepo,
                 projectDataGraphs,
                 limitToProject,
-                ifUnknown = ReadResourcesSequenceV2(Vector.empty[ReadResourceV2]),
-              ) { dataGraph =>
+                limitToResourceClass,
+                ifNothing = ReadResourcesSequenceV2(Vector.empty[ReadResourceV2]),
+              ) { dataGraphs =>
                 fulltextSearchPage(
                   searchValue,
                   offset,
-                  dataGraph,
+                  dataGraphs,
                   limitToResourceClass,
                   limitToStandoffClass,
                   returnFiles,
@@ -710,7 +727,7 @@ final class SearchResponderV2Live(
   private def fulltextSearchPage(
     searchValue: String,
     offset: Int,
-    dataGraph: Option[InternalIri],
+    dataGraphs: Option[DataGraphs],
     limitToResourceClass: Option[ResourceClassIri],
     limitToStandoffClass: Option[SmartIri],
     returnFiles: Boolean,
@@ -725,7 +742,7 @@ final class SearchResponderV2Live(
     for {
       searchSparql <- SearchFulltextQuery.build(
                         searchTerms = LuceneQueryString(searchValue),
-                        dataGraph = dataGraph,
+                        dataGraphs = dataGraphs,
                         limitToResourceClass = limitToResourceClass,
                         limitToStandoffClass = limitToStandoffClass,
                         returnFiles = returnFiles,
@@ -737,7 +754,7 @@ final class SearchResponderV2Live(
 
       prequeryResponseNotMerged <-
         fulltextBreadthGuard
-          .guarded(LuceneQueryString(searchValue), limitToStandoffClass, dataGraph)(
+          .guarded(LuceneQueryString(searchValue), limitToStandoffClass, dataGraphs)(
             triplestore.query(searchSparql).catchSome(translateSearchTimeout(searchValue)),
           )
 
@@ -844,11 +861,13 @@ final class SearchResponderV2Live(
 
       countGenerated <- stageSpan("gravsearch.prequery.generate") {
                           for {
-                            luceneScope <- SearchResponderV2Live.luceneScopeFor(
-                                             projectDataGraphs,
-                                             limitToProject,
-                                             whereClauseWithoutAnnotations,
-                                           )
+                            derivedScope <- SearchResponderV2Live.deriveLuceneScope(
+                                              ontologyRepo,
+                                              projectDataGraphs,
+                                              limitToProject,
+                                              query.constructClause,
+                                              whereClauseWithoutAnnotations,
+                                            )
                             gravsearchToCountTransformer <-
                               ZIO.attempt(
                                 new GravsearchToCountPrequeryTransformer(
@@ -856,7 +875,7 @@ final class SearchResponderV2Live(
                                   typeInspectionResult = typeInspectionResult,
                                   querySchema = querySchema,
                                   searchValueMinLength = appConfig.v2.fulltextSearch.searchValueMinLength,
-                                  luceneScope = luceneScope,
+                                  luceneScope = derivedScope.luceneScope(whereClauseWithoutAnnotations.patterns),
                                 ),
                               )
                             prequery <-
@@ -884,13 +903,16 @@ final class SearchResponderV2Live(
                                             ontologiesForInferenceMaybe,
                                             limitToProject,
                                           )
-                          } yield (countQuery.toSparql, gravsearchToCountTransformer)
+                          } yield (countQuery.toSparql, gravsearchToCountTransformer, derivedScope)
                         }
-      (countSparql, gravsearchToCountTransformer) = countGenerated
+      (countSparql, gravsearchToCountTransformer, derivedScope) = countGenerated
 
-      _ <- recordPrequeryOnRoot(countSparql)
-
-      countResponse <- executePrequery(countSparql, gravsearchToCountTransformer)
+      countResponse <- executePrequery(
+                         countSparql,
+                         gravsearchToCountTransformer,
+                         derivedScope,
+                         ifMatchesNothing = SearchResponderV2Live.zeroCount,
+                       )
 
       _ <- // query response should contain one result with one row with the name "count"
         ZIO
@@ -933,11 +955,13 @@ final class SearchResponderV2Live(
       // turn the input query into a triplestore-specific SELECT prequery.
       prequeryGenerated <- stageSpan("gravsearch.prequery.generate") {
                              for {
-                               luceneScope <- SearchResponderV2Live.luceneScopeFor(
-                                                projectDataGraphs,
-                                                limitToProject,
-                                                whereClauseWithoutAnnotations,
-                                              )
+                               derivedScope <- SearchResponderV2Live.deriveLuceneScope(
+                                                 ontologyRepo,
+                                                 projectDataGraphs,
+                                                 limitToProject,
+                                                 query.constructClause,
+                                                 whereClauseWithoutAnnotations,
+                                               )
                                gravsearchToPrequeryTransformer <-
                                  ZIO.attempt(
                                    new GravsearchToPrequeryTransformer(
@@ -945,7 +969,7 @@ final class SearchResponderV2Live(
                                      typeInspectionResult = typeInspectionResult,
                                      querySchema = querySchema,
                                      appConfig = appConfig,
-                                     luceneScope = luceneScope,
+                                     luceneScope = derivedScope.luceneScope(whereClauseWithoutAnnotations.patterns),
                                    ),
                                  )
                                ontologiesForInferenceMaybe <-
@@ -978,14 +1002,18 @@ final class SearchResponderV2Live(
                                gravsearchToPrequeryTransformer,
                                mainResourceVar,
                                ontologiesForInferenceMaybe,
+                               derivedScope,
                              )
                            }
-      (prequerySparql, gravsearchToPrequeryTransformer, mainResourceVar, ontologiesForInferenceMaybe) =
+      (prequerySparql, gravsearchToPrequeryTransformer, mainResourceVar, ontologiesForInferenceMaybe, derivedScope) =
         prequeryGenerated
 
-      _ <- recordPrequeryOnRoot(prequerySparql)
-
-      prequeryResponseNotMerged <- executePrequery(prequerySparql, gravsearchToPrequeryTransformer)
+      prequeryResponseNotMerged <- executePrequery(
+                                     prequerySparql,
+                                     gravsearchToPrequeryTransformer,
+                                     derivedScope,
+                                     ifMatchesNothing = SearchResponderV2Live.noPrequeryRows,
+                                   )
 
       pageSizeBeforeFiltering: Int = prequeryResponseNotMerged.size
 
@@ -1291,21 +1319,26 @@ final class SearchResponderV2Live(
                       .asLuceneQueryForSearchByLabel(searchValue)
                       .mapError(err => BadRequestException(s"Invalid search string: '$searchValue' ($err)"))
       count <-
-        SearchResponderV2Live.withProjectDataGraph(projectDataGraphs, limitToProject, ifUnknown = ResourceCountV2(0)) {
-          dataGraph =>
-            for {
-              countResponse <-
-                triplestore.query(SearchQueries.selectCountByLabel(searchTerm, dataGraph, limitToResourceClass))
-              count <- // query response should contain one result with one row with the name "count"
-                ZIO
-                  .fail(
-                    GravsearchException(
-                      s"Fulltext count query is expected to return exactly one row, but ${countResponse.size} given",
-                    ),
-                  )
-                  .when(countResponse.size != 1)
-                  .as(countResponse.getFirstOrThrow("count"))
-            } yield ResourceCountV2(count.toInt)
+        SearchResponderV2Live.withSearchScope(
+          ontologyRepo,
+          projectDataGraphs,
+          limitToProject,
+          limitToResourceClass,
+          ifNothing = ResourceCountV2(0),
+        ) { dataGraphs =>
+          for {
+            countResponse <-
+              triplestore.query(SearchQueries.selectCountByLabel(searchTerm, dataGraphs, limitToResourceClass))
+            count <- // query response should contain one result with one row with the name "count"
+              ZIO
+                .fail(
+                  GravsearchException(
+                    s"Fulltext count query is expected to return exactly one row, but ${countResponse.size} given",
+                  ),
+                )
+                .when(countResponse.size != 1)
+                .as(countResponse.getFirstOrThrow("count"))
+          } yield ResourceCountV2(count.toInt)
         }
     } yield count
 
@@ -1370,19 +1403,21 @@ final class SearchResponderV2Live(
       searchTerm <- ApacheLuceneSupport
                       .asLuceneQueryForSearchByLabel(searchValue)
                       .mapError(err => BadRequestException(s"Invalid search string: '$searchValue' ($err)"))
-      page <- SearchResponderV2Live.withProjectDataGraph(
+      page <- SearchResponderV2Live.withSearchScope(
+                ontologyRepo,
                 projectDataGraphs,
                 limitToProject,
-                ifUnknown = ReadResourcesSequenceV2(Vector.empty[ReadResourceV2]),
-              ) { dataGraph =>
-                searchByLabelPage(searchTerm, offset, dataGraph, limitToResourceClass, targetSchema, requestingUser)
+                limitToResourceClass,
+                ifNothing = ReadResourcesSequenceV2(Vector.empty[ReadResourceV2]),
+              ) { dataGraphs =>
+                searchByLabelPage(searchTerm, offset, dataGraphs, limitToResourceClass, targetSchema, requestingUser)
               }
     } yield page
 
   private def searchByLabelPage(
     searchTerm: FusekiLucenceQuery,
     offset: Int,
-    dataGraph: Option[InternalIri],
+    dataGraphs: Option[DataGraphs],
     limitToResourceClass: Option[ResourceClassIri],
     targetSchema: ApiV2Schema,
     requestingUser: User,
@@ -1390,7 +1425,7 @@ final class SearchResponderV2Live(
     val searchLimit                 = appConfig.v2.resourcesSequence.resultsPerPage
     val searchOffset                = offset * appConfig.v2.resourcesSequence.resultsPerPage
     val searchResourceByLabelSparql =
-      SearchQueries.constructSearchByLabel(searchTerm, dataGraph, limitToResourceClass, searchLimit, searchOffset)
+      SearchQueries.constructSearchByLabel(searchTerm, dataGraphs, limitToResourceClass, searchLimit, searchOffset)
     for {
       searchResourceByLabelResponse <- triplestore.query(searchResourceByLabelSparql).flatMap(_.asExtended)
 
@@ -1730,6 +1765,24 @@ object SearchResponderV2 {
     }
 
   /**
+   * Sets `gravsearch.lucene_scope.source` and, only when the scope is restricted, `gravsearch.lucene_scope.graph_count`
+   * on the current (root) span, so `0` means the empty scope. Bounded by [[LuceneScopeInference.maxInferredGraphs]],
+   * but keep both off the Alloy `otelcol.connector.spanmetrics` dimension list. Never call it inside a `stageSpan`.
+   */
+  def setLuceneScopeOnRoot(tracing: Tracing, scope: LuceneScopeInference.Derived): UIO[Unit] =
+    tracing.getCurrentSpanUnsafe.map { span =>
+      val _          = span.setAttribute("gravsearch.lucene_scope.source", scope.source.value)
+      val graphCount = scope.scope match {
+        case LuceneScopeInference.Scope.Unscoped       => None
+        case LuceneScopeInference.Scope.Graphs(graphs) => Some(graphs.graphs.size.toLong)
+        case LuceneScopeInference.Scope.Empty          => Some(0L)
+      }
+      graphCount.foreach { count =>
+        val _ = span.setAttribute("gravsearch.lucene_scope.graph_count", count)
+      }
+    }
+
+  /**
    * The sorted, de-duplicated shortcodes of every project the query's IRIs belong to.
    *
    * Derived from **all** Knora IRIs in the query, not only the ontology ones. Both kinds carry the
@@ -1798,35 +1851,97 @@ object SearchResponderV2 {
 object SearchResponderV2Live {
   val layer = ZLayer.derive[SearchResponderV2Live]
 
-  /**
-   * Runs a `/v2/search` or `/v2/searchbylabel` query with the data graph of `limitToProject` (`None` without a
-   * project limit). An unknown project has no resources, so the search answers `ifUnknown` (200 with zero results,
-   * as the endpoints always have, not 404) without running any query, including `/v2/search`'s breadth probe. A failing
-   * lookup fails the request rather than falling back to an unscoped search.
-   */
-  def withProjectDataGraph[A](port: ProjectDataGraphs, limitToProject: Option[ProjectIri], ifUnknown: => A)(
-    search: Option[InternalIri] => Task[A],
-  ): Task[A] =
-    limitToProject match {
-      case None          => search(None)
-      case Some(project) =>
-        port.dataGraphOf(project).flatMap {
-          case Some(dataGraph) => search(Some(dataGraph))
-          case None            => ZIO.succeed(ifUnknown)
-        }
-    }
+  /** The page prequery's answer for a Lucene scope that matches nothing. */
+  private val noPrequeryRows: SparqlSelectResult =
+    SparqlSelectResult(SparqlSelectResultHeader(Seq.empty), SparqlSelectResultBody(Seq.empty))
+
+  /** The count prequery's answer for a Lucene scope that matches nothing. */
+  private val zeroCount: SparqlSelectResult =
+    SparqlSelectResult(
+      SparqlSelectResultHeader(Seq("count")),
+      SparqlSelectResultBody(Seq(VariableResultsRow(Map("count" -> "0")))),
+    )
 
   /**
-   * The Gravsearch [[LuceneScope]] of a query restricted to a known project; `None` without a restriction or for an
-   * unknown project, whose query keeps the unscoped lookup and the main resource's `attachedToProject`. The one
-   * derivation the responder and the prequery goldens share.
+   * Runs a `/v2/search` or `/v2/searchbylabel` query scoped to the data graph of `limitToProject` intersected with
+   * that of the project whose ontology defines `limitToResourceClass` ([[classProject]]), by the same rule as a
+   * Gravsearch query's scope ([[LuceneScopeInference.combine]]); unscoped without either. A class of a built-in or
+   * shared ontology, or one the ontology cache does not know, restricts nothing, as its instances may lie in any
+   * project. Its subclasses lie in the same project, as no ontology may refer to another project's non-shared one.
+   * An unknown project, or a class of another project than `limitToProject`, matches no resource, so the search
+   * answers `ifNothing` (200 with zero results, not 404) without running any query, including `/v2/search`'s breadth
+   * probe. Unlike [[deriveLuceneScope]], an unknown project is not left unscoped: these queries have no
+   * `attachedToProject` restriction that would match nothing. A failing lookup fails the request rather than falling
+   * back to an unscoped search.
    */
-  def luceneScopeFor(
+  def withSearchScope[A](
+    ontologyRepo: OntologyRepo,
     port: ProjectDataGraphs,
     limitToProject: Option[ProjectIri],
+    limitToResourceClass: Option[ResourceClassIri],
+    ifNothing: => A,
+  )(search: Option[DataGraphs] => Task[A]): Task[A] =
+    for {
+      limitGraph <- ZIO.foreach(limitToProject)(port.dataGraphOf)
+      project    <- ZIO.foreach(limitToResourceClass)(cls => classProject(ontologyRepo, cls.smartIri)).map(_.flatten)
+      classGraph <- ZIO.foreach(project)(port.dataGraphOf).map(_.flatten)
+      classScope  = classGraph.fold(LuceneScopeInference.Scope.Unscoped)(graph =>
+                     LuceneScopeInference.Scope.Graphs(DataGraphs(graph)),
+                   )
+      result <- limitGraph match {
+                  case Some(None) => ZIO.succeed(ifNothing)
+                  case _          =>
+                    LuceneScopeInference.combine(limitGraph.flatten, classScope).scope match {
+                      case LuceneScopeInference.Scope.Unscoped       => search(None)
+                      case LuceneScopeInference.Scope.Graphs(graphs) => search(Some(graphs))
+                      case LuceneScopeInference.Scope.Empty          => ZIO.succeed(ifNothing)
+                    }
+                }
+    } yield result
+
+  /**
+   * The scope of the query's Lucene lookups: the data graph of `limitToProject` intersected with the graphs inferred
+   * from the classes of the CONSTRUCT clause's main resource ([[LuceneScopeInference]]). An unknown project restricts
+   * nothing, as its `attachedToProject` already matches nothing. An empty scope matches no resource, so the caller
+   * answers without running the prequery. The one derivation the Gravsearch responder and the prequery goldens share;
+   * `/v2/search` and `/v2/searchbylabel` derive theirs in [[withSearchScope]], through the same
+   * [[LuceneScopeInference.combine]].
+   */
+  def deriveLuceneScope(
+    ontologyRepo: OntologyRepo,
+    port: ProjectDataGraphs,
+    limitToProject: Option[ProjectIri],
+    constructClause: ConstructClause,
     inputWhere: WhereClause,
-  ): Task[Option[LuceneScope]] =
-    ZIO
-      .foreach(limitToProject)(port.dataGraphOf)
-      .map(_.flatten.map(LuceneScope(_, inputWhere.patterns)))
+  ): Task[LuceneScopeInference.Derived] =
+    for {
+      mainResource  <- ZIO.fromEither(GravsearchQueryChecker.mainResourceVariable(constructClause))
+      limitGraph    <- ZIO.foreach(limitToProject)(port.dataGraphOf).map(_.flatten)
+      classes        = LuceneScopeInference.mainResourceClasses(inputWhere.patterns, mainResource)
+      classProjects <- ZIO.foreach(classes)(cls => classProject(ontologyRepo, cls).map(cls -> _)).map(_.toMap)
+      projectGraphs <-
+        ZIO
+          .foreach(classProjects.values.flatten.toSet)(project => port.dataGraphOf(project).map(project -> _))
+          .map(_.toMap)
+      inferred = LuceneScopeInference.infer(
+                   inputWhere.patterns,
+                   mainResource,
+                   cls => classProjects.get(cls).flatten.flatMap(projectGraphs.get).flatten,
+                 )
+    } yield LuceneScopeInference.combine(limitGraph, inferred)
+
+  /**
+   * The project whose ontology defines `classIri`, given in any schema. `None` for a class of a built-in or shared
+   * ontology, whose instances may lie in any project, and for a class the ontology cache does not know. A resource of
+   * a project's class lies in that project's data graph: creating a resource with a class of another project's
+   * non-shared ontology is refused (`CreateResourceV2Handler`).
+   */
+  def classProject(ontologyRepo: OntologyRepo, classIri: SmartIri): Task[Option[ProjectIri]] =
+    if (!classIri.isKnoraEntityIri || classIri.isKnoraBuiltInDefinitionIri || classIri.isKnoraSharedDefinitionIri)
+      ZIO.none
+    else
+      for {
+        internalClass <- ZIO.attempt(classIri.toInternalSchema)
+        ontology      <- ontologyRepo.findById(internalClass.getOntologyFromEntity)
+      } yield ontology.filter(_.classes.contains(internalClass)).flatMap(_.projectIri)
 }

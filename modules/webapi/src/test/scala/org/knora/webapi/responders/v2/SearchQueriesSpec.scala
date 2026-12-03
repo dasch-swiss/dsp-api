@@ -15,6 +15,7 @@ import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.util.FusekiLucenceQuery
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -22,12 +23,16 @@ class SearchQueriesSpec extends ZIOSpecDefault with GoldenTest {
 
   implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
 
-  private val luceneQuery      = FusekiLucenceQuery.unsafeFrom("Anton*")
-  private val scopedToProject  = Some(InternalIri("http://www.knora.org/data/0001/anything"))
+  private val luceneQuery     = FusekiLucenceQuery.unsafeFrom("Anton*")
+  private val anything        = InternalIri("http://www.knora.org/data/0001/anything")
+  private val scopedToProject = Some(DataGraphs(anything))
+  // Given out of IRI order, so the golden also pins that the graphs render sorted.
+  private val scopedToTwoProjects =
+    Some(DataGraphs(InternalIri("http://www.knora.org/data/0803/incunabula"), anything))
   private val resourceClassIri =
     ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing".toSmartIri)
 
-  // The legacy `SearchQueriesSpec__*.txt` fixtures (those read by `legacy`, not the `__scoped*` goldens) are the
+  // The legacy `SearchQueriesSpec__*.txt` fixtures (those read by `legacy`, not the `assertGolden` ones) are the
   // verbatim output of the string-interpolating predecessor of SearchQueries — they are kept byte-unchanged and are
   // compared after canonicalisation by Jena, which normalises whitespace and prefix expansion but nothing else. Every
   // invariant listed below is visible in the canonical form, so it is still pinned.
@@ -75,7 +80,8 @@ class SearchQueriesSpec extends ZIOSpecDefault with GoldenTest {
   //  - A data graph wraps only the text:query statement in GRAPH <dataGraph> { }, in the count and page queries
   //    alike, and no attachedToProject restriction is emitted. The class walk and every other pattern stay outside:
   //    the class walk reads ontology graphs, so a wider GRAPH returns no rows. Without a data graph the lookup is
-  //    unscoped (docs/adr/0012-graph-scoped-lucene-text-lookups.md).
+  //    unscoped (docs/adr/0012-graph-scoped-lucene-text-lookups.md). Several data graphs render as a UNION of such
+  //    GRAPH blocks, one per graph in IRI order, around the same statement.
   //
   // New cases use exact-text goldens (`GoldenTest`), not legacy fixtures.
   override def spec: Spec[TestEnvironment, Any] = suite("SearchQueriesSpec")(
@@ -117,5 +123,9 @@ class SearchQueriesSpec extends ZIOSpecDefault with GoldenTest {
         assertGolden(query.sparql, "scopedSearchWithClass")
       },
     ),
+    test("count query scoped to two projects") {
+      val query = SearchQueries.selectCountByLabel(luceneQuery, scopedToTwoProjects, Some(resourceClassIri))
+      assertGolden(query.sparql, "twoGraphsCountWithClass")
+    },
   )
 }

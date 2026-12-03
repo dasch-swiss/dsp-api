@@ -79,6 +79,12 @@ class SearchEndpointsGetSearchE2ESpec extends E2EZSpec {
 
   private def iriSubjects(model: RdfModel): Set[String] = model.getSubjects.collect { case iri: IriNode => iri.iri }
 
+  private def subjectsOfType(model: RdfModel, classIri: String): Set[String] =
+    model.collect {
+      case statement if statement.pred.iri == OntologyConstants.Rdf.Type && statement.obj.stringValue == classIri =>
+        statement.subj.stringValue
+    }.toSet
+
   override def e2eSpec =
     suite("SearchEndpoints")(
       suite("GET /v2/search")(
@@ -138,6 +144,34 @@ class SearchEndpointsGetSearchE2ESpec extends E2EZSpec {
         },
         test("return files attached to full-text search results") {
           verifySearchResult("p7v", "FulltextSearchWithImage.jsonld", f = addQueryParam("returnFiles", "true"))
+        },
+        // A class of a project ontology scopes the Lucene lookup to that project's data graph; the result must be
+        // the unscoped search's resources of that class. "Ding" matches an anything:Thing and incunabula pages. As the
+        // system administrator sees every resource, the count equals the number of resources on the page.
+        test("perform a fulltext search limited to a project class, same as the unscoped search") {
+          val page = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#page"
+          for {
+            unscoped <- TestApiClient
+                          .getJsonLd(uri"/v2/search/Ding", rootUser)
+                          .flatMap(_.assert200)
+                          .mapAttempt(RdfModel.fromJsonLD)
+            limited <- TestApiClient
+                         .getJsonLd(uri"/v2/search/Ding", rootUser, addQueryParam("limitToResourceClass", page))
+                         .flatMap(_.assert200)
+                         .mapAttempt(RdfModel.fromJsonLD)
+            countDoc <- TestApiClient
+                          .getJsonLdDocument(
+                            uri"/v2/search/count/Ding",
+                            rootUser,
+                            addQueryParam("limitToResourceClass", page),
+                          )
+                          .flatMap(_.assert200)
+            count <- ZIO.fromEither(countDoc.body.getRequiredInt(OntologyConstants.SchemaOrg.NumberOfItems))
+          } yield assertTrue(
+            subjectsOfType(unscoped, page).nonEmpty,
+            subjectsOfType(limited, page) == subjectsOfType(unscoped, page),
+            count == subjectsOfType(unscoped, page).size,
+          )
         },
         test("not accept a fulltext query containing http://api.knora.org") {
           val invalidSearchString = "PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>"
@@ -216,8 +250,7 @@ class SearchEndpointsGetSearchE2ESpec extends E2EZSpec {
           } yield assertTrue(actual == RdfModel.fromJsonLD("{}"))
         },
         // A project restriction scopes the label lookup to the project's data graph, so a fixture only counts if it is
-        // loaded into that graph. books-data is not (it sits in .../0001/books, not .../0001/anything), so these cases
-        // use incunabula and anything. "Narrenschiff" has label hits only in incunabula.
+        // loaded into that graph. "Narrenschiff" has label hits only in incunabula.
         test("searchbylabel restricted to a project") {
           for {
             inIncunabula <- searchByLabel("Narrenschiff", addQueryParam("limitToProject", incunabulaProjectIri.value))

@@ -1,7 +1,7 @@
 ---
 dune_map: true
 schema_version: 2
-date: 2026-12-02
+date: 2026-12-03
 ---
 
 # dsp-api architecture map
@@ -1068,7 +1068,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `MainQueryResultProcessor`, `QueryTraverser`, `PrequeryPatternOrdering`, `ConstructTransformer`,
     `SelectTransformer`, `WhereTransformer`, `OntologyInferencer`, `InferenceOptimizationService`,
     `FulltextBreadthGuard`, `FulltextSearchTerms`, `SearchFulltextQuery`,
-    `LuceneScope`, `MatchFulltextLookup`, `GraphPattern`, `SearchQueries`, `ApacheLuceneSupport`, `LuceneQueryString`,
+    `DataGraphs`, `LuceneScope`, `LuceneScopeInference`, `MatchFulltextLookup`, `GraphPattern`, `SearchQueries`,
+    `ApacheLuceneSupport`, `LuceneQueryString`,
     `SearchTimeoutException`, `ResourceCountV2`, and the port `ProjectDataGraphs`
 - **Public interface**: the `SearchResponderV2` trait (`gravsearchV2`, `gravsearchCountV2`,
     `fulltextSearchV2`, `fulltextSearchCountV2`, `searchResourcesByLabelV2`,
@@ -1132,18 +1133,41 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - A `GraphPattern` (the GRAPH-wrapped Lucene statement) is an opaque leaf ranked as the statement it wraps;
         the T1 check must also find it inside the `GroupPattern` → `SubSelectPattern` nesting of the scoped
         `matchFulltext` expansion - enforcement: static-analysis (`PrequeryPatternOrderingSpec`).
+    - A `UNION` whose every branch holds a Lucene unit ranks as one T1 unit, unless it shares a variable with an
+        `OPTIONAL` or `MINUS` of its group that no statement unit binds; it then binds only what every branch
+        binds outside `OPTIONAL`, `MINUS`, `FILTER` and `VALUES`. `OPTIONAL` and `MINUS` are never promoted -
+        enforcement: static-analysis (`PrequeryPatternOrderingSpec`, the `matchTextUnionLimitedToProject`
+        prequery golden).
+    - The Lucene scope is a `DataGraphs` (non-empty, distinct, sorted by IRI); several graphs render as a `UNION`
+        of one `GRAPH` block per graph. `DataGraphs.scope` (sparql-builder queries) and `GraphPattern` (the
+        Gravsearch AST) must render the same shape - enforcement: static-analysis (`DataGraphsSpec`).
+    - The scope is decided in one rule, `LuceneScopeInference`: `infer` reads the main resource's classes from the
+        WHERE clause and `combine` intersects the result with `limitToProject`; more than `maxInferredGraphs` (5)
+        graphs fall back to unscoped. Gravsearch reaches it through `SearchResponderV2Live.deriveLuceneScope`,
+        `/v2/search` and `/v2/searchbylabel` (`limitToResourceClass`) through `withSearchScope` - enforcement:
+        static-analysis (`LuceneScopeInferenceSpec`, one case per rule) and test (`LuceneScopeEquivalenceSpec`:
+        scoped and unscoped results agree).
+    - The inferred scope relies on a resource of a project's class lying in that project's data graph; the v2
+        create path enforces it (`CreateResourceV2Handler.ensureClassBelongsToProjectOntology`) and
+        `LuceneScopeFixtureInvariantSpec` checks the test fixtures - enforcement: review for any other write path.
+    - Type inspection rejects an `rdf:type` object that is not a class of this server, a Gravsearch type or a base
+        class of a cached class (`InferringGravsearchTypeInspector.checkOtherClassIris`, a 400) - enforcement:
+        static-analysis (`GravsearchTypeInspectionRunnerSpec`).
     - Search reaches a project's data graph only through the `ProjectDataGraphs` port; it never derives one
         through `ProjectService` or `KnoraProjectService` - enforcement: review.
     - Only the `text:query` statement goes into `GRAPH`, and in Gravsearch only for lookups anchored on the main
         resource ([ADR-0012](docs/adr/0012-graph-scoped-lucene-text-lookups.md)) - enforcement: review (the
-        scoped prequery goldens, `SearchFulltextQuerySpec`, `SearchQueriesSpec` and `LuceneScopeSpec` show a
-        change). This GRAPH-naming SPARQL is a temporary ADR-0011 ratchet exception that moves behind
-        `ResourceSearch` with the Lucene queries.
+        scoped and inferred-scope prequery goldens, `SearchFulltextQuerySpec`, `SearchQueriesSpec`,
+        `LuceneScopeSpec` and `LuceneScopeInferenceSpec` show a change). This GRAPH-naming SPARQL is a temporary
+        ADR-0011 ratchet exception that moves behind `ResourceSearch` with the Lucene queries.
     - A Gravsearch prequery reaches the triplestore only through `SearchResponderV2Live.executePrequery`, which
         runs a `matchFulltext` prequery behind `FulltextBreadthGuard` - enforcement: static-analysis, textual
         (`//tools/lint:gravsearch_prequery_seam`, part of `just check`; a prequery path in a file that builds no
         transformer is review). The probe uses the lookup's own scope - enforcement: test
-        (`GravsearchFulltextBreadthGuardSpec`).
+        (`GravsearchFulltextBreadthGuardSpec`). The same seam answers an empty scope with no rows and no
+        triplestore query, after the prequery is generated (so input checks still answer 400), and records
+        `gravsearch.lucene_scope.source` / `.graph_count` on the root span - enforcement: test
+        (`SearchResponderV2LiveSpec`, `SearchResponderV2GravsearchSpanE2ESpec`).
     - Prequery output is pinned end to end by `GravsearchToPrequeryTransformerE2ESpec` and
         `GravsearchToCountPrequeryTransformerE2ESpec` (both in `modules/test-it`), which snapshot the rendered
         prequery SPARQL after the inference pass, so a change to prequery generation, pattern order or
@@ -1169,6 +1193,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `SearchResponderV2` is about 1300 lines and owns both the Gravsearch pipeline orchestration and its
         tracing; stage-span names are asserted by `SearchResponderV2StageSpanSpec` and
         `SearchResponderV2GravsearchSpanE2ESpec` in test-it.
+- **Fingerprint**: `95b8231cc21c`
 
 ### webapi-export
 

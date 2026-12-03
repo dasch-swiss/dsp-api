@@ -13,7 +13,7 @@ import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
-import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
 
@@ -25,19 +25,13 @@ object SearchFulltextQuery {
     ZIO.fail(SparqlGenerationException(message)).when(condition).unit
 
   // The Lucene lookup that opens the inner subquery. Shared by build and buildProbe so the breadth probe counts the
-  // same (scoped or unscoped) candidate set the real query starts from. A data graph wraps only this statement in
+  // same (scoped or unscoped) candidate set the real query starts from. Data graphs wrap only this statement in
   // GRAPH: the patterns around it read ontology graphs or are bound-subject lookups, and a blanket GRAPH returns no
   // rows (docs/adr/0012-graph-scoped-lucene-text-lookups.md, Decision 2).
-  private def luceneLookupClause(searchTerms: LuceneQueryString, dataGraph: Option[InternalIri]): Fragment = {
+  private def luceneLookupClause(searchTerms: LuceneQueryString, dataGraphs: Option[DataGraphs]): Fragment = {
     val searchLiteral = Literal.string(searchTerms.getQueryString)
     val lookup        = sparql"?matchingSubject <http://jena.apache.org/text#query> ($searchLiteral $luceneHitLimit) ."
-    dataGraph match {
-      case Some(graph) =>
-        sparql"""|GRAPH ${Iri.unsafeFrom(graph.value)} {
-                 |    $lookup
-                 |}"""
-      case None => lookup
-    }
+    dataGraphs.fold(lookup)(_.scope(lookup))
   }
 
   // The standoff restriction, mirrored inside the inner Lucene subquery. Shared by build and buildProbe so the
@@ -68,14 +62,15 @@ object SearchFulltextQuery {
    * post-Lucene candidate count, before the value/list/resource joins the real query pays. Run concurrently with
    * the real query, it measures how broad a term is without paying the joins.
    *
-   * It mirrors the two restrictions that live inside that subquery: the standoff filter, and the data graph of the
-   * project the search is limited to, whose `GRAPH` around the Lucene statement makes the probe count only
-   * in-project candidates. `limitToResourceClass` is not mirrored: it lives in the outer query.
+   * It mirrors the two restrictions that live inside that subquery: the standoff filter, and the data graphs the
+   * search is scoped to, whose `GRAPH` around the Lucene statement makes the probe count only in-scope candidates.
+   * The class restriction of `limitToResourceClass` is not mirrored: it lives in the outer query; the project of its
+   * class only reaches the probe through `dataGraphs`.
    */
   def buildProbe(
     searchTerms: LuceneQueryString,
     limitToStandoffClass: Option[SmartIri],
-    dataGraph: Option[InternalIri],
+    dataGraphs: Option[DataGraphs],
   ): Select =
     Select.searchProbe(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -84,7 +79,7 @@ object SearchFulltextQuery {
                |WHERE {
                |    {
                |        SELECT DISTINCT ?matchingSubject WHERE {
-               |            ${luceneLookupClause(searchTerms, dataGraph)}
+               |            ${luceneLookupClause(searchTerms, dataGraphs)}
                |            ${standoffFilterClause(searchTerms, limitToStandoffClass)}
                |        }
                |    }
@@ -131,15 +126,16 @@ object SearchFulltextQuery {
    * join is only paid when a class restriction is actually requested — the resource-ness probe is unconditional
    * and stands alone.
    *
-   * `dataGraph` is the data graph of the project the search is limited to. It scopes the Lucene lookup
-   * (luceneLookupClause), and no `attachedToProject` is emitted: a hit's value, list value and resource all live in
-   * the hit's data graph, so every resource reached from an in-graph hit belongs to the project and the join would
-   * only repeat the restriction (docs/adr/0012-graph-scoped-lucene-text-lookups.md). An unknown project never
+   * `dataGraphs` are the data graphs the search is scoped to: of the project it is limited to, or of the project whose
+   * ontology defines `limitToResourceClass`, or both intersected. They scope the Lucene lookup (luceneLookupClause),
+   * and no `attachedToProject` is emitted: a hit's value, list value and resource all live in the hit's data graph,
+   * so every resource reached from an in-graph hit belongs to those projects and the join would only repeat the
+   * restriction (docs/adr/0012-graph-scoped-lucene-text-lookups.md). An unknown project never
    * reaches this builder: the responder answers it with no results.
    */
   def build(
     searchTerms: LuceneQueryString,
-    dataGraph: Option[InternalIri],
+    dataGraphs: Option[DataGraphs],
     limitToResourceClass: Option[ResourceClassIri],
     limitToStandoffClass: Option[SmartIri],
     returnFiles: Boolean,
@@ -151,7 +147,7 @@ object SearchFulltextQuery {
     for {
       _ <- failIf(!countQuery && separator.isEmpty, "Separator expected for non count query, but none given")
     } yield {
-      val luceneLookup = luceneLookupClause(searchTerms, dataGraph)
+      val luceneLookup = luceneLookupClause(searchTerms, dataGraphs)
       Select.search(
         sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                  |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>

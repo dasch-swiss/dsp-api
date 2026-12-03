@@ -7,6 +7,7 @@ package org.knora.webapi.responders.v2
 
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.SpanKind
+import io.opentelemetry.api.trace.StatusCode
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
 import io.opentelemetry.sdk.trace.data.SpanData
 import org.junit.runner.RunWith
@@ -21,6 +22,7 @@ import org.knora.webapi.E2EZSpec
 import org.knora.webapi.SchemaRendering
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.anonymousUser
+import org.knora.webapi.sharedtestdata.SharedTestDataADM.anythingProjectIri
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.incunabulaProjectIri
 import org.knora.webapi.testservices.InMemoryTracing
 import org.knora.webapi.testservices.SpanAssertions
@@ -54,6 +56,9 @@ class SearchResponderV2GravsearchSpanE2ESpec extends E2EZSpec {
   private val projectShortcodesKey  = AttributeKey.stringKey("gravsearch.project_shortcodes")
   private val projectRestrictionKey = AttributeKey.stringKey("gravsearch.project_restriction")
 
+  private val luceneScopeSourceKey     = AttributeKey.stringKey("gravsearch.lucene_scope.source")
+  private val luceneScopeGraphCountKey = AttributeKey.longKey("gravsearch.lucene_scope.graph_count")
+
   // The wire keys the runbook tells engineers to look for — asserted as literals, not imported from
   // production, so a rename shows up here as a failing test rather than silently following along.
   private val queryEvent    = "gravsearch.query"
@@ -77,6 +82,28 @@ class SearchResponderV2GravsearchSpanE2ESpec extends E2EZSpec {
        |}""".stripMargin
 
   private val existingTitle = "Zeitglöcklein des Lebens und Leidens Christi"
+
+  // Every branch types the main resource with a class of a different project, so the scope is the two projects' graphs.
+  private val booksOrThingsQuery: String =
+    """PREFIX incunabula: <http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#>
+      |PREFIX anything: <http://0.0.0.0:3333/ontology/0001/anything/simple/v2#>
+      |PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
+      |CONSTRUCT {
+      |    ?res knora-api:isMainResource true .
+      |} WHERE {
+      |    ?res a knora-api:Resource .
+      |    { ?res a incunabula:book . } UNION { ?res a anything:Thing . }
+      |}""".stripMargin
+
+  // A class of a built-in ontology may have instances in any project, so it restricts no Lucene scope.
+  private val unscopedQuery: String =
+    """PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
+      |CONSTRUCT {
+      |    ?region knora-api:isMainResource true .
+      |} WHERE {
+      |    ?region a knora-api:Region .
+      |    ?region a knora-api:Resource .
+      |}""".stripMargin
 
   private val readSpans: UIO[Chunk[SpanData]] =
     ZIO.succeed(Chunk.fromIterable(exporter.getFinishedSpanItems.asScala.toList))
@@ -239,6 +266,59 @@ class SearchResponderV2GravsearchSpanE2ESpec extends E2EZSpec {
         spans <- spansAfter(runGravsearch(unparseable).either)
       } yield SpanAssertions.hasSpan(spans, "gravsearch") &&
         SpanAssertions.hasNoAttributeKey(spans, "gravsearch", projectShortcodesKey)
+    },
+    test("a query whose classes belong to two projects records an inferred scope of two graphs") {
+      for {
+        spans <- spansAfter(runGravsearch(booksOrThingsQuery))
+      } yield SpanAssertions.hasAttribute(spans, "gravsearch", luceneScopeSourceKey, "inferred") &&
+        SpanAssertions.hasAttribute(spans, "gravsearch", luceneScopeGraphCountKey, Long.box(2L))
+    },
+    test("the count path records the same Lucene scope") {
+      for {
+        spans <- spansAfter(runGravsearchCount(booksOrThingsQuery))
+      } yield SpanAssertions.hasAttribute(spans, "gravsearch", luceneScopeSourceKey, "inferred") &&
+        SpanAssertions.hasAttribute(spans, "gravsearch", luceneScopeGraphCountKey, Long.box(2L))
+    },
+    test("an empty Lucene scope records graph_count 0 and answers without a prequery.execute span or an error") {
+      // A book lies in the incunabula data graph, so limiting it to the anything project leaves no graph.
+      for {
+        spans <- spansAfter(
+                   ZIO.serviceWithZIO[SearchResponderV2](
+                     _.gravsearchV2(
+                       bookByTitleQuery(existingTitle),
+                       SchemaRendering.default,
+                       anonymousUser,
+                       Some(anythingProjectIri),
+                     ),
+                   ),
+                 )
+      } yield SpanAssertions.hasAttribute(spans, "gravsearch", luceneScopeSourceKey, "both") &&
+        SpanAssertions.hasAttribute(spans, "gravsearch", luceneScopeGraphCountKey, Long.box(0L)) &&
+        SpanAssertions.hasSpan(spans, "gravsearch.prequery.generate") &&
+        SpanAssertions.hasNoSpan(spans, "gravsearch.prequery.execute") &&
+        SpanAssertions.hasNoAttributeKey(spans, "gravsearch", SpanAssertions.GravsearchExitReasonKey) &&
+        assertTrue(spans.forall(_.getStatus.getStatusCode != StatusCode.ERROR))
+    },
+    test("an unscoped query records the source none and no graph count") {
+      for {
+        spans <- spansAfter(runGravsearch(unscopedQuery))
+      } yield SpanAssertions.hasAttribute(spans, "gravsearch", luceneScopeSourceKey, "none") &&
+        SpanAssertions.hasNoAttributeKey(spans, "gravsearch", luceneScopeGraphCountKey)
+    },
+    test("a project-restricted query without project classes records the restriction's one graph") {
+      for {
+        spans <- spansAfter(
+                   ZIO.serviceWithZIO[SearchResponderV2](
+                     _.gravsearchV2(unscopedQuery, SchemaRendering.default, anonymousUser, Some(incunabulaProjectIri)),
+                   ),
+                 )
+      } yield SpanAssertions.hasAttribute(spans, "gravsearch", luceneScopeSourceKey, "limit_to_project") &&
+        SpanAssertions.hasAttribute(spans, "gravsearch", luceneScopeGraphCountKey, Long.box(1L)) &&
+        assertTrue(
+          spans
+            .filter(_.getName.startsWith("gravsearch."))
+            .forall(s => Option(s.getAttributes.get(luceneScopeSourceKey)).isEmpty),
+        )
     },
     test("only the root span carries events, so the stage-span no-events contract stays meaningful") {
       // Keeps `SearchResponderV2StageSpanSpec`'s `getEvents.isEmpty` assertion honest: it locks the

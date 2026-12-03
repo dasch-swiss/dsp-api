@@ -23,7 +23,7 @@ import org.knora.webapi.messages.util.search.gravsearch.transformers.SparqlTrans
 import org.knora.webapi.messages.util.search.gravsearch.transformers.WhereTransformer
 import org.knora.webapi.messages.util.search.gravsearch.types.*
 import org.knora.webapi.messages.v2.responder.valuemessages.DateValueContentV2
-import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
 
 /**
@@ -33,8 +33,9 @@ import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
  * @param querySchema           the ontology schema used in the input Gravsearch query.
  * @param searchValueMinLength  the minimum length required for a `matchFulltext` search term
  *                              (`appConfig.v2.fulltextSearch.searchValueMinLength`).
- * @param luceneScope           set when the query is restricted to a project whose data graph is known; scopes the
- *                              Lucene lookups anchored on the main resource to that graph.
+ * @param luceneScope           set when the main resource's data graphs are known, from `limitToProject` or from the
+ *                              main resource's classes; scopes the Lucene lookups anchored on the main resource to
+ *                              those data graphs.
  */
 abstract class AbstractPrequeryGenerator(
   constructClause: ConstructClause,
@@ -1573,7 +1574,7 @@ abstract class AbstractPrequeryGenerator(
     // Replace the filter with a Lucene statement.
     TransformedFilterPattern(
       None, // FILTER has been replaced by statements
-      lucenePattern(textValueVar, searchTerm.value, valueDataGraph(textValueVar)),
+      lucenePattern(textValueVar, searchTerm.value, valueDataGraphs(textValueVar)),
     )
   }
 
@@ -1630,7 +1631,7 @@ abstract class AbstractPrequeryGenerator(
     // Replace the filter with a Lucene statement.
     TransformedFilterPattern(
       None, // FILTER has been replaced by statements
-      lucenePattern(textValueVar, searchTerm.value, valueDataGraph(textValueVar)),
+      lucenePattern(textValueVar, searchTerm.value, valueDataGraphs(textValueVar)),
     )
   }
 
@@ -1710,7 +1711,7 @@ abstract class AbstractPrequeryGenerator(
     val luceneStatement = lucenePattern(
       textValueVar,
       searchTermStr.value,
-      valueDataGraph(textValueVar),
+      valueDataGraphs(textValueVar),
     )
 
     // Generate query patterns to assign the text in the standoff tag to a variable, if we
@@ -1875,35 +1876,35 @@ abstract class AbstractPrequeryGenerator(
     // Replace the filter with a Lucene search statement.
     TransformedFilterPattern(
       None, // The FILTER has been replaced by statements.
-      lucenePattern(resourceVar, searchTerm.value, resourceDataGraph(resourceVar)),
+      lucenePattern(resourceVar, searchTerm.value, resourceDataGraphs(resourceVar)),
     )
   }
 
-  /** With a `dataGraph`, the `text:query` statement alone is wrapped in `GRAPH <dataGraph> { }`. */
+  /** With `dataGraphs`, the `text:query` statement alone is wrapped in a [[GraphPattern]] over them. */
   private def lucenePattern(
     subj: QueryVariable,
     queryString: String,
-    dataGraph: Option[InternalIri],
+    dataGraphs: Option[DataGraphs],
   ): Seq[QueryPattern] = {
     val lookup = StatementPattern(
       subj = subj, // In Fuseki, an index entry is associated with an entity that has a literal.
       pred = IriRef(OntologyConstants.Fuseki.luceneQueryPredicate.toSmartIri),
       obj = LuceneQueryArgs(queryString, OntologyConstants.Fuseki.luceneHitLimit),
     )
-    Seq(GraphPattern.scoped(lookup, dataGraph))
+    Seq(GraphPattern.scoped(lookup, dataGraphs))
   }
 
   /*
-   * The data graph a Lucene lookup is scoped to: only with a [[LuceneScope]], and only for a lookup anchored on the
+   * The data graphs a Lucene lookup is scoped to: only with a [[LuceneScope]], and only for a lookup anchored on the
    * main resource. A lookup anchored elsewhere stays unscoped, since links may cross projects. Every Lucene-backed
-   * function picks one of the two: `resourceDataGraph` for a resource-anchored lookup, `valueDataGraph` for a
+   * function picks one of the two: `resourceDataGraphs` for a resource-anchored lookup, `valueDataGraphs` for a
    * value-anchored one.
    */
-  private def resourceDataGraph(resourceVar: QueryVariable): Option[InternalIri] =
-    luceneScope.filter(_ => resourceVar == mainResourceVariable).map(_.dataGraph)
+  private def resourceDataGraphs(resourceVar: QueryVariable): Option[DataGraphs] =
+    luceneScope.filter(_ => resourceVar == mainResourceVariable).map(_.dataGraphs)
 
-  private def valueDataGraph(valueVar: QueryVariable): Option[InternalIri] =
-    luceneScope.filter(_ => mainResourceAnchoredValues.contains(valueVar)).map(_.dataGraph)
+  private def valueDataGraphs(valueVar: QueryVariable): Option[DataGraphs] =
+    luceneScope.filter(_ => mainResourceAnchoredValues.contains(valueVar)).map(_.dataGraphs)
 
   // Read from the input WHERE, never from state filled during generation, which is incomplete at a FILTER.
   private lazy val mainResourceAnchoredValues: Set[QueryVariable] =
@@ -2040,7 +2041,7 @@ abstract class AbstractPrequeryGenerator(
     }
 
     recordedMatchFulltextLookup = Some(
-      MatchFulltextLookup(LuceneQueryString(searchTerm), resourceDataGraph(resourceVar)),
+      MatchFulltextLookup(LuceneQueryString(searchTerm), resourceDataGraphs(resourceVar)),
     )
 
     // Replace the filter with the fulltext-index-anchored expansion.
@@ -2070,10 +2071,10 @@ abstract class AbstractPrequeryGenerator(
    * be hoisted above the `OPTIONAL`s it depends on by the optimizer passes. See
    * docs/05-internals/design/api-v2/gravsearch.md for the full rationale.
    *
-   * With a [[LuceneScope]] and `resourceVar` the main resource, only the Lucene statement goes into the project's
-   * data graph (see [[matchFulltextLuceneLookup]]); the branches, the `BIND` and the `creationDate` probe stay on the
-   * union graph. The main resource's `attachedToProject` stays too: it is what restricts a lookup anchored elsewhere,
-   * which is left unscoped because links may cross projects.
+   * With a [[LuceneScope]] and `resourceVar` the main resource, only the Lucene statement goes into the scope's
+   * data graphs (see [[matchFulltextLuceneLookup]]); the branches, the `BIND` and the `creationDate` probe stay on the
+   * union graph. With `limitToProject`, the main resource's `attachedToProject` stays too: it is what restricts a
+   * lookup anchored elsewhere, which is left unscoped because links may cross projects.
    *
    * @param resourceVar the user's resource variable, bound by the group's closing `BIND`.
    * @param searchTerm  the raw (unescaped) Lucene query string, exactly as passed to `matchFulltext`.
@@ -2082,7 +2083,7 @@ abstract class AbstractPrequeryGenerator(
     val matchVar          = matchFulltextVar("match")
     val containingResVar  = matchFulltextVar("containingRes")
     val resWithListValVar = matchFulltextVar("resWithListVal")
-    val dataGraph         = resourceDataGraph(resourceVar)
+    val dataGraphs        = resourceDataGraphs(resourceVar)
 
     val bindResource = BindPattern(
       variable = resourceVar,
@@ -2092,7 +2093,7 @@ abstract class AbstractPrequeryGenerator(
 
     GroupPattern(
       Seq(
-        matchFulltextLuceneLookup(matchVar, searchTerm, dataGraph),
+        matchFulltextLuceneLookup(matchVar, searchTerm, dataGraphs),
         matchFulltextValueBranch(matchVar, containingResVar),
         matchFulltextListBranch(matchVar, resWithListValVar),
         bindResource,
@@ -2108,21 +2109,21 @@ abstract class AbstractPrequeryGenerator(
 
   /**
    * The Lucene lookup, deduplicated so that a subject matching through several literals is joined only once.
-   * With a `dataGraph`, the `text:query` statement alone is wrapped in `GRAPH <dataGraph> { }`, inside the subselect,
-   * so the index returns only that graph's hits; nothing else may go into the GRAPH block, since ontology-backed
-   * patterns match nothing in a data graph.
+   * With `dataGraphs`, the `text:query` statement alone is wrapped in a [[GraphPattern]] over them, inside the
+   * subselect, so the index returns only those graphs' hits; nothing else may go into the GRAPH block, since
+   * ontology-backed patterns match nothing in a data graph.
    */
   private def matchFulltextLuceneLookup(
     matchVar: QueryVariable,
     searchTerm: String,
-    dataGraph: Option[InternalIri],
+    dataGraphs: Option[DataGraphs],
   ): SubSelectPattern = {
     val lookup = StatementPattern(
       subj = matchVar,
       pred = IriRef(OntologyConstants.Fuseki.luceneQueryPredicate.toSmartIri),
       obj = LuceneQueryArgs(searchTerm, OntologyConstants.Fuseki.luceneHitLimit),
     )
-    SubSelectPattern(matchVar, Seq(GraphPattern.scoped(lookup, dataGraph)))
+    SubSelectPattern(matchVar, Seq(GraphPattern.scoped(lookup, dataGraphs)))
   }
 
   /** A text value or value comment containing the match, and the resource that owns it. */

@@ -14,6 +14,7 @@ import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.search.DataGraphs
 
 /**
  * Pins the DEV-7287 `PrequeryPatternOrdering` behaviour by hand-built AST.
@@ -252,10 +253,16 @@ class PrequeryPatternOrderingSpec extends ZIOSpecDefault {
 
   // A GraphPattern wrapping text:query is T1 like the bare statement, also as the innermost element of the
   // matchFulltext nesting (GroupPattern -> SubSelectPattern -> GraphPattern -> text:query).
-  private val dataGraph                                             = InternalIri("http://www.knora.org/data/0801/beol")
+  private val beolGraph                                             = InternalIri("http://www.knora.org/data/0801/beol")
+  private val dataGraph                                             = DataGraphs(beolGraph)
   private val wrappedUnconnectedLucene                              = GraphPattern(dataGraph, unconnectedLuceneStmt)
   private val wrappedLuceneLeadsUnconnectedInput: Seq[QueryPattern] = Seq(connectedPlainStmt, wrappedUnconnectedLucene)
-  private val matchFulltextShapeGroup                               = GroupPattern(
+  // Several graphs render as a UNION, but the pattern stays one T1 unit: a block would be emitted after every unit.
+  private val twoGraphsUnconnectedLucene =
+    GraphPattern(DataGraphs(beolGraph, InternalIri("http://www.knora.org/data/0001/anything")), unconnectedLuceneStmt)
+  private val twoGraphsLuceneLeadsUnconnectedInput: Seq[QueryPattern] =
+    Seq(connectedPlainStmt, twoGraphsUnconnectedLucene)
+  private val matchFulltextShapeGroup = GroupPattern(
     Seq(
       SubSelectPattern(
         letter,
@@ -720,6 +727,12 @@ class PrequeryPatternOrderingSpec extends ZIOSpecDefault {
     test("let a GraphPattern wrapping text:query lead even when unconnected, over a connected plain statement") {
       val actual = PrequeryPatternOrdering.order(wrappedLuceneLeadsUnconnectedInput, luceneOuterBound)
       assertTrue(actual.head == wrappedUnconnectedLucene)
+    },
+    test(
+      "let a GraphPattern over two graphs lead as a T1 unit even when unconnected, over a connected plain statement",
+    ) {
+      val actual = PrequeryPatternOrdering.order(twoGraphsLuceneLeadsUnconnectedInput, luceneOuterBound)
+      assertTrue(actual == Seq(twoGraphsUnconnectedLucene, connectedPlainStmt))
     },
     test("let the matchFulltext nesting with a GraphPattern around text:query lead over a T2 statement") {
       assertTrue(

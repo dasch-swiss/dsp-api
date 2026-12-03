@@ -15,6 +15,9 @@ import org.knora.webapi.E2EZSpec
 import org.knora.webapi.e2e.v2.SearchEndpointE2ESpecHelper.postGravsearchQuery
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
+import org.knora.webapi.messages.util.rdf.JsonLDObject
+import org.knora.webapi.messages.util.rdf.JsonLDString
+import org.knora.webapi.sharedtestdata.SharedTestDataADM.rootUser
 import org.knora.webapi.testservices.ResponseOps.assert200
 import org.knora.webapi.testservices.ResponseOps.assert400
 import org.knora.webapi.testservices.TestApiClient
@@ -86,6 +89,18 @@ class MatchFulltextE2ESpec extends E2EZSpec {
        |    $where
        |}""".stripMargin
 
+  // The same over knora-api:Resource: unlike anything:Thing, it does not empty the Lucene scope of a query limited
+  // to another project, so that query really looks up that project's graph.
+  private def resourceCountQuery(where: String): String =
+    s"""PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
+       |PREFIX anything: <http://0.0.0.0:3333/ontology/0001/anything/simple/v2#>
+       |CONSTRUCT {
+       |    ?thing knora-api:isMainResource true .
+       |} WHERE {
+       |    ?thing a knora-api:Resource .
+       |    $where
+       |}""".stripMargin
+
   private def verifyCount(query: String, expectedCount: Int) =
     newEndpointCount(query).map(actualCount => assertTrue(actualCount == expectedCount))
 
@@ -102,6 +117,21 @@ class MatchFulltextE2ESpec extends E2EZSpec {
     jsonLd      <- response.assert200
     actualCount <- ZIO.fromEither(jsonLd.body.getRequiredInt(OntologyConstants.SchemaOrg.NumberOfItems))
   } yield actualCount
+
+  // The IRIs of the main resources on every page of a Gravsearch query that ends without OFFSET, as the system
+  // administrator, so that no resource is hidden from the page that the count includes.
+  private def allMainResources(query: String) = {
+    def page(offset: Int) = for {
+      response <- TestApiClient.postJsonLdDocument(uri"/v2/searchextended", s"$query OFFSET $offset", rootUser)
+      jsonLd   <- response.assert200
+      resources = jsonLd.body.getArray("@graph").fold(Seq(jsonLd.body))(_.value.collect { case o: JsonLDObject => o })
+    } yield resources.flatMap(_.value.get("@id")).collect { case JsonLDString(iri) => iri }
+    // Up to the first empty page, ten pages at most.
+    def pagesFrom(offset: Int): ZIO[TestApiClient, Throwable, Seq[String]] =
+      if (offset == 10) ZIO.succeed(Seq.empty)
+      else page(offset).flatMap(iris => if (iris.isEmpty) ZIO.succeed(iris) else pagesFrom(offset + 1).map(iris ++ _))
+    pagesFrom(0)
+  }
 
   override def e2eSpec = suite("MatchFulltext")(
     suite("match paths")(
@@ -193,20 +223,19 @@ class MatchFulltextE2ESpec extends E2EZSpec {
         } yield assertTrue(text == 1, comment == 1, listNode == 1)
       },
       test("a scoped matchLabel finds the resource in its project only") {
-        val query = thingCountQuery("""FILTER knora-api:matchLabel(?thing, "Zqxvnonce7f3Label")""")
+        val where = """FILTER knora-api:matchLabel(?thing, "Zqxvnonce7f3Label")"""
         for {
-          inProject    <- scopedCount(anythingProject, query)
-          otherProject <- scopedCount(incunabulaProject, query)
+          inProject    <- scopedCount(anythingProject, thingCountQuery(where))
+          otherProject <- scopedCount(incunabulaProject, resourceCountQuery(where))
         } yield assertTrue(inProject == 1, otherProject == 0)
       },
       test("a scoped matchText finds the value in its project only") {
-        val query = thingCountQuery(
+        val where =
           """?thing anything:hasText ?text .
-            |    FILTER knora-api:matchText(?text, "Zqxvnonce7f3Text")""".stripMargin,
-        )
+            |    FILTER knora-api:matchText(?text, "Zqxvnonce7f3Text")""".stripMargin
         for {
-          inProject    <- scopedCount(anythingProject, query)
-          otherProject <- scopedCount(incunabulaProject, query)
+          inProject    <- scopedCount(anythingProject, thingCountQuery(where))
+          otherProject <- scopedCount(incunabulaProject, resourceCountQuery(where))
         } yield assertTrue(inProject == 1, otherProject == 0)
       },
       test("a scoped matchLabel inside FILTER NOT EXISTS excludes the same resources as an exact label filter") {
@@ -261,6 +290,27 @@ class MatchFulltextE2ESpec extends E2EZSpec {
                           limitToProject = Some(anythingProject),
                         )
         } yield assertTrue(fulltext.code.code == 400, gravsearch.code.code == 400)
+      },
+      test("a type UNION of two projects' classes finds resources of both projects, page and count agreeing") {
+        // "sind" occurs in a text value of an anything:Thing and in descriptions of incunabula:page resources.
+        val query =
+          """PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
+            |PREFIX anything: <http://0.0.0.0:3333/ontology/0001/anything/simple/v2#>
+            |PREFIX incunabula: <http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#>
+            |CONSTRUCT {
+            |    ?mainRes knora-api:isMainResource true .
+            |} WHERE {
+            |    { ?mainRes a anything:Thing . } UNION { ?mainRes a incunabula:page . }
+            |    FILTER knora-api:matchFulltext(?mainRes, "sind")
+            |}""".stripMargin
+        for {
+          resources <- allMainResources(query)
+          count     <- newEndpointCount(query)
+        } yield assertTrue(
+          resources.exists(_.startsWith("http://rdfh.ch/0001/")),
+          resources.exists(_.startsWith("http://rdfh.ch/0803/")),
+          resources.distinct.size == count,
+        )
       },
       test("limitToProject leaves a lookup on a linked resource of another project unscoped") {
         // The linked resource is attached to 0803 and indexed in 0803's data graph. Links across projects are
