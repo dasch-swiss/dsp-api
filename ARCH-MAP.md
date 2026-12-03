@@ -2328,8 +2328,8 @@ status: planned
         structure.
     - Every spec is a class annotated `@RunWith(classOf[DspZTestJUnitRunner])`. rules_scala's test discovery
         (`DiscoveredTestSuite.containsTests`) keeps only classes with `@RunWith` or JUnit `@Test` methods, so a
-        spec without the annotation is skipped silently - enforcement: review. `CONVENTIONS.md` section Testing
-        Conventions still shows `object XSpec extends ZIOSpecDefault` without the annotation.
+        spec without the annotation is skipped silently - enforcement: review (`CONVENTIONS.md` section Testing
+        Conventions, `docs/development/code-conventions.md` § Testing, the `REVIEW.md` tests checkbox).
     - testkit relies on resources it does not own. `SharedVolumes.Images` copies the `/sipi/testfiles` classpath
         directory, and `SipiTestContainer` maps `/sipi.docker-config.lua`; each consumer supplies them from its
         own `src/test/resources` (test-it and test-e2e carry byte-identical copies). The `test_data/**` paths
@@ -2463,7 +2463,7 @@ status: planned
     `ManagementEndpointsE2ESpec`, `RawHeadOnlyPost`, `ValuesEndpointsE2ESpec`,
     `StandoffLinkRefCountScenariosE2ESpec`, `FairEndpointsE2ESpec`, `IngestEndpointsE2ESpec`, `ProjectEraseIT`
 - **Public interface**: none. A leaf test target with no downstream dependents; each spec is a
-    `class extends E2EZSpec` annotated `@RunWith(classOf[DspZTestJUnitRunner])` (80 classes; no spec
+    `class extends E2EZSpec` annotated `@RunWith(classOf[DspZTestJUnitRunner])` (81 classes; no spec
     extends `ZIOSpecDefault`).
 - **Local-context kit**:
     - `modules/test-e2e/BUILD.bazel`
@@ -2507,8 +2507,7 @@ status: planned
         role-based endpoint without a row or an exemption - enforcement: static-analysis (tests that pin
         behaviour; they run in `just test-e2e` and CI, not `just test-unit`).
     - A spec without `@RunWith(classOf[DspZTestJUnitRunner])` never runs under Bazel (see testkit) -
-        enforcement: review. Currently violated by `ResourcesEndpointsPostBatchE2ESpec`, an `object` with no
-        annotation, so `POST /v2/resources/batch` has no E2E coverage that actually runs.
+        enforcement: review.
     - Targets carry `requires-network`, `no-sandbox`, `no-remote` and `exclusive`, for the same Docker,
         fixed-port and shared-tmpdir reasons as test-it - enforcement: review (the BUILD.bazel comment
         delegates the rationale to test-it's).
@@ -2534,7 +2533,7 @@ status: planned
         other hooks are overridden. `BulkImportParityE2ESpec` replaces `sipiServiceLayer` with
         `BulkImportParityFakeSipiService`, so it never reaches a real dsp-ingest.
         `MaintenanceCheckStandoffLinkRefCountsE2ESpec` adds a capturing logger via `additionalLoggerLayer`.
-- **Fingerprint**: `f48500782f3c`
+- **Fingerprint**: `f4d83799bb0c`
 
 ### build-toolchain
 
@@ -2751,7 +2750,7 @@ status: planned
     - `MODULARIZATION-PLAN.md` sits at the repo root, not under `docs/`, outside the mkdocs site.
     - `docs/architecture/README.md` documents running Structurizr Lite locally against `workspace.dsl` and
         `users.dsl`; the C4 model has no CI validation.
-- **Fingerprint**: `1c9d118dac80`
+- **Fingerprint**: `03d72d3bf5dc`
 
 ### observability
 

@@ -78,7 +78,7 @@ Agent reference card for the **review phase**. Pair with `CONVENTIONS.md` (work 
 ### Tests
 
 - [ ] **Every new feature/endpoint is actually tested — flag it when it is not.** Logic (parsers, query builders, services) has unit tests, and user-facing behaviour has an integration/E2E round-trip (e.g. write → read-back reflects the change). A feature whose only "test" is that it compiles is under-tested; say so in the review.
-- [ ] New tests: `object XSpec extends ZIOSpecDefault`; layers via `.provide(...)`; `TestAspect.withLiveClock` for time-dependent tests
+- [ ] New tests: `@RunWith(classOf[DspZTestJUnitRunner]) class XSpec extends ZIOSpecDefault` (an `object` or unannotated spec never runs under Bazel); layers via `.provide(...)`; `TestAspect.withLiveClock` for time-dependent tests
 - [ ] Test data added in the right place — self-contained fixtures next to the component preferred over additions to shared `test_data/` sets
 - [ ] When adding to a shared dataset, an actual *instance* of the scenario is added (not just relying on schema support)
 - [ ] Tests do not assert insertion order of repeated RDF literals (sorted lists or sets); if result order matters in production, it is `ORDER BY` in the query, not post-hoc sorting
