@@ -22,7 +22,7 @@ import sttp.model.StatusCode as SttpStatusCode
 import sttp.monad.MonadError
 import sttp.tapir.AnyEndpoint
 import sttp.tapir.DecodeResult
-import sttp.tapir.header
+import sttp.tapir.headers
 import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.interceptor.DecodeFailureContext
 import sttp.tapir.server.interceptor.DecodeSuccessContext
@@ -43,6 +43,7 @@ import sttp.tapir.server.ziohttp.ZioHttpInterpreter
 import sttp.tapir.server.ziohttp.ZioHttpServerOptions
 import sttp.tapir.statusCode
 import sttp.tapir.stringBody
+import sttp.tapir.stringJsonBody
 import zio.*
 import zio.http.*
 import zio.http.Server.Config.ResponseCompressionConfig
@@ -58,8 +59,11 @@ import org.knora.webapi.config.KnoraApi
 import org.knora.webapi.slice.api.Endpoints
 import org.knora.webapi.slice.api.admin.SparqlPassthroughAudit
 import org.knora.webapi.slice.api.admin.SparqlPassthroughEndpoints
+import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.ClosesOnUnreadBody
 import org.knora.webapi.slice.common.api.NegotiatesOwnAccept
+import org.knora.webapi.store.triplestore.api.FusekiAvailability
+import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 final class DspApiServer(
   server: Server,
@@ -276,7 +280,8 @@ object DspApiServer {
 
   /**
    * Tapir's default exception handler, answering with `Connection: close` under the same rule as
-   * `closeConnectionIfBodyUnread`.
+   * `closeConnectionIfBodyUnread`, and with the `503` of `BaseEndpoints.errorOutputs` when the triplestore connection
+   * was lost (wrapped exceptions included, which a typed variant cannot match).
    *
    * A failure of the server logic, a defect included (ztapir resurrects it), is answered by the exception interceptor,
    * which sits outside the endpoint interceptors. That response never passes through `spanNameInterceptor`, so the
@@ -284,15 +289,28 @@ object DspApiServer {
    */
   private val closesOnUnreadBodyExceptionHandler: ExceptionHandler[Task] = new ExceptionHandler[Task] {
     override def apply(ctx: ExceptionContext)(implicit monad: MonadError[Task]): Task[Option[ValuedEndpointOutput[?]]] =
-      val closes = streamsUnreadBody(ctx.endpoint) && bodyPlausiblyUnread(ctx.request)
-      DefaultExceptionHandler[Task]((code: SttpStatusCode, body: String) =>
-        if (closes)
-          ValuedEndpointOutput(
-            statusCode.and(header[String](HeaderNames.Connection)).and(stringBody),
-            (code, "close", body),
+      val connection = if (streamsUnreadBody(ctx.endpoint) && bodyPlausiblyUnread(ctx.request)) {
+        List(Header(HeaderNames.Connection, "close"))
+      } else Nil
+      if (FusekiAvailability.isConnectionLevel(ctx.e))
+        ZIO
+          .logWarning(s"Triplestore connection lost while handling a request: ${ctx.e.getMessage}")
+          .as(
+            Some(
+              ValuedEndpointOutput(
+                statusCode.and(headers).and(stringJsonBody),
+                (
+                  SttpStatusCode.ServiceUnavailable,
+                  Header(HeaderNames.RetryAfter, BaseEndpoints.retryAfterSeconds.toString) :: connection,
+                  BaseEndpoints.triplestoreConnectionLostBody,
+                ),
+              ),
+            ),
           )
-        else ValuedEndpointOutput(statusCode.and(stringBody), (code, body)),
-      ).apply(ctx)
+      else
+        DefaultExceptionHandler[Task]((code: SttpStatusCode, body: String) =>
+          ValuedEndpointOutput(statusCode.and(headers).and(stringBody), (code, connection, body)),
+        ).apply(ctx)
   }
 
   // Renames the active HTTP server span to the matched Tapir endpoint's path template
@@ -461,6 +479,8 @@ object DspApiServer {
   def layerWith(nettyConfig: NettyConfig) = gatedServerLayer(nettyConfig) >>> ZLayer.derive[DspApiServer]
 
   /** The server and its gate, in the order whose finalizers drain before the listener closes. */
-  private[core] def gatedServerLayer(nettyConfig: NettyConfig): URLayer[KnoraApi, Server & RequestGate] =
+  private[core] def gatedServerLayer(
+    nettyConfig: NettyConfig,
+  ): URLayer[KnoraApi & FusekiAvailability & TriplestoreService, Server & RequestGate] =
     serverLayer(nettyConfig) >+> RequestGate.layer
 }

@@ -5,6 +5,7 @@
 
 package org.knora.webapi.slice.common.api
 
+import sttp.model.HeaderNames
 import sttp.model.StatusCode
 import sttp.model.headers.WWWAuthenticateChallenge
 import sttp.tapir.EndpointInput
@@ -17,6 +18,7 @@ import sttp.tapir.model.UsernamePassword
 import sttp.tapir.ztapir.*
 import zio.*
 import zio.json.DeriveJsonCodec
+import zio.json.EncoderOps
 import zio.json.JsonCodec
 
 import dsp.errors.*
@@ -24,6 +26,7 @@ import org.knora.webapi.messages.util.KnoraSystemInstances.Users.AnonymousUser
 import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.security.Authenticator
 import org.knora.webapi.slice.security.ExportCaller
+import org.knora.webapi.store.triplestore.api.FusekiAvailability
 
 final case class BaseEndpoints(authenticator: Authenticator, authorization: AuthorizationRestService) {
 
@@ -45,7 +48,19 @@ final case class BaseEndpoints(authenticator: Authenticator, authorization: Auth
       // security
       oneOfVariant[BadCredentialsException](statusCode(StatusCode.Unauthorized).and(jsonBody[BadCredentialsException])),
       oneOfVariant[ForbiddenException](statusCode(StatusCode.Forbidden).and(jsonBody[ForbiddenException])),
-      // catch-all for any unhandled error (e.g. TriplestoreTimeoutException, other InternalServerException subtypes)
+      // The body is fixed: the exception's message names the triplestore's address.
+      oneOfVariantValueMatcher(
+        statusCode(StatusCode.ServiceUnavailable)
+          .and(header(HeaderNames.RetryAfter, BaseEndpoints.retryAfterSeconds.toString))
+          .and(
+            jsonBody[BaseEndpoints.ErrorResponse]
+              .map[Throwable](er => new Exception(er.message))(_ =>
+                BaseEndpoints.ErrorResponse(BaseEndpoints.triplestoreConnectionLostMessage),
+              ),
+          ),
+      ) { case e: Throwable => FusekiAvailability.isConnectionLevel(e) },
+      // catch-all for any unhandled error (e.g. a slow-query TriplestoreTimeoutException, other
+      // InternalServerException subtypes)
       oneOfDefaultVariant(
         statusCode(StatusCode.InternalServerError).and(
           jsonBody[BaseEndpoints.ErrorResponse]
@@ -449,6 +464,19 @@ final case class BaseEndpoints(authenticator: Authenticator, authorization: Auth
 
 object BaseEndpoints {
   val layer = ZLayer.derive[BaseEndpoints]
+
+  /** The `Retry-After` of every retryable `503` (client contract: `docs/03-endpoints/service-unavailable.md`). */
+  val retryAfterSeconds: Int = 5
+
+  /**
+   * The answer to a request whose triplestore call lost its connection, a defect or a typed failure alike. Without
+   * `DSP-Not-Processed`: the request may have changed data before the connection broke.
+   */
+  val triplestoreConnectionLostMessage: String =
+    s"DSP-API lost its connection to the triplestore while processing this request, which may or may not have taken effect. Retry after $retryAfterSeconds seconds."
+
+  /** [[triplestoreConnectionLostMessage]] in the JSON body every error output of this API uses. */
+  val triplestoreConnectionLostBody: String = ErrorResponse(triplestoreConnectionLostMessage).toJson
 
   /** What [[BaseEndpoints.selfOrSystemAdminPolicyEndpoint]] hands the handler: the caller and the user the path names. */
   final case class UserTarget(caller: User, userIri: UserIri)

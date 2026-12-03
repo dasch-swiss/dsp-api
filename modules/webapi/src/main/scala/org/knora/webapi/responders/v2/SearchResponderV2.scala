@@ -68,10 +68,10 @@ import org.knora.webapi.slice.search.FulltextSearchTerms
 import org.knora.webapi.slice.search.SearchTimeoutException
 import org.knora.webapi.slice.search.ports.ProjectDataGraphs
 import org.knora.webapi.slice.search.repo.SearchFulltextQuery
+import org.knora.webapi.store.triplestore.api.FusekiAvailability
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
-import org.knora.webapi.store.triplestore.errors.TriplestoreTimeoutException
 import org.knora.webapi.util.ApacheLuceneSupport
 import org.knora.webapi.util.ApacheLuceneSupport.*
 import org.knora.webapi.util.FusekiLucenceQuery
@@ -577,9 +577,10 @@ final class SearchResponderV2Live(
   // main query) are translated in SearchRestService instead, because gravsearchV2 and gravsearchCountV2 have
   // internal callers that must keep the store-layer exception.
   private def translateSearchTimeout(searchValue: String): PartialFunction[Throwable, Task[Nothing]] = {
-    // Only TriplestoreTimeoutException matches, so a query the breadth guard interrupts (a fast refusal winning
-    // the race) never triggers this — the interruption propagates as such and is not logged as a failure.
-    case _: TriplestoreTimeoutException =>
+    // Only a slow-query timeout matches, not a lost connection, so a query the breadth guard interrupts (a fast
+    // refusal winning the race) never triggers this — the interruption propagates as such and is not logged as a
+    // failure.
+    case FusekiAvailability.SlowQuery(_) =>
       ZIO.logWarning(s"Fulltext search for '$searchValue' exceeded the search timeout tier") *>
         ZIO.fail(SearchTimeoutException())
   }
@@ -590,7 +591,7 @@ final class SearchResponderV2Live(
   private def logPrequeryFailure(prequerySparql: String)(error: Throwable): UIO[Unit] = error match {
     case e: BadRequestException =>
       ZIO.logInfo(s"Gravsearch prequery rejected by the triplestore: ${e.getMessage}")
-    case e: TriplestoreTimeoutException =>
+    case FusekiAvailability.SlowQuery(e) =>
       ZIO.logErrorCause(s"Gravsearch timed out for prequery:\n$prequerySparql", Cause.fail(e))
     case e =>
       ZIO.logErrorCause(s"Gravsearch prequery failed:\n$prequerySparql", Cause.fail(e))

@@ -90,6 +90,7 @@ OPENAPI_FILES = [
     "model/forbidden.ts",
     "model/forbidden1.ts",
     "model/get-admin-files-projectshortcode-filename400-response.ts",
+    "model/get-v2-search-searchterm503-response.ts",
     "model/gravsearch-exception.ts",
     "model/group-create-request.ts",
     "model/group-get-response-adm.ts",

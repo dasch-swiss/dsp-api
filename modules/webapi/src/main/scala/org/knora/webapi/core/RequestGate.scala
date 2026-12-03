@@ -10,13 +10,17 @@ import zio.http.*
 import zio.metrics.Metric
 
 import org.knora.webapi.config.KnoraApi
+import org.knora.webapi.slice.common.api.BaseEndpoints.retryAfterSeconds
+import org.knora.webapi.store.triplestore.api.FusekiAvailability
+import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 /**
- * Refuses requests with `503` while the API is stopping. A refusal did no work, so it carries `DSP-Not-Processed: true`
- * (client contract: `docs/03-endpoints/service-unavailable.md`). [[drain]] waits for admitted requests only until their
- * handler returns; a streamed body still writing after that is left to zio-http's `gracefulShutdownTimeout`.
+ * Refuses requests with `503` while the API is stopping or Fuseki is unreachable. A refusal did no work, so it carries
+ * `DSP-Not-Processed: true` (client contract: `docs/03-endpoints/service-unavailable.md`). [[drain]] waits for admitted
+ * requests only until their handler returns; a streamed body still writing after that is left to zio-http's
+ * `gracefulShutdownTimeout`.
  */
-final class RequestGate private (draining: Ref[Boolean], inFlight: Ref[Int]) {
+final class RequestGate private (draining: Ref[Boolean], inFlight: Ref[Int], fuseki: FusekiAvailability) {
 
   /** Answers outside tapir, so a refusal carries its own CORS headers, or a browser could not read it. */
   val middleware: Middleware[Any] = new Middleware[Any] {
@@ -34,9 +38,10 @@ final class RequestGate private (draining: Ref[Boolean], inFlight: Ref[Int]) {
   // finds the gate open is always seen by drain.
   private def admit[R, E](req: Request)(handle: ZIO[R, E, Response]): ZIO[R, E, Response] =
     ZIO.uninterruptibleMask { restore =>
-      inFlight.update(_ + 1) *> draining.get.flatMap {
-        case false => restore(handle).ensuring(inFlight.update(_ - 1))
-        case true  => inFlight.update(_ - 1) *> RequestGate.refuse(req, "draining")
+      inFlight.update(_ + 1) *> draining.get.zip(fuseki.isAvailable).flatMap {
+        case (false, true)   => restore(handle).ensuring(inFlight.update(_ - 1))
+        case (isDraining, _) =>
+          inFlight.update(_ - 1) *> RequestGate.refuse(req, if (isDraining) "draining" else "fuseki")
       }
     }
 
@@ -60,8 +65,6 @@ object RequestGate {
 
   /** The headers a browser may read on a credentialed response; the `*` serves non-credentialed callers. */
   private[core] val exposedHeaders: List[String] = List("Retry-After", "DSP-Not-Processed", "*")
-
-  private[core] val retryAfterSeconds: Int = 5
 
   /** The paths that keep answering while the gate refuses, with or without a trailing slash. */
   private[webapi] val exemptPaths: Set[List[String]] = Set(
@@ -113,16 +116,22 @@ object RequestGate {
     }
 
   /**
-   * The gate, draining when its scope closes. It requires `Server` so that, the layer being built after the server,
-   * its finalizer runs before the server's: the listener stays open while the gate answers `503`. Wire it only through
-   * `DspApiServer.gatedServerLayer`, which builds both in that order.
+   * The gate, draining when its scope closes, and probing Fuseki while it is open. It requires `Server` so that, the
+   * layer being built after the server, its finalizer runs before the server's: the listener stays open while the gate
+   * answers `503`. Wire it only through `DspApiServer.gatedServerLayer`, which builds both in that order.
    */
-  private[core] val layer: URLayer[Server & KnoraApi, RequestGate] = ZLayer.scoped {
-    for {
-      _      <- ZIO.service[Server]
-      budget <- ZIO.serviceWith[KnoraApi](_.shutdown.drainBudget)
-      gate   <- Ref.make(false).zipWith(Ref.make(0))(new RequestGate(_, _))
-      _      <- ZIO.addFinalizer(gate.drain(budget))
-    } yield gate
-  }
+  private[core] val layer: URLayer[Server & KnoraApi & FusekiAvailability & TriplestoreService, RequestGate] =
+    ZLayer.scoped {
+      for {
+        _           <- ZIO.service[Server]
+        budget      <- ZIO.serviceWith[KnoraApi](_.shutdown.drainBudget)
+        fuseki      <- ZIO.service[FusekiAvailability]
+        triplestore <- ZIO.service[TriplestoreService]
+        gate        <- Ref.make(false).zipWith(Ref.make(0))(new RequestGate(_, _, fuseki))
+        // Interruptible, or the probe's own timeout could not stop a hanging check when the layer is built in an
+        // uninterruptible region.
+        _ <- fuseki.keepProbing(triplestore.probeConnection()).interruptible.forkScoped
+        _ <- ZIO.addFinalizer(gate.drain(budget))
+      } yield gate
+    }
 }

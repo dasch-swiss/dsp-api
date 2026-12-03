@@ -74,8 +74,13 @@ class SearchEndpointsSpec extends ZIOSpecDefault {
     test("the four Gravsearch endpoints advertise a 503") {
       assertTrue(gravsearchEndpoints.forall(_.contains("503")))
     },
-    test("the 503 is not attached to the other search endpoints") {
-      assertTrue(otherSearchEndpoints.forall(!_.contains("503")))
+    // The shared error outputs carry one 503 (a lost triplestore connection); the timeout-mapped routes add their own.
+    test("the timeout 503 is not attached to the other search endpoints") {
+      def count503(shown: String) = "503".r.findAllMatchIn(shown).size
+      assertTrue(
+        otherSearchEndpoints.forall(count503(_) == 1),
+        (fullTextSearch :: gravsearchEndpoints).forall(count503(_) == 2),
+      )
     },
     test("the timeout-mapped endpoints keep their documented client-error variants (nothing dropped by prepending)") {
       assertTrue(

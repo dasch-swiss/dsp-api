@@ -23,7 +23,7 @@ import org.knora.webapi.slice.common.api.KnoraResponseRenderer.FormatOptions
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.RenderedResponse
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.search.SearchTimeoutException
-import org.knora.webapi.store.triplestore.errors.TriplestoreTimeoutException
+import org.knora.webapi.store.triplestore.api.FusekiAvailability
 
 final class SearchRestService(
   searchResponderV2: SearchResponderV2,
@@ -89,7 +89,8 @@ final class SearchRestService(
   // exception. Every Gravsearch method here must apply it; the fulltext methods must not, as SearchResponderV2
   // already translates their timeouts with the fulltext message.
   private val translateGravsearchTimeout: PartialFunction[Throwable, Task[Nothing]] = {
-    case _: TriplestoreTimeoutException => ZIO.fail(SearchTimeoutException(SearchTimeoutException.gravsearchMessage))
+    case FusekiAvailability.SlowQuery(_) =>
+      ZIO.fail(SearchTimeoutException(SearchTimeoutException.gravsearchMessage))
   }
 
   def searchIncomingLinks(user: User)(
