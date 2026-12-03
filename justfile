@@ -213,7 +213,8 @@ docker-publish *FLAGS='': (docker-publish-dsp-api-image FLAGS) (docker-publish-s
 docker-build-fuseki-image *FLAGS='': require-bazel
     bazel run {{FLAGS}} //modules/fuseki:load
 
-# The Fuseki image is versioned by release-please (git version), same as the other three images.
+# Tagged with the dsp-api version like the other images, but no git value is stamped into its labels,
+# so an unchanged Fuseki image keeps its digest across releases.
 # Build + publish the multi-arch Fuseki image to Docker Hub with Bazel (tags: latest + <version>).
 docker-publish-fuseki-image *FLAGS='': require-bazel
     #!/usr/bin/env bash

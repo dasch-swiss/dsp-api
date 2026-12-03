@@ -309,8 +309,8 @@ use_repo(maven, "maven", "unpinned_maven")
 #############################################
 
 # Single source of truth for the Apache Jena Fuseki dist (jar) version — the one thing we download
-# and pack into the image. The Fuseki OCI *image* is versioned by release-please (git version,
-# stamped into the image label), like knora-api — it is NOT derived from this value.
+# and pack into the image. The Fuseki OCI *image* is tagged with the release-please (git) version
+# like knora-api (the tag only; its labels carry no git value) — it is NOT derived from this value.
 # BUILD files can't load() MODULE.bazel, so the value reaches them via the generated
 # @dsp_image_versions//:defs.bzl, feeding the /version report (modules/webapi buildinfo) and the
 # OTLP service.version attribute (modules/fuseki) that shows the deployed engine version.

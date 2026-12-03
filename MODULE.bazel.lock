@@ -399,7 +399,7 @@
   "moduleExtensions": {
     "//tools/image_versions:extension.bzl%image_versions": {
       "general": {
-        "bzlTransitiveDigest": "N7Tnz34WzEymL/pCBQmwbr7vLE6LW+PowMcDjJq8odg=",
+        "bzlTransitiveDigest": "IIFwYtjXWh0I3W8xVVgD1woWc6vhP2mpBcDf1RUDCLk=",
         "usagesDigest": "RjinwTQlzDR7+GR3rZGBqWXNhpa2yFVFTXsd/m1PI48=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
