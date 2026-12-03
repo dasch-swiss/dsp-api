@@ -17,6 +17,7 @@ import org.knora.webapi.E2EZSpec
 import org.knora.webapi.config.SparqlPassthroughConfig
 import org.knora.webapi.config.Triplestore
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
+import org.knora.webapi.store.triplestore.api.FusekiAvailability
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.RawSparqlRequest
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.RawSparqlResponse
@@ -183,8 +184,11 @@ class TriplestoreServiceRawQueryIT extends E2EZSpec {
       config <- ZIO.service[Triplestore]
       // Scoped, so the extra client is closed with the test rather than left to the garbage collector.
       backend <- HttpClientZioBackend.scoped()
+      fuseki  <- FusekiAvailability.make
     } yield TriplestoreServiceLive(
       tuneConnection(config).copy(sparqlPassthrough = tuneGuardrails(config.sparqlPassthrough)),
       backend,
+      fuseki,
+      TriplestoreServiceLive.ProbeBackend(backend),
     )
 }

@@ -393,6 +393,8 @@ final case class TriplestoreServiceInMemory(datasetRef: Ref[Dataset])(implicit v
 
   override def checkTriplestore(): Task[TriplestoreStatus] = ZIO.succeed(Available)
 
+  override def probeConnection(): Task[Unit] = ZIO.unit
+
   override def setDataset(ds: Dataset): UIO[Unit] = datasetRef.set(ds)
   override def getDataset: UIO[Dataset]           =
     datasetRef.get

@@ -502,12 +502,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Key entities**: `TriplestoreService`, `TriplestoreServiceLive`, `FusekiTriplestore`, `FusekiPaths`,
     `TriplestoreStatus`, `DefaultRdfData`, `RepositoryUpdater`, `RepositoryUpdatePlan`, `UpgradePlugin`,
     `GraphsForMigration`, `MigrateOnlyBuiltInGraphs`, `SparqlSelectRequest`, `StringLiteralV2`,
-    `RdfDataObject`, `SparqlPassthroughException`, `TriplestoreException`
+    `RdfDataObject`, `SparqlPassthroughException`, `TriplestoreException`, `FusekiAvailability`,
+    `FusekiAvailability.SlowQuery`
 - **Public interface**: the `TriplestoreService` trait (`query(Ask|Select|Construct|Update)`, `queryRdf`,
     `queryRdfModel`, `rawQuery`, `queryToFile`, `downloadGraph`, `downloadRepository`, `uploadRepository`,
     `uploadNQuads`, `resetTripleStoreContent`, `insertDataIntoTriplestore`, `checkTriplestore`, `dropGraph`,
     `dropGraphByIri`, `dropDataGraphByGraph`, `compact`); `TriplestoreService.Queries.*` including the
-    `SparqlTimeout` tiers; `RepositoryUpdater.maybeUpgradeRepository`; the `TriplestoreMessages` types.
+    `SparqlTimeout` tiers; `RepositoryUpdater.maybeUpgradeRepository`; the `TriplestoreMessages` types;
+    `FusekiAvailability` (`isAvailable`, `keepProbing`, and the classifiers `isConnectionLevel` and `SlowQuery`).
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/api/TriplestoreService.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/impl/TriplestoreServiceLive.scala`
@@ -521,9 +523,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `slice.admin.*`), webapi-app (`config.Triplestore`, `config.Fuseki`), fuseki (remote-owned),
     build-toolchain.
 - **Used by**: webapi-ontology (30 importers, the largest consumer), webapi-resources (18), webapi-admin,
-    webapi-export, webapi-common, webapi-api, webapi-standoff, webapi-search, webapi-app
-    (`core/Db.scala`, `core/LayersLive.scala`), testkit, test-it, test-e2e. Every webapi component is in
-    effect an RDF-platform user; this is the intrinsic-dependency hub of the module.
+    webapi-export, webapi-common (`CommonModule`, and `BaseEndpoints`' lost-connection `503` reads
+    `FusekiAvailability.isConnectionLevel`), webapi-api, webapi-standoff, webapi-search (`SlowQuery`), webapi-app
+    (`core/Db.scala`, `core/LayersLive.scala`, `core/RequestGate.scala`, `core/DspApiServer.scala`), testkit,
+    test-it, test-e2e. Every webapi component is in effect an RDF-platform user; this is the
+    intrinsic-dependency hub of the module.
 - **Boundary rules**:
     - Callers go through `TriplestoreService`'s typed `query` / `rawQuery` API, never constructing SPARQL
         HTTP calls themselves - enforcement: review.
@@ -537,13 +541,24 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         export-facing accessor for the built-in graph set exists yet - enforcement: docs-only.
     - New SPARQL query sites use the `sparql"..."` interpolator, not RDF4J SparqlBuilder or string
         concatenation - enforcement: review (`docs/development/sparql-queries.md`).
+    - Which triplestore failure means "Fuseki is gone" is decided only by `FusekiAvailability.isConnectionLevel`
+        (refused, reset, EOF, connect timeout); a timeout handler that must not swallow a lost connection matches
+        `FusekiAvailability.SlowQuery`, not `TriplestoreTimeoutException` - enforcement: review.
+    - Every sttp client failure (connection or timeout) of the typed query paths goes through
+        `TriplestoreServiceLive.failed`, which records it in `FusekiAvailability`; failures built from a Fuseki answer
+        cannot be connection-level and skip it. The SPARQL passthrough (`rawQuery`) maps its failures to
+        `SparqlStoreUnavailableException` without recording them, so the probes alone notice a loss there -
+        enforcement: review.
+    - `store.triplestore.errors` is a leaf: it imports nothing from `store.triplestore.api` - enforcement: review.
     - Wiring: shared inventory. New upgrade plugins are registered in
         `RepositoryUpdatePlan.makePluginsForVersions`; the service itself is one
-        `TriplestoreServiceLive.layer` in `CommonModule.scala`.
+        `TriplestoreServiceLive.layer` in `CommonModule.scala`, next to `FusekiAvailability.layer`.
 - **Durable state**: the Fuseki-hosted RDF dataset and all its named graphs. `TriplestoreServiceLive` is the
     only code path issuing HTTP writes, but every domain slice calling `query(Update)`, `insert` or
     `dropGraph` is a logical writer of its own graphs, so multi-writer risk is per graph, not per component.
     No cache sits in front of Fuseki here.
+    - `FusekiAvailability`'s state (available, failed probes, connection failures), process-local; writers
+        `recordFailure` (from `TriplestoreServiceLive`) and the probe loop `RequestGate.layer` forks.
     - `docs/05-internals/design/principles/store-module.md` is stale: it describes a pre-ZIO `StoreManager`
         actor hierarchy that no longer exists.
     - The test-only `TriplestoreServiceInMemory` lets most unit specs avoid a live Fuseki;
@@ -551,6 +566,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - The `SparqlTimeout` tiers (Standard, Maintenance, Gravsearch, Search, SearchProbe, ViewRestrictions,
         ViewRestrictionsCounts, added in DEV-6864) are a load-bearing budget scheme; a new caller picks a tier
         deliberately.
+- **Fingerprint**: `26c8b8874961`
 
 ### webapi-sipi-client
 

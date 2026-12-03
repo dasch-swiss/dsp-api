@@ -23,6 +23,7 @@ trait FusekiTriplestore {
 case class FusekiPaths(config: Fuseki) {
   val checkServer: List[String] = List("$", "server")
   val datasets: List[String]    = List("$", "datasets")
+  val ping: List[String]        = List("$", "ping")
   val tasks: List[String]       = List("$", "tasks")
   val compact: List[String]     = List("$", "compact", config.repositoryName)
 

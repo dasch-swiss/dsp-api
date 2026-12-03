@@ -104,6 +104,7 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
     override def insertDataIntoTriplestore(rdfDataObjects: List[RdfDataObject], prependDefaults: Boolean): Task[Unit] =
       ZIO.unit
     override def checkTriplestore(): Task[TriplestoreStatus]                                                = ZIO.succeed(TriplestoreStatus.Available)
+    override def probeConnection(): Task[Unit]                                                              = ZIO.unit
     override def downloadRepository(outputFile: java.nio.file.Path, graphs: GraphsForMigration): Task[Unit] = ZIO.unit
     override def uploadRepository(inputFile: java.nio.file.Path): Task[Unit]                                = ZIO.unit
     override def dropGraph(graphName: String): Task[Unit]                                                   = ZIO.unit

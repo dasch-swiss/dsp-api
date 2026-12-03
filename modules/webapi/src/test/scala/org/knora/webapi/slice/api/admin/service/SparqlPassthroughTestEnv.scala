@@ -112,6 +112,7 @@ object SparqlPassthroughTestEnv {
     override def dropDataGraphByGraph(): Task[Unit]                                               = unused
     override def insertDataIntoTriplestore(r: List[RdfDataObject], prepend: Boolean): Task[Unit]  = unused
     override def checkTriplestore(): Task[TriplestoreStatus]                                      = unused
+    override def probeConnection(): Task[Unit]                                                    = unused
     override def downloadRepository(out: Path, graphs: GraphsForMigration): Task[Unit]            = unused
     override def uploadRepository(inputFile: Path): Task[Unit]                                    = unused
     override def dropGraph(graphName: String): Task[Unit]                                         = unused

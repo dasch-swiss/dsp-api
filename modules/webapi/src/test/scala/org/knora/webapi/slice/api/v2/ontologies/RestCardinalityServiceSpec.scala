@@ -51,6 +51,7 @@ import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResu
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheFake
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
 import org.knora.webapi.slice.resourceinfo.domain.IriTestConstants
+import org.knora.webapi.store.triplestore.api.FusekiAvailability
 import org.knora.webapi.store.triplestore.impl.TriplestoreServiceLive
 import org.knora.webapi.util.JsonHelper.StringToJson
 import org.knora.webapi.util.JsonHelper.renderResponseJson
@@ -237,6 +238,7 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
       LicenseRepo.layer,
       PasswordService.layer,
       StringFormatter.test,
+      FusekiAvailability.layer,
       TriplestoreServiceLive.layer,
       OtelSetup.stdOut,
       OntologyRepoLive.layer,
