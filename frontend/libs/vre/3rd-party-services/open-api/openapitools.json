@@ -5,7 +5,6 @@
     "generators":{
       "api": {
         "generatorName": "typescript-angular",
-        "inputSpec": "./dsp-api_spec.yaml",
         "output": "./src/generated",
         "additionalProperties": {
           "fileNaming": "kebab-case",
