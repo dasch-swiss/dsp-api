@@ -26,7 +26,9 @@ import org.knora.webapi.slice.search.DataGraphs
  * `knora-base:ListNode` remains eligible; a size-preservation check applied to every input in `allInputs`,
  * which must list every fixture the suite defines; bind-first emission; Lucene-group opacity and its
  * ability to lead even when unconnected; a `GraphPattern` around `text:query` ranking exactly like the bare
- * statement; `VALUES` attachment (unit-attached, block-attached, orphan);
+ * statement; a `UNION` whose every branch holds a Lucene unit leading as a T1 unit, its branches ordered,
+ * binding only the variables all branches share, while a `UNION` with a branch without one stays a block;
+ * `VALUES` attachment (unit-attached, block-attached, orphan);
  * filter/FNE placement; `MINUS`/`OPTIONAL` recursion seeds; disconnected components staying contiguous;
  * cycle termination; permutation invariance; the T2/T3/T7 tier exclusions and tie-breaks; and the three
  * measured DEV-7287 stage regressions -- a standoff `rdf:type` unit must not lead ahead of the `VALUES`
@@ -284,6 +286,71 @@ class PrequeryPatternOrderingSpec extends ZIOSpecDefault {
   )
   private def wrap(statement: StatementPattern)(patterns: Seq[QueryPattern]): Seq[QueryPattern] =
     patterns.map(p => if (p == statement) GraphPattern(dataGraph, statement) else p)
+
+  // A UNION of `matchText` branches, each with a (scoped) Lucene lookup, next to the project restriction.
+  // The UNION must lead: behind `attachedToProject`, Fuseki runs it once per resource of the project.
+  private val unionText1   = QueryVariable("aText1")
+  private val unionText2   = QueryVariable("aText2")
+  private val unionLucene1 =
+    GraphPattern(dataGraph, StatementPattern(unionText1, luceneQueryIri, LuceneQueryArgs("farb", 10)))
+  private val unionLucene2 =
+    GraphPattern(dataGraph, StatementPattern(unionText2, luceneQueryIri, LuceneQueryArgs("farb", 10)))
+  private val unionHasTitle                       = StatementPattern(letter, titleIri, unionText1)
+  private val unionHasFamily                      = StatementPattern(letter, hasFamilyNameIri, unionText2)
+  private val unionAttached                       = StatementPattern(letter, attachedToProjIri, projectIri)
+  private val luceneUnion                         = UnionPattern(Seq(Seq(unionLucene1, unionHasTitle), Seq(unionLucene2, unionHasFamily)))
+  private val luceneUnionInput: Seq[QueryPattern] = Seq(
+    unionAttached,
+    UnionPattern(Seq(Seq(unionHasTitle, unionLucene1), Seq(unionHasFamily, unionLucene2))),
+  )
+
+  // A VALUES on a variable used only inside a Lucene UNION is attached to it like to any unit.
+  private val unionValues                               = ValuesPattern(unionText1, Set(anchorIri))
+  private val luceneUnionValuesInput: Seq[QueryPattern] = unionValues +: luceneUnionInput
+
+  // A UNION with one branch without a Lucene unit stays a block after the units.
+  private val mixedUnion                         = UnionPattern(Seq(Seq(unionLucene1, unionHasTitle), Seq(unionHasFamily)))
+  private val mixedUnionInput: Seq[QueryPattern] = Seq(mixedUnion, unionAttached)
+
+  // A branch whose only Lucene unit is a nested Lucene UNION counts; one whose `text:query` is only inside an
+  // OPTIONAL does not, so that UNION stays a block.
+  private val nestedLuceneUnion                         = UnionPattern(Seq(Seq(luceneUnion), Seq(unionLucene2, unionHasFamily)))
+  private val nestedLuceneUnionInput: Seq[QueryPattern] = Seq(unionAttached, nestedLuceneUnion)
+  private val optionalLuceneUnion                       =
+    UnionPattern(Seq(Seq(unionHasTitle, OptionalPattern(Seq(unionLucene1))), Seq(unionLucene2, unionHasFamily)))
+  private val optionalLuceneUnionInput: Seq[QueryPattern] = Seq(optionalLuceneUnion, unionAttached)
+
+  // A Lucene UNION binds only the variables of every branch: `?aText1` is bound in the first branch's rows only,
+  // so `?aText1 genericProp ?n` is not connected after it and `?letter genericProp ?title` comes first, although
+  // it sorts after it on the rendered-text tie-break.
+  private val unionOnlyVarStmt                         = StatementPattern(unionText1, genericPropIri, n)
+  private val unionSharedStmt                          = StatementPattern(letter, genericPropIri, title)
+  private val luceneUnionBindsInput: Seq[QueryPattern] = Seq(unionOnlyVarStmt, unionSharedStmt, luceneUnion)
+
+  // Nor does it bind a variable every branch has only inside an OPTIONAL: `?aOptional` may be unbound in any row,
+  // so `?aOptional genericProp ?n` is not connected after the UNION either.
+  private val unionOptionalVar  = QueryVariable("aOptional")
+  private val unionOptionalStmt = StatementPattern(unionOptionalVar, genericPropIri, n)
+  private val optionalVarUnion  = UnionPattern(
+    Seq(
+      Seq(unionLucene1, unionHasTitle, OptionalPattern(Seq(StatementPattern(letter, titleIri, unionOptionalVar)))),
+      Seq(
+        unionLucene2,
+        unionHasFamily,
+        OptionalPattern(Seq(StatementPattern(letter, hasFamilyNameIri, unionOptionalVar))),
+      ),
+    ),
+  )
+  private val luceneUnionOptionalVarInput: Seq[QueryPattern] = Seq(unionOptionalStmt, unionSharedStmt, optionalVarUnion)
+
+  // A Lucene UNION sharing `?aText1` with an OPTIONAL, while no statement of the group binds `?aText1`, stays a
+  // block: emitted before the OPTIONAL it would keep rows the written order drops. Sharing only `?letter`, which
+  // the statement binds, it is promoted.
+  private val optionalOnUnionVar                                    = OptionalPattern(Seq(StatementPattern(letter, genericPropIri, unionText1)))
+  private val optionalOnLetter                                      = OptionalPattern(Seq(StatementPattern(letter, genericPropIri, n)))
+  private val luceneUnionSharedWithOptionalInput: Seq[QueryPattern] =
+    Seq(unionAttached, optionalOnUnionVar, luceneUnion)
+  private val luceneUnionNextToOptionalInput: Seq[QueryPattern] = Seq(unionAttached, optionalOnLetter, luceneUnion)
 
   // Attached VALUES adjacency: the VALUES on ?subj is emitted immediately before the statement
   // using ?subj, wherever that statement lands.
@@ -662,6 +729,15 @@ class PrequeryPatternOrderingSpec extends ZIOSpecDefault {
     wrappedLuceneLeadsUnconnectedInput,
     matchFulltextShapeInput,
     wrap(luceneOnLetter)(twoLuceneInput),
+    luceneUnionInput,
+    luceneUnionValuesInput,
+    mixedUnionInput,
+    luceneUnionBindsInput,
+    luceneUnionOptionalVarInput,
+    nestedLuceneUnionInput,
+    optionalLuceneUnionInput,
+    luceneUnionSharedWithOptionalInput,
+    luceneUnionNextToOptionalInput,
     permutationBase,
     resourceBannedInput,
     listNodeTypeLeadsInput,
@@ -745,6 +821,54 @@ class PrequeryPatternOrderingSpec extends ZIOSpecDefault {
       assertTrue(
         reference.take(2) == Seq(luceneOnLetter, luceneOnRes),
         cases.forall((input, expected) => input.permutations.forall(p => PrequeryPatternOrdering.order(p) == expected)),
+      )
+    },
+    test("let a UNION whose every branch holds a Lucene unit lead attachedToProject, its branches ordered") {
+      assertTrue(PrequeryPatternOrdering.order(luceneUnionInput) == Seq(luceneUnion, unionAttached))
+    },
+    test("order the Lucene UNION shape identically for every permutation of the input and of its branches") {
+      val swapped = luceneUnionInput.map {
+        case UnionPattern(bs) => UnionPattern(bs.map(_.reverse))
+        case other            => other
+      }
+      val expected = PrequeryPatternOrdering.order(luceneUnionInput)
+      assertTrue(
+        (luceneUnionInput.permutations ++ swapped.permutations).forall(PrequeryPatternOrdering.order(_) == expected),
+      )
+    },
+    test("attach a VALUES on a variable used in a Lucene UNION immediately before the UNION") {
+      assertTrue(PrequeryPatternOrdering.order(luceneUnionValuesInput) == Seq(unionValues, luceneUnion, unionAttached))
+    },
+    test("keep a UNION with a branch without a Lucene unit as a block after the units") {
+      assertTrue(PrequeryPatternOrdering.order(mixedUnionInput) == Seq(unionAttached, mixedUnion))
+    },
+    test("let a UNION lead whose branch holds a nested Lucene UNION as its only Lucene unit") {
+      assertTrue(PrequeryPatternOrdering.order(nestedLuceneUnionInput) == Seq(nestedLuceneUnion, unionAttached))
+    },
+    test("keep a UNION as a block when a branch has its text:query only inside an OPTIONAL") {
+      assertTrue(PrequeryPatternOrdering.order(optionalLuceneUnionInput) == Seq(unionAttached, optionalLuceneUnion))
+    },
+    test("keep a Lucene UNION as a block when it shares an OPTIONAL's variable that no statement binds") {
+      assertTrue(
+        PrequeryPatternOrdering.order(luceneUnionSharedWithOptionalInput) ==
+          Seq(unionAttached, optionalOnUnionVar, luceneUnion),
+      )
+    },
+    test("promote a Lucene UNION that shares with an OPTIONAL only a variable a statement binds") {
+      assertTrue(
+        PrequeryPatternOrdering.order(luceneUnionNextToOptionalInput) ==
+          Seq(luceneUnion, unionAttached, optionalOnLetter),
+      )
+    },
+    test("bind after a Lucene UNION only the variables every branch has") {
+      assertTrue(
+        PrequeryPatternOrdering.order(luceneUnionBindsInput) == Seq(luceneUnion, unionSharedStmt, unionOnlyVarStmt),
+      )
+    },
+    test("bind after a Lucene UNION no variable its branches have only inside an OPTIONAL") {
+      assertTrue(
+        PrequeryPatternOrdering.order(luceneUnionOptionalVarInput) ==
+          Seq(optionalVarUnion, unionSharedStmt, unionOptionalStmt),
       )
     },
     test("attach a unit-referenced VALUES immediately before the statement using it") {

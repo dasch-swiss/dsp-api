@@ -321,12 +321,12 @@ statement-hoisting passes for `BIND` and Lucene statements — with a single gre
 
 #### The tier table
 
-Every unit (a `StatementPattern`, an opaque `GroupPattern` or `SubSelectPattern`, or a `GraphPattern`) is
-assigned a tier; lower tiers lead:
+Every unit (a `StatementPattern`, an opaque `GroupPattern` or `SubSelectPattern`, a `GraphPattern`, or a Lucene
+`UNION`) is assigned a tier; lower tiers lead:
 
 | Tier | Unit |
 | --- | --- |
-| T1 | Lucene: a `text:query` statement, a `GraphPattern` wrapping one (a project-scoped lookup), or a `GroupPattern` or `SubSelectPattern` containing either directly or in a nested `GroupPattern` or `SubSelectPattern` — the scoped `matchFulltext` expansion nests `GroupPattern` → `SubSelectPattern` → `GraphPattern`; a `text:query` inside an `OPTIONAL`, `UNION`, or `MINUS` within the group is not found |
+| T1 | Lucene: a `text:query` statement, a `GraphPattern` wrapping one (a project-scoped lookup), or a `GroupPattern` or `SubSelectPattern` containing either directly or in a nested `GroupPattern` or `SubSelectPattern` — the scoped `matchFulltext` expansion nests `GroupPattern` → `SubSelectPattern` → `GraphPattern`; a `text:query` inside an `OPTIONAL`, `UNION`, or `MINUS` within the group is not found. Also a Lucene `UNION`: a `UNION` each of whose branches holds a T1 unit (see below) |
 | T2 | Bound IRI: a non-type statement (property paths included) with an `IriRef` subject or object, whose predicate is a bound IRI other than `knora-base:attachedToProject`; also an `rdf:type` statement with an `IriRef` subject |
 | T3 | Bound literal: a non-type statement with an `XsdLiteral` object |
 | T4 | Project-class type unit: `rdf:type` naming a class in a project data ontology (an internal ontology IRI carrying a project shortcode), either directly or as the sole content of an enumerating `VALUES` |
@@ -370,8 +370,9 @@ Within one block, the pass emits units one at a time. At each step:
    unselective-technical ones.
 5. If nothing else qualifies, fall back to the best remaining candidate overall.
 
-Each step picks exactly one unit and adds its variables to the bound set, so the pass consumes one unit per
-step and terminates on any input — cycles included — without needing a DAG.
+Each step picks exactly one unit and adds its variables to the bound set (a Lucene `UNION` adds only the variables
+all its branches bind, see below), so the pass consumes one unit per step and terminates on any input — cycles
+included — without needing a DAG.
 
 `BindPattern`s are hoisted to the front of the block unconditionally (safe only because a Gravsearch bind
 expression is always a constant, never a variable read); `ValuesPattern`s are re-attached immediately before
@@ -382,6 +383,25 @@ contents are never inspected beyond the T1 Lucene check, and it is never recurse
 [Project scoping](#project-scoping), below) is a leaf too, and it ranks exactly like the statement it wraps:
 tier, tie-breaks and the final rendered-SPARQL tie-break all come from the inner statement, so a query with one
 scoped and one unscoped Lucene unit keeps the order it would have unscoped.
+
+#### A Lucene `UNION` is a unit
+
+A `UNION` each of whose branches holds a T1 unit (a nested Lucene `UNION` included) is a T1 unit, not a block, so
+it leads its group. Behind the T6 `attachedToProject` statement of a `limitToProject` query, Fuseki would run a
+`UNION` of `matchText` branches once per resource of the project: over 90 s on stage, against 0.46 s with the `UNION`
+first (DEV-7913). Its branches are ordered first, with the group's outer bound set as seed, and its rendered-SPARQL
+tie-break is taken from that ordered form. It adds to the bound set only the variables every branch binds outside an
+`OPTIONAL`, `MINUS` or `FILTER`, since a variable of one branch is unbound in the rows of the others; all variables
+of all branches decide whether it is connected. A `VALUES` on one of its variables is attached immediately before
+it, as for any unit. A `UNION` with one branch without a T1 unit stays a block. `OPTIONAL` and `MINUS` are never
+promoted: moving them ahead of a unit changes what they see, which is not a join-commutative reorder; moving a
+`UNION` is. Like every unit, a promoted `UNION` is also emitted before every `OPTIONAL` and `MINUS` of its group.
+That is a SPARQL identity only when every variable the `UNION` shares with such a block is also bound by a top-level
+statement of the group (bare or in a `GRAPH`; a `VALUES`, `BIND`, group or subquery does not count): in
+`?r a A:Doc . OPTIONAL { ?r A:p ?y } { ?r A:q ?y . ... } UNION { ?r A:s ?y . ... }` the written order drops a row whose
+`A:p` value differs from the branch's `?y`, but with the `UNION` first the `OPTIONAL` merely fails to match and the
+row is kept. A Lucene `UNION` that shares such a variable therefore stays a block. A `UNION` of `matchText` branches
+with `limitToProject` shares only the main resource, which the group's statements bind, and is promoted.
 
 #### Recursion into nested blocks
 
@@ -442,7 +462,7 @@ rows it carries forward on a working hypothesis (do not read the table as wholly
 
 | Tier | Unit | Provenance |
 | --- | --- | --- |
-| T1 | Lucene | hypothesis - no case measures it |
+| T1 | Lucene | hypothesis - no spike case measures it; only a Lucene `UNION` ahead of `attachedToProject` is measured (see "A Lucene `UNION` is a unit") |
 | T2 | Bound IRI | measured above types and project (S4, S6); the choice within T2 is below resolution (S3) |
 | T3 | Bound literal | existence measured (S5, 40 ms, one shape); rank relative to T2 and T6 is hypothesis |
 | T4 | Project-class type | measured above plain statements and above project (S1, S8); exclusion of built-in vocabularies other than `knora-base` is measured by S9 (166x) |

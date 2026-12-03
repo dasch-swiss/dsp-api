@@ -569,6 +569,25 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
        |}
        |ORDER BY (?int)""".stripMargin
 
+  /** A UNION of `matchText` branches, sent with `limitToProject`. */
+  val queryMatchTextUnionLimitedToProject: String =
+    """PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
+      |PREFIX anything: <http://0.0.0.0:3333/ontology/0001/anything/simple/v2#>
+      |CONSTRUCT {
+      |    ?thing knora-api:isMainResource true .
+      |} WHERE {
+      |    ?thing a anything:Thing .
+      |    {
+      |        ?thing anything:hasText ?text .
+      |        FILTER knora-api:matchText(?text, "farb")
+      |    }
+      |    UNION
+      |    {
+      |        ?thing anything:hasRichtext ?richtext .
+      |        FILTER knora-api:matchText(?richtext, "farb")
+      |    }
+      |}""".stripMargin
+
   val queryWithStandoffTagHasStartAncestor: String =
     """
       |PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
@@ -1113,6 +1132,15 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
     test("scope a matchFulltext to the intersection of limitToProject and the inferred data graphs") {
       transformScoped(InferredLuceneScopeQueries.twoProjectUnionMatchFulltext)
         .map(actual => assertGolden(actual.toSparql, "inferredScopeIntersectedWithLimitToProject"))
+    },
+    test("let a UNION of matchText branches lead attachedToProject") {
+      transformScoped(queryMatchTextUnionLimitedToProject).map(actual =>
+        assertGolden(actual.toSparql, "matchTextUnionLimitedToProject") &&
+          assertGolden(
+            GravsearchInferencePipelineTestSupport.shapeSummary(actual),
+            "matchTextUnionLimitedToProjectShape",
+          ),
+      )
     },
     test("transform a query anchored on a list-node value") {
       transformQueryWithInference(GravsearchInferencePipelineTestSupport.queryListNodeAnchor)

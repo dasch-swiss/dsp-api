@@ -24,7 +24,16 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
  * Tier table (lower is better):
  *   - T1 Lucene: a `text:query` statement, a [[GraphPattern]] wrapping one, or a [[GroupPattern]] or
  *     [[SubSelectPattern]] containing either directly or in a nested group or subquery; a `text:query` inside an
- *     `OPTIONAL`/`UNION`/`MINUS` within it is not found.
+ *     `OPTIONAL`/`UNION`/`MINUS` within it is not found. Also a promotable Lucene `UNION`: a [[UnionPattern]] each
+ *     of whose branches holds a T1 unit (a nested Lucene `UNION` included) is a unit, not a block, unless the rule
+ *     on shared variables below keeps it a block. Its branches are ordered first, with the block's outer bound set
+ *     as seed, and its rendered-text tie-break is taken from that ordered form. It binds for later units only the
+ *     variables every branch binds outside an `OPTIONAL`, `MINUS` or `FILTER`; all variables of all branches decide its
+ *     connectivity. A `UNION` with a branch without a T1 unit stays a block, and `OPTIONAL` and `MINUS` are never
+ *     promoted. A Lucene `UNION` also stays a block when it shares a variable with an `OPTIONAL` or `MINUS` of its
+ *     group that no top-level statement (bare or in a `GRAPH`) of the group binds: emitting it before that block
+ *     would change the result (`promotableLuceneUnions`). Rationale: `docs/05-internals/design/api-v2/gravsearch.md`,
+ *     "A Lucene `UNION` is a unit".
  *     T1 pre-empts the connectivity rule: a T1 unit leads its block whether or not it is connected to the
  *     already-bound variables.
  *   - T2 Bound IRI: a non-type statement (property paths included) with an `IriRef` subject or object,
@@ -111,7 +120,8 @@ object PrequeryPatternOrdering {
    * bound by an enclosing scope; it exists for the internal per-block recursion
    * (`OPTIONAL`/`UNION`/`MINUS`/`FILTER NOT EXISTS`) and for tests - production has a single call site, which
    * passes one argument. A [[GroupPattern]], [[SubSelectPattern]] or [[GraphPattern]] is an opaque leaf and is never
-   * recursed into; a `GraphPattern` ranks exactly like the statement it wraps. Preserves the size of the input.
+   * recursed into; a `GraphPattern` ranks exactly like the statement it wraps. A promotable Lucene `UNION` is a unit
+   * whose branches are ordered before it is ranked (see the tier table). Preserves the size of the input.
    */
   def order(patterns: Seq[QueryPattern], outerBound: Set[QueryVariable] = Set.empty): Seq[QueryPattern] =
     orderGroup(patterns, outerBound)
@@ -148,23 +158,50 @@ object PrequeryPatternOrdering {
     notExists: Vector[FilterNotExistsPattern],
   )
 
-  private def partition(patterns: Seq[QueryPattern]): Buckets =
+  private def partition(patterns: Seq[QueryPattern]): Buckets = {
+    val promotable = promotableLuceneUnions(patterns)
     patterns.foldLeft(Buckets(Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty)) {
       (acc, p) =>
         p match {
-          case b: BindPattern              => acc.copy(binds = acc.binds :+ b)
-          case v: ValuesPattern            => acc.copy(values = acc.values :+ v)
-          case s: StatementPattern         => acc.copy(units = acc.units :+ s)
-          case g: GroupPattern             => acc.copy(units = acc.units :+ g)
-          case sub: SubSelectPattern       => acc.copy(units = acc.units :+ sub)
-          case g: GraphPattern             => acc.copy(units = acc.units :+ g)
-          case blk: OptionalPattern        => acc.copy(blocks = acc.blocks :+ blk)
-          case blk: UnionPattern           => acc.copy(blocks = acc.blocks :+ blk)
-          case blk: MinusPattern           => acc.copy(blocks = acc.blocks :+ blk)
-          case f: FilterPattern            => acc.copy(filters = acc.filters :+ f)
-          case fne: FilterNotExistsPattern => acc.copy(notExists = acc.notExists :+ fne)
+          case b: BindPattern                              => acc.copy(binds = acc.binds :+ b)
+          case v: ValuesPattern                            => acc.copy(values = acc.values :+ v)
+          case s: StatementPattern                         => acc.copy(units = acc.units :+ s)
+          case g: GroupPattern                             => acc.copy(units = acc.units :+ g)
+          case sub: SubSelectPattern                       => acc.copy(units = acc.units :+ sub)
+          case g: GraphPattern                             => acc.copy(units = acc.units :+ g)
+          case un: UnionPattern if promotable.contains(un) => acc.copy(units = acc.units :+ un)
+          case blk: OptionalPattern                        => acc.copy(blocks = acc.blocks :+ blk)
+          case blk: UnionPattern                           => acc.copy(blocks = acc.blocks :+ blk)
+          case blk: MinusPattern                           => acc.copy(blocks = acc.blocks :+ blk)
+          case f: FilterPattern                            => acc.copy(filters = acc.filters :+ f)
+          case fne: FilterNotExistsPattern                 => acc.copy(notExists = acc.notExists :+ fne)
         }
     }
+  }
+
+  /**
+   * The Lucene `UNION`s of one group that may be promoted to units. Promotion emits the `UNION` before every
+   * `OPTIONAL`/`MINUS` of the group, which is a SPARQL identity only when every variable the `UNION` shares with
+   * such a block is also bound by a top-level statement of the group, bare or in a `GRAPH`; a variable bound only
+   * by a `VALUES`, `BIND`, group or subquery counts as unbound, which keeps the `UNION` a block: otherwise the
+   * block meets that variable bound by the `UNION` instead of unbound, which changes the rows it keeps (example in
+   * `docs/05-internals/design/api-v2/gravsearch.md`, "A Lucene `UNION` is a unit"). Over-approximates with every
+   * variable mentioned anywhere in the `UNION` or the block.
+   */
+  private def promotableLuceneUnions(patterns: Seq[QueryPattern]): Set[UnionPattern] = {
+    val statementBound = patterns.collect {
+      case s: StatementPattern => vars(s)
+      case g: GraphPattern     => vars(g)
+    }.flatten.toSet
+    val optionalOrMinusVars = patterns.collect {
+      case o: OptionalPattern => vars(o)
+      case m: MinusPattern    => vars(m)
+    }.flatten.toSet
+    patterns.collect {
+      case un: UnionPattern if isLuceneUnion(un) && vars(un).intersect(optionalOrMinusVars).subsetOf(statementBound) =>
+        un
+    }.toSet
+  }
 
   /** The variables a pattern binds or references; block patterns recurse into their contents. */
   private def vars(p: QueryPattern): Set[QueryVariable] = p match {
@@ -218,6 +255,16 @@ object PrequeryPatternOrdering {
     case _                            => false
   }
 
+  /**
+   * True iff every branch of `u` holds a unit that ranks T1, so that `u` itself is a T1 unit; see the object's
+   * Scaladoc. A nested Lucene `UNION` counts, since the branch's own ordering promotes it.
+   */
+  private def isLuceneUnion(u: UnionPattern): Boolean =
+    u.blocks.nonEmpty && u.blocks.forall(_.exists {
+      case inner: UnionPattern => isLuceneUnion(inner)
+      case p                   => containsLucene(Seq(p))
+    })
+
   /** Tier of an `rdf:type` unit whose subject is a variable; see the object's Scaladoc for the rules. */
   private def typeTier(s: StatementPattern, valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): Int =
     if (isUnselectiveTechnicalType(s)) 7
@@ -256,6 +303,7 @@ object PrequeryPatternOrdering {
   private def tierNum(u: QueryPattern, valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): Int = u match {
     case g: GroupPattern       => if (containsLucene(g.patterns)) 1 else 7
     case sub: SubSelectPattern => if (containsLucene(sub.patterns)) 1 else 7
+    case un: UnionPattern      => if (isLuceneUnion(un)) 1 else 7
     case s: StatementPattern   => statementTier(s, valuesByVar)
     case _                     => 7
   }
@@ -307,7 +355,8 @@ object PrequeryPatternOrdering {
    * counts once, via `restrictedTermsCount`, never twice. `isPath` is `isPropertyPath(unit)` (`pathRank` is
    * only meaningful within T7, so it cannot be reused for the type-before-path rule). `typeSubject` is
    * `Some(v)` iff the unit is an `rdf:type` statement with variable subject `v` - see `typeUnitSubject`; a
-   * unit is a type unit iff `typeSubject.isDefined`, so there is no separate `isType` field.
+   * unit is a type unit iff `typeSubject.isDefined`, so there is no separate `isType` field. `bindsVars` is what
+   * emitting the unit adds to `bound`: `varsOf`, except for a Lucene `UNION` (see `unitKey`).
    */
   private case class UnitKey(
     unit: QueryPattern,
@@ -316,6 +365,7 @@ object PrequeryPatternOrdering {
     predicateRank: Int,
     sparql: String,
     varsOf: Set[QueryVariable],
+    bindsVars: Set[QueryVariable],
     isUnselectiveTechnical: Boolean,
     restrictedTermsCount: Int,
     loopVars: Seq[QueryVariable],
@@ -337,12 +387,30 @@ object PrequeryPatternOrdering {
 
   /**
    * A [[GraphPattern]] takes every field from the statement it wraps, the rendered-SPARQL tie-break included, so
-   * wrapping a Lucene statement never changes its rank against another unit.
+   * wrapping a Lucene statement never changes its rank against another unit. A Lucene `UNION` binds only the
+   * variables every branch binds (`unionBound`): a variable of one branch is unbound in the rows of the others.
    */
   private def unitKey(u: QueryPattern, valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): UnitKey = u match {
-    case g: GraphPattern => unitKey(g.statement, valuesByVar).copy(unit = g)
-    case _               => plainUnitKey(u, valuesByVar)
+    case g: GraphPattern  => unitKey(g.statement, valuesByVar).copy(unit = g)
+    case un: UnionPattern => plainUnitKey(un, valuesByVar).copy(bindsVars = unionBound(un))
+    case _                => plainUnitKey(u, valuesByVar)
   }
+
+  /** The variables every row of `un` binds: those every branch binds outside an `OPTIONAL`, `MINUS` or `FILTER`. */
+  private def unionBound(un: UnionPattern): Set[QueryVariable] = un.blocks.map(branchBound).reduce(_ intersect _)
+
+  /**
+   * The variables a branch binds in every row: its statements, bare or in a `GRAPH`, its `BIND`s, its nested groups
+   * and the variables every branch of a nested `UNION` binds. A `VALUES` counts as unbound, as at group level.
+   */
+  private def branchBound(patterns: Seq[QueryPattern]): Set[QueryVariable] = patterns.flatMap {
+    case s: StatementPattern => vars(s)
+    case g: GraphPattern     => vars(g)
+    case b: BindPattern      => vars(b)
+    case g: GroupPattern     => branchBound(g.patterns)
+    case un: UnionPattern    => unionBound(un)
+    case _                   => Set.empty
+  }.toSet
 
   /**
    * Never sees a top-level [[GraphPattern]]: `unitKey` unwraps it first, so `tierNum` and `hasProjectDataPredicate`
@@ -377,6 +445,7 @@ object PrequeryPatternOrdering {
       predicateRank = if (hasProjectDataPredicate(u, valuesByVar)) 0 else 1,
       sparql = u.toSparql,
       varsOf = vars(u),
+      bindsVars = vars(u),
       isUnselectiveTechnical = isUnselectiveTechnicalType(u),
       restrictedTermsCount = restrictedCount,
       loopVars = loopVars,
@@ -459,7 +528,7 @@ object PrequeryPatternOrdering {
       else {
         val idx    = pickNext(remaining, bound)
         val chosen = remaining(idx)
-        loop(remaining.patch(idx, Nil, 1), bound ++ chosen.varsOf, acc :+ chosen.unit)
+        loop(remaining.patch(idx, Nil, 1), bound ++ chosen.bindsVars, acc :+ chosen.unit)
       }
 
     loop(units.map(unitKey(_, valuesByVar)).toVector, bound0, Vector.empty)
@@ -503,8 +572,13 @@ object PrequeryPatternOrdering {
      * bound first. If that ever changed, both the seed and the hoist would need to account for the
      * variables the expression reads, not just the target.
      */
-    val bound0                          = outerBound ++ b.binds.flatMap(vars).toSet
-    val (orderedUnits, boundAfterUnits) = emitUnits(b.units, valuesByVar, bound0)
+    val bound0 = outerBound ++ b.binds.flatMap(vars).toSet
+    val units  = b.units.map {
+      // Ordered before `emitUnits` ranks it: the rendered-text tie-break must see the ordered form.
+      case un: UnionPattern => recurseBlock(un, bound0)
+      case other            => other
+    }
+    val (orderedUnits, boundAfterUnits) = emitUnits(units, valuesByVar, bound0)
     val unitsWithValues                 = attachValues(orderedUnits, unitAttached)
 
     val recursedBlocks    = b.blocks.map(recurseBlock(_, boundAfterUnits))
