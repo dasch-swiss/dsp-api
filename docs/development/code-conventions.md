@@ -128,6 +128,8 @@ object GroupsEndpoints {
 }
 ```
 
+An example passed to `.example(...)` is a constant: never a random value (`makeNew`, a random UUID), the clock or a stamped build value (`BuildInfo`, `VersionResponse.current`). The app's client is generated from the OpenAPI spec `//modules/webapi:openapi_spec` renders, and neither may change between builds.
+
 ### 2. ServerEndpoints (wiring only)
 
 ```scala
