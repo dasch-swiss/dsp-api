@@ -1,3 +1,4 @@
+# CI probe: must not be merged.
 version: 1
 
 defaults:
