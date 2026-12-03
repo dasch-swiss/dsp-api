@@ -46,8 +46,8 @@ must be reduced before extracting the first domain module.
 - Domain meaning determines ownership; current packages and RDF graphs do not.
 - A domain starts as one deep module, not separate model/handler/repository targets.
 - HTTP and RDF implementations become adapters only where a real seam exists.
-- Identifier value types are shared-kernel concepts; cross-context access is by consumer-defined
-  ports and provider-owned adapters
+- Identifier value types are shared-kernel concepts; cross-context access is by provider
+  contracts and consumer gateways
   ([ADR-0011](./docs/adr/0011-cross-context-access-ports-and-adapters.md)).
 - Compatibility labels and shims remain while consumers move incrementally.
 - Every change must reduce a measured cycle, establish a useful interface, or extract a real
@@ -124,8 +124,8 @@ small enough to validate the full method.
 
 Work:
 
-- Implement the ports other contexts declare for project data (Project Migration's project
-  snapshot, Resources' project settings lookup) as adapters in the Projects module.
+- Publish the operations other contexts need from project data (Project Migration's project
+  snapshot, Resources' project settings lookup) in the Projects contract.
 - Move project commands/results out of HTTP request/response types.
 - Put project RDF representation and queries in a Projects-owned adapter.
 - Move memberships to Identity & Access.
@@ -158,8 +158,9 @@ parallel.
 - Move Lists into Data Model.
 - Own Definition IRIs and schema conversion.
 - Own standoff definitions and mappings.
-- Implement the Data Model projection port that Search declares.
-- Declare the `InstanceUsage` port in Data Model's `ports` package for model-evolution checks.
+- Publish in the Data Model contract the view of Classes and Properties that Search's Data Model
+  projection gateway calls.
+- Declare the `InstanceUsage` gateway in Data Model's `gateways` package for model-evolution checks, calling Resources & Values' contract.
 
 ### Assets
 
@@ -181,7 +182,7 @@ Work:
 - Put standoff markup and text conversion here.
 - Retain File Values while consuming the Assets interface.
 - Put Resource RDF meaning and queries in a Resources-owned adapter.
-- Implement Data Model's `InstanceUsage` port as an adapter here.
+- Publish in the contract the instance-use reads that Data Model's `InstanceUsage` gateway calls.
 - Localise object-access enforcement using the effective Permission profile and Permission policy.
 - Move tests/fixtures and create independent Bazel targets.
 
@@ -199,16 +200,17 @@ Search, Project Migration, and Operations may proceed in parallel once core inte
 ### Search
 
 - Keep one Search module while the retrieval redesign remains in flux.
-- Consume the Data Model projection port and the `ResourceSearch` port.
-- Declare the `ResourceSearch` port; the query translation and result assembly move to
-  Resources & Values as its adapter
+- Reach Data Model through the Data Model projection gateway and Resources & Values through the
+  `ResourceSearch` gateway, each calling the provider's contract.
+- The query translation and result assembly move to Resources & Values, behind a search operation
+  in its contract
   ([ADR-0011](./docs/adr/0011-cross-context-access-ports-and-adapters.md)).
 - Rehome Gravsearch and search-specific legacy utilities.
 
 ### Project Migration
 
 - Consolidate VRE import/export, bundles, validation, and Data Task lifecycle.
-- Replace reads of administration data with export-declared ports implemented by Projects and
+- Replace reads of administration data with gateways calling the contracts of Projects and
   Identity & Access; keep low-level RDF access only for whole-graph movement
   ([ADR-0011](./docs/adr/0011-cross-context-access-ports-and-adapters.md) decision 10).
 - Remove delivery codecs from the domain implementation.
@@ -253,8 +255,8 @@ Bazel enforcement:
 
 - Replace recursive production globs with intentional target ownership.
 - Make visibility private by default and allowlist published interfaces.
-- Make each context's `ports` target public; `domain`, `repo`, and `api` targets visible only
-  within the context and to the composition root
+- Make each context's `contract` target visible to other contexts' `gateways` targets; `domain`,
+  `repo`, `gateways` and `api` targets visible only within the context and to the composition root
   ([ADR-0011](./docs/adr/0011-cross-context-access-ports-and-adapters.md) decision 5).
 - Pilot `rules_scala` `plus-one` dependency mode on extracted targets.
 - Introduce strict-dependency warnings, fix declarations, then promote to errors where practical.
@@ -281,7 +283,7 @@ Completion:
 | Data Model | Projects module and its adapters stable | Identity & Access and Assets |
 | Assets | Projects module and its adapters stable | Identity & Access and Data Model |
 | Resources & Values | Upstream interfaces usable | Tests and HTTP-adapter work |
-| Search | Data Model projection and `ResourceSearch` adapters usable | Project Migration and Operations |
+| Search | Data Model and Resources & Values contract operations usable | Project Migration and Operations |
 | Project Migration | Upstream adapters usable | Search and Operations |
 | Test migration | Corresponding extraction starts | Production migration |
 | Strict dependency enforcement | Real targets exist | Late adapter/test cleanup |
@@ -294,8 +296,8 @@ Completion:
 3. Split global error ownership.
 4. Introduce the Data IRI / Definition IRI distinction and begin shrinking `SmartIri`.
 5. Split RDF vocabulary ownership behind compatibility facades.
-6. Declare the first ports (`InstanceUsage`, Project Migration's admin-data ports) and wire their
-   adapters in `LayersLive`.
+6. Publish the first contracts (Resources & Values for `InstanceUsage`, Projects and Identity &
+   Access for Project Migration's admin data) and declare the consumers' gateways.
 7. Complete the Projects vertical extraction and demonstrate independent caching and testing.
 
 ## Completion criteria

@@ -31,7 +31,7 @@ Agent reference card for the **review phase**. Pair with `CONVENTIONS.md` (work 
 - [ ] `AuthorizationRestService.ensure*` results are re-used (don't reload the project / group after the auth call returned it)
 - [ ] Request / response DTOs live next to the `*Endpoints` (sibling object or `*RequestsAndResponses.scala`), not in a separate `model/` package
 - [ ] Every `.example(...)` an endpoint adds or changes is a constant: no random value (`makeNew`, a random UUID), no clock, no stamped build value (`BuildInfo`, `VersionResponse.current`), including through an `object` value; `OpenApiSpecGeneratorSpec` sees class-level randomness only
-- [ ] No new cross-context read or write bypasses a port: a slice does not import another slice's `repo/*Query` classes or run SPARQL against another context's named graph; new needs are a trait in the consumer's `ports` package plus a `<Port>Live` adapter in the provider (`docs/adr/0011-cross-context-access-ports-and-adapters.md`; whole-graph movement by Project Migration is the only exception)
+- [ ] No new cross-context read or write bypasses a contract: a slice does not import another slice's `repo/*Query` classes or run SPARQL against another context's named graph; a new need is an operation in the provider's `contract` (with its `<Contract>InMemory` double and contract suite) plus a gateway in the consumer's `gateways` package, implemented there as `<Gateway>Live`; no new `ports` traits (`docs/adr/0011-cross-context-access-ports-and-adapters.md`; whole-graph movement by Project Migration is the only exception)
 
 ### IRI handling
 

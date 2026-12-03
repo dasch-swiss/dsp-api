@@ -5,7 +5,7 @@ Part of the dsp-api context map; see [the root index](../../../CONTEXT.md). This
 that module's root directory (see [`MODULARIZATION-PLAN.md`](../../../MODULARIZATION-PLAN.md)).
 
 Search owns the Gravsearch query language and the delivery of retrieval: the parser, the checker,
-the AST, type inspection through the Data Model projection port, paging and count semantics, guards,
+the AST, type inspection through the Data Model projection gateway, paging and count semantics, guards,
 timeouts, tracing, and the search endpoints. It exists because a Data-Model-aware query language is
 a body of logic with its own shape, distinct from both the model and the instance data it retrieves.
 
@@ -13,18 +13,19 @@ a body of logic with its own shape, distinct from both the model and the instanc
 
 - Search is one provisional context. Its relationship with Resources is changing as filtering and
   faceted retrieval evolve, so its internal seams should not be hardened prematurely.
-- Target: query translation to SPARQL and result assembly belong to Resources & Values, behind the
-  `ResourceSearch` port that Search declares. That code encodes how a Resource and its Values are
+- Target: query translation to SPARQL and result assembly belong to Resources & Values, behind a
+  search operation in its contract that Search calls through its `ResourceSearch` gateway. That code encodes how a Resource and its Values are
   stored as triples, which is the provider's knowledge. See
   [ADR-0011](../../adr/0011-cross-context-access-ports-and-adapters.md), worked example 2.
-- Today the port does not exist yet: the Gravsearch SPARQL transformers still live in Search
-  (`messages/util/search`) and `SearchResponderV2` calls `TriplestoreService` directly. Until the port
-  lands, a Gravsearch translation change goes there; once it lands, Search holds no low-level RDF
+- Today neither exists yet: the Gravsearch SPARQL transformers still live in Search
+  (`messages/util/search`) and `SearchResponderV2` calls `TriplestoreService` directly. Until the
+  operation lands, a Gravsearch translation change goes there; once it lands, Search holds no low-level RDF
   execution of its own.
-- Data Model implements the **Data Model projection** port that Search declares for type
-  inspection.
+- Search reaches Data Model for type inspection through its **Data Model projection** gateway, which
+  calls Data Model's contract.
 - Projects implements the **ProjectDataGraphs** port that Search declares for scoping full-text
-  lookups.
+  lookups. It is the earlier port form and stays under the ratchet until Search moves it to a gateway
+  calling the Projects contract.
 
 ## Language
 
@@ -57,17 +58,17 @@ The inference of the Data Model type of each variable in a Gravsearch query.
 _Avoid_: Validation only
 
 **Data Model projection**:
-A Search-declared port, implemented by Data Model, offering the view of Classes and Properties that
+A Search gateway, calling Data Model's contract, offering the view of Classes and Properties that
 retrieval needs without importing Data Model implementation details.
 _Avoid_: Raw ontology cache
 
-**ResourceSearch port**:
-The Search-declared port through which Resources & Values answers Gravsearch, full-text, label, and
-incoming-link queries.
-_Avoid_: SPARQL access, triplestore service
+**ResourceSearch gateway**:
+The Search gateway through which Search calls the search operation of Resources & Values' contract for
+Gravsearch, full-text, label, and incoming-link queries.
+_Avoid_: ResourceSearch port, SPARQL access, triplestore service
 
 **ProjectDataGraphs port**:
-A Search-declared port, implemented by Projects, that resolves a Project to the IRI of its data graph
+A Search-declared port, implemented by Projects (the earlier port form, kept until migrated), that resolves a Project to the IRI of its data graph
 and returns nothing else; it returns nothing for an unknown Project. A full-text or label search limited to an
 unknown Project then answers with no Resources without querying; a Gravsearch query runs unscoped and
 finds no Resource of that Project.
@@ -82,34 +83,34 @@ Search remains one provisional context while full-text, Gravsearch, filtering, a
   a **Data Model**.
 - A **Prequery** yields paged **Resource** IRIs, which the **main query** expands into complete
   **Resources**.
-- **Search** asks **Resources & Values** for matching Resources through the **ResourceSearch port**,
-  which Resources & Values implements.
+- **Search** asks **Resources & Values** for matching Resources through the **ResourceSearch gateway**,
+  which calls Resources & Values' contract.
 - **Search** asks **Data Model** for Class and Property meaning through the **Data Model
-  projection** port, which Data Model implements.
+  projection** gateway, which calls Data Model's contract.
 - **Search** asks **Projects** for a Project's data graph through the **ProjectDataGraphs** port,
   which Projects implements.
-- **Search** depends on other contexts only through the ports it declares, and on no low-level RDF
-  execution.
+- **Search** depends on other contexts only through their contracts, reached from its gateways (and,
+  until migrated, the **ProjectDataGraphs** port), and on no low-level RDF execution.
 
 ## Example dialogue
 
 > **Dev:** "**Type inspection** needs the **Cardinalities** of a **Class**. Should Search read the
 > ontology cache directly?"
 >
-> **Domain expert:** "No. Search declares the **Data Model projection** port and Data Model
-> implements it."
+> **Domain expert:** "No. Search calls Data Model's contract through its **Data Model projection**
+> gateway."
 >
 > **Dev:** "And the SPARQL for the **prequery**?"
 >
-> **Domain expert:** "That is not ours. Search declares the **ResourceSearch port** and
-> **Resources & Values** implements it, because how a Resource is stored as triples is its
+> **Domain expert:** "That is not ours. Search calls **Resources & Values**' contract through its
+> **ResourceSearch gateway**, because how a Resource is stored as triples is its
 > knowledge, not ours."
 
 ## Flagged ambiguities
 
 - Search is stable enough to name as a context, but its internal split remains provisional. Do not
   harden the seams between full-text, Gravsearch, filtering, and faceting yet.
-- Search's internal split is now fixed at the port: language and delivery stay in Search,
+- Search's internal split is now fixed at the contract: language and delivery stay in Search,
   representation-dependent translation moves to Resources & Values
   ([ADR-0011](../../adr/0011-cross-context-access-ports-and-adapters.md)).
 - The stable **Data Model projection** that Search should consume is still an open question; see the

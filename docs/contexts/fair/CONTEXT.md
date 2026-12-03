@@ -13,7 +13,9 @@ not Resource data, and they are built only from what an anonymous visitor may se
 
 - Resources, Projects, Data Model classes and Asset sidecar data stay with their owning contexts. FAIR
   reads them through the ports it declares in `slice/fair/ports`, and each owner implements its own
-  adapter.
+  adapter. These are the earlier port form; they stay under the ratchet until FAIR moves them to gateways
+  calling the owners' contracts
+  ([ADR-0011](../../adr/0011-cross-context-access-ports-and-adapters.md) decision 9).
 - FAIR imports no other context. It uses only shared-kernel types such as `Shortcode`, `Permission`
   and `ResourceIri`.
 - FAIR stores nothing. The only state is a process-local cache of the dsp-app shell page.
