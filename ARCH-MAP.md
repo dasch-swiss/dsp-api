@@ -66,7 +66,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     remote-owned in the `docker-compose.yml` dev stack), fuseki (remote-owned, dev stack); build-toolchain.
 - **Used by**: webapi-api, webapi-common, webapi-security, webapi-infrastructure, webapi-triplestore,
     webapi-admin, webapi-ontology, webapi-resources, webapi-standoff, webapi-search, webapi-export, webapi-fair,
-    ingest, testkit, test-it, test-e2e. About 60 main-source files import `org.knora.webapi.config`, 40 of them under
+    ingest, testkit, test-it, test-e2e, frontend (`frontend/justfile`'s E2E stack loads `//modules/webapi:load` and runs `docker-compose.yml`). About 60 main-source files import `org.knora.webapi.config`, 40 of them under
     `slice/`; the store adapter for the media server is the one slice importing none of it.
 - **Boundary rules**:
     - New service layers are registered in `LayersLive.Environment` / `LayersLive.remainingLayer`, not wired
@@ -100,6 +100,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-ontology; `Db.init` only orchestrates the sequence.
     - `modules/webapi/BUILD.bazel` defines the `webapi` library, the `app` binary, the `test` junit target
         and the `image_amd64` / `image_arm64` / `index` / `load` / `push` targets for `daschswiss/knora-api`.
+        It also defines webapi-api's OpenAPI targets `openapi_spec_lib`, `openapi_spec_jars` and the `openapi_spec` genrule, which compile against `:webapi`.
         Both images layer `//modules/sipi:runtime_fs_{amd64,arm64}` (Sipi CLI, `ffmpeg`, `ffprobe` for ingest).
 
 ### webapi-api
@@ -108,6 +109,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/api/**`
     - `modules/webapi/src/test/scala/org/knora/webapi/slice/api/**`
     - `modules/webapi/src/test/scala/org/knora/webapi/slice/resourceinfo/**`
+    - `modules/webapi/src/openapi/scala/**`
 - **Purpose**: The HTTP delivery technical module. Tapir endpoint definitions, server-endpoint wiring and
     `*RestService` handlers for the admin, v2, v3 and management APIs, aggregated into one `Endpoints` list
     the zio-http server consumes. It hosts no domain of its own but delivers every bounded context.
@@ -115,13 +117,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `ApiV2ServerEndpoints`, `ApiV3Module`, `ApiV3ServerEndpoints`, `ManagementServerEndpoints`,
     `OntologyApiModule`, `V3BaseEndpoint`, `V3ErrorInfo`, `V3ErrorCode`, `V3Authorizer`, `PageAndSize`,
     `PagedResponse`, `AdminPathVariables`, `SparqlPassthroughEndpoints`, `SparqlPassthroughAudit`, `ExportServiceAudit`, `Codecs`,
-    `StoredXmlServing`, `BatchChangesRestService` (v3 bulk-edit batch route), `FairApiModule` (webapi-fair)
+    `StoredXmlServing`, `BatchChangesRestService` (v3 bulk-edit batch route), `FairApiModule` (webapi-fair),
+    `OpenApiDocs`, `OpenApiSpecGenerator`
 - **Public interface**: `ApiModule.layer`; `Endpoints.serverEndpoints`; the four `*RestService`s re-exported
     by `AdminApiModule.Provided` (`GroupRestService`, `PermissionRestService`, `ProjectRestService`,
     `UserRestService`, exposed for the integration tests); `SparqlPassthroughEndpoints.isPassthroughRoute` /
     `routeMarker`; `ApiV2.Headers`, `ApiV2.QueryParams`, `ApiV3.basePath`; `PageAndSize` / `PagedResponse`;
     and, de facto, the DTO and codec objects `Codecs.TapirCodec`, `Codecs.ZioJsonCodec`, `admin.model.Project`,
-    `admin.model.MaintenanceRequests`, `v2.ontologies.LastModificationDate`.
+    `admin.model.MaintenanceRequests`, `v2.ontologies.LastModificationDate`; the build target `//modules/webapi:openapi_spec`, the OpenAPI spec of every endpoint rendered at build time, which the app's client is generated from.
 - **Local-context kit**:
     - `CONVENTIONS.md`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/api/ApiModule.scala`
@@ -132,6 +135,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/api/v3/V3BaseEndpoint.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/common/api/ClosesOnUnreadBody.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/api/v2/StoredXmlServing.scala`
+    - `modules/webapi/src/openapi/scala/org/knora/webapi/slice/api/OpenApiSpecGenerator.scala`
     - Sufficiency gap: the v2 and v3 aggregators (`ApiV2ServerEndpoints`, `ApiV3ServerEndpoints`,
         `ApiV2Module`, `ApiV3Module`) plus `docs/development/v3-iri-handling.md` are also required
         when the change touches v2 or v3 rather than admin.
@@ -142,7 +146,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-infrastructure (`CacheManager`, `CsvService`), webapi-triplestore (`TriplestoreService`, `Sparql*` errors), webapi-app
     (`AppConfig`), ingest (`IngestServerEndpoints`), build-toolchain.
 - **Used by**: webapi-app, webapi-infrastructure (`DocsServer` builds the OpenAPI and Swagger UI from
-    `Endpoints.serverEndpoints`), webapi-admin (inverted), webapi-ontology (inverted), webapi-resources
+    `Endpoints.serverEndpoints`), frontend (`//modules/webapi:openapi_spec`), webapi-admin (inverted), webapi-ontology (inverted), webapi-resources
     (inverted), webapi-export (inverted), webapi-common (inverted), webapi-sipi-client (inverted), testkit,
     test-it, test-e2e.
 - **Boundary rules**:
@@ -196,8 +200,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         other endpoint may accept raw SPARQL - enforcement: review (`CONVENTIONS.md` line 69).
     - No `unsafeFrom` and no `.die` on IRI conversion in a RestService; a malformed client IRI is a 400 -
         enforcement: review (`CONVENTIONS.md` lines 45-47).
-    - Wiring: shared inventory, two levels. Register the new `*ServerEndpoints` in its API aggregator, then
+    - An endpoint's `.example(...)` is a constant (`CONVENTIONS.md`), and an endpoint class calls no service while it is constructed: `OpenApiSpecGenerator` builds `ApiModule.layer` over stubs that throw when called - enforcement: test (`OpenApiSpecGeneratorSpec`, class-level examples only), review (`REVIEW.md`).
+    - Wiring: shared inventory, three levels. Register the new `*ServerEndpoints` in its API aggregator, then
         add its layers to the matching module, which `slice/api/ApiModule.scala` composes into `Endpoints`.
+        A new member of `ApiModule.Dependencies` or of ingest's endpoint wiring also gets a real or stub layer in `OpenApiSpecGenerator`, whose `ZLayer.make` fails to compile without it (`//modules/webapi:openapi_spec_lib`, built by `just test-unit`).
     - Package and directory disagree for `slice/export/api/{ExportService,FindResourcesService,ExportedResource}.scala`,
         which declare `package org.knora.webapi.slice.api.v3.export_` while living under the webapi-export
         glob, hiding a cross-component edge - enforcement: docs-only.
@@ -1437,7 +1443,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     served by `AssetPermissionsResponder` and `AssetPermissionsCache`), build-toolchain (rules_oci,
     `//tools/oci:defs.bzl` `image_rootfs_extract`, the base-image digest pins in `MODULE.bazel`).
 - **Used by**: webapi-app (build time, the `runtime_fs_{amd64,arm64}` filegroups are layered into the
-    knora-api image; `docker-compose.yml`), ingest (runs the Sipi CLI from that layer), webapi-sipi-client
+    knora-api image; `docker-compose.yml`), frontend (`frontend/justfile`'s `e2e-images-load` loads `:load` for the app's E2E stack), ingest (runs the Sipi CLI from that layer), webapi-sipi-client
     (remote-owned over HTTP), testkit (`SipiTestContainer`), test-it, test-e2e.
 - **Boundary rules**:
     - No `USER` directive may be reintroduced in the `oci_image`; Sipi must run as root to read NFS-mounted
@@ -1489,7 +1495,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     artifacts.
 - **Used by**: webapi-triplestore (remote-owned over HTTP and SPARQL, the sole in-process client), testkit
     (`FusekiTestContainer`, image ref injected as `FUSEKI_IMAGE`), webapi-app (`docker-compose.yml` `db`
-    service), observability (`grafana-dashboards/fuseki` reads the OTLP `service.version` attribute this
+    service), frontend (`frontend/justfile`'s `e2e-images-load` loads `:load` for the app's E2E stack), observability (`grafana-dashboards/fuseki` reads the OTLP `service.version` attribute this
     image emits), test-it, test-e2e.
 - **Boundary rules**:
     - `dsp-repo.ttl`'s text dataset sets `arq:httpServiceAllowed` to `"false"` so a forwarded SystemAdmin
@@ -2271,6 +2277,7 @@ New work is registered in a shared inventory, not discovered from a reserved pat
 - The endpoint aggregators `AdminApiServerEndpoints`, `ApiV2ServerEndpoints`, `ApiV3ServerEndpoints` and
     `ManagementServerEndpoints`, composed by `ApiModule` into `Endpoints`, together with `FairServerEndpoints`
     from `FairApiModule`.
+- `OpenApiSpecGenerator`'s layer, which mirrors `ApiModule.Dependencies` and ingest's endpoint wiring with real or stub layers for the build-time spec.
 - `RepositoryUpdatePlan.makePluginsForVersions` for triplestore upgrade plugins.
 - `mkdocs.yml`'s `nav` for documentation pages.
 - `scalafmt_targets` in the justfile plus `_LICENSE_SRCS` and `_LINT_SRCS` for a new Bazel module's tooling

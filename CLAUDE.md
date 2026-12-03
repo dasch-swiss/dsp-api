@@ -209,6 +209,7 @@ metals `import-build` tool. Full details in `docs/development/metals-mcp.md`.
 2. Connect endpoint definition with server logic in `*ServerEndpoints.scala`
 3. Register in the API's aggregator (`AdminApiServerEndpoints.scala` for admin)
 4. Add unit/integration tests mirroring the main structure
+5. If the change adds or removes a model or an API tag, run `just -f frontend/justfile openapi-generate` and commit `frontend/tools/openapi/openapi_files.bzl` when it changed; the app's client is generated from this API's spec at build time, and `DSP-APP Unit tests` fails on a stale list. An endpoint's `.example(...)` stays a constant (`CONVENTIONS.md`). See the `update-openapi-client` skill
 
 ### Bumping the SIPI version
 
