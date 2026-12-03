@@ -25,11 +25,11 @@ import org.knora.webapi.testservices.ResponseOps.assert200
 import org.knora.webapi.testservices.TestApiClient
 
 /**
- * Pins what Gravsearch, full-text search and label search return over a fixture of 36 live resources, 12 of them
- * hidden from an anonymous user, with a page size of 25.
+ * Pins what Gravsearch, full-text search and label search return over a fixture of 36 resources in project 0877 plus one in
+ * project 0001, 12 of them hidden from an anonymous user, with a page size of 25.
  *
  * pinned: counts ignore permissions and pages are cut before permissions are filtered (DEV-7718); the expected
- * values below are today's, wrong ones included, and Phase 8 changes them.
+ * values below are today's DEV-7718 behaviour, wrong ones included.
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
@@ -118,8 +118,6 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
 
   private val crossProject = "http://rdfh.ch/0001/permsearch-crossproject"
 
-  private def ids(rs: String*): List[String] = rs.toList
-
   override def e2eSpec = suite("search over permission-restricted resources")(
     test("Gravsearch, anonymous") {
       observeGravsearch(orderBy = false, None).map { observed =>
@@ -127,7 +125,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
           observed == Observed(
             37,
             List(
-              ids(
+              List(
                 crossProject,
                 "r01",
                 "r02",
@@ -146,7 +144,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
                 "r22",
                 "r23",
               ),
-              ids("r25", "r26", "r28", "r29", "r31", "r32", "r34", "r35"),
+              List("r25", "r26", "r28", "r29", "r31", "r32", "r34", "r35"),
             ),
           ),
         )
@@ -158,7 +156,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
           observed == Observed(
             37,
             List(
-              ids(
+              List(
                 "r22",
                 "r31",
                 "r04",
@@ -178,7 +176,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
                 "r25",
                 "r23",
               ),
-              ids("r02", "r19", "r17", "r34", "r32", "r11", "r28"),
+              List("r02", "r19", "r17", "r34", "r32", "r11", "r28"),
             ),
           ),
         )
@@ -190,7 +188,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
           observed == Observed(
             37,
             List(
-              ids(
+              List(
                 crossProject,
                 "r00",
                 "r01",
@@ -213,7 +211,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
                 "r22",
                 "r23",
               ),
-              ids("r24", "r25", "r26", "r28", "r29", "r30", "r31", "r32", "r34", "r35"),
+              List("r24", "r25", "r26", "r28", "r29", "r30", "r31", "r32", "r34", "r35"),
             ),
           ),
         )
@@ -225,7 +223,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
           observed == Observed(
             37,
             List(
-              ids(
+              List(
                 crossProject,
                 "r01",
                 "r02",
@@ -244,7 +242,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
                 "r22",
                 "r23",
               ),
-              ids("r25", "r26", "r28", "r29", "r31", "r32", "r34", "r35"),
+              List("r25", "r26", "r28", "r29", "r31", "r32", "r34", "r35"),
             ),
           ),
         )
@@ -256,7 +254,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
           observed == Observed(
             33,
             List(
-              ids(
+              List(
                 crossProject,
                 "r01",
                 "r02",
@@ -274,7 +272,7 @@ class SearchPermissionsCharacterizationE2ESpec extends E2EZSpec {
                 "r25",
                 "r26",
               ),
-              ids("r28", "r29", "r32", "r34", "r35"),
+              List("r28", "r29", "r32", "r34", "r35"),
             ),
           ),
         )
