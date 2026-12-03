@@ -27,7 +27,10 @@ case class InfoEndpointResponse(
 
 object InfoEndpointResponse {
 
-  val instance: InfoEndpointResponse          = InfoEndpointResponse()
+  val instance: InfoEndpointResponse = InfoEndpointResponse()
+  // Not `instance`: dsp-api's OpenAPI spec is generated at build time, and stamped values would change it on every commit.
+  val example: InfoEndpointResponse =
+    InfoEndpointResponse("dsp-ingest", "v41.1.0", "3.8.4", "bazel", "2026-12-01T12:00:00Z", "a1b2c3d4e")
   given code: JsonCodec[InfoEndpointResponse] = DeriveJsonCodec.gen[InfoEndpointResponse]
 }
 
@@ -38,7 +41,7 @@ final case class MonitoringEndpoints(base: BaseEndpoints) {
   val infoEndpoint: PublicEndpoint[Unit, ApiProblem, InfoEndpointResponse, Any] =
     base.publicEndpoint.get
       .in("info")
-      .out(jsonBody[InfoEndpointResponse].example(InfoEndpointResponse.instance))
+      .out(jsonBody[InfoEndpointResponse].example(InfoEndpointResponse.example))
       .tag(monitoring)
       .description("Get build and version information. Publicly accessible.")
 
