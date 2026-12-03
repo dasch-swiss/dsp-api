@@ -140,7 +140,7 @@ list above is the advisory vocabulary; keep to it.
 
 The `Commit hygiene` job of `.github/workflows/commit-hygiene.yml` runs on every non-draft PR, through the
 composite action `.github/actions/commit-lint`. On a draft it skips the history checks but still reports, and still
-runs `just test-scripts`, the tests of the check's own scripts. It checks:
+runs `just test-scripts`, the tests of every script in `.github/scripts/` (the check's own and the CI change classifier). It checks:
 
 - **Messages:** [`commitlint-rs`](https://github.com/KeisukeYamashita/commitlint-rs) against
   `.commitlintrc.yml`: one of the ten types, a scope, a non-empty subject. `fixup!` and

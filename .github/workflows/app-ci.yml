@@ -23,7 +23,8 @@ defaults:
 # Every app job is skipped for a change that does not touch the app (`needs.changes.outputs.app`) and
 # for release-please PRs, like the API jobs in build-and-test.yml. `DSP-APP Unit tests` and
 # `DSP-APP E2E tests` also run for a change to the API (`needs.changes.outputs.api`): the client is
-# generated from the API's spec and E2E runs against the API built from the same tree. Never move this to a `paths:`
+# generated from the API's spec and E2E runs against the API built from the same tree. Both outputs
+# come from .github/scripts/classify-changes.sh, shared with build-and-test.yml. Never move this to a `paths:`
 # filter: a workflow skipped by `paths:` never reports, and a required check that never reports blocks
 # the PR. The guards use `!cancelled()` and test `!= 'false'` / `!= 'true'`, so a failed `changes`
 # job runs the app jobs instead of skipping them as passed.
@@ -104,20 +105,10 @@ jobs:
             exit 0
           fi
 
-          # app: the change touches the app or a file every app build reads.
-          app=false
-          if grep -qE '^(frontend/|MODULE\.bazel(\.lock)?$|\.bazelrc$|\.bazelversion$|\.bazelignore$|platforms/|flake\.(nix|lock)$|\.github/workflows/app-[^/]*\.yml$|\.github/actions/)' <<<"$files"; then
-            app=true
-          fi
-          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
-
-          # api: the change touches a file outside frontend/ other than documentation (docs/, *.md),
-          # which neither the spec nor an image reads. Narrower than build-and-test.yml's `api`.
-          api=false
-          if grep -qvE '^(frontend/|docs/)|\.md$' <<<"$files"; then
-            api=true
-          fi
-          echo "api=$api" | tee -a "$GITHUB_OUTPUT"
+          # app: the change touches the app or a file every app build reads. api: it can affect the
+          # API, so the spec the app's client is generated from, or the images its E2E runs against.
+          # Path classes in .github/scripts/classify-changes.sh, shared with build-and-test.yml.
+          printf '%s\n' "$files" | .github/scripts/classify-changes.sh | grep -E '^(app|api)=' | tee -a "$GITHUB_OUTPUT"
 
           # only_workflows: a bot PR whose every changed file is under .github/workflows/. Human edits
           # to workflow files often change job logic that needs validating in the same PR, so they

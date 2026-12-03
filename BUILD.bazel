@@ -1,5 +1,7 @@
 # Root package. Exists so `//:maven_install.json` (the rules_jvm_external lock
 # file label) resolves. Re-pin with `bazel run @unpinned_maven//:pin`.
+# .github/scripts/classify-changes.sh reads exports_files: CI treats every file
+# listed there as an API input.
 exports_files([
     "maven_install.json",
     # Default scalafmt config for the rules_scala scalafmt toolchain

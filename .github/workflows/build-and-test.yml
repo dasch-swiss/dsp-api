@@ -30,22 +30,23 @@ env:
 # counts as passing in branch protection, so the release PR stays mergeable. On `push` events
 # `github.head_ref` is empty, so ordinary main pushes run the test jobs as usual. See DEV-6678.
 #
-# The API jobs are skipped the same way for a PR that touches only `frontend/` (DEV-8062): they read
-# `needs.changes.outputs.api`. Never move this to a `paths:` filter: a workflow skipped by `paths:`
-# never reports, and a required check that never reports blocks the PR. The guards use
-# `!cancelled()` and test `!= 'false'`, so a skipped (push) or failed `changes` job runs the API
-# jobs instead of skipping them as passed.
+# The API jobs are skipped the same way for a PR that cannot affect them (DEV-8062): they read
+# `needs.changes.outputs.api`, `Docs Test` reads `docs`. Never move this to a `paths:` filter: a
+# workflow skipped by `paths:` never reports, and a required check that never reports blocks the
+# PR. The guards use `!cancelled()` and test `!= 'false'`, so a skipped (push) or failed `changes`
+# job runs the API jobs instead of skipping them as passed.
 
 jobs:
-  # Whether a PR touches the API: `api` is true when any changed file lies outside `frontend/`,
-  # shared build files (`MODULE.bazel`, `.bazelrc`, `flake.nix`, `.github/`) included. On `push`
-  # the job is skipped and every job runs.
+  # Whether a PR can affect the API (`api`) or the docs build (`docs`), by the path classes in
+  # .github/scripts/classify-changes.sh, which app-ci.yml shares. On `push` the job is skipped and
+  # every job runs.
   changes:
     name: Detect changed components
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     outputs:
       api: ${{ steps.filter.outputs.api }}
+      docs: ${{ steps.filter.outputs.docs }}
     steps:
       # The PR merge commit's first parent is the base tip, so HEAD^1..HEAD is the PR's own change.
       - uses: actions/checkout@v5
@@ -54,15 +55,12 @@ jobs:
       - name: Classify the changed files
         id: filter
         # --no-renames lists a move's source path too: a move out of `modules/` into `frontend/`
-        # touches the API. quotePath=false keeps non-ASCII paths unquoted for the `^` anchor.
+        # touches the API. quotePath=false keeps non-ASCII paths unquoted for the classifier's anchors.
         run: |
           set -euo pipefail
           files=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)
           printf '%s\n' "$files"
-          # An empty diff yields one empty line, which counts as outside frontend/: api=true.
-          api=false
-          if grep -qv '^frontend/' <<<"$files"; then api=true; fi
-          echo "api=$api" | tee -a "$GITHUB_OUTPUT"
+          printf '%s\n' "$files" | .github/scripts/classify-changes.sh | tee -a "$GITHUB_OUTPUT"
 
   # All pure-JVM unit tests run in a single job: one `bazel test` over every
   # module lets Bazel + the RBE backend parallelize the test actions internally,
@@ -267,7 +265,7 @@ jobs:
     name: Docs Test
     runs-on: ubuntu-latest
     needs: changes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please') && needs.changes.outputs.api != 'false' }} # gate-only; release PRs (DEV-6678) and frontend-only PRs (DEV-8062) skipped
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please') && needs.changes.outputs.docs != 'false' }} # gate-only; release PRs (DEV-6678) and PRs that change no docs input (DEV-8062) skipped
     steps:
       - name: Checkout (bootstrap so the local preparation action resolves)
         uses: actions/checkout@v5
@@ -319,7 +317,7 @@ jobs:
     name: Run the healthcheck from the container
     runs-on: ubuntu-latest
     needs: changes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please') && needs.changes.outputs.api != 'false' }} # gate-only; release PRs (DEV-6678) and frontend-only PRs (DEV-8062) skipped
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please') && needs.changes.outputs.api != 'false' }} # gate-only; release PRs (DEV-6678) and PRs that cannot affect the API (DEV-8062) skipped
     steps:
       - name: Checkout (bootstrap so the local preparation action resolves)
         uses: actions/checkout@v5

@@ -105,7 +105,7 @@ check *FLAGS='': require-bazel
 header-fix: require-bazel
     bazel run //tools/license:fix
 
-# Run the tests of every .github/scripts/*.sh gate. Needs bash and git.
+# Run the tests of every .github/scripts/*.sh script. Needs bash and git.
 test-scripts:
     #!/usr/bin/env bash
     set -uo pipefail
