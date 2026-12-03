@@ -44,16 +44,7 @@ class PermissionSetReadCheckSpec extends ZIOSpecDefault with GoldenTest {
 
   private val member = builtIn.ProjectMember.id.value
 
-  private def check(u: User) = {
-    val r = PermissionSetReadCheck(Variable("res"), Variable("project"), u).render;
-    java.nio.file.Files.writeString(
-      java.nio.file.Paths.get(
-        "/private/tmp/claude-501/-Users-raitisveinbahs-work-dsp-api/55ca13cb-51ef-4245-a61e-036c3a657171/scratchpad/g" + u.id.hashCode + ".txt",
-      ),
-      r + "\n#" + u.id,
-    );
-    r
-  }
+  private def check(u: User) = PermissionSetReadCheck(Variable("res"), Variable("project"), u).render
 
   override def spec: Spec[TestEnvironment, Any] = suite("PermissionSetReadCheck")(
     test("anonymous user: only the UnknownUser grants")(

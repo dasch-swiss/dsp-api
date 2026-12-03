@@ -16,8 +16,10 @@ import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo.builtIn
  * keeps `obj` only if one of its set's grants (at any level) names a principal the user holds in `project`.
  * Grants and set triples are matched only in [[PermissionSetTriples.graph]], never in another graph.
  *
- * Reserved variable names: `?psSet`, `?psLevel`, `?psPrincipal`. `project` is joined inside `VALUES`, so it must be
- * bound by the enclosing pattern or by the surrounding query.
+ * Reserved variable names: `?permissionSetReadCheckSet`, `?permissionSetReadCheckLevel`,
+ * `?permissionSetReadCheckPrincipal`. `project` is joined inside `VALUES`, so the surrounding query must bind it;
+ * the check fails closed (selects nothing) when it is unbound. Without a set link only the ProjectAdminAll branch
+ * can match, since a link exists exactly when `hasPermissions` does.
  */
 object PermissionSetReadCheck {
 
@@ -60,15 +62,15 @@ object PermissionSetReadCheck {
 
       val grantsToHeldPrincipals =
         sparql"""|{
-                 |  GRAPH $setsGraph { ?psSet ?psLevel ?psPrincipal }
-                 |  VALUES ?psLevel { $levelList }
-                 |  VALUES ($project ?psPrincipal) {
+                 |  GRAPH $setsGraph { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+                 |  VALUES ?permissionSetReadCheckLevel { $levelList }
+                 |  VALUES ($project ?permissionSetReadCheckPrincipal) {
                  |    ${rows.joinLines}
                  |  }
                  |}"""
       val grantsToCreator = userIri.whenSome(u => sparql"""|{
-                 |  GRAPH $setsGraph { ?psSet ?psLevel $creator }
-                 |  VALUES ?psLevel { $levelList }
+                 |  GRAPH $setsGraph { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel $creator }
+                 |  VALUES ?permissionSetReadCheckLevel { $levelList }
                  |  $obj $attachedTo $u .
                  |}""")
       val adminOfProject =
@@ -76,10 +78,15 @@ object PermissionSetReadCheck {
                  |  VALUES $project { ${Fragment.join(adminProjects.map(p => sparql"$p"))} }
                  |}""".unless(adminProjects.isEmpty)
 
-      val branches = Seq(grantsToHeldPrincipals, grantsToCreator, adminOfProject).filter(_.render.nonEmpty)
-      sparql"""|FILTER EXISTS {
-               |  $obj $hasSet ?psSet .
+      val linked  = Seq(grantsToHeldPrincipals, grantsToCreator).filter(_.render.nonEmpty)
+      val viaLink =
+        sparql"""|{
+                 |  $obj $hasSet ?permissionSetReadCheckSet .
+                 |  ${Fragment.join(linked, Fragment.raw("\nUNION\n"))}
+                 |}"""
+      val branches = Seq(viaLink, adminOfProject).filter(_.render.nonEmpty)
+      sparql"""|FILTER(BOUND($project) && EXISTS {
                |  ${Fragment.join(branches, Fragment.raw("\nUNION\n"))}
-               |}"""
+               |})"""
     }
 }

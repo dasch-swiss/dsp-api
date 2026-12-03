@@ -72,6 +72,7 @@ class PermissionSetReadCheckSemanticsSpec extends E2EZSpec {
   private val values         = sets.zipWithIndex.map((s, i) => Obj(s"http://rdfh.ch/read-check/val$i", valueMaker, s._2, s._1))
   private val forgedLinkOnly = "http://rdfh.ch/read-check/forged-link"
   private val forgedExtra    = "http://rdfh.ch/read-check/forged-extra"
+  private val unlinked       = "http://rdfh.ch/read-check/unlinked"
   private val creatorOnly    = sets.collectFirst { case (s, l) if l == "CR knora-admin:Creator" => s }.get
 
   private def user(
@@ -146,20 +147,28 @@ class PermissionSetReadCheckSemanticsSpec extends E2EZSpec {
          |<$forgedExtra> <${kb}hasPermissionSet> <${creatorOnly.iri.value}> ;
          |  <${kb}attachedToProject> <$projectP> .
          |<${creatorOnly.iri.value}> <${kb}grantsView> <${builtIn.UnknownUser.id.value}> , <${builtIn.KnownUser.id.value}> .""".stripMargin
+    val unlinkedTriples =
+      s"""<$unlinked> <${kb}hasPermissions> "V knora-admin:UnknownUser" ;
+         |  <${kb}attachedToUser> <$creator> ;
+         |  <${kb}attachedToProject> <$projectP> .""".stripMargin
     update(s"DROP SILENT GRAPH <$dataGraph>") *>
       update(
         PermissionSetTriples.withSets(
-          s"INSERT DATA { GRAPH <$dataGraph> { $resourceTriples\n$valueTriples\n$forged } }",
+          s"INSERT DATA { GRAPH <$dataGraph> { $resourceTriples\n$valueTriples\n$forged\n$unlinkedTriples } }",
           sets.map(_._1),
         ),
       )
   }
 
-  private def visible(u: User, valuesOnly: Boolean): ZIO[TriplestoreService, Throwable, Set[String]] = {
-    val check = PermissionSetReadCheck(Variable("obj"), Variable("proj"), u).render
-    val body  =
+  private def visible(u: User, valuesOnly: Boolean): ZIO[TriplestoreService, Throwable, Set[String]] =
+    select(
+      u,
       if (valuesOnly) s"?res <${kb}attachedToProject> ?proj ; <${kb}hasValue> ?obj ."
-      else s"?obj <${kb}attachedToProject> ?proj ."
+      else s"?obj <${kb}attachedToProject> ?proj .",
+    )
+
+  private def select(u: User, body: String): ZIO[TriplestoreService, Throwable, Set[String]] = {
+    val check = PermissionSetReadCheck(Variable("obj"), Variable("proj"), u).render
     ZIO
       .serviceWithZIO[TriplestoreService](_.query(Select(s"SELECT ?obj WHERE { $body $check }")))
       .map(_.getCol("obj").filter(_.startsWith("http://rdfh.ch/read-check/")).toSet)
@@ -171,6 +180,13 @@ class PermissionSetReadCheckSemanticsSpec extends E2EZSpec {
       .map(_.iri)
       .toSet
 
+  private def readsEverywhere(u: User): Boolean =
+    u.isSystemAdmin || u.isSystemUser || u.permissions.hasProjectAdminAllPermissionFor(projectP)
+
+  /** Objects without a set link: only the ProjectAdminAll branch (or no check at all) can match them. */
+  private def expectedWithoutLink(u: User): Set[String] =
+    if (readsEverywhere(u)) Set(unlinked, forgedLinkOnly, forgedExtra) else Set.empty
+
   override val e2eSpec: Spec[env, Any] = suite("PermissionSetReadCheck semantics")(
     test("the dev data yields 61 distinct sets") {
       load.as(assertTrue(sets.size == 61))
@@ -181,11 +197,25 @@ class PermissionSetReadCheckSemanticsSpec extends E2EZSpec {
           for {
             res  <- visible(u, valuesOnly = false)
             vals <- visible(u, valuesOnly = true)
-          } yield (name, res.filterNot(_.contains("forged")) == expected(u, resources), vals == expected(u, values))
+          } yield (
+            name,
+            res == expected(u, resources) ++ expectedWithoutLink(u),
+            vals == expected(u, values),
+          )
         }
         .map { results =>
           val failed = results.filter((_, r, v) => !(r && v)).map(_._1)
-          assertTrue(failed.isEmpty, results.size >= 11)
+          assertTrue(failed.isEmpty, results.size == users.size)
+        }
+    },
+    test("an unbound project variable selects nothing, unless the user is not checked") {
+      ZIO
+        .foreach(users) { (name, u) =>
+          select(u, s"?obj <${kb}hasPermissions> ?literal .").map(name -> _)
+        }
+        .map { results =>
+          val (unchecked, checked) = results.partition((n, _) => n == "SystemAdmin" || n == "SystemUser")
+          assertTrue(checked.forall(_._2.isEmpty), unchecked.forall(_._2.nonEmpty))
         }
     },
     test("a grant written outside the sets graph never makes an object visible") {

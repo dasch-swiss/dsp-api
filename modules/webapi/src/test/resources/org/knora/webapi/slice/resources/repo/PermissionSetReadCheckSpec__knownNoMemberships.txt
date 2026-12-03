@@ -1,17 +1,19 @@
-FILTER EXISTS {
-  ?res <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?psSet .
+FILTER(BOUND(?project) && EXISTS {
   {
-    GRAPH <http://www.knora.org/data/permissionsets> { ?psSet ?psLevel ?psPrincipal }
-    VALUES ?psLevel { <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-base#grantsDelete> <http://www.knora.org/ontology/knora-base#grantsModify> <http://www.knora.org/ontology/knora-base#grantsView> <http://www.knora.org/ontology/knora-base#grantsViewRestricted> }
-    VALUES (?project ?psPrincipal) {
-      (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
-      (UNDEF <http://www.knora.org/ontology/knora-admin#KnownUser>)
+    ?res <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+    {
+      GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+      VALUES ?permissionSetReadCheckLevel { <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-base#grantsDelete> <http://www.knora.org/ontology/knora-base#grantsModify> <http://www.knora.org/ontology/knora-base#grantsView> <http://www.knora.org/ontology/knora-base#grantsViewRestricted> }
+      VALUES (?project ?permissionSetReadCheckPrincipal) {
+        (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+        (UNDEF <http://www.knora.org/ontology/knora-admin#KnownUser>)
+      }
+    }
+    UNION
+    {
+      GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel <http://www.knora.org/ontology/knora-admin#Creator> }
+      VALUES ?permissionSetReadCheckLevel { <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-base#grantsDelete> <http://www.knora.org/ontology/knora-base#grantsModify> <http://www.knora.org/ontology/knora-base#grantsView> <http://www.knora.org/ontology/knora-base#grantsViewRestricted> }
+      ?res <http://www.knora.org/ontology/knora-base#attachedToUser> <http://rdfh.ch/users/known> .
     }
   }
-  UNION
-  {
-    GRAPH <http://www.knora.org/data/permissionsets> { ?psSet ?psLevel <http://www.knora.org/ontology/knora-admin#Creator> }
-    VALUES ?psLevel { <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-base#grantsDelete> <http://www.knora.org/ontology/knora-base#grantsModify> <http://www.knora.org/ontology/knora-base#grantsView> <http://www.knora.org/ontology/knora-base#grantsViewRestricted> }
-    ?res <http://www.knora.org/ontology/knora-base#attachedToUser> <http://rdfh.ch/users/known> .
-  }
-}
+})
