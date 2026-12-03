@@ -143,6 +143,12 @@ object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationR
     OntologyConstants.KnoraBase.IsEditable,
     OntologyConstants.KnoraBase.CanBeInstantiated,
     OntologyConstants.KnoraBase.HasPermissions,
+    OntologyConstants.KnoraBase.HasPermissionSet,
+    OntologyConstants.KnoraBase.GrantsChangeRights,
+    OntologyConstants.KnoraBase.GrantsDelete,
+    OntologyConstants.KnoraBase.GrantsModify,
+    OntologyConstants.KnoraBase.GrantsView,
+    OntologyConstants.KnoraBase.GrantsViewRestricted,
     OntologyConstants.KnoraBase.AttachedToUser,
     OntologyConstants.KnoraBase.AttachedToProject,
     OntologyConstants.KnoraBase.IsDeleted,
@@ -234,6 +240,7 @@ object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationR
    * are removed, too, but aren't included here, because this is taken care of in [[ReadOntologyV2]].
    */
   override val internalClassesToRemove: Set[SmartIri] = Set(
+    OntologyConstants.KnoraBase.PermissionSet,
     OntologyConstants.KnoraBase.ValueBase,
     OntologyConstants.KnoraBase.DateBase,
     OntologyConstants.KnoraBase.UriBase,

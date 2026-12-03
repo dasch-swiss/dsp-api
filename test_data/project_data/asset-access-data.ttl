@@ -18,12 +18,14 @@
     knora-base:creationDate      "2026-09-12T10:00:00Z"^^xsd:dateTime ;
     knora-base:hasArchiveFileValue
                                  <http://rdfh.ch/0803/asset-access-archive/values/file> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/3119cda48a95abab2bb41e3275c82eb2> ;
     knora-base:hasPermissions    "M knora-admin:ProjectMember|RV knora-admin:UnknownUser" ;
     knora-base:isDeleted         false .
 
 <http://rdfh.ch/0803/asset-access-archive/values/file>
     rdf:type                      knora-base:ArchiveFileValue ;
     knora-base:attachedToUser     <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/3119cda48a95abab2bb41e3275c82eb2> ;
     knora-base:hasPermissions     "M knora-admin:ProjectMember|RV knora-admin:UnknownUser" ;
     knora-base:internalFilename   "asset-access-restricted.7z" ;
     knora-base:internalMimeType   "application/x-7z-compressed" ;
@@ -44,12 +46,14 @@
     knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
     knora-base:creationDate      "2026-09-12T10:00:00Z"^^xsd:dateTime ;
     knora-base:hasAudioFileValue <http://rdfh.ch/0803/asset-access-audio/values/file> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/3119cda48a95abab2bb41e3275c82eb2> ;
     knora-base:hasPermissions    "M knora-admin:ProjectMember|RV knora-admin:UnknownUser" ;
     knora-base:isDeleted         false .
 
 <http://rdfh.ch/0803/asset-access-audio/values/file>
     rdf:type                      knora-base:AudioFileValue ;
     knora-base:attachedToUser     <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/3119cda48a95abab2bb41e3275c82eb2> ;
     knora-base:hasPermissions     "M knora-admin:ProjectMember|RV knora-admin:UnknownUser" ;
     knora-base:internalFilename   "asset-access-restricted.mp3" ;
     knora-base:internalMimeType   "audio/mpeg" ;
@@ -71,12 +75,14 @@
     knora-base:creationDate      "2026-09-12T10:00:00Z"^^xsd:dateTime ;
     knora-base:hasDocumentFileValue
                                  <http://rdfh.ch/0803/asset-access-document/values/file> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "M knora-admin:ProjectMember|V knora-admin:UnknownUser" ;
     knora-base:isDeleted         false .
 
 <http://rdfh.ch/0803/asset-access-document/values/file>
     rdf:type                      knora-base:DocumentFileValue ;
     knora-base:attachedToUser     <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions     "M knora-admin:ProjectMember|V knora-admin:UnknownUser" ;
     knora-base:internalFilename   "asset-access-viewable.pdf" ;
     knora-base:internalMimeType   "application/pdf" ;
@@ -98,12 +104,14 @@
     knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
     knora-base:creationDate      "2026-09-12T10:00:00Z"^^xsd:dateTime ;
     knora-base:hasFileValue      <http://rdfh.ch/0803/asset-access-unmapped/values/file> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "M knora-admin:ProjectMember|V knora-admin:UnknownUser" ;
     knora-base:isDeleted         false .
 
 <http://rdfh.ch/0803/asset-access-unmapped/values/file>
     rdf:type                      knora-base:HolographicFileValue ;
     knora-base:attachedToUser     <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions     "M knora-admin:ProjectMember|V knora-admin:UnknownUser" ;
     knora-base:internalFilename   "asset-access-unmapped.holo" ;
     knora-base:internalMimeType   "application/octet-stream" ;
@@ -126,12 +134,14 @@
     knora-base:creationDate      "2026-09-12T10:00:00Z"^^xsd:dateTime ;
     knora-base:hasStillImageFileValue
                                  <http://rdfh.ch/0803/asset-access-ambiguous/values/file> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "M knora-admin:ProjectMember|V knora-admin:UnknownUser" ;
     knora-base:isDeleted         false .
 
 <http://rdfh.ch/0803/asset-access-ambiguous/values/file>
     rdf:type                      knora-base:StillImageFileValue , knora-base:AudioFileValue ;
     knora-base:attachedToUser     <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions     "M knora-admin:ProjectMember|V knora-admin:UnknownUser" ;
     knora-base:internalFilename   "asset-access-ambiguous.jp2" ;
     knora-base:internalMimeType   "image/jp2" ;

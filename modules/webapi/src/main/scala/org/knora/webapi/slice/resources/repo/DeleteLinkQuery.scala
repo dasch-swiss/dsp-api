@@ -14,6 +14,7 @@ import dsp.errors.SparqlGenerationException
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.IRI
 import org.knora.webapi.slice.admin.domain.model.UserIri
+import org.knora.webapi.slice.resources.domain.PermissionSet
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -64,9 +65,12 @@ object DeleteLinkQuery {
       val deletedByUser     = Iri.unsafeFrom(userIri.value)
       val newValueCreator   = Iri.unsafeFrom(linkUpdate.newLinkValueCreator)
       val deletionDate      = Literal.dateTime(deletedAt)
+      val newSet            = PermissionSet.unsafeFrom(linkUpdate.newLinkValuePermissions)
 
       Update(
-        sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+        PermissionSetTriples
+          .withSets(
+            sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                  |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                  |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
                  |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -98,14 +102,14 @@ object DeleteLinkQuery {
                  |      knora-base:valueHasUUID ?currentLinkUUID ;
                  |      knora-base:isDeleted true ;
                  |      knora-base:attachedToUser $newValueCreator ;
-                 |      knora-base:hasPermissions ${Literal.string(linkUpdate.newLinkValuePermissions)} .
+                 |      knora-base:hasPermissions ${Literal.string(linkUpdate.newLinkValuePermissions)} ;
+                 |      knora-base:hasPermissionSet ${Iri.unsafeFrom(newSet.iri.value)} .
                  |    # Attach the new LinkValue to its containing resource
                  |    $linkSource $linkValueProperty $newLinkValue .
                  |    # Update the link source's last modification date
                  |    $linkSource knora-base:lastModificationDate $deletionDate .
-                 |    ${maybeComment.whenSome(comment =>
-            sparql"$newLinkValue knora-base:deleteComment ${Literal.string(comment)} .",
-          )}
+                 |    ${maybeComment
+                .whenSome(comment => sparql"$newLinkValue knora-base:deleteComment ${Literal.string(comment)} .")}
                  |  }
                  |}
                  |WHERE {
@@ -126,7 +130,10 @@ object DeleteLinkQuery {
                  |    knora-base:valueHasUUID ?currentLinkUUID .
                  |  # Get the link source's last modification date, if it has one, so we can update it
                  |  OPTIONAL { $linkSource knora-base:lastModificationDate ?linkSourceLastModificationDate . }
-                 |}""".render,
+                 |}""",
+            Seq(newSet),
+          )
+          .render,
       )
     }
 }

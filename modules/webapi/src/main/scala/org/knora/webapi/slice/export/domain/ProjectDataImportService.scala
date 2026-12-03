@@ -103,11 +103,11 @@ final class ProjectDataImportService(
 
         ctx          = ConversionContext(onBehalfOf, project)
         transformed <- transformer
-                         .toKnoraBase(jsonLdPath.toFile.toPath, ctx)
+                         .toKnoraBaseWithSets(jsonLdPath.toFile.toPath, ctx)
                          .mapError(e => new RuntimeException(s"Transformation failed: ${e.message}"))
         _ <- ZIO.logInfo(s"$taskId: Transformed data to knora-base for project '${project.id}'")
 
-        _ <- validate(taskId, project, Path.fromJava(transformed), onBehalfOf)
+        _ <- validate(taskId, project, Path.fromJava(transformed.data), onBehalfOf)
         _ <- ZIO.logInfo(s"$taskId: Validation passed for project '${project.id}'")
 
         // Re-verify the create-only precondition immediately before the upload: the slot blocks concurrent imports
@@ -119,9 +119,12 @@ final class ProjectDataImportService(
                .whenZIO(dataGraphExists(project))
 
         _ <- ZIO.logInfo(s"$taskId: Uploading data to triplestore for project '${project.id}'")
-        _ <- uploadToTriplestore(Path.fromJava(transformed))
-        _ <- state.complete(taskId).ignore
-        _ <- ZIO.logInfo(s"$taskId: Data import completed for project '${project.id}'")
+        // Sets first: a failed data upload then leaves only unreferenced sets, never a dangling link.
+        setsFile = Path.fromJava(transformed.permissionSets)
+        _       <- uploadToTriplestore(setsFile).whenZIO(Files.size(setsFile).map(_ > 0))
+        _       <- uploadToTriplestore(Path.fromJava(transformed.data))
+        _       <- state.complete(taskId).ignore
+        _       <- ZIO.logInfo(s"$taskId: Data import completed for project '${project.id}'")
       } yield ()
     }.catchAll(e =>
       ZIO.logError(s"$taskId: Data import failed for project '${project.id}' with error: ${e.getMessage}") *>

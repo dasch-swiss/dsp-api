@@ -478,6 +478,7 @@ case class TriplestoreServiceLive(
     case SparqlTimeout.SearchProbe            => triplestoreConfig.searchTimeout
     case SparqlTimeout.ViewRestrictions       => triplestoreConfig.viewRestrictionsTimeout
     case SparqlTimeout.ViewRestrictionsCounts => triplestoreConfig.viewRestrictionsCountTimeout
+    case SparqlTimeout.PermissionSetBackfill  => triplestoreConfig.permissionSetBackfillTimeout
   }
 
   private def executeSparqlQuery(

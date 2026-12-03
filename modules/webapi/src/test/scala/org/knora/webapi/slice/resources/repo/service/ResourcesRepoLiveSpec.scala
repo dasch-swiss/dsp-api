@@ -5,13 +5,16 @@
 
 package org.knora.webapi.slice.resources.repo.service
 
+import org.apache.jena.sparql.modify.request.UpdateDataInsert
 import org.apache.jena.update.UpdateFactory
+import org.apache.jena.update.UpdateRequest
 import org.junit.runner.RunWith
 import zio.*
 import zio.test.*
 
 import java.time.Instant
 import java.util.UUID
+import scala.jdk.CollectionConverters.*
 
 import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
@@ -26,6 +29,8 @@ import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.resources.domain.PermissionSet
+import org.knora.webapi.slice.resources.repo.PermissionSetTriples
 import org.knora.webapi.slice.resources.repo.model.FormattedTextValueType
 import org.knora.webapi.slice.resources.repo.model.ResourceReadyToCreate
 import org.knora.webapi.slice.resources.repo.model.StandoffAttribute
@@ -48,9 +53,11 @@ object TestData {
   val resourceClassIri  = InternalIri("foo:ClassIri")
   val label             = "foo Label"
   val creationDate      = Instant.parse("2024-01-01T10:00:00.673298Z")
-  val permissions       = "fooPermissionsString"
+  val permissions       = "CR knora-admin:Creator|V knora-admin:KnownUser"
   val valueCreator      = InternalIri("foo:ValueCreatorIri")
-  val valuePermissions  = "fooValuePermissions"
+  val valuePermissions  = "M knora-admin:ProjectMember|V knora-admin:KnownUser"
+  val permissionSetIri  = PermissionSet.unsafeFrom(permissions).iri.value
+  val valueSetIri       = PermissionSet.unsafeFrom(valuePermissions).iri.value
   val valueCreationDate = Instant.parse("2024-01-01T12:00:00.673298Z")
 
   val resourceDefinition = ResourceReadyToCreate(
@@ -451,15 +458,18 @@ object TestData {
 class ResourcesRepoLiveSpec extends ZIOSpecDefault {
   import TestData.*
 
+  // The create is followed by one INSERT DATA of the permission sets; it is checked in `setsInsertTest`.
   private def assertUpdateQueriesEqual(expected: Update, actual: Update) = {
     val parsedExpected = UpdateFactory.create(expected.sparql)
     val parsedActual   = UpdateFactory.create(actual.sparql)
-    if (parsedExpected.equalTo(parsedActual)) {
+    val actualCreate   = new UpdateRequest(parsedActual.getOperations.get(0))
+    actualCreate.setPrefixMapping(parsedActual.getPrefixMapping)
+    if (parsedExpected.equalTo(actualCreate) && parsedActual.getOperations.size == 2) {
       assertTrue(true)
     } else {
       val expectedStr = parsedExpected.toString()
-      val actualStr   = parsedActual.toString()
-      assertTrue(actualStr == expectedStr)
+      val actualStr   = actualCreate.toString()
+      assertTrue(actualStr == expectedStr, parsedActual.getOperations.size == 2)
     }
   }
 
@@ -485,12 +495,25 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
                  |            knora-base:attachedToUser <${userIri.value}> ;
                  |            knora-base:attachedToProject <${projectIri.value}> ;
                  |            knora-base:hasPermissions "$permissions" ;
+                 |            knora-base:hasPermissionSet <${permissionSetIri}> ;
                  |            knora-base:creationDate "$creationDate"^^xsd:dateTime .
                  |    }
                  |}
                  |""".stripMargin)
     val result = ResourcesRepoLive.createNewResourceQuery(graphIri, resourceDefinition, projectIri, userIri)
     assertUpdateQueriesEqual(expected, result)
+  }
+
+  private val setsInsertTest = test("Create a resource with values writes each distinct permission set once") {
+    val resource = resourceDefinition.copy(valueInfos = Seq(linkValueDefinition, geonameValueDefinition))
+    val update   = UpdateFactory.create(
+      ResourcesRepoLive.createNewResourceQuery(graphIri, resource, projectIri, userIri).sparql,
+    )
+    val setsOp   = update.getOperations.get(1).asInstanceOf[UpdateDataInsert]
+    val expected = Set(permissionSetIri, valueSetIri)
+    val subjects = setsOp.getQuads.asScala.map(_.getSubject.getURI).toSet
+    val graphs   = setsOp.getQuads.asScala.map(_.getGraph.getURI).toSet
+    assertTrue(subjects == expected, graphs == Set(PermissionSetTriples.graph.value))
   }
 
   private val createResourceWithAuthorshipTest = test("Create a new resource query with per-resource authorship") {
@@ -510,6 +533,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
                  |            knora-base:attachedToUser <${userIri.value}> ;
                  |            knora-base:attachedToProject <${projectIri.value}> ;
                  |            knora-base:hasPermissions "$permissions" ;
+                 |            knora-base:hasPermissionSet <${permissionSetIri}> ;
                  |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
                  |            knora-base:hasResourceAuthorship "Anne Author" ;
                  |            knora-base:hasResourceAuthorship "Bob Beispiel" .
@@ -538,6 +562,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasLinkToValue> <foo:LinkValueIri> .
             |        <foo:LinkValueIri> rdf:type <http://www.knora.org/ontology/knora-base#LinkValue> ;
@@ -546,6 +571,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(linkValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime .
             |        <${resourceIri.value}> <foo:hasLinkTo> <foo:LinkTargetIri> .
@@ -577,6 +603,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasUnformattedTextValue> <foo:UnformattedTextValueIri> .
             |        <foo:UnformattedTextValueIri> rdf:type <http://www.knora.org/ontology/knora-base#TextValue> ;
@@ -585,6 +612,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(unformattedTextValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:hasTextValueType knora-base:UnformattedText ;
@@ -613,6 +641,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasFormattedTextValue> <foo:FormattedTextValueIri> .
             |        <foo:FormattedTextValueIri> rdf:type <http://www.knora.org/ontology/knora-base#TextValue> ;
@@ -621,6 +650,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(formattedTextValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasMapping <http://rdfh.ch/standoff/mappings/StandardMapping> ;
@@ -673,6 +703,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasFormattedTextValue> <foo:FormattedTextValueIri> .
             |        <foo:FormattedTextValueIri> rdf:type <http://www.knora.org/ontology/knora-base#TextValue> ;
@@ -681,6 +712,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(formattedTextValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasMapping <http://rdfh.ch/standoff/mappings/StandardMapping> ;
@@ -730,6 +762,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasInt> <foo:IntValueIri> .
             |        <foo:IntValueIri> rdf:type <http://www.knora.org/ontology/knora-base#IntValue> ;
@@ -738,6 +771,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(intValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasInteger 42 .
@@ -765,6 +799,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasBoolean> <foo:BooleanValueIri> .
             |        <foo:BooleanValueIri> rdf:type <http://www.knora.org/ontology/knora-base#BooleanValue> ;
@@ -773,6 +808,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(boolValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasBoolean true .
@@ -800,6 +836,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasDecimal> <foo:DecimalValueIri> .
             |        <foo:DecimalValueIri> rdf:type <http://www.knora.org/ontology/knora-base#DecimalValue> ;
@@ -808,6 +845,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(decimalValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasDecimal 42.42 .
@@ -835,6 +873,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasUri> <foo:UriValueIri> .
             |        <foo:UriValueIri> rdf:type <http://www.knora.org/ontology/knora-base#UriValue> ;
@@ -843,6 +882,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(uriValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasUri "http://example.com"^^xsd:anyURI .
@@ -870,6 +910,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasDate> <foo:DateValueIri> .
             |        <foo:DateValueIri> rdf:type <http://www.knora.org/ontology/knora-base#DateValue> ;
@@ -878,6 +919,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(dateValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasStartJDN 0 ;
@@ -909,6 +951,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasColor> <foo:ColorValueIri> .
             |        <foo:ColorValueIri> rdf:type <http://www.knora.org/ontology/knora-base#ColorValue> ;
@@ -917,6 +960,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(colorValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasColor "#ff0000" .
@@ -945,6 +989,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasGeom> <foo:GeomValueIri> .
             |        <foo:GeomValueIri> rdf:type <http://www.knora.org/ontology/knora-base#GeomValue> ;
@@ -953,6 +998,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(geometryValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasGeometry "{\\"status\\":\\"active\\",\\"lineColor\\":\\"#33ff33\\",\\"lineWidth\\":2,\\"points\\":[{\\"x\\":0.20226843100189035,\\"y\\":0.3090909090909091},{\\"x\\":0.6389413988657845,\\"y\\":0.3594405594405594}],\\"type\\":\\"rectangle\\",\\"original_index\\":0}" .
@@ -980,6 +1026,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasStillImage> <foo:StillImageFileValueIri> .
             |        <foo:StillImageFileValueIri> rdf:type <http://www.knora.org/ontology/knora-base#StillImageFileValue> ;
@@ -988,6 +1035,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(stillImageFileValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:internalFilename "24159oO1pNg-ByLN1NLlMSJ.jp2" ;
@@ -1021,6 +1069,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasStillImageExternal> <foo:StillImageExternalFileValueIri> .
             |        <foo:StillImageExternalFileValueIri> rdf:type <http://www.knora.org/ontology/knora-base#StillImageFileValue> ;
@@ -1029,6 +1078,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "$uuidEncoded" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:internalFilename "24159oO1pNg-ByLN1NLlMSJ.jp2" ;
@@ -1058,6 +1108,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasDocument> <foo:DocumentFileValueIri> .
             |        <foo:DocumentFileValueIri> rdf:type <http://www.knora.org/ontology/knora-base#DocumentFileValue> ;
@@ -1066,6 +1117,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(documentFileValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:internalFilename "24159oO1pNg-ByLN1NLlMSJ.pdf" ;
@@ -1099,6 +1151,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasOtherFile> <foo:OtherFileValueIri> .
             |        <foo:OtherFileValueIri> rdf:type <http://www.knora.org/ontology/knora-base#ArchiveFileValue> ;
@@ -1107,6 +1160,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(otherFileValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:internalFilename "24159oO1pNg-ByLN1NLlMSJ.zip" ;
@@ -1137,6 +1191,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasList> <foo:ListNodeIri> .
             |        <foo:ListNodeIri> rdf:type <http://www.knora.org/ontology/knora-base#ListValue> ;
@@ -1145,6 +1200,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(hierarchicalListValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasListNode <foo:ListNodeIri> .
@@ -1172,6 +1228,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasInterval> <foo:IntervalValueIri> .
             |        <foo:IntervalValueIri> rdf:type <http://www.knora.org/ontology/knora-base#IntervalValue> ;
@@ -1180,6 +1237,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(intervalValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasIntervalStart "0"^^xsd:decimal ;
@@ -1209,6 +1267,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasTime> <foo:TimeValueIri> .
             |        <foo:TimeValueIri> rdf:type <http://www.knora.org/ontology/knora-base#TimeValue> ;
@@ -1217,6 +1276,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(timeValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasTimeStamp "1024-01-01T10:00:00.673298Z"^^xsd:dateTime .
@@ -1245,6 +1305,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasGeoname> <foo:GeonameValueIri> .
             |        <foo:GeonameValueIri> rdf:type <http://www.knora.org/ontology/knora-base#GeonameValue> ;
@@ -1253,6 +1314,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(geonameValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasGeonameCode "geoname_code" .
@@ -1283,6 +1345,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
           |            knora-base:attachedToUser <${userIri.value}> ;
           |            knora-base:attachedToProject <${projectIri.value}> ;
           |            knora-base:hasPermissions "$permissions" ;
+          |            knora-base:hasPermissionSet <${permissionSetIri}> ;
           |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
           |            <foo:hasInt> <foo:IntValueIri> .
           |        <foo:IntValueIri> rdf:type <http://www.knora.org/ontology/knora-base#IntValue> ;
@@ -1291,6 +1354,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
           |            knora-base:valueHasUUID "${UuidUtil.base64Encode(intValueDefinition.valueUUID)}" ;
           |            knora-base:attachedToUser <${valueCreator.value}> ;
           |            knora-base:hasPermissions "$valuePermissions" ;
+          |            knora-base:hasPermissionSet <${valueSetIri}> ;
           |            knora-base:valueHasOrder 1 ;
           |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
           |            knora-base:valueHasInteger 42 .
@@ -1301,6 +1365,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
           |            knora-base:valueHasUUID "${UuidUtil.base64Encode(boolValueDefinition.valueUUID)}" ;
           |            knora-base:attachedToUser <${valueCreator.value}> ;
           |            knora-base:hasPermissions "$valuePermissions" ;
+          |            knora-base:hasPermissionSet <${valueSetIri}> ;
           |            knora-base:valueHasOrder 1 ;
           |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
           |            knora-base:valueHasBoolean true .
@@ -1330,6 +1395,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
           |            knora-base:attachedToUser <${userIri.value}> ;
           |            knora-base:attachedToProject <${projectIri.value}> ;
           |            knora-base:hasPermissions "$permissions" ;
+          |            knora-base:hasPermissionSet <${permissionSetIri}> ;
           |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
           |            <foo:hasStandoffLinkTo> <foo:StandoffLinkTargetIri> ;
           |            <foo:hasStandoffLinkToValue> <foo:StandoffLinkValueIri> .
@@ -1343,6 +1409,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
           |            knora-base:valueCreationDate "$creationDate"^^xsd:dateTime ;
           |            knora-base:attachedToUser <${valueCreator.value}> ;
           |            knora-base:hasPermissions "$valuePermissions" ;
+          |            knora-base:hasPermissionSet <${valueSetIri}> ;
           |            knora-base:valueHasUUID "${standoffLinkValue.valueUuid}" .
           |    }
           |}
@@ -1373,6 +1440,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:attachedToUser <${userIri.value}> ;
             |            knora-base:attachedToProject <${projectIri.value}> ;
             |            knora-base:hasPermissions "$permissions" ;
+            |            knora-base:hasPermissionSet <${permissionSetIri}> ;
             |            knora-base:creationDate "$creationDate"^^xsd:dateTime ;
             |            <foo:hasInt> <foo:IntValueIri> .
             |        <foo:IntValueIri> rdf:type <http://www.knora.org/ontology/knora-base#IntValue> ;
@@ -1381,6 +1449,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueHasUUID "${UuidUtil.base64Encode(intValueDefinition.valueUUID)}" ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasOrder 1 ;
             |            knora-base:valueCreationDate "$valueCreationDate"^^xsd:dateTime ;
             |            knora-base:valueHasInteger 42 .
@@ -1396,6 +1465,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
             |            knora-base:valueCreationDate "$creationDate"^^xsd:dateTime ;
             |            knora-base:attachedToUser <${valueCreator.value}> ;
             |            knora-base:hasPermissions "$valuePermissions" ;
+            |            knora-base:hasPermissionSet <${valueSetIri}> ;
             |            knora-base:valueHasUUID "${standoffLinkValue.valueUuid}" .
             |    }
             |}
@@ -1508,6 +1578,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
     suite("ResourcesRepoLiveSpec")(
       createResourceWithoutValuesTest,
       createResourceWithAuthorshipTest,
+      setsInsertTest,
       createResourceWithValueSuite,
       createResourceWithMultipleValuesTest,
       createResourceWithStandoffLinkTest,

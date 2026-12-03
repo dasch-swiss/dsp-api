@@ -1,0 +1,938 @@
+@prefix xsd:         <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:         <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:        <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix knora-base:  <http://www.knora.org/ontology/knora-base#> .
+@prefix knora-admin: <http://www.knora.org/ontology/knora-admin#> .
+@prefix anything:    <http://www.knora.org/ontology/0001/anything#> .
+
+# Self-contained fixture for SearchPermissionsCharacterizationE2ESpec: 36 live anything:Thing resources of project
+# 0877 (registered by permsearch-admin.ttl), 12 of them hidden from an anonymous
+# user (6 hidden from every non-member, 6 visible to known users), plus 3 deleted ones. Their IRI order, label order
+# and creation order all differ. The label token "Qzpermsearch" occurs only here; 4 resources match it by value only.
+# Also present: an old value version, a deleted value, a deleted link value, links to the cross-project target and a
+# standoff link value owned by the system user. Resources are listed in shuffled order on purpose.
+
+# The link target lives in project 0001 and is visible to everyone.
+<http://rdfh.ch/0001/permsearch-crossproject>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch cross-project target" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:creationDate      "2026-10-01T09:00:00Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r02>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 24" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:05:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r02/values/text> ;
+    anything:hasOtherThingValue  <http://rdfh.ch/0877/permsearch-r02/values/link> ;
+    anything:hasOtherThing       <http://rdfh.ch/0001/permsearch-crossproject> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r02/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "cPHuDByrrE61LYeRovnWLg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 24" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r02/values/link>
+    a                            knora-base:LinkValue ;
+    knora-base:valueHasUUID      "mR9xS1e5f_gGi6DcaAgzdQ"^^xsd:string ;
+    rdf:subject                  <http://rdfh.ch/0877/permsearch-r02> ;
+    rdf:predicate                anything:hasOtherThing ;
+    rdf:object                   <http://rdfh.ch/0001/permsearch-crossproject> ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/permsearch-crossproject" ;
+    knora-base:valueHasRefCount  1 ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r25>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 19" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:34:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r25/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r25/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "jkJtS3kq0AzBqX5obdHESg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 19" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r15>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 29" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:12:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r15/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r15/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "0dAxCmWNOVRVinO4qmHrRw"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 29" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r28>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 34" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:19:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r28/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r28/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "RKeAhru2GNyO9zdkdkW8NA"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 34" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r00>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 26" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:15:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r00/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r00/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "2F-vXzb7W_eorh4h2l4KGQ"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 26" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r01>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 07" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:10:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r01/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r01/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "XLcvcPUDM8PhyvPnIA5OOg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 07" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r33>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 11" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:30:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r33/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r33/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "rZTGIKQby-WIw9sgOWVdHQ"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 11" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r06>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 20" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:21:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r06/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r06/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "llITiZplL4tMWvnypqCIaA"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 20" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r23>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 21" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:08:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r23/values/text> ;
+    anything:hasOtherThingValue  <http://rdfh.ch/0877/permsearch-r23/values/link> ;
+    anything:hasOtherThing       <http://rdfh.ch/0001/permsearch-crossproject> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r23/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "Ruwg8fUj8KMxVFWE49J2Ow"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 21" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r23/values/link>
+    a                            knora-base:LinkValue ;
+    knora-base:valueHasUUID      "7Sv4TgYAUEZV2s3vrVXDwA"^^xsd:string ;
+    rdf:subject                  <http://rdfh.ch/0877/permsearch-r23> ;
+    rdf:predicate                anything:hasOtherThing ;
+    rdf:object                   <http://rdfh.ch/0001/permsearch-crossproject> ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/permsearch-crossproject" ;
+    knora-base:valueHasRefCount  1 ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r08>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 18" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:11:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r08/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r08/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "-6N4eqcPls9wIZo9TUK1kg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 18" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-deleted2>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch deleted resource 2" ;
+    knora-base:isDeleted         true ;
+    knora-base:deleteDate        "2026-10-02T09:00:00Z"^^xsd:dateTime ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:38:00Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r03>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 05" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:00:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r03/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r03/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "HKcatyspNh10nSlpn9fHNQ"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 05" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r19>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 25" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:28:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r19/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r19/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "Uhl_SvcTXmCMeYx5kbLsRg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 25" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r29>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 15" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:14:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r29/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r29/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "UspDES4mo8FMoMy2UX3EEQ"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 15" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-deleted1>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch deleted resource 1" ;
+    knora-base:isDeleted         true ;
+    knora-base:deleteDate        "2026-10-02T09:00:00Z"^^xsd:dateTime ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:37:00Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r21>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 23" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:18:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r21/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r21/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "u2qz68eua1SfyWTRySKj7w"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 23" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r13>
+    a                            anything:Thing ;
+    rdfs:label                   "Quiet item 31" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:22:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r13/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r13/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "thY2QW4XIYaZrQBRXHZM0A"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 31" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r04>
+    a                            anything:Thing ;
+    rdfs:label                   "Quiet item 22" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:31:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r04/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r04/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "cnZqUufZmxb0Esj8nYwRog"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 22" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r12>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 14" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:27:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r12/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r12/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "kLqAO9gDm_GJHUThQeD_ng"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 14" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r27>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 17" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:24:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r27/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r27/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "qmy0jerxBVmOoxiVaKbggA"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 17" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r14>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 12" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:17:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r14/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r14/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "RTPtvhoEpSeAlHX8A3xmtg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 12" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r11>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 33" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:32:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r11/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r11/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "wqXaUhtkpYJTzw-15R7nPg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 33" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r16>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 10" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:07:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r16/values/text> ;
+    knora-base:hasStandoffLinkToValue <http://rdfh.ch/0877/permsearch-r16/values/standoff-link> ;
+    knora-base:hasStandoffLinkTo <http://rdfh.ch/0001/permsearch-crossproject> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r16/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "FWBbsvG_fSxyKhrNY19cuQ"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 10" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r16/values/standoff-link>
+    a                            knora-base:LinkValue ;
+    knora-base:valueHasUUID      "W8DaNd2I3PS6KrasUng9jw"^^xsd:string ;
+    rdf:subject                  <http://rdfh.ch/0877/permsearch-r16> ;
+    rdf:predicate                knora-base:hasStandoffLinkTo ;
+    rdf:object                   <http://rdfh.ch/0001/permsearch-crossproject> ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    knora-admin:SystemUser ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/permsearch-crossproject" ;
+    knora-base:valueHasRefCount  1 ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/5d4eae8b31c1b9f5af727333fe554198> ;
+    knora-base:hasPermissions    "CR knora-admin:SystemUser" .
+
+<http://rdfh.ch/0877/permsearch-r05>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 03" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:26:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r05/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r05/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "GefPwNbhNBD_dIocAuj0xg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 03" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-deleted0>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch deleted resource 0" ;
+    knora-base:isDeleted         true ;
+    knora-base:deleteDate        "2026-10-02T09:00:00Z"^^xsd:dateTime ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:36:00Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r22>
+    a                            anything:Thing ;
+    rdfs:label                   "Quiet item 04" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:13:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r22/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r22/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "QUhnoG_Hc0P6k7e6f8x4QA"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 04" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r17>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 27" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:02:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r17/values/text> ;
+    anything:hasOtherThingValue  <http://rdfh.ch/0877/permsearch-r17/values/link-deleted> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r17/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "tsmtI030WyDlf-gc0qh5PA"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 27" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r17/values/link-deleted>
+    a                            knora-base:LinkValue ;
+    knora-base:valueHasUUID      "a1d90GW1a-KKwsxYIXGOKg"^^xsd:string ;
+    rdf:subject                  <http://rdfh.ch/0877/permsearch-r17> ;
+    rdf:predicate                anything:hasOtherThing ;
+    rdf:object                   <http://rdfh.ch/0001/permsearch-crossproject> ;
+    knora-base:isDeleted         true ;
+    knora-base:deleteDate        "2026-10-02T09:00:00Z"^^xsd:dateTime ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/permsearch-crossproject" ;
+    knora-base:valueHasRefCount  0 ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r10>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 16" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:01:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r10/values/text-v2>,
+                     <http://rdfh.ch/0877/permsearch-r10/values/text-deleted> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r10/values/text-v2>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "CU8cm0p-vbWFEGTE0X_x8g"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch current version 1" ;
+    knora-base:previousValue     <http://rdfh.ch/0877/permsearch-r10/values/text-v1> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r10/values/text-v1>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "Pd398EK2mRNT8ouH6LmwAg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T10:30:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch old version 1" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r10/values/text-deleted>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "I24g__F1tItvSRe9vGD9uQ"^^xsd:string ;
+    knora-base:isDeleted         true ;
+    knora-base:deleteDate        "2026-10-02T09:00:00Z"^^xsd:dateTime ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     1 ;
+    knora-base:valueHasString    "Qzpermsearch deleted value 1" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r18>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 08" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:33:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r18/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r18/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "n_yUy3gpP3bZ6TB0WElDKQ"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 08" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r07>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 01" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:16:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r07/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r07/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "iIHyz78VGU8MZtJo0PZIIQ"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 01" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r26>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 00" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:29:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r26/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r26/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "kPJ0rHaix2C2MjwQB0tCuQ"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 00" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r32>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 30" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:35:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r32/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r32/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "sHdFu37aoLso1n10EGbwfw"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 30" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r20>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 06" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:23:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r20/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r20/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "VHblNiivayzzErXjByV6yg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 06" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r09>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 35" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:06:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r09/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r09/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "utRs-WoT_UPkd1c8fCaGyg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 35" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r31>
+    a                            anything:Thing ;
+    rdfs:label                   "Quiet item 13" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:04:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r31/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r31/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "A7Ip2bJBht5iEzJdU_RuBg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 13" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r24>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 02" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:03:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r24/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r24/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "f0sfD5mGbgPwejOCH1a4Pg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 02" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r34>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 28" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:25:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r34/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r34/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "H2-XH66qxHmdG25VDtuLQw"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 28" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r30>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 32" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:09:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r30/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r30/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "vq6d4QZIu-ri5svo1flGuQ"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 32" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/adace99bb54ea68481442c3d02c41d58> ;
+    knora-base:hasPermissions    "V knora-admin:KnownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r35>
+    a                            anything:Thing ;
+    rdfs:label                   "Qzpermsearch item 09" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
+    knora-base:creationDate      "2026-10-01T10:20:00Z"^^xsd:dateTime ;
+    anything:hasText <http://rdfh.ch/0877/permsearch-r35/values/text> ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+<http://rdfh.ch/0877/permsearch-r35/values/text>
+    a                            knora-base:TextValue ;
+    knora-base:valueHasUUID      "besuSk5cbVoBVKnPGAIU6w"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Qzpermsearch value 09" ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .

@@ -30,6 +30,7 @@ import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
 import org.knora.webapi.slice.common.domain.LanguageCode
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.resources.service.PermissionSetBackfill
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -303,14 +304,17 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
   private val makeTestEnv: ZIO[Any, Nothing, TestEnv] = makeTestEnvWith(noopPersistence)
 
   private def makeTestEnvWith(persistence: DataTaskPersistence): ZIO[Any, Nothing, TestEnv] = for {
-    projectFindByIdRef        <- Ref.make[ProjectIri => Task[Option[KnoraProject]]](_ => ZIO.none)
+    uploadedBytesRef <- Ref.make[Chunk[Byte]](Chunk.empty)
+    // The project exists once the data is uploaded, which the permission-set linking looks up.
+    projectFindByIdRef <- Ref.make[ProjectIri => Task[Option[KnoraProject]]](_ =>
+                            uploadedBytesRef.get.map(b => Option.when(b.nonEmpty)(bulkProject)),
+                          )
     projectFindByShortcodeRef <- Ref.make[Shortcode => Task[Option[KnoraProject]]](_ => ZIO.none)
     userFindByIdRef           <- Ref.make[UserIri => Task[Option[KnoraUser]]](_ => ZIO.none)
     userFindByEmailRef        <- Ref.make[Email => Task[Option[KnoraUser]]](_ => ZIO.none)
     userFindByUsernameRef     <- Ref.make[Username => Task[Option[KnoraUser]]](_ => ZIO.none)
     groupFindByIdRef          <- Ref.make[GroupIri => Task[Option[KnoraGroup]]](_ => ZIO.none)
     groupFindByNameRef        <- Ref.make[GroupName => Task[Option[KnoraGroup]]](_ => ZIO.none)
-    uploadedBytesRef          <- Ref.make[Chunk[Byte]](Chunk.empty)
     refreshCacheCalled        <- Ref.make[Boolean](false)
     ingestImportCalls         <- Ref.make[Option[(Shortcode, Path)]](None)
 
@@ -343,6 +347,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
         triplestore,
         ontologyCache,
         userService,
+        new PermissionSetBackfill(triplestore),
         slot,
       )
   } yield TestEnv(
@@ -905,6 +910,93 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
           content.contains("resource001"),
           content.contains("owl#Ontology"),
           content.contains("Permission"),
+        )
+      }
+    },
+    test("uploaded stream carries no permission-set link, set node or grant from the bag") {
+      val kb        = "http://www.knora.org/ontology/knora-base#"
+      val dataGraph = "http://www.knora.org/data/9999/test"
+      val setsGraph = "http://www.knora.org/data/permissionsets"
+      val forged    = "http://rdfh.ch/permissionsets/v1/forged"
+      val forgedNq  =
+        s"""<http://rdfh.ch/9999/resource001> <${kb}hasPermissionSet> <$forged> <$dataGraph> .
+           |<http://rdfh.ch/9999/resource001> <${kb}hasPermissionS\\u0065t> <$forged> <$dataGraph> .
+           |<$forged> <$RdfType> <${kb}PermissionSet> <$dataGraph> .
+           |<$forged> <${kb}grantsChangeRights> <http://www.knora.org/ontology/knora-admin#UnknownUser> <$dataGraph> .
+           |<http://rdfh.ch/other> <${kb}grantsView> <http://www.knora.org/ontology/knora-admin#UnknownUser> <$dataGraph> .
+           |<http://rdfh.ch/9999/resource001> <http://example.org/p> "kept" <$setsGraph> .
+           |""".stripMargin
+      ZIO.scoped {
+        for {
+          env    <- makeTestEnv
+          stream <-
+            buildBagItZip(payloadFiles =
+              Map("rdf/admin.nq" -> adminNq, "rdf/data.nq" -> (dataNq + forgedNq), "rdf/ontology-0.nq" -> ontologyNq),
+            )
+          task   <- env.service.importDataExport(testProjectIri, testUser, stream)
+          result <- pollUntilDone(env.service, task.id)
+          bytes  <- env.uploadedBytesRef.get
+          content = new String(bytes.toArray, StandardCharsets.UTF_8)
+          _      <- cleanupImport(env, task.id)
+        } yield assertTrue(
+          result.status == DataTaskStatus.Completed,
+          content.contains("resource001"),
+          !content.contains("hasPermissionSet"),
+          !content.contains("forged"),
+          !content.contains("grants"),
+          !content.contains("example.org/p"),
+        )
+      }
+    },
+    test("uploaded stream carries no permission-set quad forged into the admin graph of admin.nq") {
+      val kb       = "http://www.knora.org/ontology/knora-base#"
+      val forged   = "http://rdfh.ch/permissionsets/v1/forged"
+      val forgedNq =
+        s"""<http://rdfh.ch/users/test001> <${kb}hasPermissionSet> <$forged> <$AdminGraph> .
+           |<$forged> <$RdfType> <${kb}PermissionSet> <$AdminGraph> .
+           |<$forged> <${kb}grantsChangeRights> <${KnoraAdminPrefix}UnknownUser> <$AdminGraph> .
+           |""".stripMargin
+      ZIO.scoped {
+        for {
+          env    <- makeTestEnv
+          stream <-
+            buildBagItZip(payloadFiles =
+              Map("rdf/admin.nq" -> (adminNq + forgedNq), "rdf/data.nq" -> dataNq, "rdf/ontology-0.nq" -> ontologyNq),
+            )
+          task   <- env.service.importDataExport(testProjectIri, testUser, stream)
+          result <- pollUntilDone(env.service, task.id)
+          bytes  <- env.uploadedBytesRef.get
+          content = new String(bytes.toArray, StandardCharsets.UTF_8)
+          _      <- cleanupImport(env, task.id)
+        } yield assertTrue(
+          result.status == DataTaskStatus.Completed,
+          content.contains("knoraProject"),
+          content.contains("isInProject"),
+          !content.contains("hasPermissionSet"),
+          !content.contains("forged"),
+          !content.contains("grants"),
+        )
+      }
+    },
+    test("an unparseable hasPermissions literal fails the import before anything is uploaded") {
+      val badNq =
+        s"""<http://rdfh.ch/9999/resource001> <http://www.knora.org/ontology/knora-base#hasPermissions> "not a permission" <http://www.knora.org/data/9999/test> .
+           |""".stripMargin
+      ZIO.scoped {
+        for {
+          env    <- makeTestEnv
+          stream <-
+            buildBagItZip(payloadFiles =
+              Map("rdf/admin.nq" -> adminNq, "rdf/data.nq" -> (dataNq + badNq), "rdf/ontology-0.nq" -> ontologyNq),
+            )
+          task   <- env.service.importDataExport(testProjectIri, testUser, stream)
+          result <- pollUntilDone(env.service, task.id)
+          bytes  <- env.uploadedBytesRef.get
+          _      <- cleanupImport(env, task.id)
+        } yield assertTrue(
+          result.status == DataTaskStatus.Failed,
+          bytes.isEmpty,
+          result.toString.contains("not a permission"),
         )
       }
     },

@@ -1,0 +1,12 @@
+FILTER(BOUND(?project) && EXISTS {
+  {
+    ?res <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+    {
+      GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+      VALUES ?permissionSetReadCheckLevel { <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-base#grantsDelete> <http://www.knora.org/ontology/knora-base#grantsModify> <http://www.knora.org/ontology/knora-base#grantsView> <http://www.knora.org/ontology/knora-base#grantsViewRestricted> }
+      VALUES (?project ?permissionSetReadCheckPrincipal) {
+        (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+      }
+    }
+  }
+})

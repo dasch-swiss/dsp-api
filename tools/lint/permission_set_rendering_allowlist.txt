@@ -1,0 +1,6 @@
+# Files allowed to name or render permission sets (see check_permission_set_rendering.py), one `<path>  # reason`
+# per line, workspace-relative. Do not add a writer: render sets through PermissionSetTriples.
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/domain/PermissionSet.scala  # the set model and its IRI
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/PermissionSetTriples.scala  # the one renderer
+modules/webapi/src/main/scala/org/knora/webapi/messages/OntologyConstants.scala  # knora-base IRI constants
+modules/webapi/src/main/scala/org/knora/webapi/slice/common/repo/rdf/Vocabulary.scala  # knora-base vocabulary terms

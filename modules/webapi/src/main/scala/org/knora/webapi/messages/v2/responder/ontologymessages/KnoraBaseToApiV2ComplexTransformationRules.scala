@@ -676,6 +676,12 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     RDF.PREDICATE.toString,
     RDF.OBJECT.toString,
     OntologyConstants.KnoraBase.OntologyVersion,
+    OntologyConstants.KnoraBase.HasPermissionSet,
+    OntologyConstants.KnoraBase.GrantsChangeRights,
+    OntologyConstants.KnoraBase.GrantsDelete,
+    OntologyConstants.KnoraBase.GrantsModify,
+    OntologyConstants.KnoraBase.GrantsView,
+    OntologyConstants.KnoraBase.GrantsViewRestricted,
     OntologyConstants.KnoraBase.ObjectCannotBeMarkedAsDeleted,
     OntologyConstants.KnoraBase.ObjectDatatypeConstraint,
     OntologyConstants.KnoraBase.ObjectClassConstraint,
@@ -743,6 +749,7 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
    * Classes to remove from `knora-base` before converting it to the [[ApiV2Complex]] schema.
    */
   override val internalClassesToRemove: Set[SmartIri] = Set(
+    OntologyConstants.KnoraBase.PermissionSet,
     OntologyConstants.KnoraBase.MappingElement,
     OntologyConstants.KnoraBase.MappingComponent,
     OntologyConstants.KnoraBase.MappingStandoffDataTypeClass,

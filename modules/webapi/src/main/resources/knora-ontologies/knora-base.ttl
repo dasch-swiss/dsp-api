@@ -20,7 +20,7 @@
     rdf:type           owl:Ontology ;
     rdfs:label         "The Knora base ontology"@en ;
     :attachedToProject knora-admin:SystemProject ;
-    :ontologyVersion   "knora-base v60" .
+    :ontologyVersion   "knora-base v61" .
 
 
 #################################################################
@@ -1402,6 +1402,61 @@
     :objectDatatypeConstraint xsd:string .
 
 
+###  http://www.knora.org/ontology/knora-base#hasPermissionSet
+
+:hasPermissionSet
+    rdf:type               owl:ObjectProperty ;
+    rdfs:label             "has permission set"@en ;
+    rdfs:comment           "Connects an object to the permission set that holds its object permission grants."@en ;
+    rdfs:subPropertyOf     :objectCannotBeMarkedAsDeleted ;
+    :objectClassConstraint :PermissionSet .
+
+
+###  http://www.knora.org/ontology/knora-base#grantsChangeRights
+
+:grantsChangeRights
+    rdf:type                owl:ObjectProperty ;
+    rdfs:label              "grants change rights"@en ;
+    rdfs:comment            "Grants change rights permission on the objects of a permission set to a principal: a group or the system user."@en ;
+    :subjectClassConstraint :PermissionSet .
+
+
+###  http://www.knora.org/ontology/knora-base#grantsDelete
+
+:grantsDelete
+    rdf:type                owl:ObjectProperty ;
+    rdfs:label              "grants delete"@en ;
+    rdfs:comment            "Grants delete permission on the objects of a permission set to a principal: a group or the system user."@en ;
+    :subjectClassConstraint :PermissionSet .
+
+
+###  http://www.knora.org/ontology/knora-base#grantsModify
+
+:grantsModify
+    rdf:type                owl:ObjectProperty ;
+    rdfs:label              "grants modify"@en ;
+    rdfs:comment            "Grants modify permission on the objects of a permission set to a principal: a group or the system user."@en ;
+    :subjectClassConstraint :PermissionSet .
+
+
+###  http://www.knora.org/ontology/knora-base#grantsView
+
+:grantsView
+    rdf:type                owl:ObjectProperty ;
+    rdfs:label              "grants view"@en ;
+    rdfs:comment            "Grants view permission on the objects of a permission set to a principal: a group or the system user."@en ;
+    :subjectClassConstraint :PermissionSet .
+
+
+###  http://www.knora.org/ontology/knora-base#grantsViewRestricted
+
+:grantsViewRestricted
+    rdf:type                owl:ObjectProperty ;
+    rdfs:label              "grants restricted view"@en ;
+    rdfs:comment            "Grants restricted view permission on the objects of a permission set to a principal: a group or the system user."@en ;
+    :subjectClassConstraint :PermissionSet .
+
+
 #################################################################
 #
 #    Classes
@@ -1878,6 +1933,14 @@
     rdfs:comment    "A reification node that describes direct links between resources"@en .
 
 
+###  http://www.knora.org/ontology/knora-base#PermissionSet
+
+:PermissionSet
+    rdf:type     owl:Class ;
+    rdfs:label   "permission set"@en ;
+    rdfs:comment "An immutable set of object permission grants, shared by every object with the same grants. Named by a hash of its grants."@en .
+
+
 ###  http://www.knora.org/ontology/knora-base#ListNode
 
 :ListNode
@@ -2012,6 +2075,9 @@
                     [ rdf:type        owl:Restriction ;
                       owl:onProperty  :hasPermissions ;
                       owl:cardinality "1"^^xsd:nonNegativeInteger ],
+                    [ rdf:type           owl:Restriction ;
+                      owl:onProperty     :hasPermissionSet ;
+                      owl:maxCardinality "1"^^xsd:nonNegativeInteger ],
                     [ rdf:type        owl:Restriction ;
                       owl:onProperty  :creationDate ;
                       owl:cardinality "1"^^xsd:nonNegativeInteger ],
@@ -2439,6 +2505,9 @@
                       owl:cardinality "1"^^xsd:nonNegativeInteger ],
                     [ rdf:type           owl:Restriction ;
                       owl:onProperty     :hasPermissions ;
+                      owl:maxCardinality "1"^^xsd:nonNegativeInteger ],
+                    [ rdf:type           owl:Restriction ;
+                      owl:onProperty     :hasPermissionSet ;
                       owl:maxCardinality "1"^^xsd:nonNegativeInteger ],
                     [ rdf:type           owl:Restriction ;
                       owl:onProperty     :valueHasOrder ;

@@ -18,6 +18,7 @@ import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.resources.domain.PermissionSet
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -75,7 +76,9 @@ object DeleteValueQuery {
         val linkUuidOf  = (i: Int) => Variable(s"linkValueUUID$i")
 
         Update(
-          sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+          PermissionSetTriples
+            .withSets(
+              sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                    |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                    |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
                    |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -86,16 +89,16 @@ object DeleteValueQuery {
                    |    $resource knora-base:lastModificationDate ?resourceLastModificationDate .
                    |    $value knora-base:isDeleted false .
                    |    ${
-            // Delete the direct link when the standoff reference is gone, and always detach the
-            // current LinkValue from the resource plus its UUID (the new version carries it over).
-            indexed.map { case (lu, i) =>
-              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri)
-              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri + "Value")
-              val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
-              sparql"""|${sparql"$resource $linkProperty $linkTarget .".when(lu.deleteDirectLink)}
+                // Delete the direct link when the standoff reference is gone, and always detach the
+                // current LinkValue from the resource plus its UUID (the new version carries it over).
+                indexed.map { case (lu, i) =>
+                  val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri)
+                  val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri + "Value")
+                  val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
+                  sparql"""|${sparql"$resource $linkProperty $linkTarget .".when(lu.deleteDirectLink)}
                      |$resource $linkValueProperty ${linkValueOf(i)} .
                      |${linkValueOf(i)} knora-base:valueHasUUID ${linkUuidOf(i)} ."""
-            }.joinLines}
+                }.joinLines}
                    |  }
                    |}
                    |INSERT {
@@ -103,38 +106,40 @@ object DeleteValueQuery {
                    |    $value knora-base:isDeleted true ;
                    |      knora-base:deletedBy $user ;
                    |      knora-base:deleteDate $currentTs .
-                   |    ${maybeDeleteComment.whenSome(c =>
-              sparql"$value knora-base:deleteComment ${Literal.string(c)} .",
-            )}
+                   |    ${maybeDeleteComment
+                  .whenSome(c => sparql"$value knora-base:deleteComment ${Literal.string(c)} .")}
                    |    ${
-            // Add a new LinkValue version for each resource reference in standoff markup.
-            indexed.map { case (lu, i) =>
-              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri)
-              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri + "Value")
-              val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
-              val newLinkValue      = Iri.unsafeFrom(lu.newLinkValueIri.value)
-              val newValueCreator   = Iri.unsafeFrom(lu.newLinkValueCreator)
-              sparql"""|$newLinkValue a knora-base:LinkValue .
+                // Add a new LinkValue version for each resource reference in standoff markup.
+                indexed.map { case (lu, i) =>
+                  val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri)
+                  val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri + "Value")
+                  val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
+                  val newLinkValue      = Iri.unsafeFrom(lu.newLinkValueIri.value)
+                  val newValueCreator   = Iri.unsafeFrom(lu.newLinkValueCreator)
+                  sparql"""|$newLinkValue a knora-base:LinkValue .
                      |$newLinkValue rdf:subject $resource .
                      |$newLinkValue rdf:predicate $linkProperty .
                      |$newLinkValue rdf:object $linkTarget .
                      |$newLinkValue knora-base:valueHasString ${Literal.string(lu.linkTargetIri)} .
                      |$newLinkValue knora-base:valueHasRefCount ${Literal.int(lu.newReferenceCount)} .
                      |${
-                  if (lu.newReferenceCount == 0)
-                    sparql"""|$newLinkValue knora-base:isDeleted true .
+                      if (lu.newReferenceCount == 0)
+                        sparql"""|$newLinkValue knora-base:isDeleted true .
                                  |$newLinkValue knora-base:deletedBy $newValueCreator .
                                  |$newLinkValue knora-base:deleteDate $currentTs ."""
-                  else sparql"$newLinkValue knora-base:isDeleted false ."
-                }
+                      else sparql"$newLinkValue knora-base:isDeleted false ."
+                    }
                      |$newLinkValue knora-base:valueCreationDate $currentTs .
                      |$newLinkValue knora-base:attachedToUser $newValueCreator .
                      |$newLinkValue knora-base:hasPermissions ${Literal.string(lu.newLinkValuePermissions)} .
+                     |$newLinkValue knora-base:hasPermissionSet ${Iri.unsafeFrom(
+                      PermissionSet.unsafeFrom(lu.newLinkValuePermissions).iri.value,
+                    )} .
                      |$newLinkValue knora-base:previousValue ${linkValueOf(i)} .
                      |$newLinkValue knora-base:valueHasUUID ${linkUuidOf(i)} .
                      |# Attach the new LinkValue to its containing resource
                      |$resource $linkValueProperty $newLinkValue ."""
-            }.joinLines}
+                }.joinLines}
                    |    # Update the resource's last modification date
                    |    $resource knora-base:lastModificationDate $currentTs .
                    |  }
@@ -145,12 +150,12 @@ object DeleteValueQuery {
                    |    knora-base:isDeleted false .
                    |  ?valueClass rdfs:subClassOf* knora-base:Value .
                    |  ${
-            // Check the state of any LinkValues to be updated for resource references.
-            indexed.map { case (lu, i) =>
-              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri)
-              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri + "Value")
-              val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
-              sparql"""|# Make sure the relevant direct link exists between the two resources
+                // Check the state of any LinkValues to be updated for resource references.
+                indexed.map { case (lu, i) =>
+                  val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri)
+                  val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri + "Value")
+                  val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
+                  sparql"""|# Make sure the relevant direct link exists between the two resources
                      |$resource $linkProperty $linkTarget .
                      |# Make sure a LinkValue exists describing the direct link with the correct reference count
                      |$resource $linkValueProperty ${linkValueOf(i)} .
@@ -161,10 +166,13 @@ object DeleteValueQuery {
                      |  knora-base:valueHasRefCount ${Literal.int(lu.currentReferenceCount)} ;
                      |  knora-base:isDeleted false ;
                      |  knora-base:valueHasUUID ${linkUuidOf(i)} ."""
-            }.joinLines}
+                }.joinLines}
                    |  # Get the resource's last modification date, if it has one, so we can update it
                    |  OPTIONAL { $resource knora-base:lastModificationDate ?resourceLastModificationDate . }
-                   |}""".render,
+                   |}""",
+              linkUpdates.map(lu => PermissionSet.unsafeFrom(lu.newLinkValuePermissions)),
+            )
+            .render,
         )
       }
 }

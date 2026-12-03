@@ -1,0 +1,77 @@
+?p	?n
+"CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember|V knora-admin:KnownUser,knora-admin:UnknownUser"	3936175
+"CR knora-admin:Creator,knora-admin:ProjectAdmin|D knora-admin:ProjectMember|V knora-admin:KnownUser,knora-admin:UnknownUser"	2202629
+"CR knora-admin:ProjectAdmin|D http://rdfh.ch/groups/080E/FZiUJ4TNTBm0kcdhHdXt3Q|V knora-admin:KnownUser,knora-admin:ProjectMember,knora-admin:UnknownUser"	1970208
+"CR knora-admin:ProjectAdmin|M http://rdfh.ch/groups/0820/OAujQaj6QmqnDLaNSDPCFQ|V knora-admin:ProjectMember"	727863
+"CR knora-admin:ProjectAdmin|D knora-admin:Creator|M knora-admin:ProjectMember"	606821
+"CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember|RV knora-admin:KnownUser,knora-admin:UnknownUser"	355546
+"CR knora-admin:ProjectAdmin|M knora-admin:ProjectMember|V knora-admin:UnknownUser"	209747
+"CR knora-admin:Creator,knora-admin:ProjectAdmin|V knora-admin:KnownUser,knora-admin:UnknownUser"	207763
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team,knora-admin:Creator|M http://rdfh.ch/groups/0105/drawings-gods-meta-annotators,http://rdfh.ch/groups/0105/drawings-gods-add-drawings|V knora-admin:KnownUser,knora-admin:UnknownUser,knora-admin:ProjectMember"	161914
+"CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser"	161851
+"CR knora-admin:ProjectAdmin|D knora-admin:Creator,knora-admin:ProjectMember|V knora-admin:KnownUser,knora-admin:UnknownUser"	129335
+"CR knora-admin:ProjectAdmin|D knora-admin:Creator|V knora-admin:ProjectMember|RV knora-admin:KnownUser,knora-admin:UnknownUser"	99357
+"CR knora-admin:ProjectAdmin|D knora-admin:Creator|M http://rdfh.ch/groups/0107/stardom-snf-team|V http://rdfh.ch/groups/0107/stardom-archivists-cs,http://rdfh.ch/groups/0107/stardom-researcher,http://rdfh.ch/groups/0107/stardom-student|RV knora-admin:KnownUser,knora-admin:UnknownUser"	89843
+"CR knora-admin:SystemUser|V knora-admin:UnknownUser"	82025
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D knora-admin:Creator|M http://rdfh.ch/groups/0105/drawings-gods-add-drawings,http://rdfh.ch/groups/0105/drawings-gods-meta-annotators,http://rdfh.ch/groups/0105/drawings-gods-snf-team|V knora-admin:KnownUser,knora-admin:ProjectMember,knora-admin:UnknownUser"	76739
+"CR knora-admin:ProjectAdmin|M knora-admin:ProjectMember"	73854
+"CR knora-admin:ProjectAdmin|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser"	68625
+"CR knora-admin:ProjectAdmin|D knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser,knora-admin:UnknownUser"	68004
+"CR knora-admin:ProjectAdmin|M http://rdfh.ch/groups/0820/OAujQaj6QmqnDLaNSDPCFQ|RV knora-admin:ProjectMember"	66345
+"CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember|V knora-admin:UnknownUser"	62546
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D knora-admin:Creator|M http://rdfh.ch/groups/0105/drawings-gods-meta-annotators,http://rdfh.ch/groups/0105/drawings-gods-add-drawings,http://rdfh.ch/groups/0105/drawings-gods-snf-team|V knora-admin:KnownUser,knora-admin:UnknownUser,knora-admin:ProjectMember"	49456
+"CR knora-admin:ProjectAdmin|M http://rdfh.ch/groups/0820/OAujQaj6QmqnDLaNSDPCFQ"	44148
+"CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember"	37526
+"CR knora-admin:ProjectAdmin|D knora-admin:Creator,knora-admin:ProjectMember"	33555
+"CR knora-admin:ProjectAdmin|D knora-admin:Creator|M http://rdfh.ch/groups/0102/oe8-uWCgS4Wl6wfOvaFGCA|V knora-admin:ProjectMember|RV knora-admin:KnownUser,knora-admin:UnknownUser"	30482
+"M knora-admin:ProjectMember|V knora-admin:KnownUser,knora-admin:UnknownUser"	21313
+"V knora-admin:UnknownUser,knora-admin:KnownUser|M knora-admin:ProjectMember"	19828
+"CR knora-admin:Creator,knora-admin:ProjectAdmin|D knora-admin:KnownUser|V knora-admin:UnknownUser"	18885
+"CR knora-admin:ProjectAdmin|M knora-admin:ProjectMember|RV knora-admin:KnownUser,knora-admin:UnknownUser"	17880
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team,knora-admin:Creator|M http://rdfh.ch/groups/0105/drawings-gods-add-drawings,http://rdfh.ch/groups/0105/drawings-gods-meta-annotators|V knora-admin:KnownUser,knora-admin:ProjectMember,knora-admin:UnknownUser"	17429
+"M knora-admin:Creator,knora-admin:ProjectMember"	15197
+"M knora-admin:Creator,knora-admin:ProjectMember|V knora-admin:KnownUser,knora-admin:UnknownUser"	14158
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team|M http://rdfh.ch/groups/0105/drawings-gods-meta-annotators,http://rdfh.ch/groups/0105/drawings-gods-add-drawings|V knora-admin:ProjectMember"	13942
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team|M http://rdfh.ch/groups/0105/drawings-gods-add-drawings,http://rdfh.ch/groups/0105/drawings-gods-meta-annotators|V knora-admin:ProjectMember"	12999
+"CR knora-admin:ProjectAdmin|D http://rdfh.ch/groups/080E/FZiUJ4TNTBm0kcdhHdXt3Q|V knora-admin:ProjectMember"	7954
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team,knora-admin:Creator|M http://rdfh.ch/groups/0105/drawings-gods-add-drawings|V http://rdfh.ch/groups/0105/drawings-gods-meta-annotators"	7782
+"CR knora-admin:Creator,knora-admin:ProjectAdmin|D knora-admin:ProjectMember"	7585
+"RV knora-admin:UnknownUser,knora-admin:KnownUser|V knora-admin:ProjectMember,http://rdfh.ch/groups/0105/drawings-gods-meta-annotators|M http://rdfh.ch/groups/0105/drawings-gods-add-drawings|D http://rdfh.ch/groups/0105/drawings-gods-snf-team|CR http://rdfh.ch/groups/0105/drawings-gods-admin"	7127
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team,knora-admin:Creator|M http://rdfh.ch/groups/0105/drawings-gods-meta-annotators,http://rdfh.ch/groups/0105/drawings-gods-add-drawings|V knora-admin:ProjectMember"	7093
+"CR knora-admin:ProjectAdmin|D knora-admin:Creator|M knora-admin:ProjectMember|RV knora-admin:KnownUser,knora-admin:UnknownUser"	6533
+"CR knora-admin:ProjectAdmin|D http://rdfh.ch/groups/0107/stardom-snf-team|V http://rdfh.ch/groups/0107/stardom-archivists-cs,http://rdfh.ch/groups/0107/stardom-student"	6172
+"CR knora-admin:Creator,knora-admin:ProjectAdmin|M knora-admin:ProjectMember"	4729
+"CR knora-admin:Creator,knora-admin:ProjectAdmin|RV knora-admin:KnownUser,knora-admin:UnknownUser"	4248
+"CR knora-admin:Creator,knora-admin:ProjectAdmin|D knora-admin:ProjectMember|V knora-admin:KnownUser"	2528
+"CR knora-admin:ProjectAdmin|M knora-admin:ProjectMember|V knora-admin:KnownUser,knora-admin:UnknownUser"	2494
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team,knora-admin:Creator|M http://rdfh.ch/groups/0105/drawings-gods-add-drawings,http://rdfh.ch/groups/0105/drawings-gods-meta-annotators"	2426
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team|M http://rdfh.ch/groups/0105/drawings-gods-meta-annotators,http://rdfh.ch/groups/0105/drawings-gods-add-drawings"	2080
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team,knora-admin:Creator|M http://rdfh.ch/groups/0105/drawings-gods-add-drawings,http://rdfh.ch/groups/0105/drawings-gods-meta-annotators|V knora-admin:ProjectMember"	1261
+"CR http://www.knora.org/ontology/knora-admin#Creator,http://www.knora.org/ontology/knora-admin#ProjectAdmin|RV http://www.knora.org/ontology/knora-admin#KnownUser,http://www.knora.org/ontology/knora-admin#UnknownUser"	686
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team"	604
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team|M http://rdfh.ch/groups/0105/drawings-gods-add-drawings|V http://rdfh.ch/groups/0105/drawings-gods-meta-annotators,knora-admin:ProjectMember|RV knora-admin:KnownUser,knora-admin:UnknownUser"	487
+"CR knora-admin:ProjectAdmin|D knora-admin:Creator|V knora-admin:ProjectMember"	481
+"V knora-admin:UnknownUser|CR knora-admin:SystemUser"	474
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team,knora-admin:Creator|M http://rdfh.ch/groups/0105/drawings-gods-meta-annotators,http://rdfh.ch/groups/0105/drawings-gods-add-drawings"	400
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team|M http://rdfh.ch/groups/0105/drawings-gods-add-drawings,http://rdfh.ch/groups/0105/drawings-gods-meta-annotators"	399
+"CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser"	272
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team,knora-admin:Creator|V http://rdfh.ch/groups/0105/drawings-gods-meta-annotators,knora-admin:ProjectMember,http://rdfh.ch/groups/0105/drawings-gods-add-drawings"	239
+"CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser,knora-admin:UnknownUser"	212
+"CR knora-admin:Creator"	97
+"CR knora-admin:Creator,knora-admin:ProjectAdmin|V knora-admin:KnownUser|RV knora-admin:UnknownUser"	88
+"M knora-admin:Creator,knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser"	76
+"CR knora-admin:ProjectAdmin|V knora-admin:KnownUser,knora-admin:ProjectMember,knora-admin:UnknownUser"	65
+"CR knora-admin:Creator,knora-admin:ProjectAdmin|V knora-admin:ProjectMember"	57
+"CR http://rdfh.ch/groups/0105/drawings-gods-admin|D http://rdfh.ch/groups/0105/drawings-gods-snf-team,knora-admin:Creator|V http://rdfh.ch/groups/0105/drawings-gods-add-drawings,http://rdfh.ch/groups/0105/drawings-gods-meta-annotators,knora-admin:ProjectMember"	56
+"CR knora-admin:ProjectAdmin|D knora-admin:ProjectAdmin|M knora-admin:ProjectAdmin|V knora-admin:ProjectAdmin|RV knora-admin:ProjectAdmin"	44
+"CR http://www.knora.org/ontology/knora-admin#ProjectAdmin|D http://www.knora.org/ontology/knora-admin#ProjectMember|V http://www.knora.org/ontology/knora-admin#KnownUser,http://www.knora.org/ontology/knora-admin#UnknownUser"	23
+"CR http://www.knora.org/ontology/knora-admin#Creator,http://www.knora.org/ontology/knora-admin#ProjectAdmin|V http://www.knora.org/ontology/knora-admin#ProjectMember"	20
+"M knora-admin:Creator,knora-admin:ProjectMember|V knora-admin:UnknownUser"	20
+"CR http://rdfh.ch/groups/0101/parole-religieuse-admin|D knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser"	4
+"CR http://rdfh.ch/groups/0101/parole-religieuse-admin|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser"	2
+"CR knora-admin:ProjectAdmin"	2
+"CR knora-admin:ProjectAdmin|D http://rdfh.ch/groups/0107/stardom-snf-team|V http://rdfh.ch/groups/0107/stardom-student,http://rdfh.ch/groups/0107/stardom-archivists-cs"	2
+"CR knora-admin:Creator,knora-admin:ProjectAdmin|M knora-admin:ProjectMember|V knora-admin:KnownUser,knora-admin:UnknownUser"	1
+"CR knora-admin:Creator|M knora-admin:ProjectMember"	1
+"CR knora-admin:ProjectAdmin|D knora-admin:Creator|M http://rdfh.ch/groups/0107/stardom-snf-team|V http://rdfh.ch/groups/0107/stardom-student|RV http://rdfh.ch/groups/0107/stardom-researcher"	1
+"V knora-admin:UnknownUser,knora-admin:KnownUser|CR knora-admin:ProjectAdmin,knora-admin:Creator"	1

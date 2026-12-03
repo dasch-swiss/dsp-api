@@ -90,11 +90,18 @@ class ValueQueriesSpec extends ZIOSpecDefault {
   private val legacyUpdateValuePermissions =
     """WITH <http://www.knora.org/data/0001/anything>
       |DELETE { <http://rdfh.ch/0001/a-thing> <http://www.knora.org/ontology/knora-base#lastModificationDate> ?resourceLastModificationDate .
-      |<http://rdfh.ch/0001/a-thing/values/xyz> <http://www.knora.org/ontology/knora-base#hasPermissions> ?currentValuePermissions . }
+      |<http://rdfh.ch/0001/a-thing/values/xyz> <http://www.knora.org/ontology/knora-base#hasPermissions> ?currentValuePermissions .
+      |<http://rdfh.ch/0001/a-thing/values/xyz> <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?currentValuePermissionSet . }
       |INSERT { <http://rdfh.ch/0001/a-thing> <http://www.knora.org/ontology/knora-base#lastModificationDate> "2024-01-01T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
-      |<http://rdfh.ch/0001/a-thing/values/xyz> <http://www.knora.org/ontology/knora-base#hasPermissions> "CR knora-admin:Creator|V knora-admin:KnownUser" . }
+      |<http://rdfh.ch/0001/a-thing/values/xyz> <http://www.knora.org/ontology/knora-base#hasPermissions> "CR knora-admin:Creator|V knora-admin:KnownUser" .
+      |<http://rdfh.ch/0001/a-thing/values/xyz> <http://www.knora.org/ontology/knora-base#hasPermissionSet> <http://rdfh.ch/permissionsets/v1/4fbdb288245d0e16d2d38285b0cff59d> . }
       |WHERE { <http://rdfh.ch/0001/a-thing/values/xyz> <http://www.knora.org/ontology/knora-base#hasPermissions> ?currentValuePermissions .
-      |OPTIONAL { <http://rdfh.ch/0001/a-thing> <http://www.knora.org/ontology/knora-base#lastModificationDate> ?resourceLastModificationDate . } }""".stripMargin
+      |OPTIONAL { <http://rdfh.ch/0001/a-thing/values/xyz> <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?currentValuePermissionSet . }
+      |OPTIONAL { <http://rdfh.ch/0001/a-thing> <http://www.knora.org/ontology/knora-base#lastModificationDate> ?resourceLastModificationDate . } } ;
+      |INSERT DATA { GRAPH <http://www.knora.org/data/permissionsets> {
+      |<http://rdfh.ch/permissionsets/v1/4fbdb288245d0e16d2d38285b0cff59d> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.knora.org/ontology/knora-base#PermissionSet> .
+      |<http://rdfh.ch/permissionsets/v1/4fbdb288245d0e16d2d38285b0cff59d> <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-admin#Creator> .
+      |<http://rdfh.ch/permissionsets/v1/4fbdb288245d0e16d2d38285b0cff59d> <http://www.knora.org/ontology/knora-base#grantsView> <http://www.knora.org/ontology/knora-admin#KnownUser> . } }""".stripMargin
 
   private val expectedReorderValues =
     """

@@ -17,6 +17,7 @@ import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.resources.domain.PermissionSet
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -68,7 +69,10 @@ object CreateLinkQuery {
       val newValueCreator  = Iri.unsafeFrom(linkUpdate.newLinkValueCreator)
       val creationDateTime = Literal.dateTime(creationDate)
 
-      Update(
+      val set    = PermissionSet.unsafeFrom(linkUpdate.newLinkValuePermissions)
+      val setIri = Iri.unsafeFrom(set.iri.value)
+
+      val query =
         sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                  |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                  |PREFIX owl: <http://www.w3.org/2002/07/owl#>
@@ -100,6 +104,7 @@ object CreateLinkQuery {
                  |    $newLinkValue knora-base:valueCreationDate $creationDateTime .
                  |    $newLinkValue knora-base:attachedToUser $newValueCreator .
                  |    $newLinkValue knora-base:hasPermissions ${Literal.string(linkUpdate.newLinkValuePermissions)} .
+                 |    $newLinkValue knora-base:hasPermissionSet $setIri .
                  |    # Attach the new LinkValue to its containing resource
                  |    $resource $linkValueProperty $newLinkValue .
                  |    ${maybeComment.whenSome(comment =>
@@ -136,7 +141,8 @@ object CreateLinkQuery {
                    |  }
                    |}""",
           )(order => sparql"BIND(${Literal.int(order)} AS ?nextOrder)")}
-                 |}""".render,
-      )
+                 |}"""
+
+      Update(PermissionSetTriples.withSets(query, List(set)).render)
     }
 }

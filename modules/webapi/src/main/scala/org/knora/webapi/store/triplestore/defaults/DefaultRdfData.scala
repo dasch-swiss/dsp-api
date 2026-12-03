@@ -30,6 +30,10 @@ object DefaultRdfData {
       name = "http://www.knora.org/data/permissions",
     ),
     RdfDataObject(
+      path = "test_data/project_data/permission-sets.ttl",
+      name = "http://www.knora.org/data/permissionsets",
+    ),
+    RdfDataObject(
       path = "test_data/project_data/system-data.ttl",
       name = "http://www.knora.org/data/0000/SystemProject",
     ),

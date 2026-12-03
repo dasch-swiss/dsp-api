@@ -25,7 +25,10 @@ _DEPS = [
 # against a path derived from the compiler's own source-file position (`.../src/test/scala/...`
 # string-replaced to `.../src/test/resources/...`), the same CWD-relative pattern as the test_data
 # reads above - a `resources` jar alone doesn't satisfy it.
-_DATA = ["//test_data:integration_fixture_files"] + glob(["src/test/resources/**"])
+_DATA = [
+    "//modules/webapi:permission_set_dev_literals",
+    "//test_data:integration_fixture_files",
+] + glob(["src/test/resources/**"])
 
 # "exclusive" is required on every Docker-testcontainers target (test-it,
 # test_gravsearch_span, test-e2e), for two independent reasons - do not

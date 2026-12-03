@@ -97,7 +97,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         inventory a new slice usually registers in too.
 - **Durable state**: `State`, an in-memory `Ref[AppState]`, single writer `Db` via `setState` during boot.
     Process-local, not persisted. Triplestore and ontology-cache writes belong to webapi-triplestore and
-    webapi-ontology; `Db.init` only orchestrates the sequence.
+    webapi-ontology; `Db.init` only orchestrates the sequence. It calls the webapi-resources
+    `PermissionSetBackfill` in state `BackfillingPermissionSets`, between `RepositoryUpToDate` and
+    `LoadingOntologies`; a failure there is logged, not fatal.
     - `modules/webapi/BUILD.bazel` defines the `webapi` library, the `app` binary, the `test` junit target
         and the `image_amd64` / `image_arm64` / `index` / `load` / `push` targets for `daschswiss/knora-api`.
         Both images layer `//modules/sipi:runtime_fs_{amd64,arm64}` (Sipi CLI, `ffmpeg`, `ffprobe` for ingest).
@@ -525,7 +527,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - The test-only `TriplestoreServiceInMemory` lets most unit specs avoid a live Fuseki;
         `TriplestoreServiceLive` behavior is exercised only by test-it.
     - The `SparqlTimeout` tiers (Standard, Maintenance, Gravsearch, Search, SearchProbe, ViewRestrictions,
-        ViewRestrictionsCounts, added in DEV-6864) are a load-bearing budget scheme; a new caller picks a tier
+        ViewRestrictionsCounts, added in DEV-6864; PermissionSetBackfill for the startup link backfill) are a load-bearing budget scheme; a new caller picks a tier
         deliberately.
 
 ### webapi-sipi-client
@@ -713,7 +715,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     the built-in `knora-base`, `knora-admin`, `salsah-gui` and `standoff-onto` Turtle ontologies, SHACL
     shapes, the schema-transformation rules between internal and API v2 schemas, and the in-memory ontology
     cache every other context reads. It also straddles Resources and Values through the instance-usage
-    queries and Lists through the v2 lists response messages.
+    queries and Lists through the v2 lists response messages. `OntologyTransformer`, the v3 bulk import's
+    transformer, derives each object's permission-set link and the sets themselves.
 - **Key entities**: `OntologyModule`, `OntologyCache`, `OntologyCacheLive`, `OntologyCacheData`,
     `OntologyRepo`, `OntologyRepoLive`, `OntologyCacheHelpers`, `OntologyTriplestoreHelpers`,
     `CardinalityService`, `CardinalityHandler`, `OntologyHelpers`, `OntologyResponderV2`,
@@ -820,11 +823,13 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `ValueContentValidator`, `ResourcesResponderV2`, `ValuesResponderV2`, `CreateResourceV2Handler`,
     `ResourceUtilV2`, `ReadResourceV2`, `ValueContentV2`, `TextValueShape`, `ResourceReadyToCreate`,
     `SparqlTemplateLinkUpdate`, `IiifImageRequestUrl`, `ValueHasXmlBackfillService`, `ValueHasXmlBackfillRepo`,
-    `ValueHasXmlRenderer`, `ValueHasXmlBackfillQuery`, `StandoffLinkRefCountQuery`,
+    `ValueHasXmlRenderer`, `ValueHasXmlBackfillQuery`, `PermissionSetBackfill`, `PermissionSetBackfillQuery`, `PermissionSetConsistency`,
+    `PermissionSetConsistencyQuery`, `StandoffLinkRefCountQuery`,
     `StandoffLinkRefCountRepo`, `StandoffLinkRefCountRepoLive`, `StandoffLinkRefCountMismatch`, `StandoffLinkRefCountService`,
     `GetResourceInfoQuery`, `ResourceMetadataRules`, `FairResourcesLive`, `BatchEditService`, `BatchEdit`,
     `BatchEditOutcome`, the object-access gate in `slice/resources/access` (`ObjectAccess`, `AccessRequest`,
-    `Grant`, `AccessDecision`, `ObjectLoader`, `IntegrityRules`, `LinkValueWrites`, `ReorderSlots`)
+    `Grant`, `AccessDecision`, `ObjectLoader`, `IntegrityRules`, `LinkValueWrites`, `ReorderSlots`),
+    `PermissionSet`, `PermissionSetIri`, `Principal`, `PermissionSetTriples`
 - **Public interface**: `ReadResourcesService` (10 external importers), `BatchEditService` (the v3 batch
     route's domain service; its layer is wired in `ApiV3Module`, since `ResourcesModule` provides no responders), `ResourcesRepo`, `ValueRepo`,
     `MetadataService`, `ResourceInfoRepo`, `ValueContentValidator`, `ResourcesResponderV2`,
@@ -856,6 +861,17 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     test-e2e. webapi-fair reads resources at runtime through the `FairResources` port and imports nothing
     from here.
 - **Boundary rules**:
+    - Permission sets live in `http://www.knora.org/data/permissionsets`, which this context owns (ADR-0011).
+        Every writer renders a set through `PermissionSetTriples`, so a set shared by many objects is stored one
+        way; a set's IRI follows from its grants (`PermissionSet.iri`) - enforcement: lint
+        (`//tools/lint:permission_set_rendering`, `tools/lint/permission_set_rendering_allowlist.txt`). The same
+        lint keeps every `hasPermissions` write paired with its link: a main file naming `hasPermissions` must be in
+        the ratchet `tools/lint/permission_set_write_allowlist.txt`, and joins it only once it writes the link.
+        Test fixtures' links and sets TTLs are written only by `just link-permission-sets`
+        (`PermissionSetFixtures`, rendering through `PermissionSetTriples`) - enforcement: `PermissionSetFixturesSpec`.
+    - Object reads check access only through `PermissionSetReadCheck`, which matches grants in the sets graph
+        only - enforcement: `PermissionSetReadCheckSemanticsSpec` (equivalence with
+        `PermissionUtilADM.getUserPermissionADM`).
     - Every v2 resource and value write runs inside `ObjectAccess.within` (resource erase:
         `withinAsProjectAdmin`; `candelete`: `decideOnly`, no lock, no grant) and takes what it writes from
         the `Grant`'s target; validation that reads object data runs inside the closure, and rules over values
@@ -877,7 +893,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `FairResourcesLive` and webapi-export's `ExportService` - enforcement: review.
     - Outside callers use `ReadResourcesService`, `ResourcesRepo`, `ValueRepo`, `MetadataService` and
         `ResourceInfoRepo`, not the query classes under `slice/resources/repo` - enforcement: docs-only.
-        Currently violated by `ListsResponder` (12 list-node queries), `StandoffResponderV2` and
+        `PermissionSetTriples` is the named exception: `OntologyTransformer` (webapi-ontology) uses it for the
+        bulk import. Currently violated by `ListsResponder` (12 list-node queries), `StandoffResponderV2` and
         `StandoffMappingService` (`GetMappingQuery`, `CreateNewMappingQuery`, `MappingElement`),
         `SearchResponderV2` (`GetResourcePropertiesAndValuesQuery`, `GetResourcesByClassInProjectPrequery`),
         `ResourceUtilV2` (`GetListNodeQuery`), `OntologyModule` and `ValuesServerEndpoints` (`ValueRepo`).
@@ -914,6 +931,18 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `ListsResponder`, `StandoffResponderV2`, `ProjectDataImportService.uploadNQuads` (webapi-export),
         `TopLeftCorrectionAction` and `ReplaceUserIriInProjectAction` (webapi-admin) and the upgrade plugins
         under `store/triplestore/upgrade/plugins/**` (webapi-triplestore).
+    - Invariant: every object's `knora-base:hasPermissions` literal has exactly one matching
+        `knora-base:hasPermissionSet` link, written in the same update request as the literal. Ten classes write
+        it: `ResourcesRepoLive`, `InsertValueQueryBuilder`, `ValueQueries`, `ChangeResourceMetadataQuery`,
+        `CreateLinkQuery`, `DeleteLinkQuery`, `DeleteValueQuery`, `ChangeLinkTargetQuery`,
+        `ChangeLinkMetadataQuery` and `OntologyTransformer` (the v3 bulk import). Guards: the lint ratchet above;
+        `PermissionSetConsistency` (`PermissionSetConsistencyQuery`) checks the data (operator and test tooling;
+        nothing runs it at startup), tested by `PermissionSetConsistencySpec` and
+        `ProjectMigrationImportPermissionSetsE2ESpec`.
+    - `PermissionSetBackfill` (`PermissionSetBackfillQuery`) is the writer that links objects whose
+        literal exists: `Db.init` runs it after the upgrade and before the ontologies load, `StoreRestService`
+        after an HTTP reset, and `ProjectMigrationImportService` after the upload of a migration bag. The guard
+        `runIfNeeded` skips it when every object is linked. Test: `PermissionSetBackfillSpec`.
     - `knora-base:valueHasXml` has three writers: the value and resource write paths (`InsertValueQueryBuilder`,
         `CreateResourceV2Handler`) and the backfill INSERT (`ValueHasXmlBackfillQuery.insertXml`), which render
         through `TextValueContentV2.computedValueHasXml`, and the v3 bulk import
@@ -1173,9 +1202,12 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Purpose**: Hosts the Project Migration bounded context: whole-project export to a BagIt zip, migration
     import of such a zip, and JSON-LD data-graph import, each an asynchronous task with filesystem-persisted
     state. It also straddles Resources and Values and Assets through the v3 resource CSV and OAI exporter,
-    and reads Identity and Access plus Permission policy data straight out of the admin graphs.
+    and reads Identity and Access plus Permission policy data straight out of the admin graphs. The data import
+    writes the `permissionsets` graph alongside the project data graph. The migration import drops set links,
+    set nodes and grants from every payload file (`PermissionSetBagSanitizer`) and re-derives them via the
+    backfill.
 - **Key entities**: `ProjectMigrationExportService`, `ProjectMigrationImportService`,
-    `ProjectMigrationImportValidator`, `ProjectDataImportService`, `ProjectMigrationStorageService`,
+    `ProjectMigrationImportValidator`, `PermissionSetBagSanitizer`, `ProjectDataImportService`, `ProjectMigrationStorageService`,
     `ProjectDataImportStorageService`, `DataTaskState`, `DataTaskPersistence`,
     `FilesystemDataTaskPersistence`, `CurrentDataTask`, `DataTaskId`, `DataTaskStatus`, `TaskCreator`,
     `AdminDataQuery`, `AdminModelScoping`, `ProjectDataGraphExistsQuery`, `ExportService`, `FindResourcesService`,

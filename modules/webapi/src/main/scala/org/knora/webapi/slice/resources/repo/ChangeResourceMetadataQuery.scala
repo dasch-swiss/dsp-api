@@ -14,6 +14,7 @@ import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.resources.domain.PermissionSet
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object ChangeResourceMetadataQuery {
@@ -61,13 +62,16 @@ object ChangeResourceMetadataQuery {
                  |DELETE {
                  |  ${currentDate.whenSome(d => sparql"$resource knora-base:lastModificationDate $d .")}
                  |  ${maybeLabel.whenSome(_ => sparql"$resource rdfs:label ?oldLabel .")}
-                 |  ${maybePermissions.whenSome(_ => sparql"$resource knora-base:hasPermissions ?oldPermissions .")}
+                 |  ${maybePermissions.whenSome(_ =>
+          sparql"$resource knora-base:hasPermissions ?oldPermissions . $resource knora-base:hasPermissionSet ?oldPermissionSet .",
+        )}
                  |}
                  |INSERT {
                  |  $resource knora-base:lastModificationDate $newDate .
                  |  ${maybeLabel.whenSome(label => sparql"$resource rdfs:label ${Literal.string(label)} .")}
                  |  ${maybePermissions.whenSome(p =>
-          sparql"$resource knora-base:hasPermissions ${Literal.string(p)} .",
+          sparql"$resource knora-base:hasPermissions ${Literal.string(p)} . $resource knora-base:hasPermissionSet ${Iri
+              .unsafeFrom(PermissionSet.unsafeFrom(p).iri.value)} .",
         )}
                  |}
                  |WHERE {
@@ -77,11 +81,12 @@ object ChangeResourceMetadataQuery {
         )(d => sparql"$resource knora-base:lastModificationDate $d .")}
                  |  ${maybeLabel.whenSome(_ => sparql"OPTIONAL { $resource rdfs:label ?oldLabel . }")}
                  |  ${maybePermissions.whenSome(_ =>
-          sparql"OPTIONAL { $resource knora-base:hasPermissions ?oldPermissions . }",
+          sparql"OPTIONAL { $resource knora-base:hasPermissions ?oldPermissions . } OPTIONAL { $resource knora-base:hasPermissionSet ?oldPermissionSet . }",
         )}
-                 |}""".render
+                 |}"""
 
-      (newModificationDate, Update(query))
+      val sets = maybePermissions.toList.map(PermissionSet.unsafeFrom)
+      (newModificationDate, Update(PermissionSetTriples.withSets(query, sets).render))
     }
   }
 }
