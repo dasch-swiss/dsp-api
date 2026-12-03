@@ -35,6 +35,7 @@ dsp-api's `main` ruleset requires linear history, PRs, rebase-only merges and fi
 ## Consequences
 
 - One tree holds the API and the app, so a later change can generate the app's client from the API built in the same commit and run E2E against it.
+- The app's client is generated from `//modules/webapi:openapi_spec` and its E2E runs against the images built from the same commit; an API change runs `DSP-APP Unit tests` and the E2E matrix (DEV-8149).
 - `main` changes about twice as often, and every merge makes open PRs update and re-run. Accepted; revisit if it hurts.
 - `git log` without `--first-parent` interleaves two histories; tools that count commits on `main` count both.
 - Two ADR series exist: this one and `frontend/docs/adr/`. App-only decisions go to the latter.

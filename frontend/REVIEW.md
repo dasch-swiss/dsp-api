@@ -68,11 +68,12 @@ What blocks a merge is set by the review prompt in the repository root's `.githu
 - "Verify X" without a named failure: compatibility checks on dependency bumps, "this import should be verified", informational or "good practice" notes.
 - Asking to run what CI already runs: lint, Jest, Storybook interaction tests, E2E.
 - JSON-LD single values serialized as scalars: that is how compaction works (`CLAUDE.md` § JSON-LD Gotchas).
+- A generated client newer than the API deployed on DEV: it is built from the API in the same commit, and an endpoint lands with its use in one PR.
 - Version skew between dsp-app and dsp-api: they ship in the same release. The dsp-js NPM barrel is the exception (frontend ADR-0002 d5).
 - Behaviour the linked Linear issue explicitly requires.
 - States DSP does not produce, such as a resource without a label or without a class.
 - Formatting and import order: Prettier and ESLint enforce them.
 - Translation wording in `de.json`, `fr.json` and `it.json`; key parity is still checked above.
 - Visual diffs: the `Pixeleye – dasch-swiss/dsp-api` status check owns them.
-- Generated and release-managed files: `libs/vre/3rd-party-services/open-api/dsp-api_spec.yaml` (not the rest of that library: `src/lib/` is hand-written), `pnpm-lock.yaml`, `vendor/*.tgz`, `CHANGELOG.md`, `.github/release-please/manifest.json` (repository root).
+- Generated and release-managed files: `tools/openapi/openapi_files.bzl` (written by `just openapi-generate`), `pnpm-lock.yaml`, `vendor/*.tgz`, `CHANGELOG.md`, `.github/release-please/manifest.json` (repository root).
 - PRs opened by `renovate[bot]` or `dasch-bot-app[bot]`.

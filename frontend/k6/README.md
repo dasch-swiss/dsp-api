@@ -205,7 +205,7 @@ just login-compare stage dev    # Compare login performance
 
 **Usage:**
 ```bash
-# Local, with the dsp-api stack up (`just e2e-stack-up`) and the app served (`just serve`)
+# Local, with the dsp-api stack up (`just e2e-stack-up`, which first builds and loads the API, Sipi and Fuseki images from the checkout) and the app served (`just serve`)
 cd apps/dsp-app && pnpm exec cypress run --spec "cypress/e2e/performance/**/*.cy.ts" --env VERSION=ngxs
 
 # Remote (DEV/STAGE)

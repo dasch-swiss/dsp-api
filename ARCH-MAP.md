@@ -2107,7 +2107,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     library, also published to npm. Its internal components are mapped in `frontend/ARCH-MAP.md`, the map to
     load for any change under `frontend/`.
 - **Key entities**: `vre_library`, `LIBRARIES` (`frontend/tools/angular/visibility.bzl`), `//frontend/apps/dsp-app:dist`,
-    `//frontend/libs/dsp-js:npm_package`, `dsp-api_spec.yaml`, `devShells.frontend`, `frontend-e2e`
+    `//frontend/libs/dsp-js:npm_package`, `frontend/tools/openapi/openapi_files.bzl`, `devShells.frontend`, `frontend-e2e`
 - **Public interface**: the built app image `daschswiss/dsp-app`, the npm package `@dasch-swiss/dsp-js`, and the
     `just` recipes of `frontend/justfile`. Nothing outside `frontend/` imports its code.
 - **Local-context kit**:
@@ -2122,23 +2122,19 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: build-toolchain (its section of the root `MODULE.bazel`, the `frontend` and `frontend-e2e`
     shells of the root `flake.nix`, and the `app-*.yml`, `release-dsp-js.yml` and `create-release.yml`
     workflows with the release-please components `dsp-app` and `dsp-js`). At run time it calls webapi-api over
-    HTTP, through `dsp-js` (v2) and an OpenAPI client generated from the vendored `dsp-api_spec.yaml` (admin);
-    that is a wire contract, not a code import, and the vendored spec trails the API by a dev deploy.
+    HTTP, through `dsp-js` (v2) and an OpenAPI client (admin) generated at build time from webapi-api's `//modules/webapi:openapi_spec`, so the client and the API come from the same commit; its E2E runs against the API, Sipi and Fuseki images built from the same checkout.
 - **Used by**: none.
 - **Boundary rules**:
     - No target outside `//frontend/...` depends on a `//frontend/...` target, and no app code imports API code -
         enforcement: review.
     - The app's internal dependency rules (library types and scopes, frontend ADR-0001) are Bazel `visibility`
         derived from `LIBRARIES` - enforcement: structure.
-    - The app's CI jobs skip a change that touches neither `frontend/` nor a shared build file, and the API's
-        test jobs skip a change that touches only `frontend/` - enforcement: structure (job-level `if:` in
-        `app-ci.yml` and `build-and-test.yml`).
+    - The app's CI jobs skip a change that touches neither `frontend/` nor a shared build file, except `DSP-APP Unit tests` and the E2E matrix, which also run for an API change (`app-ci.yml`'s `api` output); the API's test jobs skip a change that touches only `frontend/` - enforcement: structure (job-level `if:` in `app-ci.yml` and `build-and-test.yml`).
     - Commits under `frontend/` take a `frontend/ARCH-MAP.md` component as scope, or `frontend`
         (`docs/development/commit-conventions.md`) - enforcement: review (the commit check verifies only that a
         scope is present).
 - **Durable state**: the `frontend` and `frontend/libs/dsp-js` versions in `.github/release-please/manifest.json`,
-    single writer release-please; the vendored `dsp-api_spec.yaml`, single writer `app-openapi-sync.yml` or
-    `just openapi-update`.
+    single writer release-please; `frontend/tools/openapi/openapi_files.bzl`, the generated client's file list, single writer `just openapi-generate`.
 - **Fingerprint**: c4726b0a70e4
 
 ## Cross-cutting concerns
