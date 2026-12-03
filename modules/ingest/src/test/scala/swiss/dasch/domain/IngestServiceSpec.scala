@@ -185,7 +185,101 @@ class IngestServiceSpec extends ZIOSpecDefault {
     StorageServiceLive.layer,
   )
 
-  val spec: Spec[Any, Any] = pixelLimitSuite + onePermitSuite + sipiReportSuite + suite("IngestService")(
+  /** Runs before each transcode of [[hookedSipi]], with the `.orig` it was given. */
+  final private case class BeforeTranscode(hook: Ref[Path => IO[IOException, Unit]])
+
+  /** Sipi as [[SipiClientMock]], but each transcode first runs the [[BeforeTranscode]] hook. */
+  private val hookedSipi: ULayer[SipiClient & BeforeTranscode] =
+    SipiClientMock.layer >>> ZLayer.fromZIOEnvironment(
+      for {
+        mock <- ZIO.service[SipiClientMock]
+        _    <- mock.setQueryImageDimensions(Dimensions.unsafeFrom(6, 6))
+        hook <- Ref.make[Path => IO[IOException, Unit]](_ => ZIO.unit)
+      } yield ZEnvironment[SipiClient, BeforeTranscode](
+        new SipiClient {
+          def applyTopLeftCorrection(fileIn: Path, fileOut: Path)                            = mock.applyTopLeftCorrection(fileIn, fileOut)
+          def queryImageFile(file: Path)                                                     = mock.queryImageFile(file)
+          def transcodeImageFile(fileIn: Path, fileOut: Path, outputFormat: SipiImageFormat) =
+            hook.get.flatMap(_(fileIn)) *> mock.transcodeImageFile(fileIn, fileOut, outputFormat)
+        },
+        BeforeTranscode(hook),
+      ),
+    )
+
+  private def ingestImageWith(beforeTranscode: Path => IO[IOException, Unit]) =
+    ZIO.serviceWithZIO[BeforeTranscode](_.hook.set(beforeTranscode)) *>
+      ZIO.scoped(for {
+        tempDir <- StorageService.createTempDirectoryScoped("test", None)
+        file    <- writeFile(tempDir, "image.jpg")
+        exit    <- IngestService.ingestFile(file, existingProject).exit
+      } yield exit)
+
+  /** The files of the asset whose `.orig` is `orig` that are still in its asset folder. */
+  private def assetFiles(orig: Path) = {
+    val assetId = orig.filename.toString.takeWhile(_ != '.')
+    orig.parent match {
+      case Some(dir) =>
+        ZIO.ifZIO(Files.isDirectory(dir))(
+          Files.list(dir).map(_.filename.toString).filter(_.startsWith(assetId)).runCollect,
+          ZIO.succeed(Chunk.empty),
+        )
+      case None => ZIO.succeed(Chunk.empty)
+    }
+  }
+
+  private val cleanupSuite = suite("IngestService cleans up the asset folder")(
+    test("when the ingest is interrupted after the .orig was written") {
+      for {
+        transcoding <- Promise.make[Nothing, Path]
+        ingest      <- ingestImageWith(orig => transcoding.succeed(orig) *> ZIO.never).fork
+        orig        <- transcoding.await
+        origWritten <- Files.exists(orig)
+        _           <- ingest.interrupt
+        left        <- assetFiles(orig)
+      } yield assertTrue(origWritten, left.isEmpty)
+    },
+    test("when the ingest fails and is interrupted at once") {
+      for {
+        transcoded <- Promise.make[Nothing, Path]
+        exit       <- ingestImageWith(orig =>
+                  transcoded.succeed(orig) *> ZIO.fiberIdWith(id =>
+                    ZIO.failCause(Cause.Then(Cause.fail(new IOException("sipi failed")), Cause.interrupt(id))),
+                  ),
+                )
+        orig <- transcoded.await
+        left <- assetFiles(orig)
+      } yield assertTrue(exit.isFailure, left.isEmpty)
+    },
+    test("but not when the ingest succeeds") {
+      for {
+        transcoded <- Promise.make[Nothing, Path]
+        exit       <- ingestImageWith(orig => transcoded.succeed(orig).unit)
+        orig       <- transcoded.await
+        left       <- assetFiles(orig)
+        assetId     = orig.filename.toString.takeWhile(_ != '.')
+      } yield assertTrue(
+        exit.isSuccess,
+        left.toSet == Set(s"$assetId.jpg.orig", s"$assetId.jpx", s"$assetId.info"),
+      )
+    },
+  ).provide(
+    AssetInfoServiceLive.layer,
+    CommandExecutorLive.layer,
+    FileChecksumServiceLive.layer,
+    hookedSipi,
+    IngestService.layer,
+    MimeTypeGuesser.layer,
+    MovingImageService.layer,
+    OtherFilesService.layer,
+    ProjectService.layer,
+    SpecConfigurations.ingestExecutorLayer,
+    SpecConfigurations.sipiConfigLayer,
+    SpecConfigurations.storageConfigLayer,
+    StillImageService.layer,
+    StorageServiceLive.layer,
+  ) @@ TestAspect.sequential @@ TestAspect.timeout(30.seconds)
+
+  val spec: Spec[Any, Any] = pixelLimitSuite + onePermitSuite + sipiReportSuite + cleanupSuite + suite("IngestService")(
     test("two uploads of the same file name to one project in the same second both succeed") {
       val shortcode = ProjectShortcode.unsafeFrom("0001")
       for {

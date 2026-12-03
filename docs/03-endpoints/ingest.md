@@ -51,6 +51,21 @@ information, such as a `/`, is answered with `400` too.
 An upload body larger than 1 MiB must declare its size in a `Content-Length` header; the API then streams it to
 storage. A larger body sent with chunked transfer encoding (no `Content-Length`) is rejected with `413`.
 
+## Interrupted uploads
+
+An upload can be cut off before it finishes, for example when DSP-API stops while the upload is still running, or
+when the client's connection drops. Such an upload fails: it never gets a `2xx` answer, and often no answer at all.
+It leaves nothing behind. No asset is created, the asset files written so far are removed, and the partly received
+file is deleted, at the latest when DSP-API starts again. Retry the upload; it gets a new asset ID. Only when
+DSP-API is killed outright, without the chance to stop, can asset files of the cut-off upload remain on the server;
+no resource refers to them.
+
+Only a `2xx` answer means the asset was ingested. While DSP-API stops, new uploads are refused with a `503`, see
+[Service Unavailable](service-unavailable.md).
+
+A file being uploaded to the import folder of a bulk ingest is the exception: a partial file stays there. Upload it
+again before starting the bulk ingest.
+
 ## Errors
 
 The ingest routes, except `/ingest/health`, `/ingest/info` and `/ingest/metrics`, answer these failures with a JSON

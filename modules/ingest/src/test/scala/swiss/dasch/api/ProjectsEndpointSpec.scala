@@ -22,17 +22,23 @@ import swiss.dasch.test.SpecConstants.Projects.existingProject
 import swiss.dasch.test.SpecConstants.Projects.nonExistentProject
 import swiss.dasch.test.SpecPaths
 import zio.Chunk
+import zio.LogLevel
+import zio.Promise
 import zio.UIO
 import zio.ZIO
 import zio.ZLayer
+import zio.durationInt
 import zio.http.*
 import zio.http.Header.ContentDisposition
 import zio.http.Header.ContentDisposition.Attachment
 import zio.http.Header.ContentType
 import zio.json.*
 import zio.nio.file.Files
+import zio.stream.ZStream
 import zio.test.Spec
+import zio.test.TestAspect
 import zio.test.ZIOSpecDefault
+import zio.test.ZTestLogger
 import zio.test.assertTrue
 
 import scala.language.implicitConversions
@@ -44,11 +50,14 @@ import org.knora.testrunner.DspZTestJUnitRunner
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ProjectsEndpointSpec extends ZIOSpecDefault {
-  private def executeRequest(request: Request) = for {
+  private def executeRequest(request: Request) = runRoutes(request).logError
+
+  /** [[executeRequest]] without its error log, for specs that assert on what the handler itself logs. */
+  private def runRoutes(request: Request) = for {
     app <- ZIO.serviceWith[ProjectsEndpointsHandler](handler =>
              ZioHttpInterpreter(ZioHttpServerOptions.default).toHttp(handler.endpoints),
            )
-    response <- app.runZIO(request).logError
+    response <- app.runZIO(request)
   } yield response
 
   import zio.Scope
@@ -422,6 +431,46 @@ class ProjectsEndpointSpec extends ZIOSpecDefault {
           .post(URL(Path.root / "projects" / "0666" / "assets" / "ingest" / "sample.mp3"), Body.empty)
           .addHeader("Authorization", "Bearer fakeToken")
         executeRequest(req).map(response => assertTrue(response.status.isClientError))
+      },
+      testWithScope("should answer nothing, log no error and keep no upload when its handler is interrupted") {
+        val filename = "interrupted.mp3"
+        for {
+          receiving <- Promise.make[Nothing, Unit]
+          // One full ChunkSize, so the handler writes it to the upload file before it waits for more.
+          stream = ZStream.fromChunk(Chunk.fill(64 * 1024)(1.toByte)) ++
+                     ZStream.fromZIO(receiving.succeed(()) *> ZIO.never).drain
+          request = Request
+                      .post(
+                        URL(Path.root / "projects" / "0666" / "assets" / "ingest" / filename),
+                        Body.fromStreamChunked(stream),
+                      )
+                      .addHeader("Authorization", "Bearer fakeToken")
+          tempFolder <- ZIO.serviceWithZIO[StorageService](_.getTempFolder())
+          handler    <- runRoutes(request).fork
+          _          <- receiving.await
+          // Retried: other specs delete their temp folders while the walk runs.
+          upload <- Files.walk(tempFolder).filter(_.filename.toString == filename).runHead.retryN(5).someOrFailException
+          size   <- Files.size(upload)
+          exit   <- handler.interrupt
+          errors <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Error))
+          // `<uuid>/<shortcode>-ingest/<filename>`: the request's own folder
+          requestFolderLeft <- ZIO.foreach(upload.parent.flatMap(_.parent))(Files.exists(_))
+        } yield assertTrue(size > 0, exit.isInterrupted, errors.isEmpty, requestFolderLeft.contains(false))
+      } @@ TestAspect.timeout(30.seconds),
+      testWithScope("should not answer 2xx nor log a defect when its handler interrupts itself") {
+        val stream  = ZStream.fromChunk(Chunk.fromArray("tegxd".getBytes)) ++ ZStream.fromZIO(ZIO.interrupt).drain
+        val request = Request
+          .post(URL(Path.root / "projects" / "0666" / "assets" / "ingest" / "self.mp3"), Body.fromStreamChunked(stream))
+          .addHeader("Authorization", "Bearer fakeToken")
+        for {
+          response <- runRoutes(request)
+          body     <- response.body.asString
+          errors   <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Error))
+        } yield assertTrue(
+          !response.status.isSuccess,
+          body.fromJson[ApiProblem.InternalServerError].isLeft,
+          errors.isEmpty,
+        )
       },
       testWithScope("should consult AuthService") {
         executeRequest(
