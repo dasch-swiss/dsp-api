@@ -62,7 +62,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-api, webapi-common, webapi-security, webapi-infrastructure, webapi-triplestore,
     webapi-sipi-client, webapi-admin, webapi-ontology, webapi-resources, webapi-standoff, webapi-search,
     webapi-export, webapi-fair (all in-process ZLayer composition; `RequestGate` reads webapi-triplestore's
-    `FusekiAvailability` and runs its probe loop over `TriplestoreService.checkTriplestore`); ingest (in-process,
+    `FusekiAvailability` and runs its probe loop over `TriplestoreService.probeConnection`); ingest (in-process,
     `LayersLive` wires `IngestModule` and ingest's `Configuration.layer`, and `Main.run` calls
     `IngestModule.deleteLeftoverTempFolders` through `IngestModule.Internals`); sipi (build time, the image
     layers its `runtime_fs`; remote-owned in the `docker-compose.yml` dev stack), fuseki (remote-owned, dev
@@ -230,7 +230,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `StoreRestService` writes other components' state: the test-only `/admin/store/ResetTriplestoreContent`
         route resets triplestore content (webapi-triplestore) and flushes `CacheManager`
         (webapi-infrastructure), making it a second writer of both.
-- **Fingerprint**: `ba0e07b8313f`
+- **Fingerprint**: `b760b0503543`
 
 ### webapi-common
 
@@ -276,7 +276,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `ModelOps`, `ResourceOps`, `StatementOps`, `ConstructResponseUtilV2`, `ApiComplexV2JsonLdRequestParser`,
     `QueryBuilderHelper`, `SalsahGui`, `UuidUtil`, `BadRequestException`, `NotFoundException`,
     `ForbiddenException`
-- **Public interface**: `CommonModule.layer` (provides `IriConverter & StringFormatter & TriplestoreService`);
+- **Public interface**: `CommonModule.layer` (provides `IriConverter & StringFormatter & FusekiAvailability &
+    TriplestoreService`); `BaseEndpoints.retryAfterSeconds` and `triplestoreConnectionLostBody`, the shared
+    `503` wire values;
     `StringFormatter.live`; `IriConverter`; the `BaseEndpoints` policy factories (`*PolicyEndpoint`, ADR-0013;
     `withUserEndpoint` only for the five count routes waiting on DEV-7718); the `AuthorizationRestService` PDP
     (`authorize*` minting `ProjectAdminGrant` / `ProjectMemberGrant` from a `ProjectCandidate`; webapi-resources'
@@ -316,7 +318,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and `slice/common/Iris.scala`, the three files under `slice/common/api` (`BaseEndpoints`,
         `AuthorizationRestService`, `KnoraResponseRenderer`),
         `slice/common/repo/rdf/Vocabulary.scala` (`slice.admin.AdminConstants`),
-        `slice/common/CommonModule.scala` (`store.triplestore.impl.TriplestoreServiceLive`) and
+        `slice/common/CommonModule.scala` (`store.triplestore.impl.TriplestoreServiceLive`,
+        `store.triplestore.api.FusekiAvailability`) and
         `slice/common/QueryBuilderHelper.scala`.
     - `messages/util/ConstructResponseUtilV2.scala` is a responder-level orchestrator sitting in the
         foundation; it imports `responders.admin.ListsResponder`, `slice.admin.domain.service.ProjectService`,
@@ -331,8 +334,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         public surface - enforcement: docs-only.
     - Never add a variant to `BaseEndpoints.errorOutputs`; it is attached to every endpoint and a typed
         variant serializes the exception `message` verbatim on unauthenticated routes. Declare variants on the
-        producing endpoint with `errorOutVariantsPrepend` - enforcement: review (`CONVENTIONS.md` line 52,
-        `REVIEW.md` line 36).
+        producing endpoint with `errorOutVariantsPrepend` - enforcement: review (`CONVENTIONS.md` and `REVIEW.md`,
+        "Error handling"). One exception exists: the lost-triplestore-connection `503` (matched by
+        `FusekiAvailability.isConnectionLevel`, fixed body, `Retry-After`), which serializes no exception message;
+        `DspApiServer`'s exception handler answers the same for a defect.
     - `NegotiatesOwnAccept` marks an endpoint that decides its own answer to any `Accept` header; the server
         then skips its `406` check for it. `RequiresMethod` (with `.head` alongside `.get`) pins an endpoint's
         HTTP method. `StringFormatter.projectArkUrl` builds a project's ARK URL - enforcement: review.
@@ -362,7 +367,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `Standoff`, `NamedGraphs`, `Fuseki`) and duplicates much of `slice/common/repo/rdf/Vocabulary.scala`.
     - `modules/webapi/BUILD.bazel` builds one `scala_library` covering all of webapi, so no Bazel visibility
         can enforce any rule above until Phase 1 splits targets.
-- **Fingerprint**: `50fef127c7fe`
+- **Fingerprint**: `b9dc27e0e4ab`
 
 ### webapi-security
 
@@ -506,7 +511,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `FusekiAvailability.SlowQuery`
 - **Public interface**: the `TriplestoreService` trait (`query(Ask|Select|Construct|Update)`, `queryRdf`,
     `queryRdfModel`, `rawQuery`, `queryToFile`, `downloadGraph`, `downloadRepository`, `uploadRepository`,
-    `uploadNQuads`, `resetTripleStoreContent`, `insertDataIntoTriplestore`, `checkTriplestore`, `dropGraph`,
+    `uploadNQuads`, `resetTripleStoreContent`, `insertDataIntoTriplestore`, `checkTriplestore`, `probeConnection`,
+    `dropGraph`,
     `dropGraphByIri`, `dropDataGraphByGraph`, `compact`); `TriplestoreService.Queries.*` including the
     `SparqlTimeout` tiers; `RepositoryUpdater.maybeUpgradeRepository`; the `TriplestoreMessages` types;
     `FusekiAvailability` (`isAvailable`, `keepProbing`, and the classifiers `isConnectionLevel` and `SlowQuery`).
@@ -541,14 +547,17 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         export-facing accessor for the built-in graph set exists yet - enforcement: docs-only.
     - New SPARQL query sites use the `sparql"..."` interpolator, not RDF4J SparqlBuilder or string
         concatenation - enforcement: review (`docs/development/sparql-queries.md`).
-    - Which triplestore failure means "Fuseki is gone" is decided only by `FusekiAvailability.isConnectionLevel`
-        (refused, reset, EOF, connect timeout); a timeout handler that must not swallow a lost connection matches
+    - Which triplestore failure means "Fuseki is gone" is decided only in `FusekiAvailability`:
+        `connectionFailure` classifies a client failure (refused or connect timeout: unreachable, flips the flag at
+        once; reset, EOF or unknown host: lost, starts a probe at once), `isConnectionLevel` reads it for a
+        triplestore exception, and a probe fails only on a connection failure, never on a slow or odd answer. A
+        timeout handler that must not swallow a lost connection matches
         `FusekiAvailability.SlowQuery`, not `TriplestoreTimeoutException` - enforcement: review.
-    - Every sttp client failure (connection or timeout) of the typed query paths goes through
-        `TriplestoreServiceLive.failed`, which records it in `FusekiAvailability`; failures built from a Fuseki answer
-        cannot be connection-level and skip it. The SPARQL passthrough (`rawQuery`) maps its failures to
-        `SparqlStoreUnavailableException` without recording them, so the probes alone notice a loss there -
-        enforcement: review.
+    - Every sttp client failure (connection or timeout) of a triplestore call is recorded in `FusekiAvailability`:
+        the typed query paths through `TriplestoreServiceLive.failed`, the SPARQL passthrough (`rawQuery`) in
+        `mapRawQueryFailure` before it maps the failure to the storeless `SparqlStoreUnavailableException`.
+        Failures built from a Fuseki answer cannot be connection failures and skip it. Only the probe
+        (`probeConnection`) is not recorded: the probe loop judges its result itself - enforcement: review.
     - `store.triplestore.errors` is a leaf: it imports nothing from `store.triplestore.api` - enforcement: review.
     - Wiring: shared inventory. New upgrade plugins are registered in
         `RepositoryUpdatePlan.makePluginsForVersions`; the service itself is one
@@ -557,8 +566,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     only code path issuing HTTP writes, but every domain slice calling `query(Update)`, `insert` or
     `dropGraph` is a logical writer of its own graphs, so multi-writer risk is per graph, not per component.
     No cache sits in front of Fuseki here.
-    - `FusekiAvailability`'s state (available, failed probes, connection failures), process-local; writers
-        `recordFailure` (from `TriplestoreServiceLive`) and the probe loop `RequestGate.layer` forks.
+    - `FusekiAvailability`'s state (available, failed probes, calls that found Fuseki unreachable) and its
+        probe-now queue, process-local; writers `recordFailure` (from `TriplestoreServiceLive`) and the probe loop
+        `RequestGate.layer` forks.
     - `docs/05-internals/design/principles/store-module.md` is stale: it describes a pre-ZIO `StoreManager`
         actor hierarchy that no longer exists.
     - The test-only `TriplestoreServiceInMemory` lets most unit specs avoid a live Fuseki;
@@ -1210,6 +1220,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - New queries use the `sparql"..."` interpolator; no file of this component imports the RDF4J
         `SparqlBuilder` (`git grep -l 'org.eclipse.rdf4j.sparqlbuilder' -- <its paths>`, 2026-10-21) -
         enforcement: review.
+    - A search timeout handler (in `SearchResponderV2` and `SearchRestService`) matches
+        `FusekiAvailability.SlowQuery`, never `TriplestoreTimeoutException` itself: a connect timeout is a lost
+        triplestore and must reach the shared `503` with `Retry-After`, not the search-timeout `503` - enforcement:
+        review (`ServiceUnavailableSpec`, `SearchRestServiceSpec`).
     - Wiring: shared inventory. A new search service is added to `SearchResponderV2Module.layer` and, if
         externally visible, to `.Provided`; that layer is listed in `core/LayersLive.scala` and the HTTP
         surface in `slice/api/v2/ApiV2Module.scala`. A port it declares goes into

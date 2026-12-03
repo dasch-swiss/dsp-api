@@ -1,7 +1,8 @@
 # Service Unavailable (503)
 
 DSP-API answers `503 Service Unavailable` when it cannot serve a request right now, for example while it is being
-restarted during a deployment. Two headers tell a client what it may do with such an answer.
+restarted during a deployment or while its triplestore is unreachable. Two headers tell a client what it may do with
+such an answer.
 
 ## The headers
 
@@ -57,6 +58,30 @@ the stopping one.
 `OPTIONS` requests (CORS preflights), [`/health`](instrumentation/health.md), [`/version`](api-util/version.md) and
 `/ingest/health`, `/ingest/info` and `/ingest/metrics` (each also with a trailing slash) keep answering normally while
 DSP-API stops.
+
+## While the triplestore is unreachable
+
+DSP-API checks every second whether it can connect to its triplestore (Fuseki). Only a failed connection counts:
+refused, reset, not opened within a second, or to a host name that does not resolve. Any answer from Fuseki, however
+slow and whatever its status, does not. DSP-API considers the triplestore unreachable after two failed checks in a row,
+or at once when a request's connection to the triplestore is refused or cannot be opened in time. When a request's
+connection fails in another way, for example is reset, DSP-API checks again at once instead of waiting for the next
+second. One check that reaches Fuseki ends this state.
+
+While the triplestore is unreachable, DSP-API answers every new request with the same `503` as while it stops,
+`DSP-Not-Processed: true` included, and the same requests as above keep answering normally. `/health` keeps reporting
+the application's own state, so a container orchestrator does not restart DSP-API for an outage it cannot fix.
+
+A request that was already running when the connection to the triplestore broke may have changed data before it did.
+It is answered with `Retry-After` but **without** `DSP-Not-Processed`, and a JSON body whose `message` says so:
+
+```http
+HTTP/1.1 503 Service Unavailable
+Retry-After: 5
+Content-Type: application/json
+```
+
+A read may be repeated after the wait. A write should be checked by reading the current state back first.
 
 ## Reading the headers from a browser
 

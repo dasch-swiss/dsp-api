@@ -23,6 +23,25 @@ and how to add new instrumentation.
   log entry, never onto the span. See
   [SPARQL passthrough](../03-endpoints/api-admin/sparql-passthrough.md).
 
+## What is deliberately not traced
+
+- **Requests the API refuses** with `503` while it stops or while Fuseki is unreachable
+  ([Service Unavailable](../03-endpoints/service-unavailable.md)) are answered before the endpoint is matched, so
+  they appear neither as endpoint spans nor in `tapir_request_total`. They are counted instead, see below.
+- **The Fuseki availability probe**, a request to Fuseki's `$/ping` every second, emits no client span, and it
+  sends a not-sampled `traceparent`, so Fuseki's own agent records no server span for it either.
+
+## Metrics outside the endpoint metrics
+
+| Metric                    | Type    | Labels                         | Meaning                                                              |
+|---------------------------|---------|--------------------------------|----------------------------------------------------------------------|
+| `dsp_gate_refusals_total` | counter | `reason`: `draining`, `fuseki` | Requests refused with `503` and `DSP-Not-Processed: true`, by reason |
+
+`reason="draining"` counts refusals while the API stops, `reason="fuseki"` while Fuseki is unreachable. The counter is
+exposed on the [metrics endpoint](../03-endpoints/instrumentation/metrics.md) with the other metrics; a rate above zero
+outside a deployment means the API could not reach Fuseki, for example
+`sum by (reason) (rate(dsp_gate_refusals_total[5m]))`.
+
 ## Where to look
 
 Traces live in the **`grafanacloud-dasch-traces`** Tempo datasource. Open **Grafana → Explore**,

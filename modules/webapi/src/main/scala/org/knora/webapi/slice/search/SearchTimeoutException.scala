@@ -12,8 +12,8 @@ import dsp.errors.InternalServerException
 
 /**
  * Raised when a search exceeds its triplestore timeout: fulltext search (`/v2/search`, `/v2/search/count`) and
- * Gravsearch (`/v2/searchextended`, page and count). A store-layer
- * [[org.knora.webapi.store.triplestore.errors.TriplestoreTimeoutException]] reaches the client as a bare HTTP 500 via
+ * Gravsearch (`/v2/searchextended`, page and count). A store-layer slow-query timeout
+ * ([[org.knora.webapi.store.triplestore.api.FusekiAvailability.SlowQuery]]) reaches the client as a bare HTTP 500 via
  * the shared catch-all; those endpoints translate it into this search-specific type, which only they map to a 503
  * with a legible, hedged message. A timeout is not proof the query is too broad (a slow triplestore, GC pause or
  * contention produces the same symptom), so the message must hedge rather than blame.

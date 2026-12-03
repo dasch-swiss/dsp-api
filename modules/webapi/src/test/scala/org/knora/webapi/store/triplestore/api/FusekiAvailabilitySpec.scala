@@ -221,5 +221,16 @@ class FusekiAvailabilitySpec extends ZIOSpecDefault {
     },
   )
 
-  val spec: Spec[Any, Any] = suite("FusekiAvailability")(probes, requests, classification)
+  private val slowQuery = suite("SlowQuery")(
+    test("matches a query that timed out") {
+      val timeout = TriplestoreTimeoutException("Query timed out", new HttpTimeoutException("request timed out"))
+      assertTrue(FusekiAvailability.SlowQuery.unapply(timeout).contains(timeout))
+    },
+    test("does not match a connect timeout") {
+      val timeout = TriplestoreTimeoutException("not connected", new HttpConnectTimeoutException("connect timed out"))
+      assertTrue(FusekiAvailability.SlowQuery.unapply(timeout).isEmpty)
+    },
+  )
+
+  val spec: Spec[Any, Any] = suite("FusekiAvailability")(probes, requests, classification, slowQuery)
 }

@@ -145,6 +145,17 @@ object FusekiAvailability {
       case _                                 => false
     }
 
+  /**
+   * Matches a timeout of a query Fuseki was running, never a connect timeout: that is a lost triplestore, answered by
+   * the shared `503` with `Retry-After` ([[isConnectionLevel]]), not a slow query.
+   */
+  object SlowQuery {
+    def unapply(e: Throwable): Option[TriplestoreTimeoutException] = e match {
+      case t: TriplestoreTimeoutException if !isConnectionLevel(t) => Some(t)
+      case _                                                       => None
+    }
+  }
+
   /** How the HTTP client's `error`, or an exception it wraps, failed to talk to Fuseki, if it did. */
   private[triplestore] def connectionFailure(error: Throwable): Option[ConnectionFailure] = {
     val chain = causeChain(error)

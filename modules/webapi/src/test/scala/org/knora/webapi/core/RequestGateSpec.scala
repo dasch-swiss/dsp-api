@@ -29,6 +29,10 @@ import java.nio.charset.StandardCharsets
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.KnoraApi
 import org.knora.webapi.config.ShutdownConfig
+import org.knora.webapi.slice.common.api.BaseEndpoints
+import org.knora.webapi.store.triplestore.api.StubFuseki
+import org.knora.webapi.store.triplestore.api.TriplestoreService
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
 /**
  * A real server, wired like the running one (server layer, gate layer, interceptor chain), is stopped by closing its
@@ -120,10 +124,20 @@ class RequestGateSpec extends ZIOSpecDefault {
 
   private final class Handlers(val started: Promise[Nothing, Unit], val release: Promise[Nothing, Unit])
 
-  private def endpoints(h: Handlers): List[ZServerEndpoint[Any, ZioStreams]] = {
+  private def endpoints(h: Handlers, triplestore: TriplestoreService): List[ZServerEndpoint[Any, ZioStreams]] = {
     def ok(path: EndpointInput[Unit]) =
       endpoint.get.in(path).out(stringBody).zServerLogic[Any](_ => ZIO.succeed("ok"))
+    // The API's shared error outputs, so a failed triplestore call is answered as the API answers it.
+    def querying(path: String, before: UIO[Unit]) =
+      BaseEndpoints(null, null)
+        .publicPolicyEndpoint("test")
+        .get
+        .in(path)
+        .out(stringBody)
+        .zServerLogic[Any](_ => before *> triplestore.query(Select("SELECT ?s WHERE { ?s ?p ?o }")).as("queried"))
     List(
+      querying("query", ZIO.unit),
+      querying("query-slow", h.started.succeed(()) *> h.release.await),
       ok("fast"),
       ok("health"),
       ok("version"),
@@ -141,7 +155,7 @@ class RequestGateSpec extends ZIOSpecDefault {
     )
   }
 
-  private final case class Running(port: Int, scope: Scope.Closeable, handlers: Handlers)
+  private final case class Running(port: Int, scope: Scope.Closeable, handlers: Handlers, fuseki: StubFuseki)
 
   /** Starts the server in a scope of its own, closed when the test's scope ends if the test did not close it. */
   private def start(budget: Duration, graceful: Duration): ZIO[Scope & ContextStorage, Throwable, Running] =
@@ -151,12 +165,16 @@ class RequestGateSpec extends ZIOSpecDefault {
       scope    <- ZIO.acquireRelease(Scope.make)(_.close(Exit.unit))
       _        <- ZIO.addFinalizer(handlers.release.succeed(()))
       api       = KnoraApi("127.0.0.1", 0, "http", "localhost", 0, 0, ShutdownConfig(budget, graceful))
-      env      <- scope.extend[Any](
-               (ZLayer.succeed(api) >>> DspApiServer.gatedServerLayer(DspApiServer.productionNettyConfig)).build,
-             )
-      routes = ZioHttpInterpreter(DspApiServer.serverOptions(ctxStore)).toHttp(endpoints(handlers))
-      port  <- Server.install(routes @@ env.get[RequestGate].middleware).provideEnvironment(env)
-    } yield Running(port, scope, handlers)
+      deps     <- scope.extend[Any]((ZLayer.succeed(api) ++ StubFuseki.layer).build)
+      env      <-
+        scope.extend[Any](
+          (ZLayer.succeedEnvironment(deps) >>> DspApiServer.gatedServerLayer(DspApiServer.productionNettyConfig)).build,
+        )
+      routes =
+        ZioHttpInterpreter(DspApiServer.serverOptions(ctxStore))
+          .toHttp(endpoints(handlers, deps.get[TriplestoreService]))
+      port <- Server.install(routes @@ env.get[RequestGate].middleware).provideEnvironment(env)
+    } yield Running(port, scope, handlers, deps.get[StubFuseki])
 
   /**
    * Starts a `/slow` request, closes the server's scope while it runs, and returns once a new connection is refused:
@@ -173,6 +191,12 @@ class RequestGateSpec extends ZIOSpecDefault {
     } yield (slow, closing)
 
   private val origin = "https://app.dasch.swiss"
+
+  private def awaitStatus(r: Running, path: String, status: Int): Task[Resp] =
+    request(r.port, "GET", path)
+      .repeat(Schedule.spaced(50.millis) && Schedule.recurUntil[Resp](_.status == status))
+      .map(_._2)
+      .timeoutFail(new RuntimeException(s"$path never answered $status"))(10.seconds)
 
   val spec: Spec[Scope, Any] = suite("RequestGate on a stopping server")(
     test("lets the request in flight finish and refuses new ones, on new and on kept-alive connections") {
@@ -248,6 +272,55 @@ class RequestGateSpec extends ZIOSpecDefault {
         normal.exposesRetryHeadersTo(origin),
         refused.isGateRefusal,
         refused.exposesRetryHeadersTo(origin),
+      )
+    },
+    test("refuses new requests while Fuseki is down, keeps answering health, and admits them again once it is back") {
+      for {
+        r        <- start(10.seconds, 5.seconds)
+        before   <- request(r.port, "GET", "/fast")
+        _        <- r.fuseki.goDown
+        refused  <- awaitStatus(r, "/fast", 503)
+        health   <- request(r.port, "GET", "/health")
+        version  <- request(r.port, "GET", "/version")
+        _        <- r.fuseki.comeBack
+        admitted <- awaitStatus(r, "/fast", 200)
+      } yield assertTrue(
+        before.status == 200,
+        refused.isGateRefusal,
+        health.status == 200,
+        version.status == 200,
+        admitted.body == "ok",
+      )
+    },
+    test(
+      "answers a request that loses Fuseki mid-flight with 503 without DSP-Not-Processed, refuses the next one, and never 500",
+    ) {
+      def isConnectionLost(resp: Resp) =
+        resp.status == 503 && resp.header("Retry-After").contains("5") && resp.header("DSP-Not-Processed").isEmpty
+      for {
+        r        <- start(10.seconds, 5.seconds)
+        before   <- request(r.port, "GET", "/query")
+        slow     <- request(r.port, "GET", "/query-slow", "Origin" -> origin).fork
+        _        <- r.handlers.started.await
+        _        <- r.fuseki.goDown
+        _        <- r.handlers.release.succeed(())
+        midway   <- slow.join
+        next     <- request(r.port, "GET", "/query")
+        _        <- r.fuseki.comeBack
+        seen     <- Ref.make(Chunk.empty[Int])
+        recovery <- request(r.port, "GET", "/query")
+                      .tap(resp => seen.update(_ :+ resp.status))
+                      .repeat(Schedule.spaced(50.millis) && Schedule.recurUntil[Resp](_.status == 200))
+                      .map(_._2)
+                      .timeoutFail(new RuntimeException("never recovered"))(10.seconds)
+        statuses <- seen.get
+      } yield assertTrue(
+        before.status == 200,
+        isConnectionLost(midway),
+        midway.exposesRetryHeadersTo(origin),
+        next.isGateRefusal,
+        recovery.body == "queried",
+        statuses.forall(_ != 500),
       )
     },
     test("refuses a large upload at once and closes its connection; the next connection is answered") {

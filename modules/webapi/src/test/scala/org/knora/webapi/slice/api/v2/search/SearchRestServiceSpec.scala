@@ -6,8 +6,13 @@
 package org.knora.webapi.slice.api.v2.search
 
 import org.junit.runner.RunWith
+import sttp.client4.SttpClientException
+import sttp.client4.UriContext
+import sttp.client4.basicRequest
 import zio.*
 import zio.test.*
+
+import java.net.http.HttpConnectTimeoutException
 
 import dsp.errors.BadRequestException
 import org.knora.testrunner.DspZTestJUnitRunner
@@ -70,6 +75,17 @@ class SearchRestServiceSpec extends ZIOSpecDefault {
       for {
         exit <- failingRestService(timeout).gravsearchCount(user)(query, opts, None).exit
       } yield assertTrue(exit == Exit.fail(SearchTimeoutException(SearchTimeoutException.gravsearchMessage)))
+    },
+    test("a connect timeout from a Gravsearch query keeps the store-layer exception, answered as a lost connection") {
+      val request        = basicRequest.get(uri"http://localhost:3030/dsp-repo/query")
+      val connectTimeout = TriplestoreTimeoutException(
+        "The triplestore took too long",
+        new SttpClientException.TimeoutException(request, new HttpConnectTimeoutException("connect timed out")),
+      )
+      for {
+        page  <- failingRestService(connectTimeout).gravsearch(user)(query, opts, None).exit
+        count <- failingRestService(connectTimeout).gravsearchCount(user)(query, opts, None).exit
+      } yield assertTrue(page == Exit.fail(connectTimeout), count == Exit.fail(connectTimeout))
     },
     test("any other Gravsearch failure passes through unchanged") {
       val badRequest = BadRequestException("Invalid Lucene query.")
