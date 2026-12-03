@@ -112,6 +112,54 @@ class StorageServiceLiveSpec extends ZIOSpecDefault {
         } yield assertTrue(first != second, scopeFolders.size == 2, secondFileKept, leftOver.isEmpty)
       },
     ),
+    test("deleteLeftoverTempFolders deletes the request folders dated up to the start and keeps everything else") {
+      ZIO.scoped {
+        for {
+          root     <- Files.createTempDirectoryScoped(None, List.empty)
+          storage   = StorageServiceLive(StorageConfig((root / "assets").toString, (root / "temp").toString))
+          temp      = root / "temp"
+          _        <- TestClock.setTime(Instant.parse("2026-12-01T09:59:59Z"))
+          leftover <- ZIO.foreach(None :: TempFolderPrefix.values.toList.map(Some(_)))(prefix =>
+                        Scope.make.flatMap(_.extend(storage.createTempDirectoryScoped("0001-ingest", prefix))),
+                      )
+          _      <- ZIO.foreachDiscard(leftover)(dir => Files.createFile(dir / "image.jpg"))
+          staging = temp / "import" / "0001"
+          _      <- Files.createDirectories(staging / "sub") *> Files.createFile(staging / "sub" / "image.jpg")
+          kept    = List(
+                   temp / "import" / "mapping-0001.csv",
+                   temp / "import" / "failed-0001.csv",
+                   temp / "zipped" / "0001.zip",
+                   temp / "reports" / "report.json",
+                 )
+          _     <- ZIO.foreachDiscard(kept)(f => Files.createDirectories(f.parent.get) *> Files.createFile(f))
+          _     <- TestClock.setTime(Instant.parse("2026-12-01T10:00:01Z"))
+          later <- Scope.make.flatMap(
+                     _.extend(storage.createTempDirectoryScoped("0001-ingest", Some(TempFolderPrefix.Upload))),
+                   )
+          _             <- storage.deleteLeftoverTempFolders(Instant.parse("2026-12-01T10:00:00Z"))
+          leftoverDated <- ZIO.foreach(leftover.flatMap(_.parent).flatMap(_.parent))(Files.exists(_))
+          stagingKept   <- Files.exists(staging / "sub" / "image.jpg")
+          keptFiles     <- ZIO.foreach(kept)(Files.exists(_))
+          laterKept     <- Files.isDirectory(later)
+        } yield assertTrue(
+          leftoverDated.nonEmpty,
+          !leftoverDated.contains(true),
+          stagingKept,
+          keptFiles.forall(identity),
+          laterKept,
+        )
+      }
+    },
+    test("deleteLeftoverTempFolders does nothing when the temp folder does not exist") {
+      ZIO.scoped {
+        for {
+          root <- Files.createTempDirectoryScoped(None, List.empty)
+          _    <- StorageServiceLive(StorageConfig(root.toString, (root / "missing").toString))
+                 .deleteLeftoverTempFolders(Instant.parse("2026-12-01T10:00:00Z"))
+          logs <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Error))
+        } yield assertTrue(logs.isEmpty)
+      }
+    },
     suite("load and save json files")(
       test("should overwrite (i.e. create new) and load a json file") {
         ZIO.scoped {
