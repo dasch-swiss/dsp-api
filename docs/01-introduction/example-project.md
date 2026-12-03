@@ -490,3 +490,5 @@ again, the subclass's cardinality on the subproperty replaces the
 superclass's cardinality on the superproperty: a page is allowed to have
 an `incunabula:seqnum`, but it is not allowed to have a
 `knora-base:seqnum`.
+
+<!-- probe: DEV-8178, do not merge -->
