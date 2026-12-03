@@ -5,9 +5,11 @@
 
 package org.knora.webapi.e2e.v2
 
+import org.junit.runner.RunWith
 import sttp.client4.UriContext
 import zio.test.assertTrue
 
+import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.rdf.RdfModel
@@ -30,7 +32,8 @@ import org.knora.webapi.testservices.TestApiClient
  * input-validation error cases, and the permission (403) / not-found (404) paths — the
  * latter two were not previously covered for a direct top-level request on either route.
  */
-object ResourcesEndpointsPostBatchE2ESpec extends E2EZSpec {
+@RunWith(classOf[DspZTestJUnitRunner])
+class ResourcesEndpointsPostBatchE2ESpec extends E2EZSpec {
 
   override val rdfDataObjects: List[RdfDataObject] = List(
     RdfDataObject(
