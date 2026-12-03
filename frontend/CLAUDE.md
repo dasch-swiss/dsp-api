@@ -28,7 +28,7 @@ The main application is **DSP-APP** - a user interface for the Swiss National Da
 
 ## Essential Development Commands
 
-Standard commands are `just` recipes (`just --list`); `just test-files -- <paths>` runs only the Jest targets that depend on those paths; the OpenAPI client has `just openapi-generate`, `just openapi-check` and `just openapi-update`. Regenerating the generated OpenAPI client has a deploy-coupling gotcha — `check-openapi-sync` compares the vendored spec against the live dev API, so a red check is *expected* until the dsp-api change is deployed to dev. **Never edit the vendored spec to silence it.** Use the `/update-openapi-client` skill for the full sequence.
+Standard commands are `just` recipes (`just --list`); `just test-files -- <paths>` runs only the Jest targets that depend on those paths; the OpenAPI client is generated at build time from `//modules/webapi:openapi_spec`, and a change that adds or removes a generated file runs `just openapi-generate` and commits `tools/openapi/openapi_files.bzl` (the `/update-openapi-client` skill).
 
 ## Coding Conventions
 
@@ -79,8 +79,7 @@ Multi-language support with translation files in:
 - Domains read through **dsp-js models** (`ReadProject`, `ReadResource`, `CreateResource`, …)
   require changes to the dsp-js models in `libs/dsp-js/` — regenerating the OpenAPI client does
   **not** surface the field there. Project data, resources, and values go through dsp-js.
-- Endpoints consumed through the **generated OpenAPI client** only need
-  `just openapi-update` after the API is deployed to dev.
+- Endpoints consumed through the **generated OpenAPI client** are generated from the API in the same checkout; a new endpoint or model needs only `just openapi-generate` and the refreshed `tools/openapi/openapi_files.bzl`, in the same PR as the API change.
 
 If a new backend field "doesn't arrive" in the UI, check which client the reading code uses
 before debugging further.

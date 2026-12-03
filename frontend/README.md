@@ -21,7 +21,7 @@ just install   # npm dependencies from pnpm-lock.yaml
 just test      # every Bazel test target
 ```
 
-Requires a running [DSP-API](https://github.com/dasch-swiss/dsp-api) backend. `just e2e-stack-up` starts
+Requires a running [DSP-API](https://github.com/dasch-swiss/dsp-api) backend. `just e2e-stack-up` builds the API, Sipi and Fuseki images from the checkout and starts
 it from the repository root with a fresh test database and `just e2e-stack-down` stops it.
 
 Every PR that touches `apps/dsp-app/src/` or `libs/` gets an automatic live preview deployed to Google Cloud Run — the URL is posted as a PR comment. You can also trigger a preview for any branch manually via the [PR Preview](https://github.com/dasch-swiss/dsp-api/actions/workflows/app-cloud-run-pr-preview.yml) workflow. To publish a Docker image directly from any branch (e.g. for a hotfix), trigger the [Publish from branch](https://github.com/dasch-swiss/dsp-api/actions/workflows/app-publish-from-branch.yml) workflow manually.
@@ -55,16 +55,11 @@ Library path aliases are defined in [tsconfig.base.json](https://github.com/dasc
 
 ### OpenAPI Client Generation
 
-The TypeScript client for DSP-API is auto-generated from the OpenAPI spec:
+The TypeScript client for DSP-API is generated in a Bazel action from the OpenAPI spec of the API in the same checkout (`//modules/webapi:openapi_spec`).
 
 ```shell
-just openapi-check     # Check if the vendored spec matches the dev API's
-just openapi-update    # Update the spec and regenerate the client
-just openapi-generate  # Regenerate from the local spec only
+just openapi-generate  # Refresh the generated file list and copy the client to the gitignored src/generated for the IDE
 ```
-
-Bazel generates the client in a build action; `just openapi-generate` also copies it to the gitignored
-`src/generated` for the IDE.
 
 See [OpenAPI Client README](https://github.com/dasch-swiss/dsp-api/blob/main/frontend/libs/vre/3rd-party-services/open-api/README.md) for full details.
 

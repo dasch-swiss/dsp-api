@@ -271,7 +271,7 @@ describe('AppErrorHandler', () => {
    */
   describe('409 conflict', () => {
     it('surfaces the { message } of an OpenAPI-declared ConflictException', () => {
-      // The shape every 409 in the vendored spec answers with, reaching the handler through the
+      // The shape every 409 in the API's OpenAPI spec answers with, reaching the handler through the
       // generated client as an HttpErrorResponse.
       handler.handleError(
         new HttpErrorResponse({

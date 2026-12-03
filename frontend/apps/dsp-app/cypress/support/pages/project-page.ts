@@ -1,5 +1,5 @@
 // The generated OpenAPI client's Project model types shortcode/shortname/longname as
-// { value: string } wrapper objects (per dsp-api_spec.yaml), but the live admin API
+// { value: string } wrapper objects (per the API's OpenAPI spec), but the live admin API
 // returns plain strings for these fields, confirmed by a failing e2e run against it.
 // dsp-js's admin Project model (also used by the real app for this exact endpoint)
 // types them correctly, so use its response shape here instead.

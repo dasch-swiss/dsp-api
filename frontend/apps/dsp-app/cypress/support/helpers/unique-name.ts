@@ -27,8 +27,7 @@ const containsReservedWord = (name: string): boolean => {
  * Bare `faker.lorem.word()` draws from a ~1000-word dictionary, so two calls in
  * the same test (or a clash with a reset-database default) intermittently
  * collide, the submit button stays disabled, and `cy.click()` fails with
- * "this element is `disabled`". This flakiness — not any API change — is what
- * stalls the auto-generated OpenAPI spec-bump PRs.
+ * "this element is `disabled`".
  *
  * The counter suffix makes the name unique; the leading lowercase letter keeps
  * it regex-valid and clear of the `v|V` + digit lookahead; the reserved-word

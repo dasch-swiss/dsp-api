@@ -7,7 +7,7 @@ This documentation is intended for the internal DaSCH development team.
 Install [Nix](https://nixos.org/download/) with flakes enabled (the Determinate installer CI uses
 enables them), [direnv](https://direnv.net/) with its shell hook and
 [nix-direnv](https://github.com/nix-community/nix-direnv). Docker is needed only for the dsp-api stack
-the Cypress suite runs against (`just e2e-stack-up`, which starts dsp-api from the repository root) and for the image recipes. In `frontend/`, `direnv allow` enters the
+the Cypress suite runs against (`just e2e-stack-up`, which builds and loads the API, Sipi and Fuseki images from the checkout with Bazel, then starts dsp-api from the repository root) and for the image recipes. In `frontend/`, `direnv allow` enters the
 `frontend` dev shell (`nix develop ..#frontend`), which provides Bazel, `just`, pnpm, Node and Playwright's browsers. Then:
 
 ```shell
