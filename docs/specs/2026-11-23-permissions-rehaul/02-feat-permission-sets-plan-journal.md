@@ -31,6 +31,7 @@ status: in-progress
 | 4 | reviewed | dsp-api@bc9a598f2 | 1 |
 | 5 | reviewed | dsp-api@eb0b4f66d | 1 |
 | 6 | reviewed | dsp-api@d77082c28 | 1 |
+| 7 | reviewed | dsp-api@07426c307 | 1 |
 
 ## Chunk queue
 
@@ -63,6 +64,9 @@ status: in-progress
 | 6.1 | dsp-api | complete | 5a0bbf9b4 | migration import sanitizes the bag (Jena two-pass stream) and backfills the project data graph, failing if an object stays unlinked; e2e round trip and forged-bag specs | none |
 | 6.2 | dsp-api | complete | f3bdb323b | PermissionSetConsistency: distinct (literal, set) pairs compared in Scala, plus one-sided counts; IT spec | none |
 | 6.3 | dsp-api | complete | bee9d7aeb, b6aa57c4b | review fixes: admin.nq sanitized too (its admin graph is uploaded as-is); unparseable data literals rejected before upload; COUNT(DISTINCT); ARCH-MAP and migration docs | none |
+| 7.1 | dsp-api | complete | 3fc2e498b | characterization e2e: Gravsearch, full-text and label search counts and short pages pinned on a self-contained 0877 fixture | none |
+| 7.2 | dsp-api | complete | 155abaf08 | PermissionSetReadCheck FILTER EXISTS fragment (grants only in the sets graph); goldens per user kind; IT equivalence with getUserPermissionADM over the dev sets | none |
+| 7.3 | dsp-api | complete | 1030e5e07, e1b164fe1 | review fixes: ProjectAdminAll branch independent of the link; fails closed on an unbound project (BOUND outside EXISTS); distinctive reserved variables; IT covers unlinked and forged objects with exact counts; ARCH-MAP rule | none |
 
 ## Deferrals
 
@@ -120,3 +124,5 @@ status: in-progress
   endpoint or startup hook; decide at ship
 - Phase 7: the read check must take grants only from the permission-sets graph (`GRAPH <.../permissionsets>`),
   so a link or grant written into another graph is never trusted (Phase 6 security review)
+- Phase 7: after the review fixes: test-unit green; test-it PermissionSetReadCheckSemanticsSpec 4 tests and full test-it 1036
+  tests green (before the fixes); characterization e2e 5 tests green; port 3333 free for each run

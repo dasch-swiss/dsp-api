@@ -304,15 +304,15 @@ literal later must migrate it.
 
 #### Phase 7: Read check and characterization tests
 
-- [ ] Add the read check as one `sparql"..."` `Fragment` builder taking the object variable, its project
+- [x] Add the read check as one `sparql"..."` `Fragment` builder taking the object variable, its project
   variable and the requesting domain `User`. It covers:
     - global principals as `UNDEF` rows;
     - membership groups paired with their project, from `groupsPerProject`;
     - the creator branch, left out for anonymous users;
     - a `ProjectAdminAll` projects branch;
     - no check at all for SystemAdmin and the system user.
-- [ ] Golden test of the rendered check for each user kind.
-- [ ] Integration test: with the 61 dev sets loaded, the check's verdict equals
+- [x] Golden test of the rendered check for each user kind.
+- [x] Integration test: with the 61 dev sets loaded, the check's verdict equals
   `PermissionUtilADM.getUserPermissionADM` for every set and every user kind:
     - anonymous;
     - known user;
@@ -324,7 +324,7 @@ literal later must migrate it.
     - a group holding `ProjectAdminAll` that is not ProjectAdmin.
 
   Catches any drift between the store check and the Scala check.
-- [ ] Self-contained fixture, with links and sets, for one project:
+- [x] Self-contained fixture, with links and sets, for one project:
     - an anonymous user cannot see some resources;
     - an anonymous user cannot see some values of visible resources;
     - a link points to a resource in another project;
@@ -333,10 +333,10 @@ literal later must migrate it.
     - a standoff link value has `CR SystemUser`;
     - the data's natural order differs from the sort order (dasch-specs learning
       `test-failures/alphabetical-test-data-masks-ordering.md`).
-- [ ] Characterization test for Gravsearch, full-text search and search by label, recording today's counts and
+- [x] Characterization test for Gravsearch, full-text search and search by label, recording today's counts and
   pages for that user, wrong counts included. The expected values change in Phase 8.
-- [ ] Run `just test-unit` and `just test-it`; they pass.
-- [ ] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
+- [x] Run `just test-unit` and `just test-it`; they pass.
+- [x] Phase review: adversarial review of this phase's commits; verified findings fixed before the next phase starts
 
 #### Phase 8: Searches use the read check
 
