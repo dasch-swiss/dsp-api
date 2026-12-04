@@ -339,7 +339,10 @@ export class OntologyEditService {
     return this._dspApiConnection.v2.onto.canDeleteCardinalityFromResourceClass(updateOntology);
   }
 
-  /** Saves the form order of the class's properties; emits the API's answer, or errors, once. */
+  /**
+   * Saves the form order of the class's own properties; the API rejects an order naming an inherited one. Emits the
+   * API's answer, or errors, once.
+   */
   updateGuiOrderOfClassProperties$(classId: string, properties: IHasProperty[]) {
     const updateOntology = MakeOntologyFor.updateCardinalityOfResourceClass(this.ctx, classId, properties);
     return this._dspApiConnection.v2.onto.replaceGuiOrderOfCardinalities(updateOntology).pipe(take(1));
