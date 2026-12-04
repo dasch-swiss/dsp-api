@@ -8,7 +8,7 @@ Agent reference card for the **review phase**. Pair with `CONVENTIONS.md` (work 
 
 - [ ] `just check` passes (scalafmt formatting, license headers, the relative-import and authorization lints via Bazel, markdownlint via the Nix dev shell)
 - [ ] `bazel test` (or `just test-unit` / `test-it` / `test-e2e`) passes; integration / E2E tests cover changed behaviour
-- [ ] The PR meets the "Before a merge" checklist in `docs/development/commit-conventions.md` (curated history with one commit per scope per slice, comments cleaned, `just commit-lint`, the `eng.yaml` reviewers with no Critical or Warning finding left)
+- [ ] The PR meets the "Before a merge" checklist in `docs/commit-conventions.md` (curated history with one commit per scope per slice, comments cleaned, `just commit-lint`, the `eng.yaml` reviewers with no Critical or Warning finding left)
 - [ ] Soft: each commit builds and passes its tests on its own, so `git bisect` can land on it (a recommendation, not a blocker)
 - [ ] "Knora" not used in free-form human-readable text (commit messages, PR titles, docs prose, comments) — exempt: legacy packages, class names, and identifiers naming the `knora-base` / `knora-admin` ontologies
 - [ ] Every new source file has the Apache-2.0 + SPDX header (`//tools/license:spdx_header_check`; insert via `just header-fix`)
@@ -31,7 +31,7 @@ Agent reference card for the **review phase**. Pair with `CONVENTIONS.md` (work 
 - [ ] `AuthorizationRestService.ensure*` results are re-used (don't reload the project / group after the auth call returned it)
 - [ ] Request / response DTOs live next to the `*Endpoints` (sibling object or `*RequestsAndResponses.scala`), not in a separate `model/` package
 - [ ] Every `.example(...)` an endpoint adds or changes is a constant: no random value (`makeNew`, a random UUID), no clock, no stamped build value (`BuildInfo`, `VersionResponse.current`), including through an `object` value; `OpenApiSpecGeneratorSpec` sees class-level randomness only
-- [ ] No new cross-context read or write bypasses a port: a slice does not import another slice's `repo/*Query` classes or run SPARQL against another context's named graph; new needs are a trait in the consumer's `ports` package plus a `<Port>Live` adapter in the provider (`docs/adr/0011-cross-context-access-ports-and-adapters.md`; whole-graph movement by Project Migration is the only exception)
+- [ ] No new cross-context read or write bypasses a contract: a slice does not import another slice's `repo/*Query` classes or run SPARQL against another context's named graph; a new need is an operation in the provider's `contract` (with its `<Contract>InMemory` double and contract suite) plus a gateway in the consumer's `gateways` package, implemented there as `<Gateway>Live`; no new `ports` traits (`docs/adr/0011-cross-context-access-ports-and-adapters.md`; whole-graph movement by Project Migration is the only exception)
 
 ### IRI handling
 
@@ -78,7 +78,7 @@ Agent reference card for the **review phase**. Pair with `CONVENTIONS.md` (work 
 ### Tests
 
 - [ ] **Every new feature/endpoint is actually tested — flag it when it is not.** Logic (parsers, query builders, services) has unit tests, and user-facing behaviour has an integration/E2E round-trip (e.g. write → read-back reflects the change). A feature whose only "test" is that it compiles is under-tested; say so in the review.
-- [ ] New tests: `object XSpec extends ZIOSpecDefault`; layers via `.provide(...)`; `TestAspect.withLiveClock` for time-dependent tests
+- [ ] New tests: `@RunWith(classOf[DspZTestJUnitRunner]) class XSpec extends ZIOSpecDefault` (an `object` or unannotated spec never runs under Bazel); layers via `.provide(...)`; `TestAspect.withLiveClock` for time-dependent tests
 - [ ] Test data added in the right place — self-contained fixtures next to the component preferred over additions to shared `test_data/` sets
 - [ ] When adding to a shared dataset, an actual *instance* of the scenario is added (not just relying on schema support)
 - [ ] Tests do not assert insertion order of repeated RDF literals (sorted lists or sets); if result order matters in production, it is `ORDER BY` in the query, not post-hoc sorting

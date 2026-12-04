@@ -15,8 +15,8 @@ do inside a Project, has one owner.
   context.
 - Fine-grained object-access enforcement stays with the context that owns the protected object.
 - `UserIri` is a shared-kernel value type. User, Group, and permission details cross a context
-  boundary only through a port the consuming context declares, and Identity & Access implements
-  those adapters, for example the ports Project Migration needs for export
+  boundary only through the contract Identity & Access publishes, which each consumer calls from its
+  own gateway, for example for the reads Project Migration needs for export
   ([ADR-0011](../../adr/0011-cross-context-access-ports-and-adapters.md)).
 
 ## Language
@@ -97,8 +97,8 @@ _Avoid_: Administrative permission
   SystemAdminOrExportService **Policy** accepts it, and every other endpoint answers 401.
 - **Resources & Values** evaluates its **Object-access permissions** against a **Permission profile**
   using the shared **Permission policy**.
-- **Project Migration** and **Operations** read Users, Groups, and permissions through ports they
-  declare and **Identity & Access** implements.
+- **Project Migration** and **Operations** read Users, Groups, and permissions through the contract
+  **Identity & Access** publishes, each from its own gateway.
 
 ## Example dialogue
 

@@ -23,7 +23,7 @@ Scala 3, ZIO 2, Tapir, zio-json, Bazel. Package root: `org.knora.webapi` (new co
 ### Services
 
 - `final class ServiceName(dep: Dep, …)` (plain params, no `val`, not `case class`) with `val layer = ZLayer.derive[ServiceName]` in the companion. No trait + `*Live` split for new domain services.
-- **Carve-out**: trait + `*Live` is allowed for repos and other seams that need in-memory test doubles (`KnoraGroupRepo` / `KnoraGroupRepoLive`, `OntologyRepo`, `JwtService`, `Authenticator`). New repo traits ship an in-memory companion at `modules/webapi/src/test/.../service/<Name>InMemory.scala`. It is also allowed for cross-context **ports** (`docs/adr/0011-cross-context-access-ports-and-adapters.md`): the consumer declares the trait in its `ports` package, the provider implements `<Port>Live` next to its data, `LayersLive` wires it, and a `<Port>InMemory` double lives in the consumer's tests.
+- **Carve-out**: trait + `*Live` is allowed for repos and other seams that need in-memory test doubles (`KnoraGroupRepo` / `KnoraGroupRepoLive`, `OntologyRepo`, `JwtService`, `Authenticator`). New repo traits ship an in-memory companion at `modules/webapi/src/test/.../service/<Name>InMemory.scala`. It is also allowed for cross-context access (`docs/adr/0011-cross-context-access-ports-and-adapters.md`): the provider's **contract** is a trait in `slice/<b>/contract` with a `<Contract>InMemory` double and a contract suite run against both; the consumer's **gateway** is a trait in `slice/<a>/gateways`, implemented there as `<Gateway>Live` by calling that contract and tested against the double; `LayersLive` wires both. Existing `ports` with provider-side `<Port>Live` stay until migrated; add no new ones.
 
 ### API layer — three-tier split (mandatory)
 
@@ -184,7 +184,8 @@ Do **not** use "Knora" in free-form human-readable text — commit messages, PR 
 ## Testing Conventions
 
 - **Every feature is tested.** Logic (parsers, query builders, services) gets unit tests; user-facing behaviour gets an integration/E2E round-trip (write → read-back reflects the change). "It compiles" is not coverage — a feature merged without tests should be flagged in review (see `REVIEW.md`).
-- `object XSpec extends ZIOSpecDefault`; `suite("X should")(test("...") { … })`; layers via `.provide(...)`. Use `TestAspect.withLiveClock` for time-dependent tests.
+- `@RunWith(classOf[DspZTestJUnitRunner]) class XSpec extends ZIOSpecDefault` (or `extends E2EZSpec`); `suite("X should")(test("...") { … })`; layers via `.provide(...)`. Use `TestAspect.withLiveClock` for time-dependent tests.
+- A spec must be a `class` annotated `@RunWith(classOf[DspZTestJUnitRunner])` (`org.junit.runner.RunWith`, `org.knora.testrunner.DspZTestJUnitRunner`). Bazel's test discovery runs only classes with `@RunWith` or JUnit `@Test` methods: an `object` spec, or one without the annotation, compiles and is silently never run.
 - New repo traits ship an in-memory companion under `modules/webapi/src/test/.../service/<Name>InMemory.scala`.
 - Test data: prefer self-contained fixtures next to the component. Only fall back to shared `test_data/` sets when unavoidable. When adding to a shared set, verify an actual *instance* of the scenario exists — not just that the schema supports it.
 - Repeated datatype triples are **unordered** — never assert their insertion order in tests (use sorted lists or sets; entity reads sort small literal lists at the read boundary, see `keywords` / `defaultDataAuthorship` in `KnoraProjectRepoLive`). If result order matters in production, it is `ORDER BY` in the query, not post-hoc sorting. See `docs/development/sparql-queries.md` § Repeated Properties Have No Order.
@@ -196,13 +197,13 @@ Do **not** use "Knora" in free-form human-readable text — commit messages, PR 
 PRs are rebase-merged: curate the branch into one `type(scope): subject` commit per scope per slice (a plan phase,
 or a feature within it, inside one `ARCH-MAP.md` component); the `Commit hygiene` check and `just commit-lint`
 enforce the types, the mandatory scope, the 100-commit limit and a linear branch. Types, scopes, granularity, commit
-bodies, stacks, the PR description and the checks before a merge: `docs/development/commit-conventions.md`.
+bodies, stacks, the PR description and the checks before a merge: `docs/commit-conventions.md`.
 Before writing a commit or PR title, read `git log origin/main` to match the current style. To pick reviewers, take
 the recent authors of the touched files: `git log origin/main --format='%an' -n 20 -- <paths> | sort | uniq -c`.
 
 ## PR Template
 
-`.github/pull_request_template.md`; what goes in each section is in `docs/development/commit-conventions.md`
+`.github/pull_request_template.md`; what goes in each section is in `docs/commit-conventions.md`
 § PR description.
 
 ## Where to go for depth
@@ -215,5 +216,6 @@ the recent authors of the touched files: `git log origin/main --format='%an' -n 
 - `docs/development/text-value-type-parity.md` — three-write-path parity for text-value-type IRIs and scalar decimals
 - `docs/development/sparql-queries.md` — SPARQL: new code with the `sparql"..."` interpolator, grandfathered rdf4j SparqlBuilder
 - `docs/development/shacl-shapes.md` — SHACL shape files, layering, `sh:description`/`sh:not`/`sh:message` conventions, testing
-- `docs/adr/0011-cross-context-access-ports-and-adapters.md` - how contexts may depend on each other (ports, adapters, graph sovereignty)
+- `docs/adr/0011-cross-context-access-ports-and-adapters.md` - how contexts may depend on each other (contracts, gateways, graph sovereignty, sagas)
+- `docs/adr/0016-bulk-import-saga.md` - Bulk Import as a context run as a saga
 - `docs/adr/` — architectural decisions

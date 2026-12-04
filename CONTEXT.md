@@ -64,7 +64,7 @@ These are technical ownership, not additional VRE domains:
 | **Application composition** | Configuration, concrete adapter selection, ZIO assembly, startup, and routes |
 
 The table is not an instruction to create one target per row. A domain normally begins as one deep
-production module. Additional targets are justified only by real adapters, a `ports` package, or
+production module. Additional targets are justified only by real adapters, a `contract` package, or
 cross-domain test support.
 
 ## Context map
@@ -75,18 +75,20 @@ cross-domain test support.
 - **Resources & Values to Projects + Identity & Access + Data Model + Assets**: Resources are
   project-owned, conform to a Data Model, are protected by permission profiles/policy, and may
   reference Assets.
-- **Search to Data Model + Resources & Values + Projects, through ports**: Search declares a
-  `ResourceSearch` port that Resources & Values implements, consumes the Data Model projection port, and
-  declares a `ProjectDataGraphs` port that Projects implements. Target: Search no longer depends on
+- **Search to Data Model + Resources & Values + Projects, through contracts**: Search's `ResourceSearch`
+  gateway calls Resources & Values' contract, its Data Model projection gateway calls Data Model's
+  contract, and Projects implements Search's `ProjectDataGraphs` port (the earlier port form, kept until
+  migrated). Target: Search no longer depends on
   the RDF platform. Today only `ProjectDataGraphs` exists; Gravsearch translation still runs in Search
   against `TriplestoreService`.
 - **Project Migration to Projects + Identity & Access + Data Model + Resources & Values + Assets +
-  RDF platform**: migration coordinates the VRE contexts through ports; its RDF platform edge covers
+  RDF platform**: migration coordinates the VRE contexts through their contracts; its RDF platform edge covers
   whole-graph movement only.
 - **FAIR to Projects + Data Model + Resources & Values + Assets, through ports**: FAIR declares
   `FairResources`, `FairProjects`, `FairClasses` and `FairAssets` in `slice/fair/ports`; each
-  provider implements its own `<Port>Live`.
-- **Operations to ports implemented by the contexts it coordinates** (ADR-0011).
+  provider implements its own `<Port>Live`. These earlier-form ports stay until migrated to gateways
+  (ADR-0011 decision 9).
+- **Operations to the contracts of the contexts it coordinates** (ADR-0011).
 - **Authentication to Identity & Access**: authenticated requests carry an effective identity and
   permission profile.
 - **HTTP delivery to domain interfaces**: delivery translates but does not define domain meaning.
@@ -98,16 +100,15 @@ cross-domain test support.
 Protecting model evolution requires Data Model to ask whether a Class or Property is used by any
 Resource. Today this is raw cross-context SPARQL.
 
-The target is an `InstanceUsage` port that Data Model declares in `slice/ontology/ports` and that
-Resources & Values implements as `InstanceUsageLive` in `slice/resources/repo`. `LayersLive` wires
-the adapter. The compile-time edge remains Resources & Values to Data Model, so the graph stays
-acyclic. This is worked example 1 of
+The target is an `InstanceUsage` gateway that Data Model declares in `slice/ontology/gateways` and
+implements there as `InstanceUsageLive` by calling Resources & Values' contract. The compile-time edge
+is Data Model to Resources & Values' contract. This is worked example 1 of
 [ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md).
 
 **Ratchet:** existing cross-context SPARQL may stay until the owning context is extracted. New
-cross-context reads and writes go through a port declared by the consuming context
-([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) decision 9). Search is not
-meant to be an intrinsic RDF-platform user: its query translation is to move behind a port implemented
+cross-context reads and writes go through the provider's contract and a gateway declared by the
+consuming context ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) decision 9). Search is not
+meant to be an intrinsic RDF-platform user: its query translation is to move behind a contract operation
 by Resources & Values (not done yet). Project Migration's whole-graph movement is the single platform exception
 (decision 10).
 
@@ -192,7 +193,8 @@ Identifier value types such as `ProjectIri`, `UserIri`, and `ResourceIri` mean t
 everywhere, so they are shared concepts and live in the shared kernel, the Foundation primitives
 module. That says nothing about the data behind the identifier. The context owning the referenced
 entity stays the sole reader and writer of its data, and details about that entity reach another
-context only through a port the consuming context declares
+context only through the contract the owning context publishes, called from the consuming context's
+gateway
 ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) decisions 6 and 7).
 
 `SmartIri` remains a temporary compatibility implementation while callers move to the explicit
@@ -237,13 +239,13 @@ is intentionally small:
 1. Domain implementations do not import HTTP delivery, application composition, or concrete RDF
    implementations.
 2. Identifier value types are shared-kernel concepts; entity details cross a context boundary only
-   through a consumer-defined port
+   through the provider's contract, reached by a consumer gateway
    ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md)).
 3. Context-specific RDF meaning stays in an adapter owned by that context.
 4. `messages`, `responders`, `store`, and `common` are migration locations, not target modules.
-5. New cross-context reads and writes go through a port declared in the consumer's `ports` package
-   and implemented by the provider next to its data; a context may depend on another context's
-   `ports` package and on nothing else of it
+5. New cross-context reads and writes go through a gateway in the consumer's `gateways` package that
+   calls the provider's `contract`; only a context's `gateways` may depend on another context, and
+   only on its `contract` package
    ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md)).
 6. Visibility is private by default.
 7. Tests cross the same public interface as production callers unless deliberate test support is
@@ -320,19 +322,26 @@ _Avoid_: Object-access authorization
 A coarse JWT grant used to gate an endpoint.
 _Avoid_: Object-access permission
 
-**Port**:
-A trait declared by a consuming context in its own `ports` package, describing exactly what that
-context needs from another context.
-_Avoid_: Published interface, contract crate, API
+**Contract**:
+The operations a providing context publishes for other contexts: a Scala trait in its own `contract`
+package, with its request and response types, a `<Contract>InMemory` test double and a contract
+suite run against both.
+_Avoid_: Port, published interface, API
 
-**Adapter**:
-The provider-owned implementation of another context's Port, named `<Port>Live` and living next to
-the provider's data.
-_Avoid_: Shim, bridge
+**Gateway**:
+A trait a consuming context declares in its own `gateways` package, in its own terms, and
+implements there as `<Gateway>Live` by calling the provider's Contract.
+_Avoid_: Port, adapter, shim, bridge
+
+**Port**:
+The earlier form of a Gateway: a trait in the consumer's `ports` package implemented by the provider
+as `<Port>Live`. Existing Ports stay until migrated
+([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) decision 9); no new ones.
+_Avoid_: for new code, use Contract and Gateway
 
 **InstanceUsage**:
-The Data Model-owned Port for asking whether a Class or Property is used by Resources, implemented
-by a Resources & Values Adapter.
+The Data Model Gateway for asking whether a Class or Property is used by Resources, implemented by
+calling Resources & Values' Contract.
 _Avoid_: Raw cross-context SPARQL
 
 **Ratchet**:
@@ -367,7 +376,7 @@ Settled:
 - Authorization is distributed.
 - RDF access is a technical platform with context-owned adapters, not a shared domain kernel.
 - Project Migration is VRE handoff, not archival custody.
-- Cross-context access is by consumer-defined ports and provider-owned adapters
+- Cross-context access is by provider contracts and consumer gateways
   ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md)).
 - Identifiers are shared-kernel value types; no provider-published identifier contracts.
 

@@ -21,7 +21,7 @@ However, **do not use "Knora" in human-readable text**: PR titles, commit messag
 
 PRs are rebase-merged, so every branch commit lands on `main` verbatim: curate the branch before merge, into one
 `type(scope): subject` commit per scope per slice. The rules (types, scopes, granularity, commit bodies, stacks, PR
-description, the checks before a merge) are in `docs/development/commit-conventions.md`; check with
+description, the checks before a merge) are in `docs/commit-conventions.md`; check with
 `just commit-lint`.
 
 ## Specs
@@ -73,7 +73,8 @@ component they are about. Categories are the eng learnings categories (`configur
 
 **Testing:**
 
-- Run a single test target: `bazel test //modules/webapi:test` (filter with `--test_filter=*TestClassName*`)
+- Run a single test target: `bazel test //modules/webapi:test` (filter with `--test_filter=TestClassName`; the filter is a Java regex, so a
+  leading `*` fails the run)
 - Run one module's tests: `bazel test //modules/webapi:test`
 - Integration tests use `latest` Sipi image by default. To use exact git version locally, set `SIPI_USE_EXACT_VERSION=true` or build with `just docker-build-sipi-image`.
 - `just test-unit` - Run all pure-JVM unit tests (webapi, ingest, bagit, jwt, shacl-validator, sparql-builder)

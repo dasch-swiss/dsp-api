@@ -14,8 +14,8 @@ the dependency graph.
 - Bulk named-graph movement may use the RDF platform directly. It is the single platform exception
   to graph sovereignty, because it moves graphs as opaque units without interpreting their triples
   ([ADR-0011](../../adr/0011-cross-context-access-ports-and-adapters.md) decision 10).
-- Reads of Projects, Identity & Access, and permission data go through ports that Project Migration
-  declares in its own `ports` package, implemented by those contexts as adapters next to their data
+- Reads of Projects, Identity & Access, and permission data go through the contracts those contexts
+  publish, called from gateways in Project Migration's own `gateways` package
   ([ADR-0011](../../adr/0011-cross-context-access-ports-and-adapters.md), worked example 3).
 - Project Migration hands data out of or into the VRE. It is not the Archive and does not own
   archival custody or long-term preservation.
@@ -49,7 +49,7 @@ _Avoid_: General permission for cross-context SPARQL
 - **Project Migration** depends on **Projects**, **Identity & Access**, **Data Model**,
   **Resources & Values**, **Assets**, and the **RDF platform**.
 - **Project Migration** uses the **RDF platform** for **Bulk graph movement** only; every other
-  cross-context read goes through a port it declares and the owning context implements.
+  cross-context read goes through the owning context's contract, from a gateway it declares.
 
 ## Example dialogue
 
@@ -57,7 +57,7 @@ _Avoid_: General permission for cross-context SPARQL
 > moving the named graph?"
 >
 > **Domain expert:** "No. **Bulk graph movement** is the only direct RDF use here. Groups come from
-> a port export declares, which **Identity & Access** implements."
+> a gateway export declares, calling the contract **Identity & Access** publishes."
 >
 > **Dev:** "Is the **Migration bundle** the archival package then?"
 >
