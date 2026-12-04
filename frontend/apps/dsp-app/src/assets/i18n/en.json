@@ -1286,6 +1286,9 @@
     }
   },
   "ui": {
+    "updateBanner": {
+      "message": "DSP is being updated. Your request will be sent again in a moment."
+    },
     "common": {
       "actions": {
         "cancel": "Cancel",

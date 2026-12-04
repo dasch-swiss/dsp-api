@@ -47,3 +47,4 @@ export { FeatureTourComponent, type FeatureTourStep } from './lib/feature-tour/f
 export { FeatureTourTeaserComponent } from './lib/feature-tour/feature-tour-teaser.component';
 export { CalendarMarkerComponent, type CalendarFacts, type CalendarReading } from './lib/calendar-marker.component';
 export { CalendarDateService, WEEKDAY_KEYS } from './lib/calendar-date/calendar-date.service';
+export * from './lib/update-banner/update-banner.component';
