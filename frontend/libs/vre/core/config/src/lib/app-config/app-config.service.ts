@@ -1,5 +1,6 @@
-import { Inject, Injectable } from '@angular/core';
+import { Inject, inject, Injectable } from '@angular/core';
 import { KnoraApiConfig } from '@dasch-swiss/dsp-js';
+import { UpdateRetryStatusService } from '@dasch-swiss/vre/ui/notification';
 import { AppConfig } from './app-config';
 import { AppConfigToken } from './dsp-api-tokens';
 import { DspAppConfig } from './dsp-app-config';
@@ -20,6 +21,7 @@ export class AppConfigService {
   private readonly _dspAppConfig: DspAppConfig;
   private readonly _dspInstrumentationConfig: DspInstrumentationConfig;
   private readonly _dspFeatureFlagsConfig: DspFeatureFlagsConfig;
+  private readonly _retryStatus = inject(UpdateRetryStatusService);
 
   /**
    * Watch out for AppConfig. The config.json is simply pressed into
@@ -52,7 +54,12 @@ export class AppConfigService {
       c.apiPort,
       c.apiPath,
       c.jsonWebToken,
-      c.logErrors
+      c.logErrors,
+      {
+        retryPolicy: true,
+        onRetryStart: () => this._retryStatus.retryStarted(),
+        onRetryEnd: () => this._retryStatus.retryEnded(),
+      }
     );
 
     // init iiif configuration

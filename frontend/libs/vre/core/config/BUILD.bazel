@@ -19,5 +19,6 @@ vre_library(
         "//frontend:node_modules/rxjs",
         "//frontend:node_modules/zod",
         "//frontend/libs/dsp-js",
+        "//frontend/libs/vre/ui/notification",
     ],
 )
