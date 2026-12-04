@@ -80,6 +80,11 @@ th.movable {
   box-shadow: 4px 0 6px -4px rgba($black, 0.18);
 }
 
+// The actions column, kept in view at the end, as the frozen one: shadowed while columns go on under it.
+.more-right .actions-cell {
+  box-shadow: -4px 0 6px -4px rgba($black, 0.18);
+}
+
 // A filter's options, in its column header's menu.
 mat-radio-group {
   display: flex;
