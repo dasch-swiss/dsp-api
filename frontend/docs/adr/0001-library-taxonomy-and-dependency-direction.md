@@ -59,7 +59,7 @@ The composition root that makes page-to-page imports unnecessary already exists 
 
 4. **The type and scope are the truth. The folder is a hint.** (**review**)
 
-   `libs/vre/ui/notification` contains one implementation file, `app-notification.service.ts`, a service wrapping `MatSnackBar`. It is `type:util`, not `type:ui`. Once tagged honestly, the `core/error-handler -> ui/notification` edge is legal and was never the real problem; the folder name was. Folders are renamed to match tags opportunistically, never urgently, because a rename touches every importer and buys nothing the tag does not already buy.
+   `libs/vre/ui/notification` contains two services and no component: `app-notification.service.ts`, wrapping `MatSnackBar`, and `update-retry-status.service.ts`, the count of requests being resent while DSP-API is updated. It is `type:util`, not `type:ui`. Once tagged honestly, the `core/error-handler -> ui/notification` edge is legal and was never the real problem; the folder name was. Folders are renamed to match tags opportunistically, never urgently, because a rename touches every importer and buys nothing the tag does not already buy.
 
 5. **Stories are outside the boundary graph.** (**structure**)
 
