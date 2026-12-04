@@ -21,8 +21,8 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Bazel package**: `//frontend/libs/dsp-js`
 - **Paths**: `libs/dsp-js/**`
 - **Purpose**: The hand-written DSP-API client covering the v2 (JSON-LD) and admin surfaces, with the domain model as decorated classes. Also published to NPM, so its public surface is a external contract, not just an internal one.
-- **Key entities**: `KnoraApiConnection`, `KnoraApiConfig`, `ReadResource`, `ReadValue`, `ReadOntology`, `ResourceClassDefinition`, `ResourcePropertyDefinition`, `IHasProperty`, `Cardinality`, `Constants`, `ListNodeV2`, `ReadProject`, `ReadUser`, `PermissionUtil`, `ResourcesConversionUtil`, `OntologyConversionUtil`, `ApiResponseError`
-- **Public interface**: `src/index.ts`, 236 named exports across 194 statements, no `export *`. Endpoints are reached only through `KnoraApiConnection` (`connection.v2.res`, `connection.admin.projectsEndpoint`); the endpoint classes, the caches and every converter are internal.
+- **Key entities**: `KnoraApiConnection`, `KnoraApiConfig`, `ReadResource`, `ReadValue`, `ReadOntology`, `ResourceClassDefinition`, `ResourcePropertyDefinition`, `IHasProperty`, `Cardinality`, `Constants`, `ListNodeV2`, `ReadProject`, `ReadUser`, `PermissionUtil`, `ResourcesConversionUtil`, `OntologyConversionUtil`, `ApiResponseError`, `KnoraApiConfigOptions`, `decideRetry`
+- **Public interface**: `src/index.ts`, 240 named exports across 195 statements, no `export *`. Endpoints are reached only through `KnoraApiConnection` (`connection.v2.res`, `connection.admin.projectsEndpoint`); the endpoint classes, the caches and every converter are internal.
 - **Local-context kit**: `src/models/v2/Constants.ts`, the target model file (for example `src/models/v2/resources/read/read-resource.ts`), a sibling converter in `src/models/v2/custom-converters/`, `test/data/api/v2/resources/testding.json`, `src/api/v2/resource/resources-endpoint.spec.ts`, `src/index.ts`, `src/models/v2/resources/ResourcesConversionUtil.ts`
 - **Depends on**: none
 - **Used by**: `dsp-app`, `vre/3rd-party-services/api`, `vre/core/config`, `vre/core/error-handler`, `vre/core/session`, `vre/pages/data-browser`, `vre/pages/ontology/list`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/search/advanced-search`, `vre/pages/search/search`, `vre/pages/search/search-filters`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-common`, `vre/shared/app-common-to-move`, `vre/shared/app-helper-services`, `vre/ui/date-picker`, `vre/ui/nested-menu`, `vre/ui/string-literal`, `vre/ui/ui`
@@ -31,10 +31,11 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
   - `CHANGELOG.md` and the version in `package.json` are owned by release-please. Never hand-edit. `review`
   - A `@JsonProperty` without the third `true` (optional) argument throws whenever the key is absent, because `JsonConvert` runs `DISALLOW_NULL` with `CASE_STRICT`. New fields are optional unless the server always sends them. `docs-only`
   - Adding a field here is the only way a new v2 field reaches the UI. Regenerating the OpenAPI client does not surface it. `docs-only`
+  - `decideRetry` (`src/api/operators/retryPolicy.ts`) is the one retry policy for requests DSP-API refused during a deploy: only a 503 with `Retry-After` (a write also needs `DSP-Not-Processed: true`), waiting `Retry-After` plus 0 to 30 % jitter; `isUpdateRefusal` in `vre/core/error-handler` reads the same contract, so the two change together; `Endpoint` applies it only when `KnoraApiConfigOptions.retryPolicy` is on (default off, so npm consumers see no change), and `dsp-app`'s HTTP interceptor applies the same function to `HttpClient`. The policy stays plain TypeScript, free of Angular. `review`
 - **Durable state**:
   - `KnoraApiConfig.jsonWebToken`, a public mutable field on the config object shared by every endpoint. Writers: `AuthenticationEndpointV2` login and logout, plus three writers outside this library (see `vre/core/session`). Not single-writer, and the aliasing that makes it work is undocumented.
   - `GenericCache.cache`, `shareReplay` keyed observables, evicted only by `reloadItem`. `V2Endpoint.ontologyCache` and `.listNodeCache` are deprecated; production code constructs per-request `OntologyCache` instances instead, so there is effectively no cross-request ontology cache.
-- **Fingerprint**: `2efc358f2f96`
+- **Fingerprint**: `f5d4679f1bc9`
 
 ### dsp-app
 
@@ -42,13 +43,14 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Paths**: `apps/dsp-app/**`
   - exclude: `apps/dsp-app/cypress/**`
 - **Purpose**: The application shell and composition root: runtime config loading, bootstrap, the single routing table, interceptors, global providers, and all i18n and image assets. It holds no page components.
-- **Key entities**: `AppComponent`, `appConfig`, `routes`, `AuthGuard`, `SysAdminGuard`, `authInterceptorFn`, `iiifWithCredentialsInterceptorFn`, `I18nFallbackTranslateLoader`, `CookieBannerComponent`, `buildTagFactory`
+- **Key entities**: `AppComponent`, `appConfig`, `routes`, `AuthGuard`, `SysAdminGuard`, `updateRetryInterceptorFn`, `authInterceptorFn`, `iiifWithCredentialsInterceptorFn`, `I18nFallbackTranslateLoader`, `CookieBannerComponent`, `buildTagFactory`
 - **Public interface**: None. Nothing imports `@dsp-app/*`; this is a leaf consumer.
-- **Local-context kit**: `src/main.ts`, `src/app/app.config.ts`, `src/app/app.routes.ts`, `libs/vre/core/config/src/lib/app-config/app-constants.ts`, `src/assets/i18n/en.json`, `src/assets/i18n/CLAUDE.md`, `BUILD.bazel`
-- **Depends on**: `dsp-js`, `vre/3rd-party-services/analytics`, `vre/3rd-party-services/open-api`, `vre/core/config`, `vre/core/error-handler`, `vre/core/session`, `vre/pages/ontology/list`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/search/advanced-search`, `vre/pages/search/search`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-help-page`, `vre/shared/app-helper-services`, `vre/ui/styles`, `vre/ui/ui`
+- **Local-context kit**: `src/main.ts`, `src/app/app.config.ts`, `src/app/main/http-interceptors/http-interceptors.ts`, `src/app/app.routes.ts`, `libs/vre/core/config/src/lib/app-config/app-constants.ts`, `src/assets/i18n/en.json`, `src/assets/i18n/CLAUDE.md`, `BUILD.bazel`
+- **Depends on**: `dsp-js`, `vre/3rd-party-services/analytics`, `vre/3rd-party-services/open-api`, `vre/core/config`, `vre/core/error-handler`, `vre/core/session`, `vre/pages/ontology/list`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/search/advanced-search`, `vre/pages/search/search`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-help-page`, `vre/shared/app-helper-services`, `vre/ui/notification`, `vre/ui/styles`, `vre/ui/ui`
 - **Used by**: none
 - **Boundary rules**:
   - `src/app/app.routes.ts` is the only URL surface. `RouteConstants` in `vre/core/config` supplies the strings, and #3433 and #3437 took it from 74 members to 51 by deleting the dead ones. All 51 are now reachable, but three are referenced only from inside the class: `ontologyRelative` is composed into `ontologyEditorRelative`, and `projectParameter` and `resourceParameter` into `projectResourceRelative`. `app-constants.ts:59` warns about exactly this, so a repo-wide search for `RouteConstants.<member>` returning nothing is not evidence that the member is dead. `docs-only`
+  - `updateRetryInterceptorFn` is the first entry of `httpInterceptors` (`src/app/main/http-interceptors/http-interceptors.ts`, guarded by its spec): each resend calls `next` again, so `authInterceptorFn` runs per attempt and the resent request carries the current token. `static-analysis`
   - Config is fetched at runtime by `src/main.ts` before `bootstrapApplication`, not compiled in. `src/environments/*` only selects which `src/config/config.<name>.json` to fetch. `structure`
   - i18n keys must exist in all four of `en/de/fr/it`. Romansh is bound to English at runtime by `src/app/i18n-fallback-translate-loader.ts` and has no file (DEV-6629). See `src/assets/i18n/CLAUDE.md`. `docs-only`
   - Project cover images are keyed by project shortcode at `src/assets/images/project/width-500/{shortcode}.webp`. See that directory's `CLAUDE.md`. `docs-only`
@@ -56,7 +58,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Durable state**:
   - `localStorage['cookieBanner']`, written by `src/app/cookie-banner.component.ts`. The only localStorage key this component owns; the others are owned by libraries.
   - `window.Sentry`, set in `src/main.ts`.
-- **Fingerprint**: `19ca2f60b199`
+- **Fingerprint**: `355cf5fac34d`
 
 ### dsp-app-e2e
 
@@ -137,15 +139,16 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Key entities**: `AppConfigService`, `AppConfigToken`, `DspApiConfigToken`, `DspApiConnectionToken`, `RouteConstants`, `ApiConstants`, `Auth`, `AvailableLanguages`, `LocalStorageLanguageKey`, `DspDialogConfig`, `buildTagFactory`
 - **Public interface**: 11 re-exports from `src/index.ts`. `dsp-feature-config` and `dsp-ingest-config` are not exported but their types leak through `AppConfigService` getters.
 - **Local-context kit**: `src/index.ts`, `src/lib/app-config/app-config.ts`, `src/lib/app-config/app-config.service.ts`, `src/lib/app-config/dsp-api-tokens.ts`, `src/lib/app-config/app-constants.ts`, `apps/dsp-app/src/app/app.config.ts`, `apps/dsp-app/src/main.ts`
-- **Depends on**: `dsp-js`
+- **Depends on**: `dsp-js`, `vre/ui/notification`
 - **Used by**: `dsp-app`, `vre/3rd-party-services/analytics`, `vre/3rd-party-services/api`, `vre/core/error-handler`, `vre/core/session`, `vre/pages/data-browser`, `vre/pages/ontology/list`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/search/advanced-search`, `vre/pages/search/search`, `vre/pages/search/search-filters`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-common`, `vre/shared/app-common-to-move`, `vre/shared/app-help-page`, `vre/shared/app-helper-services`, `vre/ui/string-literal`
 - **Boundary rules**:
   - This library holds five unrelated concerns: config parsing, dsp-js DI tokens, `RouteConstants`, an assorted-constants drawer, and build-tag fetching. Its fan-in of 20 is driven mainly by `RouteConstants`, not by config. Splitting the routing vocabulary into its own zero-dependency library is what would actually reduce coupling. `docs-only`
   - `DspApiConnectionToken` is declared here but provided from `vre/pages/user-settings/user`, so the application's root injector cannot boot without loading a page library. `docs-only`
   - `AppConfigService` getters hand out mutable objects. `dspApiConfig` in particular is the live JWT holder. `docs-only`
+  - `dspApiConfig` turns on dsp-js's opt-in retry policy and reports its retries to `UpdateRetryStatusService`; the app's `HttpClient` requests get the same policy from `dsp-app`'s interceptor. `docs-only`
   - The advanced-search URL contract had two sources, five unread `RouteConstants` members and the live literals inside `SearchUrlSyncService`. #3433 deleted the constants (DEV-7252), so `SearchUrlSyncService` is now the single source. `docs-only`
 - **Durable state**: `AppConfigService._dspApiConfig`, the shared dsp-js `KnoraApiConfig`. Five writers across four libraries. See `vre/core/session`.
-- **Fingerprint**: `4d0518e6d2c4`
+- **Fingerprint**: `3b6af3141896`
 
 ### vre/core/session
 
@@ -153,7 +156,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Paths**: `libs/vre/core/session/**`
 - **Purpose**: Owns the JWT lifecycle: storage, expiry checking, login and logout orchestration, auto-login at boot, and the current-user stream.
 - **Key entities**: `AccessTokenService`, `AuthService`, `AutoLoginService`, `LocalStorageWatcherService`, `UserService`, `hasCheckedCredentials$`, `afterSuccessfulLogin$`, `isSysAdmin$`
-- **Public interface**: Six named exports from `src/index.ts`, no `export *`. `apiConnectionTokenProvider` is one of them and is registered at `apps/dsp-app/src/app/app.config.ts:55`.
+- **Public interface**: Six named exports from `src/index.ts`, no `export *`. `apiConnectionTokenProvider` is one of them and is registered in the `providers` of `appConfig` (`apps/dsp-app/src/app/app.config.ts`).
 - **Local-context kit**: `src/lib/access-token.service.ts`, `src/lib/auth.service.ts`, `src/lib/auto-login.service.ts`, `src/lib/user.service.ts`, `apps/dsp-app/src/app/main/http-interceptors/auth.interceptor.fn.ts`, `src/lib/api-connection-token.provider.ts`, `apps/dsp-app/src/app/app.component.ts`
 - **Depends on**: `dsp-js`, `vre/3rd-party-services/analytics`, `vre/3rd-party-services/api`, `vre/core/config`, `vre/core/error-handler`, `vre/shared/app-common`, `vre/shared/app-helper-services`
 - **Used by**: `dsp-app`, `vre/pages/data-browser`, `vre/pages/project/project`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-common-to-move`
@@ -173,34 +176,36 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Purpose**: The global Angular `ErrorHandler`. Turns dsp-api, dsp-js and HTTP failures into user-facing snackbars and, separately, into Sentry and Faro telemetry.
 - **Key entities**: `AppErrorHandler`, `provideAppErrorHandler`, `ErrorReportingService`, `reasonFromErrorBody`, `declaredMessageOf`, `AppError`, `UserFeedbackError`, `DEDUP_WINDOW_MS`
 - **Public interface**: The eight symbols above, from `src/index.ts`.
-- **Local-context kit**: `src/lib/app-error-handler.ts`, `src/lib/api-error-reason.ts`, `src/lib/error-reporting.service.ts`, `src/lib/app-error-handler.providers.ts`, `src/lib/app-error-handler.spec.ts`, `apps/dsp-app/src/assets/i18n/en.json`, `libs/vre/3rd-party-services/analytics/src/lib/grafana-faro.service.ts`
+- **Local-context kit**: `src/lib/app-error-handler.ts`, `src/lib/api-error-reason.ts`, `src/lib/error-reporting.service.ts`, `src/lib/update-refusal.ts`, `src/lib/app-error-handler.providers.ts`, `src/lib/app-error-handler.spec.ts`, `apps/dsp-app/src/assets/i18n/en.json`, `libs/vre/3rd-party-services/analytics/src/lib/grafana-faro.service.ts`
 - **Depends on**: `dsp-js`, `vre/core/config`, `vre/ui/notification`
 - **Used by**: `dsp-app`, `vre/core/session`, `vre/pages/project/project`, `vre/pages/search/advanced-search`, `vre/pages/search/search`, `vre/pages/system/system`, `vre/resource-editor/resource-editor`
 - **Boundary rules**:
   - `provideAppErrorHandler` uses `useExisting` with no `deps` array deliberately. A hand-written `deps` list once passed `undefined` and silently disabled every snackbar in the application (DEV-6872). The docblock is the record; do not "fix" it. `docs-only`
   - Branch ordering in `handleGenericError` is load-bearing: specific cases must precede generic ones, and the `status === 0` comment explains why. `docs-only`
   - The dense inline docblocks citing DEV ticket numbers are the documentation of record for this library. `docs-only`
+  - `isUpdateRefusal` (a 503 with `Retry-After`) is the app's test for a deploy refusal; `decideRetry` in `dsp-js` resends on that contract and on nothing else (never on status 0, no response), so the "being updated" banner and this text follow the same responses, and a change to the contract changes both: `AppErrorHandler` shows the "being updated" text for it instead of "contact support", and `ErrorReportingService.report` drops it, so a deploy sends nothing to Sentry or Faro. `docs-only`
 - **Durable state**: `ErrorReportingService._reportedAt`, a per-tab fingerprint-to-timestamp map implementing a 60 second dedup window. Single writer, never evicted, so it grows unbounded over a long session.
-- **Fingerprint**: `59f6942a679d`
+- **Fingerprint**: `fbe42fb9d18c`
 
 ### vre/ui/ui
 
 - **Bazel package**: `//frontend/libs/vre/ui/ui`
 - **Paths**: `libs/vre/ui/ui/**`
 - **Purpose**: The shared component kit: dialogs, form controls, layout primitives, pipes and directives. It also carries a tail of page-shaped and domain-specific components that do not belong in a kit.
-- **Key entities**: `DialogService`, `ConfirmDialogComponent`, `DialogHeaderComponent`, `CkEditorComponent`, `CommonInputComponent`, `ChipListInputComponent`, `TimeInputComponent`, `PagerComponent`, `KnoraDatePipe`, `HumanReadableErrorPipe`, `AdminImageDirective`, `NotAllowedPageComponent`, `NoResultsFoundPageComponent`, `ResourceRightsStatementComponent`, `CalendarMarkerComponent`, `CalendarDateService`, `FeatureTourComponent`, `FeatureTourTeaserComponent`, `FEATURE_TOURS`
-- **Public interface**: 44 `export *` lines from `src/index.ts`, plus curated named exports (`CalendarMarkerComponent`, the feature tour's component, teaser, step type and channel token).
+- **Key entities**: `DialogService`, `ConfirmDialogComponent`, `DialogHeaderComponent`, `CkEditorComponent`, `CommonInputComponent`, `ChipListInputComponent`, `TimeInputComponent`, `PagerComponent`, `KnoraDatePipe`, `HumanReadableErrorPipe`, `AdminImageDirective`, `NotAllowedPageComponent`, `NoResultsFoundPageComponent`, `ResourceRightsStatementComponent`, `CalendarMarkerComponent`, `CalendarDateService`, `FeatureTourComponent`, `FeatureTourTeaserComponent`, `FEATURE_TOURS`, `UpdateBannerComponent`
+- **Public interface**: 45 `export *` lines from `src/index.ts`, plus curated named exports (`CalendarMarkerComponent`, the feature tour's component, teaser, step type and channel token).
 - **Local-context kit**: `src/index.ts`, `src/lib/dialog/dialog.service.ts`, `src/lib/dialog/confirm-dialog.component.ts`, `src/lib/common-input.component.ts`, `src/lib/pipes/formatting/knoradate.pipe.ts`, `src/lib/search-failed.component.ts`
-- **Depends on**: `dsp-js`, `vre/shared/app-common`, `vre/shared/calendar`, `vre/ui/styles`
+- **Depends on**: `dsp-js`, `vre/shared/app-common`, `vre/shared/calendar`, `vre/ui/notification`, `vre/ui/styles`
 - **Used by**: `dsp-app`, `vre/pages/data-browser`, `vre/pages/ontology/list`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/search/advanced-search`, `vre/pages/search/search`, `vre/pages/search/search-filters`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-common-to-move`, `vre/ui/date-picker`, `vre/ui/string-literal`
 - **Boundary rules**:
   - `NotAllowedPageComponent` and `NoResultsFoundPageComponent` are mounted as routes at `/403` and `/404`. Routed pages in a component kit are an exception, not a pattern to copy. `docs-only`
   - `ResourceRightsStatementComponent`, `AuthorshipChipEditorComponent`, `AdminImageDirective` and `KnoraDatePipe` carry DSP domain knowledge and are kit members only by location. `docs-only`
   - `CalendarDateService` is the one home of the calendar rules applied to a `KnoraDate`: the viewer's reading (`convertKnoraDateTo`, spans), the editor's restating (`restateKnoraDateIn`, `restatableCalendarsFor`), an added end's preset (`nextKnoraDate`), period order (`isPeriodOutOfOrder`), the day range a value covers (`julianDayRangeOf`, via the library's `jdnRange`), the Gregorian reform's skipped days (`isSkippedByGregorianReform`, `reformGapOf`) and the advanced-search literal both ways (`format(…, 'gravsearch')`, `parseGravsearchDate`). It adapts `vre/shared/calendar` — astronomical years, eras, precision — and keeps the arithmetic there. Outside it and the calendar lib, only `CALENDAR_SYSTEMS` and `CalendarSystem` may be imported from `@dasch-swiss/vre/shared/calendar` (`no-restricted-imports` in the root `eslint.config.mjs`). `static-analysis`
   - `FEATURE_TOURS` (`src/lib/feature-tour/feature-tours.ts`) lists every feature tour with the day it goes live, and `app-feature-tour` takes only a name from it, so a tour outside the registry does not compile; `app-feature-tour-teaser` takes a name from it too. `FeatureTourService` is the one writer of a tour's seen and visited flags and of which tour is on screen (`claim`/`release`); a tour that continues another names it in `follows`, so that the teaser's "No thanks" turns it off too. `isFeatureTourActive` alone decides a tour's date window, from that day, the deployment's channel and `RELEASE_TRAIN`. `structure`
+  - `UpdateBannerComponent` (mounted once, in `dsp-app`'s `AppComponent`) keeps its `role="status"` container always rendered and only toggles its text, so screen readers announce it; it reads `UpdateRetryStatusService` and holds nothing focusable. It sits `--app-bottom-inset` above the bottom of the page, which `dsp-app`'s `trackBottomInset` keeps at the height of the `rn-banner` maintenance notice from `index.html`. `docs-only`
   - The kit reads the channel through `FEATURE_TOUR_CHANNEL`, which `dsp-app` provides from `instrumentation.environment` (`featureTourChannel`), so the kit neither depends on `core/config` nor knows environment names. `docs-only`
 - **Durable state**: a feature tour's seen and page-visited flags in `localStorage`, per browser. `DialogService` is a stateless wrapper over `MatDialog`.
-- **Fingerprint**: `5f8d8c0209ad`
+- **Fingerprint**: `d2ab75d57565`
 
 ### vre/ui/date-picker
 
@@ -269,15 +274,15 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 
 - **Bazel package**: `//frontend/libs/vre/ui/notification`
 - **Paths**: `libs/vre/ui/notification/**`
-- **Purpose**: A one-method wrapper over `MatSnackBar` for success and error toasts. It contains a service, not a UI component, and sits under the `ui/` tier by name only.
-- **Key entities**: `NotificationService`, `openSnackBar`
-- **Public interface**: `NotificationService` only.
-- **Local-context kit**: `src/index.ts`, `src/lib/app-notification/app-notification.service.ts`, `BUILD.bazel`
+- **Purpose**: A one-method wrapper over `MatSnackBar` for success and error toasts, and the count of requests being resent while DSP-API is updated. It contains services, not UI components, and sits under the `ui/` tier by name only.
+- **Key entities**: `NotificationService`, `openSnackBar`, `UpdateRetryStatusService`
+- **Public interface**: `NotificationService` and `UpdateRetryStatusService`.
+- **Local-context kit**: `src/index.ts`, `src/lib/app-notification/app-notification.service.ts`, `src/lib/update-retry-status/update-retry-status.service.ts`, `BUILD.bazel`
 - **Depends on**: none
-- **Used by**: `vre/core/error-handler`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-common-to-move`
-- **Boundary rules**: `vre/core/error-handler` depends on this library, so the dependency runs from `core` into `ui`. That inversion is why "core never imports ui" cannot be stated as a rule today. `docs-only`
-- **Durable state**: none. State lives in Material's overlay.
-- **Fingerprint**: `7a6c1ff15abb`
+- **Used by**: `dsp-app`, `vre/core/config`, `vre/core/error-handler`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-common-to-move`, `vre/ui/ui`
+- **Boundary rules**: `vre/core/error-handler` and `vre/core/config` depend on this library, so the dependency runs from `core` into `ui`. That inversion is why "core never imports ui" cannot be stated as a rule today. `docs-only`
+- **Durable state**: `UpdateRetryStatusService._activeRetries`, the number of requests being resent. Two writers, each pairing every `retryStarted` with one `retryEnded`: `dsp-app`'s `updateRetryInterceptorFn` and the dsp-js retry callbacks wired in `vre/core/config`. A third writer is a design change, not a local one. The snackbar's state lives in Material's overlay.
+- **Fingerprint**: `944d11bd4efb`
 
 ### vre/ui/styles
 
@@ -543,7 +548,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Depends on**: `dsp-js`, `vre/3rd-party-services/api`, `vre/core/config`, `vre/core/session`, `vre/shared/app-common-to-move`, `vre/shared/app-help-page`, `vre/shared/app-helper-services`, `vre/ui/notification`, `vre/ui/progress-indicator`, `vre/ui/styles`, `vre/ui/ui`
 - **Used by**: `dsp-app`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/system/system`
 - **Boundary rules**:
-  - This library used to hold the sole provider of `DspApiConnectionToken`, so the root injector could not boot without a page library. #3436 moved it to `vre/core/session`, where `apps/dsp-app/src/app/app.config.ts:55` now registers it. `docs-only`
+  - This library used to hold the sole provider of `DspApiConnectionToken`, so the root injector could not boot without a page library. #3436 moved it to `vre/core/session`, where the `providers` of `appConfig` (`apps/dsp-app/src/app/app.config.ts`) now register it. `docs-only`
   - This library has no unit tests at all. `docs-only`
 - **Durable state**: none of its own; `AllProjectsService` caches the project list for the session.
 - **Fingerprint**: `94fe69fd3e13`
@@ -572,7 +577,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
   - `RegionService._regionsSubject`, three write paths, where `filterToRegion` destructively narrows the same subject that pagination is still filling.
   - `ResourceFetcherService._resourceSubject`, whose `reload()` is called from eleven sites. Every mutation in the library funnels through a full refetch. This is the library's implicit change-propagation mechanism and it is undocumented.
   - `PropertiesDisplayService`, the only persistent state here, backed by `localStorage['SHOW_ALL_PROPERTIES']` and `['SHOW_ALL_COMMENTS']`. Twelve instances share the persisted value but not the live BehaviorSubject, so toggling in one does not propagate to another. The class has no `@Injectable()` decorator and works only because it has no constructor dependencies.
-- **Fingerprint**: `595f95a5774c`
+- **Fingerprint**: `716862742a45`
 
 ### build-tooling
 
@@ -592,7 +597,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
   - `rules_angular` and `rules_sass` are `git_override` commit pins in `../MODULE.bazel`, moved only to a commit Angular CLI or `angular/components` pins (frontend ADR-0007). `review`
   - Every command CI runs is a `just` recipe run in `nix develop ..#frontend`; a tool Bazel cannot provide comes from `../flake.nix`. `just node-version-check` and `just playwright-version-check` hold the Nix shell and the npm pins together. `static-analysis`
 - **Durable state**: `LIBRARIES` in `tools/angular/visibility.bzl`, the single writer of every library's type and scope. `tsconfig.base.json` `paths`: one alias per library, a `testing` secondary entry for `app-helper-services`, and `@dsp-app/*` for the application; `just tsconfig-paths-check` keeps them in step with the packages.
-- **Fingerprint**: `bd62a0082364`
+- **Fingerprint**: `6eba7c17f8e5`
 
 ### ci-release
 
