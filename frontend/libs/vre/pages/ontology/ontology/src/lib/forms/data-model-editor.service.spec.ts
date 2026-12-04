@@ -9,6 +9,7 @@ import {
   KnoraApiConnection,
   ReadOntology,
   ResourceClassDefinitionWithAllLanguages,
+  ResourcePropertyDefinitionWithAllLanguages,
   UpdateOntology,
   UpdateResourceClassCardinality,
 } from '@dasch-swiss/dsp-js';
@@ -19,7 +20,7 @@ import { LocalizationService, OntologyService } from '@dasch-swiss/vre/shared/ap
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { DialogService } from '@dasch-swiss/vre/ui/ui';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, NEVER, of } from 'rxjs';
 import { DataModelEditorService } from './data-model-editor.service';
 
 const ONTO = 'http://api.test.dasch.swiss/ontology/0810/test/v2';
@@ -30,6 +31,8 @@ const AUTHOR_VALUE = `${ONTO}#hasAuthorValue`;
 const PAGES = `${ONTO}#pages`;
 /** From the class's superclass in the data model. */
 const NOTE = `${ONTO}#note`;
+const LANGUAGE = `${ONTO}#language`;
+const LANGUAGE_LIST = 'http://rdfh.ch/lists/0810/language';
 
 const has = (propertyIndex: string, guiOrder?: number, isInherited = false): IHasProperty => ({
   propertyIndex,
@@ -56,28 +59,45 @@ function ontology(): ReadOntology {
     id: ONTO,
     lastModificationDate: '2026-12-01T10:00:00Z',
     classes: { [BOOK]: book },
-    properties: {},
+    properties: {
+      [LANGUAGE]: Object.assign(new ResourcePropertyDefinitionWithAllLanguages(), {
+        id: LANGUAGE,
+        objectType: Constants.ListValue,
+        guiElement: Constants.GuiList,
+        guiAttributes: [`hlist=<${LANGUAGE_LIST}>`],
+        labels: [],
+        comments: [],
+      }),
+    },
   });
 }
 
 describe('DataModelEditorService', () => {
   let api: KnoraApiConnection;
   let httpPut: jest.SpyInstance;
+  let openDialog: jest.Mock;
 
   beforeEach(() => {
     api = new KnoraApiConnection(new KnoraApiConfig('http', 'localhost', 3333));
     // The client still builds the request; only sending it is stubbed.
     httpPut = jest.spyOn(api.v2.onto as any, 'httpPut').mockReturnValue(of({ response: {} }));
+    openDialog = jest.fn(() => ({ backdropClick: () => NEVER, afterClosed: () => of(undefined) }));
     TestBed.configureTestingModule({
       providers: [
         DataModelEditorService,
-        { provide: MatDialog, useValue: {} },
+        { provide: MatDialog, useValue: { open: openDialog } },
         { provide: MatSnackBar, useValue: {} },
         { provide: DialogService, useValue: {} },
         { provide: TranslateService, useValue: { instant: (key: string) => key } },
         { provide: NotificationService, useValue: { openSnackBar: jest.fn() } },
-        { provide: OntologyService, useValue: {} },
-        { provide: LocalizationService, useValue: { currentLanguage$: new BehaviorSubject('en') } },
+        {
+          provide: OntologyService,
+          useValue: { getDefaultProperty: () => ({ objectType: Constants.ListValue, guiElement: Constants.GuiList }) },
+        },
+        {
+          provide: LocalizationService,
+          useValue: { currentLanguage: 'en', currentLanguage$: new BehaviorSubject('en') },
+        },
         { provide: ListApiService, useValue: { listInProject: () => of({ lists: [] }) } },
         {
           provide: ProjectPageService,
@@ -111,5 +131,14 @@ describe('DataModelEditorService', () => {
 
     expect(saved).toBe(false);
     expect(httpPut).not.toHaveBeenCalled();
+  });
+
+  it('opens the edit dialog of a list property with the list it uses selected', async () => {
+    const service = TestBed.inject(DataModelEditorService);
+
+    await firstValueFrom(service.editProperty(LANGUAGE));
+
+    // The list select's options carry bare list IRIs, not the stored `hlist=<iri>`.
+    expect(openDialog.mock.calls[0][1].data.guiAttribute).toBe(LANGUAGE_LIST);
   });
 });
