@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ApiResponseError } from '@dasch-swiss/dsp-js';
 import { AppConfigService } from '@dasch-swiss/vre/core/config';
@@ -353,6 +353,38 @@ describe('AppErrorHandler', () => {
       );
 
       expect(openSnackBar).toHaveBeenCalledWith('core.errorHandler.iiifServerError', 'error');
+    });
+  });
+
+  describe('503 while DSP is being updated', () => {
+    const unavailable = (headers: Record<string, string>) =>
+      new HttpErrorResponse({
+        status: 503,
+        statusText: 'Service Unavailable',
+        url: 'https://api.dasch.swiss/v2/values',
+        headers: new HttpHeaders(headers),
+      });
+
+    it('says DSP is being updated instead of "contact support", once', () => {
+      handler.handleError(unavailable({ 'Retry-After': '5', 'DSP-Not-Processed': 'true' }));
+
+      expect(openSnackBar).toHaveBeenCalledTimes(1);
+      expect(openSnackBar).toHaveBeenCalledWith('core.errorHandler.beingUpdated', 'error');
+    });
+
+    it('reads the same on the JS-LIB path', () => {
+      const error = jsLibError(503, undefined);
+      (error.error as AjaxError).xhr.getResponseHeader = (name: string) => (name === 'Retry-After' ? '5' : null);
+
+      handler.handleError(error);
+
+      expect(openSnackBar).toHaveBeenCalledWith('core.errorHandler.beingUpdated', 'error');
+    });
+
+    it('keeps "contact support" for a 503 without Retry-After, such as a search timeout', () => {
+      handler.handleError(unavailable({}));
+
+      expect(openSnackBar).toHaveBeenCalledWith('core.errorHandler.contactSupport', 'error');
     });
   });
 });

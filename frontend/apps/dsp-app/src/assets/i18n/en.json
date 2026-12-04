@@ -1491,7 +1491,8 @@
       "noPermission": "You do not have permission to see one or more resources.",
       "notFound": "The requested resource was not found.",
       "timeout": "There was a timeout issue with one or several requests. The resource(s) or a part of it cannot be displayed correctly. Failed on {{url}}",
-      "contactSupport": "There is an error on our side. Please contact support@dasch.swiss"
+      "contactSupport": "There is an error on our side. Please contact support@dasch.swiss",
+      "beingUpdated": "DSP is being updated. Please try again in a moment."
     },
     "auth": {
       "invalidCredentials": "The username and / or password do not match."
