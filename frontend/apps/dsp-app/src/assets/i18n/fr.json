@@ -1286,6 +1286,9 @@
     }
   },
   "ui": {
+    "updateBanner": {
+      "message": "DSP est en cours de mise à jour. Votre requête sera renvoyée dans un instant."
+    },
     "common": {
       "actions": {
         "cancel": "Annuler",

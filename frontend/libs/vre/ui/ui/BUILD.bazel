@@ -29,5 +29,6 @@ vre_library(
         "//frontend/libs/dsp-js",
         "//frontend/libs/vre/shared/app-common",
         "//frontend/libs/vre/shared/calendar",
+        "//frontend/libs/vre/ui/notification",
     ],
 )

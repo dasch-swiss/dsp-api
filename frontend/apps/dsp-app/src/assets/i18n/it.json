@@ -1286,6 +1286,9 @@
     }
   },
   "ui": {
+    "updateBanner": {
+      "message": "DSP è in fase di aggiornamento. La richiesta verrà inviata di nuovo tra un momento."
+    },
     "common": {
       "actions": {
         "cancel": "Annulla",
