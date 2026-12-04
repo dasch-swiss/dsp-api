@@ -105,7 +105,9 @@ function calendarOf(value: KnoraDate | KnoraPeriod | null): string | null {
             type="button"
             class="value-action value-action-primary"
             data-cy="save-button"
-            [disabled]="(hasValidValue$ | async) !== true"
+            [disabled]="saving || (hasValidValue$ | async) !== true"
+            [disabledInteractive]="saving"
+            [attr.aria-busy]="saving || null"
             (click)="onSave()"
             [attr.aria-label]="'resourceEditor.resourceProperties.actions.save' | translate"
             [matTooltip]="'resourceEditor.resourceProperties.actions.save' | translate">
@@ -156,6 +158,8 @@ function calendarOf(value: KnoraDate | KnoraPeriod | null): string | null {
 })
 export class PropertyValueEditComponent implements OnInit, OnDestroy {
   @Input({ required: true }) readValue!: ReadValue | undefined;
+  /** Whether the value is being saved. The save button then looks disabled and ignores clicks but keeps the focus. */
+  @Input() saving = false;
 
   @Output() afterEdit = new EventEmitter<FormValueGroup>();
   @Output() afterUndo = new EventEmitter();
@@ -258,7 +262,7 @@ export class PropertyValueEditComponent implements OnInit, OnDestroy {
   }
 
   onSave() {
-    if (this.group.invalid) return;
+    if (this.saving || this.group.invalid) return;
     this.afterEdit.emit(this.group);
   }
 
