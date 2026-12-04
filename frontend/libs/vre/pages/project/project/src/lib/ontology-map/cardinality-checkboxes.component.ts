@@ -14,7 +14,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Cardinality } from '@dasch-swiss/dsp-js';
 import { TranslatePipe } from '@ngx-translate/core';
-import { concatMap, from, map, of, switchMap, tap } from 'rxjs';
+import { concatMap, from, map } from 'rxjs';
 import { CHECK_DELAY_MS } from '../data-models-rail/can-do-checks';
 import { CanDo, DATA_MODEL_EDITOR, injectDataModelEditing } from './data-model-editor';
 
@@ -37,8 +37,9 @@ type Box = 'multiple' | 'required';
 /**
  * A property's cardinality on a class as the Data models tab shows it: two checkboxes, "Multiple values" and
  * "Required". `labelled` writes the words beside each box; without, the card names the two columns once. Where it can
- * change, ticking a box saves the new cardinality once the API says the existing resources allow it; a box they rule
- * out (or a yes/no property's "Multiple values") greys out, the reason on hover. Hovering the row asks ahead.
+ * change, ticking a box opens the dialog that asks the API whether the existing resources allow the new cardinality,
+ * says why not or asks to confirm, and saves it; a box they rule out (or a yes/no property's "Multiple values") greys
+ * out, the reason on hover. Hovering the row asks ahead.
  */
 @Component({
   selector: 'app-cardinality-checkboxes',
@@ -213,29 +214,17 @@ export class CardinalityCheckboxesComponent {
   }
 
   /**
-   * Saves the cardinality the ticked or unticked box gives, once the API says the existing resources allow it; the data
-   * model is then read again. Refused, the box goes back and says why.
+   * Saves the cardinality the ticked or unticked box gives, in the dialog that says why the existing resources rule it
+   * out or asks to confirm; the data model is then read again. Not saved, the box goes back.
    */
   toggle(box: Box, checkbox?: MatCheckbox): void {
     const classIri = this.classIri();
     const editing = this._editing;
     if (!classIri || !editing) return;
-    const next = this._next(box);
-    const known = this._result(box);
-    const current = this.cardinality();
     this.saving.set(true);
-    (known && !known.failed ? of(known) : editing.canSetCardinality(classIri, this.propertyIri(), next))
-      .pipe(
-        tap(result =>
-          this._checks.update(checks =>
-            checks.for === current
-              ? { ...checks, boxes: { ...checks.boxes, [box]: result } }
-              : { for: current, boxes: { [box]: result } }
-          )
-        ),
-        switchMap(result => (result.canDo ? editing.setCardinality(classIri, this.propertyIri(), next) : of(false))),
-        takeUntilDestroyed(this._destroyRef)
-      )
+    editing
+      .setCardinality(classIri, this.propertyIri(), this._next(box))
+      .pipe(takeUntilDestroyed(this._destroyRef))
       .subscribe({
         next: saved => {
           if (!saved && checkbox) checkbox.checked = this.state()[box];
