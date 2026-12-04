@@ -39,11 +39,6 @@
             "type": "command",
             "if": "Bash(gh pr *)",
             "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/pr-curation-reminder.sh\" 2>/dev/null || true"
-          },
-          {
-            "type": "command",
-            "if": "Bash(gh stack submit*)",
-            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/pr-curation-reminder.sh\" 2>/dev/null || true"
           }
         ]
       }

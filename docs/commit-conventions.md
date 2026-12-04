@@ -159,11 +159,14 @@ own commits only. Run the same checks locally before pushing (`commitlint` is in
 The `main` ruleset requires a linear history, so a merge commit cannot reach `main` itself. A second ruleset,
 "feature branches: linear history" (GitHub repository settings), refuses merge commits on every other branch.
 
-For agents, the Claude Code hook `.claude/hooks/pr-curation-reminder.sh` runs `just commit-lint` before
-`gh pr create`, `gh pr merge` and `gh stack submit`, and puts its result, the branch's commits and the curation rule
-in the agent's context. It checks against the `--base` of `gh pr create` when one is given, else the base of the
-branch's PR, else `origin/main`. It refuses `gh pr merge` of the checked-out branch when the check fails; before
-`gh pr create` and `gh stack submit` it only reports, because a draft may still hold working commits.
+These checks cover the message format and the shape of the branch, not the curation itself: one commit per scope per
+slice, the subject's issue id, bodies written for an agent, `fix:` only for a shipped bug and cleaned comments are left
+to the author and the review.
+
+Working commits on a draft are expected; the history is curated once, before the PR leaves draft or merges. For
+agents, the Claude Code hook `.claude/hooks/pr-curation-reminder.sh` marks that point: before `gh pr ready` and
+`gh pr merge` it puts a reminder to read this document and act on it, with the PR's commits, in the agent's context.
+It refuses nothing; the `Commit hygiene` check is what blocks a merge.
 
 ## Commit organization
 
