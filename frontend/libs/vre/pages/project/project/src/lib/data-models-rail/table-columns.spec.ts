@@ -83,4 +83,33 @@ describe('TableColumns', () => {
     columns.resize('a', undefined);
     expect(make().widthOf('a')).toBe(100);
   });
+
+  it('keeps the default widths when they fit the room', () => {
+    const columns = make();
+    columns.room.set(1000);
+    expect(columns.tableWidth()).toBe(500);
+  });
+
+  it('shrinks the default widths alike to fit a narrower room', () => {
+    const columns = make();
+    columns.room.set(400);
+    expect(columns.shown().map(column => columns.widthOf(column))).toEqual([160, 80, 80, 80]);
+    expect(columns.tableWidth()).toBe(400);
+  });
+
+  it('shrinks no column below its minimum, so a table too wide even then scrolls', () => {
+    const columns = make();
+    columns.room.set(200);
+    expect(columns.shown().map(column => columns.widthOf(column))).toEqual([100, 50, 50, 50]);
+  });
+
+  it('keeps a resized width and fits the others to the room it leaves', () => {
+    const columns = make();
+    columns.resize('a', 180);
+    columns.room.set(400);
+    expect(columns.shown().map(column => columns.widthOf(column))).toEqual([110, 180, 55, 55]);
+    expect(columns.defaultWidthOf('b')).toBe(55);
+    // Reset, the resized column goes back to its share of the room, not to its unfitted default.
+    expect(columns.defaultWidthOf('a')).toBe(80);
+  });
 });

@@ -42,7 +42,7 @@ import { TableColumns } from './table-columns';
       appColumnResize
       [attr.data-cy]="resizeCy()"
       [minWidth]="columns().config.minWidths[column()]"
-      [defaultWidth]="columns().config.defaultWidths[column()]"
+      [defaultWidth]="columns().defaultWidthOf(column())"
       [width]="columns().widthOf(column())"
       [attr.aria-label]="'pages.dataModels.resizeColumn' | translate"
       (widthChanged)="columns().resize(column(), $event)"
