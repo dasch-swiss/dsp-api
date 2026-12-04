@@ -1,6 +1,7 @@
 import { Component, Inject, Input } from '@angular/core';
 import { KnoraApiConnection, UpdateResource, UpdateValue } from '@dasch-swiss/dsp-js';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
+import { finalize } from 'rxjs';
 import { ResourceFetcherService } from '../../../representation/resource-fetcher.service';
 import { FormValueGroup } from './form-value-array.type';
 import { PropertyValueEditComponent } from './property-value-edit.component';
@@ -12,11 +13,13 @@ import { propertiesTypeMapping } from './resource-payloads-mapping';
   imports: [PropertyValueEditComponent],
   template: ` <app-property-value-edit
     [readValue]="propertyValueService.editModeData.values[index]"
+    [saving]="saving"
     (afterEdit)="update($event)"
     (afterUndo)="goToDisplayMode()" />`,
 })
 export class PropertyValueUpdateComponent {
   @Input({ required: true }) index!: number;
+  saving = false;
 
   constructor(
     @Inject(DspApiConnectionToken) private readonly _dspApiConnection: KnoraApiConnection,
@@ -29,17 +32,26 @@ export class PropertyValueUpdateComponent {
   }
 
   update(group: FormValueGroup) {
-    this._dspApiConnection.v2.values.updateValue(this._getPayload(this.index, group)).subscribe({
-      next: () => {
-        this._resourceFetcherService.reload();
-        this.propertyValueService.toggleOpenedValue(this.index);
-      },
-      // Surface the API rejection (e.g. re-pointing to a non-Region) via the global AppErrorHandler
-      // instead of silently swallowing it.
-      error: e => {
-        throw e;
-      },
-    });
+    this.saving = true;
+
+    this._dspApiConnection.v2.values
+      .updateValue(this._getPayload(this.index, group))
+      .pipe(
+        finalize(() => {
+          this.saving = false;
+        })
+      )
+      .subscribe({
+        next: () => {
+          this._resourceFetcherService.reload();
+          this.propertyValueService.toggleOpenedValue(this.index);
+        },
+        // Surface the API rejection (e.g. re-pointing to a non-Region) via the global AppErrorHandler
+        // instead of silently swallowing it.
+        error: e => {
+          throw e;
+        },
+      });
   }
 
   private _getPayload(index: number, group: FormValueGroup) {

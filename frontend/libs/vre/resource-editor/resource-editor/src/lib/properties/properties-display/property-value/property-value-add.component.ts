@@ -15,12 +15,13 @@ import { propertiesTypeMapping } from './resource-payloads-mapping';
   imports: [PropertyValueEditComponent],
   template: ` <app-property-value-edit
     [readValue]="undefined"
+    [saving]="saving"
     (afterEdit)="addItem($event)"
     (afterUndo)="stopAdding.emit()" />`,
 })
 export class PropertyValueAddComponent {
   @Output() stopAdding = new EventEmitter<void>();
-  loading = false;
+  saving = false;
 
   private readonly _translateService = inject(TranslateService);
 
@@ -33,7 +34,7 @@ export class PropertyValueAddComponent {
   ) {}
 
   addItem(group: FormValueGroup) {
-    this.loading = true;
+    this.saving = true;
 
     const createVal = propertiesTypeMapping
       .get(this.propertyValueService.propertyDefinition.objectType!)!
@@ -54,7 +55,7 @@ export class PropertyValueAddComponent {
       .createValue(updateRes as UpdateResource<CreateValue>)
       .pipe(
         finalize(() => {
-          this.loading = false;
+          this.saving = false;
         })
       )
       .subscribe({
