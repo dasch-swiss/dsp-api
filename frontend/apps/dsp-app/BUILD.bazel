@@ -111,6 +111,7 @@ vre_application(
         "//frontend/libs/vre/resource-editor/resource-editor",
         "//frontend/libs/vre/shared/app-help-page",
         "//frontend/libs/vre/shared/app-helper-services",
+        "//frontend/libs/vre/ui/notification",
         "//frontend/libs/vre/ui/ui",
     ],
 )
