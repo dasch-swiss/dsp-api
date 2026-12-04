@@ -21,8 +21,7 @@ import { TRANSLATE_HTTP_LOADER_CONFIG } from '@ngx-translate/http-loader';
 import { routes } from './app.routes';
 import { featureTourChannel } from './feature-tour-channel';
 import { I18nFallbackTranslateLoader } from './i18n-fallback-translate-loader';
-import { authInterceptorFn } from './main/http-interceptors/auth.interceptor.fn';
-import { iiifWithCredentialsInterceptorFn } from './main/http-interceptors/iiif-with-credentials.interceptor.fn';
+import { httpInterceptors } from './main/http-interceptors/http-interceptors';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -34,7 +33,7 @@ export const appConfig: ApplicationConfig = {
       })
     ),
     provideAnimations(),
-    provideHttpClient(withInterceptors([authInterceptorFn, iiifWithCredentialsInterceptorFn])),
+    provideHttpClient(withInterceptors(httpInterceptors)),
     provideTranslateService({
       loader: [
         { provide: TRANSLATE_HTTP_LOADER_CONFIG, useValue: { prefix: 'assets/i18n/', suffix: '.json' } },
