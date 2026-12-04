@@ -1217,7 +1217,10 @@
         "fileTypesSupported": "File types supported: {{types}}",
         "processing": "Processing file on server...",
         "processingFile": "Processing file on server...",
-        "extensionNotSupported": "The extension {{extension}} is not supported."
+        "extensionNotSupported": "The extension {{extension}} is not supported.",
+        "failed": "The upload of {{fileName}} failed. Please try again.",
+        "retry": "Retry upload",
+        "chooseAnother": "Choose another file"
       },
       "representation": {
         "file": "File"

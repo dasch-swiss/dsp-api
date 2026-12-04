@@ -1217,7 +1217,10 @@
         "fileTypesSupported": "Unterstützte Dateitypen: {{types}}",
         "processing": "Datei wird auf dem Server verarbeitet...",
         "processingFile": "Datei wird auf dem Server verarbeitet...",
-        "extensionNotSupported": "Die Erweiterung {{extension}} wird nicht unterstützt."
+        "extensionNotSupported": "Die Erweiterung {{extension}} wird nicht unterstützt.",
+        "failed": "Das Hochladen von {{fileName}} ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "retry": "Hochladen wiederholen",
+        "chooseAnother": "Andere Datei auswählen"
       },
       "representation": {
         "file": "Datei"
