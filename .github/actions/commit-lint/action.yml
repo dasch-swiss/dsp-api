@@ -3,7 +3,7 @@ description: >
   Run the deterministic commit check: commitlint-rs (type allowlist + mandatory
   scope from `.commitlintrc.yml`) plus the commit count and merge-commit check.
   Runs the same `just commit-lint` recipe developers run locally. See
-  docs/development/commit-conventions.md.
+  docs/commit-conventions.md.
 
 inputs:
   base-ref:

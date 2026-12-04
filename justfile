@@ -119,7 +119,7 @@ test-scripts:
     done
     exit "$rc"
 
-# Run the commit check over `<base>..HEAD`: message rules, then the commit count and merge check (docs/development/commit-conventions.md)
+# Run the commit check over `<base>..HEAD`: message rules, then the commit count and merge check (docs/commit-conventions.md)
 commit-lint $base="origin/main":
     #!/usr/bin/env bash
     # Feeds one message at a time on stdin instead of commitlint's `--from/--to`

@@ -5,7 +5,7 @@
 # on the branch and inject its result, the branch's commits and the curation rule
 # into Claude's context. PRs here are rebase-merged, so every commit on the
 # branch lands on main verbatim; this fires at the point where the branch must
-# already be curated. See docs/development/commit-conventions.md.
+# already be curated. See docs/commit-conventions.md.
 #
 # The base is the `--base`/`-B` of `gh pr create` when given, else the base of
 # the checked-out branch's PR (via `gh`), else origin/main. In a stack that keeps
@@ -101,7 +101,7 @@ fi
 
 context="${verdict}
 
-Rebase merge puts ALL of a PR's commits on main verbatim. Curate per docs/development/commit-conventions.md: one \`type(scope): subject\` commit per scope per slice (a plan phase, or a feature within it, inside one ARCH-MAP.md component), at most 100 commits, no merge commits. Fold trial-and-error and fixups into the commit they belong to, clean the comments the branch touches, and put the journey in the PR description, not in history. CI skips the check on drafts. When the base below is origin/main for a stack layer, the list also holds the lower layers' commits: curate only this layer's own.
+Rebase merge puts ALL of a PR's commits on main verbatim. Curate per docs/commit-conventions.md: one \`type(scope): subject\` commit per scope per slice (a plan phase, or a feature within it, inside one ARCH-MAP.md component), at most 100 commits, no merge commits. Fold trial-and-error and fixups into the commit they belong to, clean the comments the branch touches, and put the journey in the PR description, not in history. CI skips the check on drafts. When the base below is origin/main for a stack layer, the list also holds the lower layers' commits: curate only this layer's own.
 
 just commit-lint ${base_ref}:
 ${lint_out}
