@@ -7,7 +7,8 @@ import { DefaultObjectAccessPermissionsResponse } from './models/admin/default-o
 import { UpdateAdministrativePermissionGroup } from './models/admin/update-administrative-permission-group';
 
 export { KnoraApiConnection } from './knora-api-connection';
-export { KnoraApiConfig } from './knora-api-config';
+export { KnoraApiConfig, KnoraApiConfigOptions } from './knora-api-config';
+export { decideRetry, RetryDecision, RetryPolicyInput } from './api/operators/retryPolicy';
 
 // System Endpoints
 export { HealthEndpointSystem } from './api/system/health/health-endpoint-system';

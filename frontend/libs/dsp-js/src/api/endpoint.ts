@@ -4,6 +4,7 @@ import { ajax, AjaxError, AjaxRequest, AjaxResponse } from 'rxjs/ajax';
 import { KnoraApiConfig } from '../knora-api-config';
 import { ApiResponseError } from '../models/api-response-error';
 import { DataError } from '../models/data-error';
+import { requestWithRetry } from './operators/requestWithRetry';
 import { retryOnError } from './operators/retryOnError';
 
 /**
@@ -69,8 +70,8 @@ export class Endpoint {
   protected httpGet(path?: string, headerOpts?: IHeaderOptions) {
     if (path === undefined) path = '';
 
-    return ajax(this.setAjaxRequest(path, 'GET', undefined, this.constructHeader(undefined, headerOpts))).pipe(
-      retryOnError(this.delay, this.maxRetries, this.retryOnErrorStatus, this.knoraApiConfig.logErrors)
+    return this.request('GET', () =>
+      this.setAjaxRequest(path, 'GET', undefined, this.constructHeader(undefined, headerOpts))
     );
   }
 
@@ -85,8 +86,8 @@ export class Endpoint {
   protected httpPost(path?: string, body?: any, contentType: 'json' | 'sparql' = 'json', headerOpts?: IHeaderOptions) {
     if (path === undefined) path = '';
 
-    return ajax(this.setAjaxRequest(path, 'POST', body, this.constructHeader(contentType, headerOpts))).pipe(
-      retryOnError(this.delay, this.maxRetries, this.retryOnErrorStatus, this.knoraApiConfig.logErrors)
+    return this.request('POST', () =>
+      this.setAjaxRequest(path, 'POST', body, this.constructHeader(contentType, headerOpts))
     );
   }
 
@@ -101,8 +102,8 @@ export class Endpoint {
   protected httpPut(path?: string, body?: any, contentType: 'json' = 'json', headerOpts?: IHeaderOptions) {
     if (path === undefined) path = '';
 
-    return ajax(this.setAjaxRequest(path, 'PUT', body, this.constructHeader(contentType, headerOpts))).pipe(
-      retryOnError(this.delay, this.maxRetries, this.retryOnErrorStatus, this.knoraApiConfig.logErrors)
+    return this.request('PUT', () =>
+      this.setAjaxRequest(path, 'PUT', body, this.constructHeader(contentType, headerOpts))
     );
   }
 
@@ -117,8 +118,8 @@ export class Endpoint {
   protected httpPatch(path?: string, body?: any, contentType: 'json' = 'json', headerOpts?: IHeaderOptions) {
     if (path === undefined) path = '';
 
-    return ajax(this.setAjaxRequest(path, 'PATCH', body, this.constructHeader(contentType, headerOpts))).pipe(
-      retryOnError(this.delay, this.maxRetries, this.retryOnErrorStatus, this.knoraApiConfig.logErrors)
+    return this.request('PATCH', () =>
+      this.setAjaxRequest(path, 'PATCH', body, this.constructHeader(contentType, headerOpts))
     );
   }
 
@@ -131,9 +132,26 @@ export class Endpoint {
   protected httpDelete(path?: string, headerOpts?: IHeaderOptions) {
     if (path === undefined) path = '';
 
-    return ajax(this.setAjaxRequest(path, 'DELETE', undefined, this.constructHeader(undefined, headerOpts))).pipe(
-      retryOnError(this.delay, this.maxRetries, this.retryOnErrorStatus, this.knoraApiConfig.logErrors)
+    return this.request('DELETE', () =>
+      this.setAjaxRequest(path, 'DELETE', undefined, this.constructHeader(undefined, headerOpts))
     );
+  }
+
+  /**
+   * Sends the request `buildRequest` builds. With `retryPolicy` on, `decideRetry` replaces `retryOnError`, and every
+   * attempt calls `buildRequest` again, so a resent request carries the token current at that time.
+   */
+  private request(
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    buildRequest: () => AjaxRequest
+  ): Observable<AjaxResponse<any>> {
+    const options = this.knoraApiConfig.options;
+    if (!options?.retryPolicy) {
+      return ajax(buildRequest()).pipe(
+        retryOnError(this.delay, this.maxRetries, this.retryOnErrorStatus, this.knoraApiConfig.logErrors)
+      );
+    }
+    return requestWithRetry(method, () => ajax(buildRequest()), options);
   }
 
   /**
