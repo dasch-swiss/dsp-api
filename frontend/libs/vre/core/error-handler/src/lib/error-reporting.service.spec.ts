@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ApiResponseError } from '@dasch-swiss/dsp-js';
 import { AjaxError } from 'rxjs/ajax';
@@ -187,6 +187,36 @@ describe('ErrorReportingService', () => {
         component: 'SearchResultComponent',
         operation: 'fulltextCountQuery',
       });
+    });
+  });
+
+  describe('503 while DSP is being updated', () => {
+    it('does not report a 503 that carries Retry-After', () => {
+      service.report(
+        new HttpErrorResponse({
+          status: 503,
+          url: 'https://api.dasch.swiss/v2/values',
+          headers: new HttpHeaders({ 'Retry-After': '5' }),
+        })
+      );
+
+      expect(captureException).not.toHaveBeenCalled();
+      expect(pushError).not.toHaveBeenCalled();
+    });
+
+    it('does not report one from the JS-LIB either', () => {
+      const error = apiError(503, 'GET', 'https://api.dasch.swiss/v2/resources/x');
+      (error.error as AjaxError).xhr.getResponseHeader = (name: string) => (name === 'Retry-After' ? '5' : null);
+
+      service.report(error);
+
+      expect(captureException).not.toHaveBeenCalled();
+    });
+
+    it('still reports a 503 without Retry-After, such as a search timeout', () => {
+      service.report(new HttpErrorResponse({ status: 503, url: 'https://api.dasch.swiss/v2/search/x' }));
+
+      expect(captureException).toHaveBeenCalledTimes(1);
     });
   });
 

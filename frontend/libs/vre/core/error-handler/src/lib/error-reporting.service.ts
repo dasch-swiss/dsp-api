@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ApiResponseError } from '@dasch-swiss/dsp-js';
 import { reasonFromApiError } from './api-error-reason';
+import { isUpdateRefusal } from './update-refusal';
 
 /**
  * How long the same fingerprint stays suppressed after being reported, per browser tab.
@@ -78,6 +79,11 @@ export class ErrorReportingService {
    * operation name, so a silent failure can be traced back to the call site that swallowed it.
    */
   report(error: unknown, context?: Record<string, string>): void {
+    // A deploy refuses every user's requests for a while; that is expected, not a fault to report.
+    if (isUpdateRefusal(error)) {
+      return;
+    }
+
     const payload = this._buildPayload(error, context);
 
     if (payload.fingerprint && this._isSuppressed(payload.fingerprint, payload.reason)) {
