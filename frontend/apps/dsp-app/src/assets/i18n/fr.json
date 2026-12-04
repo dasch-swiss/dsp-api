@@ -1491,7 +1491,8 @@
       "noPermission": "Vous n'avez pas la permission de voir une ou plusieurs ressources.",
       "notFound": "La ressource demandée n'a pas été trouvée.",
       "timeout": "Il y a eu un problème de délai d'attente avec une ou plusieurs requêtes. La ou les ressource(s) ou une partie de celle-ci ne peuvent pas être affichées correctement. Échec sur {{url}}",
-      "contactSupport": "Il y a une erreur de notre côté. Veuillez contacter support@dasch.swiss"
+      "contactSupport": "Il y a une erreur de notre côté. Veuillez contacter support@dasch.swiss",
+      "beingUpdated": "DSP est en cours de mise à jour. Veuillez réessayer dans un instant."
     },
     "auth": {
       "invalidCredentials": "Le nom d'utilisateur et / ou le mot de passe ne correspondent pas."

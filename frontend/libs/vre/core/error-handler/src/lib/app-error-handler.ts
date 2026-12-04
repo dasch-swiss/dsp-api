@@ -7,6 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { AjaxError } from 'rxjs/ajax';
 import { declaredMessageOf, reasonFromErrorBody } from './api-error-reason';
 import { ErrorReportingService } from './error-reporting.service';
+import { isUpdateRefusal } from './update-refusal';
 import { UserFeedbackError } from './user-feedback-error';
 
 @Injectable({
@@ -167,6 +168,8 @@ export class AppErrorHandler implements ErrorHandler {
       message = reasonFromErrorBody(body) ?? this._translateService.instant('core.errorHandler.contactSupport');
     } else if (error.status === 504) {
       message = this._translateService.instant('core.errorHandler.timeout', { url });
+    } else if (isUpdateRefusal(error)) {
+      message = this._translateService.instant('core.errorHandler.beingUpdated');
     } else {
       message = this._translateService.instant('core.errorHandler.contactSupport');
     }

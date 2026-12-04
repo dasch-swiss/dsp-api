@@ -1491,7 +1491,8 @@
       "noPermission": "Sie haben keine Berechtigung, eine oder mehrere Ressourcen zu sehen.",
       "notFound": "Die angeforderte Ressource wurde nicht gefunden.",
       "timeout": "Es gab ein Timeout-Problem mit einer oder mehreren Anfragen. Die Ressource(n) oder ein Teil davon können nicht korrekt angezeigt werden. Fehlgeschlagen bei {{url}}",
-      "contactSupport": "Es gibt einen Fehler auf unserer Seite. Bitte kontaktieren Sie support@dasch.swiss"
+      "contactSupport": "Es gibt einen Fehler auf unserer Seite. Bitte kontaktieren Sie support@dasch.swiss",
+      "beingUpdated": "DSP wird gerade aktualisiert. Bitte versuchen Sie es in einem Moment erneut."
     },
     "auth": {
       "invalidCredentials": "Der Benutzername und / oder das Passwort stimmen nicht überein."
