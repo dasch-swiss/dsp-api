@@ -28,6 +28,7 @@ import {
   ProjectPageService,
   VocabularyValue,
 } from '@dasch-swiss/vre/pages/project/project';
+import { listRootIriFromGuiAttributes } from '@dasch-swiss/vre/shared/app-common';
 import {
   DefaultClass,
   DefaultProperty,
@@ -158,7 +159,8 @@ export class DataModelEditorService implements DataModelEditor {
             label: propDef.labels,
             comment: propDef.comments,
             guiElement: propDef.guiElement || propType.guiElement,
-            guiAttribute: propDef.guiAttributes[0],
+            // The list select's options are bare list IRIs, so the stored `hlist=<iri>` is unwrapped.
+            guiAttribute: listRootIriFromGuiAttributes(propDef.guiAttributes) ?? propDef.guiAttributes[0],
             objectType: propDef.objectType,
             usedBy,
           };
