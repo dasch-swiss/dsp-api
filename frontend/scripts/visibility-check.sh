@@ -27,8 +27,8 @@ SEEDS=(
   "libs/vre/core/config libs/vre/ui/progress-indicator"
   "libs/vre/3rd-party-services/analytics libs/vre/shared/app-help-page"
   "libs/vre/ui/notification libs/vre/ui/progress-indicator"
-  "libs/vre/ui/notification libs/vre/core/config"
-  "libs/vre/ui/notification libs/vre/shared/app-help-page"
+  "libs/vre/shared/calendar libs/vre/core/config"
+  "libs/vre/shared/calendar libs/vre/shared/app-help-page"
   "libs/vre/pages/search/search libs/vre/pages/system/system"
   "libs/vre/pages/data-browser libs/vre/pages/system/system"
 )
@@ -88,10 +88,12 @@ for seed in "${SEEDS[@]}"; do
     continue
   fi
   build="$src/BUILD.bazel"
-  awk -v dep="//frontend/$dst" '!done && /^    deps = \[$/ { print; print "        \"" dep "\","; done = 1; next } { print }' \
+  # Into the deps of the rule named after the package, which other rules in the file may precede.
+  awk -v dep="//frontend/$dst" -v name="    name = \"${src##*/}\"," \
+    '$0 == name { inrule = 1 } !done && inrule && /^    deps = \[$/ { print; print "        \"" dep "\","; done = 1; next } { print }' \
     "$APP/$build" >"$build"
   if cmp -s "$APP/$build" "$build"; then
-    echo "visibility-check: no '    deps = [' line in $build to seed" >&2
+    echo "visibility-check: no '    deps = [' line in the ${src##*/} rule of $build to seed" >&2
     failed=1
     continue
   fi

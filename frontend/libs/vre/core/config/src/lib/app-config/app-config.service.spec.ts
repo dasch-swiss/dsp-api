@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { UpdateRetryStatusService } from '@dasch-swiss/vre/ui/notification';
 import { AppConfig } from './app-config';
 import { AppConfigService } from './app-config.service';
 import { AppConfigToken } from './dsp-api-tokens';
@@ -83,6 +84,17 @@ describe('AppConfigService with dev config', () => {
     expect(service.dspInstrumentationConfig.rollbar.enabled).toEqual(false);
     expect(service.dspInstrumentationConfig.rollbar.accessToken).toBeUndefined();
     expect(service.dspFeatureFlagsConfig.allowEraseProjects).toEqual(true);
+  });
+
+  it('should turn on the dsp-js retry policy and report resent requests', () => {
+    const retryStatus = TestBed.inject(UpdateRetryStatusService);
+    const options = service.dspApiConfig.options;
+
+    expect(options.retryPolicy).toBe(true);
+    options.onRetryStart?.();
+    expect(retryStatus.activeRetries()).toBe(1);
+    options.onRetryEnd?.();
+    expect(retryStatus.activeRetries()).toBe(0);
   });
 });
 
