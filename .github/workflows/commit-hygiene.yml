@@ -2,7 +2,7 @@ name: Commit Hygiene
 
 # Checks that a PR's commit history is clean before it is rebase-merged onto
 # main (branch commits land on main verbatim). See
-# docs/development/commit-conventions.md.
+# docs/commit-conventions.md.
 #
 # The `Commit hygiene` job is deterministic:
 #   - commitlint-rs: type allowlist + mandatory scope (.commitlintrc.yml)

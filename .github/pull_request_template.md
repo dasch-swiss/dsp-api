@@ -4,7 +4,7 @@ Fixes DEV-
 This repo rebase-merges: every commit on the branch lands on main verbatim, and there is no squash
 safety net. Curate the branch before merge: one commit per scope per slice, at most 100. Every
 commit is `type(scope): subject`. Check with `just commit-lint`.
-Conventions: docs/development/commit-conventions.md
+Conventions: docs/commit-conventions.md
 -->
 
 ## Motivation
@@ -53,7 +53,7 @@ Conventions: docs/development/commit-conventions.md
 
 ## Test Plan
 
-<!-- Say how each line of "Before a merge" in docs/development/commit-conventions.md was met, or why
+<!-- Say how each line of "Before a merge" in docs/commit-conventions.md was met, or why
      it does not apply. -->
 
 - [ ] verification steps

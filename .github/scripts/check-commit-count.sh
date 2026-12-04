@@ -68,7 +68,7 @@ check_count() {
     echo "  GitHub's 'Rebase and merge' refuses more than $MAX_COMMITS commits."
     echo "  Fold the fixups into the commits they belong to (git rebase -i $BASE_REF),"
     echo "  or cut the work into a stack of pull requests at phase boundaries"
-    echo "  (docs/development/commit-conventions.md, One PR or a stack)."
+    echo "  (docs/commit-conventions.md, One PR or a stack)."
   } >&2
   return 1
 }
