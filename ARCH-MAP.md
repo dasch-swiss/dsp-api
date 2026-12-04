@@ -2574,12 +2574,12 @@ status: planned
         one release PR per component (API `v*`, `dsp-app-v*`, `dsp-js-v*`); the API's bumps `version.txt`,
         the manifest and `CHANGELOG.md`, and its `v*` GitHub Release triggers `publish-release.yml`, which
         builds and pushes the API's images; `dsp-app-v*` tags publish the app image (`app-deploy.yml`),
-        `dsp-js-v*` tags the npm package (`release-dsp-js.yml`). Rules: `docs/development/commit-conventions.md`.
+        `dsp-js-v*` tags the npm package (`release-dsp-js.yml`). Rules: `docs/commit-conventions.md`.
     - `.claude/settings.json`, `.mcp.json` and `eng.yaml` configure the agent harness itself: the Metals MCP
         server, the permission lists and hooks, and the conventions, commands and reviewers eng skills
         bind per path. They affect agent behavior, not the build.
     - `.env.example` is the template for the git-ignored `.env` that only `just run-with-dev-db` reads.
-- **Fingerprint**: `46e1cddcc7b9`
+- **Fingerprint**: `1d792bf9fdca`
 
 ### docs
 
@@ -2613,11 +2613,10 @@ status: planned
     - `CONVENTIONS.md`
     - `REVIEW.md`
     - `docs/architecture/workspace.dsl`
-    - `docs/development/commit-conventions.md`
+    - `docs/commit-conventions.md`
     - Sufficiency gap: `.markdownlint.yml` governs the CI lint every page must pass,
-        `docs/architecture/README.md` states the ADR procedure, `docs/observability/index.md` anchors the
-        observability doc set, and adding an ADR also touches the `Decisions (ADR)` section of `mkdocs.yml`'s
-        nav.
+        `docs/observability/index.md` anchors the observability doc set, and adding an ADR also touches the
+        `Decisions (ADR)` section of `mkdocs.yml`'s nav.
 - **Depends on**: build-toolchain (the `docs-*` and `structurizer` recipes, the markdownlint step of
     `just check` with `.markdownlint.yml`, the `Docs Test` job of `build-and-test.yml` and
     `.github/workflows/publish-docs.yml`); mkdocs, mkdocs-material, Graphviz and Structurizr Lite as external
@@ -2626,16 +2625,14 @@ status: planned
 - **Used by**: observability (the observability doc set explains what the dashboards visualize), ingest
     (`SupportedFileTypeSpec` reads `docs/03-endpoints/ingest.md` as Bazel `data` and checks its extension
     list against the supported types). The agent-context layer (`CLAUDE.md`, `CONVENTIONS.md`, `REVIEW.md`)
-    points into `docs/development/**` by path; that is a cross-cutting concern, not a code edge.
+    points into `docs/development/**` and `docs/commit-conventions.md` by path; that is a cross-cutting concern, not a code edge.
 - **Boundary rules**:
     - ADRs live in `docs/adr/` as `NNNN-slug.md`, numbered sequentially (ADR-0001 through ADR-0016) -
         enforcement: docs-only (no automated check; `/dune:dune-grill` continues from the highest number).
     - A changed decision is rewritten in place under the same number and filename, and the commit body states
-        what the document said before and why (`docs/development/commit-conventions.md` § History lives in
+        what the document said before and why (`docs/commit-conventions.md` § History lives in
         git, documents hold the current state); ADR-0011 was rewritten this way - enforcement: docs-only.
-        `docs/architecture/README.md` still says ADRs are append-only and superseded ones stay frozen apart
-        from a `superseded by ADR-NNNN` status line, and ADR-0007 is kept whole with status Superseded; the
-        two docs disagree.
+        Currently violated by ADR-0007, kept whole with status Superseded instead of being retired.
     - Every tracked markdown file outside `frontend/` passes the markdownlint step of `just check` -
         enforcement: static-analysis (`markdownlint-cli` from the Nix dev shell against `.markdownlint.yml`;
         `CHANGELOG.md` and `modules/ingest/CHANGELOG.md` are excluded, and `frontend/` lints its own docs).
@@ -2661,7 +2658,7 @@ status: planned
     - `MODULARIZATION-PLAN.md` sits at the repo root, not under `docs/`, outside the mkdocs site.
     - `docs/architecture/README.md` documents running Structurizr Lite locally against `workspace.dsl` and
         `users.dsl`; the C4 model has no CI validation.
-- **Fingerprint**: `7085d576e2d6`
+- **Fingerprint**: `eb0fea770167`
 
 ### observability
 
@@ -2814,7 +2811,7 @@ status: planned
     - The app's markdown is linted by its own `just docs-lint` (`Docs Build Test`), not by the root
         `just check`, which excludes `frontend/` - enforcement: structure.
     - Commits under `frontend/` take a `frontend/ARCH-MAP.md` component as scope, or `frontend`
-        (`docs/development/commit-conventions.md`) - enforcement: review (the commit check verifies only that a
+        (`docs/commit-conventions.md`) - enforcement: review (the commit check verifies only that a
         scope is present).
     - Wiring: shared inventory. A new library is added to `LIBRARIES` with its type and scope;
         `package_visibility()` fails the build for a package missing there.
@@ -2823,7 +2820,7 @@ status: planned
     `libs/vre/core/config/src/lib/app-version.ts` (an `extra-files` entry), single writer release-please;
     `frontend/tools/openapi/openapi_files.bzl`, the generated client's file list, single writer
     `just openapi-generate` (`tools/openapi/write_manifest.sh`).
-- **Fingerprint**: `38ec333c025a`
+- **Fingerprint**: `56ed6721dee0`
 
 ## Cross-cutting concerns
 
