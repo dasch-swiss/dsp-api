@@ -108,8 +108,8 @@ pixeleye run="main": install
     #!/usr/bin/env bash
     set -euo pipefail
     case "{{ run }}" in
-      main) target=storybook config=pixeleye.config.ts port=6006 ;;
-      breakpoints) target=storybook_breakpoints config=pixeleye.breakpoints.config.ts port=6007 ;;
+      main) target=storybook config=pixeleye.config.ts port=6006 booth=3003 ;;
+      breakpoints) target=storybook_breakpoints config=pixeleye.breakpoints.config.ts port=6007 booth=3004 ;;
       *) echo "just pixeleye: main or breakpoints, not {{ run }}" >&2; exit 1 ;;
     esac
     # The frozen CLI downloads Playwright 1.59.0's browsers each time it starts, which
@@ -123,7 +123,28 @@ pixeleye run="main": install
     {{ static_server }} --port "$port" "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/frontend/$target" &
     trap 'kill $!' EXIT
     timeout 60 bash -c "until curl -sf -o /dev/null http://127.0.0.1:$port/index.json; do sleep 0.5; done"
-    pnpm exec pixeleye storybook "http://127.0.0.1:$port" -c "$config"
+    # The CLI uploads through its booth, a local server on port $booth. The booth does not catch a
+    # failed request to the Pixeleye API: one error response (a 500, a build the server already
+    # closed) kills it, and the CLI then fails with `fetch failed` (ECONNREFUSED on the booth's port).
+    # The CLI aborts that build on the way out, so another attempt uploads a fresh build for the same
+    # commit. A booth left from an earlier attempt would answer the new CLI's ping and upload into the
+    # aborted build, so it is stopped first. A missing token or a base branch without a build fails
+    # the same way every time and is not retried.
+    log="$(mktemp)"
+    for attempt in 1 2 3; do
+      pkill -f "booth.js start .* -p $booth" || true
+      if pnpm exec pixeleye storybook "http://127.0.0.1:$port" -c "$config" 2>&1 | tee "$log"; then
+        exit 0
+      fi
+      if grep -q -e 'token required' -e 'No build found for' "$log"; then
+        exit 1
+      fi
+      if [ "$attempt" -lt 3 ]; then
+        echo "pixeleye attempt $attempt failed; retrying in $((attempt * 60))s" >&2
+        sleep $((attempt * 60))
+      fi
+    done
+    exit 1
 
 # Build the bundle in a configuration (bazel-bin/frontend/apps/dsp-app/dist), the named Bazel targets, or //frontend/...
 build *ARGS:
