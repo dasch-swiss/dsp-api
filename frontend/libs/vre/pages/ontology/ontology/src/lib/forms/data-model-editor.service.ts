@@ -43,6 +43,7 @@ import {
   catchError,
   combineLatest,
   concatMap,
+  defer,
   EMPTY,
   filter,
   finalize,
@@ -273,19 +274,22 @@ export class DataModelEditorService implements DataModelEditor {
           filter(ontology => !!ontology?.classes[classIri]),
           take(1),
           switchMap(ontology => {
-            // The class's properties in form order, inherited ones too, as the former Data models tab saved them;
-            // those dragged take the new order, in the places they had.
-            const current = [...ontology!.classes[classIri].propertiesList].sort(
-              (a, b) => (a.guiOrder ?? 0) - (b.guiOrder ?? 0)
-            );
-            const moved = new Set(propertyIris);
-            const next = [...propertyIris];
+            // Own properties only: the API rejects an order naming an inherited property.
+            const current = ontology!.classes[classIri].propertiesList
+              .filter(property => !property.isInherited)
+              .sort((a, b) => (a.guiOrder ?? 0) - (b.guiOrder ?? 0));
+            const own = new Set(current.map(property => property.propertyIndex));
+            const next = propertyIris.filter(iri => own.has(iri));
+            if (!next.length) return of(false);
+            const moved = new Set(next);
             const ordered = current.map(property => {
               if (!moved.has(property.propertyIndex)) return property;
-              return current.find(own => own.propertyIndex === next.shift())!;
+              const iri = next.shift();
+              return current.find(candidate => candidate.propertyIndex === iri)!;
             });
             const saved = ordered.map((property, index) => ({ ...property, guiOrder: index + 1 }));
-            return this._saved(editing.updateGuiOrderOfClassProperties$(classIri, saved));
+            // Keep inside defer: the client builds the request synchronously, and a throw there must reach _saved.
+            return this._saved(defer(() => editing.updateGuiOrderOfClassProperties$(classIri, saved)));
           })
         )
       )
