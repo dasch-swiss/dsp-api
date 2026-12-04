@@ -8,7 +8,8 @@ name: Commit Hygiene
 #   - commitlint-rs: type allowlist + mandatory scope (.commitlintrc.yml)
 #   - commit count: at most 100 commits (GitHub's rebase-merge limit), and no
 #     merge commits on the branch
-#   - the tests of the .github/scripts gates (`just test-scripts`)
+#   - the tests of the .github/scripts gates and the .claude/hooks hook
+#     (`just test-scripts`)
 #
 # Whether `Commit hygiene` *blocks* a merge is a repo ruleset setting, not
 # something configured here: the `main` ruleset lists it as a required check.
