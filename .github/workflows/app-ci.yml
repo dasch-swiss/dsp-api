@@ -5,7 +5,7 @@ on:
     branches:
       - main
   pull_request:
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, ready_for_review]
 
 # Prevent wasting resources by canceling in-progress runs when a new run is triggered
 # on the same branch. main is exempt and gets one group per commit: cancelling it
@@ -28,6 +28,9 @@ defaults:
 # `paths:` filter: a workflow skipped by `paths:` never reports, and a required check that never reports blocks
 # the PR. The guards use `!cancelled()` and test `!= 'false'` / `!= 'true'`, so a failed `changes`
 # job runs the app jobs instead of skipping them as passed.
+#
+# A draft PR runs no app job: `changes` reports `app` and `api` as 'false' for it, so every job skips as
+# passed, like a change that touches neither. `ready_for_review` starts the full run when it leaves draft.
 
 jobs:
 
@@ -39,8 +42,9 @@ jobs:
       pull-requests: read
     outputs:
       # A failed filter step leaves its outputs empty, so the outcome is tested too: it runs every job.
-      app: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.app == 'true' }}
-      api: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.api == 'true' || steps.filter.outputs.api_docs_input == 'true' }}
+      # A draft gets 'false' for both, so every app job skips.
+      app: ${{ !github.event.pull_request.draft && (steps.filter.outcome != 'success' || steps.filter.outputs.app == 'true') }}
+      api: ${{ !github.event.pull_request.draft && (steps.filter.outcome != 'success' || steps.filter.outputs.api == 'true' || steps.filter.outputs.api_docs_input == 'true') }}
       automation_skip: ${{ steps.detect.outputs.automation_skip }}
       only_workflows: ${{ steps.detect.outputs.only_workflows }}
       docs_only: ${{ steps.detect.outputs.docs_only }}

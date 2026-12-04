@@ -139,8 +139,10 @@ list above is the advisory vocabulary; keep to it.
 ## Enforcement
 
 The `Commit hygiene` job of `.github/workflows/commit-hygiene.yml` runs on every non-draft PR, through the
-composite action `.github/actions/commit-lint`. On a draft it skips the history checks but still reports, and still
-runs `just test-scripts`, the tests of the check's own scripts. It checks:
+composite action `.github/actions/commit-lint`, and runs `just test-scripts`, the tests of the check's own scripts.
+No build, test or lint suite runs on a draft: the jobs of `build-and-test.yml`, `app-ci.yml`, `app-codeql-analysis.yml`
+and `commit-hygiene.yml` skip, which counts as passing, and marking the PR ready for review starts the full run.
+`readiness.yml` (kept identical to its `dasch-specs` template) and the app preview still run. It checks:
 
 - **Messages:** [`commitlint-rs`](https://github.com/KeisukeYamashita/commitlint-rs) against
   `.commitlintrc.yml`: one of the ten types, a scope, a non-empty subject. `fixup!` and

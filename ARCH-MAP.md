@@ -2579,7 +2579,7 @@ status: planned
         server, the permission lists and hooks, and the conventions, commands and reviewers eng skills
         bind per path. They affect agent behavior, not the build.
     - `.env.example` is the template for the git-ignored `.env` that only `just run-with-dev-db` reads.
-- **Fingerprint**: `7d0fbc13c89a`
+- **Fingerprint**: `315f31b17801`
 
 ### docs
 
@@ -2658,7 +2658,7 @@ status: planned
     - `MODULARIZATION-PLAN.md` sits at the repo root, not under `docs/`, outside the mkdocs site.
     - `docs/architecture/README.md` documents running Structurizr Lite locally against `workspace.dsl` and
         `users.dsl`; the C4 model has no CI validation.
-- **Fingerprint**: `8822abc88d28`
+- **Fingerprint**: `a69cf7c40a83`
 
 ### observability
 

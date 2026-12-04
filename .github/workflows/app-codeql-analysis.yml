@@ -9,6 +9,7 @@ on:
   pull_request:
     branches: [ main ]
     paths: [ 'frontend/**', '.github/workflows/app-codeql-analysis.yml' ]
+    types: [opened, reopened, synchronize, ready_for_review]
   schedule:
     - cron: '37 3 * * 5'
 
@@ -19,7 +20,8 @@ jobs:
     if: |
       (github.event.head_commit == null ||
        !startsWith(github.event.head_commit.message, 'chore(main): Release')) &&
-      !startsWith(github.head_ref, 'release-please')
+      !startsWith(github.head_ref, 'release-please') &&
+      !github.event.pull_request.draft
     permissions:
       actions: read
       contents: read

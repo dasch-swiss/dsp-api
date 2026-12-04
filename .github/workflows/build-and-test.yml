@@ -14,7 +14,7 @@ on:
       - version.txt
       - .github/release-please/manifest.json
   pull_request:
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, ready_for_review]
 
 # Least-privilege token. `checks: write` is required by dorny/test-reporter.
 permissions:
@@ -35,6 +35,11 @@ env:
 # workflow skipped by `paths:` never reports, and a required check that never reports blocks the
 # PR. The guards use `!cancelled()` and test `!= 'false'`, so a skipped (push) or failed `changes`
 # job runs the API jobs instead of skipping them as passed.
+#
+# A draft PR runs nothing: `changes` reports every output as 'false' for it, and `Check formatting`
+# tests the draft flag itself, so every job is skipped as passed. A draft holds working commits that
+# are curated before it leaves draft (docs/commit-conventions.md); `ready_for_review` starts the
+# full run on the head that will merge.
 
 jobs:
   # Whether a PR can affect the API (`api`) or the docs build (`docs`), by the filters in
@@ -49,8 +54,9 @@ jobs:
       pull-requests: read
     outputs:
       # A failed filter step leaves its outputs empty, so the outcome is tested too: it runs every job.
-      api: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.api == 'true' || steps.filter.outputs.api_docs_input == 'true' }}
-      docs: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.api == 'true' || steps.filter.outputs.api_docs_input == 'true' || steps.filter.outputs.docs == 'true' }}
+      # A draft gets 'false' for both, so every job skips.
+      api: ${{ !github.event.pull_request.draft && (steps.filter.outcome != 'success' || steps.filter.outputs.api == 'true' || steps.filter.outputs.api_docs_input == 'true') }}
+      docs: ${{ !github.event.pull_request.draft && (steps.filter.outcome != 'success' || steps.filter.outputs.api == 'true' || steps.filter.outputs.api_docs_input == 'true' || steps.filter.outputs.docs == 'true') }}
     steps:
       # Only for the filters file: on a PR, paths-filter lists the changed files through the API, a
       # rename as both its old and its new path.
@@ -288,7 +294,7 @@ jobs:
     name: Check formatting
     runs-on: ubuntu-latest
     # Intentionally not gated on `changes`: `just check` lints every tracked file, `frontend/` included.
-    if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please') # gate-only, no coverage upload; release PRs skipped (DEV-6678)
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft && !startsWith(github.head_ref, 'release-please') # gate-only, no coverage upload; release PRs (DEV-6678) and drafts skipped
     steps:
       - name: Checkout (bootstrap so the local preparation action resolves)
         uses: actions/checkout@v5
