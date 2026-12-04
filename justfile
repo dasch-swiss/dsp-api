@@ -114,7 +114,7 @@ test-scripts:
     # Every file, not a list: a new gate's tests run without an edit here. All
     # run, so one report names every failing gate.
     rc=0
-    for t in .github/scripts/*.test.sh; do
+    for t in .github/scripts/*.test.sh .claude/hooks/*.test.sh; do
         bash "$t" || rc=1
     done
     exit "$rc"
