@@ -1217,7 +1217,10 @@
         "fileTypesSupported": "Types de fichiers pris en charge : {{types}}",
         "processing": "Traitement du fichier sur le serveur...",
         "processingFile": "Traitement du fichier sur le serveur...",
-        "extensionNotSupported": "L'extension {{extension}} n'est pas prise en charge."
+        "extensionNotSupported": "L'extension {{extension}} n'est pas prise en charge.",
+        "failed": "Le téléchargement de {{fileName}} a échoué. Veuillez réessayer.",
+        "retry": "Réessayer le téléchargement",
+        "chooseAnother": "Choisir un autre fichier"
       },
       "representation": {
         "file": "Fichier"

@@ -1217,7 +1217,10 @@
         "fileTypesSupported": "Tipi di file supportati: {{types}}",
         "processing": "Elaborazione file sul server...",
         "processingFile": "Elaborazione file sul server...",
-        "extensionNotSupported": "L'estensione {{extension}} non è supportata."
+        "extensionNotSupported": "L'estensione {{extension}} non è supportata.",
+        "failed": "Il caricamento di {{fileName}} non è riuscito. Riprova.",
+        "retry": "Riprova il caricamento",
+        "chooseAnother": "Scegli un altro file"
       },
       "representation": {
         "file": "File"

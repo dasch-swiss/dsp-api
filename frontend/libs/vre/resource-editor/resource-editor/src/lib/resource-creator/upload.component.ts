@@ -1,14 +1,19 @@
 import { HttpEventType } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   EventEmitter,
   inject,
+  Injector,
   Input,
   Output,
   ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Constants } from '@dasch-swiss/dsp-js';
@@ -20,12 +25,34 @@ import { FileRepresentationType } from '../representation/file-representation.ty
 import { UploadedFileResponse } from '../representation/upload/upload-file-response.interface';
 import { UploadFileService } from '../representation/upload/upload-file.service';
 
+let nextUploadId = 0;
+
 @Component({
   selector: 'app-upload',
   template: `
-    @if (!loading) {
+    <input hidden type="file" data-cy="upload-file" (change)="addFileFromClick($event)" #fileInput />
+    <div class="failure-text" data-cy="upload-failure-text" [id]="failureTextId">
+      @if (failedFile) {
+        {{ 'resourceEditor.resourceCreator.upload.failed' | translate: { fileName: failedFile.name } }}
+      }
+    </div>
+    @if (failedFile) {
+      <div class="failed-actions">
+        <button
+          mat-stroked-button
+          type="button"
+          data-cy="upload-retry"
+          #retryButton
+          [attr.aria-describedby]="failureTextId"
+          (click)="retryUpload()">
+          {{ 'resourceEditor.resourceCreator.upload.retry' | translate }}
+        </button>
+        <button mat-stroked-button type="button" data-cy="upload-choose-another" (click)="fileInput.click()">
+          {{ 'resourceEditor.resourceCreator.upload.chooseAnother' | translate }}
+        </button>
+      </div>
+    } @else if (!loading) {
       <div appDragDrop (click)="fileInput.click()" (fileDropped)="addFile($event.item(0))" class="zone">
-        <input hidden type="file" data-cy="upload-file" (change)="addFileFromClick($event)" #fileInput />
         <mat-icon style="transform: scale(1.6); margin: 8px 0; color: gray">cloud_upload</mat-icon>
         <div class="mat-subtitle-1">{{ 'resourceEditor.resourceCreator.upload.dragAndDrop' | translate }}</div>
         <div class="mat-subtitle-2">
@@ -37,7 +64,7 @@ import { UploadFileService } from '../representation/upload/upload-file.service'
         </div>
       </div>
     } @else {
-      <div class="upload-progress">
+      <div class="upload-progress" tabindex="-1" #progress>
         @if (!processing) {
           <mat-progress-bar mode="determinate" [value]="uploadProgress"></mat-progress-bar>
           <div class="progress-text">
@@ -77,19 +104,35 @@ import { UploadFileService } from '../representation/upload/upload-file.service'
       mat-progress-bar {
         margin-bottom: 8px;
       }
+
+      .failure-text:not(:empty) {
+        margin-bottom: 8px;
+      }
+
+      .failed-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 16px 0;
+      }
     `,
   ],
-  imports: [DragDropDirective, MatIconModule, MatProgressBarModule, TranslatePipe],
+  imports: [DragDropDirective, MatButtonModule, MatIconModule, MatProgressBarModule, TranslatePipe],
 })
 export class UploadComponent {
   @Input({ required: true }) representation!: FileRepresentationType;
   @Input({ required: true }) projectShortcode!: string;
   @Output() afterFileUploaded = new EventEmitter<UploadedFileResponse>();
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
+  @ViewChild('retryButton', { read: ElementRef }) retryButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('progress') progress?: ElementRef<HTMLElement>;
 
   loading = false;
   uploadProgress = 0;
   processing = false;
+  /** The file whose upload failed; kept so that "Retry upload" resends it without the user picking it again. */
+  failedFile: File | null = null;
+  readonly failureTextId = `app-upload-failure-${nextUploadId++}`;
 
   private readonly _fileTypesMapping = {
     [Constants.HasMovingImageFileValue]: ['mp4'],
@@ -105,6 +148,9 @@ export class UploadComponent {
   }
 
   readonly _translateService = inject(TranslateService);
+  private readonly _injector = inject(Injector);
+  private readonly _destroyRef = inject(DestroyRef);
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor(
     private readonly _notification: NotificationService,
@@ -132,7 +178,18 @@ export class UploadComponent {
     this._uploadProjectFile(file);
   }
 
+  retryUpload() {
+    if (this.failedFile) {
+      this._uploadProjectFile(this.failedFile);
+    }
+  }
+
   private _uploadProjectFile(file: File): void {
+    // Starting an upload removes the focused button; focus moves to the progress instead of falling to <body>.
+    if (this._host.nativeElement.contains(document.activeElement)) {
+      afterNextRender(() => this.progress?.nativeElement.focus(), { injector: this._injector });
+    }
+    this.failedFile = null;
     this.loading = true;
     this.uploadProgress = 0;
     this._upload
@@ -143,11 +200,17 @@ export class UploadComponent {
           this.uploadProgress = 0;
           this.processing = false;
           this._cdr.markForCheck();
-        })
+        }),
+        takeUntilDestroyed(this._destroyRef)
       )
       .subscribe({
         next: event => {
-          if (event.type === HttpEventType.UploadProgress) {
+          // The retry interceptor resends a refused upload, which emits Sent again: progress restarts from 0.
+          if (event.type === HttpEventType.Sent) {
+            this.uploadProgress = 0;
+            this.processing = false;
+            this._cdr.markForCheck();
+          } else if (event.type === HttpEventType.UploadProgress) {
             if (event.total) {
               this.uploadProgress = Math.round((100 * event.loaded) / event.total);
 
@@ -162,7 +225,15 @@ export class UploadComponent {
           }
         },
         error: () => {
-          this._notification.openSnackBar('Upload failed. Please try again.');
+          this.failedFile = file;
+          this._cdr.markForCheck();
+          // A user who moved on to another field while the upload ran keeps their focus there. Focus on a container
+          // of the upload (the dialog, after the click-only drop zone was used) or on <body> still moves.
+          const active = document.activeElement;
+          const host = this._host.nativeElement;
+          if (!active || host.contains(active) || active.contains(host)) {
+            afterNextRender(() => this.retryButton?.nativeElement.focus(), { injector: this._injector });
+          }
         },
       });
 
