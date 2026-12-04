@@ -18,6 +18,13 @@ const SAMPLE_RESOURCES: IriLabelPair[] = [
   { iri: 'http://rdfh.ch/resource2', labels: toLabels('Resource Two'), comments: [] },
 ];
 
+// The selectable options of the open panel. A disabled mat-option has no `disabled` attribute, so
+// `:not([disabled])` also matches the "type at least 3 characters" hint, which shows before the
+// input's debounce has run the search.
+const resultOptions = () =>
+  Array.from(document.querySelectorAll<HTMLElement>('mat-option:not(.mdc-list-item--disabled)'));
+const resultOptionLabels = () => resultOptions().map(o => o.textContent?.trim());
+
 const meta: Meta<LinkValueComponent> = {
   title:
     'Search / Advanced Search / Search bar / 4. Add Filter Button / Filter Editor Popover / Statement Builder / Value Inputs / Link Value',
@@ -102,8 +109,7 @@ export const ShowsAutocompleteResultsAfterTyping: Story = {
     });
     await step('Autocomplete options are shown for matching resources', async () => {
       await waitFor(async () => {
-        const options = document.querySelectorAll('mat-option:not([disabled])');
-        await expect(options.length).toBeGreaterThan(0);
+        await expect(resultOptionLabels()).toEqual(SAMPLE_RESOURCES.map(r => r.labels[0].value));
       });
     });
   },
@@ -144,9 +150,7 @@ export const SelectsResourceFromAutocomplete: Story = {
     });
     await step('Wait for options to appear', async () => {
       await waitFor(async () => {
-        const option = Array.from(document.querySelectorAll('mat-option:not([disabled])')).find(o =>
-          o.textContent?.includes('Resource')
-        ) as HTMLElement | undefined;
+        const option = resultOptions().find(o => o.textContent?.includes('Resource'));
         await expect(option).toBeTruthy();
         await userEvent.click(option!);
       });
