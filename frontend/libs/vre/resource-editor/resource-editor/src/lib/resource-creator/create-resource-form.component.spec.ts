@@ -1,11 +1,14 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, flush, TestBed } from '@angular/core/testing';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { KnoraApiConnection } from '@dasch-swiss/dsp-js';
+import { By } from '@angular/platform-browser';
+import { Constants, KnoraApiConnection, ReadResource } from '@dasch-swiss/dsp-js';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { ProjectDataRights, ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { config, of, Subject } from 'rxjs';
+import { FileForm } from '../representation/file-form.type';
+import { CreateResourceFormFileComponent } from './create-resource-form-file.component';
 import { CreateResourceFormComponent } from './create-resource-form.component';
 
 describe('CreateResourceFormComponent', () => {
@@ -148,5 +151,98 @@ describe('CreateResourceFormComponent', () => {
       expect(fixture.nativeElement.textContent).not.toContain(PLACEHOLDER);
       expect(fixture.nativeElement.innerHTML).not.toContain(PLACEHOLDER);
     });
+  });
+});
+
+describe('CreateResourceFormComponent when the create fails', () => {
+  const CLASS_IRI = 'http://test.org/TestClass';
+  let fixture: ComponentFixture<CreateResourceFormComponent>;
+  let component: CreateResourceFormComponent;
+  let response: Subject<ReadResource>;
+  let createResource: jest.Mock;
+  const previousOnUnhandledError = config.onUnhandledError;
+
+  const fileForm = (): FileForm =>
+    fixture.debugElement.query(By.directive(CreateResourceFormFileComponent)).componentInstance.form;
+  const submitButton = (): HTMLButtonElement => fixture.nativeElement.querySelector('[data-cy="submit-button"]');
+
+  beforeEach(async () => {
+    response = new Subject();
+    createResource = jest.fn(() => response);
+    // The failed create reaches the global error handler as an unhandled error; keep it out of the test run.
+    config.onUnhandledError = jest.fn();
+
+    await TestBed.configureTestingModule({
+      imports: [CreateResourceFormComponent],
+      schemas: [CUSTOM_ELEMENTS_SCHEMA],
+      providers: [
+        {
+          provide: DspApiConnectionToken,
+          useValue: {
+            v2: {
+              ontologyCache: {
+                reloadCachedItem: jest.fn().mockReturnValue(of({})),
+                getResourceClassDefinition: jest.fn().mockReturnValue(
+                  of({
+                    classes: { [CLASS_IRI]: { id: CLASS_IRI, getResourcePropertiesList: () => [] } },
+                    properties: { [Constants.HasStillImageFileValue]: {} },
+                  })
+                ),
+              },
+              res: { createResource },
+            },
+          },
+        },
+        {
+          provide: ProjectDataRightsService,
+          useValue: { forProject: jest.fn().mockReturnValue(of({ defaultDataAuthorship: [] })) },
+        },
+        provideTranslateService(),
+      ],
+    })
+      .overrideComponent(CreateResourceFormFileComponent, { set: { template: '', imports: [] } })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(CreateResourceFormComponent);
+    component = fixture.componentInstance;
+    component.resourceClassIri = CLASS_IRI;
+    component.projectIri = 'http://test.org/project/123';
+    component.projectShortcode = 'test';
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    config.onUnhandledError = previousOnUnhandledError;
+  });
+
+  it('keeps the form rendered with its values, bound to the file control the parent holds', fakeAsync(() => {
+    const form = fixture.nativeElement.querySelector('form');
+    component.form.controls.label.setValue('My label');
+    fileForm().controls.link.setValue('image.jp2');
+
+    submitButton().click();
+    fixture.detectChanges();
+    expect(createResource).toHaveBeenCalledTimes(1);
+    expect(submitButton().getAttribute('aria-disabled')).toBe('true');
+
+    response.error(new Error('503'));
+    flush();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('form')).toBe(form);
+    expect(component.form.controls.label.value).toBe('My label');
+    expect(component.form.controls.file).toBe(fileForm());
+    expect(component.form.controls.file!.controls.link.value).toBe('image.jp2');
+    expect(submitButton().getAttribute('aria-disabled')).toBeNull();
+  }));
+
+  it('sends no second request when submit is clicked again while the create runs', () => {
+    component.form.controls.label.setValue('My label');
+    fileForm().controls.link.setValue('image.jp2');
+
+    submitButton().click();
+    submitButton().click();
+
+    expect(createResource).toHaveBeenCalledTimes(1);
   });
 });
