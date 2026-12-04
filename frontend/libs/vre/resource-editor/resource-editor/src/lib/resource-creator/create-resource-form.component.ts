@@ -22,7 +22,7 @@ import {
 import { ApiConstants, DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { PropertyInfoValues } from '@dasch-swiss/vre/shared/app-common';
 import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
-import { AppProgressIndicatorComponent, LoadingButtonDirective } from '@dasch-swiss/vre/ui/progress-indicator';
+import { AppProgressIndicatorComponent } from '@dasch-swiss/vre/ui/progress-indicator';
 import {
   AuthorshipChipEditorComponent,
   CommonInputComponent,
@@ -141,13 +141,17 @@ import { CreateResourceFormInterface } from './create-resource-form.interface';
           <button mat-raised-button type="button" data-cy="cancel-button" (click)="onCancel()">
             {{ 'ui.common.actions.cancel' | translate }}
           </button>
+          @if (submitting) {
+            <app-progress-indicator [size]="'xsmall'" aria-hidden="true" />
+          }
           <button
             mat-raised-button
             type="submit"
             color="primary"
-            appLoadingButton
             data-cy="submit-button"
-            [isLoading]="loading"
+            [disabled]="submitting"
+            [disabledInteractive]="true"
+            [attr.aria-busy]="submitting || null"
             (click)="submitData()">
             {{ 'ui.common.actions.submit' | translate }}
           </button>
@@ -166,7 +170,7 @@ import { CreateResourceFormInterface } from './create-resource-form.interface';
     '.label-row { display: block; padding-bottom: 16px; }',
     '.grid-h3 {width: 140px; margin-right: 10px; text-align: right; margin-top: 16px; color: rgb(107, 114, 128); cursor: help}',
     '.form { display: block; margin-right: 100px;}',
-    '.form-actions { display: flex; justify-content: end; gap: 8px; margin-top: 16px; }',
+    '.form-actions { display: flex; justify-content: end; align-items: center; gap: 8px; margin-top: 16px; }',
   ],
   imports: [
     ReactiveFormsModule,
@@ -180,7 +184,6 @@ import { CreateResourceFormInterface } from './create-resource-form.interface';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    LoadingButtonDirective,
     TranslatePipe,
     AppProgressIndicatorComponent,
   ],
@@ -204,6 +207,11 @@ export class CreateResourceFormComponent implements OnInit {
 
   properties!: PropertyInfoValues[];
   loading = true;
+  /**
+   * Whether the resource is being created. The form stays rendered meanwhile, so a failed create keeps what the user
+   * entered.
+   */
+  submitting = false;
 
   // Resource-side (data) legal info from the project — license + holder are shown locked.
   dataLicenseLabel?: string;
@@ -279,19 +287,22 @@ export class CreateResourceFormComponent implements OnInit {
   }
 
   submitData() {
+    if (this.submitting) {
+      return;
+    }
     this.form.markAllAsTouched();
 
     if (this.form.invalid) {
       return;
     }
-    this.loading = true;
+    this.submitting = true;
 
     this._dspApiConnection.v2.res
       .createResource(this._getPayload())
       .pipe(
         take(1),
         finalize(() => {
-          this.loading = false;
+          this.submitting = false;
         })
       )
       .subscribe(res => {
