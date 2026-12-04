@@ -178,7 +178,12 @@ const COLUMN_LABELS: Record<Column, string> = {
         }
       </div>
 
-      <div class="table-box" [class.scrolled]="scrolled()" (scroll)="onScroll($event)">
+      <div
+        #box
+        class="table-box"
+        [class.scrolled]="scrolled()"
+        [class.more-right]="moreRight()"
+        (scroll)="onScroll($event)">
         <table
           mat-table
           [dataSource]="rows()"
@@ -552,6 +557,8 @@ export class DataModelPropertiesComponent {
 
   /** Whether the table is scrolled sideways, which shadows the frozen property column. */
   readonly scrolled = signal(false);
+  /** Whether the table goes on past the box's right edge, which shadows the actions column kept in view. */
+  readonly moreRight = signal(false);
 
   /** What is typed in the search; the search runs on it once typing pauses. */
   readonly typed = signal('');
@@ -617,6 +624,9 @@ export class DataModelPropertiesComponent {
   });
 
   private readonly _search = viewChild<ElementRef<HTMLInputElement>>('search');
+  private readonly _box = viewChild<ElementRef<HTMLElement>>('box');
+  /** The table box's inner width, once measured. */
+  private readonly _boxWidth = signal<number | undefined>(undefined);
 
   constructor() {
     // Arriving on the page, typing finds what it lists.
@@ -626,10 +636,35 @@ export class DataModelPropertiesComponent {
       this.state.graph();
       untracked(() => this._deleteChecks.clear());
     });
+    // The columns fit the box, as wide as it is now; a table still too wide is shadowed at the end it goes on past.
+    effect(onCleanup => {
+      const box = this._box()?.nativeElement;
+      if (!box) return;
+      const observer = new ResizeObserver(() => {
+        // A hidden box measures 0, which would shrink every column to its minimum.
+        if (box.clientWidth) this._boxWidth.set(box.clientWidth);
+        this._markScroll(box);
+      });
+      observer.observe(box);
+      const table = box.querySelector('table');
+      if (table) observer.observe(table);
+      onCleanup(() => observer.disconnect());
+    });
+    // The actions column appears once the viewer's rights are known, which resizes no box.
+    effect(() => {
+      const width = this._boxWidth();
+      if (width !== undefined) this.columns.room.set(width - this.actionsWidth());
+    });
   }
 
   onScroll(event: Event): void {
-    this.scrolled.set((event.target as HTMLElement).scrollLeft > 0);
+    this._markScroll(event.target as HTMLElement);
+  }
+
+  private _markScroll(box: HTMLElement): void {
+    this.scrolled.set(box.scrollLeft > 0);
+    // A pixel of slack: a zoomed page rounds the widths.
+    this.moreRight.set(box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
   }
 
   /** Ticks every option of a filter, or none when they all are. */

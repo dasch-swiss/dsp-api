@@ -1,5 +1,5 @@
 import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
-import { computed } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { rememberedSignal } from './remembered-signal';
 
 /** How a table's columns start: in this order, at these widths, none narrower than the minimum. */
@@ -24,6 +24,8 @@ export class TableColumns<C extends string> {
   private readonly _arranged;
   /** The widths the viewer dragged the columns to. */
   readonly widths;
+  /** The width the table box leaves the columns, once measured. */
+  readonly room = signal<number | undefined>(undefined);
 
   /** Every column, in the viewer's order; a column added since joins at the end. */
   readonly order = computed((): C[] => {
@@ -54,8 +56,34 @@ export class TableColumns<C extends string> {
     this.widths = rememberedSignal<Partial<Record<C, number>>>(`${config.storageKey}-widths`, {}, JSON.parse);
   }
 
+  /** The widths of the columns the viewer has not resized, fitted to the room. */
+  private readonly _fittedDefaults = computed(() => this._fitDefaults(this.widths()));
+
   widthOf(column: C): number {
-    return this.widths()[column] ?? this.config.defaultWidths[column];
+    return this.widths()[column] ?? this._fittedDefaults()[column] ?? this.config.defaultWidths[column];
+  }
+
+  /** The width a column goes back to when the viewer resets it: its default, fitted to the room the others leave. */
+  defaultWidthOf(column: C): number {
+    const others = { ...this.widths() };
+    delete others[column];
+    return this._fitDefaults(others)[column] ?? this.config.defaultWidths[column];
+  }
+
+  /**
+   * The default widths of the shown columns without a width in `widths`, shrunk alike to fit the room the others
+   * leave, none below its minimum: a table too wide even then scrolls sideways.
+   */
+  private _fitDefaults(widths: Partial<Record<C, number>>): Partial<Record<C, number>> {
+    const { defaultWidths, minWidths } = this.config;
+    const unsized = this.shown().filter(column => widths[column] === undefined);
+    const wanted = unsized.reduce((sum, column) => sum + defaultWidths[column], 0);
+    const sized = this.shown().reduce((sum, column) => sum + (widths[column] ?? 0), 0);
+    const room = this.room();
+    const scale = room === undefined || wanted <= room - sized ? 1 : Math.max(0, room - sized) / wanted;
+    return Object.fromEntries(
+      unsized.map(column => [column, Math.max(minWidths[column], Math.floor(defaultWidths[column] * scale))])
+    ) as Partial<Record<C, number>>;
   }
 
   /** Stores a column's dragged width, or forgets it to go back to the default. */
