@@ -31,10 +31,11 @@ jobs:
   commit-hygiene:
     name: Commit hygiene
     runs-on: ubuntu-latest
+    # A draft holds working commits, curated before it leaves draft, so the job
+    # skips; `ready_for_review` runs it. A required check skipped by a job-level
+    # `if:` counts as passing; only a workflow that never reports wedges a PR.
+    if: ${{ !github.event.pull_request.draft }}
     steps:
-      # Always checks out; the history checks below are the ones gated on draft,
-      # so the "Commit hygiene" status context always reports (a skipped check
-      # would leave a required status pending and wedge the PR).
       - name: Checkout PR head (full history for merge-base)
         uses: actions/checkout@v5
         with:
@@ -42,15 +43,12 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
-      # The gate scripts' own tests do not depend on the branch's history, so
-      # they run on drafts too. The commit-lint action installs `just` only for
-      # non-drafts, so this step needs its own.
+      # The commit-lint action installs `just` too, but runs after this step.
       - uses: extractions/setup-just@v4
       - name: Test the gate scripts
         run: just test-scripts
 
       - name: Fetch base branch
-        if: github.event.pull_request.draft == false
         env:
           BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
         run: git fetch --no-tags origin "$BASE_BRANCH"
@@ -58,7 +56,6 @@ jobs:
       # Type allowlist + mandatory scope, then the commit count. Runs the same
       # `just commit-lint` recipe developers run locally.
       - name: Check commit hygiene
-        if: github.event.pull_request.draft == false
         uses: ./.github/actions/commit-lint
         with:
           base-ref: origin/${{ github.event.pull_request.base.ref }}
