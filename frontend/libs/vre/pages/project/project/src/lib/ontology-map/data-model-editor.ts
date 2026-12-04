@@ -42,9 +42,15 @@ export interface DataModelEditor {
   canDeleteProperty(propertyIri: string): Observable<CanDo>;
   /** Checks whether the property can be deleted, saying why not, then asks to confirm and deletes it; `true` once deleted. */
   deleteProperty(propertyIri: string, label: string): Observable<boolean>;
-  /** Whether the class's property can take that cardinality, given the resources there are. */
+  /**
+   * Whether the class's property can take that cardinality, given the resources there are: to grey out a choice ahead,
+   * never to gate `setCardinality`, which asks again and says why not.
+   */
   canSetCardinality(classIri: string, propertyIri: string, cardinality: Cardinality): Observable<CanDo>;
-  /** Gives the class's property that cardinality; `true` once saved. */
+  /**
+   * Asks the API whether the existing resources allow that cardinality, says why not or asks to confirm, then saves it;
+   * `true` once saved.
+   */
   setCardinality(classIri: string, propertyIri: string, cardinality: Cardinality): Observable<boolean>;
   /** Opens the dialog creating a class of that kind in the data model; emits once it closes, the new class's IRI if made. */
   createClass(ontologyIri: string, kind: DefaultClass): Observable<string | undefined>;
@@ -151,7 +157,7 @@ export function injectDataModelEditing() {
       editor ? reloadOnceSaved(editor.deleteProperty(propertyIri, label)) : of(false),
     canSetCardinality: (classIri: string, propertyIri: string, cardinality: Cardinality): Observable<CanDo> =>
       editor ? editor.canSetCardinality(classIri, propertyIri, cardinality) : of({ canDo: false }),
-    /** Gives the class's property that cardinality, then reads the project again. */
+    /** Gives the class's property that cardinality once checked and confirmed, then reads the project again. */
     setCardinality: (classIri: string, propertyIri: string, cardinality: Cardinality): Observable<boolean> =>
       editor ? reloadOnceSaved(editor.setCardinality(classIri, propertyIri, cardinality)) : of(false),
     /** Whether properties can be put in another order here. */
