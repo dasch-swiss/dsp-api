@@ -117,8 +117,8 @@ Per-environment settings live in `apps/dsp-app/src/config/config.*.json` and rea
 
 ## Commit Conventions
 
-- Conventional Commits with a mandatory scope: `type(scope): subject`, where `type` is one of `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `chore`, `deprecated`. The scope for a change under `frontend/` is the last segment of a component name of [`ARCH-MAP.md`](ARCH-MAP.md) (such as `resource-editor`, `dsp-js` or `ci-release`), or `frontend` when that segment would read as a dsp-api scope (`search`, `ontology`); never `app`, which is a dsp-api backend scope. Version bumps and changelog sections: [`docs/development/commit-conventions.md`](../docs/development/commit-conventions.md).
-- dsp-api rebase-merges, so every branch commit lands on `main` verbatim: one commit per scope per slice, curated before merge. The `Commit Hygiene` workflow and `just commit-lint` (from the repository root) check it; the rules are in [`docs/development/commit-conventions.md`](../docs/development/commit-conventions.md).
+- Conventional Commits with a mandatory scope: `type(scope): subject`, where `type` is one of `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `chore`, `deprecated`. The scope for a change under `frontend/` is the last segment of a component name of [`ARCH-MAP.md`](ARCH-MAP.md) (such as `resource-editor`, `dsp-js` or `ci-release`), or `frontend` when that segment would read as a dsp-api scope (`search`, `ontology`); never `app`, which is a dsp-api backend scope. Version bumps and changelog sections: [`docs/commit-conventions.md`](../docs/commit-conventions.md).
+- dsp-api rebase-merges, so every branch commit lands on `main` verbatim: one commit per scope per slice, curated before merge. The `Commit Hygiene` workflow and `just commit-lint` (from the repository root) check it; the rules are in [`docs/commit-conventions.md`](../docs/commit-conventions.md).
 - Put the Linear issue id in the commit subject when there is one, for example `fix(frontend): translate validator error messages (DEV-7283)`.
 
 ## Reviewers & Git History

@@ -21,7 +21,7 @@ However, **do not use "Knora" in human-readable text**: PR titles, commit messag
 
 PRs are rebase-merged, so every branch commit lands on `main` verbatim: curate the branch before merge, into one
 `type(scope): subject` commit per scope per slice. The rules (types, scopes, granularity, commit bodies, stacks, PR
-description, the checks before a merge) are in `docs/development/commit-conventions.md`; check with
+description, the checks before a merge) are in `docs/commit-conventions.md`; check with
 `just commit-lint`.
 
 ## Specs
