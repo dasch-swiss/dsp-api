@@ -1,6 +1,10 @@
 # @dasch-swiss/vre/ui/notification
 
-This contains the notification service that is used by the dsp-app
+Two services the app uses to tell the user what is going on; no UI components:
+
+- `NotificationService` opens the success and error snackbars.
+- `UpdateRetryStatusService` counts the requests being resent while DSP-API is updated.
+  `UpdateBannerComponent` in `vre/ui/ui` shows its notice while the count is above zero.
 
 ## Running unit tests
 

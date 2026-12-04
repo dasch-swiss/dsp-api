@@ -68,7 +68,7 @@ Stating it so that the ADR is falsifiable rather than aspirational.
 | `shared/app-common-to-move` | direction | Split, see below. It cannot be retagged; until it is split, `LIBRARIES` lists it as `feature`, `shared` (frontend ADR-0001). |
 | `shared/app-helper-services` | cohesion | Split. `LocalizationService` per frontend ADR-0001 decision 7; the ontology property-type registry into the ontology domain; `pickPreferredLanguageString` and `sorting.helper` to `type:util`; the project and rights services to `type:data-access`; `ResourceResultService` reviewed against frontend ADR-0003. |
 | `shared/app-common` | cohesion | Split by kind: directives and animations to `type:ui`, validators, regexes and operators to `type:util`, `resource.service.ts` to `type:data-access`. Eighty-one importing files, so this is the largest of the three and should be done in slices. |
-| `ui/notification` | naming | One service file wrapping `MatSnackBar`. Tagged `type:util` per frontend ADR-0001 decision 4. Folder renamed opportunistically. |
+| `ui/notification` | naming | Two services, no component: one wrapping `MatSnackBar`, one counting the requests resent while DSP-API is updated. Tagged `type:util` per frontend ADR-0001 decision 4. Folder renamed opportunistically. |
 
 ### `app-common-to-move` in detail
 
