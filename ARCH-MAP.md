@@ -2910,7 +2910,7 @@ status: planned
     `libs/vre/core/config/src/lib/app-version.ts` (an `extra-files` entry), single writer release-please;
     `frontend/tools/openapi/openapi_files.bzl`, the generated client's file list, single writer
     `just openapi-generate` (`tools/openapi/write_manifest.sh`).
-- **Fingerprint**: `b22f1c35695f`
+- **Fingerprint**: `15ea107cde40`
 
 ## Cross-cutting concerns
 
