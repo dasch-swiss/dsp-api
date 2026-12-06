@@ -6,7 +6,7 @@
 
 ## Context
 
-Until 2026-11 dsp-app was an Nx 23 and Angular 21 monorepo: one application, 28 libraries, 202 Jest spec files, a Storybook, a Cypress suite, an OpenAPI-generated client and the npm-published `@dasch-swiss/dsp-js`. Every other DaSCH build that matters for the platform's future (dsp-api, vitrinli, stellwerk, ark-resolver) is a Bazel 9 module with a Nix dev shell, a `justfile` as the CI contract, `rules_oci` images and the shared NativeLink remote-execution backend.
+Until 2026-11 dsp-app was an Nx 23 and Angular 21 monorepo: one application, 28 libraries, 202 Jest spec files, a Storybook, a Cypress suite, an OpenAPI-generated client and the npm-published `@dasch-swiss/dsp-js`. Every other DaSCH build that matters for the platform's future (dsp-api, vitrinli, ark-resolver) is a Bazel 9 module with a Nix dev shell, a `justfile` as the CI contract, `rules_oci` images and the shared NativeLink remote-execution backend.
 
 Three problems followed from the difference:
 
