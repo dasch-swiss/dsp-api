@@ -48,9 +48,11 @@ fmt: require-bazel
 test *FLAGS='': require-bazel
     bazel test //modules/webapi:test {{FLAGS}}
 
-# Run all pure-JVM unit tests (matches the CI `unit-tests` job; RBE-safe: runs remotely + result-caches)
+# Run all pure-JVM unit tests (matches the CI `unit-tests` job; RBE-safe: runs remotely + result-caches).
+# openapi_files_test fails when an API change adds or removes a generated client file, so an API change
+# learns here, not only in App CI, that it must run `just -f frontend/justfile openapi-generate`.
 test-unit *FLAGS='': require-bazel
-    bazel test //modules/webapi:test //modules/ingest:test //modules/bagit:test //modules/jwt:test //modules/shacl-validator:test //modules/shacl-validator:memory_test //modules/sparql-builder:test {{FLAGS}}
+    bazel test //modules/webapi:test //modules/ingest:test //modules/bagit:test //modules/jwt:test //modules/shacl-validator:test //modules/shacl-validator:memory_test //modules/sparql-builder:test //frontend/tools/openapi:openapi_files_test {{FLAGS}}
 
 # Load the :latest/pinned sipi and fuseki images into the local Docker daemon (needed by test-it/test-e2e)
 docker-load-test-images *FLAGS='': require-bazel (build-and-load-test-images "" FLAGS)
