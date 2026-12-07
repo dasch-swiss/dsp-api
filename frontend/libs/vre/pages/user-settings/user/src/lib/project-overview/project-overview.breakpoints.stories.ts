@@ -53,7 +53,7 @@ const homeProviders = (userService: Partial<UserService>) => [
 
 /**
  * The home page as users see it: global header and project list. Pixeleye captures it at every
- * breakpoint (`pixeleye.breakpoints.config.ts`); in Storybook, pick a width from the viewport
+ * breakpoint (`scripts/pixeleye.mjs`); in Storybook, pick a width from the viewport
  * toolbar.
  */
 const meta: Meta = {

@@ -1,6 +1,6 @@
 /**
  * The widths that the `Pages / Breakpoints / …` stories are checked at, in Storybook's viewport
- * toolbar and in the separate pixeleye run (`pixeleye.breakpoints.config.ts`).
+ * toolbar and in the separate pixeleye run (`scripts/pixeleye.mjs`).
  *
  * Mirrors the breakpoint tokens of `libs/vre/ui/styles/_responsive.scss` (DEV-7536):
  * sm 768 · md 1280 · lg 1536 · xl 1920 · xxl 2560, plus 767 to show the layout just below the

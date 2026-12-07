@@ -1,12 +1,11 @@
 <!--
   Preload the Material Icons font.
 
-  Pixeleye does not photograph this page: it serializes the DOM and re-renders it in
-  another browser, where the icon font has to load again. Some snapshots were taken
-  before it arrived and show icon names as text ("add", "more_vert") instead of
-  glyphs (DEV-7525). A preload link survives the serialization, so the re-rendered
-  page starts fetching the font at once, and pixeleye's network-idle wait covers it.
-  `preview.ts` points the "Material Icons" font face at this same URL.
+  A snapshot taken before the icon font arrives shows icon names as text ("add",
+  "more_vert") instead of glyphs (DEV-7525). The preload starts fetching it with the
+  page, before any icon asks for it, and the Pixeleye capture (`scripts/pixeleye.mjs`)
+  waits for `document.fonts.ready`. `preview.ts` points the "Material Icons" font face
+  at this same URL.
 -->
 <link
   rel="preload"
@@ -24,10 +23,9 @@
   resources-list, property-row) rotates forever, so every build diffs against its
   own baseline and reports a change that is not one (DEV-7238).
 
-  This cannot be fixed from `pixeleye.config.ts`: `@pixeleye/storybook`'s
-  `captureStories` forwards only `name`, `variant`, `selector` and `devices` to the
-  snapshot and drops the config-level `css` and `wait`. So the freeze lives here,
-  in the head Storybook injects into `iframe.html` — the exact page pixeleye loads.
+  The freeze lives here, in the head Storybook injects into `iframe.html`, so that
+  every consumer of the page gets it: the Pixeleye capture (`scripts/pixeleye.mjs`)
+  as well as the interaction tests.
 
   Durations are 1ms rather than `none` so animations run to their end state instead
   of snapping back to the base style, and negative delays skip any start offset.

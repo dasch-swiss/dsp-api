@@ -78,12 +78,10 @@ export function makeSegmentsServiceStub(segments: Segment[] = []): Partial<Segme
 /**
  * Same-origin media URLs for stories.
  *
- * Stories must never point at a remote host. Pixeleye captures a story only once
- * the page reaches `networkidle` — 500ms with zero requests in flight — so a story
- * streaming a real file from iiif.stage.dasch.swiss, iiif.dev.dasch.swiss or
- * soundhelix.com never settles: the capture times out after 30s, exhausts its
- * retries and aborts the whole visual-regression build (DEV-7238). Remote media
- * also makes a snapshot depend on dev/stage uptime, which a baseline cannot.
+ * Stories must never point at a remote host. A story streaming a real file from
+ * iiif.stage.dasch.swiss, iiif.dev.dasch.swiss or soundhelix.com makes its Pixeleye
+ * snapshot depend on the network and on dev/stage uptime, which a baseline cannot
+ * (DEV-7238).
  *
  * These paths are served by Storybook from `apps/dsp-app/cypress/uploads` (see the
  * `staticDirs` entry in `.storybook/main.ts`), reusing the media fixtures the

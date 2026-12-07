@@ -405,16 +405,14 @@ jobs:
       needs.changes.outputs.automation_skip != 'true' &&
       needs.changes.outputs.only_workflows != 'true' &&
       needs.changes.outputs.bot_push != 'true'
-    # The pixeleye CLI bundles Playwright 1.59.0, which cannot install its OS dependencies on
-    # ubuntu-26.04, the image ubuntu-latest moved to. Unpin when the CLI's Playwright supports it.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     # Capture only: this job uploads snapshots and never decides anything. The
     # verdict reaches the PR as a commit status the Pixeleye GitHub App posts on the
-    # PR's head commit (the CLI reads it from the event payload) and updates the
+    # PR's head commit (`@pixeleye/cli-api` reads it from the event payload) and updates the
     # moment a build is approved (DEV-7471). Never re-run this job to refresh that status: it uploads a NEW
     # build for the same SHA, which is `unreviewed` again and discards the
     # approval. continue-on-error guards infrastructure failure (VM down, expired
-    # token); the CLI exits 0 on every verdict, so a visual diff never fails it.
+    # token); `just pixeleye` exits 0 on every verdict, so a visual diff never fails it.
     continue-on-error: true
     outputs:
       uploaded: ${{ steps.capture.outputs.uploaded }}
@@ -432,7 +430,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          # Full history required: the CLI resolves baselines with
+          # Full history required: `@pixeleye/cli-api` resolves baselines with
           # `git log -n 128` and `git merge-base HEAD <targetBranch>`.
           fetch-depth: 0
           persist-credentials: false
@@ -450,28 +448,21 @@ jobs:
           ca-cert: ${{ secrets.REMOTEBUILD_CA_CERT }}
           client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
           client-key: ${{ secrets.REMOTEBUILD_CLIENT_KEY }}
-      # actions/cache rejects a path containing `..`, and a job's `env:` cannot read runner.temp.
-      - name: Point Pixeleye's browsers at the runner's temp directory
-        run: echo "PIXELEYE_BROWSERS_PATH=$RUNNER_TEMP/pixeleye-browsers" >> "$GITHUB_ENV"
-      - name: Cache Pixeleye's browsers
-        # The frozen CLI downloads Playwright 1.59.0's browsers on every start, and the headless
-        # shell the capture launches goes there too; `just pixeleye` points both at this directory.
-        uses: actions/cache@v6
-        with:
-          path: ${{ env.PIXELEYE_BROWSERS_PATH }}
-          key: pixeleye-browsers-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
-          restore-keys: pixeleye-browsers-${{ runner.os }}-
       - name: Capture and upload snapshots
         id: capture
+        # Without a token `just pixeleye` only captures; here a missing token is a failure, so that
+        # `Pixeleye Status Fallback` reports it instead of a green upload that never happened.
         run: |
+          [ -n "$PIXELEYE_TOKEN" ] || { echo "::error::PIXELEYE_TOKEN is not set"; exit 1; }
           nix develop ..#frontend --command just pixeleye
           echo "uploaded=true" >> "$GITHUB_OUTPUT"
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-pixeleye.json
+          PIXELEYE_DIR: ${{ runner.temp }}/pixeleye
           PIXELEYE_TOKEN: ${{ secrets.PIXELEYE_TOKEN }}
           PIXELEYE_ENDPOINT: ${{ vars.PIXELEYE_ENDPOINT }}
       # Breakpoint run: the `Pages / Breakpoints / …` stories at every breakpoint
-      # width (pixeleye.breakpoints.config.ts), uploaded to their own pixeleye
+      # width (`breakpoints` in frontend/scripts/pixeleye.mjs), uploaded to their own pixeleye
       # project. Its status is informational, not a required check. These steps
       # live in this job, not a job of their own, so they hold the same
       # `pixeleye-shared-vm` slot: a second job would wait in the group, and a
@@ -494,6 +485,7 @@ jobs:
         run: nix develop ..#frontend --command just pixeleye breakpoints
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-pixeleye-breakpoints.json
+          PIXELEYE_DIR: ${{ runner.temp }}/pixeleye
           PIXELEYE_BREAKPOINTS_TOKEN: ${{ secrets.PIXELEYE_BREAKPOINTS_TOKEN }}
           PIXELEYE_ENDPOINT: ${{ vars.PIXELEYE_ENDPOINT }}
       - name: Upload the build event logs
@@ -503,8 +495,8 @@ jobs:
           name: bep-pixeleye
           path: ${{ runner.temp }}/bep-*.json
           if-no-files-found: ignore
-      # A cancelled run (a newer push to the branch) SIGKILLs the CLI before its
-      # own abort-on-signal handler runs: bash holds the signal until pnpm exits.
+      # A cancelled run (a newer push to the branch) SIGKILLs the upload before its
+      # own abort-on-signal handler runs: bash holds the signal until node exits.
       # The build it created stays `uploading`, and pixeleye's stuck-build job
       # fails it without releasing the builds that target it (upstream bug), so
       # every later build of the branch sits in `queued-processing` forever.
@@ -525,7 +517,7 @@ jobs:
                 done
           done
         env:
-          # The commit the CLI uploaded for: the PR's head on a PR, not the merge commit.
+          # The commit the upload was for: the PR's head on a PR, not the merge commit.
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PIXELEYE_TOKEN: ${{ secrets.PIXELEYE_TOKEN }}
           PIXELEYE_BREAKPOINTS_TOKEN: ${{ secrets.PIXELEYE_BREAKPOINTS_TOKEN }}

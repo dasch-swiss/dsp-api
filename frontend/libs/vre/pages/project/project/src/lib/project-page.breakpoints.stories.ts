@@ -64,7 +64,7 @@ const PROJECT = makeReadProject({
 /**
  * The project page as it opens on the Data tab: project header with navigation tabs, the
  * ontology/class sidenav, and the project description on the right. Pixeleye captures it at every
- * breakpoint (`pixeleye.breakpoints.config.ts`); in Storybook, pick a width from the viewport
+ * breakpoint (`scripts/pixeleye.mjs`); in Storybook, pick a width from the viewport
  * toolbar.
  */
 const meta: Meta = {

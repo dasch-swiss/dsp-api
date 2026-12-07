@@ -87,7 +87,7 @@ const makeVideoResource = (): ReadResource => {
 /**
  * The single resource page as users see it: global header, then the resource (video player and
  * properties) in the page's centered layout. Pixeleye captures it at every breakpoint
- * (`pixeleye.breakpoints.config.ts`); in Storybook, pick a width from the viewport toolbar.
+ * (`scripts/pixeleye.mjs`); in Storybook, pick a width from the viewport toolbar.
  */
 const meta: Meta = {
   title: 'Pages / Breakpoints / Single Resource',
