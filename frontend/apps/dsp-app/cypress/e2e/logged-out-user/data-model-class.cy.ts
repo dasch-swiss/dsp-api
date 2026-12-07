@@ -13,6 +13,11 @@ describe('Data models page', () => {
         cy.get('[data-cy=data-models-tree-edit-model]').should('not.exist');
         cy.get('[data-cy=data-models-tree-delete-model]').should('not.exist');
         cy.get('[data-cy=data-models-tree-create-vocabulary]').should('not.exist');
+        // Each section's icon fits its box whole, none cut at its right or bottom.
+        cy.get('.rail-link mat-icon').each($icon => {
+          expect($icon[0].scrollWidth, $icon.text()).to.be.at.most($icon[0].clientWidth);
+          expect($icon[0].scrollHeight, $icon.text()).to.be.at.most($icon[0].clientHeight);
+        });
       });
 
     cy.get('[data-cy=data-model-class-card]').first().should('be.visible');
