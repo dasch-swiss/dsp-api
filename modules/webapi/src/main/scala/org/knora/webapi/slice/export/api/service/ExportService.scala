@@ -102,7 +102,7 @@ final case class ExportService(
     import zio.json.*
 
     for {
-      resourceIris  <- findResources.findResources(project, None)
+      resourceIris  <- findResources.findResources(project, None, requestingUser)
       readResources <- readResources.readResourcesSequencePar(
                          resourceIris = resourceIris,
                          targetSchema = ApiV2Complex,
@@ -190,7 +190,7 @@ final case class ExportService(
     includeIris: Boolean,
     includeArkUrls: Boolean,
     // When set, only these resources are exported, in the same label order as a whole-class export. Fails with
-    // `ResourcesNotInClass` if any of them is not a (non-deleted) resource of `classIri`.
+    // `ResourcesNotInClass` if any of them is not a (non-deleted) resource of `classIri` that the user can read.
     resourceIris: Option[Set[ResourceIri]] = None,
     // batchSize/parallelism default to the operational values from AppConfig (`app.export`), overridable per
     // deployment via env var. The explicit params exist only so tests can force resources across batch boundaries.
@@ -218,7 +218,7 @@ final case class ExportService(
 
     val setup: Task[StreamingExportContext] =
       for {
-        orderedWithLabels <- findResources.findResourceIrisOrderedByLabel(project, classIri)
+        orderedWithLabels <- findResources.findResourceIrisOrderedByLabel(project, classIri, requestingUser)
         classIris          = orderedWithLabels.map(_._1)
         orderedIris       <- resourceIris.fold(ZIO.succeed(classIris)) { requested =>
                          val notInClass = requested -- classIris

@@ -943,8 +943,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `FairResourcesLive` and webapi-export's `ExportService` - enforcement: review.
     - Outside callers use `ReadResourcesService`, `ResourcesRepo`, `ValueRepo`, `MetadataService` and
         `ResourceInfoRepo`, not the query classes under `slice/resources/repo` - enforcement: docs-only.
-        `PermissionSetTriples` is the named exception: `OntologyTransformer` (webapi-ontology) uses it for the
-        bulk import. Currently violated by `ListsResponder` (12 list-node queries), `StandoffResponderV2` and
+        `PermissionSetTriples` is a named exception: `OntologyTransformer` (webapi-ontology) uses it for the
+        bulk import. `PermissionSetReadCheck` is another: `FindResourcesQueries` (webapi-export) uses it to check
+        read access inside the export ID queries. Currently violated by `ListsResponder` (12 list-node queries), `StandoffResponderV2` and
         `StandoffMappingService` (`GetMappingQuery`, `CreateNewMappingQuery`, `MappingElement`),
         `SearchResponderV2` (`GetResourcePropertiesAndValuesQuery`, `GetResourcesByClassInProjectPrequery`),
         `ResourceUtilV2` (`GetListNodeQuery`), `OntologyModule` and `ValuesServerEndpoints` (`ValueRepo`).

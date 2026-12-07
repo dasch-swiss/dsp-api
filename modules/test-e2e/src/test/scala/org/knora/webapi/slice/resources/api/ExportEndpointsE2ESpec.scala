@@ -20,7 +20,10 @@ import org.knora.webapi.testservices.TestExportApiClient
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ExportEndpointsE2ESpec extends E2EZSpec with GoldenTest {
-  override def rdfDataObjects: List[RdfDataObject] = incunabulaRdfOntologyAndData
+  override def rdfDataObjects: List[RdfDataObject] = incunabulaRdfOntologyAndData :+ RdfDataObject(
+    path = "test_data/generated_test_data/slice.resources.api.ExportEndpointsE2ESpec/export-unreadable.ttl",
+    name = "http://www.knora.org/data/0803/incunabula",
+  )
   // override val rewriteAll: Boolean                 = true
 
   val request =
@@ -83,6 +86,22 @@ class ExportEndpointsE2ESpec extends E2EZSpec with GoldenTest {
           )
           .flatMap(_.assert400V3)
           .map(err => assertTrue(err.message.contains("http://rdfh.ch/0803/4f11adaf")))
+      },
+      test("when one is a resource of the class that the user cannot read") {
+        TestExportApiClient
+          .postExportResources(
+            request.copy(resourceIris =
+              Some(List("http://rdfh.ch/0803/c5058f3a", "http://rdfh.ch/0803/export-unreadable")),
+            ),
+            anythingAdminUser,
+          )
+          .flatMap(_.assert400V3)
+          .map(err =>
+            assertTrue(
+              err.message.contains("http://rdfh.ch/0803/export-unreadable"),
+              !err.message.contains("http://rdfh.ch/0803/c5058f3a"),
+            ),
+          )
       },
       test("when there are more than the maximum") {
         val tooMany = List.tabulate(ExportRequest.MaxResourceIris + 1)(i => s"http://rdfh.ch/0803/r$i")

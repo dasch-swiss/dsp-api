@@ -1,0 +1,15 @@
+@prefix xsd:         <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs:        <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix knora-base:  <http://www.knora.org/ontology/knora-base#> .
+@prefix incunabula:  <http://www.knora.org/ontology/0803/incunabula#> .
+
+# An incunabula book that only its creator can read, so a user outside that circle cannot export it.
+<http://rdfh.ch/0803/export-unreadable>
+    a                            incunabula:book ;
+    rdfs:label                   "Unreadable book" ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/b83acc5f05> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0803> ;
+    knora-base:creationDate      "2026-10-01T09:00:00Z"^^xsd:dateTime ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/b1480c04a4980d0061eded2635bcd683> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator" .
