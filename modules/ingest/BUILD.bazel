@@ -1,11 +1,14 @@
 load("//tools/scalafmt:defs.bzl", "scala_binary", "scala_junit_test", "scala_library")
 load("//tools/buildinfo:defs.bzl", "buildinfo")
 
-# Generates the dsp-ingest buildinfo source (package swiss.dasch.version).
+# The dsp-ingest BuildInfo object (package swiss.dasch.version), in its own library. The stamped
+# values are a runtime-only resource, so a new commit recompiles nothing (//tools/buildinfo).
 # gitCommit is the full HEAD -> STABLE_GIT_COMMIT.
+# Name is module-qualified, not plain `buildinfo`: webapi's runtime classpath pulls in
+# both this and //modules/webapi:buildinfo, and the image's lib layer flattens jars by
+# basename (pkg_files strip_prefix.files_only) — two `buildinfo.jar`s would collide.
 buildinfo(
-    name = "buildinfo_gen",
-    out = "BuildInfo.scala",
+    name = "ingest_buildinfo",
     package_name = "swiss.dasch.version",
     stamp_fields = {
         "version": "STABLE_GIT_VERSION",
@@ -17,18 +20,6 @@ buildinfo(
         "scalaVersion": "3.8.4",
         "sbtVersion": "bazel",
     },
-)
-
-# BuildInfo lives in its own tiny library so a version/commit change (which
-# rewrites BuildInfo.scala on every push) recompiles only this one file. Its
-# interface jar exposes just getter signatures — the stamped string values are
-# method bodies, stripped from the ijar — so :ingest cache-hits across pushes.
-# Name is module-qualified, not plain `buildinfo`: webapi's runtime classpath pulls in
-# both this and //modules/webapi:buildinfo, and the image's lib layer flattens jars by
-# basename (pkg_files strip_prefix.files_only) — two `buildinfo.jar`s would collide.
-scala_library(
-    name = "ingest_buildinfo",
-    srcs = [":buildinfo_gen"],
     visibility = ["//visibility:public"],
 )
 

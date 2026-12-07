@@ -16,12 +16,12 @@ oci_config_label(
     label = "org.opencontainers.image.version",
 )
 
-# Generates the webapi buildinfo source (package org.knora.webapi.http.version).
+# The webapi BuildInfo object (package org.knora.webapi.http.version), in its own library. The
+# stamped values are a runtime-only resource, so a new commit recompiles nothing (//tools/buildinfo).
 # ManagementEndpoints splits fuseki/scala/sipi on ':' to report the /version fields — a value
 # without a ':' (like the bare Jena version) is reported as-is.
 buildinfo(
-    name = "buildinfo_gen",
-    out = "BuildInfo.scala",
+    name = "buildinfo",
     package_name = "org.knora.webapi.http.version",
     stamp_fields = {
         "version": "STABLE_GIT_VERSION",
@@ -34,15 +34,6 @@ buildinfo(
         "fuseki": FUSEKI_DIST_VERSION,
     },
     file_fields = {":sipi_version": "sipi"},
-)
-
-# BuildInfo lives in its own tiny library so a version/commit change (which
-# rewrites BuildInfo.scala on every push) recompiles only this one file. Its
-# interface jar exposes just getter signatures — the stamped string values are
-# method bodies, stripped from the ijar — so :webapi cache-hits across pushes.
-scala_library(
-    name = "buildinfo",
-    srcs = [":buildinfo_gen"],
     visibility = ["//visibility:public"],
 )
 
