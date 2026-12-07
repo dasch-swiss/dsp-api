@@ -11,7 +11,6 @@
     "{apps,libs}/**/src/test-setup.ts",
     "libs/dsp-js/test/jest-setup.ts",
     ".storybook/*.ts",
-    "pixeleye*.config.ts",
     "k6/tests/*.js",
     "scripts/*.{mjs,js}",
     "tools/**/*.{mjs,js}",
@@ -31,9 +30,6 @@
     // rules_jest's jest_test links both from //frontend:node_modules without naming them anywhere here.
     "jest-cli",
     "jest-junit",
-    // The justfile's `pixeleye` recipe runs both: `pnpm exec pixeleye`, and playwright-core's cli.js.
-    "pixeleye",
-    "playwright-core",
     // Peer dependency of @angular/build.
     "postcss",
     // vre_jest_test's Jest runs under it (tools/angular/defs.bzl).

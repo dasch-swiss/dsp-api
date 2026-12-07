@@ -102,28 +102,31 @@ storybook-test *ARGS: install
     # Keep two workers: in band the runner runs out of heap, with four it hits ChunkLoadError.
     pnpm exec test-storybook -c .storybook --url=http://127.0.0.1:6006 --index-json --ci --maxWorkers=2 {{ ARGS }}
 
-# Capture the stories with Pixeleye and upload them (PIXELEYE_TOKEN, PIXELEYE_ENDPOINT); `breakpoints`
-# captures the breakpoint stories into their own project (PIXELEYE_BREAKPOINTS_TOKEN)
+# Screenshot the stories and upload them to Pixeleye (PIXELEYE_TOKEN, PIXELEYE_ENDPOINT); `breakpoints`
+# captures the breakpoint stories into their own project (PIXELEYE_BREAKPOINTS_TOKEN). Without the
+# token it only captures, into PIXELEYE_DIR (default: a temporary directory)
 pixeleye run="main": install
     #!/usr/bin/env bash
     set -euo pipefail
     case "{{ run }}" in
-      main) target=storybook config=pixeleye.config.ts port=6006 ;;
-      breakpoints) target=storybook_breakpoints config=pixeleye.breakpoints.config.ts port=6007 ;;
+      main) target=storybook port=6006 token="${PIXELEYE_TOKEN:-}" ;;
+      breakpoints) target=storybook_breakpoints port=6007 token="${PIXELEYE_BREAKPOINTS_TOKEN:-}" ;;
       *) echo "just pixeleye: main or breakpoints, not {{ run }}" >&2; exit 1 ;;
     esac
-    # The frozen CLI downloads Playwright 1.59.0's browsers each time it starts, which
-    # the read-only Nix store cannot take, and deletes every browser no installed Playwright
-    # registered there. The capture launches the root playwright-core's headless shell, so that
-    # Playwright installs it into the same directory.
-    export PLAYWRIGHT_BROWSERS_PATH="${PIXELEYE_BROWSERS_PATH:-$HOME/.cache/dsp-app-pixeleye-browsers}"
-    node node_modules/playwright-core/cli.js install chromium-headless-shell
+    dir="${PIXELEYE_DIR:-$(mktemp -d)}/{{ run }}"
     bazel build "//frontend:$target" $BAZEL_FLAGS
     ! curl -s -o /dev/null "http://127.0.0.1:$port/" || { echo "port $port is already serving; stop that server first" >&2; exit 1; }
     {{ static_server }} --port "$port" "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/frontend/$target" &
     trap 'kill $!' EXIT
     timeout 60 bash -c "until curl -sf -o /dev/null http://127.0.0.1:$port/index.json; do sleep 0.5; done"
-    pnpm exec pixeleye storybook "http://127.0.0.1:$port" -c "$config"
+    # The dev shell's browsers (PLAYWRIGHT_BROWSERS_PATH), as for `just storybook-test`.
+    node scripts/pixeleye.mjs capture {{ run }} "http://127.0.0.1:$port" "$dir"
+    kill $! && trap - EXIT
+    if [ -z "$token" ]; then
+      echo "no Pixeleye token: snapshots left in $dir, nothing uploaded"
+      exit 0
+    fi
+    node scripts/pixeleye.mjs upload {{ run }} "$dir"
 
 # Build the bundle in a configuration (bazel-bin/frontend/apps/dsp-app/dist), the named Bazel targets, or //frontend/...
 build *ARGS:
@@ -347,7 +350,6 @@ playwright-version-check:
     #!/usr/bin/env bash
     set -euo pipefail
     driver="$(nix eval --raw --inputs-from .. nixpkgs-frontend#playwright-driver.version)"
-    # @pixeleye/cli-install>playwright-core is held at 1.59.0 on purpose and not compared.
     for pkg in playwright playwright-core; do
       pin="$(node -p "require('./package.json').pnpm.overrides['$pkg']")"
       if [ "$pin" != "$driver" ]; then

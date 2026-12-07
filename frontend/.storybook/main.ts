@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { StorybookConfig } from '@storybook/angular';
 
 // `STORYBOOK_BREAKPOINTS=true` builds only the full-page breakpoint stories, for the separate
-// pixeleye run that captures them at every breakpoint width (`pixeleye.breakpoints.config.ts`).
+// pixeleye run that captures them at every breakpoint width (`just pixeleye breakpoints`).
 const BREAKPOINTS_ONLY = process.env['STORYBOOK_BREAKPOINTS'] === 'true';
 
 const config: StorybookConfig = {
@@ -18,9 +18,9 @@ const config: StorybookConfig = {
   staticDirs: [
     { from: '../apps/dsp-app/src/assets', to: '/assets' },
     // Media fixtures for the audio/video/image stories, served same-origin so that
-    // no story reaches out to iiif.dev, iiif.stage or a public CDN — a remote file
-    // that streams keeps the page off `networkidle` and times out pixeleye's
-    // capture (DEV-7238). Reuses the fixtures the Cypress suite already commits.
+    // no story reaches out to iiif.dev, iiif.stage or a public CDN, whose speed and
+    // uptime a snapshot must not depend on (DEV-7238). Reuses the fixtures the
+    // Cypress suite already commits.
     { from: '../apps/dsp-app/cypress/uploads', to: '/storybook-media' },
   ],
   // The Angular webpack pipeline and Storybook's webpack5 builder both emit *.map

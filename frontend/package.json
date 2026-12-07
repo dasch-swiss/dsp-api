@@ -69,6 +69,7 @@
     "@faker-js/faker": "^10.4.0",
     "@jscutlery/swc-angular": "0.23.1",
     "@jscutlery/swc-angular-plugin": "0.23.1",
+    "@pixeleye/cli-api": "0.3.18",
     "@pixeleye/cli-devices": "^0.4.8",
     "@storybook/angular": "10.6.5",
     "@storybook/test-runner": "^0.24.4",
@@ -98,7 +99,6 @@
     "jsdom": "28.1.0",
     "knip": "^6.44.1",
     "ng-mocks": "14.18.5",
-    "pixeleye": "^0.8.8",
     "playwright-core": "^1.44.1",
     "postcss": "^8.5.11",
     "prettier": "^3.9.5",
@@ -118,8 +118,7 @@
       "webpack-dev-server": "5.2.6",
       "webpack-merge": "6.0.1",
       "playwright": "1.61.1",
-      "playwright-core": "1.61.1",
-      "@pixeleye/cli-install>playwright-core": "1.59.0"
+      "playwright-core": "1.61.1"
     },
     "onlyBuiltDependencies": [
       "@parcel/watcher",
