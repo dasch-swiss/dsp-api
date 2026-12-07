@@ -1,5 +1,66 @@
 # Changelog
 
+## [41.2.0](https://github.com/dasch-swiss/dsp-api/compare/v41.1.0...v41.2.0) (2026-12-07)
+
+
+### Maintenances
+
+* **api:** Share the OpenAPI render and make its examples constant (DEV-8149) ([2b2b309](https://github.com/dasch-swiss/dsp-api/commit/2b2b3094881e7f5e8610cf2a7e93a8a7c328c035))
+* **build-toolchain:** Build the app from the root Bazel module (DEV-8148) ([5eedf84](https://github.com/dasch-swiss/dsp-api/commit/5eedf846d77a28559c2617afbae38c2cd26041c2))
+* **build-toolchain:** Build the test images and the tests in one Bazel invocation (DEV-8138) ([170ddf1](https://github.com/dasch-swiss/dsp-api/commit/170ddf1e66b1cd8982be030e3f14eca3a2415834))
+* **build-toolchain:** Move to Bazel 9.3.1 with dsp-app's bazel_skylib and platforms versions (DEV-7931) ([717bcb3](https://github.com/dasch-swiss/dsp-api/commit/717bcb3bc21b32dffd8d9da045c8f314f1d449a2))
+* **build-toolchain:** Run the scalafmt format checks against the remote cache (DEV-8138) ([26b4b5c](https://github.com/dasch-swiss/dsp-api/commit/26b4b5c364590640529372f438d65fa7609dd03f))
+* **ci:** Converge the bazel-rbe action with dsp-app's (DEV-7932) ([6b34d20](https://github.com/dasch-swiss/dsp-api/commit/6b34d2073857057c68f1ea03dae82d690cf154b3))
+* **ci:** Key the Bazel repository cache on every download pin and save it from one job (DEV-8138) ([27edad3](https://github.com/dasch-swiss/dsp-api/commit/27edad3e57b07e79ecbcc03eeaa78db57125a33c))
+* **ci:** Release, publish and deploy the app from dsp-api (DEV-8148) ([93b43b2](https://github.com/dasch-swiss/dsp-api/commit/93b43b2624dcfdf9c63ab6341c5ff58c08ff4433))
+* **ci:** Remove the app's OpenAPI spec sync and its bot approval (DEV-8149) ([ed6617c](https://github.com/dasch-swiss/dsp-api/commit/ed6617c3fbf9888fc4a6b4b3a84a175f1855626e))
+* **ci:** Run only the checks a change can affect (DEV-8178) ([1bb214a](https://github.com/dasch-swiss/dsp-api/commit/1bb214a8b9f8a0a6d47a3142d0cbacfb8bdca966))
+* **ci:** Run the app's CI and bot workflows from dsp-api (DEV-8148) ([5f0f1bc](https://github.com/dasch-swiss/dsp-api/commit/5f0f1bcae095d12f28399514197d22aca06d1370))
+* **ci:** Run the app's unit tests and E2E for a change to the API (DEV-8149) ([d1bc327](https://github.com/dasch-swiss/dsp-api/commit/d1bc3277620393ab099c4aeb01c099ba16404580))
+* **ci:** Skip the API test jobs for a PR that touches only frontend/ (DEV-8062) ([d92beea](https://github.com/dasch-swiss/dsp-api/commit/d92beea47d3b7a692af9e7efafb1ab1dbfc74636))
+* **frontend:** Add the script that rebuilds the dsp-app import (DEV-7930) ([d906ce5](https://github.com/dasch-swiss/dsp-api/commit/d906ce5ad454ec04bf23f46cae6129ee7cd5655d))
+* **frontend:** Run the app's commands from frontend/ in the root flake's shell (DEV-8148) ([d81b1a7](https://github.com/dasch-swiss/dsp-api/commit/d81b1a7eec77b58d9b4d634253b1308b7c4aa77e))
+* **fuseki:** Keep the Fuseki image digest stable across releases (DEV-8190) ([4fcf3d6](https://github.com/dasch-swiss/dsp-api/commit/4fcf3d6b8c70e40a05eb76134ae0f861244eab79))
+* **ingest:** Give the /info example constant values (DEV-8149) ([df53a5c](https://github.com/dasch-swiss/dsp-api/commit/df53a5cdb3746ef86259e57c36814cef59b607dc))
+* **main:** Release dsp-app 14.4.0 ([e9ccd46](https://github.com/dasch-swiss/dsp-api/commit/e9ccd460dd95044279827ef0f877a6f8edafd2d0))
+
+
+### Documentation
+
+* **api:** Tell endpoint authors that the app's client is generated from their spec (DEV-8149) ([950e647](https://github.com/dasch-swiss/dsp-api/commit/950e6471168f39565116cabb963bc4f113066ceb))
+* **docs:** Plan the app's client and E2E from the same commit (DEV-8149) ([e0da479](https://github.com/dasch-swiss/dsp-api/commit/e0da479849cb79dad069d5e014daedc2d1f861c2))
+* **docs:** Plan the move of dsp-app into dsp-api under frontend/ (DEV-7930) ([be48f8a](https://github.com/dasch-swiss/dsp-api/commit/be48f8a46f87948968b64effb346be75e44378fa))
+* **frontend:** Describe the client and E2E built from the same commit (DEV-8149) ([78c869f](https://github.com/dasch-swiss/dsp-api/commit/78c869f7cde64fae8c46d80d63f8bad3ff567eaa))
+* **frontend:** Point readers and agents at the app in frontend/ (DEV-8148) ([f58ad5d](https://github.com/dasch-swiss/dsp-api/commit/f58ad5de57b7adb97197b5db40c1cfae8c21af54))
+
+
+### Enhancements
+
+* **api:** Emit the OpenAPI spec from a Bazel target (DEV-8149) ([07e5b89](https://github.com/dasch-swiss/dsp-api/commit/07e5b8990c4c1ec692509b88ca3f5b3eac89ae00))
+* **app,api:** Answer 503 with Retry-After while Fuseki is unreachable (DEV-8190) ([9403094](https://github.com/dasch-swiss/dsp-api/commit/9403094f40325b1dae240eeb1e3e0ccfdaa53074))
+* **app:** Drain running requests and refuse new ones while the API stops (DEV-8190) ([c0b5ea5](https://github.com/dasch-swiss/dsp-api/commit/c0b5ea5325b39268a439bcd3d2854b53bfde10a0))
+* **ingest:** Clean up leftover temp folders when the API starts (DEV-8190) ([0b9a9b0](https://github.com/dasch-swiss/dsp-api/commit/0b9a9b0111a5fa9e011a31013b21d4db67183942))
+* **search:** Scope Lucene lookups to the projects of the query's resource classes (DEV-8172) ([f669782](https://github.com/dasch-swiss/dsp-api/commit/f6697829fada0d4cc050efdecd4fe789c52ea2b7))
+* **triplestore:** Track whether Fuseki is reachable (DEV-8190) ([ff824da](https://github.com/dasch-swiss/dsp-api/commit/ff824dabea44ccaa8749564881675f35c0060190))
+
+
+### Bug Fixes
+
+* **ingest:** Remove a half-ingested asset when the ingest is interrupted (DEV-8190) ([d739086](https://github.com/dasch-swiss/dsp-api/commit/d73908657353173a4139fa1c8668bb2968f3ec06))
+* **search:** Reject a Gravsearch class that is not a class of this server (DEV-8169) ([7296371](https://github.com/dasch-swiss/dsp-api/commit/72963712009c3ae6842f49828bc854e554962b27))
+
+
+### Performance Improvements
+
+* **search:** Let a UNION of Lucene-anchored branches lead the prequery group (DEV-7913) ([f8effb7](https://github.com/dasch-swiss/dsp-api/commit/f8effb7f2d5d3a0b91339d6bb038e9cbbe9c3daa))
+
+
+### Tests
+
+* **dsp-app-e2e:** Run the app's E2E against the images built from the same checkout (DEV-8149) ([5b0c7a9](https://github.com/dasch-swiss/dsp-api/commit/5b0c7a991bc68a2c0c1dfc0a0140bf7a085b4d02))
+* **testkit,app:** Stop each E2E spec's server without Netty's 2 s shutdown quiet period (DEV-8138) ([205329a](https://github.com/dasch-swiss/dsp-api/commit/205329aba4cb0f7080e5f735e26b6957a2caaf8b))
+* **testkit,test-it,test-e2e:** Hash the test users' passwords at bcrypt cost 4 (DEV-8145) ([73dcf82](https://github.com/dasch-swiss/dsp-api/commit/73dcf821c0e70c671eed489bf047839c5c8d7268))
+
 ## [41.1.0](https://github.com/dasch-swiss/dsp-api/compare/v41.0.0...v41.1.0) (2026-11-30)
 
 
