@@ -710,6 +710,21 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
   private val shortcodeRestrictedViewUri = uri"/admin/projects/shortcode/${anythingShortcode}/RestrictedViewSettings"
   private val restrictedViewSet          = SetRestrictedViewRequest(Some(RestrictedView.Size.unsafeFrom("!512,512")), None)
 
+  private val resourceDescriptionsUri          = anythingByIri.addPath("resource-descriptions")
+  private val shortcodeResourceDescriptionsUri =
+    uri"/admin/projects/shortcode/${anythingShortcode}/resource-descriptions"
+
+  /** Switches resource descriptions off, so that an allowed cell switching them on changes the project. */
+  private val resourceDescriptionsOff: RIO[env, Unit] =
+    TestApiClient
+      .putJson[Json, SetResourceDescriptionsRequest](
+        resourceDescriptionsUri,
+        SetResourceDescriptionsRequest(enabled = false),
+        rootUser,
+      )
+      .flatMap(_.assert200)
+      .unit
+
   private val anythingState: RIO[env, String] =
     TestApiClient.getJson[Json](anythingByIri, rootUser).map(_.body.toString)
 
@@ -1004,6 +1019,13 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
       send = (_, user) => delete(restrictedViewUri)(user),
       readBack = Some(_ => restrictedViewState),
     ),
+    Row[Unit](
+      "PUT /admin/projects/iri/{projectIri}/resource-descriptions",
+      systemAdminOutcomes,
+      prepare = resourceDescriptionsOff,
+      send = (_, user) => put(resourceDescriptionsUri, SetResourceDescriptionsRequest(enabled = true))(user),
+      readBack = Some(_ => anythingState),
+    ),
     membershipRow("POST /admin/users/iri/{userIri}/project-memberships/{projectIri}", freshUser)(iri =>
       post(membershipUri(iri, "project-memberships"), Json.Obj()),
     ),
@@ -1046,6 +1068,13 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
         .unit,
       send = (_, user) => delete(shortcodeRestrictedViewUri)(user),
       readBack = Some(_ => restrictedViewState),
+    ),
+    Row[Unit](
+      "PUT /admin/projects/shortcode/{projectShortcode}/resource-descriptions",
+      systemAdminOutcomes,
+      prepare = resourceDescriptionsOff,
+      send = (_, user) => put(shortcodeResourceDescriptionsUri, SetResourceDescriptionsRequest(enabled = true))(user),
+      readBack = Some(_ => anythingState),
     ),
     groupRow("GET /admin/groups/{groupIri}/members", None)(iri => get(groupUri(iri).addPath("members"))),
     groupRow("PUT /admin/groups/{groupIri}", Some(groupState))(iri =>

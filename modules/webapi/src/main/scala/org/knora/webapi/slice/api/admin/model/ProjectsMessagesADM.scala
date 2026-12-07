@@ -47,6 +47,7 @@ case class Project(
   dataLicense: Option[LicenseIri] = None,
   dataCopyrightHolder: Option[CopyrightHolder] = None,
   defaultDataAuthorship: List[Authorship] = List.empty,
+  resourceDescriptionsEnabled: Boolean = false,
 ) extends Ordered[Project] {
 
   /**

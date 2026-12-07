@@ -43,6 +43,7 @@ case class KnoraProject(
   dataLicense: Option[LicenseIri] = None,
   dataCopyrightHolder: Option[CopyrightHolder] = None,
   defaultDataAuthorship: List[Authorship] = List.empty,
+  resourceDescriptionsEnabled: Boolean = false,
 ) extends EntityWithId[ProjectIri]
 
 object KnoraProject {

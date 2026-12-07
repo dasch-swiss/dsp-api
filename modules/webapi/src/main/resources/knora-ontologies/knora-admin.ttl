@@ -298,6 +298,16 @@
     knora-base:objectDatatypeConstraint xsd:string .
 
 
+###  http://www.knora.org/ontology/knora-admin#hasResourceDescriptionsEnabled
+
+:hasResourceDescriptionsEnabled
+    rdf:type                            owl:DatatypeProperty ;
+    rdfs:subPropertyOf                  knora-base:objectCannotBeMarkedAsDeleted ;
+    rdfs:comment                        "Exists and is true if clients offer adding a description (knora-base:hasDescription) to the project's resources. Absent means off. Gates nothing in the API."@en ;
+    knora-base:subjectClassConstraint   :knoraProject ;
+    knora-base:objectDatatypeConstraint xsd:boolean .
+
+
 ###  http://www.knora.org/ontology/knora-admin#username
 
 :username
@@ -442,7 +452,10 @@
                       owl:maxCardinality "1"^^xsd:nonNegativeInteger ] ,
                     [ rdf:type           owl:Restriction ;
                       owl:onProperty     :hasDefaultDataAuthorship ;
-                      owl:minCardinality "0"^^xsd:nonNegativeInteger ] ;
+                      owl:minCardinality "0"^^xsd:nonNegativeInteger ] ,
+                    [ rdf:type           owl:Restriction ;
+                      owl:onProperty     :hasResourceDescriptionsEnabled ;
+                      owl:maxCardinality "1"^^xsd:nonNegativeInteger ] ;
     rdfs:comment    "Represents a project that uses Knora."@en .
 
 

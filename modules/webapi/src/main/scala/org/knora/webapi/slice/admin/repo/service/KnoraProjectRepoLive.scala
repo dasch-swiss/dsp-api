@@ -54,6 +54,7 @@ final case class KnoraProjectRepoLive(
       Iri.unsafeFrom(hasDataLicense),
       Iri.unsafeFrom(hasDataCopyrightHolder),
       Iri.unsafeFrom(hasDefaultDataAuthorship),
+      Iri.unsafeFrom(hasResourceDescriptionsEnabled),
     ),
   )
 
@@ -122,7 +123,9 @@ object KnoraProjectRepoLive {
           resource.getStringLiterals(hasDataCopyrightHolder)(using CopyrightHolder.from).map(_.headOption)
         defaultDataAuthorship <-
           resource.getStringLiterals(hasDefaultDataAuthorship)(using Authorship.from).map(_.toList.sortBy(_.value))
-        restrictedView <- getRestrictedView
+        restrictedView              <- getRestrictedView
+        resourceDescriptionsEnabled <-
+          resource.getBooleanLiteral[Boolean](hasResourceDescriptionsEnabled)(using Right(_)).map(_.contains(true))
       } yield KnoraProject(
         id = ProjectIri.unsafeFrom(iri.value),
         shortcode = shortcode,
@@ -138,6 +141,7 @@ object KnoraProjectRepoLive {
         dataLicense = dataLicense,
         dataCopyrightHolder = dataCopyrightHolder,
         defaultDataAuthorship = defaultDataAuthorship,
+        resourceDescriptionsEnabled = resourceDescriptionsEnabled,
       )
     }
 
@@ -177,7 +181,12 @@ object KnoraProjectRepoLive {
         )}
                |${project.defaultDataAuthorship
           .map(authorship => sparql"$id knora-admin:hasDefaultDataAuthorship ${Literal.string(authorship.value)} .")
-          .joinLines}"""
+          .joinLines}
+               |${Option
+          .when(project.resourceDescriptionsEnabled)(
+            sparql"$id knora-admin:hasResourceDescriptionsEnabled ${Literal.bool(true)} .",
+          )
+          .whenSome(identity)}"""
     }
   }
 
