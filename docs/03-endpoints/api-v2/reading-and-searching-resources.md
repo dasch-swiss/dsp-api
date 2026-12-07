@@ -389,6 +389,9 @@ following parameter by an ampersand `&`.
 - `excludeProperty` is an optional link property to be excluded from the
   results.
 
+Resources the user cannot read are left out of the graph, and so are the links
+whose link value the user cannot read.
+
 To accommodate large graphs, the graph response format is very concise, and is therefore
 simpler than the usual resources response format. Each resource represented only by its IRI,
 class, and label. Direct links are shown instead of link values. For example:
@@ -625,6 +628,8 @@ The `orderByProperty` parameter is optional; if it is not supplied, resources wi
 be sorted alphabetically by resource IRI (an arbitrary but consistent order).
 The value of `page` is a 0-based integer page number. Paging works as it does
 in [Gravsearch](query-language.md)).
+Resources that the user cannot read are left out before the page is cut, so every
+page except the last one is full.
 
 ### Listing the Resources of a Project with Their Dates
 

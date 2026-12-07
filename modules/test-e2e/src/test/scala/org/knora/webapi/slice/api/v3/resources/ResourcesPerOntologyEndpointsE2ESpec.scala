@@ -314,7 +314,8 @@ class ResourcesPerOntologyEndpointsE2ESpec extends E2EZSpec {
                           ),
                         ),
                       ),
-                      itemCount = 52,
+                      // The request is anonymous: 9 of the 52 live Things are not readable by the UnknownUser.
+                      itemCount = 43,
                     ),
                     ResourceClassAndCountDto(
                       resourceClass = ResourceClassDto(
@@ -416,6 +417,19 @@ class ResourcesPerOntologyEndpointsE2ESpec extends E2EZSpec {
         val nonExistentProjectIri = "http://rdfh.ch/projects/nonexistent"
         getResourcesPerOntology(nonExistentProjectIri)
           .map(response => assertTrue(response.code == StatusCode.NotFound))
+      },
+      test("should return 401 for an invalid bearer token") {
+        TestApiClient
+          .getJson[List[OntologyAndResourceClasses]](
+            uri"/v3/projects/${anythingProjectIri.value}/resourcesPerOntology",
+            _.auth.bearer("not-a-valid-token"),
+          )
+          .map(response => assertTrue(response.code == StatusCode.Unauthorized))
+      },
+      test("should still answer 200 with the anonymous counts when no Authorization header is sent") {
+        getResourcesPerOntology(anythingProjectIri.value)
+          .flatMap(_.assert200)
+          .map(response => assertTrue(response.nonEmpty))
       },
     ),
   )

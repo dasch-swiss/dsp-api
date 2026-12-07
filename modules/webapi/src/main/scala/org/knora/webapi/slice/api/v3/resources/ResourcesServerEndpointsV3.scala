@@ -15,7 +15,7 @@ class ResourcesServerEndpointsV3(
 ) {
 
   val serverEndpoints: List[ZServerEndpoint[Any, Any]] = List(
-    endpoints.getResourcesResourcesPerOntology.zServerLogic(restService.resourcesPerOntology),
+    endpoints.getResourcesResourcesPerOntology.serverLogic(restService.resourcesPerOntology),
     endpoints.postValuesBatch.serverLogic(batchChanges.applyBatch),
   )
 }

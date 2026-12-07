@@ -1272,6 +1272,7 @@ final class SearchResponderV2Live(
                    maybeOrderByValuePredicate = maybeOrderByValuePredicate,
                    limit = appConfig.v2.resourcesSequence.resultsPerPage,
                    offset = page * appConfig.v2.resourcesSequence.resultsPerPage,
+                   user = requestingUser,
                  )
       sparqlSelectResponse      <- triplestore.query(prequery)
       mainResourceIris: Seq[IRI] = sparqlSelectResponse.getColOrThrow("resource")

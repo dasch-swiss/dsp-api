@@ -182,8 +182,27 @@
     knora-base:attachedToProject <http://rdfh.ch/projects/0877> ;
     knora-base:creationDate      "2026-10-01T10:10:00Z"^^xsd:dateTime ;
     anything:hasText <http://rdfh.ch/0877/permsearch-r01/values/text> ;
+    anything:hasThingDocumentValue <http://rdfh.ch/0877/permsearch-r01/values/link-membersonly> ;
+    anything:hasThingDocument    <http://rdfh.ch/0001/permsearch-crossproject> ;
     knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/243f3a5410d80f237d285d93952a2c3e> ;
     knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" .
+
+# Uses hasThingDocument, not hasOtherThing, so the Gravsearch specs that follow hasOtherThing never see it. Both
+# ends of this link are readable by anyone, but the link value is readable only by members of 0877 (the
+# project of its source node r01, not of the target in 0001).
+<http://rdfh.ch/0877/permsearch-r01/values/link-membersonly>
+    a                            knora-base:LinkValue ;
+    knora-base:valueHasUUID      "pT5xS1e5f_gGi6DcaAgzdQ"^^xsd:string ;
+    rdf:subject                  <http://rdfh.ch/0877/permsearch-r01> ;
+    rdf:predicate                anything:hasThingDocument ;
+    rdf:object                   <http://rdfh.ch/0001/permsearch-crossproject> ;
+    knora-base:isDeleted         false ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:valueCreationDate "2026-10-01T11:00:00Z"^^xsd:dateTime ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/permsearch-crossproject" ;
+    knora-base:valueHasRefCount  1 ;
+    knora-base:hasPermissionSet  <http://rdfh.ch/permissionsets/v1/c1ce3e3a53975a411b45b830986ea97c> ;
+    knora-base:hasPermissions    "M knora-admin:ProjectMember" .
 
 <http://rdfh.ch/0877/permsearch-r01/values/text>
     a                            knora-base:TextValue ;

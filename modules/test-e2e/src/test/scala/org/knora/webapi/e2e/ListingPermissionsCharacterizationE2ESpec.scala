@@ -63,7 +63,7 @@ class ListingPermissionsCharacterizationE2ESpec extends E2EZSpec {
     val body = JsonLDUtil.parseJsonLD(jsonLd).body
     body.value.get(JsonLDKeywords.GRAPH) match {
       case Some(a: JsonLDArray) => a.value.toList.collect { case o: JsonLDObject => o }
-      case _                    => List(body)
+      case _                    => if (body.value.contains(JsonLDKeywords.ID)) List(body) else Nil
     }
   }
 
@@ -123,22 +123,24 @@ class ListingPermissionsCharacterizationE2ESpec extends E2EZSpec {
   )
   private val knownPage1 = List("r25", "r26", "r28", "r29", "r30", "r31", "r32", "r34", "r35")
 
+  private val anonReadable  = anonPage0 ++ anonPage1
+  private val knownReadable = knownPage0 ++ knownPage1
+
   override def e2eSpec = suite("listing readers over permission-restricted resources")(
-    // The 36 anything:Thing resources of project 0877 are cut into pages of 25 by IRI order before the Scala
-    // permission filter runs, so a page holds only what the user can read among its 25 candidates.
-    // Pins today's short pages; the check inside the query makes pages full: anonymous 24 then 0, anythingUser1 25
-    // then 5 (30 readable), the 0877 member unchanged.
-    test("resources by class and project, anonymous: pages are short because hidden resources are cut after LIMIT") {
+    // The 36 anything:Thing resources of project 0877 are checked inside the query, before ORDER BY and LIMIT,
+    // so a page is full whenever enough readable resources remain: anonymous 24 then 0, anythingUser1 25 then 5
+    // (30 readable), the 0877 member 25 then 11.
+    test("resources by class and project, anonymous: the check is inside the query, so the first page holds all 24") {
       for {
         p0 <- resourcesByClass(0, None)
         p1 <- resourcesByClass(1, None)
-      } yield assertTrue(p0 == anonPage0, p0.size == 16, p1 == anonPage1, p1.size == 8)
+      } yield assertTrue(p0 == anonReadable, p0.size == 24, p1.isEmpty)
     },
-    test("resources by class and project, known user outside 0877: pages are short because of hidden resources") {
+    test("resources by class and project, known user outside 0877: pages are full, 25 then the remaining 5") {
       for {
         p0 <- resourcesByClass(0, Some(anythingUser1))
         p1 <- resourcesByClass(1, Some(anythingUser1))
-      } yield assertTrue(p0 == knownPage0, p0.size == 21, p1 == knownPage1, p1.size == 9)
+      } yield assertTrue(p0 == knownReadable.take(25), p0.size == 25, p1 == knownReadable.drop(25), p1.size == 5)
     },
     test("resources by class and project, member of 0877: every resource is readable, so the pages are full") {
       for {
@@ -146,9 +148,8 @@ class ListingPermissionsCharacterizationE2ESpec extends E2EZSpec {
         p1 <- resourcesByClass(1, Some(permsearchMember))
       } yield assertTrue(p0 == ids(0 to 24), p1 == ids(25 to 35))
     },
-    // The graph route reads at most max-graph-breadth (50) edges per node before it filters by permission, and the
-    // fixture has far fewer links, so today's result is already what the user can read. It must not change when the
-    // check moves into the query.
+    // The graph route checks nodes and link values inside the query and keeps its Scala filter as a second check.
+    // The fixture has fewer links than max-graph-breadth (50), so the result is the same as with the Scala filter alone.
     test("graph route, outbound from r02: a link target the user cannot read is left out") {
       for {
         anon  <- graph(s"${iriPrefix}r02", "outbound", None)
@@ -167,6 +168,28 @@ class ListingPermissionsCharacterizationE2ESpec extends E2EZSpec {
         anon == known,
         anon == "nodes=List(crossproject, r02, r23) edges=List(r02 -hasOtherThing-> crossproject, " +
           "r23 -hasOtherThing-> crossproject)",
+      )
+    },
+    // r01 and the cross-project target are readable by anyone; only the link value r01 -> crossproject is
+    // restricted to members of 0877, the project of the link's source r01. The member holds no role in 0001,
+    // the project of the inbound start node, so seeing the inbound edge proves the link value is checked in
+    // the source node's project: a check in the start node's project would hide it from the member.
+    test("graph route, outbound from r01: a link value the user cannot read hides the edge, not the nodes") {
+      for {
+        anon   <- graph(s"${iriPrefix}r01", "outbound", None)
+        member <- graph(s"${iriPrefix}r01", "outbound", Some(permsearchMember))
+      } yield assertTrue(
+        anon == "nodes=List(r01) edges=List()",
+        member == "nodes=List(crossproject, r01) edges=List(r01 -hasThingDocument-> crossproject)",
+      )
+    },
+    test("graph route, inbound to the cross-project target: a link value only a 0877 member can read") {
+      for {
+        anon   <- graph(s"${crossPrefix}crossproject", "inbound", None)
+        member <- graph(s"${crossPrefix}crossproject", "inbound", Some(permsearchMember))
+      } yield assertTrue(
+        !anon.contains("r01"),
+        member.contains("r01 -hasThingDocument-> crossproject"),
       )
     },
   )

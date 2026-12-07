@@ -1,0 +1,42 @@
+PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+SELECT DISTINCT ?resource
+WHERE {
+  ?resource knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    rdf:type <http://www.knora.org/ontology/0001/anything#Thing> .
+  FILTER NOT EXISTS { ?resource knora-base:isDeleted true . }
+  ?resource <http://www.knora.org/ontology/knora-base#attachedToProject> ?resourceProject .
+  FILTER(BOUND(?resourceProject) && EXISTS {
+    {
+      ?resource <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+      {
+        GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+        VALUES (?resourceProject ?permissionSetReadCheckPrincipal) {
+          (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+          (UNDEF <http://www.knora.org/ontology/knora-admin#KnownUser>)
+          (<http://rdfh.ch/projects/0001> <http://www.knora.org/ontology/knora-admin#ProjectMember>)
+        }
+      }
+      UNION
+      {
+        GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel <http://www.knora.org/ontology/knora-admin#Creator> }
+        ?resource <http://www.knora.org/ontology/knora-base#attachedToUser> <http://rdfh.ch/users/member> .
+      }
+    }
+  })
+  OPTIONAL {
+    ?resource <http://www.knora.org/ontology/0001/anything#hasInteger> ?orderByValue .
+    ?orderByValue <http://www.knora.org/ontology/knora-base#valueHasInteger> ?orderByValueLiteral .
+    FILTER NOT EXISTS {
+      ?resource <http://www.knora.org/ontology/0001/anything#hasInteger> ?otherOrderByValue .
+      {
+        ?otherOrderByValue <http://www.knora.org/ontology/knora-base#valueHasInteger> ?otherOrderByValueLiteral .
+        FILTER(?otherOrderByValueLiteral < ?orderByValueLiteral)
+      }
+    }
+  }
+}
+ORDER BY ASC(?orderByValueLiteral) ASC(?resource)
+OFFSET 25
+LIMIT 25

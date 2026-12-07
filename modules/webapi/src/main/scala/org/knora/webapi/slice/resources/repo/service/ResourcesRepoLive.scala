@@ -34,6 +34,7 @@ import org.knora.webapi.messages.v2.responder.valuemessages.TextValueType
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
@@ -76,7 +77,12 @@ trait ResourcesRepo {
   final def findDeletedById(id: ResourceIri): Task[Option[DeletedResource]] =
     findById(id).map(_.collect { case r: DeletedResource => r })
 
-  def countByResourceClasses(classIris: List[ResourceClassIri], project: KnoraProject): Task[Map[ResourceClassIri, Int]]
+  /** Counts the project's undeleted instances per class that `user` can read. */
+  def countByResourceClasses(
+    classIris: List[ResourceClassIri],
+    project: KnoraProject,
+    user: User,
+  ): Task[Map[ResourceClassIri, Int]]
 }
 
 sealed trait ResourceModel {
@@ -234,6 +240,7 @@ final case class ResourcesRepoLive(triplestore: TriplestoreService)(implicit val
   def countByResourceClasses(
     classIris: List[ResourceClassIri],
     project: KnoraProject,
+    user: User,
   ): Task[Map[ResourceClassIri, Int]] =
     if (classIris.isEmpty) ZIO.succeed(Map.empty)
     else
@@ -241,7 +248,7 @@ final case class ResourcesRepoLive(triplestore: TriplestoreService)(implicit val
       ZIO // Run one count query per class in parallel and collect results into a Map
         .foreachPar(classIris) { c =>
           triplestore
-            .query(ResourceQueries.countByResourceClass(c, graph))
+            .query(ResourceQueries.countByResourceClass(c, graph, user))
             .map(_.getFirst("count").map(_.toInt).getOrElse(0))
             .map(c -> _)
         }

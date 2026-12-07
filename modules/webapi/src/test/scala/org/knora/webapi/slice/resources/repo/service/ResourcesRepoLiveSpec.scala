@@ -23,6 +23,7 @@ import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionDay
+import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.messages.v2.responder.valuemessages.FileValueV2
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
@@ -1490,6 +1491,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
           counts <- repo.countByResourceClasses(
                       List(classIri("http://www.knora.org/ontology/0001/anything#Thing")(using sf)),
                       project,
+                      SystemUser,
                     )
         } yield assertTrue(counts == Map(classIri("http://www.knora.org/ontology/0001/anything#Thing")(using sf) -> 0))
       },
@@ -1521,7 +1523,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
                )
           repo   <- ZIO.service[ResourcesRepoLive]
           thing   = classIri("http://www.knora.org/ontology/0001/anything#Thing")(using sf)
-          counts <- repo.countByResourceClasses(List(thing), project)
+          counts <- repo.countByResourceClasses(List(thing), project, SystemUser)
         } yield assertTrue(counts.getOrElse(thing, 0) == 2)
       },
       test("should count resources grouped by type") {
@@ -1553,7 +1555,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
           repo    <- ZIO.service[ResourcesRepoLive]
           thing    = classIri("http://www.knora.org/ontology/0001/anything#Thing")(using sf)
           subThing = classIri("http://www.knora.org/ontology/0001/anything#SubThing")(using sf)
-          counts  <- repo.countByResourceClasses(List(thing, subThing), project)
+          counts  <- repo.countByResourceClasses(List(thing, subThing), project, SystemUser)
         } yield assertTrue(
           counts.getOrElse(thing, 0) == 1,
           counts.getOrElse(subThing, 0) == 2,
@@ -1563,7 +1565,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
         for {
           _      <- TestTripleStore.setEmptyDataset()
           repo   <- ZIO.service[ResourcesRepoLive]
-          counts <- repo.countByResourceClasses(List.empty, project)
+          counts <- repo.countByResourceClasses(List.empty, project, SystemUser)
         } yield assertTrue(counts.isEmpty)
       },
     ).provide(

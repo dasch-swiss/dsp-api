@@ -10,11 +10,16 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
+import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
+import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo.builtIn
 
 @RunWith(classOf[DspZTestJUnitRunner])
-class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault {
+class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault with GoldenTest {
 
   private def canonical(query: String): String = {
     val parsed = QueryFactory.create(query)
@@ -29,7 +34,20 @@ class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault {
   private val testOrderByProperty  = "http://www.knora.org/ontology/0001/anything#hasInteger".toSmartIri
   private val testValuePredicate   = "http://www.knora.org/ontology/knora-base#valueHasInteger".toSmartIri
 
-  override def spec: Spec[Any, Nothing] = suite("GetResourcesByClassInProjectPrequery")(
+  private val projectMember = User(
+    id = "http://rdfh.ch/users/member",
+    username = "u",
+    email = "u@example.com",
+    givenName = "u",
+    familyName = "u",
+    status = true,
+    lang = "en",
+    permissions = PermissionsDataADM(
+      groupsPerProject = Map("http://rdfh.ch/projects/0001" -> Seq(builtIn.ProjectMember.id.value)),
+    ),
+  )
+
+  override def spec: Spec[Any, Any] = suite("GetResourcesByClassInProjectPrequery")(
     test("build without orderByProperty should produce the expected SPARQL query") {
       val actual = GetResourcesByClassInProjectPrequery
         .build(
@@ -39,6 +57,7 @@ class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault {
           maybeOrderByValuePredicate = None,
           offset = 0,
           limit = 25,
+          user = SystemUser,
         )
         .sparql
       val expected =
@@ -62,6 +81,7 @@ class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault {
           maybeOrderByValuePredicate = Some(testValuePredicate),
           offset = 0,
           limit = 25,
+          user = SystemUser,
         )
         .sparql
       val expected =
@@ -90,6 +110,7 @@ class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault {
           maybeOrderByValuePredicate = None,
           offset = 50,
           limit = 25,
+          user = SystemUser,
         )
         .sparql
       val expected =
@@ -103,6 +124,20 @@ class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault {
            |LIMIT 25
            |OFFSET 50""".stripMargin
       assertTrue(canonical(actual) == canonical(expected))
+    },
+    test("build for a project member checks read access before ORDER BY, OFFSET and LIMIT") {
+      val actual = GetResourcesByClassInProjectPrequery
+        .build(
+          projectIri = testProjectIri,
+          resourceClassIri = testResourceClassIri,
+          maybeOrderByProperty = Some(testOrderByProperty),
+          maybeOrderByValuePredicate = Some(testValuePredicate),
+          offset = 25,
+          limit = 25,
+          user = projectMember,
+        )
+        .sparql
+      assertGolden(actual, "permissionChecked")
     },
   )
 }

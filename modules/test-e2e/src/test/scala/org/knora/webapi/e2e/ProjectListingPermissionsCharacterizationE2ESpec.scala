@@ -80,18 +80,17 @@ class ProjectListingPermissionsCharacterizationE2ESpec extends E2EZSpec {
   override def e2eSpec = suite("project listing readers over permission-restricted resources")(
     // The fixture graph is loaded as project 0001's data graph, because the export finds its project by the class's
     // shortcode. It holds 38 live anything:Thing resources: 36 of project 0877, two of project 0001.
-    // Pins today's counts, which ignore permissions. After the check, the count is what the user can read:
-    // anonymous 25, anythingUser1 32, the 0877 member 37.
-    test("resourcesPerOntology counts every live resource whatever the user may read") {
+    // The count is what the user can read: anonymous 25, anythingUser1 32, the 0877 member 37.
+    test("resourcesPerOntology counts only the live resources the user may read") {
+      def expected(count: Int) =
+        List(anythingOnto -> List(s"$anythingOnto#Thing" -> count), somethingOnto -> List.empty)
       for {
-        anon    <- perOntology(None)
-        known   <- perOntology(Some(anythingUser1))
-        member  <- perOntology(Some(permsearchMember))
-        expected = List(anythingOnto -> List(s"$anythingOnto#Thing" -> 38), somethingOnto -> List.empty)
-      } yield assertTrue(anon == expected, known == expected, member == expected)
+        anon   <- perOntology(None)
+        known  <- perOntology(Some(anythingUser1))
+        member <- perOntology(Some(permsearchMember))
+      } yield assertTrue(anon == expected(25), known == expected(32), member == expected(37))
     },
-    // Today the IDs of all 38 resources come from the query and the Scala read of the batch drops those the user
-    // cannot read, so the CSV lists only readable ones. The check inside the query must leave the CSV unchanged.
+    // The ID query checks read access, so unreadable resources are never fetched and the CSV lists only readable ones.
     test("export of a class, known user outside 0877: the CSV lists the 32 resources the user can read") {
       exportedIris(anythingUser1).map { iris =>
         assertTrue(

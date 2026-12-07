@@ -821,7 +821,7 @@ final class ConstructResponseUtilV2(
     for {
       resources <- ZIO.collectAll(readResourceFutures)
 
-      // If we got a full page of results from the triplestore (before filtering for permissions), there
+      // If we got a full page of results from the triplestore (before resources the user cannot read are dropped), there
       // might be at least one more page of results that the user could request.
       mayHaveMoreResults =
         calculateMayHaveMoreResults && pageSizeBeforeFiltering == appConfig.v2.resourcesSequence.resultsPerPage

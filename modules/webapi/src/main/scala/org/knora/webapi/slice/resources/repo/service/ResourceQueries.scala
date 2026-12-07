@@ -6,9 +6,11 @@
 package org.knora.webapi.slice.resources.repo.service
 
 import org.knora.sparqlbuilder.*
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.resources.repo.PermissionSetReadCheck
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
@@ -102,10 +104,12 @@ private[service] object ResourceQueries {
     )
   }
 
-  /** Count the project's undeleted instances of a single resource class, bound to `?count`. */
-  def countByResourceClass(classIri: ResourceClassIri, projectDataGraph: InternalIri): Select = {
-    val graph = Iri.unsafeFrom(projectDataGraph.value)
-    val clazz = Iri.unsafeFrom(classIri.toInternalSchema.toIri)
+  /** Count the project's undeleted instances of a single resource class the user can read, bound to `?count`. */
+  def countByResourceClass(classIri: ResourceClassIri, projectDataGraph: InternalIri, user: User): Select = {
+    val graph    = Iri.unsafeFrom(projectDataGraph.value)
+    val clazz    = Iri.unsafeFrom(classIri.toInternalSchema.toIri)
+    val readable =
+      PermissionSetReadCheck.withOwnerProject(Variable("s"), Variable("s"), Variable("resourceProject"), user)
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
@@ -115,6 +119,7 @@ private[service] object ResourceQueries {
                |    ?s a $clazz .
                |    FILTER NOT EXISTS { ?s knora-base:isDeleted true . }
                |  }
+               |  $readable
                |}""".render,
     )
   }
