@@ -11,6 +11,11 @@
 # `latestBuilds` call verifies the project token against Postgres, so it hangs exactly
 # when the pool does.
 #
+# It also restarts the backend while it is idle once its RabbitMQ publish connection holds
+# CHANNEL_LIMIT channels: the backend opens a channel per published message and never
+# closes one, and at the broker's channel_max the upload or ingest in flight fails.
+# A restart closes the connection and its channels.
+#
 # Run by pixeleye-watchdog.timer. Logs go to journald: `journalctl -u pixeleye-watchdog`.
 set -uo pipefail
 
@@ -20,15 +25,44 @@ STATE_DIR=/run/pixeleye-watchdog
 PROBE_TIMEOUT=10
 FAILURE_THRESHOLD=2
 RESTART_COOLDOWN=600
+CHANNEL_LIMIT=1500
 
 # shellcheck source=/dev/null
 source "$ENV_FILE"
-: "${PIXELEYE_TOKEN:?PIXELEYE_TOKEN missing in $ENV_FILE}"
-: "${PIXELEYE_ENDPOINT:?PIXELEYE_ENDPOINT missing in $ENV_FILE}"
 
 mkdir -p "$STATE_DIR"
 failures=$(cat "$STATE_DIR/failures" 2>/dev/null || echo 0)
 last_restart=$(cat "$STATE_DIR/last_restart" 2>/dev/null || echo 0)
+
+restart_backend() {
+  echo "restarting pixeleye-backend: $1" >&2
+  cd "$COMPOSE_DIR" && docker compose restart pixeleye-backend || {
+    echo "restart failed" >&2
+    exit 1
+  }
+  date +%s > "$STATE_DIR/last_restart"
+  echo 0 > "$STATE_DIR/failures"
+}
+
+rabbitmqctl() {
+  (cd "$COMPOSE_DIR" && docker compose exec -T rabbitmq rabbitmqctl -q "$@" --no-table-headers)
+}
+
+# The channel check needs no token, so it runs even when the probe below cannot.
+channels=$(rabbitmqctl list_connections channels | sort -n | tail -1)
+if [ "${channels:-0}" -ge "$CHANNEL_LIMIT" ]; then
+  # Idle means no snapshot waiting for or in ingestion. An upload request in flight
+  # sees a short outage, which the CI client retries.
+  pending=$(rabbitmqctl list_queues messages messages_unacknowledged | awk '{ n += $1 + $2 } END { print n + 0 }')
+  if [ "$pending" -eq 0 ]; then
+    restart_backend "publish connection holds ${channels} channels"
+    exit 0
+  fi
+  echo "publish connection holds ${channels} channels; restart waits for ${pending} queued message(s)" >&2
+fi
+
+: "${PIXELEYE_TOKEN:?PIXELEYE_TOKEN missing in $ENV_FILE}"
+: "${PIXELEYE_ENDPOINT:?PIXELEYE_ENDPOINT missing in $ENV_FILE}"
 
 code=$(curl -sS -o /dev/null -w '%{http_code}' -m "$PROBE_TIMEOUT" \
   -X POST "${PIXELEYE_ENDPOINT}/v1/client/latestBuilds" \
@@ -62,10 +96,4 @@ if [ $((now - last_restart)) -lt "$RESTART_COOLDOWN" ]; then
   exit 1
 fi
 
-echo "restarting pixeleye-backend" >&2
-cd "$COMPOSE_DIR" && docker compose restart pixeleye-backend || {
-  echo "restart failed" >&2
-  exit 1
-}
-echo "$now" > "$STATE_DIR/last_restart"
-echo 0 > "$STATE_DIR/failures"
+restart_backend "probe failed ${failures} times"

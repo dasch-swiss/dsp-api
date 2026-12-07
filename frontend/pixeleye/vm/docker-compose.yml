@@ -128,6 +128,7 @@ services:
       - intranet
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
+      - ./rabbitmq/30-channel-max.conf:/etc/rabbitmq/conf.d/30-channel-max.conf:ro
 
   pixeleye-migrate:
     image: pixeleye/pixeleye-migrations:latest

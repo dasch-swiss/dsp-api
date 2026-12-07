@@ -140,6 +140,18 @@ dead transactions, every DB-touching request hangs forever while the container s
 is dormant, so [`watchdog/`](watchdog/) probes an authenticated endpoint every 2 minutes
 and restarts `pixeleye-backend` after 2 consecutive failures (10-minute cooldown).
 
+It also resets the backend's RabbitMQ publish connection. The backend opens an AMQP channel
+for every message it publishes and never closes it, so after ~30 builds the connection reaches
+RabbitMQ's default `channel_max` of 2047 and the upload or ingest in flight fails with
+`channel id space exhausted` (a 500 to CI, or a build marked failed so that later uploads get
+`400 build ... has already been marked as completed`). Once the connection holds 1500 channels
+and no snapshot is queued for ingestion, the watchdog restarts `pixeleye-backend`, which closes
+the connection. [`rabbitmq/30-channel-max.conf`](rabbitmq/30-channel-max.conf) raises the limit
+to 8191 as headroom for a busy stretch between resets.
+
+The backend's own `UpdateStuckBuilds` job does not recover such builds: it fails on every run
+(`sql: expected 17 destination arguments in Scan, not 1`).
+
 Install (copy `watchdog/` to the VM first):
 
 ```bash
