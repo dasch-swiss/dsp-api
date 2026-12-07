@@ -10,13 +10,12 @@ py_binary(
     visibility = ["//visibility:public"],
 )
 
-# Smoke test: exercises the rule end-to-end (stamp substitution from workspace
-# status) without needing the Scala toolchain. `bazel build //tools/buildinfo:smoke`
-# then inspect bazel-bin/tools/buildinfo/SmokeBuildInfo.scala.
+# Smoke test: generates the BuildInfo source and its stamped values end to end.
+# `bazel build //tools/buildinfo:smoke`, then inspect bazel-bin/tools/buildinfo/BuildInfo.scala
+# and bazel-bin/tools/buildinfo/dsp/buildinfo/smoke/buildinfo.properties.
 buildinfo(
     name = "smoke",
     package_name = "dsp.buildinfo.smoke",
-    out = "SmokeBuildInfo.scala",
     string_fields = {"name": "smoke"},
     stamp_fields = {
         "version": "STABLE_GIT_VERSION",
