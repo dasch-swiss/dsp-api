@@ -76,7 +76,8 @@ component they are about. Categories are the eng learnings categories (`configur
 - Run a single test target: `bazel test //modules/webapi:test` (filter with `--test_filter=*TestClassName*`)
 - Run one module's tests: `bazel test //modules/webapi:test`
 - Integration tests use `latest` Sipi image by default. To use exact git version locally, set `SIPI_USE_EXACT_VERSION=true` or build with `just docker-build-sipi-image`.
-- `just test-unit` - Run all pure-JVM unit tests (webapi, ingest, bagit, jwt, shacl-validator, sparql-builder)
+- `just test-unit` - Run all pure-JVM unit tests (webapi, ingest, bagit, jwt, shacl-validator, sparql-builder) and
+  `openapi_files_test`, which fails when an API change needs `just -f frontend/justfile openapi-generate`
 - `just test-it` - Run integration tests (requires Docker)
 - `just test-e2e` - Run end-to-end HTTP API tests (requires Docker)
 
@@ -209,7 +210,7 @@ metals `import-build` tool. Full details in `docs/development/metals-mcp.md`.
 2. Connect endpoint definition with server logic in `*ServerEndpoints.scala`
 3. Register in the API's aggregator (`AdminApiServerEndpoints.scala` for admin)
 4. Add unit/integration tests mirroring the main structure
-5. If the change adds or removes a model or an API tag, run `just -f frontend/justfile openapi-generate` and commit `frontend/tools/openapi/openapi_files.bzl` when it changed; the app's client is generated from this API's spec at build time, and `DSP-APP Unit tests` fails on a stale list. An endpoint's `.example(...)` stays a constant (`CONVENTIONS.md`). See the `update-openapi-client` skill
+5. If the change adds or removes a model or an API tag, run `just -f frontend/justfile openapi-generate` and commit `frontend/tools/openapi/openapi_files.bzl` when it changed; the app's client is generated from this API's spec at build time, and `just test-unit` and `DSP-APP Unit tests` fail on a stale list. An endpoint's `.example(...)` stays a constant (`CONVENTIONS.md`). See the `update-openapi-client` skill
 
 ### Bumping the SIPI version
 
