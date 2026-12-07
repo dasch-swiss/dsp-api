@@ -189,6 +189,7 @@ class AdminProjectsEndpointsE2ESpec extends E2EZSpec {
               result.keywords == Seq("keywords"),
               result.logo.map(_.value) == Some("/fu/bar/baz.jpg"),
               result.selfjoin == SelfJoin.CannotJoin,
+              result.resourceDescriptionsEnabled,
             ),
           )
       },
@@ -273,6 +274,60 @@ class AdminProjectsEndpointsE2ESpec extends E2EZSpec {
             rootUser,
           )
           .map(response => assertTrue(response.code == StatusCode.Forbidden))
+      },
+    ),
+    suite("used to switch resource descriptions on and off")(
+      test("report an existing project as switched off") {
+        TestApiClient
+          .getJson[ProjectGetResponse](uri"/admin/projects/iri/$imagesProjectIri")
+          .flatMap(_.assert200)
+          .map(response => assertTrue(!response.project.resourceDescriptionsEnabled))
+      },
+      test("let a SystemAdmin switch a project on by IRI and off by shortcode") {
+        val byIri       = uri"/admin/projects/iri/$imagesProjectIri/resource-descriptions"
+        val byShortcode = uri"/admin/projects/shortcode/$imagesProjectShortcode/resource-descriptions"
+        val project     = uri"/admin/projects/iri/$imagesProjectIri"
+        for {
+          on <- TestApiClient
+                  .putJson[ProjectOperationResponseADM, SetResourceDescriptionsRequest](
+                    byIri,
+                    SetResourceDescriptionsRequest(enabled = true),
+                    rootUser,
+                  )
+                  .flatMap(_.assert200)
+          afterOn <- TestApiClient.getJson[ProjectGetResponse](project).flatMap(_.assert200)
+          off     <- TestApiClient
+                   .putJson[ProjectOperationResponseADM, SetResourceDescriptionsRequest](
+                     byShortcode,
+                     SetResourceDescriptionsRequest(enabled = false),
+                     rootUser,
+                   )
+                   .flatMap(_.assert200)
+          afterOff <- TestApiClient.getJson[ProjectGetResponse](project).flatMap(_.assert200)
+        } yield assertTrue(
+          on.project.resourceDescriptionsEnabled,
+          afterOn.project.resourceDescriptionsEnabled,
+          !off.project.resourceDescriptionsEnabled,
+          !afterOff.project.resourceDescriptionsEnabled,
+        )
+      },
+      test("answer 403 to a ProjectAdmin of the project") {
+        TestApiClient
+          .putJson[ProjectOperationResponseADM, SetResourceDescriptionsRequest](
+            uri"/admin/projects/iri/$imagesProjectIri/resource-descriptions",
+            SetResourceDescriptionsRequest(enabled = true),
+            imagesUser01,
+          )
+          .map(response => assertTrue(response.code == StatusCode.Forbidden))
+      },
+      test("answer 404 to a SystemAdmin for an unknown project") {
+        TestApiClient
+          .putJson[ProjectOperationResponseADM, SetResourceDescriptionsRequest](
+            uri"/admin/projects/shortcode/9999/resource-descriptions",
+            SetResourceDescriptionsRequest(enabled = true),
+            rootUser,
+          )
+          .map(response => assertTrue(response.code == StatusCode.NotFound))
       },
     ),
     suite("used to query members [FUNCTIONALITY]")(

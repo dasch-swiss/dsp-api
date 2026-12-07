@@ -59,6 +59,10 @@ final class ProjectsServerEndpoints(
     projectsEndpoints.Secured.deleteAdminProjectsByProjectShortcodeErase.serverLogic(restService.eraseProject),
     projectsEndpoints.Secured.postAdminProjects.serverLogic(_ => restService.createProject),
     projectsEndpoints.Secured.putAdminProjectsByIri.serverLogic(restService.updateProject),
+    projectsEndpoints.Secured.putAdminProjectsByProjectIriResourceDescriptions
+      .serverLogic(_ => restService.setResourceDescriptionsById),
+    projectsEndpoints.Secured.putAdminProjectsByProjectShortcodeResourceDescriptions
+      .serverLogic(_ => restService.setResourceDescriptionsByShortcode),
   )
 }
 

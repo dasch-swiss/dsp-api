@@ -62,4 +62,10 @@ object ProjectsEndpointsRequestsAndResponses {
   object SetRestrictedViewRequest {
     implicit val codec: JsonCodec[SetRestrictedViewRequest] = DeriveJsonCodec.gen[SetRestrictedViewRequest]
   }
+
+  final case class SetResourceDescriptionsRequest(enabled: Boolean)
+
+  object SetResourceDescriptionsRequest {
+    given JsonCodec[SetResourceDescriptionsRequest] = DeriveJsonCodec.gen[SetResourceDescriptionsRequest]
+  }
 }

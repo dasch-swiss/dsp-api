@@ -59,6 +59,7 @@ final case class ProjectService(
         knoraProject.dataLicense,
         knoraProject.dataCopyrightHolder,
         knoraProject.defaultDataAuthorship,
+        knoraProject.resourceDescriptionsEnabled,
       ),
     )
 

@@ -24,6 +24,8 @@
 | view settings   | `/admin/projects/shortcode/{shortcode}/RestrictedViewSettings` | `POST`     | [set restricted view settings for a project](#set-restricted-view-settings) |
 | view settings   | `/admin/projects/iri/{iri}/RestrictedViewSettings`             | `DELETE`   | [clear restricted view settings](#clear-restricted-view-settings)           |
 | view settings   | `/admin/projects/shortcode/{shortcode}/RestrictedViewSettings` | `DELETE`   | [clear restricted view settings](#clear-restricted-view-settings)           |
+| descriptions    | `/admin/projects/iri/{iri}/resource-descriptions`              | `PUT`      | [switch resource descriptions](#switch-resource-descriptions)               |
+| descriptions    | `/admin/projects/shortcode/{shortcode}/resource-descriptions`  | `PUT`      | [switch resource descriptions](#switch-resource-descriptions)               |
 
 ## Project Operations
 
@@ -861,3 +863,29 @@ Response:
 ```
 
 Note: Restricted view settings only take effect, if a user has "Restricted View" permission on an image.
+
+### Switch Resource Descriptions
+
+Switches resource descriptions (`knora-base:hasDescription`) on or off for a project. The setting tells clients
+whether to offer adding a description to the project's resources; it gates nothing in the API, where descriptions
+can be written and read in every project. Every project returns it as `resourceDescriptionsEnabled`. A project
+created through the API starts with it on; a project that has never been switched starts off.
+
+Permissions: SystemAdmin
+
+Request definition:
+
+- `PUT /admin/projects/iri/{iri}/resource-descriptions`
+- `PUT /admin/projects/shortcode/{shortcode}/resource-descriptions`
+
+Example request:
+
+```bash
+curl --request PUT 'http://0.0.0.0:3333/admin/projects/shortcode/0001/resource-descriptions' \
+--header 'Authorization: Basic cm9vdEBleGFtcGxlLmNvbTp0ZXN0' \
+--header 'Content-Type: application/json' \
+--data-raw '{"enabled": true}'
+```
+
+The response is the project, as for [Get Project by ID](#get-project-by-id), with `resourceDescriptionsEnabled`
+showing the new value.

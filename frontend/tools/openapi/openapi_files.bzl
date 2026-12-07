@@ -195,6 +195,7 @@ OPENAPI_FILES = [
     "model/restriction-counts.ts",
     "model/root-node-info-get-response-adm.ts",
     "model/search-timeout-exception.ts",
+    "model/set-resource-descriptions-request.ts",
     "model/set-restricted-view-request.ts",
     "model/single-file-check-result-response.ts",
     "model/sparql-passthrough-overloaded-exception.ts",

@@ -29,6 +29,7 @@ import org.knora.webapi.slice.admin.domain.service.UserService
 import org.knora.webapi.slice.api.admin.model.*
 import org.knora.webapi.slice.api.admin.model.ProjectsEndpointsRequestsAndResponses.ProjectCreateRequest
 import org.knora.webapi.slice.api.admin.model.ProjectsEndpointsRequestsAndResponses.ProjectUpdateRequest
+import org.knora.webapi.slice.api.admin.model.ProjectsEndpointsRequestsAndResponses.SetResourceDescriptionsRequest
 import org.knora.webapi.slice.api.admin.model.ProjectsEndpointsRequestsAndResponses.SetRestrictedViewRequest
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.common.api.AuthorizationRestService
@@ -266,6 +267,34 @@ final class ProjectRestService(
       restrictedView <- req.toRestrictedView
       newSettings    <- knoraProjectService.setProjectRestrictedView(project, restrictedView)
       external       <- format.toExternal(ProjectRestrictedViewSettingsGetResponseADM.from(Some(newSettings)))
+    } yield external
+
+  def setResourceDescriptionsById(
+    id: ProjectIri,
+    req: SetResourceDescriptionsRequest,
+  ): Task[ProjectOperationResponseADM] =
+    knoraProjectService
+      .findById(id)
+      .someOrFail(NotFoundException(s"Project with IRI ${id.value} not found."))
+      .flatMap(setResourceDescriptions(_, req))
+
+  def setResourceDescriptionsByShortcode(
+    id: Shortcode,
+    req: SetResourceDescriptionsRequest,
+  ): Task[ProjectOperationResponseADM] =
+    knoraProjectService
+      .findByShortcode(id)
+      .someOrFail(NotFoundException(s"Project with shortcode ${id.value} not found."))
+      .flatMap(setResourceDescriptions(_, req))
+
+  private def setResourceDescriptions(project: KnoraProject, req: SetResourceDescriptionsRequest) =
+    for {
+      _ <- ZIO
+             .fail(BadRequestException(s"Built-in project ${project.id} has no resource descriptions setting."))
+             .when(project.id.isBuiltInProjectIri)
+      _        <- knoraProjectService.setResourceDescriptionsEnabled(project, req.enabled)
+      updated  <- projectService.findById(project.id).someOrFail(NotFoundException(s"Project ${project.id} not found."))
+      external <- format.toExternal(ProjectOperationResponseADM(updated))
     } yield external
 
   def clearProjectRestrictedViewSettingsByShortcode(candidate: ProjectCandidate)(

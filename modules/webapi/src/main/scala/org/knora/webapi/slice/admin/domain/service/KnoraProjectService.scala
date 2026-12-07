@@ -59,6 +59,9 @@ final case class KnoraProjectService(
   def clearProjectRestrictedView(project: KnoraProject): Task[Unit] =
     withProjectFromDb(project.id)(p => projectRepo.save(p.copy(restrictedView = None)).unit)
 
+  def setResourceDescriptionsEnabled(project: KnoraProject, enabled: Boolean): Task[KnoraProject] =
+    withProjectFromDb(project.id)(p => projectRepo.save(p.copy(resourceDescriptionsEnabled = enabled)))
+
   def createProject(req: ProjectCreateRequest): Task[KnoraProject] = for {
     _            <- ensureShortcodeIsUnique(req.shortcode)
     _            <- ensureShortnameIsUnique(req.shortname)
@@ -85,6 +88,7 @@ final case class KnoraProjectService(
                 None,
                 copyrightHolders,
                 licenses.toSet,
+                resourceDescriptionsEnabled = true,
               )
     project <- projectRepo.save(project)
   } yield project

@@ -92,6 +92,7 @@ class EntityRepoQueriesSpec extends ZIOSpecDefault {
     Some(LicenseIri.CC_BY_4_0),
     Some(CopyrightHolder.unsafeFrom("University of Basel")),
     List("Hilma af Klint", "Lotte Reiniger").map(Authorship.unsafeFrom),
+    resourceDescriptionsEnabled = true,
   )
 
   /** A project with every optional property absent and a watermark instead of a restricted view size. */
@@ -328,7 +329,8 @@ CONSTRUCT { <http://rdfh.ch/projects/1234> a knora-admin:knoraProject ;
     knora-admin:hasEnabledLicense ?n10 ;
     knora-admin:hasDataLicense ?n11 ;
     knora-admin:hasDataCopyrightHolder ?n12 ;
-    knora-admin:hasDefaultDataAuthorship ?n13 . }
+    knora-admin:hasDefaultDataAuthorship ?n13 ;
+    knora-admin:hasResourceDescriptionsEnabled ?n14 . }
 WHERE { GRAPH <http://www.knora.org/data/admin> { <http://rdfh.ch/projects/1234> a knora-admin:knoraProject ;
     knora-admin:hasSelfJoinEnabled ?n0 ;
     knora-admin:projectDescription ?n1 ;
@@ -343,7 +345,8 @@ OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasAllowedCopyrightHolder 
 OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasEnabledLicense ?n10 . }
 OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDataLicense ?n11 . }
 OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDataCopyrightHolder ?n12 . }
-OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDefaultDataAuthorship ?n13 . } } }"""
+OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDefaultDataAuthorship ?n13 . }
+OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasResourceDescriptionsEnabled ?n14 . } } }"""
       ZIO.serviceWith[KnoraProjectRepoLive](repo =>
         assertTrue(canonicalQuery(repo.findByIdQuery(prjIri).sparql) == canonicalQuery(legacy)),
       )
@@ -366,7 +369,8 @@ CONSTRUCT { ?s a knora-admin:knoraProject ;
     knora-admin:hasEnabledLicense ?n10 ;
     knora-admin:hasDataLicense ?n11 ;
     knora-admin:hasDataCopyrightHolder ?n12 ;
-    knora-admin:hasDefaultDataAuthorship ?n13 . }
+    knora-admin:hasDefaultDataAuthorship ?n13 ;
+    knora-admin:hasResourceDescriptionsEnabled ?n14 . }
 WHERE { GRAPH <http://www.knora.org/data/admin> { ?s knora-admin:projectShortcode "1234" .
 ?s a knora-admin:knoraProject ;
     knora-admin:hasSelfJoinEnabled ?n0 ;
@@ -382,7 +386,8 @@ OPTIONAL { ?s knora-admin:hasAllowedCopyrightHolder ?n9 . }
 OPTIONAL { ?s knora-admin:hasEnabledLicense ?n10 . }
 OPTIONAL { ?s knora-admin:hasDataLicense ?n11 . }
 OPTIONAL { ?s knora-admin:hasDataCopyrightHolder ?n12 . }
-OPTIONAL { ?s knora-admin:hasDefaultDataAuthorship ?n13 . } } }"""
+OPTIONAL { ?s knora-admin:hasDefaultDataAuthorship ?n13 . }
+OPTIONAL { ?s knora-admin:hasResourceDescriptionsEnabled ?n14 . } } }"""
       ZIO.serviceWith[KnoraProjectRepoLive](repo =>
         assertTrue(
           canonicalQuery(
@@ -409,7 +414,8 @@ CONSTRUCT { ?s a knora-admin:knoraProject ;
     knora-admin:hasEnabledLicense ?n10 ;
     knora-admin:hasDataLicense ?n11 ;
     knora-admin:hasDataCopyrightHolder ?n12 ;
-    knora-admin:hasDefaultDataAuthorship ?n13 . }
+    knora-admin:hasDefaultDataAuthorship ?n13 ;
+    knora-admin:hasResourceDescriptionsEnabled ?n14 . }
 WHERE { GRAPH <http://www.knora.org/data/admin> { ?s knora-admin:projectShortname "project1" .
 ?s a knora-admin:knoraProject ;
     knora-admin:hasSelfJoinEnabled ?n0 ;
@@ -425,7 +431,8 @@ OPTIONAL { ?s knora-admin:hasAllowedCopyrightHolder ?n9 . }
 OPTIONAL { ?s knora-admin:hasEnabledLicense ?n10 . }
 OPTIONAL { ?s knora-admin:hasDataLicense ?n11 . }
 OPTIONAL { ?s knora-admin:hasDataCopyrightHolder ?n12 . }
-OPTIONAL { ?s knora-admin:hasDefaultDataAuthorship ?n13 . } } }"""
+OPTIONAL { ?s knora-admin:hasDefaultDataAuthorship ?n13 . }
+OPTIONAL { ?s knora-admin:hasResourceDescriptionsEnabled ?n14 . } } }"""
       ZIO.serviceWith[KnoraProjectRepoLive](repo =>
         assertTrue(
           canonicalQuery(
@@ -454,7 +461,8 @@ DELETE { <http://rdfh.ch/projects/1234> a knora-admin:knoraProject ;
     knora-admin:hasEnabledLicense ?n10 ;
     knora-admin:hasDataLicense ?n11 ;
     knora-admin:hasDataCopyrightHolder ?n12 ;
-    knora-admin:hasDefaultDataAuthorship ?n13 . }
+    knora-admin:hasDefaultDataAuthorship ?n13 ;
+    knora-admin:hasResourceDescriptionsEnabled ?n14 . }
 INSERT { <http://rdfh.ch/projects/1234> rdf:type knora-admin:knoraProject ;
     knora-admin:projectShortname "project1" ;
     knora-admin:projectShortcode "1234" ;
@@ -472,7 +480,8 @@ INSERT { <http://rdfh.ch/projects/1234> rdf:type knora-admin:knoraProject ;
     knora-admin:hasDataLicense <http://rdfh.ch/licenses/cc-by-4.0> ;
     knora-admin:hasDataCopyrightHolder "University of Basel" ;
     knora-admin:hasDefaultDataAuthorship "Hilma af Klint" ;
-    knora-admin:hasDefaultDataAuthorship "Lotte Reiniger" . }
+    knora-admin:hasDefaultDataAuthorship "Lotte Reiniger" ;
+    knora-admin:hasResourceDescriptionsEnabled true . }
 WHERE { OPTIONAL { <http://rdfh.ch/projects/1234> a knora-admin:knoraProject .
 OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasSelfJoinEnabled ?n0 . }
 OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:projectDescription ?n1 . }
@@ -487,7 +496,8 @@ OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasAllowedCopyrightHolder 
 OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasEnabledLicense ?n10 . }
 OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDataLicense ?n11 . }
 OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDataCopyrightHolder ?n12 . }
-OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDefaultDataAuthorship ?n13 . } } }"""
+OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDefaultDataAuthorship ?n13 . }
+OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasResourceDescriptionsEnabled ?n14 . } } }"""
       ZIO.serviceWith[KnoraProjectRepoLive](repo =>
         assertTrue(canonicalUpdate(repo.saveQuery(fullProject).sparql) == canonicalUpdate(legacy)),
       )
@@ -512,7 +522,8 @@ DELETE { <http://rdfh.ch/projects/1234> a knora-admin:knoraProject ;
     knora-admin:hasEnabledLicense ?n10 ;
     knora-admin:hasDataLicense ?n11 ;
     knora-admin:hasDataCopyrightHolder ?n12 ;
-    knora-admin:hasDefaultDataAuthorship ?n13 . }
+    knora-admin:hasDefaultDataAuthorship ?n13 ;
+    knora-admin:hasResourceDescriptionsEnabled ?n14 . }
 INSERT { <http://rdfh.ch/projects/1234> rdf:type knora-admin:knoraProject ;
     knora-admin:projectShortname "project1" ;
     knora-admin:projectShortcode "1234" ;
@@ -533,7 +544,8 @@ OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasAllowedCopyrightHolder 
 OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasEnabledLicense ?n10 . }
 OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDataLicense ?n11 . }
 OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDataCopyrightHolder ?n12 . }
-OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDefaultDataAuthorship ?n13 . } } }"""
+OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasDefaultDataAuthorship ?n13 . }
+OPTIONAL { <http://rdfh.ch/projects/1234> knora-admin:hasResourceDescriptionsEnabled ?n14 . } } }"""
       ZIO.serviceWith[KnoraProjectRepoLive](repo =>
         assertTrue(canonicalUpdate(repo.saveQuery(minimalProject).sparql) == canonicalUpdate(legacy)),
       )

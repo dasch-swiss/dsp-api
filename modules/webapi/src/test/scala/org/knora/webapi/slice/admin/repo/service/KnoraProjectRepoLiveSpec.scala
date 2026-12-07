@@ -321,6 +321,35 @@ class KnoraProjectRepoLiveSpec extends ZIOSpecDefault {
         } yield assertTrue(project.restrictedView.contains(RestrictedView.Watermark.On))
       },
     ) @@ TestAspect.sequential @@ TestAspect.before(ZIO.serviceWith[CacheManager](_.clearAll())),
+    suite("resourceDescriptionsEnabled")(
+      test("read as off when the project stores no setting") {
+        for {
+          _       <- TriplestoreServiceInMemory.setDataSetFromTriG(someProjectTrig)
+          project <- KnoraProjectRepo(_.findById(someProject.id)).someOrFail(Exception("Project not found"))
+        } yield assertTrue(!project.resourceDescriptionsEnabled)
+      },
+      test("read a stored true as on") {
+        val enabledTrig = someProjectTrig.replace(
+          "knora-admin:hasSelfJoinEnabled false ;",
+          """knora-admin:hasSelfJoinEnabled false ;
+            |    knora-admin:hasResourceDescriptionsEnabled true ;""".stripMargin,
+        )
+        for {
+          _       <- TriplestoreServiceInMemory.setDataSetFromTriG(enabledTrig)
+          project <- KnoraProjectRepo(_.findById(someProject.id)).someOrFail(Exception("Project not found"))
+        } yield assertTrue(project.resourceDescriptionsEnabled)
+      },
+      test("switch on and off again through save") {
+        for {
+          _   <- KnoraProjectRepo(_.save(someProject.copy(resourceDescriptionsEnabled = true)))
+          _   <- ZIO.serviceWith[CacheManager](_.clearAll())
+          on  <- KnoraProjectRepo(_.findById(someProject.id)).someOrFail(Exception("Project not found"))
+          _   <- KnoraProjectRepo(_.save(on.copy(resourceDescriptionsEnabled = false)))
+          _   <- ZIO.serviceWith[CacheManager](_.clearAll())
+          off <- KnoraProjectRepo(_.findById(someProject.id)).someOrFail(Exception("Project not found"))
+        } yield assertTrue(on.resourceDescriptionsEnabled, !off.resourceDescriptionsEnabled)
+      },
+    ) @@ TestAspect.sequential @@ TestAspect.before(ZIO.serviceWith[CacheManager](_.clearAll())),
     suite("findByPatternQuery")(
       // Pins the generated SPARQL. The selective pattern must precede the OPTIONAL blocks: OPTIONALs are
       // left-joins evaluated in document order, so a trailing pattern makes the triplestore compute them
@@ -348,7 +377,8 @@ class KnoraProjectRepoLiveSpec extends ZIOSpecDefault {
               |    knora-admin:hasEnabledLicense ?n10 ;
               |    knora-admin:hasDataLicense ?n11 ;
               |    knora-admin:hasDataCopyrightHolder ?n12 ;
-              |    knora-admin:hasDefaultDataAuthorship ?n13 . }
+              |    knora-admin:hasDefaultDataAuthorship ?n13 ;
+              |    knora-admin:hasResourceDescriptionsEnabled ?n14 . }
               |WHERE { GRAPH <http://www.knora.org/data/admin> { ?s knora-admin:projectShortcode "1234" .
               |?s a knora-admin:knoraProject ;
               |    knora-admin:hasSelfJoinEnabled ?n0 ;
@@ -364,7 +394,8 @@ class KnoraProjectRepoLiveSpec extends ZIOSpecDefault {
               |OPTIONAL { ?s knora-admin:hasEnabledLicense ?n10 . }
               |OPTIONAL { ?s knora-admin:hasDataLicense ?n11 . }
               |OPTIONAL { ?s knora-admin:hasDataCopyrightHolder ?n12 . }
-              |OPTIONAL { ?s knora-admin:hasDefaultDataAuthorship ?n13 . } } }
+              |OPTIONAL { ?s knora-admin:hasDefaultDataAuthorship ?n13 . }
+              |OPTIONAL { ?s knora-admin:hasResourceDescriptionsEnabled ?n14 . } } }
               |""".stripMargin
         } yield assertTrue(canonical(query.sparql) == canonical(expected))
       },

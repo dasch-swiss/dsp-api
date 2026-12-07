@@ -18,6 +18,7 @@ import org.knora.webapi.slice.api.admin.AdminPathVariables.projectShortname
 import org.knora.webapi.slice.api.admin.model.*
 import org.knora.webapi.slice.api.admin.model.ProjectsEndpointsRequestsAndResponses.ProjectCreateRequest
 import org.knora.webapi.slice.api.admin.model.ProjectsEndpointsRequestsAndResponses.ProjectUpdateRequest
+import org.knora.webapi.slice.api.admin.model.ProjectsEndpointsRequestsAndResponses.SetResourceDescriptionsRequest
 import org.knora.webapi.slice.api.admin.model.ProjectsEndpointsRequestsAndResponses.SetRestrictedViewRequest
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.Policy
@@ -34,6 +35,7 @@ final class ProjectsEndpoints(baseEndpoints: BaseEndpoints) {
   private val members                = "members"
   private val adminMembers           = "admin-members"
   private val restrictedViewSettings = "RestrictedViewSettings"
+  private val resourceDescriptions   = "resource-descriptions"
 
   private val publicReason =
     "Project descriptions, keywords and restricted-view settings describe how the project presents its data to anyone."
@@ -227,6 +229,30 @@ final class ProjectsEndpoints(baseEndpoints: BaseEndpoints) {
             |${Policy.SystemAdmin.requirement}
             |Only available if the feature has been configured on the server side.""".stripMargin,
       )
+
+    private val bodySetResourceDescriptionsRequest =
+      jsonBody[SetResourceDescriptionsRequest]
+        .description(
+          "Whether clients offer adding a description (`knora-base:hasDescription`) to the project's resources. " +
+            "It gates nothing in the API: descriptions can be written and read in every project.",
+        )
+        .example(SetResourceDescriptionsRequest(enabled = true))
+
+    private val setResourceDescriptionsDescription =
+      "Switches resource descriptions on or off for the project and returns the project, " +
+        "whose `resourceDescriptionsEnabled` shows the result. " + Policy.SystemAdmin.requirement
+
+    val putAdminProjectsByProjectIriResourceDescriptions = baseEndpoints.systemAdminPolicyEndpoint.put
+      .in(projectsByIri / resourceDescriptions)
+      .in(bodySetResourceDescriptionsRequest)
+      .out(jsonBody[ProjectOperationResponseADM])
+      .description(setResourceDescriptionsDescription)
+
+    val putAdminProjectsByProjectShortcodeResourceDescriptions = baseEndpoints.systemAdminPolicyEndpoint.put
+      .in(projectsByShortcode / resourceDescriptions)
+      .in(bodySetResourceDescriptionsRequest)
+      .out(jsonBody[ProjectOperationResponseADM])
+      .description(setResourceDescriptionsDescription)
 
     val postAdminProjects = baseEndpoints.systemAdminPolicyEndpoint.post
       .in(projectsBase)

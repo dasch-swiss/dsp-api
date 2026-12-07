@@ -487,6 +487,7 @@ object OntologyConstants {
     val hasDataLicense: IRI                 = KnoraAdminPrefixExpansion + "hasDataLicense"
     val hasDataCopyrightHolder: IRI         = KnoraAdminPrefixExpansion + "hasDataCopyrightHolder"
     val hasDefaultDataAuthorship: IRI       = KnoraAdminPrefixExpansion + "hasDefaultDataAuthorship"
+    val hasResourceDescriptionsEnabled: IRI = KnoraAdminPrefixExpansion + "hasResourceDescriptionsEnabled"
 
     /* Group */
     val UserGroup: IRI         = KnoraAdminPrefixExpansion + "UserGroup"
