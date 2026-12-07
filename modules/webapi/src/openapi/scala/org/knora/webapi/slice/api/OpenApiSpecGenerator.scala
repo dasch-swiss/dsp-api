@@ -70,6 +70,7 @@ import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.resources.domain.ResourceInfoRepo
+import org.knora.webapi.slice.resources.repo.PermissionSetConsistency
 import org.knora.webapi.slice.resources.repo.service.ResourcesRepo
 import org.knora.webapi.slice.resources.service.MetadataService
 import org.knora.webapi.slice.resources.service.PermissionSetBackfill
@@ -172,6 +173,7 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         stubLayer[OntologyCache],
         PasswordService.layer,
         stubLayer[PermissionSetBackfill],
+        stubLayer[PermissionSetConsistency],
         stubLayer[PermissionsResponder],
         stubLayer[ProjectEraseService],
         stubLayer[ProjectExportService],

@@ -987,9 +987,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         it: `ResourcesRepoLive`, `InsertValueQueryBuilder`, `ValueQueries`, `ChangeResourceMetadataQuery`,
         `CreateLinkQuery`, `DeleteLinkQuery`, `DeleteValueQuery`, `ChangeLinkTargetQuery`,
         `ChangeLinkMetadataQuery` and `OntologyTransformer` (the v3 bulk import). Guards: the lint ratchet above;
-        `PermissionSetConsistency` (`PermissionSetConsistencyQuery`) checks the data (operator and test tooling;
-        nothing runs it at startup), tested by `PermissionSetConsistencySpec` and
-        `ProjectMigrationImportPermissionSetsE2ESpec`.
+        `PermissionSetConsistency` (`PermissionSetConsistencyQuery`) checks the data; nothing runs it at startup,
+        a SystemAdmin runs it on demand through `GET /admin/maintenance/permission-sets/consistency`
+        (`MaintenanceRestService`), tested by `PermissionSetConsistencySpec`,
+        `MaintenancePermissionSetConsistencyE2ESpec` and `ProjectMigrationImportPermissionSetsE2ESpec`.
     - `PermissionSetBackfill` (`PermissionSetBackfillQuery`) is the writer that links objects whose
         literal exists: `Db.init` runs it after the upgrade and before the ontologies load, `StoreRestService`
         after an HTTP reset, and `ProjectMigrationImportService` after the upload of a migration bag. The guard

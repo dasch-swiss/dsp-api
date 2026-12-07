@@ -1525,6 +1525,7 @@ object AuthorizationMatrixE2ESpec {
     "DELETE /v3/projects/{projectIri}/data-imports/{importId}"             -> "V3SystemAdminRoutesE2ESpec",
     "POST /v3/export/resources/oai"                                        -> "V3SystemAdminRoutesE2ESpec",
     "POST /admin/maintenance/{action-name}"                                -> "MaintenanceBackfillValueHasXmlE2ESpec",
+    "GET /admin/maintenance/permission-sets/consistency"                   -> "MaintenancePermissionSetConsistencyE2ESpec",
     "POST /admin/maintenance/users/replace-iri"                            -> "MaintenanceReplaceUserIriE2ESpec",
     "POST /admin/maintenance/projects/{projectShortcode}/replace-user-iri" -> "MaintenanceReplaceUserIriInProjectE2ESpec",
     "GET /ingest/maintenance/needs-top-left-correction"                    -> "IngestAuthorizationE2ESpec",

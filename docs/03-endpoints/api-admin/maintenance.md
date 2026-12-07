@@ -3,6 +3,45 @@
 Every maintenance endpoint requires a `SystemAdmin`. This page describes the endpoints that start background
 maintenance jobs, and the rollout order of the `serve-stored-xml` flag.
 
+## Check permission-set consistency
+
+`GET /admin/maintenance/permission-sets/consistency` checks that every object in a project data graph has a
+`knora-base:hasPermissionSet` link if and only if it has a `knora-base:hasPermissions` literal, and that the linked set
+is the one of the literal. Run it after a deploy that touches permissions; a healthy store reports nothing.
+The check scans the data graphs of the whole triplestore, and the request waits for the result.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  https://api.example.org/admin/maintenance/permission-sets/consistency
+```
+
+```json
+{
+  "consistent": true,
+  "mismatchedCount": 0,
+  "mismatched": [],
+  "literalsWithoutLink": 0,
+  "linksWithoutLiteral": 0
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `consistent` | `true` when all counts are zero |
+| `mismatchedCount` | Number of distinct literal and linked-set pairs where the set is not the literal's |
+| `mismatched` | Up to 100 of those pairs: the `literal`, the `linked` set and the `expected` set (absent for an unparseable literal) |
+| `literalsWithoutLink` | Number of objects with a permissions literal and no link |
+| `linksWithoutLiteral` | Number of objects with a link and no permissions literal |
+
+| Situation | Status |
+| --- | --- |
+| The check ran | `200`, also when the store is inconsistent |
+| Not authenticated | `401` |
+| Not a `SystemAdmin` | `403` |
+
+On a large store the check can take minutes. The triplestore queries are bounded by
+`app.triplestore.permission-set-backfill-timeout` (default `10 minutes`), so a client must wait at least that long.
+
 ## Backfill `valueHasXml`
 
 `POST /admin/maintenance/backfill-value-has-xml` writes `knora-base:valueHasXml` on every formatted text value that
