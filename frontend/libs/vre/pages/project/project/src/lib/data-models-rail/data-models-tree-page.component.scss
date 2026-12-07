@@ -176,6 +176,12 @@
   border-radius: 0;
   cursor: pointer;
 
+  // The icon at the token's size: the `.material-icons` rule `config` scopes into this stylesheet sets 24 px over
+  // Material's, and its box, 16 px, would cut the glyph.
+  .mat-mdc-list-item-icon {
+    font-size: var(--mat-list-list-item-leading-icon-size);
+  }
+
   // Long names wrap rather than end in an ellipsis.
   .rail-text {
     white-space: normal;
