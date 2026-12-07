@@ -1,5 +1,58 @@
 # Changelog
 
+## [14.4.0](https://github.com/dasch-swiss/dsp-api/compare/dsp-app-v14.3.0...dsp-app-v14.4.0) (2026-12-07)
+
+
+### Maintenances
+
+* **build-toolchain:** Build the app from the root Bazel module (DEV-8148) ([5eedf84](https://github.com/dasch-swiss/dsp-api/commit/5eedf846d77a28559c2617afbae38c2cd26041c2))
+* **ci:** Release, publish and deploy the app from dsp-api (DEV-8148) ([93b43b2](https://github.com/dasch-swiss/dsp-api/commit/93b43b2624dcfdf9c63ab6341c5ff58c08ff4433))
+* **ci:** Remove the app's OpenAPI spec sync and its bot approval (DEV-8149) ([ed6617c](https://github.com/dasch-swiss/dsp-api/commit/ed6617c3fbf9888fc4a6b4b3a84a175f1855626e))
+* **ci:** Run only the checks a change can affect (DEV-8178) ([1bb214a](https://github.com/dasch-swiss/dsp-api/commit/1bb214a8b9f8a0a6d47a3142d0cbacfb8bdca966))
+* **ci:** Run the app's CI and bot workflows from dsp-api (DEV-8148) ([5f0f1bc](https://github.com/dasch-swiss/dsp-api/commit/5f0f1bcae095d12f28399514197d22aca06d1370))
+* **frontend:** Import the dsp-app history into frontend/ ([a424a61](https://github.com/dasch-swiss/dsp-api/commit/a424a6144b0b3c35fc4e77053f10f22389dab639))
+* **frontend:** Run the app's commands from frontend/ in the root flake's shell (DEV-8148) ([d81b1a7](https://github.com/dasch-swiss/dsp-api/commit/d81b1a7eec77b58d9b4d634253b1308b7c4aa77e))
+* **fuseki:** Keep the Fuseki image digest stable across releases (DEV-8190) ([4fcf3d6](https://github.com/dasch-swiss/dsp-api/commit/4fcf3d6b8c70e40a05eb76134ae0f861244eab79))
+* **open-api:** Bump dsp-api spec v41.0.0-2-g3d4a075 → v41.1.0 (dasch-swiss/dsp-app[#3648](https://github.com/dasch-swiss/dsp-api/issues/3648)) ([7039850](https://github.com/dasch-swiss/dsp-api/commit/7039850d15fb357f789b7ddb1f98eb507614a16b))
+
+
+### Documentation
+
+* **frontend:** Describe the client and E2E built from the same commit (DEV-8149) ([78c869f](https://github.com/dasch-swiss/dsp-api/commit/78c869f7cde64fae8c46d80d63f8bad3ff567eaa))
+* **frontend:** Map the deploy retry pieces in ARCH-MAP.md (DEV-8191) ([2040f23](https://github.com/dasch-swiss/dsp-api/commit/2040f23a9c84f5d80579178ba3852b0f034bf24f))
+* **frontend:** Point readers and agents at the app in frontend/ (DEV-8148) ([f58ad5d](https://github.com/dasch-swiss/dsp-api/commit/f58ad5de57b7adb97197b5db40c1cfae8c21af54))
+
+
+### Enhancements
+
+* **app,api:** Answer 503 with Retry-After while Fuseki is unreachable (DEV-8190) ([9403094](https://github.com/dasch-swiss/dsp-api/commit/9403094f40325b1dae240eeb1e3e0ccfdaa53074))
+* **config:** Turn on the dsp-js retry policy for the app (DEV-8191) ([5de2516](https://github.com/dasch-swiss/dsp-api/commit/5de2516045d5cd5b2e294599c0142d42b213401d))
+* **dsp-app:** Resend app requests that DSP-API refused during a deploy (DEV-8191) ([74c6b71](https://github.com/dasch-swiss/dsp-api/commit/74c6b71ef4bf344a75bb17c81150e56cd9a91d96))
+* **error-handler:** Keep deploy refusals out of Sentry and Faro (DEV-8191) ([1557ebc](https://github.com/dasch-swiss/dsp-api/commit/1557ebc27bf8a1e129138bc49f43e38854c69847))
+* **error-handler:** Say DSP is being updated when a deploy refusal outlasts the retries (DEV-8191) ([1711ad9](https://github.com/dasch-swiss/dsp-api/commit/1711ad9a06666f8bb683a139d084d11431ad0573))
+* **notification:** Count the requests resent while DSP-API is updated (DEV-8191) ([3e41faa](https://github.com/dasch-swiss/dsp-api/commit/3e41faa7ff9a0c82f320c2dd4e4ee5b3775e77b0))
+* **open-api:** Generate the app's client from the API's spec target (DEV-8149) ([d3ecc8a](https://github.com/dasch-swiss/dsp-api/commit/d3ecc8ab7803cd177fbcce4ec9f7bb954616adfd))
+* **resource-editor:** Let the user retry a failed upload with the same file (DEV-8191) ([aa2808b](https://github.com/dasch-swiss/dsp-api/commit/aa2808b37ae298e450fad33cd17d713a2f687b02))
+* **ui:** Tell the user that DSP is being updated while requests are resent (DEV-8191) ([86557fd](https://github.com/dasch-swiss/dsp-api/commit/86557fdf5c75c3a2439be4c43067c2dcb5b7ee70))
+
+
+### Bug Fixes
+
+* **app-help-page:** Link the app's release notes to its dsp-api tags (DEV-8148) ([755cad1](https://github.com/dasch-swiss/dsp-api/commit/755cad102164987fc19a5f020b753b8057cd8c3e))
+* **frontend:** Fit the Data models property columns to the table's width (DEV-8143) ([290dd7f](https://github.com/dasch-swiss/dsp-api/commit/290dd7fee19bc65a9db3650a4760b74b70713d65))
+* **frontend:** Match footnotes in linear time (DEV-8148) ([0554aa4](https://github.com/dasch-swiss/dsp-api/commit/0554aa4120a40e16632c44eebe939f1febc862fb))
+* **frontend:** Open the cardinality dialog on every ticked or unticked box (DEV-8158) ([249a7b5](https://github.com/dasch-swiss/dsp-api/commit/249a7b50c7bfdfd4f66d75cfe74b3e6573b9d2fc))
+* **frontend:** Save the property order dragged on a class card (DEV-8151) ([1017c94](https://github.com/dasch-swiss/dsp-api/commit/1017c94801d67b451b1d81210da01c59648f2e13))
+* **frontend:** Show the Data models rail icons whole ([6ba6c45](https://github.com/dasch-swiss/dsp-api/commit/6ba6c45bbf78c09d5ddb4ed7400dab904c973da5))
+* **frontend:** Show the list a list property uses in its edit dialog (DEV-8152) ([aee82cc](https://github.com/dasch-swiss/dsp-api/commit/aee82ccfe26db3d8f7518e90722273ee02050011))
+* **resource-editor:** Ignore a second save while a value is being saved (DEV-8191) ([41bf7bf](https://github.com/dasch-swiss/dsp-api/commit/41bf7bfc78b027ca5fddc18d174e65f23a88dc77))
+* **resource-editor:** Keep the resource form and its input when a create fails (DEV-8191) ([f9f9620](https://github.com/dasch-swiss/dsp-api/commit/f9f9620924ec3c2bc0c588ceda78ab0b78ad1bfa))
+
+
+### Tests
+
+* **dsp-app-e2e:** Run the app's E2E against the images built from the same checkout (DEV-8149) ([5b0c7a9](https://github.com/dasch-swiss/dsp-api/commit/5b0c7a991bc68a2c0c1dfc0a0140bf7a085b4d02))
+
 ## [14.3.0](https://github.com/dasch-swiss/dsp-app/compare/v14.2.0...v14.3.0) (2026-11-30)
 
 
