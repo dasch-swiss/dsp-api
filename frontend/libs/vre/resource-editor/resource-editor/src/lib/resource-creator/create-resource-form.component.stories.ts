@@ -1,8 +1,9 @@
+import { Cardinality, Constants } from '@dasch-swiss/dsp-js';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { of } from 'rxjs';
-import { expect } from 'storybook/test';
+import { expect, userEvent, waitFor } from 'storybook/test';
 
 import { CreateResourceFormComponent } from './create-resource-form.component';
 
@@ -55,6 +56,10 @@ const meta: Meta<CreateResourceFormComponent> = {
       description: 'Shortcode of the project.',
       table: { type: { summary: 'string' }, category: 'State' },
     },
+    descriptionsEnabled: {
+      description: 'Whether the project offers resource descriptions, which adds a collapsed description field.',
+      table: { type: { summary: 'boolean' }, category: 'State' },
+    },
     createdResourceIri: {
       description: 'Emitted with the IRI of the newly created resource.',
       table: { type: { summary: 'EventEmitter<string>' }, category: 'Outputs' },
@@ -87,6 +92,65 @@ export const DefaultView: Story = {
     await step('Submit button is rendered', async () => {
       const submitButton = canvasElement.querySelector('[data-cy="submit-button"]');
       await expect(submitButton).not.toBeNull();
+    });
+  },
+};
+
+const makeDescriptionOntologyStub = (resourceClassIri: string) => ({
+  classes: {
+    [resourceClassIri]: {
+      id: resourceClassIri,
+      label: 'Thing',
+      getResourcePropertiesList: () => [
+        {
+          propertyIndex: Constants.HasDescription,
+          cardinality: Cardinality._0_1,
+          propertyDefinition: {
+            id: Constants.HasDescription,
+            objectType: Constants.TextValue,
+            guiElement: Constants.GuiRichText,
+            subPropertyOf: [],
+            labels: [{ language: 'en', value: 'Description' }],
+            comments: [],
+          },
+        },
+      ],
+    },
+  },
+  properties: {},
+});
+
+export const DescriptionCollapsedAndExpanded: Story = {
+  name: 'Offers the description collapsed in a project that switched it on',
+  args: { ...DefaultView.args, descriptionsEnabled: true },
+  decorators: [
+    applicationConfig({
+      providers: [
+        {
+          provide: DspApiConnectionToken,
+          useValue: {
+            v2: {
+              ontologyCache: {
+                reloadCachedItem: () => of(null),
+                getResourceClassDefinition: (iri: string) => of(makeDescriptionOntologyStub(iri)),
+              },
+              res: { createResource: () => of({ id: 'http://rdfh.ch/resource/new' }) },
+            },
+          },
+        },
+      ],
+    }),
+  ],
+  play: async ({ canvasElement, step }) => {
+    const addButton = () => canvasElement.querySelector<HTMLButtonElement>('[data-cy="add-collapsible-value"]');
+
+    await step('The description is collapsed to an add button', async () => {
+      await waitFor(() => expect(addButton()).not.toBeNull());
+    });
+    await step('Adding opens the editor and leaves no add button', async () => {
+      await userEvent.click(addButton()!);
+      await waitFor(() => expect(addButton()).toBeNull());
+      await waitFor(() => expect(canvasElement.querySelector('app-ck-editor')).not.toBeNull());
     });
   },
 };

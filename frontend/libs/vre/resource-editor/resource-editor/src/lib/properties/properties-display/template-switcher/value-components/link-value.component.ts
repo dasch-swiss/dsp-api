@@ -129,6 +129,7 @@ export class LinkValueComponent implements OnInit {
   @Input({ required: true }) resourceClassIri!: string;
   @Input({ required: true }) projectIri!: string;
   @Input({ required: true }) projectShortcode!: string;
+  @Input() descriptionsEnabled = false;
   @Input() defaultValue?: ReadValue;
   @ViewChild(MatAutocompleteTrigger) autoComplete!: MatAutocompleteTrigger;
   @ViewChild('input') input!: ElementRef<HTMLInputElement>;
@@ -201,6 +202,7 @@ export class LinkValueComponent implements OnInit {
                   resourceClassIri,
                   projectIri: this.projectIri,
                   projectShortcode: this.projectShortcode,
+                  descriptionsEnabled: this.descriptionsEnabled,
                 },
                 true
               ),

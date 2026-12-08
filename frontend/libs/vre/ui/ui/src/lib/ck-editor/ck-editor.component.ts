@@ -28,7 +28,7 @@ const Editor = (EditorNs as EditorNamespace).default ?? EditorNs;
       [config]="ckEditor.config"
       [editor]="editor"
       style="margin-bottom: var(--ck-editor-margin-bottom, 22px); display: block;"
-      (ready)="onEditorReady()" />
+      (ready)="onEditorReady($event)" />
     @if (control.touched && control.errors?.['crossProjectLink']; as error) {
       <mat-error>
         <div>{{ crossProjectLinkError.message | translate }}</div>
@@ -52,6 +52,8 @@ const Editor = (EditorNs as EditorNamespace).default ?? EditorNs;
 export class CkEditorComponent implements OnInit, OnDestroy {
   @Input({ required: true }) control!: FormControl<string | null>;
   @Input() projectShortcode?: string | null;
+  /** Focuses the editor as soon as it is ready. */
+  @Input() autofocus = false;
   footnoteControl = new FormControl('');
 
   readonly editor = Editor;
@@ -89,7 +91,11 @@ export class CkEditorComponent implements OnInit, OnDestroy {
    * the balloon is visible but its input and Save/Cancel buttons swallow no
    * clicks.
    */
-  onEditorReady() {
+  onEditorReady(editor: { editing: { view: { focus(): void } } }) {
+    if (this.autofocus) {
+      editor.editing.view.focus();
+    }
+
     const popover = this._elementRef.nativeElement.closest('[popover]');
     if (!popover) {
       return;

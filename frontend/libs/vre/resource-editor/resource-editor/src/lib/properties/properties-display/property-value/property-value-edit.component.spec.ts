@@ -1,10 +1,12 @@
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, TemplateRef, ViewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Constants, KnoraDate, KnoraPeriod, ReadDateValue, ReadIntValue, ReadValue } from '@dasch-swiss/dsp-js';
 import { ResourceService } from '@dasch-swiss/vre/shared/app-common';
 import { provideTranslateService } from '@ngx-translate/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 
+import { ResourceFetcherService } from '../../../representation/resource-fetcher.service';
+import { TemplateEditorSwitcherComponent } from '../template-switcher/template-editor-switcher.component';
 import { PropertyValueEditComponent } from './property-value-edit.component';
 import { PropertyValueService } from './property-value.service';
 
@@ -35,6 +37,7 @@ describe('PropertyValueEditComponent save gating', () => {
           { provide: PropertyValueService, useValue: propertyValueServiceStub(objectType) },
           // Only reached by the template's projectShortcode getter, which the mock template drops.
           { provide: ResourceService, useValue: { getProjectShortcode: () => '0000' } },
+          { provide: ResourceFetcherService, useValue: { descriptionsEnabled$: of(false) } },
         ],
       })
       .overrideComponent(PropertyValueEditComponent, { set: { template: '<div>Mock</div>' } })
@@ -160,5 +163,52 @@ describe('PropertyValueEditComponent save gating', () => {
 
       await expect(canSave()).resolves.toBe(true);
     });
+  });
+});
+
+@Component({
+  imports: [PropertyValueEditComponent],
+  template: `
+    <ng-template #editor let-autofocus="autofocus">
+      <span data-probe [attr.data-autofocus]="autofocus"></span>
+    </ng-template>
+    <app-property-value-edit [readValue]="undefined" />
+  `,
+})
+class EditHostComponent {
+  @ViewChild('editor', { static: true }) editor!: TemplateRef<unknown>;
+  @ViewChild(PropertyValueEditComponent, { static: true }) edit!: PropertyValueEditComponent;
+}
+
+describe('PropertyValueEditComponent focus', () => {
+  it('asks its editor to focus itself, since it only opens on a user action', async () => {
+    await TestBed.resetTestingModule()
+      .configureTestingModule({
+        imports: [EditHostComponent],
+        providers: [
+          provideTranslateService(),
+          {
+            provide: PropertyValueService,
+            useValue: {
+              propertyDefinition: { objectType: Constants.TextValue, id: 'http://example.org/prop' },
+              editModeData: {
+                resource: { id: 'http://rdfh.ch/res', type: 'Thing', attachedToProject: 'p' },
+                values: [],
+              },
+            },
+          },
+          { provide: ResourceService, useValue: { getProjectShortcode: () => '0000' } },
+          { provide: ResourceFetcherService, useValue: { descriptionsEnabled$: of(false) } },
+        ],
+      })
+      .overrideComponent(TemplateEditorSwitcherComponent, { set: { template: '', imports: [] } })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(EditHostComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.edit.foundTemplate(fixture.componentInstance.editor);
+
+    const probe: HTMLElement = fixture.nativeElement.querySelector('[data-probe]');
+    expect(probe.getAttribute('data-autofocus')).toBe('true');
   });
 });

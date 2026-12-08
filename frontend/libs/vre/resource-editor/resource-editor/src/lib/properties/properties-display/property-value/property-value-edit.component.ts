@@ -10,6 +10,7 @@ import {
   Output,
   TemplateRef,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup } from '@angular/forms';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -21,6 +22,7 @@ import { CalendarDateService } from '@dasch-swiss/vre/ui/ui';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable, of, Subscription, switchMap } from 'rxjs';
 import { startWith, takeWhile } from 'rxjs/operators';
+import { ResourceFetcherService } from '../../../representation/resource-fetcher.service';
 import { TemplateEditorSwitcherComponent } from '../template-switcher/template-editor-switcher.component';
 import { FormValueGroup } from './form-value-array.type';
 import { PropertyValueBasicCommentComponent } from './property-value-basic-comment.component';
@@ -59,6 +61,7 @@ function calendarOf(value: KnoraDate | KnoraPeriod | null): string | null {
       [resourceClassIri]="propertyValueService.editModeData.resource.type"
       [projectIri]="propertyValueService.editModeData.resource.attachedToProject"
       [projectShortcode]="projectShortcode"
+      [descriptionsEnabled]="descriptionsEnabled()"
       [value]="readValue"
       (templateFound)="foundTemplate($event)" />
 
@@ -67,7 +70,8 @@ function calendarOf(value: KnoraDate | KnoraPeriod | null): string | null {
         <div class="edit-content">
           @if (template) {
             <div class="compact-value-editor" data-cy="value-editor">
-              <ng-container *ngTemplateOutlet="template; context: { item: group.controls.item }"></ng-container>
+              <ng-container
+                *ngTemplateOutlet="template; context: { item: group.controls.item, autofocus: true }"></ng-container>
             </div>
           }
           @if (group.controls.comment.value !== null) {
@@ -179,6 +183,10 @@ export class PropertyValueEditComponent implements OnInit, OnDestroy {
   get projectShortcode(): string {
     return this._resourceService.getProjectShortcode(this.propertyValueService.editModeData.resource.id);
   }
+
+  protected readonly descriptionsEnabled = toSignal(inject(ResourceFetcherService).descriptionsEnabled$, {
+    initialValue: false,
+  });
 
   private readonly _cd = inject(ChangeDetectorRef);
   private readonly _resourceService = inject(ResourceService);

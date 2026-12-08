@@ -2,11 +2,12 @@ import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, fakeAsync, flush, TestBed } from '@angular/core/testing';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
-import { Constants, KnoraApiConnection, ReadResource } from '@dasch-swiss/dsp-js';
+import { Cardinality, Constants, KnoraApiConnection, ReadResource } from '@dasch-swiss/dsp-js';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { ProjectDataRights, ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { config, of, Subject } from 'rxjs';
+import { TemplateEditorSwitcherComponent } from '../properties/properties-display/template-switcher/template-editor-switcher.component';
 import { FileForm } from '../representation/file-form.type';
 import { CreateResourceFormFileComponent } from './create-resource-form-file.component';
 import { CreateResourceFormComponent } from './create-resource-form.component';
@@ -244,5 +245,139 @@ describe('CreateResourceFormComponent when the create fails', () => {
     submitButton().click();
 
     expect(createResource).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CreateResourceFormComponent description', () => {
+  const CLASS_IRI = 'http://test.org/TestClass';
+  const OWN_IRI = 'http://test.org/ownText';
+  let fixture: ComponentFixture<CreateResourceFormComponent>;
+  let component: CreateResourceFormComponent;
+  let createResource: jest.Mock;
+
+  const guiProperty = (id: string, subPropertyOf: string[] = []) => ({
+    propertyIndex: id,
+    cardinality: Cardinality._0_1,
+    propertyDefinition: {
+      id,
+      objectType: Constants.TextValue,
+      guiElement: Constants.GuiRichText,
+      subPropertyOf,
+      labels: [],
+      comments: [],
+    },
+  });
+
+  const setup = async (descriptionsEnabled: boolean, extraProperties: ReturnType<typeof guiProperty>[] = []) => {
+    createResource = jest.fn().mockReturnValue(of({ id: 'http://test.org/resource/1' }));
+    await TestBed.configureTestingModule({
+      imports: [CreateResourceFormComponent],
+      schemas: [CUSTOM_ELEMENTS_SCHEMA],
+      providers: [
+        {
+          provide: DspApiConnectionToken,
+          useValue: {
+            v2: {
+              ontologyCache: {
+                reloadCachedItem: jest.fn().mockReturnValue(of({})),
+                getResourceClassDefinition: jest.fn().mockReturnValue(
+                  of({
+                    classes: {
+                      [CLASS_IRI]: {
+                        id: CLASS_IRI,
+                        getResourcePropertiesList: () => [
+                          guiProperty(OWN_IRI),
+                          guiProperty(Constants.HasDescription),
+                          ...extraProperties,
+                        ],
+                      },
+                    },
+                    properties: {},
+                  })
+                ),
+              },
+              res: { createResource },
+            },
+          },
+        },
+        {
+          provide: ProjectDataRightsService,
+          useValue: { forProject: jest.fn().mockReturnValue(of({ defaultDataAuthorship: [] })) },
+        },
+        provideTranslateService(),
+      ],
+    })
+      .overrideComponent(TemplateEditorSwitcherComponent, { set: { template: '', imports: [] } })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(CreateResourceFormComponent);
+    component = fixture.componentInstance;
+    component.resourceClassIri = CLASS_IRI;
+    component.projectIri = 'http://test.org/project/123';
+    component.projectShortcode = 'test';
+    component.descriptionsEnabled = descriptionsEnabled;
+    fixture.detectChanges();
+  };
+
+  const propertyIris = () => component.properties.map(p => p.propDef.id);
+  const addButton = (): HTMLButtonElement | null =>
+    fixture.nativeElement.querySelector('[data-cy="add-collapsible-value"]');
+  const descriptionArray = () => component.form.controls.properties.controls[Constants.HasDescription];
+
+  it('offers the description first, collapsed, when the project switched it on', async () => {
+    await setup(true);
+
+    expect(propertyIris()).toEqual([Constants.HasDescription, OWN_IRI]);
+    expect(descriptionArray().length).toBe(0);
+    expect(addButton()).not.toBeNull();
+  });
+
+  it('opens exactly one value on add, with no way to add another, and collapses on remove', async () => {
+    await setup(true);
+
+    addButton()!.click();
+    fixture.detectChanges();
+
+    expect(descriptionArray().length).toBe(1);
+    expect(addButton()).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector(`[data-cy="creator-row-${Constants.HasDescription}"] button`)
+    ).toBeNull();
+
+    descriptionArray().removeAt(0);
+    fixture.detectChanges();
+
+    expect(addButton()).not.toBeNull();
+  });
+
+  it('has no description when the project has it switched off', async () => {
+    await setup(false);
+
+    expect(propertyIris()).toEqual([OWN_IRI]);
+    expect(addButton()).toBeNull();
+  });
+
+  it('has no description when the class has its own subproperty of it', async () => {
+    await setup(true, [guiProperty('http://test.org/ownDescription', [Constants.HasDescription])]);
+
+    expect(propertyIris()).not.toContain(Constants.HasDescription);
+  });
+
+  it('posts the description only when a value was entered', async () => {
+    await setup(true);
+    component.form.controls.label.setValue('A label');
+
+    component.submitData();
+    expect(Object.keys(createResource.mock.calls[0][0].properties)).not.toContain(Constants.HasDescription);
+
+    addButton()!.click();
+    fixture.detectChanges();
+    descriptionArray().at(0).controls.item.setValue('   ');
+    component.submitData();
+    expect(Object.keys(createResource.mock.calls[1][0].properties)).not.toContain(Constants.HasDescription);
+
+    descriptionArray().at(0).controls.item.setValue('<p>About</p>');
+    component.submitData();
+    expect(Object.keys(createResource.mock.calls[2][0].properties)).toContain(Constants.HasDescription);
   });
 });

@@ -95,8 +95,8 @@ import { TimeValueComponent } from './value-components/time-value.component';
       <app-color-value [control]="control" />
     </ng-template>
 
-    <ng-template #richTextEditorTpl let-item="item">
-      <app-ck-editor [control]="item" [projectShortcode]="projectShortcode" />
+    <ng-template #richTextEditorTpl let-item="item" let-autofocus="autofocus">
+      <app-ck-editor [control]="item" [projectShortcode]="projectShortcode" [autofocus]="autofocus ?? false" />
     </ng-template>
 
     <ng-template #textEditorTpl let-item="item">
@@ -160,7 +160,8 @@ import { TimeValueComponent } from './value-components/time-value.component';
         [propIri]="myPropertyDefinition.id"
         [resourceClassIri]="resourceClassIri"
         [projectIri]="projectIri"
-        [projectShortcode]="projectShortcode!" />
+        [projectShortcode]="projectShortcode!"
+        [descriptionsEnabled]="descriptionsEnabled" />
     </ng-template>
 
     <ng-template #uriEditorTpl let-item="item">
@@ -187,6 +188,8 @@ export class TemplateEditorSwitcherComponent implements AfterViewInit {
   @Input({ required: true }) resourceClassIri!: string;
   @Input({ required: true }) projectIri!: string;
   @Input({ required: true }) projectShortcode!: string;
+  /** Whether the project offers resource descriptions, for a resource created from a link editor. */
+  @Input() descriptionsEnabled = false;
   @Input() value?: ReadValue;
   @Output() templateFound = new EventEmitter<TemplateRef<any>>();
 

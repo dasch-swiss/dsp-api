@@ -1,8 +1,9 @@
 import { ResourceService } from '@dasch-swiss/vre/shared/app-common';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { expect, waitFor } from 'storybook/test';
 
+import { ResourceFetcherService } from '../../../representation/resource-fetcher.service';
 import { PropertyValueEditComponent } from './property-value-edit.component';
 import { PropertyValueService } from './property-value.service';
 
@@ -40,6 +41,7 @@ const meta: Meta<PropertyValueEditComponent> = {
       providers: [
         { provide: PropertyValueService, useValue: makePropertyValueServiceStub() },
         { provide: ResourceService, useValue: { getProjectShortcode: () => 'test' } },
+        { provide: ResourceFetcherService, useValue: { descriptionsEnabled$: of(false) } },
       ],
     }),
   ],
