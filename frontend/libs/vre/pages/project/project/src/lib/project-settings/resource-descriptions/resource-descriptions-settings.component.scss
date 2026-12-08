@@ -1,0 +1,29 @@
+@use 'config' as *;
+@use 'settings-form' as *;
+
+:host {
+  display: block;
+}
+
+.subtitle {
+  @include settings-subtitle;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  gap: 12px;
+
+  .control-label {
+    @include settings-control-label;
+  }
+
+  mat-slide-toggle {
+    justify-self: start;
+  }
+}
+
+.load-error {
+  color: $red;
+}

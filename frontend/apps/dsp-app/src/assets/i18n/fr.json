@@ -241,6 +241,13 @@
       "projectShortDescription": {
         "readMore": "Lire la suite"
       },
+      "resourceDescriptions": {
+        "tab": "Descriptions des ressources",
+        "title": "Descriptions des ressources",
+        "intro": "Indique si les ressources de ce projet proposent d'ajouter une description. Les descriptions existantes sont toujours affichées, quel que soit ce paramètre.",
+        "label": "Proposer l'ajout de descriptions",
+        "loadError": "Le paramètre n'a pas pu être chargé."
+      },
       "viewRestrictions": {
         "tab": "Restrictions d'Affichage",
         "title": "Restrictions d'Affichage",

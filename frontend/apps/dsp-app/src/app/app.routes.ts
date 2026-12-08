@@ -21,6 +21,7 @@ import {
   ProjectAdminGuard,
   ProjectPageComponent,
   ProjectPageGuard,
+  ResourceDescriptionsSettingsComponent,
   ResourceMetadataComponent,
   SettingsPageComponent,
   ViewRestrictionsComponent,
@@ -130,6 +131,11 @@ export const routes: Routes = [
           {
             path: RouteConstants.viewRestrictions,
             component: ViewRestrictionsComponent,
+          },
+          {
+            path: RouteConstants.resourceDescriptions,
+            component: ResourceDescriptionsSettingsComponent,
+            canActivate: [SysAdminGuard],
           },
         ],
       },

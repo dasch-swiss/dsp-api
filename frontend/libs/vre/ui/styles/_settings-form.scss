@@ -1,0 +1,25 @@
+@use "config" as *;
+
+// The intro paragraph under a project settings tab's title.
+@mixin settings-subtitle {
+  color: $black-60-opacity;
+  margin: 0 0 20px;
+}
+
+// The small uppercase caption in front of a control in a settings tab's label + control grid.
+@mixin settings-control-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: rgba($black, 0.5);
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}

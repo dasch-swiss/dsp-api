@@ -1,4 +1,5 @@
 @use 'config' as *;
+@use 'settings-form' as *;
 
 :host {
   display: block;
@@ -8,8 +9,7 @@
 // intro is three lines rather than the six a 640px column gave it, and it no longer ends in a ragged
 // gap beside a full-width table.
 .subtitle {
-  color: $black-60-opacity;
-  margin: 0 0 20px;
+  @include settings-subtitle;
 }
 
 // Label column + control column, so "Group by" and "Filters" stack into a column and the toggle group
@@ -23,20 +23,7 @@
   margin-bottom: 16px;
 
   .control-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    color: rgba($black, 0.5);
-
-    mat-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-    }
+    @include settings-control-label;
   }
 
   // The grid stretches every cell to the column's full width, which would blow the toggle group out
