@@ -476,6 +476,8 @@ export interface ClassRow {
     multiple: boolean;
     required: boolean;
   }[];
+  /** Whether its card may list the built-in description: no property of the class is a subproperty of it. */
+  offersDescription?: boolean;
   /** The classes it links to, each once, its superclasses' links included. */
   linksTo: string[];
   /** The classes that link to it, each once, their superclasses' links included. */
@@ -529,6 +531,7 @@ export function classRows(graph: DataModelGraph): ClassRow[] {
       multiple: cardinality === Cardinality._0_n || cardinality === Cardinality._1_n,
       required: cardinality === Cardinality._1 || cardinality === Cardinality._1_n,
     })),
+    offersDescription: node.offersDescription,
     // Links only: a superclass shows as "Subclass of".
     linksTo: [
       ...new Set(

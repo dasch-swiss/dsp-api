@@ -868,6 +868,8 @@
       "andMore": "{{names}} et {{count}} autres",
       "booleanOne": "Une propriété oui/non n’a qu’une valeur",
       "findInCards": "Rechercher classes et propriétés",
+      "builtInDescription": "Description",
+      "builtInReadOnly": "Intégrée, en lecture seule",
       "dragToReorder": "Glisser pour changer l’ordre",
       "showMore": "Afficher {{count}} de plus",
       "showLess": "Afficher moins",

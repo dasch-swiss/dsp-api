@@ -114,6 +114,7 @@ import { escapeClosesPanel } from './escape-closes';
         [selected]="panelIri()"
         [canEdit]="state.canEdit()"
         [canReorder]="editing.canReorder"
+        [descriptionsEnabled]="state.descriptionsEnabled()"
         [query]="query()"
         [style.--card-width.px]="cardWidth()"
         data-density="comfortable"

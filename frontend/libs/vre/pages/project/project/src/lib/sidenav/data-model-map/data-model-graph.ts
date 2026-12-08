@@ -11,6 +11,7 @@ import {
   OntologyAndResourceClasses,
   RepresentationClass,
 } from '@dasch-swiss/vre/3rd-party-services/open-api';
+import { GenerateProperty } from '@dasch-swiss/vre/shared/app-common';
 
 /**
  * `class`: a class of the mapped data model. `external`: a class of another data model.
@@ -60,6 +61,8 @@ export interface DataModelNode {
   labels?: LanguageText[];
   /** The class's own properties, in their form order; only set for classes of the mapped data model. */
   propertyDetails?: DataModelProperty[];
+  /** Whether the class has no property of its own that is a subproperty of `hasDescription`; the card then lists it. */
+  offersDescription?: boolean;
 }
 
 /** A text in one language, such as a description in German. */
@@ -157,6 +160,11 @@ export function buildDataModelGraph(
       descriptions: classDef ? textsOf(classDef, 'comments') : [],
       labels: languageTextsOf(resourceClass.label),
       propertyDetails: own,
+      offersDescription: classDef
+        ? !GenerateProperty.hasOwnDescriptionSubproperty(
+            [...classDef.propertiesList].map(has => properties[has.propertyIndex]?.subPropertyOf ?? [])
+          )
+        : false,
     });
   }
 

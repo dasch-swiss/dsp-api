@@ -20,6 +20,7 @@ type Prop = {
   objectType?: string;
   isLinkProperty?: boolean;
   isLinkValueProperty?: boolean;
+  subPropertyOf?: string[];
   labels?: { language: string; value: string }[];
 };
 type Has = { propertyIndex: string; isInherited?: boolean; guiOrder?: number };
@@ -199,5 +200,33 @@ describe('buildDataModelGraph', () => {
     expect(graph.unusedProperties?.map(property => [property.id, property.linkTarget])).toEqual([
       [`${ONTO}#author`, `${ONTO}#Author`],
     ]);
+  });
+
+  describe('the built-in description', () => {
+    const own = `${ONTO}#title`;
+    const subDescription = `${ONTO}#summary`;
+    const slide = (props: Has[]) => {
+      const graph = build([
+        definition({ [`${ONTO}#Slide`]: { props } }, [
+          { id: own },
+          { id: Constants.HasDescription },
+          { id: subDescription, subPropertyOf: [Constants.HasDescription] },
+        ]),
+      ]);
+      return graph.nodes.find(node => node.id === `${ONTO}#Slide`)!;
+    };
+
+    it('stays out of the class properties and is offered to a class without a subproperty of it', () => {
+      const node = slide([{ propertyIndex: own }, { propertyIndex: Constants.HasDescription }]);
+
+      expect(node.propertyDetails?.map(property => property.id)).toEqual([own]);
+      expect(node.offersDescription).toBe(true);
+    });
+
+    it('is not offered to a class with a subproperty of it', () => {
+      const node = slide([{ propertyIndex: subDescription }, { propertyIndex: Constants.HasDescription }]);
+
+      expect(node.offersDescription).toBe(false);
+    });
   });
 });

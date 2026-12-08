@@ -36,6 +36,12 @@ export class DataModelsRailState {
   readonly loaded = computed(() => this._ontologies() !== undefined);
   readonly canEdit = toSignal(this._project.hasProjectAdminRights$, { initialValue: false });
 
+  /** Whether the project switched resource descriptions on; off until the project is read. */
+  readonly descriptionsEnabled = toSignal(
+    this._project.currentProject$.pipe(map(project => project.resourceDescriptionsEnabled === true)),
+    { initialValue: false }
+  );
+
   /** The data model named in the URL, else the first one. */
   readonly selected = computed(() => {
     const name = this._params()?.get(ONTOLOGY_MAP_PARAM.ontology);
