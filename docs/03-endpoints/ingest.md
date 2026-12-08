@@ -94,14 +94,15 @@ The `422` and `500` bodies have the same fields:
 
 DSP-API returns these `error_code` values:
 
-| `error_code`         | Status | Meaning                                                                  |
-|----------------------|--------|--------------------------------------------------------------------------|
-| `internal`           | `500`  | An unexpected failure; the cause is in the logs under the correlation ID |
-| `unsupported_format` | `422`  | The file type is not supported                                           |
-| `image_too_large`    | `422`  | The image header declares more pixels than the server accepts            |
-| `sipi_killed`        | `500`  | The image conversion was stopped, usually because it ran out of memory   |
-| `sipi_crashed`       | `500`  | The image conversion crashed                                             |
-| `sipi_no_report`     | `500`  | The image conversion failed without a report                             |
+| `error_code`              | Status | Meaning                                                                  |
+|---------------------------|--------|--------------------------------------------------------------------------|
+| `internal`                | `500`  | An unexpected failure; the cause is in the logs under the correlation ID |
+| `unsupported_format`      | `422`  | The file type is not supported                                           |
+| `image_too_large`         | `422`  | The image header declares more pixels than the server accepts            |
+| `image_header_unreadable` | `422`  | The server limits image size and cannot read the size from the header    |
+| `sipi_killed`             | `500`  | The image conversion was stopped, usually because it ran out of memory   |
+| `sipi_crashed`            | `500`  | The image conversion crashed                                             |
+| `sipi_no_report`          | `500`  | The image conversion failed without a report                             |
 
 When the image conversion reports its own error, its `error_code` is passed through. It answers `422` when the
 uploaded file cannot be read (`decode_failed`, `unsupported_format`, `malformed_input`, `metadata_parse_failed`),
