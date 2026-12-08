@@ -1,0 +1,57 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_run_binary")
+
+# `pixeleye.mjs capture` with the browser of @headless_browser, as a tool for the shards below.
+js_binary(
+    name = "capture",
+    # The browser's files are in another repository, which rules_js cannot copy to the bin tree.
+    copy_data_to_bin = False,
+    data = [
+        "//frontend:node_modules/@pixeleye/cli-devices",
+        "//frontend:node_modules/playwright-core",
+        # .storybook/breakpoints.ts, which the script imports.
+        "//frontend:storybook_config",
+        "@headless_browser//:chrome",
+        "@headless_browser//:files",
+    ],
+    entry_point = "//frontend:scripts/pixeleye.mjs",
+    env = {
+        "PIXELEYE_BROWSER": "$(rlocationpath @headless_browser//:chrome)",
+        # Four tabs per shard keep a shard's browser busy without crowding the shards beside it.
+        "PIXELEYE_WORKERS": "4",
+    },
+)
+
+# The snapshots of one Pixeleye run, split into shards that capture in parallel, on the NativeLink
+# workers in CI. `just pixeleye` builds `:main` or `:breakpoints` and uploads the shards'
+# directories. The browser is Linux x86-64 only, so these build on such a host or remotely.
+[
+    [
+        js_run_binary(
+            name = "%s_%d" % (run, shard),
+            srcs = ["//frontend:" + storybook],
+            args = [
+                "capture",
+                run,
+                "frontend/" + storybook,
+                "%s/%s_%d" % (package_name(), run, shard),
+                "%d/%d" % (shard, shards),
+            ],
+            out_dirs = ["%s_%d" % (run, shard)],
+            tags = ["manual"],
+            tool = ":capture",
+            # Runs pixeleye.mjs from the runfiles, where node_modules is beside it.
+            use_execroot_entry_point = False,
+        )
+        for shard in range(shards)
+    ] + [
+        filegroup(
+            name = run,
+            srcs = [":%s_%d" % (run, shard) for shard in range(shards)],
+            tags = ["manual"],
+        ),
+    ]
+    for run, storybook, shards in [
+        ("main", "storybook", 12),
+        ("breakpoints", "storybook_breakpoints", 4),
+    ]
+]

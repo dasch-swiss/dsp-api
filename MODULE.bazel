@@ -633,3 +633,8 @@ oci.pull(
     ],
 )
 use_repo(oci, "nginx", "nginx_linux_amd64", "nginx_linux_arm64_v8")
+
+# The browser that takes the Pixeleye snapshots, with its libraries and fonts; the pins are in
+# frontend/tools/pixeleye/browser.bzl.
+browser = use_extension("//frontend/tools/pixeleye:browser.bzl", "browser")
+use_repo(browser, "headless_browser")

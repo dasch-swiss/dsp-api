@@ -452,13 +452,14 @@ jobs:
         id: capture
         # Without a token `just pixeleye` only captures; here a missing token is a failure, so that
         # `Pixeleye Status Fallback` reports it instead of a green upload that never happened.
+        # The snapshots capture as the shards of //frontend/tools/pixeleye on the NativeLink workers;
+        # this runner builds nothing itself and only uploads them.
         run: |
           [ -n "$PIXELEYE_TOKEN" ] || { echo "::error::PIXELEYE_TOKEN is not set"; exit 1; }
           nix develop ..#frontend --command just pixeleye
           echo "uploaded=true" >> "$GITHUB_OUTPUT"
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-pixeleye.json
-          PIXELEYE_DIR: ${{ runner.temp }}/pixeleye
           PIXELEYE_TOKEN: ${{ secrets.PIXELEYE_TOKEN }}
           PIXELEYE_ENDPOINT: ${{ vars.PIXELEYE_ENDPOINT }}
       # Breakpoint run: the `Pages / Breakpoints / …` stories at every breakpoint
@@ -485,7 +486,6 @@ jobs:
         run: nix develop ..#frontend --command just pixeleye breakpoints
         env:
           BAZEL_FLAGS: ${{ steps.bazel.outputs.flags }} --build_event_json_file=${{ runner.temp }}/bep-pixeleye-breakpoints.json
-          PIXELEYE_DIR: ${{ runner.temp }}/pixeleye
           PIXELEYE_BREAKPOINTS_TOKEN: ${{ secrets.PIXELEYE_BREAKPOINTS_TOKEN }}
           PIXELEYE_ENDPOINT: ${{ vars.PIXELEYE_ENDPOINT }}
       - name: Upload the build event logs
