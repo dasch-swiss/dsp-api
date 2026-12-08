@@ -37,6 +37,7 @@ export class ResourceFetcherService {
 
   projectIri$ = this.project$.pipe(map(project => project.id as unknown as string));
   projectShortcode$ = this.project$.pipe(map(project => project.shortcode as unknown as string));
+  descriptionsEnabled$ = this.project$.pipe(map(project => project.resourceDescriptionsEnabled === true));
 
   _scrollToTop = new Subject<void>();
   scrollToTop$ = this._scrollToTop.asObservable();

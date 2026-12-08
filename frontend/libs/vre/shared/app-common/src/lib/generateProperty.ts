@@ -14,8 +14,68 @@ import { PropertyInfoValues } from './property-info-values.interface';
  * It mainly removes unwanted property
  */
 export class GenerateProperty {
+  /** Lists the built-in description first, with or without values; `withDescriptionRule` decides whether it shows. */
   public static commonProperty(resource: ReadResource) {
-    return this._commonFilter(this._initProps(resource), resource.type).map(this._displayExistingLinkedValues);
+    return this._descriptionFirst(this._commonFilter(this._initProps(resource)).map(this._displayExistingLinkedValues));
+  }
+
+  /** Audio and video segments always offer the built-in description. */
+  public static isSegment(resourceType: string): boolean {
+    return (
+      resourceType === `${ApiConstants.apiKnoraOntologyUrl}#AudioSegment` ||
+      resourceType === `${ApiConstants.apiKnoraOntologyUrl}#VideoSegment`
+    );
+  }
+
+  /** Whether a class has a direct subproperty of `hasDescription`; takes each property's `subPropertyOf`. */
+  public static hasOwnDescriptionSubproperty(subPropertyOfLists: readonly (readonly string[])[]): boolean {
+    return subPropertyOfLists.some(subPropertyOf => subPropertyOf.includes(Constants.HasDescription));
+  }
+
+  /** A resource holds one description, which a segment does not: segments keep their cardinality. */
+  public static isSingleDescription(propertyIri: string, resourceType: string): boolean {
+    return propertyIri === Constants.HasDescription && !this.isSegment(resourceType);
+  }
+
+  /**
+   * Whether the editor offers an empty built-in description row: always on segments, otherwise only when the
+   * project switched descriptions on and the class has no direct subproperty of `hasDescription` of its own.
+   */
+  public static offersDescription(props: PropertyInfoValues[], resourceType: string, enabled: boolean): boolean {
+    if (this.isSegment(resourceType)) {
+      return true;
+    }
+    return enabled && !this.hasOwnDescriptionSubproperty(props.map(prop => prop.propDef.subPropertyOf));
+  }
+
+  /**
+   * The properties the create form lists: the class's own, without those of knora-api, except the built-in
+   * description, which leads them when `offersDescription` holds.
+   */
+  public static creatableProperties(
+    classProps: PropertyInfoValues[],
+    resourceClassIri: string,
+    enabled: boolean
+  ): PropertyInfoValues[] {
+    const description = this.offersDescription(classProps, resourceClassIri, enabled)
+      ? classProps.filter(prop => prop.propDef.id === Constants.HasDescription)
+      : [];
+    return [
+      ...description,
+      ...classProps.filter(prop => !prop.guiDef.propertyIndex.startsWith(ApiConstants.apiKnoraOntologyUrl)),
+    ];
+  }
+
+  /** Drops the built-in description row when it has no values and `offersDescription` is false. */
+  public static withDescriptionRule(
+    props: PropertyInfoValues[],
+    resourceType: string,
+    enabled: boolean
+  ): PropertyInfoValues[] {
+    if (this.offersDescription(props, resourceType, enabled)) {
+      return props;
+    }
+    return props.filter(prop => prop.propDef.id !== Constants.HasDescription || prop.values.length > 0);
   }
 
   /** The properties `commonProperty` lists for any resource of the class, without values. */
@@ -26,20 +86,20 @@ export class GenerateProperty {
       guiDef: prop,
       values: [],
     }));
-    return this._commonFilter(this._sortByGuiOrder(props), resClass.id);
+    return this._commonFilter(this._sortByGuiOrder(props)).filter(prop => prop.propDef.id !== Constants.HasDescription);
   }
 
-  private static _commonFilter(props: PropertyInfoValues[], resourceType: string) {
+  private static _commonFilter(props: PropertyInfoValues[]) {
     return props
       .filter(prop => !prop.propDef.isLinkProperty)
-      .filter(prop => !prop.propDef.subPropertyOf.includes(`${ApiConstants.apiKnoraOntologyUrl}#hasFileValue`))
-      .filter(
-        // temporary guard/feature flag after https://linear.app/dasch/issue/DEV-7433/resdescr-basic-implementation - removes hasDescription for all resources except AudioSegment and VideoSegment
-        prop =>
-          prop.propDef.id !== Constants.HasDescription ||
-          resourceType === `${ApiConstants.apiKnoraOntologyUrl}#AudioSegment` ||
-          resourceType === `${ApiConstants.apiKnoraOntologyUrl}#VideoSegment`
-      );
+      .filter(prop => !prop.propDef.subPropertyOf.includes(`${ApiConstants.apiKnoraOntologyUrl}#hasFileValue`));
+  }
+
+  private static _descriptionFirst(props: PropertyInfoValues[]) {
+    return [
+      ...props.filter(prop => prop.propDef.id === Constants.HasDescription),
+      ...props.filter(prop => prop.propDef.id !== Constants.HasDescription),
+    ];
   }
 
   public static incomingRessourceProperty(resource: ReadResource) {

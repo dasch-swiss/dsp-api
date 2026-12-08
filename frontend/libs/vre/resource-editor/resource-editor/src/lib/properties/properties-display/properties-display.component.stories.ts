@@ -1,9 +1,12 @@
+import { Constants, ReadResource, ResourcePropertyDefinition } from '@dasch-swiss/dsp-js';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
-import { DspResource } from '@dasch-swiss/vre/shared/app-common';
+import { DspResource, generateDspResource } from '@dasch-swiss/vre/shared/app-common';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { of } from 'rxjs';
 import { expect } from 'storybook/test';
 
+import { ResourceFetcherService } from '../../representation/resource-fetcher.service';
+import { makeEntityInfo, makePropEntry, makeTextPropDef, makeTextValue } from '../../resource-stories.helper';
 import { PropertiesDisplayComponent } from './properties-display.component';
 import { PropertiesDisplayService } from './property-value/properties-display.service';
 
@@ -23,6 +26,54 @@ const makeResource = (): DspResource =>
     incomingAnnotations: [],
   }) as unknown as DspResource;
 
+const fetcherStub = (descriptionsEnabled = false) => ({
+  reload: () => {},
+  descriptionsEnabled$: of(descriptionsEnabled),
+});
+
+const makeResourceWithDescription = (withDescription: boolean): DspResource => {
+  const descriptionDef = makeTextPropDef(Constants.HasDescription, 'Description') as ResourcePropertyDefinition;
+  descriptionDef.subPropertyOf = [];
+  const titleId = 'http://0.0.0.0:3333/ontology/0001/example/v2#hasTitle';
+  const titleDef = makeTextPropDef(titleId, 'Title');
+
+  const res = new ReadResource();
+  res.id = 'http://rdfh.ch/resource/1';
+  res.type = 'http://0.0.0.0:3333/ontology/0001/example/v2#Thing';
+  res.label = 'Test Resource';
+  res.attachedToProject = 'http://rdfh.ch/projects/0001';
+  res.attachedToUser = 'http://rdfh.ch/users/test';
+  res.userHasPermission = 'CR';
+  res.properties = {
+    [titleId]: [makeTextValue('http://rdfh.ch/value/title-1', 'A title')],
+    ...(withDescription && {
+      [Constants.HasDescription]: [makeTextValue('http://rdfh.ch/value/desc-1', 'A description')],
+    }),
+  };
+  // Description declared last: the property list must still put it first.
+  res.entityInfo = makeEntityInfo(res.type, [makePropEntry(titleDef, 1), makePropEntry(descriptionDef, 2)]);
+  return generateDspResource(res);
+};
+
+const showingAllProperties = (descriptionsEnabled: boolean) =>
+  applicationConfig({
+    providers: [
+      { provide: ResourceFetcherService, useValue: fetcherStub(descriptionsEnabled) },
+      {
+        provide: PropertiesDisplayService,
+        useValue: {
+          showAllProperties$: of(true),
+          showComments$: of(false),
+          toggleShowProperties: () => {},
+          toggleShowComments: () => {},
+        },
+      },
+    ],
+  });
+
+const firstRowId = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector('app-property-row')?.getAttribute('data-cy');
+
 const meta: Meta<PropertiesDisplayComponent> = {
   title: 'Resource Editor / 4. Properties / Resource Default Tabs / Properties Display / Properties Display',
   component: PropertiesDisplayComponent,
@@ -38,6 +89,7 @@ const meta: Meta<PropertiesDisplayComponent> = {
             },
           },
         },
+        { provide: ResourceFetcherService, useValue: fetcherStub() },
         {
           provide: PropertiesDisplayService,
           useValue: {
@@ -80,5 +132,32 @@ export const NoProperties: Story = {
       const standoff = canvasElement.querySelector('app-standoff-links-property');
       await expect(standoff).not.toBeNull();
     });
+  },
+};
+
+export const SwitchedOnWithoutDescription: Story = {
+  name: 'Shows an empty Description row first when descriptions are switched on',
+  decorators: [showingAllProperties(true)],
+  args: { resource: makeResourceWithDescription(false) },
+  play: async ({ canvasElement }) => {
+    await expect(firstRowId(canvasElement)).toBe(`row-${Constants.HasDescription}`);
+  },
+};
+
+export const SwitchedOffWithDescription: Story = {
+  name: 'Shows an existing description first when descriptions are switched off',
+  decorators: [showingAllProperties(false)],
+  args: { resource: makeResourceWithDescription(true) },
+  play: async ({ canvasElement }) => {
+    await expect(firstRowId(canvasElement)).toBe(`row-${Constants.HasDescription}`);
+  },
+};
+
+export const SwitchedOffWithoutDescription: Story = {
+  name: 'Hides the Description row when descriptions are switched off and none exists',
+  decorators: [showingAllProperties(false)],
+  args: { resource: makeResourceWithDescription(false) },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector(`[data-cy="row-${Constants.HasDescription}"]`)).toBeNull();
   },
 };

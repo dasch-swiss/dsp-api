@@ -19,7 +19,11 @@ import {
 
 const HAS_FILE_VALUE = `${ApiConstants.apiKnoraOntologyUrl}#hasFileValue`;
 
-/** Mirrors `GenerateProperty.commonProperty`: a property it drops has no editor to mount, so the two predicates must stay in step. */
+/**
+ * Mirrors `GenerateProperty.commonProperty`: a property it drops has no editor to mount, so the two predicates must
+ * stay in step. The table keeps the description column whatever the project's setting, while
+ * `GenerateProperty.classProperty` (the export dialog) drops it.
+ */
 function isEditableInResourceEditor(propDef: ResourcePropertyDefinitionWithAllLanguages): boolean {
   return (
     propDef.isEditable &&

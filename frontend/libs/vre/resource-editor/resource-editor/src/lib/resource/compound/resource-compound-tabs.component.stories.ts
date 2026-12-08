@@ -76,6 +76,7 @@ const sharedProviders = [
       attachedUser$: of(null),
       userCanEdit$: of(false),
       userCanDelete$: of(false),
+      descriptionsEnabled$: of(false),
     },
   },
   {

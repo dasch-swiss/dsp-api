@@ -5,7 +5,7 @@ import { Constants, ReadIntValue } from '@dasch-swiss/dsp-js';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { ResourceService } from '@dasch-swiss/vre/shared/app-common';
 import { provideTranslateService } from '@ngx-translate/core';
-import { config, Subject } from 'rxjs';
+import { config, of, Subject } from 'rxjs';
 import { ResourceFetcherService } from '../../../representation/resource-fetcher.service';
 import { TemplateEditorSwitcherComponent } from '../template-switcher/template-editor-switcher.component';
 import { PropertyValueBasicCommentComponent } from './property-value-basic-comment.component';
@@ -49,7 +49,7 @@ describe('PropertyValueUpdateComponent', () => {
       providers: [
         provideTranslateService(),
         { provide: DspApiConnectionToken, useValue: { v2: { values: { updateValue } } } },
-        { provide: ResourceFetcherService, useValue: { reload: jest.fn() } },
+        { provide: ResourceFetcherService, useValue: { reload: jest.fn(), descriptionsEnabled$: of(false) } },
         { provide: ResourceService, useValue: { getProjectShortcode: () => '0000' } },
         {
           provide: PropertyValueService,

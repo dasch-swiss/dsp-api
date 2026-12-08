@@ -55,7 +55,10 @@ const meta: Meta<PropertyValuesWithFootnotesComponent> = {
   decorators: [
     applicationConfig({
       providers: [
-        { provide: ResourceFetcherService, useValue: { resourceVersion: null, reload: () => {} } },
+        {
+          provide: ResourceFetcherService,
+          useValue: { resourceVersion: null, reload: () => {}, descriptionsEnabled$: of(false) },
+        },
         { provide: ResourceService, useValue: { getProjectShortcode: () => 'test' } },
         {
           provide: DspApiConnectionToken,

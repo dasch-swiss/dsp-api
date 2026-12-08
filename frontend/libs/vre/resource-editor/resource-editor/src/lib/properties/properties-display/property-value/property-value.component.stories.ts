@@ -58,7 +58,10 @@ const meta: Meta<PropertyValueComponent> = {
           provide: DspApiConnectionToken,
           useValue: { v2: { list: { getNode: () => of({}), getList: () => of({}) } } },
         },
-        { provide: ResourceFetcherService, useValue: { resource$: of(undefined), projectShortcode$: of('0001') } },
+        {
+          provide: ResourceFetcherService,
+          useValue: { resource$: of(undefined), projectShortcode$: of('0001'), descriptionsEnabled$: of(false) },
+        },
       ],
     }),
   ],

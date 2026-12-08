@@ -171,6 +171,7 @@ const sharedProviders = [
       attachedUser$: of({ givenName: 'Jane', familyName: 'Doe', username: 'jane.doe' }),
       resource$: NEVER,
       scrollToTop$: NEVER,
+      descriptionsEnabled$: of(false),
     },
   },
   {
