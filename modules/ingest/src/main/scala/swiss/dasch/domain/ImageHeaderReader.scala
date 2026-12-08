@@ -10,6 +10,8 @@ import zio.ZIO
 import zio.nio.file.Path
 
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import javax.imageio.ImageIO
 import javax.imageio.stream.FileImageInputStream
 import scala.annotation.tailrec
@@ -20,22 +22,21 @@ object ImageHeaderReader {
 
   private val jp2Signature = Array[Byte](0, 0, 0, 12, 'j', 'P', ' ', ' ', 0x0d, 0x0a, 0x87.toByte, 0x0a)
 
-  /** `None` when the file is not a readable TIFF, PNG, JPEG, JP2 or JPX header. */
+  /** `None` when the file is not a readable TIFF, BigTIFF, PNG, JPEG, JP2 or JPX header. */
   def read(path: Path): UIO[Option[Dimensions]] =
     ZIO
       .attemptBlocking(readBlocking(path.toFile))
-      .tapErrorCause(ZIO.logWarningCause(s"Image header of $path is unreadable, pixel limit not checked", _))
+      .tapErrorCause(
+        ZIO.logWarningCause(s"Image header of $path is unreadable; with a pixel limit set, the image is rejected", _),
+      )
       .orElseSucceed(None)
 
   private def readBlocking(file: java.io.File): Option[Dimensions] =
-    if (isJp2(file))
-      Using.resource(new RandomAccessFile(file, "r"))(raf => readJp2(raf, jp2Signature.length, raf.length()))
-    else readWithImageIo(file)
-
-  private def isJp2(file: java.io.File): Boolean =
     Using.resource(new RandomAccessFile(file, "r")) { raf =>
-      val head = new Array[Byte](jp2Signature.length)
-      raf.length() >= head.length && { raf.readFully(head); head.sameElements(jp2Signature) }
+      val head = new Array[Byte](raf.length().min(jp2Signature.length.toLong).toInt)
+      raf.readFully(head)
+      if (head.sameElements(jp2Signature)) readJp2(raf, jp2Signature.length, raf.length())
+      else bigTiffByteOrder(head).map(readBigTiff(raf, _)).getOrElse(readWithImageIo(file))
     }
 
   /** ImageIO returns a TIFF LONG width or height as a signed Int; the value is unsigned. */
@@ -49,6 +50,64 @@ object ImageHeaderReader {
         } finally reader.dispose()
       }
     }
+
+  /**
+   * A TIFF over 4 GB is a BigTIFF (magic 43), which the JDK's TIFF reader does not recognise, so its header is read
+   * here: byte order, 43, offset size 8, 0, then the first IFD's offset as an unsigned 64-bit value.
+   */
+  private def bigTiffByteOrder(head: Array[Byte]): Option[ByteOrder] =
+    if (head.length < 8) None
+    else {
+      val order =
+        if (head(0) == 'I' && head(1) == 'I') Some(ByteOrder.LITTLE_ENDIAN)
+        else if (head(0) == 'M' && head(1) == 'M') Some(ByteOrder.BIG_ENDIAN)
+        else None
+      order.filter { o =>
+        val b = ByteBuffer.wrap(head, 0, 8).order(o)
+        b.getShort(2) == 43 && b.getShort(4) == 8 && b.getShort(6) == 0
+      }
+    }
+
+  private val bigTiffEntrySize = 20
+
+  /** An image's first IFD holds a few dozen entries; more means a corrupt or crafted file. */
+  private val maxBigTiffEntries = 4096L
+
+  /**
+   * ImageWidth (256) and ImageLength (257) from the first IFD; SHORT, LONG or LONG8 with a count of 1, so the value is
+   * inline in the entry. Any other count makes the field an offset, and the dimension is treated as unreadable.
+   */
+  private def readBigTiff(raf: RandomAccessFile, order: ByteOrder): Option[Dimensions] = {
+    val length                                      = raf.length()
+    def read(pos: Long, n: Int): Option[ByteBuffer] =
+      Option.when(pos >= 0 && n >= 0 && pos <= length - n) {
+        val bytes = new Array[Byte](n)
+        raf.seek(pos)
+        raf.readFully(bytes)
+        ByteBuffer.wrap(bytes).order(order)
+      }
+    for {
+      ifd     <- read(8, 8).map(_.getLong(0))
+      count   <- read(ifd, 8).map(_.getLong(0)).filter(c => c > 0 && c <= maxBigTiffEntries)
+      entries <- read(ifd + 8, (count * bigTiffEntrySize).toInt)
+      values   = (0 until count.toInt).flatMap { i =>
+                 val at    = i * bigTiffEntrySize
+                 val tag   = java.lang.Short.toUnsignedInt(entries.getShort(at))
+                 val tpe   = entries.getShort(at + 2).toInt
+                 val n     = entries.getLong(at + 4)
+                 val value = tpe match {
+                   case 3  => Some(java.lang.Short.toUnsignedLong(entries.getShort(at + 12)))
+                   case 4  => Some(Integer.toUnsignedLong(entries.getInt(at + 12)))
+                   case 16 => Some(entries.getLong(at + 12)).map(v => if (v < 0) Long.MaxValue else v)
+                   case _  => None
+                 }
+                 value.filter(_ => n == 1 && (tag == 256 || tag == 257)).map(tag -> _)
+               }.toMap
+      width  <- values.get(256)
+      height <- values.get(257)
+      dim    <- dimensions(width, height)
+    } yield dim
+  }
 
   private val jp2h = boxType("jp2h")
   private val ihdr = boxType("ihdr")

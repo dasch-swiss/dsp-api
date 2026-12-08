@@ -95,9 +95,32 @@ class IngestServiceSpec extends ZIOSpecDefault {
     test("passes the image to Sipi when no limit is set") {
       ingestImage("huge.tif", hugeTiff).map { case (_, transcoded) => assertTrue(transcoded) }
     }.provide(withPixelLimit(None)),
-    test("passes an image with an unreadable header to Sipi") {
+    test("rejects a BigTIFF over the limit, without running Sipi") {
+      ingestImage("huge.tif", ImageFixtures.bigTiff(38000, 38000)).map { case (exit, transcoded) =>
+        val rejected = exit.causeOption.flatMap(_.failureOption).collect { case r: IngestRejected => r }
+        assertTrue(rejected.exists(_.errorCode == "image_too_large"), !transcoded)
+      }
+    }.provide(withPixelLimit(Some(1_000_000L))),
+    test("passes a BigTIFF within the limit to Sipi") {
+      ingestImage("small.tif", ImageFixtures.bigTiff(1000, 1000)).map { case (exit, transcoded) =>
+        assertTrue(exit.isSuccess, transcoded)
+      }
+    }.provide(withPixelLimit(Some(1_000_000L))),
+    test("rejects an image with an unreadable header when a limit is set, without running Sipi") {
+      ingestImage("broken.jpg", "not an image".getBytes).map { case (exit, transcoded) =>
+        val rejected = exit.causeOption.flatMap(_.failureOption).collect { case r: IngestRejected => r }
+        assertTrue(
+          rejected.exists(_.errorCode == "image_header_unreadable"),
+          rejected.exists(
+            _.message == "The size of broken.jpg cannot be read from its header; the limit is 1000000 pixels",
+          ),
+          !transcoded,
+        )
+      }
+    }.provide(withPixelLimit(Some(1_000_000L))),
+    test("passes an image with an unreadable header to Sipi when no limit is set") {
       ingestImage("broken.jpg", "not an image".getBytes).map { case (_, transcoded) => assertTrue(transcoded) }
-    }.provide(withPixelLimit(Some(1L))),
+    }.provide(withPixelLimit(None)),
   ) @@ TestAspect.timeout(30.seconds)
 
   private val onePermitSuite = suite("IngestService with an IngestExecutor of one permit")(

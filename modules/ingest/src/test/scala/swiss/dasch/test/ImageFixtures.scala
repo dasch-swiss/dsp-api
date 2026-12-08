@@ -48,6 +48,29 @@ object ImageFixtures {
     buf.array()
   }
 
+  /**
+   * A BigTIFF header (magic 43) whose first IFD declares `width` x `height` with type `kind` (3 SHORT, 4 LONG, 16
+   * LONG8), without pixel data.
+   */
+  def bigTiff(width: Long, height: Long, kind: Int = 16, order: ByteOrder = ByteOrder.LITTLE_ENDIAN): Array[Byte] = {
+    val entries = List((256, width), (257, height), (258, 8L), (277, 3L))
+    val buf     = ByteBuffer.allocate(16 + 8 + entries.size * 20 + 8).order(order)
+    buf.put((if (order == ByteOrder.LITTLE_ENDIAN) "II" else "MM").getBytes("US-ASCII"))
+    buf.putShort(43.toShort).putShort(8.toShort).putShort(0.toShort).putLong(16L)
+    buf.putLong(entries.size.toLong)
+    entries.foreach { case (tag, value) =>
+      val tpe = if (tag == 256 || tag == 257) kind else 3
+      buf.putShort(tag.toShort).putShort(tpe.toShort).putLong(1L)
+      tpe match {
+        case 3 => buf.putShort(value.toShort).putShort(0.toShort).putInt(0)
+        case 4 => buf.putInt(value.toInt).putInt(0)
+        case _ => buf.putLong(value)
+      }
+    }
+    buf.putLong(0L)
+    buf.array()
+  }
+
   def box(tpe: String, content: Array[Byte]): Array[Byte] =
     ByteBuffer
       .allocate(8 + content.length)
