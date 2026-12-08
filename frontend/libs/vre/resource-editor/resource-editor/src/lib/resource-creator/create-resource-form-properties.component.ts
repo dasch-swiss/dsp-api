@@ -1,7 +1,7 @@
 import { Component, Input } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { Cardinality } from '@dasch-swiss/dsp-js';
-import { PropertyInfoValues } from '@dasch-swiss/vre/shared/app-common';
+import { GenerateProperty, PropertyInfoValues } from '@dasch-swiss/vre/shared/app-common';
 import { StringifyStringLiteralPipe } from '@dasch-swiss/vre/ui/string-literal';
 import { FormValueArray } from '../properties/properties-display/property-value/form-value-array.type';
 import { propertiesTypeMapping } from '../properties/properties-display/property-value/resource-payloads-mapping';
@@ -22,10 +22,12 @@ import { PropertyValuesCreatorComponent } from './property-values-creator.compon
           <app-property-values-creator
             [myProperty]="prop"
             [attr.data-cy]="'creator-row-' + prop.propDef.id"
+            [collapsible]="isCollapsible(prop)"
             [formArray]="formGroup.controls[prop.propDef.id]"
             [resourceClassIri]="resourceClassIri"
             [projectIri]="projectIri"
-            [projectShortcode]="projectShortcode" />
+            [projectShortcode]="projectShortcode"
+            [descriptionsEnabled]="descriptionsEnabled" />
         </app-create-resource-form-row>
       </div>
     }
@@ -44,6 +46,7 @@ export class CreateResourceFormPropertiesComponent {
   @Input({ required: true }) resourceClassIri!: string;
   @Input({ required: true }) projectIri!: string;
   @Input({ required: true }) projectShortcode!: string;
+  @Input() descriptionsEnabled = false;
   @Input({ required: true }) formGroup!: FormGroup<{ [key: string]: FormValueArray }>;
   @Input({ required: true }) properties!: PropertyInfoValues[];
 
@@ -52,4 +55,8 @@ export class CreateResourceFormPropertiesComponent {
   }
 
   protected readonly cardinality = Cardinality;
+
+  protected isCollapsible(prop: PropertyInfoValues): boolean {
+    return GenerateProperty.isSingleDescription(prop.propDef.id, this.resourceClassIri);
+  }
 }

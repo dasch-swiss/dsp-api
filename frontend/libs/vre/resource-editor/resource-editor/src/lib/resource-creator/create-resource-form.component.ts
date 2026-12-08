@@ -19,8 +19,8 @@ import {
   ResourcePropertyDefinition,
   ResourcePropertyDefinitionWithAllLanguages,
 } from '@dasch-swiss/dsp-js';
-import { ApiConstants, DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
-import { PropertyInfoValues } from '@dasch-swiss/vre/shared/app-common';
+import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
+import { GenerateProperty, PropertyInfoValues } from '@dasch-swiss/vre/shared/app-common';
 import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { AppProgressIndicatorComponent } from '@dasch-swiss/vre/ui/progress-indicator';
 import {
@@ -70,6 +70,7 @@ import { CreateResourceFormInterface } from './create-resource-form.interface';
             [resourceClassIri]="resourceClassIri"
             [projectIri]="projectIri"
             [projectShortcode]="projectShortcode"
+            [descriptionsEnabled]="descriptionsEnabled"
             [properties]="properties"
             [formGroup]="form.controls.properties" />
         }
@@ -192,6 +193,8 @@ export class CreateResourceFormComponent implements OnInit {
   @Input({ required: true }) resourceClassIri!: string;
   @Input({ required: true }) projectIri!: string;
   @Input({ required: true }) projectShortcode!: string;
+  /** Whether the project offers resource descriptions, which adds a collapsed description field. */
+  @Input() descriptionsEnabled = false;
 
   @Output() createdResourceIri = new EventEmitter<string>();
   @Output() cancelled = new EventEmitter<void>();
@@ -327,19 +330,21 @@ export class CreateResourceFormComponent implements OnInit {
       .subscribe(onto => {
         this.fileRepresentation = this._getFileRepresentation(onto);
         this.resourceClass = onto.classes[this.resourceClassIri];
-        this.properties = this.resourceClass
-          .getResourcePropertiesList()
-          .filter(v => v.propertyIndex.indexOf(ApiConstants.apiKnoraOntologyUrl))
-          .map(v => {
-            // Safe cast: the ontology was loaded via OntologyCache.reloadCachedItem above,
-            // which always requests allLanguages=true (see OntologyCache.requestItemFromKnora),
-            // so dsp-js deserializes property definitions as the WithAllLanguages subclass.
-            return {
-              guiDef: v,
-              propDef: v.propertyDefinition as ResourcePropertyDefinitionWithAllLanguages,
-              values: [],
-            };
-          });
+        const classProperties = this.resourceClass.getResourcePropertiesList().map(v => {
+          // Safe cast: the ontology was loaded via OntologyCache.reloadCachedItem above,
+          // which always requests allLanguages=true (see OntologyCache.requestItemFromKnora),
+          // so dsp-js deserializes property definitions as the WithAllLanguages subclass.
+          return {
+            guiDef: v,
+            propDef: v.propertyDefinition as ResourcePropertyDefinitionWithAllLanguages,
+            values: [],
+          };
+        });
+        this.properties = GenerateProperty.creatableProperties(
+          classProperties,
+          this.resourceClassIri,
+          this.descriptionsEnabled
+        );
 
         this._buildForm();
         this._cd.detectChanges();
@@ -351,21 +356,34 @@ export class CreateResourceFormComponent implements OnInit {
       .filter(prop => propertiesTypeMapping.has(prop.propDef.objectType!))
       .forEach(prop => {
         const control = propertiesTypeMapping.get(prop.propDef.objectType!)!.control() as AbstractControl;
-        if (prop.guiDef.cardinality === Cardinality._1 || prop.guiDef.cardinality === Cardinality._1_n) {
+        const startsCollapsed = this._isSingleDescription(prop.propDef.id);
+        if (
+          !startsCollapsed &&
+          (prop.guiDef.cardinality === Cardinality._1 || prop.guiDef.cardinality === Cardinality._1_n)
+        ) {
           control.addValidators(Validators.required);
         }
 
         this.form.controls.properties.addControl(
           prop.propDef.id,
-          this._fb.array([
-            this._fb.group({
-              item: control,
-              comment: null,
-            }) as unknown as FormValueGroup,
-          ])
+          this._fb.array(
+            startsCollapsed
+              ? []
+              : [
+                  this._fb.group({
+                    item: control,
+                    comment: null,
+                  }) as unknown as FormValueGroup,
+                ]
+          )
         );
         this.mapping.set(prop.propDef.id, prop.propDef.objectType!);
       });
+  }
+
+  /** Where the form lets the description be single and optional: see `GenerateProperty.isSingleDescription`. */
+  private _isSingleDescription(propertyIri: string): boolean {
+    return GenerateProperty.isSingleDescription(propertyIri, this.resourceClassIri);
   }
 
   private _getFileRepresentation(onto: ResourceClassAndPropertyDefinitions) {
@@ -400,7 +418,7 @@ export class CreateResourceFormComponent implements OnInit {
     Object.keys(this.form.controls.properties.controls)
       .filter(iri => {
         const hasPropertyControlValue = this.form.controls.properties.controls[iri].controls.some(
-          control => control.value.item !== null && control.value.item !== ''
+          control => !this._isEmptyItem(iri, control.value.item)
         );
 
         const optionalItems = this.getOptionalValueItems(
@@ -456,6 +474,14 @@ export class CreateResourceFormComponent implements OnInit {
       return hasOptionalBoolean;
     });
 
+  /** A whitespace-only description is no description. */
+  private _isEmptyItem(iri: string, item: unknown): boolean {
+    if (this._isSingleDescription(iri) && typeof item === 'string') {
+      return item.trim() === '';
+    }
+    return item === null || item === '';
+  }
+
   isRequired(cardinality: Cardinality): boolean {
     return [Cardinality._1, Cardinality._1_n].includes(cardinality);
   }
@@ -467,7 +493,10 @@ export class CreateResourceFormComponent implements OnInit {
 
     const controls = this.form.controls.properties.controls[iri].controls;
     return controls
-      .filter(group => group.value.item !== null)
+      .filter(
+        group =>
+          group.value.item !== null && !(this._isSingleDescription(iri) && this._isEmptyItem(iri, group.value.item))
+      )
       .map(group => {
         const entity = propertiesTypeMapping
           .get(this.mapping.get(iri)!)!

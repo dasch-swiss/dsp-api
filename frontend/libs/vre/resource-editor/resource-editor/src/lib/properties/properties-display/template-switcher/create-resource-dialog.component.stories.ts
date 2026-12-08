@@ -13,6 +13,7 @@ const makeDialogData = () => ({
   resourceClassIri: 'http://example.org/onto#Thing',
   projectIri: 'http://rdfh.ch/projects/test',
   projectShortcode: 'test',
+  descriptionsEnabled: false,
 });
 
 const makeOntologyStub = (resourceClassIri: string) => ({

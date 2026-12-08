@@ -19,7 +19,7 @@ import { propertiesTypeMapping } from '../properties/properties-display/property
       <div class="value-row" [ngClass]="{ works: isValid$ | async }">
         <div style="flex: 1">
           <div class="compact-value-editor" data-cy="value-editor">
-            <ng-container *ngTemplateOutlet="template; context: { item: formGroup.controls.item }" />
+            <ng-container *ngTemplateOutlet="template; context: { item: formGroup.controls.item, autofocus }" />
           </div>
           @if (commentIsNotNull) {
             <app-property-value-basic-comment [control]="formGroup.controls.comment" />
@@ -85,6 +85,8 @@ export class PropertyValueCreatorComponent implements OnInit {
   @Input({ required: true }) formGroup!: FormValueGroup;
   @Input({ required: true }) template!: TemplateRef<any>;
   @Input({ required: true }) canRemoveValue!: boolean;
+  /** Offered to the editor template, which focuses its editor once it is ready. */
+  @Input() autofocus = false;
   @Output() removeValue = new EventEmitter<void>();
 
   isValid$!: Observable<boolean>;

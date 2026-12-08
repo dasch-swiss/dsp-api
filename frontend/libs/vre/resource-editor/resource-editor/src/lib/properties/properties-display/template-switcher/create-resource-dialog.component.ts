@@ -9,6 +9,7 @@ export interface CreateResourceDialogProps {
   resourceClassIri: string;
   projectIri: string;
   projectShortcode: string;
+  descriptionsEnabled: boolean;
 }
 
 @Component({
@@ -26,6 +27,7 @@ export interface CreateResourceDialogProps {
         [resourceClassIri]="data.resourceClassIri"
         [projectIri]="data.projectIri"
         [projectShortcode]="data.projectShortcode"
+        [descriptionsEnabled]="data.descriptionsEnabled"
         (createdResourceIri)="onCreatedResource($event)"
         (cancelled)="onCancel()" />
     </div>

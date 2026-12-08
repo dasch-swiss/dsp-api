@@ -18,6 +18,7 @@ describe('CreateResourceDialogComponent', () => {
     resourceClassIri: 'http://test.org/ontology#ImageResource',
     projectIri: 'http://test.org/project/123',
     projectShortcode: 'test',
+    descriptionsEnabled: false,
   };
 
   beforeEach(async () => {
