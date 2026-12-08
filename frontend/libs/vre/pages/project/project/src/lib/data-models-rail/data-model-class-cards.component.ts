@@ -1,5 +1,5 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList } from '@angular/cdk/drag-drop';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -31,6 +31,7 @@ import { injectDataModelEditing } from '../ontology-map/data-model-editor';
 import { FILE_KINDS } from '../ontology-map/islands';
 import { ClassRow } from '../ontology-map/ontology-graph-elements';
 import { CanDoChecks } from './can-do-checks';
+import { cardProperties, droppedOrder, isBuiltInDescription } from './class-card-description';
 import { CardProperty, ClassCardPropertyComponent } from './class-card-property.component';
 import { DataModelsRailState } from './data-models-rail-state';
 import { hasText, HighlightPipe } from './highlight.pipe';
@@ -110,14 +111,14 @@ export interface PropertyOrder {
             cdkDrag
             cdkDragLockAxis="y"
             cdkDragBoundary=".props"
-            [cdkDragDisabled]="!drag"
+            [cdkDragDisabled]="!drag || isBuiltIn(property)"
             [homeIri]="card.row.id"
             [property]="property"
             [labelOf]="labelOf()"
             [reachable]="!!property.linkTarget && shown().has(property.linkTarget)"
             [query]="query()"
             [canEdit]="canEdit()"
-            [draggable]="drag"
+            [draggable]="drag && !isBuiltIn(property)"
             [classIri]="card.row.id"
             [inherited]="!own"
             [className]="card.row.label"
@@ -315,6 +316,8 @@ export class DataModelClassCardsComponent {
   readonly canEdit = input(false);
   /** Whether editors may drag a class's own properties to another place, where the editor can save it. */
   readonly canReorder = input(false);
+  /** Whether the project switched resource descriptions on: each class without a description of its own lists it. */
+  readonly descriptionsEnabled = input(false);
   /** The text searched for: marked where it shows, and the rows it is in opened. */
   readonly query = input('');
   /** "Edit class" was picked: the class's dialog is to open. */
@@ -346,13 +349,16 @@ export class DataModelClassCardsComponent {
   readonly cards = computed<Card[]>(() => {
     const byId = new Map((this.classes() ?? this.rows()).map(row => [row.id, row]));
     const dragged = this._dragged();
+    const description = this._translate.instant('pages.dataModels.builtInDescription');
     return this.rows().map(row => {
       const parent = row.superclass ? byId.get(row.superclass) : undefined;
       const fromParent = new Set(parent?.propertyList.map(property => property.id));
-      const order = dragged.get(row.id);
-      const all = order
-        ? [...row.propertyList].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
-        : row.propertyList;
+      const all = cardProperties(
+        row.propertyList,
+        dragged.get(row.id),
+        this.descriptionsEnabled() && row.offersDescription === true,
+        description
+      );
       const own = all.filter(property => !fromParent.has(property.id));
       return {
         row,
@@ -446,9 +452,14 @@ export class DataModelClassCardsComponent {
    */
   dropped(card: Card, list: CardProperty[], event: CdkDragDrop<unknown>): void {
     if (event.previousIndex === event.currentIndex) return;
-    const order = list.map(property => property.id);
-    moveItemInArray(order, event.previousIndex, event.currentIndex);
-    this._dragged.update(dragged => new Map(dragged).set(card.row.id, order));
-    this.reorder.emit({ classIri: card.row.id, propertyIris: order });
+    // The built-in description is no property of the form order, and always stays first.
+    const ordered = droppedOrder(list, event.previousIndex, event.currentIndex);
+    this._dragged.update(dragged => new Map(dragged).set(card.row.id, ordered));
+    this.reorder.emit({ classIri: card.row.id, propertyIris: ordered });
+  }
+
+  /** The built-in description, read-only and kept at the top of the card. */
+  isBuiltIn(property: CardProperty): boolean {
+    return isBuiltInDescription(property);
   }
 }

@@ -868,6 +868,8 @@
       "andMore": "{{names}} e altre {{count}}",
       "booleanOne": "Una proprietà sì/no ha un solo valore",
       "findInCards": "Cerca classi e proprietà",
+      "builtInDescription": "Descrizione",
+      "builtInReadOnly": "Integrata, sola lettura",
       "dragToReorder": "Trascina per cambiare l’ordine",
       "showMore": "Mostra altri {{count}}",
       "showLess": "Mostra meno",

@@ -59,6 +59,17 @@ function cardinalityOf({ required, multiple }: CardProperty): Cardinality {
         @for (part of local(); track $index) {
           <span [class.hit]="part.match">{{ part.text }}</span>
         }
+        <!-- The built-in description cannot be changed here: said to screen readers, and on hover. -->
+        @if (builtIn()) {
+          <mat-icon
+            class="info"
+            aria-hidden="true"
+            data-cy="data-model-class-card-built-in"
+            [matTooltip]="r + '.builtInReadOnly' | translate"
+            >lock</mat-icon
+          >
+          <span class="visually-hidden">{{ r + '.builtInReadOnly' | translate }}</span>
+        }
         <!-- Its description, as the Data models tab gives it: an "i" after the name, while the row is pointed at. -->
         @if (property.description) {
           <mat-icon
@@ -174,6 +185,8 @@ export class ClassCardPropertyComponent {
     const target = this.targetLabel();
     return `${this.property().label}${target ? ` → ${target}` : ''} (${this.localName()})`;
   });
+  /** Whether it is the built-in description, which the project does not declare. */
+  readonly builtIn = computed(() => this.property().id === Constants.HasDescription);
   readonly typeIcon = computed(() => typeIconOf(this.property().type));
   readonly typeName = computed(() => typeNameOf(this.property().type));
   /** Whether the property is the data model's own, rather than built in, so it can be edited here. */
