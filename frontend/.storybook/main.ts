@@ -22,6 +22,9 @@ const config: StorybookConfig = {
     // uptime a snapshot must not depend on (DEV-7238). Reuses the fixtures the
     // Cypress suite already commits.
     { from: '../apps/dsp-app/cypress/uploads', to: '/storybook-media' },
+    // pdf.js's worker, which ng2-pdf-viewer would otherwise load from cdn.jsdelivr.net;
+    // `preview.ts` points it here. pdfjs-dist is pinned to ng2-pdf-viewer's exact version.
+    { from: '../node_modules/pdfjs-dist/legacy/build', to: '/pdfjs' },
   ],
   // The Angular webpack pipeline and Storybook's webpack5 builder both emit *.map
   // assets for the preview bundles, producing "Multiple assets emit different content

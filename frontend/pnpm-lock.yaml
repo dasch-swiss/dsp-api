@@ -242,6 +242,9 @@ importers:
       ng-mocks:
         specifier: 14.18.5
         version: 14.18.5(754e4b5f765c9371fd241eaa0de78ba9)
+      pdfjs-dist:
+        specifier: 4.8.69
+        version: 4.8.69
       playwright-core:
         specifier: 1.61.1
         version: 1.61.1

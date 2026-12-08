@@ -23,6 +23,10 @@ iconFontFace.textContent = `@font-face {
 }`;
 document.head.appendChild(iconFontFace);
 
+// ng2-pdf-viewer loads pdf.js's worker from cdn.jsdelivr.net unless `window.pdfWorkerSrc` names
+// one; Storybook serves it same-origin (`main.ts` staticDirs), so the PDF stories render offline.
+(window as unknown as { pdfWorkerSrc: string }).pdfWorkerSrc = 'pdfjs/pdf.worker.min.mjs';
+
 function initTranslations(translate: TranslateService) {
   return () => translate.use('en');
 }

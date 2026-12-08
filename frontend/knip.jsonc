@@ -25,6 +25,8 @@
   ],
   "ignore": ["libs/vre/3rd-party-services/open-api/src/generated/**"],
   "ignoreDependencies": [
+    // Served as a file by .storybook/main.ts (staticDirs), never imported.
+    "pdfjs-dist",
     // k6's runtime module, provided by the k6 binary.
     "k6",
     // rules_jest's jest_test links both from //frontend:node_modules without naming them anywhere here.

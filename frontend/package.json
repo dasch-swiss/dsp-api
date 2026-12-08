@@ -99,6 +99,7 @@
     "jsdom": "28.1.0",
     "knip": "^6.44.1",
     "ng-mocks": "14.18.5",
+    "pdfjs-dist": "4.8.69",
     "playwright-core": "^1.44.1",
     "postcss": "^8.5.11",
     "prettier": "^3.9.5",
