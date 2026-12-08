@@ -1,7 +1,17 @@
-import { ChangeDetectorRef, Component, Input, OnDestroy, OnInit } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  inject,
+  Input,
+  OnChanges,
+  OnInit,
+  SimpleChanges,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ListChildNodeResponse, ListNode, ListNodeInfo, ListResponse } from '@dasch-swiss/dsp-js';
 import { ListApiService } from '@dasch-swiss/vre/3rd-party-services/api';
-import { startWith, Subscription, switchMap } from 'rxjs';
+import { combineLatest, distinctUntilChanged, ReplaySubject, startWith, switchMap, tap } from 'rxjs';
 import { ListItemElementComponent } from '../list-item-element/list-item-element.component';
 import { ListItemFormComponent } from '../list-item-form/list-item-form.component';
 import { ListItemService } from './list-item.service';
@@ -24,13 +34,17 @@ import { ListItemService } from './list-item.service';
   styles: [':host { display: block; }'],
   imports: [ListItemElementComponent, ListItemFormComponent],
 })
-export class ListItemComponent implements OnInit, OnDestroy {
+export class ListItemComponent implements OnChanges, OnInit {
   @Input({ required: true }) node!: ListNodeInfo;
   @Input() parentNodeIri?: string;
   @Input() isAdmin = false;
 
   children: ListNode[] = [];
-  subscription!: Subscription;
+
+  // The list page reuses this component when the route switches to another list, so the
+  // children are reloaded whenever the node changes, not only on init.
+  private readonly _nodeId$ = new ReplaySubject<string>(1);
+  private readonly _destroyRef = inject(DestroyRef);
 
   constructor(
     private readonly _listApiService: ListApiService,
@@ -38,11 +52,23 @@ export class ListItemComponent implements OnInit, OnDestroy {
     private readonly _cd: ChangeDetectorRef
   ) {}
 
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['node']) {
+      this._nodeId$.next(this.node.id);
+    }
+  }
+
   ngOnInit() {
-    this.subscription = this._listItemService.onUpdate$
+    const nodeId$ = this._nodeId$.pipe(
+      distinctUntilChanged(),
+      tap(() => {
+        this.children = [];
+      })
+    );
+    combineLatest([nodeId$, this._listItemService.onUpdate$.pipe(startWith(true))])
       .pipe(
-        startWith(true),
-        switchMap(() => this._listApiService.get(this.node.id))
+        switchMap(([nodeId]) => this._listApiService.get(nodeId)),
+        takeUntilDestroyed(this._destroyRef)
       )
       .subscribe(result => {
         if ('node' in result) {
@@ -52,10 +78,6 @@ export class ListItemComponent implements OnInit, OnDestroy {
         }
         this._cd.markForCheck();
       });
-  }
-
-  ngOnDestroy() {
-    this.subscription.unsubscribe();
   }
 
   trackByFn(_index: number, item: any): string {
