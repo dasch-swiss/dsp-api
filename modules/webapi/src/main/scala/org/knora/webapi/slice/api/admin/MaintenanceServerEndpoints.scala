@@ -19,6 +19,7 @@ final class MaintenanceServerEndpoints(
     endpoints.postMaintenance.serverLogic(user =>
       (action, params) => restService.executeMaintenanceAction(user)(action, params),
     ),
+    endpoints.getPermissionSetConsistency.serverLogic(_ => _ => restService.checkPermissionSetConsistency),
     endpoints.postReplaceUserIri.serverLogic(restService.replaceUserIri),
     endpoints.postReplaceUserIriInProject.serverLogic(restService.replaceUserIriInProject),
   )

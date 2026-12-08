@@ -16,6 +16,7 @@ import org.knora.webapi.*
 import org.knora.webapi.SchemaRendering.apiV2SchemaWithOption
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
+import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
 import org.knora.webapi.messages.v2.responder.valuemessages.StillImageFileValueContentV2
@@ -156,6 +157,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                       limitToProject = None,
                       limitToResourceClass = Some(resourceBaseClassIri),
                       limitToStandoffClass = None,
+                      requestingUser = SystemUser,
                     ),
                   )
       } yield assertTrue(result.numberOfResources >= 1)
@@ -353,6 +355,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                       searchValue = "Narrenschiff",
                       limitToProject = None,
                       limitToResourceClass = Some(bookClassIri),
+                      requestingUser = SystemUser,
                     ),
                   )
       } yield assertTrue(result.numberOfResources == 3)
@@ -366,6 +369,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                       searchValue = "Passio sancti Meynrhadi martyris et heremite",
                       limitToProject = None,
                       limitToResourceClass = Some(bookClassIri),
+                      requestingUser = SystemUser,
                     ),
                   )
       } yield assertTrue(result.numberOfResources == 1)
@@ -398,6 +402,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                       searchValue = "blue",
                       limitToProject = None,
                       limitToResourceClass = Some(resourceBaseClassIri),
+                      requestingUser = SystemUser,
                     ),
                   )
       } yield assertTrue(result.numberOfResources == 1)
@@ -433,6 +438,7 @@ class SearchResponderV2Spec extends E2EZSpec {
             searchValue = "Narrenschiff",
             limitToProject = project,
             limitToResourceClass = None,
+            requestingUser = SystemUser,
           ),
         ).map(_.numberOfResources)
       for {
@@ -458,6 +464,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                      searchValue = "blue",
                      limitToProject = Some(anythingProjectIri),
                      limitToResourceClass = Some(resourceBaseClassIri),
+                     requestingUser = SystemUser,
                    ),
                  )
       } yield assertTrue(
@@ -483,6 +490,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                      searchValue = "Narrenschiff",
                      limitToProject = Some(unknownProject),
                      limitToResourceClass = None,
+                     requestingUser = SystemUser,
                    ),
                  )
       } yield assertTrue(page.resources.isEmpty, count.numberOfResources == 0)

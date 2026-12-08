@@ -120,7 +120,8 @@ object PrequeryPatternOrdering {
    * bound by an enclosing scope; it exists for the internal per-block recursion
    * (`OPTIONAL`/`UNION`/`MINUS`/`FILTER NOT EXISTS`) and for tests - production has a single call site, which
    * passes one argument. A [[GroupPattern]], [[SubSelectPattern]] or [[GraphPattern]] is an opaque leaf and is never
-   * recursed into; a `GraphPattern` ranks exactly like the statement it wraps. A promotable Lucene `UNION` is a unit
+   * recursed into; a `GraphPattern` ranks exactly like the statement it wraps; a [[PermissionReadCheckPattern]] stays in
+   * the group's `FILTER` position, after the units that bind what it reads. A promotable Lucene `UNION` is a unit
    * whose branches are ordered before it is ranked (see the tier table). Preserves the size of the input.
    */
   def order(patterns: Seq[QueryPattern], outerBound: Set[QueryVariable] = Set.empty): Seq[QueryPattern] =
@@ -154,7 +155,7 @@ object PrequeryPatternOrdering {
     values: Vector[ValuesPattern],
     units: Vector[QueryPattern],
     blocks: Vector[OptionalPattern | UnionPattern | MinusPattern],
-    filters: Vector[FilterPattern],
+    filters: Vector[FilterPattern | PermissionReadCheckPattern],
     notExists: Vector[FilterNotExistsPattern],
   )
 
@@ -174,6 +175,7 @@ object PrequeryPatternOrdering {
           case blk: UnionPattern                           => acc.copy(blocks = acc.blocks :+ blk)
           case blk: MinusPattern                           => acc.copy(blocks = acc.blocks :+ blk)
           case f: FilterPattern                            => acc.copy(filters = acc.filters :+ f)
+          case c: PermissionReadCheckPattern               => acc.copy(filters = acc.filters :+ c)
           case fne: FilterNotExistsPattern                 => acc.copy(notExists = acc.notExists :+ fne)
         }
     }
@@ -209,6 +211,7 @@ object PrequeryPatternOrdering {
     case v: ValuesPattern                  => Set(v.variable)
     case b: BindPattern                    => Set(b.variable)
     case f: FilterPattern                  => f.expression.getVariables
+    case c: PermissionReadCheckPattern     => Set(c.obj, c.project)
     case o: OptionalPattern                => o.patterns.flatMap(vars).toSet
     case u: UnionPattern                   => u.blocks.flatMap(_.flatMap(vars)).toSet
     case m: MinusPattern                   => m.patterns.flatMap(vars).toSet

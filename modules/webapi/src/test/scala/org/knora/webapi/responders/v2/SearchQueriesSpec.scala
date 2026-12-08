@@ -13,6 +13,10 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
+import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
+import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo.builtIn
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.search.DataGraphs
@@ -29,6 +33,22 @@ class SearchQueriesSpec extends ZIOSpecDefault with GoldenTest {
   // Given out of IRI order, so the golden also pins that the graphs render sorted.
   private val scopedToTwoProjects =
     Some(DataGraphs(InternalIri("http://www.knora.org/data/0803/incunabula"), anything))
+  private val knownUser = User(
+    id = "http://rdfh.ch/users/known",
+    username = "u",
+    email = "u@example.com",
+    givenName = "u",
+    familyName = "u",
+    status = true,
+    lang = "en",
+    permissions = PermissionsDataADM(Map.empty, Map.empty),
+  )
+  private val projectMember = knownUser.copy(
+    permissions = PermissionsDataADM(
+      groupsPerProject = Map("http://rdfh.ch/projects/0001" -> Seq(builtIn.ProjectMember.id.value)),
+    ),
+  )
+
   private val resourceClassIri =
     ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing".toSmartIri)
 
@@ -88,43 +108,62 @@ class SearchQueriesSpec extends ZIOSpecDefault with GoldenTest {
     test(
       "selectCountByLabel should produce the correct query with a resource class filter (legacy fixture without the project join)",
     ) {
-      val query = SearchQueries.selectCountByLabel(luceneQuery, None, Some(resourceClassIri))
+      val query = SearchQueries.selectCountByLabel(luceneQuery, None, Some(resourceClassIri), SystemUser)
       matchesLegacyWithoutProjectJoin(query.sparql, "countWithProjectAndClass")
     },
     test("selectCountByLabel should produce the correct query without filters") {
-      val query = SearchQueries.selectCountByLabel(luceneQuery, None, None)
+      val query = SearchQueries.selectCountByLabel(luceneQuery, None, None, SystemUser)
       assertTrue(canonical(query.sparql) == canonical(legacy("countNoFilters")))
     },
     test(
       "constructSearchByLabel should produce the correct query with a resource class filter (legacy fixture without the project join)",
     ) {
-      val query = SearchQueries.constructSearchByLabel(luceneQuery, None, Some(resourceClassIri), 25, 0)
+      val query = SearchQueries.constructSearchByLabel(luceneQuery, None, Some(resourceClassIri), 25, 0, SystemUser)
       matchesLegacyWithoutProjectJoin(query.sparql, "searchWithProjectAndClass")
     },
     test("constructSearchByLabel should produce the correct query without filters") {
-      val query = SearchQueries.constructSearchByLabel(luceneQuery, None, None, 25, 0)
+      val query = SearchQueries.constructSearchByLabel(luceneQuery, None, None, 25, 0, SystemUser)
       assertTrue(canonical(query.sparql) == canonical(legacy("searchNoFilters")))
     },
     test("search terms are SPARQL-escaped exactly once") {
       // FusekiLucenceQuery.getQueryString is already SPARQL-escaped; the DSL literal must escape the raw value.
-      val query = SearchQueries.selectCountByLabel(FusekiLucenceQuery.unsafeFrom("O'Brien*"), None, None)
+      val query = SearchQueries.selectCountByLabel(FusekiLucenceQuery.unsafeFrom("O'Brien*"), None, None, SystemUser)
       assertTrue(
         query.sparql.contains("""(rdfs:label "O\'Brien*" """),
         !query.sparql.contains("""\\'"""),
       )
     },
+    suite("for a user who is not a system admin")(
+      test("count query") {
+        val query = SearchQueries.selectCountByLabel(luceneQuery, None, None, knownUser)
+        assertGolden(query.sparql, "permissionCheckedCount")
+      },
+      test("page query") {
+        val query = SearchQueries.constructSearchByLabel(luceneQuery, None, None, 25, 0, knownUser)
+        assertGolden(query.sparql, "permissionCheckedSearch")
+      },
+    ),
     suite("scoped to a known project")(
       test("count query with class limit") {
-        val query = SearchQueries.selectCountByLabel(luceneQuery, scopedToProject, Some(resourceClassIri))
+        val query = SearchQueries.selectCountByLabel(luceneQuery, scopedToProject, Some(resourceClassIri), SystemUser)
         assertGolden(query.sparql, "scopedCountWithClass")
       },
       test("page query with class limit") {
-        val query = SearchQueries.constructSearchByLabel(luceneQuery, scopedToProject, Some(resourceClassIri), 25, 0)
+        val query =
+          SearchQueries.constructSearchByLabel(luceneQuery, scopedToProject, Some(resourceClassIri), 25, 0, SystemUser)
         assertGolden(query.sparql, "scopedSearchWithClass")
+      },
+      test("count query for a project member") {
+        val query = SearchQueries.selectCountByLabel(luceneQuery, scopedToProject, None, projectMember)
+        assertGolden(query.sparql, "scopedPermissionCheckedCount")
+      },
+      test("page query for a project member") {
+        val query = SearchQueries.constructSearchByLabel(luceneQuery, scopedToProject, None, 25, 0, projectMember)
+        assertGolden(query.sparql, "scopedPermissionCheckedSearch")
       },
     ),
     test("count query scoped to two projects") {
-      val query = SearchQueries.selectCountByLabel(luceneQuery, scopedToTwoProjects, Some(resourceClassIri))
+      val query = SearchQueries.selectCountByLabel(luceneQuery, scopedToTwoProjects, Some(resourceClassIri), SystemUser)
       assertGolden(query.sparql, "twoGraphsCountWithClass")
     },
   )

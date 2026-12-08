@@ -44,7 +44,7 @@ object LuceneScope {
       case SubSelectPattern(_, nested)    => statements(nested)
       case GraphPattern(_, statement)     => Seq(statement)
       // Exhaustive on purpose: a missed binding would scope a lookup that must stay unscoped.
-      case _: FilterPattern | _: BindPattern | _: ValuesPattern => Seq.empty
+      case _: FilterPattern | _: BindPattern | _: ValuesPattern | _: PermissionReadCheckPattern => Seq.empty
     }
 
     def anchored(statement: StatementPattern): Boolean = statement match {

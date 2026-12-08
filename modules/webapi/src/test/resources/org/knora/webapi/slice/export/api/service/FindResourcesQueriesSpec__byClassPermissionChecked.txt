@@ -1,0 +1,27 @@
+PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+SELECT DISTINCT ?resourceIri WHERE {
+  GRAPH <http://www.knora.org/data/0001/anything> {
+    ?resourceIri a ?classIri .
+    ?resourceIri knora-base:isDeleted false .
+  }
+  ?resourceIri <http://www.knora.org/ontology/knora-base#attachedToProject> ?resourceProject .
+  FILTER(BOUND(?resourceProject) && EXISTS {
+    {
+      ?resourceIri <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+      {
+        GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+        VALUES (?resourceProject ?permissionSetReadCheckPrincipal) {
+          (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+          (UNDEF <http://www.knora.org/ontology/knora-admin#KnownUser>)
+          (<http://rdfh.ch/projects/0001> <http://www.knora.org/ontology/knora-admin#ProjectMember>)
+        }
+      }
+      UNION
+      {
+        GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel <http://www.knora.org/ontology/knora-admin#Creator> }
+        ?resourceIri <http://www.knora.org/ontology/knora-base#attachedToUser> <http://rdfh.ch/users/member> .
+      }
+    }
+  })
+  VALUES ?classIri { <http://www.knora.org/ontology/0001/anything#Thing> <http://www.knora.org/ontology/0001/anything#ThingWithRegion> <http://www.knora.org/ontology/0001/anything#BlueThing> }
+}

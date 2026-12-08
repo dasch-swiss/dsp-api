@@ -8,6 +8,7 @@ package org.knora.webapi.messages.util.search.gravsearch.transformers
 import org.junit.runner.RunWith
 import zio.test.*
 
+import org.knora.sparqlbuilder.Fragment
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
@@ -892,6 +893,11 @@ class PrequeryPatternOrderingSpec extends ZIOSpecDefault {
     },
     test("order statements, then blocks, then filters, then FNE last, each keeping its own input order") {
       assertTrue(PrequeryPatternOrdering.order(filterFneInput) == filterFneExpected)
+    },
+    test("keep a permission read check with the filters, after the blocks and the units that bind what it reads") {
+      val check  = PermissionReadCheckPattern(letter, QueryVariable("letter__readProject"), Fragment.raw("FILTER(true)"))
+      val actual = PrequeryPatternOrdering.order(Seq(check, filter1, orderingOptBlk, attachAnchorStmt))
+      assertTrue(actual == Seq(attachAnchorStmt, orderingOptBlk, check, filter1))
     },
     test("hoist a statement binding a MINUS variable before the MINUS (parity with today, not SPARQL identity)") {
       val actual = PrequeryPatternOrdering.order(minusInput)

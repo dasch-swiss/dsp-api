@@ -20,10 +20,6 @@ class SelectTransformer(
   implicit val stringFormatter: StringFormatter,
 ) extends WhereTransformer {
 
-  override def enteringUnionBlock(): Task[Unit] = ZIO.unit
-
-  override def leavingUnionBlock(): Task[Unit] = ZIO.unit
-
   override def transformFilter(filterPattern: FilterPattern): Task[Seq[QueryPattern]] = ZIO.succeed(Seq(filterPattern))
 
   override def transformStatementInWhere(

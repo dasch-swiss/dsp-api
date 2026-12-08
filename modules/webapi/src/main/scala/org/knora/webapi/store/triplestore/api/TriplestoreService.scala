@@ -231,6 +231,8 @@ object TriplestoreService {
       // once and its result is cached, so it gets a longer budget than the report's other queries, which stay on
       // ViewRestrictions.
       case ViewRestrictionsCounts
+      // The startup backfill of permission-set links: bounded updates and the scans that find their work.
+      case PermissionSetBackfill
     }
 
     sealed trait SparqlQuery {
@@ -238,7 +240,7 @@ object TriplestoreService {
       def timeout: SparqlTimeout = Standard
     }
 
-    case class Ask(sparql: String) extends SparqlQuery
+    case class Ask(sparql: String, override val timeout: SparqlTimeout = SparqlTimeout.Standard) extends SparqlQuery
 
     case class Select(sparql: String, override val timeout: SparqlTimeout = SparqlTimeout.Standard) extends SparqlQuery
     object Select {

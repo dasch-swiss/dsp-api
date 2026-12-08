@@ -11,6 +11,8 @@ import dsp.errors.AssertionException
 import org.knora.webapi.ApiV2Schema
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
+import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.messages.util.search.BindPattern
 import org.knora.webapi.messages.util.search.ConstructClause
 import org.knora.webapi.messages.util.search.Entity
@@ -21,6 +23,7 @@ import org.knora.webapi.messages.util.search.GroupPattern
 import org.knora.webapi.messages.util.search.IriRef
 import org.knora.webapi.messages.util.search.MinusPattern
 import org.knora.webapi.messages.util.search.OptionalPattern
+import org.knora.webapi.messages.util.search.PermissionReadCheckPattern
 import org.knora.webapi.messages.util.search.QueryPattern
 import org.knora.webapi.messages.util.search.QueryTraverser
 import org.knora.webapi.messages.util.search.QueryVariable
@@ -40,6 +43,7 @@ import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInsp
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil
 import org.knora.webapi.responders.v2.SearchResponderV2Live
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.ProjectDataGraphsLive
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
@@ -56,6 +60,30 @@ import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
  * inference pass runs.
  */
 object GravsearchInferencePipelineTestSupport {
+
+  private def userWith(id: String, groupsPerProject: Map[String, List[String]]): User =
+    User(
+      id = id,
+      username = "u",
+      email = "u@example.com",
+      givenName = "u",
+      familyName = "u",
+      status = true,
+      lang = "en",
+      permissions = PermissionsDataADM(groupsPerProject, Map.empty),
+    )
+
+  /** Reads what is visible to every logged-in user. */
+  val knownUser: User = userWith("http://rdfh.ch/users/known", Map.empty)
+
+  /** Reads what is visible to every logged-in user, and what is visible to the members of the anything project. */
+  val anythingMember: User = userWith(
+    "http://rdfh.ch/users/anythingMember",
+    Map("http://rdfh.ch/projects/0001" -> List("http://www.knora.org/ontology/knora-admin#ProjectMember")),
+  )
+
+  /** Reads only what is visible to everyone. */
+  val anonymousUser: User = KnoraSystemInstances.Users.AnonymousUser
 
   /**
    * Shared verbatim by the page and count specs: both transformers emit the same WHERE clause for this
@@ -78,6 +106,18 @@ object GravsearchInferencePipelineTestSupport {
       |  ?subj knora-api:listValueAsListNode <http://rdfh.ch/lists/0801/logarithmic_curves> .
       |}
         """.stripMargin
+
+  /** Shared by the page and count specs, so that their goldens show the same read checks for page and count. */
+  val queryTypeUnionMatchFulltext: String =
+    """PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
+      |PREFIX anything: <http://0.0.0.0:3333/ontology/0001/anything/simple/v2#>
+      |PREFIX incunabula: <http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#>
+      |CONSTRUCT {
+      |    ?mainRes knora-api:isMainResource true .
+      |} WHERE {
+      |    { ?mainRes a anything:Thing . } UNION { ?mainRes a incunabula:page . }
+      |    FILTER knora-api:matchFulltext(?mainRes, "sind")
+      |}""".stripMargin
 
   def transformQueryWithInference(
     query: String,
@@ -192,6 +232,7 @@ object GravsearchInferencePipelineTestSupport {
       case _: GroupPattern                   => "GROUP"
       case _: SubSelectPattern               => "SUBSELECT"
       case _: GraphPattern                   => "GRAPH"
+      case _: PermissionReadCheckPattern     => "READ_CHECK"
     }
 
     query.whereClause.patterns.map(patternSummary).mkString("\n")

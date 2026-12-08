@@ -8,6 +8,7 @@ import zio.*
 
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.api.v3.NotFound
 import org.knora.webapi.slice.api.v3.OntologyAndResourceClasses
@@ -25,14 +26,14 @@ class ResourcesRestServiceV3(
   resourcesRepo: ResourcesRepo,
 )(implicit val sf: StringFormatter) {
 
-  def resourcesPerOntology(projectIri: ProjectIri): IO[V3ErrorInfo, List[OntologyAndResourceClasses]] =
+  def resourcesPerOntology(user: User)(projectIri: ProjectIri): IO[V3ErrorInfo, List[OntologyAndResourceClasses]] =
     for {
       prj         <- projectService.findById(projectIri).orDie.someOrFail(NotFound(projectIri))
       ontologies  <- ontologyRepo.findByProject(projectIri).orDie
       allClasses   = ontologies.flatMap(_.resourceClassIris).toList
       classGroups <- ZIO.foreach(allClasses)(resolveClassGroup).map(_.toMap).orDie
       allIris      = classGroups.values.flatten.toList.distinct
-      countsByIri <- resourcesRepo.countByResourceClasses(allIris, prj).orDie
+      countsByIri <- resourcesRepo.countByResourceClasses(allIris, prj, user).orDie
       result      <- ZIO.foreach(ontologies.map(o => o.ontologyIri -> o.resourceClassIris).toList)((ontoIri, classes) =>
                   for {
                     onto <- ontologyRestService.asOntologyDto(ontoIri)

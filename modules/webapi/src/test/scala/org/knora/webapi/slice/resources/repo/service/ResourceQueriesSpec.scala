@@ -10,7 +10,12 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
+import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
+import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo.builtIn
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.domain.InternalIri
@@ -20,7 +25,7 @@ import org.knora.webapi.slice.common.domain.InternalIri
  * expected strings below were captured verbatim from the legacy builders before the migration.
  */
 @RunWith(classOf[DspZTestJUnitRunner])
-class ResourceQueriesSpec extends ZIOSpecDefault {
+class ResourceQueriesSpec extends ZIOSpecDefault with GoldenTest {
 
   implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
 
@@ -30,6 +35,19 @@ class ResourceQueriesSpec extends ZIOSpecDefault {
     parsed.getPrefixMapping.clearNsPrefixMap()
     parsed.toString
   }
+
+  private val projectMember = User(
+    id = "http://rdfh.ch/users/member",
+    username = "u",
+    email = "u@example.com",
+    givenName = "u",
+    familyName = "u",
+    status = true,
+    lang = "en",
+    permissions = PermissionsDataADM(
+      groupsPerProject = Map("http://rdfh.ch/projects/0001" -> Seq(builtIn.ProjectMember.id.value)),
+    ),
+  )
 
   private val resourceIri      = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing")
   private val projectDataGraph = InternalIri("http://www.knora.org/data/0001/anything")
@@ -101,11 +119,15 @@ class ResourceQueriesSpec extends ZIOSpecDefault {
     },
     test("countByResourceClass renders the same query as the legacy builder") {
       assertTrue(
-        canonicalQuery(ResourceQueries.countByResourceClass(thingClass, projectDataGraph).sparql) ==
+        canonicalQuery(ResourceQueries.countByResourceClass(thingClass, projectDataGraph, SystemUser).sparql) ==
           canonicalQuery(legacyCountThing),
-        canonicalQuery(ResourceQueries.countByResourceClass(blueThingClass, projectDataGraph).sparql) ==
+        canonicalQuery(ResourceQueries.countByResourceClass(blueThingClass, projectDataGraph, SystemUser).sparql) ==
           canonicalQuery(legacyCountBlueThing),
       )
+    },
+    test("countByResourceClass counts only the resources a project member can read") {
+      val actual = ResourceQueries.countByResourceClass(thingClass, projectDataGraph, projectMember).sparql
+      assertGolden(actual, "countByResourceClassPermissionChecked")
     },
   )
 }

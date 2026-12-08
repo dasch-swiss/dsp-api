@@ -267,14 +267,27 @@ for values.
 
 #### Processing the Main Query's results
 
-To do the permission checking, the results of the main query are passed to
+The prequery has already checked read access for the main resource and for
+the values and link targets in required patterns, each against its own
+project (`AbstractPrequeryGenerator` adds a `PermissionReadCheckPattern`, built
+by `PermissionSetReadCheck`, for each). A hidden one in a required pattern
+removes the main resource from the prequery's results; in an `OPTIONAL` it
+leaves the variable unbound; `FILTER NOT EXISTS` and `MINUS` are not checked, so
+they match regardless of visibility. A query cannot name a link value
+property such as `anything:hasOtherThingValue` in the complex schema (the type
+inspector rejects it), so link values never occur as values of a required
+pattern; they are the generated ones described below.
+
+The link values that the prequery generates automatically are not checked in
+the prequery, nor are the values that the main query returns. For these, the
+results of the main query are passed to
 `ConstructResponseUtilV2.splitMainResourcesAndValueRdfData`,
 which transforms a `SparqlConstructResponse` (a set of RDF triples)
 into a structure organized by main resource Iris. In this structure, dependent
 resources and values are nested and can be accessed via their main resource,
-and resources and values that the user does not have permission to see are
-filtered out. As a result, a page of results may contain fewer than the maximum
-allowed number of results per page, even if more pages of results are available.
+and values (and link values) that the user does not have permission to see are
+filtered out. This does not change the number of main resources, so a page
+has the maximum number of results unless it is the last one.
 
 `MainQueryResultProcessor.getRequestedValuesFromResultsWithFullGraphPattern`
 then filters out values that the user did not explicitly ask for in the input
@@ -282,9 +295,9 @@ query.
 
 Finally, `ConstructResponseUtilV2.createApiResponse` transforms the query
 results into an API response (a `ReadResourcesSequenceV2`). If the number
-of main resources found (even if filtered out because of permissions) is equal
-to the maximum allowed page size, the predicate
-`knora-api:mayHaveMoreResults: true` is included in the response.
+of rows that the prequery returned is equal to the maximum allowed page size,
+the predicate `knora-api:mayHaveMoreResults: true` is included in the response.
+The last page can be exactly full, so the next page may then be empty.
 
 ## Inference
 

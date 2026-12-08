@@ -19,6 +19,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2026-03-13T10:00:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -28,6 +29,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2025-11-24T09:46:30.814066Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -37,6 +39,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2025-11-24T09:46:24.126020Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -46,6 +49,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         rdf:predicate                 <http://www.knora.org/ontology/1612/Data#LinkProperty>;
         rdf:subject                   <http://rdfh.ch/1612/TfZ6cOzQThSMAkCoEeJFjA>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false;
         knora-base:valueCreationDate  "2025-11-24T09:32:35.114097Z"^^xsd:dateTime;
@@ -60,6 +64,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         rdf:predicate                 <http://www.knora.org/ontology/1612/Data#LinkProperty>;
         rdf:subject                   <http://rdfh.ch/1612/wQtVscpOTt-Sc_cH-dQL-w>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false;
         knora-base:valueCreationDate  "2025-11-24T09:32:22.911407Z"^^xsd:dateTime;
@@ -71,6 +76,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/wQtVscpOTt-Sc_cH-dQL-w/values/Gk8jTn2xQ1uYmLpZaB4cWw>
         rdf:type                        knora-base:GeolocationValue;
         knora-base:attachedToUser       <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet     <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions       "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted            false;
         knora-base:valueCreationDate    "2025-11-24T09:32:03.341988Z"^^xsd:dateTime;
@@ -82,6 +88,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/wQtVscpOTt-Sc_cH-dQL-w/values/LMXaR3dATMmn5s6NgLn1Ww>
         rdf:type                        knora-base:GeonameValue;
         knora-base:attachedToUser       <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet     <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions       "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted            false;
         knora-base:valueCreationDate    "2025-11-24T09:32:03.341988Z"^^xsd:dateTime;
@@ -93,6 +100,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/wQtVscpOTt-Sc_cH-dQL-w/values/ecf3pqd6Q6KhE8lHOfNhBQ>
         rdf:type                      knora-base:TextValue;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:hasTextValueType   knora-base:UnformattedText;
         knora-base:isDeleted          false;
@@ -122,6 +130,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/wQtVscpOTt-Sc_cH-dQL-w/values/Yf0Pk37ETLOcTVLL_YOYxA>
         rdf:type                      knora-base:TextValue;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:hasTextValueType   knora-base:FormattedText;
         knora-base:isDeleted          false;
@@ -136,6 +145,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/wQtVscpOTt-Sc_cH-dQL-w/values/ACcXqYjOQxu8Q-WrRQOR4Q>
         rdf:type                      knora-base:ListValue;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false;
         knora-base:valueCreationDate  "2025-11-24T09:32:03.341988Z"^^xsd:dateTime;
@@ -147,6 +157,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/wQtVscpOTt-Sc_cH-dQL-w/values/5DQvCd4-SjiAu--9BjjA6A>
         rdf:type                      knora-base:TextValue;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:hasTextValueType   knora-base:UnformattedText;
         knora-base:isDeleted          false;
@@ -177,6 +188,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2025-11-24T09:32:03.341988Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false;
         knora-base:lastModificationDate
@@ -190,12 +202,14 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2025-11-24T09:29:32.559220Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
 <http://rdfh.ch/1612/Resource3DeepList/values/DeepListVal>
         rdf:type                      knora-base:ListValue;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false;
         knora-base:valueCreationDate  "2025-11-24T09:29:32.559220Z"^^xsd:dateTime;
@@ -207,6 +221,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/TfZ6cOzQThSMAkCoEeJFjA/values/gAXaUlRMTNC15dXxfijJkQ>
         rdf:type                        knora-base:GeonameValue;
         knora-base:attachedToUser       <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet     <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions       "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted            false;
         knora-base:valueCreationDate    "2025-11-24T09:29:32.559220Z"^^xsd:dateTime;
@@ -218,6 +233,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/TfZ6cOzQThSMAkCoEeJFjA/values/CekMbBRlSXaNh2XjDVo1vA>
         rdf:type                      knora-base:TextValue;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:hasTextValueType   knora-base:UnformattedText;
         knora-base:isDeleted          false;
@@ -277,6 +293,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/TfZ6cOzQThSMAkCoEeJFjA/values/lbL9HBh9RdONi97gkXJUcw>
         rdf:type                      knora-base:TextValue;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:hasTextValueType   knora-base:FormattedText;
         knora-base:isDeleted          false;
@@ -291,6 +308,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/TfZ6cOzQThSMAkCoEeJFjA/values/HI_gRiwARLqmfdsodKlY1w>
         rdf:type                      knora-base:ListValue;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false;
         knora-base:valueCreationDate  "2025-11-24T09:29:32.559220Z"^^xsd:dateTime;
@@ -302,6 +320,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/TfZ6cOzQThSMAkCoEeJFjA/values/RDavpCfpTGugZaH2OpbyWA>
         rdf:type                      knora-base:TextValue;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:hasTextValueType   knora-base:UnformattedText;
         knora-base:isDeleted          false;
@@ -330,6 +349,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2025-11-24T09:29:32.559220Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false;
         knora-base:lastModificationDate
@@ -377,6 +397,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2026-05-01T10:00:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -386,6 +407,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2026-05-01T10:01:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -395,6 +417,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2026-05-01T10:02:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -404,6 +427,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2026-05-01T10:03:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -413,6 +437,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2026-05-01T10:04:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -422,6 +447,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2026-05-01T10:05:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -434,6 +460,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2026-05-01T10:06:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -443,6 +470,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2026-05-01T10:07:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -479,6 +507,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/FootnoteResource/values/FootnoteTextVal>
         rdf:type                      knora-base:TextValue;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:hasTextValueType   knora-base:FormattedText;
         knora-base:isDeleted          false;
@@ -500,6 +529,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2026-03-18T10:00:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -510,6 +540,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject      <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser         <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate           "2026-03-19T10:00:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet       <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions         "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted              false .
 
@@ -526,6 +557,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:valueCreationDate  "2026-03-19T10:00:00.000000Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false .
 
@@ -553,6 +585,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         rdf:predicate                 <http://www.knora.org/ontology/1612/Data#LinkProperty>;
         rdf:subject                   <http://rdfh.ch/1612/TfZ6cOzQThSMAkCoEeJFjA>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          true;
         knora-base:deleteDate         "2025-11-25T10:00:00.000000Z"^^xsd:dateTime;
@@ -565,6 +598,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
 <http://rdfh.ch/1612/TfZ6cOzQThSMAkCoEeJFjA/values/SJi4NhMaQSOjHuW4xYQ0hw>
         rdf:type                      knora-base:TextValue;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:hasTextValueType   knora-base:UnformattedText;
         knora-base:isDeleted          true;
@@ -597,6 +631,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         knora-base:attachedToProject  <http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
         knora-base:creationDate       "2025-11-24T09:46:24.126020Z"^^xsd:dateTime;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          true;
         knora-base:deleteDate         "2025-11-26T10:00:00.000000Z"^^xsd:dateTime .
@@ -607,6 +642,7 @@ PREFIX xsd:         <http://www.w3.org/2001/XMLSchema#>
         rdf:predicate                 <http://www.knora.org/ontology/1612/Data#LinkProperty>;
         rdf:subject                   <http://rdfh.ch/1612/TfZ6cOzQThSMAkCoEeJFjA>;
         knora-base:attachedToUser     <http://rdfh.ch/users/NK3AQVhRS-mciGJN3vF2fQ>;
+        knora-base:hasPermissionSet   <http://rdfh.ch/permissionsets/v1/47656d5c0a0d762021cbed4982d40eb2>;
         knora-base:hasPermissions     "CR knora-admin:ProjectAdmin|D knora-admin:ProjectMember";
         knora-base:isDeleted          false;
         knora-base:valueCreationDate  "2025-11-24T09:32:35.114097Z"^^xsd:dateTime;

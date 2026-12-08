@@ -201,21 +201,37 @@ that refer to events that took place within a certain date range.
 
 ## Permission Checking
 
-Each matching resource is returned with the values that the user has
-permission to see. If the user does not have permission to see a matching
-main resource, it is hidden in the results. If a user does not have
-permission to see a matching dependent resource, the link value is hidden.
+The prequery checks that the user has permission to see the main resource,
+and every value and link target that a required pattern of the query
+matches. Each is checked against its own project's permissions. The rules:
+
+- If a required pattern matches a resource, value or link target that the
+  user cannot see, that match does not count, so the main resource is not
+  returned through it.
+- In an `OPTIONAL` block, a resource or value that the user cannot see leaves
+  its variable unbound, as if there were no match.
+- `FILTER NOT EXISTS` and `MINUS` match regardless of visibility: a resource
+  or value the user cannot see still excludes the main resource.
+
+Counts and pages therefore contain only resources that the user can see as
+matching the query.
+
+Values returned with a resource, and the link values that the API generates
+automatically for link properties, are checked after the query. A value that
+the user cannot see is left out of the returned resource, and if a link
+target cannot be seen, its link value is left out.
 
 ## Paging
 
 Gravsearch results are returned in pages. The maximum number of main
 resources per page is determined by the API (and can be configured
 in `application.conf` via the setting `app/v2/resources-sequence/results-per-page`).
-If some resources have been filtered out because the user does not have
-permission to see them, a page could contain fewer results, or no results.
-If it is possible that more results are available in subsequent pages,
+Because only resources the user can see are matched, a page contains the
+maximum number of results unless it is the last one.
+If a page is full, more results may be available in subsequent pages, and
 the Gravsearch response will contain the predicate `knora-api:mayHaveMoreResults`
-with the boolean value `true`, otherwise it will not contain this predicate.
+with the boolean value `true`; otherwise it will not contain this predicate.
+A full last page also sets the predicate, so the following page may be empty.
 Therefore, to retrieve all available results, the client must request each page
 one at a time, until the response does not contain `knora-api:mayHaveMoreResults`.
 

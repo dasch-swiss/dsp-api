@@ -14,10 +14,12 @@ import org.knora.webapi.E2EZSpec
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.transformers.OntologyInferencer
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionRunner
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
@@ -30,6 +32,7 @@ class GravsearchToCountPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTe
   private def transformQueryWithInference(
     query: String,
     limitResultsToProject: Option[ProjectIri] = None,
+    user: User = SystemUser,
   ): ZIO[
     AppConfig & QueryTraverser & GravsearchTypeInspectionRunner & OntologyInferencer & InferenceOptimizationService &
       OntologyRepo & KnoraProjectService,
@@ -45,6 +48,7 @@ class GravsearchToCountPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTe
           querySchema,
           appConfig.v2.fulltextSearch.searchValueMinLength,
           luceneScope,
+          user,
         ),
       dropOrderBy = true,
       limitResultsToProject = limitResultsToProject,
@@ -151,6 +155,18 @@ class GravsearchToCountPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTe
     ) {
       transformQueryWithInference(inputQueryWithDecimalOptionalSortCriterionAndFilterComplex)
         .map(actual => assertGolden(actual.toSparql, "decimalOptionalSortCriterionAndFilterComplex"))
+    },
+    test("count only the resources the user can read") {
+      transformQueryWithInference(
+        GravsearchInferencePipelineTestSupport.queryListNodeAnchor,
+        user = GravsearchInferencePipelineTestSupport.knownUser,
+      ).map(actual => assertGolden(actual.toSparql, "readChecksKnownUser"))
+    },
+    test("count only the matchFulltext hits of a type UNION that the user can read") {
+      transformQueryWithInference(
+        GravsearchInferencePipelineTestSupport.queryTypeUnionMatchFulltext,
+        user = GravsearchInferencePipelineTestSupport.anonymousUser,
+      ).map(actual => assertGolden(actual.toSparql, "readChecksUnionMatchFulltext"))
     },
     test("transform a count query anchored on a list-node value") {
       transformQueryWithInference(GravsearchInferencePipelineTestSupport.queryListNodeAnchor)

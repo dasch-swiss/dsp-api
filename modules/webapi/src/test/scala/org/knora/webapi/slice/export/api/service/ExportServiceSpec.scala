@@ -210,6 +210,11 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       name = "http://www.knora.org/data/1612/funk",
     ),
     RdfDataObject(
+      path =
+        "webapi/src/test/resources/org/knora/webapi/slice/export/api/service/ExportServiceSpec-1612-permission-sets.ttl",
+      name = "http://www.knora.org/data/permissionsets",
+    ),
+    RdfDataObject(
       path = "webapi/src/test/resources/org/knora/webapi/slice/export/api/service/ExportServiceSpec-1612-admin.ttl",
       name = "http://www.knora.org/data/admin",
     ),
@@ -653,9 +658,13 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       .toSeq
 
     val stubFindResources: FindResourcesService = new FindResourcesService {
-      def findResources(p: KnoraProject, c: Option[ResourceClassIri]): Task[Seq[ResourceIri]] =
+      def findResources(p: KnoraProject, c: Option[ResourceClassIri], u: User): Task[Seq[ResourceIri]] =
         ZIO.succeed(Seq.empty)
-      def findResourceIrisOrderedByLabel(p: KnoraProject, c: ResourceClassIri): Task[Seq[(ResourceIri, String)]] =
+      def findResourceIrisOrderedByLabel(
+        p: KnoraProject,
+        c: ResourceClassIri,
+        u: User,
+      ): Task[Seq[(ResourceIri, String)]] =
         ZIO.succeed(fakeIris.map(iri => (iri, "")))
     }
 
@@ -852,9 +861,13 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
         // yielding a silently-truncated success instead of a 5xx.
         val failure                                    = new RuntimeException("setup failure")
         val failingFindResources: FindResourcesService = new FindResourcesService {
-          def findResources(p: KnoraProject, c: Option[ResourceClassIri]): Task[Seq[ResourceIri]] =
+          def findResources(p: KnoraProject, c: Option[ResourceClassIri], u: User): Task[Seq[ResourceIri]] =
             ZIO.succeed(Seq.empty)
-          def findResourceIrisOrderedByLabel(p: KnoraProject, c: ResourceClassIri): Task[Seq[(ResourceIri, String)]] =
+          def findResourceIrisOrderedByLabel(
+            p: KnoraProject,
+            c: ResourceClassIri,
+            u: User,
+          ): Task[Seq[(ResourceIri, String)]] =
             ZIO.fail(failure)
         }
         for {
@@ -909,9 +922,13 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           )
 
         val legalFindResources: FindResourcesService = new FindResourcesService {
-          def findResources(p: KnoraProject, c: Option[ResourceClassIri]): Task[Seq[ResourceIri]] =
+          def findResources(p: KnoraProject, c: Option[ResourceClassIri], u: User): Task[Seq[ResourceIri]] =
             ZIO.succeed(Seq.empty)
-          def findResourceIrisOrderedByLabel(p: KnoraProject, c: ResourceClassIri): Task[Seq[(ResourceIri, String)]] =
+          def findResourceIrisOrderedByLabel(
+            p: KnoraProject,
+            c: ResourceClassIri,
+            u: User,
+          ): Task[Seq[(ResourceIri, String)]] =
             ZIO.succeed(Seq((iri1, "Alice"), (iri2, "Bob")))
         }
 
@@ -972,9 +989,13 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
         val iri = ResourceIri.from("http://rdfh.ch/0001/no-legal-1").fold(e => throw new RuntimeException(e), identity)
 
         val noLegalFindResources: FindResourcesService = new FindResourcesService {
-          def findResources(p: KnoraProject, c: Option[ResourceClassIri]): Task[Seq[ResourceIri]] =
+          def findResources(p: KnoraProject, c: Option[ResourceClassIri], u: User): Task[Seq[ResourceIri]] =
             ZIO.succeed(Seq.empty)
-          def findResourceIrisOrderedByLabel(p: KnoraProject, c: ResourceClassIri): Task[Seq[(ResourceIri, String)]] =
+          def findResourceIrisOrderedByLabel(
+            p: KnoraProject,
+            c: ResourceClassIri,
+            u: User,
+          ): Task[Seq[(ResourceIri, String)]] =
             ZIO.succeed(Seq((iri, "NoLegal")))
         }
 

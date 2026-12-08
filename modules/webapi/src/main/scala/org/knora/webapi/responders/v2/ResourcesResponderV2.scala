@@ -797,6 +797,7 @@ final class ResourcesResponderV2(
                           outbound,
                           excludePropertyInternal,
                           appConfig.v2.graphRoute.maxGraphBreadth,
+                          requestingUser,
                         ),
                       ),
                     )

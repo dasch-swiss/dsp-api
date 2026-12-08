@@ -17,11 +17,13 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.maintenance.MaintenanceService
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.PermissionSetConsistencyResponse
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.ReplaceUserIriRequest
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.ProjectsWithBakfilesReport
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.backfillValueHasXmlAction
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.checkStandoffLinkRefCountsAction
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.fixTopLeftAction
+import org.knora.webapi.slice.resources.repo.PermissionSetConsistency
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
 import org.knora.webapi.slice.resources.service.ValueHasXmlBackfillService
 
@@ -30,6 +32,7 @@ final case class MaintenanceRestService(
   private val projectService: KnoraProjectService,
   private val valueHasXmlBackfillService: ValueHasXmlBackfillService,
   private val standoffLinkRefCountService: StandoffLinkRefCountService,
+  private val permissionSetConsistency: PermissionSetConsistency,
 ) {
 
   def executeMaintenanceAction(user: User)(action: String, jsonMaybe: Option[Json]): Task[Unit] =
@@ -57,6 +60,9 @@ final case class MaintenanceRestService(
       report <- getParamsAs[ProjectsWithBakfilesReport](topLeftParams, fixTopLeftAction)
       _      <- maintenanceService.fixTopLeftDimensions(report).logError.forkDaemon
     } yield ()
+
+  def checkPermissionSetConsistency: Task[PermissionSetConsistencyResponse] =
+    permissionSetConsistency.check.map(PermissionSetConsistencyResponse.from)
 
   def replaceUserIri(user: User)(req: ReplaceUserIriRequest): Task[Unit] =
     for {

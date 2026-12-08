@@ -1,0 +1,26 @@
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+SELECT (count(distinct ?resource) as ?count)
+WHERE {
+    ?resource <http://jena.apache.org/text#query> (rdfs:label "Anton*" 1000000) .
+    ?resource knora-base:creationDate ?resourceCreationDate .
+    ?resource <http://www.knora.org/ontology/knora-base#attachedToProject> ?labelProject .
+    FILTER(BOUND(?labelProject) && EXISTS {
+      {
+        ?resource <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+        {
+          GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+          VALUES (?labelProject ?permissionSetReadCheckPrincipal) {
+            (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+            (UNDEF <http://www.knora.org/ontology/knora-admin#KnownUser>)
+          }
+        }
+        UNION
+        {
+          GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel <http://www.knora.org/ontology/knora-admin#Creator> }
+          ?resource <http://www.knora.org/ontology/knora-base#attachedToUser> <http://rdfh.ch/users/known> .
+        }
+      }
+    })
+    FILTER NOT EXISTS { ?resource knora-base:isDeleted true . }
+}

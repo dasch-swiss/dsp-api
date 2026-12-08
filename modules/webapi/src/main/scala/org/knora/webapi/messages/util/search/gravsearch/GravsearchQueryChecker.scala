@@ -183,15 +183,15 @@ object GravsearchQueryChecker {
   // so it would let a nested statement through.
   private def containsMainResourceStatement(patterns: Seq[QueryPattern]): Boolean =
     patterns.exists {
-      case statementPattern: StatementPattern                   => isMainResourcePredicate(statementPattern.pred)
-      case GraphPattern(_, statementPattern)                    => isMainResourcePredicate(statementPattern.pred)
-      case UnionPattern(blocks)                                 => blocks.exists(containsMainResourceStatement)
-      case OptionalPattern(nested)                              => containsMainResourceStatement(nested)
-      case FilterNotExistsPattern(nested)                       => containsMainResourceStatement(nested)
-      case MinusPattern(nested)                                 => containsMainResourceStatement(nested)
-      case GroupPattern(nested)                                 => containsMainResourceStatement(nested)
-      case SubSelectPattern(_, nested)                          => containsMainResourceStatement(nested)
-      case _: FilterPattern | _: BindPattern | _: ValuesPattern => false
+      case statementPattern: StatementPattern                                                   => isMainResourcePredicate(statementPattern.pred)
+      case GraphPattern(_, statementPattern)                                                    => isMainResourcePredicate(statementPattern.pred)
+      case UnionPattern(blocks)                                                                 => blocks.exists(containsMainResourceStatement)
+      case OptionalPattern(nested)                                                              => containsMainResourceStatement(nested)
+      case FilterNotExistsPattern(nested)                                                       => containsMainResourceStatement(nested)
+      case MinusPattern(nested)                                                                 => containsMainResourceStatement(nested)
+      case GroupPattern(nested)                                                                 => containsMainResourceStatement(nested)
+      case SubSelectPattern(_, nested)                                                          => containsMainResourceStatement(nested)
+      case _: FilterPattern | _: BindPattern | _: ValuesPattern | _: PermissionReadCheckPattern => false
     }
 
   /**
@@ -238,6 +238,35 @@ object GravsearchQueryChecker {
         _                 <- topLevelStatements.flatMap(checkMarksSameVariable(constructVariable)).headOption.toLeft(())
       } yield query.copy(whereClause = query.whereClause.copy(patterns = otherPatterns))
   }
+
+  // The read check's own variables (`PermissionSetReadCheck`); a user variable of that name would be joined with them.
+  // Names with `__`, which the generated project variables use, are already rejected by the parser.
+  private def isReservedVariableName(name: String): Boolean = name.startsWith("permissionSetReadCheck")
+
+  private def variablesIn(patterns: Seq[QueryPattern]): Set[QueryVariable] =
+    patterns.flatMap {
+      case StatementPattern(subj, pred, obj)  => Seq(subj, pred, obj).flatMap(_.getVariables)
+      case FilterPattern(expression)          => expression.getVariables
+      case BindPattern(variable, expression)  => expression.getVariables + variable
+      case ValuesPattern(variable, _)         => Set(variable)
+      case UnionPattern(blocks)               => blocks.flatMap(variablesIn)
+      case OptionalPattern(nested)            => variablesIn(nested)
+      case FilterNotExistsPattern(nested)     => variablesIn(nested)
+      case MinusPattern(nested)               => variablesIn(nested)
+      case GroupPattern(nested)               => variablesIn(nested)
+      case SubSelectPattern(variable, nested) => variablesIn(nested) + variable
+      case GraphPattern(_, statementPattern)  => variablesIn(Seq(statementPattern))
+      case _: PermissionReadCheckPattern      => Set.empty[QueryVariable]
+    }.toSet
+
+  /** Rejects a query that uses a variable name reserved for the generated read checks. */
+  def checkNoReservedVariableNames(query: ConstructQuery): Either[GravsearchException, Unit] =
+    (variablesIn(query.constructClause.statements) ++ variablesIn(query.whereClause.patterns) ++
+      query.orderBy.map(_.queryVariable)).find(v => isReservedVariableName(v.variableName)) match {
+      case Some(variable) =>
+        Left(GravsearchException(s"The variable name ${variable.toSparql} is reserved and cannot be used"))
+      case None => Right(())
+    }
 
   // A set of predicates that aren't allowed in Gravsearch.
   val forbiddenPredicates: Set[IRI] = Set(

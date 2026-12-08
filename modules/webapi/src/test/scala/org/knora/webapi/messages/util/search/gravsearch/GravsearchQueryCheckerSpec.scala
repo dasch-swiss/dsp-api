@@ -81,6 +81,28 @@ class GravsearchQueryCheckerSpec extends ZIOSpecDefault {
         assertTrue(nested.map(rejection(mainThing, _)).forall(_ == Left(expected)))
       },
     ),
+    suite("checkNoReservedVariableNames")(
+      test("rejects variable names reserved for the read check, wherever they occur") {
+        val reserved = Seq(
+          "?thing anything:hasInteger ?permissionSetReadCheckSet .",
+          "OPTIONAL { ?thing anything:hasInteger ?permissionSetReadCheckLevel . }",
+          "FILTER(?permissionSetReadCheckPrincipal = ?thing)",
+        )
+        val results =
+          reserved.map(where => GravsearchQueryChecker.checkNoReservedVariableNames(parse(mainThing, where)))
+        assertTrue(results.forall(_.left.exists(_.getMessage.contains("is reserved"))))
+      },
+      test("the parser rejects the names of the generated project variables") {
+        val result = scala.util.Try(parse(mainThing, "?thing anything:hasInteger ?int__readProject ."))
+        assertTrue(result.failed.toOption.exists(_.getMessage.contains("Invalid variable name")))
+      },
+      test("accepts ordinary variable names") {
+        assertTrue(
+          GravsearchQueryChecker
+            .checkNoReservedVariableNames(parse(mainThing, "?thing anything:hasInteger ?int .")) == Right(()),
+        )
+      },
+    ),
     suite("mainResourceVariable")(
       test("returns the variable marked in the CONSTRUCT clause") {
         val actual = GravsearchQueryChecker.mainResourceVariable(parse(mainThing, "").constructClause)

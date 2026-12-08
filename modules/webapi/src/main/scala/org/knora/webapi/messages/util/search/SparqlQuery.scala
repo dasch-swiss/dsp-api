@@ -6,6 +6,7 @@
 package org.knora.webapi.messages.util.search
 
 import dsp.errors.GravsearchException
+import org.knora.sparqlbuilder.Fragment
 import org.knora.webapi.*
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
@@ -446,6 +447,25 @@ case class CoalesceFunction(args: Seq[Entity]) extends Expression {
  */
 case class FilterPattern(expression: Expression) extends QueryPattern {
   override def toSparql: String = s"FILTER(${expression.toSparql})\n"
+}
+
+/**
+ * A `FILTER` that keeps a solution only if the requesting user may read `obj`, as rendered by
+ * [[org.knora.webapi.slice.resources.repo.PermissionSetReadCheck]]. The check is empty for users who read everything,
+ * and the generator then emits no node at all.
+ *
+ * It is evaluated against the bindings of the group it sits in, so it must stay in the same group as the patterns
+ * that bind `obj` and `project`: inside an `OPTIONAL` it only unbinds the optional part. It fails closed when
+ * `project` is unbound. [[org.knora.webapi.messages.util.search.gravsearch.transformers.PrequeryPatternOrdering]]
+ * ranks it with the `FILTER`s, and no pass looks inside it.
+ *
+ * @param obj     the checked resource or value.
+ * @param project the variable bound to the project that `obj`'s resource is attached to.
+ * @param check   the rendered check.
+ */
+case class PermissionReadCheckPattern(obj: QueryVariable, project: QueryVariable, check: Fragment)
+    extends QueryPattern {
+  override def toSparql: String = check.renderLn
 }
 
 /**

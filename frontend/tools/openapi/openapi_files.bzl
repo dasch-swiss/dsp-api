@@ -155,6 +155,8 @@ OPENAPI_FILES = [
     "model/permission-delete-response-adm.ts",
     "model/permission-get-response-adm.ts",
     "model/permission-info-adm.ts",
+    "model/permission-set-consistency-response.ts",
+    "model/permission-set-mismatch.ts",
     "model/permissions-data-adm.ts",
     "model/permissions-for-project-get-response-adm.ts",
     "model/plain-string-literal-v2.ts",

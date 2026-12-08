@@ -19,6 +19,7 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
+import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.messages.util.search.QueryTraverser
 import org.knora.webapi.messages.util.search.gravsearch.prequery.InferenceOptimizationService
 import org.knora.webapi.messages.util.search.gravsearch.transformers.ConstructTransformer
@@ -201,11 +202,11 @@ class GravsearchFulltextBreadthGuardSpec extends E2EZSpec {
         responder       <- responderWith(probe)
         regionClass     <- classIri("http://api.knora.org/ontology/knora-api/v2#Region")
         bookClass       <- classIri("http://0.0.0.0:3333/ontology/0803/incunabula/v2#book")
-        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, None, None)
-        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, Some(regionClass), None)
+        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, None, None, SystemUser)
+        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, Some(regionClass), None, SystemUser)
         unscoped        <- probes.get
-        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, Some(bookClass), None)
-        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, Some(bookClass), None)
+        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, Some(bookClass), None, SystemUser)
+        _               <- responder.fulltextSearchCountV2("Zeitgl*", None, Some(bookClass), None, SystemUser)
         probed          <- probes.get
       } yield assertTrue(unscoped == 1, probed == 2)
     },

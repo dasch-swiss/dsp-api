@@ -13,6 +13,7 @@ import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.slice.api.admin.MessageResponse
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.resources.service.PermissionSetBackfill
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 final case class StoreRestService(
@@ -20,6 +21,7 @@ final case class StoreRestService(
   triplestoreService: TriplestoreService,
   ontologyCache: OntologyCache,
   cacheManager: CacheManager,
+  permissionSetBackfill: PermissionSetBackfill,
 ) {
 
   /**
@@ -42,6 +44,7 @@ final case class StoreRestService(
            }
       _ <- ZIO.logWarning(s"Resetting triplestore content with ${objs.map(_.name).mkString(", ")}")
       _ <- triplestoreService.resetTripleStoreContent(objs, prependDefaults).logError
+      _ <- permissionSetBackfill.runIfNeeded.logError
       _ <- ontologyCache.refreshCache().logError
       _ <- cacheManager.clearAll()
     } yield MessageResponse("success")

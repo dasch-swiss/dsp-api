@@ -8,6 +8,7 @@ package org.knora.webapi.slice.resources.repo
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.slice.admin.domain.model.User
 
 /**
  * Builds SELECT queries to retrieve graph data for resource link traversal.
@@ -51,12 +52,14 @@ object GetGraphDataQuery {
    * @param outbound                 true to get outbound links, false to get inbound links
    * @param maybeExcludeLinkProperty if provided, a link property to exclude from results
    * @param limit                    the maximum number of edges to return
+   * @param user                     the requesting user; only nodes and link values they can read are returned
    */
   def buildTraversal(
     startNodeIri: IRI,
     outbound: Boolean,
     maybeExcludeLinkProperty: Option[SmartIri],
     limit: Int,
+    user: User,
   ): String = {
     val startNode = Iri.unsafeFrom(startNodeIri)
 
@@ -75,6 +78,16 @@ object GetGraphDataQuery {
                     |rdf:predicate ?linkProp ;
                     |rdf:object $startNode .""",
         )
+
+    // A link value is read in the project of its source node. The outbound start node is an Iri, not a Variable,
+    // so its project is bound by hand instead of through PermissionSetReadCheck.withOwnerProject.
+    val readableNode      = PermissionSetReadCheck(Variable("node"), Variable("nodeProject"), user)
+    val readableLinkValue =
+      if (outbound)
+        sparql"""|$startNode knora-base:attachedToProject ?linkValueProject .
+                  |${PermissionSetReadCheck(Variable("linkValue"), Variable("linkValueProject"), user)}"""
+          .unless(PermissionSetReadCheck.isUnchecked(user))
+      else PermissionSetReadCheck(Variable("linkValue"), Variable("nodeProject"), user)
 
     sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
               |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -108,6 +121,8 @@ object GetGraphDataQuery {
               |        knora-base:hasPermissions ?nodePermissions .
               |  ?linkValue knora-base:attachedToUser ?linkValueCreator ;
               |             knora-base:hasPermissions ?linkValuePermissions .
+              |  $readableNode
+              |  $readableLinkValue
               |}
               |LIMIT ${Literal.int(limit)}""".render
   }

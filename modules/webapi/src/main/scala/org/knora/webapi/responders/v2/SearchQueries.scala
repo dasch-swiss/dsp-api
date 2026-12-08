@@ -7,7 +7,10 @@ package org.knora.webapi.responders.v2
 
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.resources.repo.PermissionSetReadCheck
+import org.knora.webapi.slice.resources.repo.ValueObjectPredicates
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
@@ -26,14 +29,19 @@ object SearchQueries {
     dataGraphs.fold(lookup)(_.scope(lookup))
   }
 
+  // Inside the query so that COUNT and LIMIT/OFFSET see only readable resources.
+  private def readableResource(user: User): Fragment =
+    PermissionSetReadCheck.withOwnerProject(Variable("resource"), Variable("resource"), Variable("labelProject"), user)
+
   /*
    * Both label queries below emit the same optional project scope and resource-class restriction.
    *
    * `dataGraphs` are the data graphs the search is scoped to: of the project it is limited to, or of the project whose
    * ontology defines the class restriction, or both intersected. They wrap only the `text:query` statement
    * in `GRAPH <g> { }` (labelLookupClause); every other pattern stays outside, since the class walk reads ontology
-   * graphs and a wider GRAPH returns no rows. No `attachedToProject` is emitted: a label hit is the resource itself, and
-   * a resource lives in its project's data graph (the one-graph rule), so the join would only repeat the scope. An
+   * graphs and a wider GRAPH returns no rows. No `attachedToProject` restriction is emitted: a label hit is the
+   * resource itself, and a resource lives in its project's data graph (the one-graph rule), so it would only repeat
+   * the scope; the read check binds `attachedToProject` only to find the project its grants apply in. An
    * unknown project never reaches these builders: the responder answers it with no results
    * (docs/adr/0012-graph-scoped-lucene-text-lookups.md).
    *
@@ -64,6 +72,7 @@ object SearchQueries {
     luceneQuery: FusekiLucenceQuery,
     dataGraphs: Option[DataGraphs],
     limitToResourceClass: Option[ResourceClassIri],
+    user: User,
   ): Select =
     Select(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -72,6 +81,7 @@ object SearchQueries {
                |WHERE {
                |    ${labelLookupClause(luceneQuery, dataGraphs)}
                |    ?resource knora-base:creationDate ?resourceCreationDate .
+               |    ${readableResource(user)}
                |    ${limitToResourceClass.whenSome(cls => sparql"""|?resource a ?resourceClass .
                      |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.smartIri.toInternalSchema.toIri)} .""")}
                |    FILTER NOT EXISTS { ?resource knora-base:isDeleted true . }
@@ -96,6 +106,7 @@ object SearchQueries {
     limitToResourceClass: Option[ResourceClassIri],
     limit: Int,
     offset: Int,
+    user: User,
   ): Construct =
     Construct(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -120,6 +131,7 @@ object SearchQueries {
                |        WHERE {
                |            ${labelLookupClause(luceneQuery, dataGraphs)}
                |            ?resource rdfs:label ?label .
+               |            ${readableResource(user)}
                |            ${limitToResourceClass.whenSome(cls => sparql"""|?resource a ?resourceClass .
                      |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.smartIri.toInternalSchema.toIri)} .""")}
                |            FILTER NOT EXISTS { ?resource knora-base:isDeleted true . }
@@ -144,7 +156,7 @@ object SearchQueries {
                |        ?valueObjectType rdfs:subClassOf* knora-base:Value .
                |        FILTER(?valueObjectType != knora-base:LinkValue)
                |        FILTER NOT EXISTS { ?valueObject knora-base:isDeleted true . }
-               |        FILTER(?valueObjectProperty != knora-base:valueHasStandoff)
+               |        ${ValueObjectPredicates.keepingPermissions}
                |    }
                |}""".render,
     )

@@ -14,10 +14,12 @@ import zio.json.*
 import zio.json.ast.*
 
 import org.knora.webapi.slice.admin.domain.model.UserIri
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.PermissionSetConsistencyResponse
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.ReplaceUserIriRequest
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.Policy
+import org.knora.webapi.slice.resources.repo.PermissionSetConsistencyReport
 
 final class MaintenanceEndpoints(baseEndpoints: BaseEndpoints) {
 
@@ -44,6 +46,18 @@ final class MaintenanceEndpoints(baseEndpoints: BaseEndpoints) {
     .out(statusCode(StatusCode.Accepted))
     .description(s"Execute a maintenance action. ${Policy.SystemAdmin.requirement}")
 
+  val getPermissionSetConsistency = baseEndpoints.systemAdminPolicyEndpoint.get
+    .in(maintenanceBase / "permission-sets" / "consistency")
+    .out(jsonBody[PermissionSetConsistencyResponse])
+    .description(
+      "Check that every object has a permission-set link if and only if it has a permissions literal, and that the " +
+        "linked set is the one of the literal. The check scans the data graphs of the whole triplestore and the " +
+        "request waits for it: on a large store it can take minutes (bounded by " +
+        "`app.triplestore.permission-set-backfill-timeout`, default 10 minutes). `consistent` is true when nothing is " +
+        s"wrong. The mismatches are listed up to a limit of ${PermissionSetConsistencyResponse.ExampleLimit}; " +
+        s"`mismatchedCount` is the full number. ${Policy.SystemAdmin.requirement}",
+    )
+
   val postReplaceUserIri = baseEndpoints.systemAdminPolicyEndpoint.post
     .in(maintenanceBase / "users" / "replace-iri")
     .in(jsonBody[ReplaceUserIriRequest])
@@ -65,6 +79,35 @@ final class MaintenanceEndpoints(baseEndpoints: BaseEndpoints) {
 
 object MaintenanceEndpoints {
   val layer = ZLayer.derive[MaintenanceEndpoints]
+
+  final case class PermissionSetMismatch(literal: String, linked: String, expected: Option[String])
+  object PermissionSetMismatch {
+    given JsonCodec[PermissionSetMismatch] = DeriveJsonCodec.gen
+    given Schema[PermissionSetMismatch]    = Schema.derived
+  }
+
+  final case class PermissionSetConsistencyResponse(
+    consistent: Boolean,
+    mismatchedCount: Int,
+    mismatched: List[PermissionSetMismatch],
+    literalsWithoutLink: Long,
+    linksWithoutLiteral: Long,
+  )
+  object PermissionSetConsistencyResponse {
+    val ExampleLimit = 100
+
+    def from(report: PermissionSetConsistencyReport): PermissionSetConsistencyResponse =
+      PermissionSetConsistencyResponse(
+        report.isConsistent,
+        report.mismatched.size,
+        report.mismatched.take(ExampleLimit).map(m => PermissionSetMismatch(m.literal, m.linked, m.expected)),
+        report.literalsWithoutLink,
+        report.linksWithoutLiteral,
+      )
+
+    given JsonCodec[PermissionSetConsistencyResponse] = DeriveJsonCodec.gen
+    given Schema[PermissionSetConsistencyResponse]    = Schema.derived
+  }
 
   final case class ReplaceUserIriRequest(oldIri: UserIri, newIri: UserIri)
   object ReplaceUserIriRequest {

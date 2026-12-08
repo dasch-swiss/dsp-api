@@ -19,6 +19,7 @@ import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInsp
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil
 import org.knora.webapi.messages.util.search.gravsearch.types.NonPropertyTypeInfo
 import org.knora.webapi.messages.util.search.gravsearch.types.PropertyTypeInfo
+import org.knora.webapi.slice.admin.domain.model.User
 
 /**
  * Transforms a preprocessed CONSTRUCT query into a SELECT query that returns only the IRIs and sort order of the main resources that matched
@@ -30,6 +31,7 @@ import org.knora.webapi.messages.util.search.gravsearch.types.PropertyTypeInfo
  * @param querySchema          the ontology schema used in the input query.
  * @param appConfig             application configuration.
  * @param luceneScope           see [[AbstractPrequeryGenerator]].
+ * @param user                  the requesting user, see [[AbstractPrequeryGenerator]].
  */
 class GravsearchToPrequeryTransformer(
   constructClause: ConstructClause,
@@ -37,12 +39,14 @@ class GravsearchToPrequeryTransformer(
   querySchema: ApiV2Schema,
   appConfig: AppConfig,
   luceneScope: Option[LuceneScope],
+  user: User,
 ) extends AbstractPrequeryGenerator(
       constructClause = constructClause,
       typeInspectionResult = typeInspectionResult,
       querySchema = querySchema,
       searchValueMinLength = appConfig.v2.fulltextSearch.searchValueMinLength,
       luceneScope = luceneScope,
+      user = user,
     ) {
 
   /**

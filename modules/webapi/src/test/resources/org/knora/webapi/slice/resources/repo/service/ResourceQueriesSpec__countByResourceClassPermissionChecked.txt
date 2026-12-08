@@ -1,0 +1,28 @@
+PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+
+SELECT (COUNT(?s) AS ?count)
+WHERE {
+  GRAPH <http://www.knora.org/data/0001/anything> {
+    ?s a <http://www.knora.org/ontology/0001/anything#Thing> .
+    FILTER NOT EXISTS { ?s knora-base:isDeleted true . }
+  }
+  ?s <http://www.knora.org/ontology/knora-base#attachedToProject> ?resourceProject .
+  FILTER(BOUND(?resourceProject) && EXISTS {
+    {
+      ?s <http://www.knora.org/ontology/knora-base#hasPermissionSet> ?permissionSetReadCheckSet .
+      {
+        GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel ?permissionSetReadCheckPrincipal }
+        VALUES (?resourceProject ?permissionSetReadCheckPrincipal) {
+          (UNDEF <http://www.knora.org/ontology/knora-admin#UnknownUser>)
+          (UNDEF <http://www.knora.org/ontology/knora-admin#KnownUser>)
+          (<http://rdfh.ch/projects/0001> <http://www.knora.org/ontology/knora-admin#ProjectMember>)
+        }
+      }
+      UNION
+      {
+        GRAPH <http://www.knora.org/data/permissionsets> { ?permissionSetReadCheckSet ?permissionSetReadCheckLevel <http://www.knora.org/ontology/knora-admin#Creator> }
+        ?s <http://www.knora.org/ontology/knora-base#attachedToUser> <http://rdfh.ch/users/member> .
+      }
+    }
+  })
+}

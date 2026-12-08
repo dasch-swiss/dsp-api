@@ -39,6 +39,7 @@ class AppConfigSpec extends ZIOSpecDefault {
           appConfig.triplestore.searchTimeout == Duration.ofSeconds(60),
           appConfig.triplestore.viewRestrictionsTimeout == Duration.ofSeconds(40),
           appConfig.triplestore.viewRestrictionsCountTimeout == Duration.ofSeconds(120),
+          appConfig.triplestore.permissionSetBackfillTimeout == Duration.ofMinutes(10),
           appConfig.v2.fulltextSearch.probe.cap == 250000,
           appConfig.v2.fulltextSearch.probe.cacheCapacity == 1024,
           appConfig.v2.fulltextSearch.probe.cacheTtl == Duration.ofMinutes(10),
@@ -129,6 +130,10 @@ class AppConfigSpec extends ZIOSpecDefault {
     },
     test("reject a search-timeout that is not positive") {
       loadAppConfigWith("app.triplestore.search-timeout = 0 seconds").exit
+        .map(exit => assertTrue(exit.isFailure))
+    },
+    test("reject a permission-set-backfill-timeout that is not positive") {
+      loadAppConfigWith("app.triplestore.permission-set-backfill-timeout = 0 seconds").exit
         .map(exit => assertTrue(exit.isFailure))
     },
     test("reject a search-timeout above the gravsearch-timeout") {

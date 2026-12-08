@@ -12,6 +12,7 @@ import dsp.errors.InconsistentRepositoryDataException as InconsistentDataExcepti
 import org.knora.sparqlbuilder.Iri
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
@@ -23,16 +24,19 @@ trait FindResourcesService {
   def findResources(
     project: KnoraProject,
     classIri: Option[ResourceClassIri],
+    user: User,
   ): Task[Seq[ResourceIri]]
 
   def findResourcesByClass(
     project: KnoraProject,
     classIri: ResourceClassIri,
-  ): Task[Seq[ResourceIri]] = findResources(project, Some(classIri))
+    user: User,
+  ): Task[Seq[ResourceIri]] = findResources(project, Some(classIri), user)
 
   def findResourceIrisOrderedByLabel(
     project: KnoraProject,
     classIri: ResourceClassIri,
+    user: User,
   ): Task[Seq[(ResourceIri, String)]]
 }
 
@@ -45,11 +49,12 @@ final case class FindResourcesServiceLive(
   def findResources(
     project: KnoraProject,
     classIri: Option[ResourceClassIri],
+    user: User,
   ): Task[Seq[ResourceIri]] =
     for {
       sparql <- classIri match {
-                  case Some(iri) => buildClassQuery(project, iri)
-                  case None      => ZIO.succeed(buildAllResourcesQuery(project))
+                  case Some(iri) => buildClassQuery(project, iri, user)
+                  case None      => ZIO.succeed(buildAllResourcesQuery(project, user))
                 }
       rows <- triplestore.query(sparql).map(_.results.bindings)
       rows <- ZIO.foreach(rows) { row =>
@@ -81,11 +86,19 @@ final case class FindResourcesServiceLive(
 
   // The rendered SPARQL lives in FindResourcesQueries; all three queries there exclude deleted resources
   // (DEV-7008).
-  private def buildClassQuery(project: KnoraProject, classIri: ResourceClassIri): Task[Select] =
-    graphAndClassIrisFor(project, classIri).map(FindResourcesQueries.byClass)
+  private def buildClassQuery(project: KnoraProject, classIri: ResourceClassIri, user: User): Task[Select] =
+    graphAndClassIrisFor(project, classIri).map((graph, classIris) =>
+      FindResourcesQueries.byClass(graph, classIris, user),
+    )
 
-  private def buildClassQueryOrderedByLabel(project: KnoraProject, classIri: ResourceClassIri): Task[Select] =
-    graphAndClassIrisFor(project, classIri).map(FindResourcesQueries.byClassOrderedByLabel)
+  private def buildClassQueryOrderedByLabel(
+    project: KnoraProject,
+    classIri: ResourceClassIri,
+    user: User,
+  ): Task[Select] =
+    graphAndClassIrisFor(project, classIri).map((graph, classIris) =>
+      FindResourcesQueries.byClassOrderedByLabel(graph, classIris, user),
+    )
 
   // Returns (resourceIri, label) pairs sorted by (label, resourceIri) in the JVM. Label ordering is
   // case-sensitive lexicographic, matching the pre-streaming Scala `.sortBy(_.label)`; resourceIri is the
@@ -95,9 +108,10 @@ final case class FindResourcesServiceLive(
   def findResourceIrisOrderedByLabel(
     project: KnoraProject,
     classIri: ResourceClassIri,
+    user: User,
   ): Task[Seq[(ResourceIri, String)]] =
     for {
-      sparql <- buildClassQueryOrderedByLabel(project, classIri)
+      sparql <- buildClassQueryOrderedByLabel(project, classIri, user)
       rows   <- triplestore.query(sparql).map(_.results.bindings)
       pairs  <- ZIO.foreach(rows) { row =>
                  for {
@@ -109,8 +123,8 @@ final case class FindResourcesServiceLive(
                }
     } yield pairs.sortBy { case (resourceIri, label) => (label, resourceIri.value) }
 
-  private def buildAllResourcesQuery(project: KnoraProject): Select =
-    FindResourcesQueries.allResources(Iri.unsafeFrom(projectService.getDataGraphForProject(project).value))
+  private def buildAllResourcesQuery(project: KnoraProject, user: User): Select =
+    FindResourcesQueries.allResources(Iri.unsafeFrom(projectService.getDataGraphForProject(project).value), user)
 }
 
 object FindResourcesService {
@@ -118,11 +132,16 @@ object FindResourcesService {
 
   val Empty = ZLayer.succeed[FindResourcesService](
     new FindResourcesService {
-      def findResources(project: KnoraProject, classIri: Option[ResourceClassIri]): Task[Seq[ResourceIri]] =
+      def findResources(
+        project: KnoraProject,
+        classIri: Option[ResourceClassIri],
+        user: User,
+      ): Task[Seq[ResourceIri]] =
         ZIO.succeed(Seq())
       def findResourceIrisOrderedByLabel(
         project: KnoraProject,
         classIri: ResourceClassIri,
+        user: User,
       ): Task[Seq[(ResourceIri, String)]] = ZIO.succeed(Seq())
     },
   )

@@ -775,9 +775,11 @@ final class ConstructResponseUtilV2(
    *
    * @param mainResourcesAndValueRdfData the query results.
    * @param orderByResourceIri           the order in which the resources should be returned. This sequence
-   *                                     contains the resource IRIs received from the triplestore before filtering
-   *                                     for permissions, but after filtering for duplicates.
-   * @param pageSizeBeforeFiltering      the number of resources returned before filtering for permissions and duplicates.
+   *                                     contains the resource IRIs received from the triplestore, after filtering
+   *                                     for duplicates.
+   * @param pageSizeBeforeFiltering      the number of results the prequery returned for the page; a full
+   *                                     page means that there may be more results. The prequery returns only resources the
+   *                                     user can read, so permissions do not shrink it.
    * @param mappings                     the mappings to convert standoff to XML, if any.
    * @param standoffSelection which standoff to read for text values.
    * @param calculateMayHaveMoreResults  if `true`, calculate whether there may be more results for the query.
@@ -819,7 +821,7 @@ final class ConstructResponseUtilV2(
     for {
       resources <- ZIO.collectAll(readResourceFutures)
 
-      // If we got a full page of results from the triplestore (before filtering for permissions), there
+      // If we got a full page of results from the triplestore (before resources the user cannot read are dropped), there
       // might be at least one more page of results that the user could request.
       mayHaveMoreResults =
         calculateMayHaveMoreResults && pageSizeBeforeFiltering == appConfig.v2.resourcesSequence.resultsPerPage

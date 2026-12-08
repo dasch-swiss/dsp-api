@@ -6,6 +6,8 @@
 package org.knora.webapi.slice.api.v3.export_
 
 import org.knora.sparqlbuilder.*
+import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.resources.repo.PermissionSetReadCheck
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
 
@@ -25,6 +27,10 @@ private[export_] object FindResourcesQueries {
   val labelVar: Variable       = Variable("label")
   private val classIriVar      = Variable("classIri")
 
+  // Unreadable resources are dropped here, so they are never fetched; empty for SystemAdmin and SystemUser.
+  private def readable(user: User): Fragment =
+    PermissionSetReadCheck.withOwnerProject(resourceIriVar, resourceIriVar, Variable("resourceProject"), user)
+
   /**
    * The resources of the given classes in the project's data graph.
    *
@@ -33,7 +39,7 @@ private[export_] object FindResourcesQueries {
    * subclasses across multiple ontologies). It is never empty (the class itself is always included), so the
    * `VALUES` clause — which rejects an empty list — always has something to render.
    */
-  def byClass(projectGraph: Iri, classIris: Seq[Iri]): Select =
+  def byClass(projectGraph: Iri, classIris: Seq[Iri], user: User): Select =
     Select.gravsearch(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |SELECT DISTINCT $resourceIriVar WHERE {
@@ -41,6 +47,7 @@ private[export_] object FindResourcesQueries {
                |    $resourceIriVar a $classIriVar .
                |    $resourceIriVar knora-base:isDeleted false .
                |  }
+               |  ${readable(user)}
                |  ${Fragments.values(classIriVar, classIris)}
                |}""".render,
     )
@@ -52,7 +59,7 @@ private[export_] object FindResourcesQueries {
    *
    * The same subclass-expansion invariant as [[byClass]] applies: `classIris` is pre-expanded and never empty.
    */
-  def byClassOrderedByLabel(projectGraph: Iri, classIris: Seq[Iri]): Select =
+  def byClassOrderedByLabel(projectGraph: Iri, classIris: Seq[Iri], user: User): Select =
     Select.gravsearch(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -62,6 +69,7 @@ private[export_] object FindResourcesQueries {
                |    $resourceIriVar knora-base:isDeleted false .
                |    OPTIONAL { $resourceIriVar rdfs:label $labelVar }
                |  }
+               |  ${readable(user)}
                |  ${Fragments.values(classIriVar, classIris)}
                |}""".render,
     )
@@ -70,7 +78,7 @@ private[export_] object FindResourcesQueries {
    * Every resource in the project's data graph. There is no class list to expand here, so this one does walk
    * `rdfs:subClassOf*` — to `knora-base:Resource`, which is what makes the query "all resources".
    */
-  def allResources(projectGraph: Iri): Select =
+  def allResources(projectGraph: Iri, user: User): Select =
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -80,6 +88,7 @@ private[export_] object FindResourcesQueries {
                |    $resourceIriVar a $classIriVar ;
                |      knora-base:isDeleted false .
                |  }
+               |  ${readable(user)}
                |  $classIriVar rdfs:subClassOf* knora-base:Resource .
                |}""".render,
       SparqlTimeout.Gravsearch,

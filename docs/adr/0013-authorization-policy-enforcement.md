@@ -144,8 +144,8 @@ JWT **Scope**, and a grant is a proof of one authorization decision, not an **Ad
       object of another.
 
 9. **Migration is complete, except the counts.** Every endpoint declares a policy, except the five gravsearch and
-   search count endpoints, which stay in the baseline until DEV-7718 filters counts by the caller's permissions and
-   migrates them to `ObjectAccess` (DEV-7725). The `ensure*` helpers of `AuthorizationRestService` that only the
+   search count endpoints, which stay in the baseline until they migrate to `ObjectAccess` (DEV-7725); their
+   counts already include only resources the caller can read, since the queries check read access themselves. The `ensure*` helpers of `AuthorizationRestService` that only the
    decision point used are private.
 
 10. **This refines, and does not reverse, the decision that authorization is deliberately distributed.**

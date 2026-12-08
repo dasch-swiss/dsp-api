@@ -10,6 +10,8 @@ import java.time.Instant
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.resources.domain.PermissionSet
+import org.knora.webapi.slice.resources.repo.PermissionSetTriples
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
@@ -123,23 +125,33 @@ private[service] object ValueQueries {
     val value       = Iri.unsafeFrom(valueIri.value)
     val permissions = Literal.string(newPermissions)
     val now         = Literal.dateTime(currentTime)
+    val set         = PermissionSet.unsafeFrom(newPermissions)
+    val setIri      = Iri.unsafeFrom(set.iri.value)
 
     Update(
-      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-               |
-               |WITH $graph
-               |DELETE {
-               |  $resource knora-base:lastModificationDate ?resourceLastModificationDate .
-               |  $value knora-base:hasPermissions ?currentValuePermissions .
-               |}
-               |INSERT {
-               |  $resource knora-base:lastModificationDate $now .
-               |  $value knora-base:hasPermissions $permissions .
-               |}
-               |WHERE {
-               |  $value knora-base:hasPermissions ?currentValuePermissions .
-               |  OPTIONAL { $resource knora-base:lastModificationDate ?resourceLastModificationDate . }
-               |}""".render,
+      PermissionSetTriples
+        .withSets(
+          sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+                 |
+                 |WITH $graph
+                 |DELETE {
+                 |  $resource knora-base:lastModificationDate ?resourceLastModificationDate .
+                 |  $value knora-base:hasPermissions ?currentValuePermissions .
+                 |  $value knora-base:hasPermissionSet ?currentValuePermissionSet .
+                 |}
+                 |INSERT {
+                 |  $resource knora-base:lastModificationDate $now .
+                 |  $value knora-base:hasPermissions $permissions .
+                 |  $value knora-base:hasPermissionSet $setIri .
+                 |}
+                 |WHERE {
+                 |  $value knora-base:hasPermissions ?currentValuePermissions .
+                 |  OPTIONAL { $value knora-base:hasPermissionSet ?currentValuePermissionSet . }
+                 |  OPTIONAL { $resource knora-base:lastModificationDate ?resourceLastModificationDate . }
+                 |}""",
+          List(set),
+        )
+        .render,
     )
   }
 

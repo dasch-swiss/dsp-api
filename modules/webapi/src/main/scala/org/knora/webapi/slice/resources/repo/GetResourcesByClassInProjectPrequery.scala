@@ -8,6 +8,7 @@ package org.knora.webapi.slice.resources.repo
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
 object GetResourcesByClassInProjectPrequery {
@@ -19,9 +20,18 @@ object GetResourcesByClassInProjectPrequery {
     maybeOrderByValuePredicate: Option[SmartIri],
     offset: Int,
     limit: Int,
+    user: User,
   ): Select = {
     val project       = Iri.unsafeFrom(projectIri)
     val resourceClass = Iri.unsafeFrom(resourceClassIri.toInternalSchema.toIri)
+
+    // The read check sits before ORDER BY/OFFSET/LIMIT, so pages hold only resources the user can read.
+    val readable = PermissionSetReadCheck.withOwnerProject(
+      Variable("resource"),
+      Variable("resource"),
+      Variable("resourceProject"),
+      user,
+    )
 
     // When ordering is requested, the OPTIONAL block binds the resource's lowest value for the
     // order-by property (the inner FILTER NOT EXISTS rules out any smaller one), and the query is
@@ -36,6 +46,7 @@ object GetResourcesByClassInProjectPrequery {
                |  ?resource knora-base:attachedToProject $project ;
                |    rdf:type $resourceClass .
                |  FILTER NOT EXISTS { ?resource knora-base:isDeleted true . }
+               |  $readable
                |  ${maybeOrderByProperty.whenSome { orderByProperty =>
           val orderByProp = Iri.unsafeFrom(orderByProperty.toInternalSchema.toIri)
           val valuePred   = Iri.unsafeFrom(maybeOrderByValuePredicate.get.toInternalSchema.toIri)

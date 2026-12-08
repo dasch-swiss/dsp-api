@@ -34,6 +34,12 @@ class CreateLinkQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
+  private val creatorSetInsert =
+    """ ;
+      |INSERT DATA { GRAPH <http://www.knora.org/data/permissionsets> {
+      |<http://rdfh.ch/permissionsets/v1/b1480c04a4980d0061eded2635bcd683> a <http://www.knora.org/ontology/knora-base#PermissionSet> .
+      |<http://rdfh.ch/permissionsets/v1/b1480c04a4980d0061eded2635bcd683> <http://www.knora.org/ontology/knora-base#grantsChangeRights> <http://www.knora.org/ontology/knora-admin#Creator> . } }""".stripMargin
+
   implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
 
   private val testProject = Project(
@@ -112,6 +118,7 @@ class CreateLinkQuerySpec extends ZIOSpecDefault {
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueCreationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:attachedToUser <http://rdfh.ch/users/creator1> .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissions "CR knora-admin:Creator"^^xsd:string .
+               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissionSet <http://rdfh.ch/permissionsets/v1/b1480c04a4980d0061eded2635bcd683> .
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> <http://rdfh.ch/0001/thing1/values/newLinkValue> . } }
                |WHERE { <http://rdfh.ch/0001/thing1> a ?resourceClass ;
                |    knora-base:isDeleted false .
@@ -129,7 +136,7 @@ class CreateLinkQuerySpec extends ZIOSpecDefault {
                |WHERE { <http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?otherLinkValue .
                |?otherLinkValue knora-base:valueHasOrder ?order ;
                |    knora-base:isDeleted false . }
-               | } }""".stripMargin,
+               | } }""".stripMargin + creatorSetInsert,
           ),
         )
       },
@@ -165,6 +172,7 @@ class CreateLinkQuerySpec extends ZIOSpecDefault {
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueCreationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:attachedToUser <http://rdfh.ch/users/creator1> .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissions "CR knora-admin:Creator"^^xsd:string .
+               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissionSet <http://rdfh.ch/permissionsets/v1/b1480c04a4980d0061eded2635bcd683> .
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> <http://rdfh.ch/0001/thing1/values/newLinkValue> .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasComment "This is a test comment" . } }
                |WHERE { <http://rdfh.ch/0001/thing1> a ?resourceClass ;
@@ -183,7 +191,7 @@ class CreateLinkQuerySpec extends ZIOSpecDefault {
                |WHERE { <http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?otherLinkValue .
                |?otherLinkValue knora-base:valueHasOrder ?order ;
                |    knora-base:isDeleted false . }
-               | } }""".stripMargin,
+               | } }""".stripMargin + creatorSetInsert,
           ),
         )
       },
@@ -219,6 +227,7 @@ class CreateLinkQuerySpec extends ZIOSpecDefault {
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueCreationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:attachedToUser <http://rdfh.ch/users/creator1> .
                |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissions "CR knora-admin:Creator"^^xsd:string .
+               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:hasPermissionSet <http://rdfh.ch/permissionsets/v1/b1480c04a4980d0061eded2635bcd683> .
                |<http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> <http://rdfh.ch/0001/thing1/values/newLinkValue> . } }
                |WHERE { <http://rdfh.ch/0001/thing1> a ?resourceClass ;
                |    knora-base:isDeleted false .
@@ -228,7 +237,7 @@ class CreateLinkQuerySpec extends ZIOSpecDefault {
                |WHERE { <http://rdfh.ch/0001/thing1> <http://www.knora.org/ontology/0001/anything#hasOtherThingValue> ?otherLinkValue .
                |?otherLinkValue knora-base:valueHasOrder ?order ;
                |    knora-base:isDeleted false . }
-               | } }""".stripMargin,
+               | } }""".stripMargin + creatorSetInsert,
           ),
         )
       },

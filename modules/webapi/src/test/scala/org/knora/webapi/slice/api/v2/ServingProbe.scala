@@ -155,6 +155,7 @@ class ProbeSearchResponder(probe: ServingProbe) extends SearchResponderV2 {
     limitToProject: Option[ProjectIri],
     limitToResourceClass: Option[ResourceClassIri],
     limitToStandoffClass: Option[SmartIri],
+    requestingUser: User,
   ): Task[ResourceCountV2] = unused
   def fulltextSearchV2(
     searchValue: IRI,
@@ -170,6 +171,7 @@ class ProbeSearchResponder(probe: ServingProbe) extends SearchResponderV2 {
     searchValue: String,
     limitToProject: Option[ProjectIri],
     limitToResourceClass: Option[ResourceClassIri],
+    requestingUser: User,
   ): Task[ResourceCountV2] = unused
   def searchResourcesByLabelV2(
     searchValue: String,

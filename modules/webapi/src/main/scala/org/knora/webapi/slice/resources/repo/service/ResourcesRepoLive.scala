@@ -34,6 +34,7 @@ import org.knora.webapi.messages.v2.responder.valuemessages.TextValueType
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
@@ -43,6 +44,8 @@ import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.repo.rdf.Vocabulary.KnoraBase as KB
+import org.knora.webapi.slice.resources.domain.PermissionSet
+import org.knora.webapi.slice.resources.repo.PermissionSetTriples
 import org.knora.webapi.slice.resources.repo.model.FileValueTypeSpecificInfo
 import org.knora.webapi.slice.resources.repo.model.FormattedTextValueType
 import org.knora.webapi.slice.resources.repo.model.ResourceReadyToCreate
@@ -74,7 +77,12 @@ trait ResourcesRepo {
   final def findDeletedById(id: ResourceIri): Task[Option[DeletedResource]] =
     findById(id).map(_.collect { case r: DeletedResource => r })
 
-  def countByResourceClasses(classIris: List[ResourceClassIri], project: KnoraProject): Task[Map[ResourceClassIri, Int]]
+  /** Counts the project's undeleted instances per class that `user` can read. */
+  def countByResourceClasses(
+    classIris: List[ResourceClassIri],
+    project: KnoraProject,
+    user: User,
+  ): Task[Map[ResourceClassIri, Int]]
 }
 
 sealed trait ResourceModel {
@@ -232,6 +240,7 @@ final case class ResourcesRepoLive(triplestore: TriplestoreService)(implicit val
   def countByResourceClasses(
     classIris: List[ResourceClassIri],
     project: KnoraProject,
+    user: User,
   ): Task[Map[ResourceClassIri, Int]] =
     if (classIris.isEmpty) ZIO.succeed(Map.empty)
     else
@@ -239,7 +248,7 @@ final case class ResourcesRepoLive(triplestore: TriplestoreService)(implicit val
       ZIO // Run one count query per class in parallel and collect results into a Map
         .foreachPar(classIris) { c =>
           triplestore
-            .query(ResourceQueries.countByResourceClass(c, graph))
+            .query(ResourceQueries.countByResourceClass(c, graph, user))
             .map(_.getFirst("count").map(_.toInt).getOrElse(0))
             .map(c -> _)
         }
@@ -280,10 +289,17 @@ object ResourcesRepoLive {
     }
     query.insertData(standoffLinkPatterns*)
 
-    Update(query.getQueryString())
+    val sets =
+      (resourceToCreate.permissions +:
+        (resourceToCreate.valueInfos
+          .map(_.permissions) ++ resourceToCreate.standoffLinks.map(_.newLinkValuePermissions)))
+        .map(PermissionSet.unsafeFrom)
+    Update(PermissionSetTriples.withSets(query.getQueryString(), sets))
   }
 
   private object CreateResourceQueryBuilder {
+    private def permissionSetIri(literal: String): Iri = iri(PermissionSet.unsafeFrom(literal).iri.value)
+
     def buildResourcePattern(
       resource: ResourceReadyToCreate,
       projectIri: InternalIri,
@@ -297,6 +313,7 @@ object ResourcesRepoLive {
           .andHas(KB.attachedToUser, iri(creatorIri.value))
           .andHas(KB.attachedToProject, iri(projectIri.value))
           .andHas(KB.hasPermissions, literalOf(resource.permissions))
+          .andHas(KB.hasPermissionSet, permissionSetIri(resource.permissions))
           .andHas(KB.creationDate, literalOfType(resource.creationDate.toString(), XSD.DATETIME))
       // Per-resource (data-side) authorship: one triple per value, none when empty.
       resource.authorship.foldLeft(base)((pattern, authorship) =>
@@ -332,6 +349,7 @@ object ResourcesRepoLive {
         .andHas(KB.valueCreationDate, literalOfType(resourceCreationDate.toString(), XSD.DATETIME))
         .andHas(KB.attachedToUser, iri(standoffLink.newLinkValueCreator.value))
         .andHas(KB.hasPermissions, literalOf(standoffLink.newLinkValuePermissions))
+        .andHas(KB.hasPermissionSet, permissionSetIri(standoffLink.newLinkValuePermissions))
         .andHas(KB.valueHasUUID, literalOf(standoffLink.valueUuid))
 
     def buildValuePattern(valueInfo: ValueInfo, resourceIri: InternalIri): List[TriplePattern] =
@@ -354,6 +372,7 @@ object ResourcesRepoLive {
         .andHas(KB.valueHasUUID, literalOf(UuidUtil.base64Encode(valueInfo.valueUUID)))
         .andHas(KB.attachedToUser, iri(valueInfo.creator.value))
         .andHas(KB.hasPermissions, literalOf(valueInfo.permissions))
+        .andHas(KB.hasPermissionSet, permissionSetIri(valueInfo.permissions))
         .andHas(KB.valueHasOrder, literalOf(valueInfo.valueHasOrder))
         .andHas(KB.valueCreationDate, literalOfType(valueInfo.creationDate.toString(), XSD.DATETIME))
         .andHasOptional(KB.valueHasComment, valueInfo.comment.map(literalOf))

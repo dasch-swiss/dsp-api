@@ -25,11 +25,11 @@ import org.knora.webapi.slice.ontology.domain.model.RepresentationClass
 class ResourcesEndpointsV3(baseEndpoint: V3BaseEndpoint) extends EndpointHelper {
 
   val getResourcesResourcesPerOntology = baseEndpoint
-    .publicPolicy(
+    .objectAccessPolicy(
       oneOf(
         notFoundVariant(project_not_found),
       ),
-      "aggregate counts per class, no resource data",
+      "ResourcesRepo, in the count query",
     )
     .get
     .in(ApiV3.V3ProjectsProjectIri / "resourcesPerOntology")
@@ -69,7 +69,7 @@ class ResourcesEndpointsV3(baseEndpoint: V3BaseEndpoint) extends EndpointHelper 
     )
     .description(
       "This endpoint returns all ontologies in a project along with their resource classes and the count of resource instances for each class. " +
-        "Note that the `itemCount` includes only non-deleted resources and it includes resources even if the current user may not be permitted to see some of them, for performance reasons. Does not require authentication.",
+        s"The `itemCount` includes only non-deleted resources that the current user may see; without a token, anonymous callers count what anonymous users can see; a token, if sent, must be valid (an invalid or expired one gets 401, an inactive user 403). Publicly accessible. ${Policy.objectReadRequirement}",
     )
 
   val postValuesBatch = baseEndpoint

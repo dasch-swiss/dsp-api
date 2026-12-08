@@ -11,17 +11,35 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
+import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
+import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo.builtIn
 
 @RunWith(classOf[DspZTestJUnitRunner])
-class GetGraphDataQuerySpec extends ZIOSpecDefault {
+class GetGraphDataQuerySpec extends ZIOSpecDefault with GoldenTest {
 
   implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
 
   private val testStartNodeIri   = "http://rdfh.ch/0001/start"
   private val testExcludePropIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri
   private val testLimit          = 50
+
+  private val projectMember = User(
+    id = "http://rdfh.ch/users/member",
+    username = "u",
+    email = "u@example.com",
+    givenName = "u",
+    familyName = "u",
+    status = true,
+    lang = "en",
+    permissions = PermissionsDataADM(
+      groupsPerProject = Map("http://rdfh.ch/projects/0001" -> Seq(builtIn.ProjectMember.id.value)),
+    ),
+  )
 
   private def algebra(query: String): String = Algebra.compile(QueryFactory.create(query)).toString
 
@@ -51,7 +69,7 @@ class GetGraphDataQuerySpec extends ZIOSpecDefault {
     suite("buildTraversal")(
       test("should produce correct query for outbound traversal without exclude property") {
         val actual =
-          GetGraphDataQuery.buildTraversal(testStartNodeIri, outbound = true, None, testLimit)
+          GetGraphDataQuery.buildTraversal(testStartNodeIri, outbound = true, None, testLimit, SystemUser)
         assertTrue(
           algebra(actual) == algebra(
             """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -79,7 +97,7 @@ class GetGraphDataQuerySpec extends ZIOSpecDefault {
       },
       test("should produce correct query for inbound traversal without exclude property") {
         val actual =
-          GetGraphDataQuery.buildTraversal(testStartNodeIri, outbound = false, None, testLimit)
+          GetGraphDataQuery.buildTraversal(testStartNodeIri, outbound = false, None, testLimit, SystemUser)
         assertTrue(
           algebra(actual) == algebra(
             """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -108,7 +126,7 @@ class GetGraphDataQuerySpec extends ZIOSpecDefault {
       test("should produce correct query for outbound traversal with exclude property") {
         val actual =
           GetGraphDataQuery
-            .buildTraversal(testStartNodeIri, outbound = true, Some(testExcludePropIri), testLimit)
+            .buildTraversal(testStartNodeIri, outbound = true, Some(testExcludePropIri), testLimit, SystemUser)
         assertTrue(
           algebra(actual) == algebra(
             """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -139,7 +157,7 @@ class GetGraphDataQuerySpec extends ZIOSpecDefault {
       test("should produce correct query for inbound traversal with exclude property") {
         val actual =
           GetGraphDataQuery
-            .buildTraversal(testStartNodeIri, outbound = false, Some(testExcludePropIri), testLimit)
+            .buildTraversal(testStartNodeIri, outbound = false, Some(testExcludePropIri), testLimit, SystemUser)
         assertTrue(
           algebra(actual) == algebra(
             """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -166,6 +184,16 @@ class GetGraphDataQuerySpec extends ZIOSpecDefault {
               |""".stripMargin,
           ),
         )
+      },
+      test("should check read access of the nodes and the link values for a project member, outbound") {
+        val actual =
+          GetGraphDataQuery.buildTraversal(testStartNodeIri, outbound = true, None, testLimit, projectMember)
+        assertGolden(actual, "permissionCheckedOutbound")
+      },
+      test("should check read access of the nodes and the link values for a project member, inbound") {
+        val actual =
+          GetGraphDataQuery.buildTraversal(testStartNodeIri, outbound = false, None, testLimit, projectMember)
+        assertGolden(actual, "permissionCheckedInbound")
       },
     ),
   )

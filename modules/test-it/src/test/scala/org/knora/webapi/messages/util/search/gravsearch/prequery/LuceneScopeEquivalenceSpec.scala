@@ -12,6 +12,7 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
+import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.anythingProjectIri
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.anythingRdfData
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
@@ -45,6 +46,7 @@ class LuceneScopeEquivalenceSpec extends E2EZSpec {
             querySchema,
             appConfig,
             luceneScope.filter(_ => scoped),
+            SystemUser,
           ),
         limitResultsToProject = limitToProject,
       )
@@ -61,6 +63,7 @@ class LuceneScopeEquivalenceSpec extends E2EZSpec {
             querySchema,
             appConfig.v2.fulltextSearch.searchValueMinLength,
             luceneScope.filter(_ => scoped),
+            SystemUser,
           ),
         dropOrderBy = true,
         limitResultsToProject = limitToProject,

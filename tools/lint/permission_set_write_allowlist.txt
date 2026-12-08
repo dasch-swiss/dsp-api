@@ -1,0 +1,34 @@
+# Files allowed to name `hasPermissions` (see check_permission_set_rendering.py), one `<path>  # reason` per line,
+# workspace-relative. A ratchet: add a file only after every hasPermissions it writes comes with its hasPermissionSet
+# link in the same update (PermissionSetTriples).
+modules/webapi/src/main/scala/org/knora/webapi/messages/admin/responder/permissionsmessages/PermissionsMessagesADM.scala  # admin DOAP/AP or file-value permission code, not an object write
+modules/webapi/src/main/scala/org/knora/webapi/messages/util/ConstructResponseUtilV2.scala  # reader, query projection only
+modules/webapi/src/main/scala/org/knora/webapi/messages/util/PermissionUtilADM.scala  # reader or response mapping, no store write
+modules/webapi/src/main/scala/org/knora/webapi/messages/v2/responder/ontologymessages/KnoraBaseToApiV2SimpleTransformationRules.scala  # reader or response mapping, no store write
+modules/webapi/src/main/scala/org/knora/webapi/responders/v2/SearchQueries.scala  # reader, query projection only
+modules/webapi/src/main/scala/org/knora/webapi/responders/v2/ValuesResponderV2.scala  # reader or response mapping, no store write
+modules/webapi/src/main/scala/org/knora/webapi/slice/admin/domain/service/ViewRestrictionsAudience.scala  # admin DOAP/AP or file-value permission code, not an object write
+modules/webapi/src/main/scala/org/knora/webapi/slice/admin/repo/FileValuePermissionsQuery.scala  # admin DOAP/AP or file-value permission code, not an object write
+modules/webapi/src/main/scala/org/knora/webapi/slice/admin/repo/ViewRestrictionsByPropertyRepo.scala  # admin DOAP/AP or file-value permission code, not an object write
+modules/webapi/src/main/scala/org/knora/webapi/slice/admin/repo/ViewRestrictionsRepo.scala  # admin DOAP/AP or file-value permission code, not an object write
+modules/webapi/src/main/scala/org/knora/webapi/slice/admin/repo/service/AdministrativePermissionRepoLive.scala  # admin DOAP/AP or file-value permission code, not an object write
+modules/webapi/src/main/scala/org/knora/webapi/slice/admin/repo/service/DefaultObjectAccessPermissionRepoLive.scala  # admin DOAP/AP or file-value permission code, not an object write
+modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/PermissionSetBagSanitizer.scala  # reader of bag literals; strips set quads, writes none
+modules/webapi/src/main/scala/org/knora/webapi/slice/ontology/OntologyTransformer.scala  # writer; writes the hasPermissionSet link alongside
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/ChangeLinkMetadataQuery.scala  # writer; writes the hasPermissionSet link alongside
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/ChangeLinkTargetQuery.scala  # writer; writes the hasPermissionSet link alongside
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/ChangeResourceMetadataQuery.scala  # writer; writes the hasPermissionSet link alongside
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/CreateLinkQuery.scala  # writer; writes the hasPermissionSet link alongside
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/DeleteLinkQuery.scala  # writer; writes the hasPermissionSet link alongside
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/DeleteValueQuery.scala  # writer; writes the hasPermissionSet link alongside
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/GetGraphDataQuery.scala  # reader, query projection only
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/GetResourcePropertiesAndValuesQuery.scala  # reader, query projection only
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/PermissionSetBackfillQuery.scala  # backfill; links objects whose literal already exists
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/PermissionSetTriples.scala  # the link renderer
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/SearchResultResourcesQuery.scala  # reader, query projection only
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/ValueObjectPredicates.scala  # reader, query projection only
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/service/ResourceQueries.scala  # reader, query projection only
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/service/ResourcesRepoLive.scala  # writer; writes the hasPermissionSet link alongside
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/service/ValueQueries.scala  # writer; writes the hasPermissionSet link alongside
+modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/service/value/queries/InsertValueQueryBuilder.scala  # writer; writes the hasPermissionSet link alongside
+modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/upgrade/plugins/UpgradePluginPR1372.scala  # upgrade plugin, runs before permission sets exist
