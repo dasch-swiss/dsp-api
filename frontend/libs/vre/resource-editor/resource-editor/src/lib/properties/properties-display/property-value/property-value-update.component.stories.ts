@@ -42,7 +42,7 @@ const meta: Meta<PropertyValueUpdateComponent> = {
     applicationConfig({
       providers: [
         { provide: PropertyValueService, useValue: makePropertyValueServiceStub() },
-        { provide: ResourceFetcherService, useValue: { reload: () => {} } },
+        { provide: ResourceFetcherService, useValue: { reload: () => {}, descriptionsEnabled$: of(false) } },
         { provide: ResourceService, useValue: { getProjectShortcode: () => 'test' } },
         { provide: DspApiConnectionToken, useValue: { v2: { values: { updateValue: () => of({}) } } } },
       ],

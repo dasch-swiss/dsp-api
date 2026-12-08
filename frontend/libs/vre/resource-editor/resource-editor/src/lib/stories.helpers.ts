@@ -39,12 +39,14 @@ export function makeResourceFetcherServiceStub(options?: {
   userCanEdit?: boolean;
   userCanDelete?: boolean;
   projectShortcode?: string;
+  descriptionsEnabled?: boolean;
   attachedUser?: { givenName: string; familyName: string; username: string };
 }): Partial<ResourceFetcherService> {
   return {
     userCanEdit$: of(options?.userCanEdit ?? false),
     userCanDelete$: of(options?.userCanDelete ?? false),
     projectShortcode$: of(options?.projectShortcode ?? '0001'),
+    descriptionsEnabled$: of(options?.descriptionsEnabled ?? false),
     ...(options?.attachedUser !== undefined && { attachedUser$: of(options.attachedUser as any) }),
     reload: () => {},
     scrollToTop: () => {},

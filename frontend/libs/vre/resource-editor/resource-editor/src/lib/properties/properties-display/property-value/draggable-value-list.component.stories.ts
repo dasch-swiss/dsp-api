@@ -22,7 +22,7 @@ const meta: Meta<DraggableValueListComponent> = {
   decorators: [
     applicationConfig({
       providers: [
-        { provide: ResourceFetcherService, useValue: { reload: () => {} } },
+        { provide: ResourceFetcherService, useValue: { reload: () => {}, descriptionsEnabled$: of(false) } },
         { provide: NotificationService, useValue: notificationServiceStub },
         { provide: APIV2ApiService, useValue: { putV2ValuesOrder: () => of({}) } },
       ],

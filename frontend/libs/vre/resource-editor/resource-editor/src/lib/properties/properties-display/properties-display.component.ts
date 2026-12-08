@@ -1,7 +1,9 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, computed, inject, Input, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Cardinality } from '@dasch-swiss/dsp-js';
-import { DspResource, PropertyInfoValues } from '@dasch-swiss/vre/shared/app-common';
+import { DspResource, GenerateProperty, PropertyInfoValues } from '@dasch-swiss/vre/shared/app-common';
 import { StringifyStringLiteralPipe } from '@dasch-swiss/vre/ui/string-literal';
+import { ResourceFetcherService } from '../../representation/resource-fetcher.service';
 import { IncomingLinksPropertyComponent } from './incoming-links-property.component';
 import { PropertyRowComponent } from './property-value/property-row.component';
 import { PropertyValuesWithFootnotesComponent } from './property-value/property-values-with-footnotes.component';
@@ -10,8 +12,9 @@ import { StandoffLinksPropertyComponent } from './standoff-links-property.compon
 @Component({
   selector: 'app-properties-display',
   template: `
-    @if (editableProperties && editableProperties.length > 0) {
-      @for (prop of editableProperties; track $index; let last = $last) {
+    @let properties = editableProperties();
+    @if (properties.length > 0) {
+      @for (prop of properties; track $index; let last = $last) {
         <app-property-row
           [isEmptyRow]="prop.values.length === 0"
           [borderBottom]="true"
@@ -43,16 +46,34 @@ import { StandoffLinksPropertyComponent } from './standoff-links-property.compon
     StringifyStringLiteralPipe,
   ],
 })
-export class PropertiesDisplayComponent implements OnChanges {
-  @Input({ required: true }) resource!: DspResource;
+export class PropertiesDisplayComponent {
+  @Input({ required: true }) set resource(value: DspResource) {
+    this._resource.set(value);
+  }
+  get resource(): DspResource {
+    return this._resource()!;
+  }
   @Input() linkToNewTab?: string;
   @Input() parentResourceId = '';
 
   protected readonly cardinality = Cardinality;
 
-  editableProperties: PropertyInfoValues[] = [];
+  private readonly _resource = signal<DspResource | undefined>(undefined);
 
-  ngOnChanges() {
-    this.editableProperties = this.resource.resProps.filter(prop => prop.propDef.isEditable);
-  }
+  // Switched off until the project loads; existing descriptions are shown either way.
+  private readonly _descriptionsEnabled = toSignal(inject(ResourceFetcherService).descriptionsEnabled$, {
+    initialValue: false,
+  });
+
+  readonly editableProperties = computed<PropertyInfoValues[]>(() => {
+    const resource = this._resource();
+    if (!resource) {
+      return [];
+    }
+    return GenerateProperty.withDescriptionRule(
+      resource.resProps.filter(prop => prop.propDef.isEditable),
+      resource.res.type,
+      this._descriptionsEnabled()
+    );
+  });
 }

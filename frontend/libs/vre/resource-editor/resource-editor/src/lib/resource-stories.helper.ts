@@ -24,6 +24,7 @@ export const resourceFetcherServiceStub = (shortcode = '0001') => ({
   userCanEdit$: of(false),
   userCanDelete$: of(false),
   projectShortcode$: of(shortcode),
+  descriptionsEnabled$: of(false),
   attachedUser$: of(null),
   scrollToTop$: NEVER,
   scrollToTop: () => {},

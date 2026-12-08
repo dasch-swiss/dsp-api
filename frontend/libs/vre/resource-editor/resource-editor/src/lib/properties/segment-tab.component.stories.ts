@@ -101,7 +101,10 @@ const sharedProviders = [
   },
   {
     provide: ResourceFetcherService,
-    useValue: { attachedUser$: of({ givenName: 'Jane', familyName: 'Doe' }) },
+    useValue: {
+      attachedUser$: of({ givenName: 'Jane', familyName: 'Doe' }),
+      descriptionsEnabled$: of(false),
+    },
   },
 ];
 

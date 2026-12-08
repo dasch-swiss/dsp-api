@@ -62,7 +62,7 @@ const meta: Meta<ResourceImageTabsComponent> = {
         provideRouter([{ path: '**', component: class {} }]),
         { provide: ProjectDataRightsService, useValue: { forProject: () => of({ defaultDataAuthorship: [] }) } },
         { provide: ResourceLegalV2ApiService, useValue: { updateResourceAuthorship: () => of(undefined) } },
-        { provide: ResourceFetcherService, useValue: { reload: () => {} } },
+        { provide: ResourceFetcherService, useValue: { reload: () => {}, descriptionsEnabled$: of(false) } },
         { provide: UserService, useValue: { user$: of(null) } },
         { provide: NotificationService, useValue: { openSnackBar: () => {} } },
       ],
