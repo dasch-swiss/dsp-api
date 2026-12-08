@@ -27,7 +27,7 @@ import {
 import { ProjectDataRightsService, ResourceResultService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { StringifyStringLiteralPipe } from '@dasch-swiss/vre/ui/string-literal';
 import { TranslateModule } from '@ngx-translate/core';
-import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, map, of, Subject, throwError } from 'rxjs';
 import { DataBrowserPageService } from '../../data-browser-page.service';
 import { DataClassQueryService } from '../../data-class-query.service';
 import { DataClassUrlStateService } from '../../data-class-url-state.service';
@@ -53,10 +53,16 @@ function propDef(id: string, label: string, guiOrder?: number): ResourceProperty
   } as unknown as ResourcePropertyDefinitionWithAllLanguages;
 }
 
-const DEFINITIONS = [propDef(TITLE, 'Title'), propDef(PLACE, 'Place')];
+const DEFINITIONS = [
+  propDef(TITLE, 'Title'),
+  propDef(PLACE, 'Place'),
+  propDef(Constants.HasDescription, 'Description'),
+];
 
 /** Only what the column model reads: the definitions, by type. */
-const ONTOLOGY = { getPropertyDefinitionsByType: () => DEFINITIONS } as unknown as ReadOntology;
+const ONTOLOGY = {
+  getPropertyDefinitionsByType: () => DEFINITIONS.filter(def => def.id !== Constants.HasDescription),
+} as unknown as ReadOntology;
 
 function resClass(withImage = false): ResourceClassDefinitionWithAllLanguages {
   return {
@@ -64,6 +70,7 @@ function resClass(withImage = false): ResourceClassDefinitionWithAllLanguages {
     propertiesList: [
       { propertyIndex: TITLE, cardinality: Cardinality._0_1, guiOrder: 1 },
       { propertyIndex: PLACE, cardinality: Cardinality._0_1, guiOrder: 2 },
+      { propertyIndex: Constants.HasDescription, cardinality: Cardinality._0_1, guiOrder: 3 },
       ...(withImage ? [{ propertyIndex: Constants.HasStillImageFileValue, cardinality: Cardinality._1 }] : []),
     ],
   } as unknown as ResourceClassDefinitionWithAllLanguages;
@@ -80,6 +87,7 @@ describe('DataTableFetcherComponent', () => {
     v2: {
       search: { doExtendedSearch: jest.Mock; doExtendedSearchCountQuery: jest.Mock };
       res: { getResources: jest.Mock };
+      ontologyCache: { getResourceClassDefinition: jest.Mock };
     };
   };
   let querySubject: BehaviorSubject<string>;
@@ -98,6 +106,7 @@ describe('DataTableFetcherComponent', () => {
   let handleError: jest.Mock;
   let report: jest.Mock;
   let resourceResult: ResourceResultService;
+  let descriptionsEnabled: BehaviorSubject<boolean>;
 
   const RIGHTS = {
     licenseLabel: 'CC BY 4.0',
@@ -109,6 +118,7 @@ describe('DataTableFetcherComponent', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    descriptionsEnabled = new BehaviorSubject(false);
     querySubject = new BehaviorSubject(QUERY);
     filtersSubject = new BehaviorSubject<{ predicateIri: string; parentIndex?: number | null }[]>([]);
     sortPredicateSubject = new BehaviorSubject(RDFS_LABEL);
@@ -121,6 +131,12 @@ describe('DataTableFetcherComponent', () => {
         res: {
           // The batch fetch, which echoes back whatever IRIs it is asked for.
           getResources: jest.fn((iris: string[]) => of(iris.map(resource))),
+        },
+        // The knora-api description definition arrives through the class's cached definitions.
+        ontologyCache: {
+          getResourceClassDefinition: jest
+            .fn()
+            .mockReturnValue(of({ getPropertyDefinitionsByType: () => DEFINITIONS })),
         },
       },
     };
@@ -164,7 +180,16 @@ describe('DataTableFetcherComponent', () => {
         {
           provide: ProjectPageService,
           useValue: {
-            currentProject$: of({ id: 'http://rdfh.ch/projects/0001', shortcode: '0001' } as ReadProject),
+            currentProject$: descriptionsEnabled.pipe(
+              map(
+                enabled =>
+                  ({
+                    id: 'http://rdfh.ch/projects/0001',
+                    shortcode: '0001',
+                    resourceDescriptionsEnabled: enabled,
+                  }) as ReadProject
+              )
+            ),
             hasProjectMemberRights$: of(false),
           },
         },
@@ -220,6 +245,23 @@ describe('DataTableFetcherComponent', () => {
       create(true);
 
       expect(component.layout().visible).toEqual(component.columns().map(column => column.key));
+    });
+
+    it('AddsTheDescriptionColumnOnceTheProjectSwitchedDescriptionsOn', () => {
+      create();
+      expect(component.columns().map(column => column.key)).not.toContain(Constants.HasDescription);
+
+      descriptionsEnabled.next(true);
+
+      expect(component.columns().map(column => column.key)).toContain(Constants.HasDescription);
+      expect(api.v2.ontologyCache.getResourceClassDefinition).toHaveBeenCalledWith(`${ONTO}Thing`);
+    });
+
+    it('LeavesTheDescriptionColumnOutAndFetchesNothingWhileDescriptionsAreOff', () => {
+      create();
+
+      expect(component.columns().map(column => column.key)).not.toContain(Constants.HasDescription);
+      expect(api.v2.ontologyCache.getResourceClassDefinition).not.toHaveBeenCalled();
     });
 
     it('UsesThePropertyLabelsAsHeaders', () => {

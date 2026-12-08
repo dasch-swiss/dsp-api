@@ -21,7 +21,7 @@ const HAS_FILE_VALUE = `${ApiConstants.apiKnoraOntologyUrl}#hasFileValue`;
 
 /**
  * Mirrors `GenerateProperty.commonProperty`: a property it drops has no editor to mount, so the two predicates must
- * stay in step. The table keeps the description column whatever the project's setting, while
+ * stay in step. The description column follows the project's switch instead, see {@link buildColumnModel}, while
  * `GenerateProperty.classProperty` (the export dialog) drops it.
  */
 function isEditableInResourceEditor(propDef: ResourcePropertyDefinitionWithAllLanguages): boolean {
@@ -61,17 +61,25 @@ function labelColumn(label: string): TableColumn {
  * @param resClass the selected class
  * @param propertyDefinitions every property definition of the class's ontology, keyed by IRI
  * @param localise picks a display string out of the definition's multi-language labels
+ * @param labelColumnTitle the label column's header, already localised
+ * @param descriptionsEnabled whether the project switched resource descriptions on; if not, the description column
+ *   is left out whatever values the resources hold
  */
 export function buildColumnModel(
   resClass: ResourceClassDefinitionWithAllLanguages,
   propertyDefinitions: ReadonlyMap<string, ResourcePropertyDefinitionWithAllLanguages>,
   localise: (propDef: ResourcePropertyDefinitionWithAllLanguages) => string,
-  labelColumnTitle: string
+  labelColumnTitle: string,
+  descriptionsEnabled: boolean
 ): TableColumn[] {
   const propertyColumns = resClass.propertiesList
     .map((hasProperty): TableColumn | undefined => {
       const propDef = propertyDefinitions.get(hasProperty.propertyIndex);
       if (!propDef) {
+        return undefined;
+      }
+
+      if (hasProperty.propertyIndex === Constants.HasDescription && !descriptionsEnabled) {
         return undefined;
       }
 
@@ -101,8 +109,10 @@ export function buildColumnModel(
     })
     .filter((column): column is TableColumn => column !== undefined);
 
-  // Unordered properties go last, matching `GenerateProperty._initProps`.
+  // Unordered properties go last, matching `GenerateProperty._initProps`; the description goes first, as in the editor.
   const ordered = [...propertyColumns].sort((a, b) => {
+    if (a.key === Constants.HasDescription) return -1;
+    if (b.key === Constants.HasDescription) return 1;
     if (a.guiOrder === undefined && b.guiOrder === undefined) return 0;
     if (a.guiOrder === undefined) return 1;
     if (b.guiOrder === undefined) return -1;

@@ -41,13 +41,14 @@ function resClass(propertiesList: IHasProperty[]): ResourceClassDefinitionWithAl
   return { id: `${ONTO}Thing`, propertiesList } as ResourceClassDefinitionWithAllLanguages;
 }
 
-function build(defs: ResourcePropertyDefinitionWithAllLanguages[], list?: IHasProperty[]) {
+function build(defs: ResourcePropertyDefinitionWithAllLanguages[], list?: IHasProperty[], descriptionsEnabled = false) {
   const byIri = new Map(defs.map(d => [d.id, d]));
   return buildColumnModel(
     resClass(list ?? defs.map((d, i) => hasProperty(d.id, i))),
     byIri,
     def => `label:${def.id}`,
-    'Label'
+    'Label',
+    descriptionsEnabled
   );
 }
 
@@ -167,6 +168,23 @@ describe('buildColumnModel', () => {
     expect(columns.map(column => column.key)).toEqual([LABEL_COLUMN_KEY, b.id, a.id, c.id]);
   });
 
+  describe('TheDescriptionColumn', () => {
+    const description = propDef({ id: Constants.HasDescription });
+    const title = propDef({ id: `${ONTO}hasTitle` });
+
+    it('IsPresentFirstAfterTheLabelWhenTheProjectSwitchedDescriptionsOn', () => {
+      const columns = build([title, description], undefined, true);
+
+      expect(columns.map(column => column.key)).toEqual([LABEL_COLUMN_KEY, Constants.HasDescription, title.id]);
+    });
+
+    it('IsLeftOutWhenTheProjectDidNot', () => {
+      const columns = build([title, description], undefined, false);
+
+      expect(columns.map(column => column.key)).toEqual([LABEL_COLUMN_KEY, title.id]);
+    });
+  });
+
   it('SkipsAPropertyTheClassListsButTheOntologyDoesNotDefine', () => {
     const known = propDef({ id: `${ONTO}known` });
 
@@ -174,7 +192,8 @@ describe('buildColumnModel', () => {
       resClass([hasProperty(known.id, 1), hasProperty(`${ONTO}dangling`, 2)]),
       new Map([[known.id, known]]),
       def => def.id,
-      'Label'
+      'Label',
+      false
     );
 
     expect(columns.map(column => column.key)).toEqual([LABEL_COLUMN_KEY, known.id]);
@@ -186,7 +205,8 @@ describe('buildColumnModel', () => {
       resClass([{ propertyIndex: def.id, cardinality: Cardinality._1 }]),
       new Map([[def.id, def]]),
       d => d.id,
-      'Label'
+      'Label',
+      false
     );
 
     expect(columns[1].cardinality).toBe(Cardinality._1);
