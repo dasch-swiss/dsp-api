@@ -1,7 +1,8 @@
 import { AsyncPipe } from '@angular/common';
-import { Component, computed, ErrorHandler, Inject, inject, Input, OnChanges, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ErrorHandler, Inject, inject, Input, OnChanges, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
+  Constants,
   KnoraApiConnection,
   ReadOntology,
   ReadResource,
@@ -135,6 +136,14 @@ export class DataTableFetcherComponent implements OnChanges {
   private readonly _dataRights = inject(ProjectDataRightsService);
   private readonly _translate = inject(TranslateService);
 
+  /** Whether the project switched resource descriptions on, which adds the description column; off until read. */
+  private _descriptionsEnabled = false;
+
+  /** `hasDescription` is defined in the knora-api ontology, which the class's own ontology does not carry. */
+  private _descriptionDefinition?: ResourcePropertyDefinitionWithAllLanguages;
+  private _descriptionDefinitionRequested = false;
+  private readonly _destroyRef = inject(DestroyRef);
+
   readonly projectRights = toSignal(
     inject(ProjectPageService).currentProject$.pipe(
       first(),
@@ -197,6 +206,17 @@ export class DataTableFetcherComponent implements OnChanges {
     public projectPageService: ProjectPageService
   ) {
     this._searchState.hasActiveState$.pipe(takeUntilDestroyed()).subscribe(active => (this.filtersAreActive = active));
+
+    inject(ProjectPageService)
+      .currentProject$.pipe(
+        map(project => project.resourceDescriptionsEnabled === true),
+        takeUntilDestroyed()
+      )
+      .subscribe(enabled => {
+        if (enabled === this._descriptionsEnabled) return;
+        this._descriptionsEnabled = enabled;
+        if (this.resClass) this._rebuildColumns();
+      });
 
     // Column titles are resolved once per build.
     this._translate.onLangChange.pipe(takeUntilDestroyed()).subscribe(() => this._rebuildColumns());
@@ -302,12 +322,18 @@ export class DataTableFetcherComponent implements OnChanges {
         .getPropertyDefinitionsByType(ResourcePropertyDefinitionWithAllLanguages)
         .map(propDef => [propDef.id, propDef])
     );
+    this._loadDescriptionDefinition(definitions);
+    // Read after the load: a cached definition answers synchronously and its nested rebuild must not be overwritten.
+    if (this._descriptionDefinition) {
+      definitions.set(Constants.HasDescription, this._descriptionDefinition);
+    }
 
     const [label, ...properties] = buildColumnModel(
       this.resClass,
       definitions,
       propDef => this._stringify.transform(propDef.labels),
-      this._translate.instant('pages.dataBrowser.table.labelColumn')
+      this._translate.instant('pages.dataBrowser.table.labelColumn'),
+      this._descriptionsEnabled
     );
     const columns = [
       label,
@@ -321,6 +347,44 @@ export class DataTableFetcherComponent implements OnChanges {
     ];
 
     this._tableState.init(this.resClass.id, columns);
+  }
+
+  /** Fetched once, only for a class that lists the property and while descriptions are on; the rebuild on arrival reads the current class. */
+  private _loadDescriptionDefinition(known: ReadonlyMap<string, unknown>): void {
+    if (
+      !this._descriptionsEnabled ||
+      this._descriptionDefinitionRequested ||
+      known.has(Constants.HasDescription) ||
+      !this.resClass.propertiesList.some(hasProperty => hasProperty.propertyIndex === Constants.HasDescription)
+    ) {
+      return;
+    }
+
+    this._descriptionDefinitionRequested = true;
+    this._dspApiConnection.v2.ontologyCache
+      .getResourceClassDefinition(this.resClass.id)
+      .pipe(
+        first(),
+        map(definitions =>
+          definitions
+            .getPropertyDefinitionsByType(ResourcePropertyDefinitionWithAllLanguages)
+            .find(propDef => propDef.id === Constants.HasDescription)
+        ),
+        takeUntilDestroyed(this._destroyRef)
+      )
+      .subscribe({
+        next: definition => {
+          this._descriptionDefinition = definition;
+          if (definition) this._rebuildColumns();
+        },
+        error: (error: unknown) => {
+          this._descriptionDefinitionRequested = false;
+          this._errorReporting.report(error, {
+            component: 'DataTableFetcherComponent',
+            operation: 'loadDescriptionDefinition',
+          });
+        },
+      });
   }
 
   private _data$(): Observable<{ resources: ReadResource[] } | null> {
