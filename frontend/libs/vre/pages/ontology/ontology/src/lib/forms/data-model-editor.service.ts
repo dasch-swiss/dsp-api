@@ -1,4 +1,4 @@
-import { createEnvironmentInjector, EnvironmentInjector, inject, Injectable } from '@angular/core';
+import { createEnvironmentInjector, EnvironmentInjector, ErrorHandler, inject, Injectable } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
@@ -10,7 +10,9 @@ import {
   ListInfoResponse,
   ListResponse,
   OntologyMetadata,
+  ReadOntology,
   ResourceClassDefinitionWithAllLanguages,
+  ResourcePropertyDefinition,
 } from '@dasch-swiss/dsp-js';
 import { ListApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { DspApiConnectionToken, DspDialogConfig } from '@dasch-swiss/vre/core/config';
@@ -48,6 +50,7 @@ import {
   EMPTY,
   filter,
   finalize,
+  forkJoin,
   map,
   Observable,
   of,
@@ -100,6 +103,7 @@ export class DataModelEditorService implements DataModelEditor {
   private readonly _api = inject<KnoraApiConnection>(DspApiConnectionToken);
   private readonly _notification = inject(NotificationService);
   private readonly _snackBar = inject(MatSnackBar);
+  private readonly _errorHandler = inject(ErrorHandler);
   /**
    * Cardinality saves, one after another: each reads the data model as the one before left it, since the API turns a
    * change made from an older reading away as made by another user.
@@ -631,11 +635,22 @@ export class DataModelEditorService implements DataModelEditor {
               property: labelOf(property, propertyIri),
               class: labelOf(ontology!.classes[classIri], classIri),
             };
+            // Link value properties are left out: the API refuses them in this request and adds each one with its
+            // link property's cardinality.
             const save = () =>
               this._saved(
-                editing.replacePropertiesOfResourceClass$(
-                  classIri,
-                  own.map(item => (item === target ? { ...item, cardinality, isInherited: false } : item))
+                this._linkValueProperties(
+                  ontology!,
+                  own.map(item => item.propertyIndex)
+                ).pipe(
+                  switchMap(linkValues =>
+                    editing.replacePropertiesOfResourceClass$(
+                      classIri,
+                      own
+                        .filter(item => !linkValues.has(item.propertyIndex))
+                        .map(item => (item === target ? { ...item, cardinality, isInherited: false } : item))
+                    )
+                  )
                 )
               );
             const offered = (saved: boolean) => {
@@ -697,11 +712,47 @@ export class DataModelEditorService implements DataModelEditor {
       .subscribe(saved => saved && this._project.reloadProject());
   }
 
-  /** Whether a write went through: false on the API's error, whose message the app shows already. */
+  /**
+   * Whether a write went through: false on the API's error, which is handed to the app's error handler to show the
+   * API's reason, since an error caught here never reaches it on its own.
+   */
   private _saved(write: Observable<unknown>): Observable<boolean> {
     return write.pipe(
-      map(response => !(response instanceof ApiResponseError)),
-      catchError(() => of(false))
+      map(response => {
+        if (!(response instanceof ApiResponseError)) return true;
+        this._errorHandler.handleError(response);
+        return false;
+      }),
+      catchError(error => {
+        this._errorHandler.handleError(error);
+        return of(false);
+      })
+    );
+  }
+
+  /**
+   * Which of the properties are link value properties. A property of another ontology, a shared one or another of the
+   * project's, is not defined in the class's ontology, so its definition is read from its own.
+   */
+  private _linkValueProperties(ontology: ReadOntology, propertyIris: string[]): Observable<Set<string>> {
+    const ontologyOf = (iri: string) => iri.split(Constants.HashDelimiter)[0];
+    const others = [...new Set(propertyIris.map(ontologyOf))].filter(iri => iri !== ontology.id);
+    const read$ = others.length
+      ? forkJoin(others.map(iri => this._api.v2.onto.getOntology(iri, true).pipe(take(1))))
+      : of([] as ReadOntology[]);
+    return read$.pipe(
+      map(read => {
+        const definitions: ReadOntology['properties'] = Object.assign(
+          {},
+          ...[ontology, ...read].map(o => o.properties)
+        );
+        return new Set(
+          propertyIris.filter(iri => {
+            const definition = definitions[iri];
+            return definition instanceof ResourcePropertyDefinition && definition.isLinkValueProperty;
+          })
+        );
+      })
     );
   }
 

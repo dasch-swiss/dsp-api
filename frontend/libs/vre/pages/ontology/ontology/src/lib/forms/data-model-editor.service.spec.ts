@@ -1,7 +1,9 @@
+import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
+  ApiResponseError,
   Cardinality,
   Constants,
   IHasProperty,
@@ -20,7 +22,7 @@ import { LocalizationService, OntologyService } from '@dasch-swiss/vre/shared/ap
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { DialogService } from '@dasch-swiss/vre/ui/ui';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, firstValueFrom, NEVER, of } from 'rxjs';
+import { BehaviorSubject, EMPTY, firstValueFrom, NEVER, of, throwError } from 'rxjs';
 import { DataModelEditorService } from './data-model-editor.service';
 
 const ONTO = 'http://api.test.dasch.swiss/ontology/0810/test/v2';
@@ -33,6 +35,11 @@ const PAGES = `${ONTO}#pages`;
 const NOTE = `${ONTO}#note`;
 const LANGUAGE = `${ONTO}#language`;
 const LANGUAGE_LIST = 'http://rdfh.ch/lists/0810/language';
+/** Another ontology the project's classes use properties of. */
+const SHARED = 'http://api.test.dasch.swiss/ontology/0810/shared/v2';
+const ARTICLE = `${ONTO}#Article`;
+const CITES = `${SHARED}#cites`;
+const CITES_VALUE = `${SHARED}#citesValue`;
 
 const has = (propertyIndex: string, guiOrder?: number, isInherited = false): IHasProperty => ({
   propertyIndex,
@@ -55,11 +62,24 @@ function ontology(): ReadOntology {
       has(PAGES, 3),
     ],
   });
+  // A link property of another ontology: neither it nor its link value is defined in this one.
+  const article = Object.assign(new ResourceClassDefinitionWithAllLanguages(), {
+    id: ARTICLE,
+    propertiesList: [has(TITLE, 1), has(CITES, 2), has(CITES_VALUE, 2)],
+  });
   return Object.assign(new ReadOntology(), {
     id: ONTO,
     lastModificationDate: '2026-12-01T10:00:00Z',
-    classes: { [BOOK]: book },
+    classes: { [BOOK]: book, [ARTICLE]: article },
     properties: {
+      [AUTHOR]: Object.assign(new ResourcePropertyDefinitionWithAllLanguages(), {
+        id: AUTHOR,
+        isLinkProperty: true,
+      }),
+      [AUTHOR_VALUE]: Object.assign(new ResourcePropertyDefinitionWithAllLanguages(), {
+        id: AUTHOR_VALUE,
+        isLinkValueProperty: true,
+      }),
       [LANGUAGE]: Object.assign(new ResourcePropertyDefinitionWithAllLanguages(), {
         id: LANGUAGE,
         objectType: Constants.ListValue,
@@ -76,8 +96,10 @@ describe('DataModelEditorService', () => {
   let api: KnoraApiConnection;
   let httpPut: jest.SpyInstance;
   let openDialog: jest.Mock;
+  let errorHandler: { handleError: jest.Mock };
 
   beforeEach(() => {
+    errorHandler = { handleError: jest.fn() };
     api = new KnoraApiConnection(new KnoraApiConfig('http', 'localhost', 3333));
     // The client still builds the request; only sending it is stubbed.
     httpPut = jest.spyOn(api.v2.onto as any, 'httpPut').mockReturnValue(of({ response: {} }));
@@ -86,7 +108,8 @@ describe('DataModelEditorService', () => {
       providers: [
         DataModelEditorService,
         { provide: MatDialog, useValue: { open: openDialog } },
-        { provide: MatSnackBar, useValue: {} },
+        { provide: MatSnackBar, useValue: { open: () => ({ onAction: () => EMPTY }) } },
+        { provide: ErrorHandler, useValue: errorHandler },
         { provide: DialogService, useValue: {} },
         { provide: TranslateService, useValue: { instant: (key: string) => key } },
         { provide: NotificationService, useValue: { openSnackBar: jest.fn() } },
@@ -131,6 +154,66 @@ describe('DataModelEditorService', () => {
 
     expect(saved).toBe(false);
     expect(httpPut).not.toHaveBeenCalled();
+  });
+
+  it('changes a link property’s cardinality without sending its link value, which the API refuses here', async () => {
+    const replaceCardinalities = jest
+      .spyOn(api.v2.onto, 'replaceCardinalityOfResourceClass')
+      .mockReturnValue(of(new ResourceClassDefinitionWithAllLanguages()));
+    openDialog.mockReturnValue({ backdropClick: () => NEVER, afterClosed: () => of(true) });
+    const service = TestBed.inject(DataModelEditorService);
+
+    const saved = await firstValueFrom(service.setCardinality(BOOK, AUTHOR, Cardinality._0_n));
+
+    expect(saved).toBe(true);
+    const sent = replaceCardinalities.mock.calls[0][0] as UpdateOntology<UpdateResourceClassCardinality>;
+    // The API gives the link value its link's new cardinality.
+    expect(sent.entity.cardinalities.map(({ propertyIndex, cardinality }) => [propertyIndex, cardinality])).toEqual([
+      [TITLE, Cardinality._0_1],
+      [AUTHOR, Cardinality._0_n],
+      [PAGES, Cardinality._0_1],
+    ]);
+  });
+
+  it('leaves out the link value of a link property from another ontology, read from that ontology', async () => {
+    const shared = Object.assign(new ReadOntology(), {
+      id: SHARED,
+      properties: {
+        [CITES]: Object.assign(new ResourcePropertyDefinitionWithAllLanguages(), { id: CITES, isLinkProperty: true }),
+        [CITES_VALUE]: Object.assign(new ResourcePropertyDefinitionWithAllLanguages(), {
+          id: CITES_VALUE,
+          isLinkValueProperty: true,
+        }),
+      },
+    });
+    const getOntology = jest.spyOn(api.v2.onto, 'getOntology').mockReturnValue(of(shared));
+    const replaceCardinalities = jest
+      .spyOn(api.v2.onto, 'replaceCardinalityOfResourceClass')
+      .mockReturnValue(of(new ResourceClassDefinitionWithAllLanguages()));
+    openDialog.mockReturnValue({ backdropClick: () => NEVER, afterClosed: () => of(true) });
+    const service = TestBed.inject(DataModelEditorService);
+
+    const saved = await firstValueFrom(service.setCardinality(ARTICLE, TITLE, Cardinality._0_n));
+
+    expect(saved).toBe(true);
+    expect(getOntology).toHaveBeenCalledWith(SHARED, true);
+    const sent = replaceCardinalities.mock.calls[0][0] as UpdateOntology<UpdateResourceClassCardinality>;
+    expect(sent.entity.cardinalities.map(({ propertyIndex, cardinality }) => [propertyIndex, cardinality])).toEqual([
+      [TITLE, Cardinality._0_n],
+      [CITES, Cardinality._0_1],
+    ]);
+  });
+
+  it('hands a refused cardinality change to the error handler, which shows the API’s reason', async () => {
+    const refusal = Object.create(ApiResponseError.prototype) as ApiResponseError;
+    jest.spyOn(api.v2.onto, 'replaceCardinalityOfResourceClass').mockReturnValue(throwError(() => refusal));
+    openDialog.mockReturnValue({ backdropClick: () => NEVER, afterClosed: () => of(true) });
+    const service = TestBed.inject(DataModelEditorService);
+
+    const saved = await firstValueFrom(service.setCardinality(BOOK, TITLE, Cardinality._0_n));
+
+    expect(saved).toBe(false);
+    expect(errorHandler.handleError).toHaveBeenCalledWith(refusal);
   });
 
   it('opens the edit dialog of a list property with the list it uses selected', async () => {
