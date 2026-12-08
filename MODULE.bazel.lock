@@ -397,6 +397,19 @@
   },
   "selectedYankedVersions": {},
   "moduleExtensions": {
+    "//frontend/tools/pixeleye:browser.bzl%browser": {
+      "general": {
+        "bzlTransitiveDigest": "Yn7JTtxXgJWn9jZSPcJ58CQFkTuaQVVs9vp4jL13mUU=",
+        "usagesDigest": "jfaDMVTC0y4ITinRc7eMPZ1Viy55B4lPtSFTCmGWrm4=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "headless_browser": {
+            "repoRuleId": "@@//frontend/tools/pixeleye:browser.bzl%_headless_browser",
+            "attributes": {}
+          }
+        }
+      }
+    },
     "//tools/image_versions:extension.bzl%image_versions": {
       "general": {
         "bzlTransitiveDigest": "IIFwYtjXWh0I3W8xVVgD1woWc6vhP2mpBcDf1RUDCLk=",

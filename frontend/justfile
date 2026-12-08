@@ -103,30 +103,33 @@ storybook-test *ARGS: install
     pnpm exec test-storybook -c .storybook --url=http://127.0.0.1:6006 --index-json --ci --maxWorkers=2 {{ ARGS }}
 
 # Screenshot the stories and upload them to Pixeleye (PIXELEYE_TOKEN, PIXELEYE_ENDPOINT); `breakpoints`
-# captures the breakpoint stories into their own project (PIXELEYE_BREAKPOINTS_TOKEN). Without the
-# token it only captures, into PIXELEYE_DIR (default: a temporary directory)
+# captures the breakpoint stories into their own project (PIXELEYE_BREAKPOINTS_TOKEN). On Linux x86-64
+# (and so in CI, on the NativeLink workers) the shards of //frontend/tools/pixeleye capture with the
+# pinned browser that the baselines come from. Elsewhere it captures with the dev shell's Chromium
+# into PIXELEYE_DIR (default: a temporary directory), for a look only: those never upload.
 pixeleye run="main": install
     #!/usr/bin/env bash
     set -euo pipefail
     case "{{ run }}" in
-      main) target=storybook port=6006 token="${PIXELEYE_TOKEN:-}" ;;
-      breakpoints) target=storybook_breakpoints port=6007 token="${PIXELEYE_BREAKPOINTS_TOKEN:-}" ;;
+      main) target=storybook token="${PIXELEYE_TOKEN:-}" ;;
+      breakpoints) target=storybook_breakpoints token="${PIXELEYE_BREAKPOINTS_TOKEN:-}" ;;
       *) echo "just pixeleye: main or breakpoints, not {{ run }}" >&2; exit 1 ;;
     esac
-    dir="${PIXELEYE_DIR:-$(mktemp -d)}/{{ run }}"
-    bazel build "//frontend:$target" $BAZEL_FLAGS
-    ! curl -s -o /dev/null "http://127.0.0.1:$port/" || { echo "port $port is already serving; stop that server first" >&2; exit 1; }
-    {{ static_server }} --port "$port" "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/frontend/$target" &
-    trap 'kill $!' EXIT
-    timeout 60 bash -c "until curl -sf -o /dev/null http://127.0.0.1:$port/index.json; do sleep 0.5; done"
-    # The dev shell's browsers (PLAYWRIGHT_BROWSERS_PATH), as for `just storybook-test`.
-    node scripts/pixeleye.mjs capture {{ run }} "http://127.0.0.1:$port" "$dir"
-    kill $! && trap - EXIT
-    if [ -z "$token" ]; then
-      echo "no Pixeleye token: snapshots left in $dir, nothing uploaded"
+    if [ "$(uname -sm)" = "Linux x86_64" ]; then
+      bazel build "//frontend/tools/pixeleye:{{ run }}" $BAZEL_FLAGS
+      dirs=("$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/frontend/tools/pixeleye/{{ run }}_"*)
+    else
+      dirs=("${PIXELEYE_DIR:-$(mktemp -d)}/{{ run }}")
+      bazel build "//frontend:$target" $BAZEL_FLAGS
+      node scripts/pixeleye.mjs capture {{ run }} "$(bazel info bazel-bin $BAZEL_FLAGS 2>/dev/null)/frontend/$target" "${dirs[0]}"
+      echo "snapshots in ${dirs[0]}; only the pinned browser on Linux x86-64 uploads"
       exit 0
     fi
-    node scripts/pixeleye.mjs upload {{ run }} "$dir"
+    if [ -z "$token" ]; then
+      echo "no Pixeleye token: snapshots left in ${dirs[*]}, nothing uploaded"
+      exit 0
+    fi
+    node scripts/pixeleye.mjs upload {{ run }} "${dirs[@]}"
 
 # Build the bundle in a configuration (bazel-bin/frontend/apps/dsp-app/dist), the named Bazel targets, or //frontend/...
 build *ARGS:
@@ -345,8 +348,9 @@ node-version-check:
     fi
     echo "Node $bazel_node (Bazel) and $shell_node (dev shell)"
 
-# Fail when package.json's Playwright pin and the dev shell's playwright-driver differ
-playwright-version-check:
+# Fail when package.json's Playwright pin and the dev shell's playwright-driver differ, or when the
+# Pixeleye browser (tools/pixeleye/browser.bzl) is not the headless shell that Playwright release drives
+playwright-version-check: install
     #!/usr/bin/env bash
     set -euo pipefail
     driver="$(nix eval --raw --inputs-from .. nixpkgs-frontend#playwright-driver.version)"
@@ -357,7 +361,12 @@ playwright-version-check:
         exit 1
       fi
     done
-    echo "playwright $driver"
+    shell="$(node -p "require('./node_modules/playwright-core/browsers.json').browsers.find(b => b.name === 'chromium-headless-shell').browserVersion")"
+    if ! grep -q "chrome-for-testing-public/$shell/" tools/pixeleye/browser.bzl; then
+      echo "playwright $driver drives headless shell $shell; bump CHROME in tools/pixeleye/browser.bzl to it" >&2
+      exit 1
+    fi
+    echo "playwright $driver, headless shell $shell"
 
 # Check that Bazel visibility rejects a seeded forbidden dependency for each frontend ADR-0001 tier rule, that
 # no library target is public by hand, and that no extra_visibility entry is stale

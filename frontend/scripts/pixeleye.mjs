@@ -1,23 +1,28 @@
 // Visual snapshots of the Storybook for Pixeleye (`just pixeleye`), in two steps:
 //
-//   node scripts/pixeleye.mjs capture <main|breakpoints> <storybook-url> <dir>
-//   node scripts/pixeleye.mjs upload <main|breakpoints> <dir>
+//   node scripts/pixeleye.mjs capture <main|breakpoints> <storybook-dir> <dir> [<shard>/<shards>]
+//   node scripts/pixeleye.mjs upload <main|breakpoints> <dir>...
 //
-// `capture` screenshots every story in parallel tabs and writes the PNGs and a manifest to <dir>.
-// `upload` sends them to Pixeleye as one build. They are apart so that a failed upload is retried
-// from the files on disk, in seconds, without capturing again.
+// `capture` serves the built Storybook, screenshots its stories in parallel tabs and writes the PNGs
+// and a manifest to <dir>; with a shard, only every <shards>-th snapshot from the <shard>-th on.
+// `upload` sends the snapshots of one or more such directories to Pixeleye as one build. They are
+// apart so that a failed upload is retried from the files on disk, in seconds, without capturing
+// again, and so that the shards capture as Bazel actions (`//frontend/tools/pixeleye`).
+//
+// PIXELEYE_BROWSER is the browser to launch, a runfiles path inside a Bazel action; without it,
+// Playwright's own Chromium (the dev shell's PLAYWRIGHT_BROWSERS_PATH).
 //
 // This replaces `pixeleye storybook`, which captured one story at a time, re-rendered each story's
 // serialized DOM in a second browser before photographing it, and uploaded through a local server
 // that sent at most 10 snapshots per 5 s and crashed on the first error response from Pixeleye.
 // The snapshot names, targets and viewports are the ones that CLI used, so baselines still match
 // by identity.
-import { createBuild, API } from '@pixeleye/cli-api';
 import { devices } from '@pixeleye/cli-devices';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { availableParallelism } from 'node:os';
-import { join } from 'node:path';
+import { extname, join, normalize, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { BREAKPOINT_HEIGHT, BREAKPOINT_WIDTHS } from '../.storybook/breakpoints.ts';
 
@@ -45,21 +50,26 @@ const STORY_TIMEOUT_MS = 60_000;
 const [command, runName, ...rest] = process.argv.slice(2);
 const run = RUNS[runName];
 if (!run || !['capture', 'upload'].includes(command)) {
-  console.error('usage: pixeleye.mjs capture <main|breakpoints> <storybook-url> <dir>');
-  console.error('       pixeleye.mjs upload <main|breakpoints> <dir>');
+  console.error('usage: pixeleye.mjs capture <main|breakpoints> <storybook-dir> <dir> [<shard>/<shards>]');
+  console.error('       pixeleye.mjs upload <main|breakpoints> <dir>...');
   process.exit(2);
 }
 if (command === 'capture') {
-  await capture(run, rest[0], rest[1]);
+  await capture(run, rest[0], rest[1], rest[2] ?? '0/1');
 } else {
-  await upload(run, rest[0]);
+  await upload(run, rest);
 }
 
-async function capture(run, storybookUrl, dir) {
-  const index = await (await fetch(`${storybookUrl}/index.json`)).json();
+async function capture(run, storybookDir, dir, shardArg) {
+  const [shard, shards] = shardArg.split('/').map(Number);
+  const index = JSON.parse(await readFile(join(storybookDir, 'index.json'), 'utf8'));
   const stories = Object.values(index.entries).filter(entry => entry.type === 'story');
-  const jobs = stories.flatMap(story => run.devices.map(device => ({ story, device })));
+  const jobs = stories
+    .flatMap(story => run.devices.map(device => ({ story, device })))
+    .filter((_, i) => i % shards === shard);
   const total = jobs.length;
+  const server = await serve(storybookDir);
+  const storybookUrl = `http://127.0.0.1:${server.address().port}`;
   // A story spends about a third of its render time waiting for timers and requests, so more
   // workers than CPUs keep them busy. Each story renders in a fresh page: reusing a page and
   // switching stories over Storybook's channel was twice as fast, but stories left dialogs, focus
@@ -67,7 +77,14 @@ async function capture(run, storybookUrl, dir) {
   const workers = Math.min(Number(process.env['PIXELEYE_WORKERS']) || Math.ceil(availableParallelism() * 1.5), 8);
   await mkdir(dir, { recursive: true });
 
-  const browser = await chromium.launch({ headless: true });
+  // Every host but the local Storybook fails to resolve, so that a snapshot looks the same on a
+  // NativeLink worker, which has no internet, as anywhere else: a story that reaches out to a CDN
+  // or gravatar.com shows its offline state everywhere.
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: browserPath(),
+    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+  });
   const manifest = [];
   const failures = [];
   let next = 0;
@@ -119,6 +136,7 @@ async function capture(run, storybookUrl, dir) {
   await Promise.all(Array.from({ length: workers }, worker));
   clearInterval(progress);
   await browser.close();
+  server.close();
   await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest, null, 1));
   console.log(
     `captured ${manifest.length} snapshots with ${workers} workers in ${Math.round((Date.now() - started) / 1000)}s`
@@ -127,6 +145,62 @@ async function capture(run, storybookUrl, dir) {
     console.error(`${failures.length} stories could not be captured:\n  ${failures.join('\n  ')}`);
     process.exit(1);
   }
+}
+
+function browserPath() {
+  const path = process.env['PIXELEYE_BROWSER'];
+  return path && process.env['JS_BINARY__RUNFILES'] ? join(process.env['JS_BINARY__RUNFILES'], path) : path;
+}
+
+// The built Storybook, served from disk on a free port. It answers byte ranges, as a media
+// element needs them to seek: without, an audio or video story stays at 0:00 instead of the
+// position it seeks to.
+async function serve(root) {
+  const contentTypes = {
+    '.css': 'text/css',
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.json': 'application/json',
+    '.mjs': 'text/javascript',
+    '.mp3': 'audio/mpeg',
+    '.mp4': 'video/mp4',
+    '.pdf': 'application/pdf',
+    '.svg': 'image/svg+xml',
+    '.wasm': 'application/wasm',
+  };
+  const server = createServer(async (req, res) => {
+    const path = normalize(decodeURIComponent(new URL(req.url, 'http://localhost').pathname)).replace(/^\/+/, '');
+    let body;
+    try {
+      body = await readFile(resolve(root, path || 'index.html'));
+    } catch {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    const headers = {
+      'Accept-Ranges': 'bytes',
+      'Content-Type': contentTypes[extname(path)] ?? 'application/octet-stream',
+    };
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    if (!range) {
+      res.writeHead(200, headers);
+      res.end(body);
+      return;
+    }
+    // `bytes=a-b`, `bytes=a-` or the last n bytes, `bytes=-n`.
+    const start = range[1] ? Number(range[1]) : Math.max(body.length - Number(range[2]), 0);
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+    if (start > end) {
+      res.writeHead(416, { 'Content-Range': `bytes */${body.length}` });
+      res.end();
+      return;
+    }
+    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${body.length}` });
+    res.end(body.subarray(start, end + 1));
+  });
+  await new Promise(listening => server.listen(0, '127.0.0.1', listening));
+  return server;
 }
 
 async function screenshotStory(page, storybookUrl, storyId) {
@@ -144,10 +218,26 @@ async function screenshotStory(page, storybookUrl, storyId) {
     { timeout: STORY_TIMEOUT_MS, polling: 50 }
   );
   await page.waitForLoadState('load');
-  // Images and fonts that the story added after the page's load event.
+  // Images and fonts that the story added after the page's load event, and audio and video: a
+  // story is rendered before its media element has loaded a frame or finished seeking, so the
+  // snapshot would show the player at 0:00 or empty on one run and at its position on the next.
+  // A medium that never gets there (a story that withholds the file) gives up after 10 s.
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(Array.from(document.images, img => (img.complete ? null : img.decode().catch(() => null))));
+    const settled = media => media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !media.seeking;
+    await Promise.all(
+      Array.from(document.querySelectorAll('audio[src], video[src], audio:has(source), video:has(source)'), media =>
+        Promise.race([
+          new Promise(resolve => {
+            const check = () => (settled(media) || media.error) && resolve(null);
+            for (const event of ['loadeddata', 'seeked', 'canplay', 'error']) media.addEventListener(event, check);
+            check();
+          }),
+          new Promise(resolve => setTimeout(resolve, 10_000)),
+        ])
+      )
+    );
   });
   return page.screenshot({
     type: 'png',
@@ -158,14 +248,20 @@ async function screenshotStory(page, storybookUrl, storyId) {
   });
 }
 
-async function upload(run, dir) {
+async function upload(run, dirs) {
   const token = process.env[run.tokenVar];
   const endpoint = process.env['PIXELEYE_ENDPOINT'];
   if (!token || !endpoint) {
     console.error(`${run.tokenVar} and PIXELEYE_ENDPOINT must be set`);
     process.exit(1);
   }
-  const manifest = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'));
+  const manifest = [];
+  for (const dir of dirs) {
+    const entries = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'));
+    manifest.push(...entries.map(entry => ({ ...entry, file: join(dir, entry.file) })));
+  }
+  // Imported here so that a capture, as a Bazel action, does without it.
+  const { createBuild, API } = await import('@pixeleye/cli-api');
   const api = API({ endpoint, token });
 
   // A build the server has failed cannot take more snapshots, and the only way on is a new build
@@ -182,7 +278,7 @@ async function upload(run, dir) {
     process.once('SIGTERM', onSignal);
     try {
       for (let i = 0; i < manifest.length; i += 50) {
-        await uploadBatch(endpoint, token, build.id, dir, manifest.slice(i, i + 50));
+        await uploadBatch(endpoint, token, build.id, manifest.slice(i, i + 50));
       }
       await request(endpoint, token, 'POST', `/v1/client/builds/${build.id}/complete`);
       console.log(`build ${build.id}: complete`);
@@ -198,10 +294,10 @@ async function upload(run, dir) {
   }
 }
 
-async function uploadBatch(endpoint, token, buildId, dir, entries) {
+async function uploadBatch(endpoint, token, buildId, entries) {
   const files = await Promise.all(
     entries.map(async entry => {
-      const file = await readFile(join(dir, entry.file));
+      const file = await readFile(entry.file);
       // A PNG's IHDR chunk holds its width and height at bytes 16 and 20.
       return {
         entry,
