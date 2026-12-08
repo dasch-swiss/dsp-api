@@ -15,7 +15,7 @@ import { DocumentComponent } from './document.component';
 @Component({
   selector: 'app-resource-document',
   template: `
-    @if (resource.res.userHasPermission === 'RV') {
+    @if (resource.res.userHasPermission === 'RV' && fileValue) {
       <app-resource-restriction />
     }
     <app-resource-header [resource]="resource" />

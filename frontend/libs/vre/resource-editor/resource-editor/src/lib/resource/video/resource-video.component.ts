@@ -15,7 +15,7 @@ import { VideoComponent } from './video.component';
 @Component({
   selector: 'app-resource-video',
   template: `
-    @if (resource.res.userHasPermission === 'RV') {
+    @if (resource.res.userHasPermission === 'RV' && fileValue) {
       <app-resource-restriction />
     }
     <app-resource-header [resource]="resource" />

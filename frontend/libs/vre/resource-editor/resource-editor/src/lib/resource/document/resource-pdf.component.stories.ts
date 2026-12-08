@@ -152,3 +152,22 @@ export const WithheldFileValue: Story = {
     });
   },
 };
+
+export const RestrictedResourceWithWithheldFile: Story = {
+  name: 'Shows only the no-permission notice when the resource is restricted (RV) and its file is withheld',
+  args: {
+    resource: (() => {
+      const res = withheldFileValue(makeResource('RV').res, Constants.HasDocumentFileValue);
+      res.userHasPermission = 'RV';
+      return generateDspResource(res);
+    })(),
+  },
+  play: async ({ canvasElement, step }) => {
+    await step('No-permission notice is rendered', async () => {
+      await expect(canvasElement.querySelector('app-representation-restricted')).not.toBeNull();
+    });
+    await step('Lower-quality restriction banner is not rendered, so the two messages never contradict', async () => {
+      await expect(canvasElement.querySelector('app-resource-restriction')).toBeNull();
+    });
+  },
+};

@@ -15,7 +15,7 @@ import { ArchiveComponent } from './archive.component';
 @Component({
   selector: 'app-resource-archive',
   template: `
-    @if (resource.res.userHasPermission === 'RV') {
+    @if (resource.res.userHasPermission === 'RV' && fileValue) {
       <app-resource-restriction />
     }
     <app-resource-header [resource]="resource" />

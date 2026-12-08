@@ -187,3 +187,21 @@ export const WithheldParentFileValue: Story = {
     });
   },
 };
+
+export const RestrictedSegmentWithWithheldParentFile: Story = {
+  name: 'Shows only the no-permission message when the segment is restricted (RV) and the parent file is withheld',
+  args: { resource: makeResource('RV') },
+  decorators: [
+    applicationConfig({
+      providers: [{ provide: DspApiConnectionToken, useValue: dspApiStub(makeAudioResourceWithoutFile()) }],
+    }),
+  ],
+  play: async ({ canvasElement, step }) => {
+    await step('No-permission message is rendered', async () => {
+      await expect(canvasElement.querySelector('app-representation-restricted')).not.toBeNull();
+    });
+    await step('Lower-quality restriction banner is not rendered', async () => {
+      await expect(canvasElement.querySelector('app-resource-restriction')).toBeNull();
+    });
+  },
+};

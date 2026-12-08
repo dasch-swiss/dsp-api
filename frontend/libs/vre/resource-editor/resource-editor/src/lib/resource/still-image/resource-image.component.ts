@@ -19,7 +19,7 @@ import { StillImageComponent } from './still-image.component';
 @Component({
   selector: 'app-resource-image',
   template: `
-    @if (resource.res.userHasPermission === 'RV') {
+    @if (resource.res.userHasPermission === 'RV' && fileValue) {
       <app-resource-restriction />
     }
     <app-resource-header [resource]="resource" />
