@@ -36,6 +36,31 @@ class ImageHeaderReaderSpec extends ZIOSpecDefault {
     test("reads a TIFF header that declares more pixels than the file holds") {
       readBytes(ImageFixtures.stripTiff(100000, 100000)).map(dim => assertTrue(dim.contains((100000, 100000))))
     },
+    test("reads BigTIFF dimensions in either byte order, as SHORT, LONG or LONG8") {
+      for {
+        le8   <- readBytes(ImageFixtures.bigTiff(38000, 37000))
+        be8   <- readBytes(ImageFixtures.bigTiff(38000, 37000, order = java.nio.ByteOrder.BIG_ENDIAN))
+        long  <- readBytes(ImageFixtures.bigTiff(0xffffffffL, 7, kind = 4))
+        short <- readBytes(ImageFixtures.bigTiff(65535, 3, kind = 3, order = java.nio.ByteOrder.BIG_ENDIAN))
+      } yield assertTrue(
+        le8.contains((38000, 37000)),
+        be8.contains((38000, 37000)),
+        long.contains((Int.MaxValue, 7)),
+        short.contains((65535, 3)),
+      )
+    },
+    test("reads a BigTIFF LONG8 width above Int.MaxValue and keeps it above any limit") {
+      readBytes(ImageFixtures.bigTiff(Long.MaxValue, 5)).map(dim => assertTrue(dim.contains((Int.MaxValue, 5))))
+    },
+    test("returns None for a truncated BigTIFF or one with an IFD offset past the end") {
+      val valid   = ImageFixtures.bigTiff(100, 80)
+      val pastEnd = valid.clone()
+      java.nio.ByteBuffer.wrap(pastEnd).order(java.nio.ByteOrder.LITTLE_ENDIAN).putLong(8, 1L << 40)
+      for {
+        truncated <- readBytes(valid.dropRight(30))
+        offset    <- readBytes(pastEnd)
+      } yield assertTrue(truncated.isEmpty, offset.isEmpty)
+    },
     test("reads JP2 and JPX dimensions from ihdr inside jp2h") {
       for {
         jp2 <- readBytes(ImageFixtures.jp2(width = 12, height = 34))
