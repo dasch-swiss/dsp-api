@@ -33,6 +33,7 @@ export class RouteConstants {
   static readonly imageSettings = 'image-settings';
   static readonly legalSettings = 'legal-settings';
   static readonly viewRestrictions = 'view-restrictions';
+  static readonly resourceDescriptions = 'resource-descriptions';
 
   static readonly myProfile = 'my-profile';
   static readonly data = 'data';

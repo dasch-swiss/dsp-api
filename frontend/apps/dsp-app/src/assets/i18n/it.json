@@ -241,6 +241,13 @@
       "projectShortDescription": {
         "readMore": "Leggi di più"
       },
+      "resourceDescriptions": {
+        "tab": "Descrizioni delle risorse",
+        "title": "Descrizioni delle risorse",
+        "intro": "Indica se le risorse di questo progetto consentono di aggiungere una descrizione. Le descrizioni esistenti vengono sempre mostrate, indipendentemente da questa impostazione.",
+        "label": "Consenti l'aggiunta di descrizioni",
+        "loadError": "Impossibile caricare l'impostazione."
+      },
       "viewRestrictions": {
         "tab": "Restrizioni di Visualizzazione",
         "title": "Restrizioni di Visualizzazione",

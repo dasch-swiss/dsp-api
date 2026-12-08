@@ -241,6 +241,13 @@
       "projectShortDescription": {
         "readMore": "Read more"
       },
+      "resourceDescriptions": {
+        "tab": "Resource descriptions",
+        "title": "Resource descriptions",
+        "intro": "Whether resources of this project offer adding a description. Existing descriptions are always shown, whatever this setting.",
+        "label": "Offer adding descriptions",
+        "loadError": "The setting could not be loaded."
+      },
       "viewRestrictions": {
         "tab": "View Restrictions",
         "title": "View Restrictions",

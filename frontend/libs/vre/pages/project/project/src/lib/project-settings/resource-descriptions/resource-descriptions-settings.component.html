@@ -1,0 +1,22 @@
+<h2>{{ 'pages.project.resourceDescriptions.title' | translate }}</h2>
+<p class="subtitle">{{ 'pages.project.resourceDescriptions.intro' | translate }}</p>
+
+@if (state() === 'error') {
+  <p class="load-error" role="alert" data-cy="resource-descriptions-load-error">
+    {{ 'pages.project.resourceDescriptions.loadError' | translate }}
+  </p>
+} @else {
+  <div class="controls">
+    <span class="control-label" id="resource-descriptions-label">
+      {{ 'pages.project.resourceDescriptions.label' | translate }}
+    </span>
+    <mat-slide-toggle
+      color="primary"
+      data-cy="resource-descriptions-toggle"
+      aria-labelledby="resource-descriptions-label"
+      [checked]="state() === 'on'"
+      [disabled]="state() === 'loading' || saving()"
+      [disabledInteractive]="true"
+      (change)="onToggle($event)" />
+  </div>
+}

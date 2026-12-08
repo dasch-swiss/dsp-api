@@ -10,6 +10,7 @@ sass_library(
         "_material-icons.scss",
         "_mixins.scss",
         "_responsive.scss",
+        "_settings-form.scss",
     ],
     visibility = ["//visibility:public"],
 )

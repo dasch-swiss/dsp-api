@@ -241,6 +241,13 @@
       "projectShortDescription": {
         "readMore": "Mehr lesen"
       },
+      "resourceDescriptions": {
+        "tab": "Ressourcenbeschreibungen",
+        "title": "Ressourcenbeschreibungen",
+        "intro": "Ob Ressourcen dieses Projekts das Hinzufügen einer Beschreibung anbieten. Bestehende Beschreibungen werden immer angezeigt, unabhängig von dieser Einstellung.",
+        "label": "Hinzufügen von Beschreibungen anbieten",
+        "loadError": "Die Einstellung konnte nicht geladen werden."
+      },
       "viewRestrictions": {
         "tab": "Sichtbarkeitseinschränkungen",
         "title": "Sichtbarkeitseinschränkungen",
