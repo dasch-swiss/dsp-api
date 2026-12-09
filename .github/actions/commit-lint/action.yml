@@ -18,13 +18,13 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: extractions/setup-just@v4
+    - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3  # v4.0.0
 
     # Cache the compiled binary so `cargo install` only pays the build cost when
     # the pinned version changes.
     - name: Cache commitlint-rs
       id: cache
-      uses: actions/cache@v5
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
       with:
         path: ~/.cargo/bin/commitlint
         key: commitlint-rs-${{ runner.os }}-${{ inputs.version }}

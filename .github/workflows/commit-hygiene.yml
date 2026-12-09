@@ -39,14 +39,14 @@ jobs:
     if: ${{ !github.event.pull_request.draft && !startsWith(github.head_ref, 'release-please') }}
     steps:
       - name: Checkout PR head (full history for merge-base)
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
           # The PR branch tip, not the synthetic pull_request merge commit.
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
       # The commit-lint action installs `just` too, but runs after this step.
-      - uses: extractions/setup-just@v4
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3  # v4.0.0
       - name: Test the gate scripts
         run: just test-scripts
 

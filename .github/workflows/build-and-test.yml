@@ -59,11 +59,11 @@ jobs:
       # On a PR, paths-filter lists the changed files through the API, a rename as both its old and
       # its new path; on a push, with git against the commit before the push, which it fetches when
       # the shallow clone lacks it.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: dorny/paths-filter@v4
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d  # v4.0.3
         id: filter
         with:
           filters: .github/change-filters.yml
@@ -81,15 +81,15 @@ jobs:
     if: ${{ !cancelled() && !startsWith(github.head_ref, 'release-please') && needs.changes.outputs.api != 'false' }}
     steps:
       - name: Checkout (bootstrap so the local preparation action resolves)
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
       - name: Run preparatory steps
         uses: ./.github/actions/preparation
         with:
           java-version: ${{ env.JAVA_VERSION }}
       - name: Install Nix (Bazel drives the build)
-        uses: DeterminateSystems/determinate-nix-action@v3
+        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
       - name: Restore Bazel repository cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
         with:
           path: ~/.cache/bazel-repo
           key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json', 'frontend/pnpm-lock.yaml') }}
@@ -112,7 +112,7 @@ jobs:
       # build's breakdown is captured too.
       - name: Upload build event JSON (cache-hit-rate analysis)
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: bep-unit
           path: bep-unit.json
@@ -128,7 +128,7 @@ jobs:
           cp -L bazel-testlogs/modules/shacl-validator/test/test.xml test-xml/shacl-validator-test.xml || true
           cp -L bazel-testlogs/modules/shacl-validator/memory_test/test.xml test-xml/shacl-validator-memory-test.xml || true
       - name: Unit Test Report
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@3eeb9fc888e82e8be2fb356bbeec2750231672bc  # v1
         if: success() || failure()
         with:
           name: Unit Test Results
@@ -148,15 +148,15 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout (bootstrap so the local preparation action resolves)
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
       - name: Run preparatory steps
         uses: ./.github/actions/preparation
         with:
           java-version: ${{ env.JAVA_VERSION }}
       - name: Install Nix (Bazel drives the build and image loads)
-        uses: DeterminateSystems/determinate-nix-action@v3
+        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
       - name: Restore Bazel repository cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
         with:
           path: ~/.cache/bazel-repo
           key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json', 'frontend/pnpm-lock.yaml') }}
@@ -178,7 +178,7 @@ jobs:
       # prerequisites overwrite this file in turn, so it holds the `bazel test` invocation's metrics.
       - name: Upload build event JSON (cache-hit-rate analysis)
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: bep-it
           path: bep-it.json
@@ -190,7 +190,7 @@ jobs:
           cp -L bazel-testlogs/modules/test-it/test/test.xml test-xml/test-it-test.xml || true
           cp -L bazel-testlogs/modules/test-it/test_gravsearch_span/test.xml test-xml/test-it-gravsearch-span.xml || true
       - name: WebApi IT Test Report
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@3eeb9fc888e82e8be2fb356bbeec2750231672bc  # v1
         if: success() || failure()
         with:
           name: WebApi IT Test Results
@@ -208,13 +208,13 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout (bootstrap so the local preparation action resolves)
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
       - name: Run preparatory steps
         uses: ./.github/actions/preparation
         with:
           java-version: ${{ env.JAVA_VERSION }}
       - name: Install Nix (Bazel drives the build and image loads)
-        uses: DeterminateSystems/determinate-nix-action@v3
+        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
       # Every job and workflow restores this cache. It is saved only on main, when the key is new: by
       # this job (the steps after the tests), or by `save-repo-cache` on a push that skips this job.
       # The key hashes every file that pins a download, so it changes with the downloads: keyed on
@@ -222,7 +222,7 @@ jobs:
       # was added since, stalling some runs for minutes and hitting Maven Central's rate limit.
       - name: Restore Bazel repository cache
         id: repo-cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
         with:
           path: ~/.cache/bazel-repo
           key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json', 'frontend/pnpm-lock.yaml') }}
@@ -246,7 +246,7 @@ jobs:
         run: nix develop --command bazel fetch //...
       - name: Save Bazel repository cache (main, new cache key only)
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.repo-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
         with:
           path: ~/.cache/bazel-repo
           key: ${{ steps.repo-cache.outputs.cache-primary-key }}
@@ -254,7 +254,7 @@ jobs:
       # prerequisites overwrite this file in turn, so it holds the `bazel test` invocation's metrics.
       - name: Upload build event JSON (cache-hit-rate analysis)
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: bep-e2e
           path: bep-e2e.json
@@ -265,7 +265,7 @@ jobs:
           mkdir -p test-xml
           cp -L bazel-testlogs/modules/test-e2e/test/test.xml test-xml/test-e2e-test.xml || true
       - name: WebApi E2E Test Report
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@3eeb9fc888e82e8be2fb356bbeec2750231672bc  # v1
         if: success() || failure()
         with:
           name: WebApi E2E Test Results
@@ -283,12 +283,12 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
           persist-credentials: false
       - name: Look up the repository cache key
         id: lookup
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
         with:
           path: ~/.cache/bazel-repo
           key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json', 'frontend/pnpm-lock.yaml') }}
@@ -296,20 +296,20 @@ jobs:
       - name: Restore the newest repository cache
         id: repo-cache
         if: steps.lookup.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
         with:
           path: ~/.cache/bazel-repo
           key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json', 'frontend/pnpm-lock.yaml') }}
           restore-keys: bazel-repo-${{ runner.os }}-${{ runner.arch }}-
       - name: Install Nix (Bazel fetches the external repositories)
         if: steps.lookup.outputs.cache-hit != 'true'
-        uses: DeterminateSystems/determinate-nix-action@v3
+        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
       - name: Fetch all external repositories
         if: steps.lookup.outputs.cache-hit != 'true'
         run: nix develop --command bazel fetch //...
       - name: Save Bazel repository cache
         if: steps.lookup.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
         with:
           path: ~/.cache/bazel-repo
           key: ${{ steps.repo-cache.outputs.cache-primary-key }}
@@ -321,12 +321,12 @@ jobs:
     if: ${{ !cancelled() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please') && needs.changes.outputs.docs != 'false' }} # gate-only; release PRs (DEV-6678) and PRs that change no docs input (DEV-8062) skipped
     steps:
       - name: Checkout (bootstrap so the local preparation action resolves)
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
       - name: Run preparatory steps
         uses: ./.github/actions/preparation
         with:
           java-version: ${{ env.JAVA_VERSION }}
-      - uses: extractions/setup-just@v2
+      - uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6  # v2.0.0
       - name: Install requirements (pip, npm, apt)
         run: |
           just docs-install-requirements
@@ -342,15 +342,15 @@ jobs:
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft && !startsWith(github.head_ref, 'release-please') # gate-only, no coverage upload; release PRs (DEV-6678) and drafts skipped
     steps:
       - name: Checkout (bootstrap so the local preparation action resolves)
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
       - name: Run preparatory steps
         uses: ./.github/actions/preparation
         with:
           java-version: ${{ env.JAVA_VERSION }}
       - name: Install Nix (Bazel drives scalafmt + the header check)
-        uses: DeterminateSystems/determinate-nix-action@v3
+        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
       - name: Restore Bazel repository cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
         with:
           path: ~/.cache/bazel-repo
           key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json', 'frontend/pnpm-lock.yaml') }}
@@ -373,15 +373,15 @@ jobs:
     if: ${{ !cancelled() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please') && needs.changes.outputs.api != 'false' }} # gate-only; release PRs (DEV-6678) and PRs that cannot affect the API (DEV-8062) skipped
     steps:
       - name: Checkout (bootstrap so the local preparation action resolves)
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
       - name: Run preparatory steps
         uses: ./.github/actions/preparation
         with:
           java-version: ${{ env.JAVA_VERSION }}
       - name: Install Nix (Bazel drives the image builds)
-        uses: DeterminateSystems/determinate-nix-action@v3
+        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
       - name: Restore Bazel repository cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
         with:
           path: ~/.cache/bazel-repo
           key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json', 'frontend/pnpm-lock.yaml') }}

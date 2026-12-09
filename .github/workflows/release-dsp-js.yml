@@ -18,10 +18,10 @@ jobs:
       id-token: write  # Required for OIDC trusted publishers
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@v3
+        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
 
       - name: Build dsp-js
         env:
@@ -30,7 +30,7 @@ jobs:
 
       - name: Upload the build event logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: bep-dsp-js
           path: ${{ runner.temp }}/bep-*.json
@@ -50,7 +50,7 @@ jobs:
         working-directory: .
         run: echo "version=${GITHUB_REF_NAME#dsp-js-v}" >> "$GITHUB_OUTPUT"
       - name: Send notification to google chat room "DSP releases"
-        uses: google-github-actions/send-google-chat-webhook@v0.0.4
+        uses: google-github-actions/send-google-chat-webhook@21736222f072d3b7f252ea778ff7098d7aabe85a  # v0.0.4
         with:
           webhook_url: ${{ secrets.GOOGLE_CHAT_DSP_RELEASES_WEBHOOK_URL }}
           mention: '<users/all>'
