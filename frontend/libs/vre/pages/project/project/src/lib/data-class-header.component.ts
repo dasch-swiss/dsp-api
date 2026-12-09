@@ -47,6 +47,7 @@ interface CreateResourceDialogProps {
   resourceClassIri: string;
   projectIri: string;
   projectShortcode: string;
+  descriptionsEnabled: boolean;
 }
 
 /**
@@ -246,6 +247,7 @@ export class DataClassHeaderComponent {
                   resourceClassIri: this.classSelected.resClass.id,
                   projectIri: project.id,
                   projectShortcode: project.shortcode,
+                  descriptionsEnabled: project.resourceDescriptionsEnabled === true,
                 },
                 true
               ),
