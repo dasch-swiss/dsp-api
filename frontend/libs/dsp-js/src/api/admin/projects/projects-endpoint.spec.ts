@@ -193,6 +193,7 @@ describe('ProjectsEndpoint', () => {
         .getProject('iri', 'http://rdfh.ch/projects/00FF')
         .subscribe((response: ApiResponseData<ProjectResponse>) => {
           expect(response.body.project.id).toEqual('http://rdfh.ch/projects/00FF');
+          expect(response.body.project.resourceDescriptionsEnabled).toBe(true);
 
           const request = ajaxMock.getLastRequest();
 

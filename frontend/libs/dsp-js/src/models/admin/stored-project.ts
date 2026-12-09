@@ -14,4 +14,10 @@ export class StoredProject extends Project {
    */
   @JsonProperty('id', String)
   id = '';
+
+  /**
+   * Whether the project offers resource descriptions.
+   */
+  @JsonProperty('resourceDescriptionsEnabled', Boolean, true)
+  resourceDescriptionsEnabled?: boolean = undefined;
 }
