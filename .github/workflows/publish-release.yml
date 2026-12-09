@@ -46,7 +46,15 @@ jobs:
     if: github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v')
     steps:
       - name: Send notification to google chat room "DSP releases"
-        uses: lakto/google-chat-action@e3c113c8bb63bb8397cfb8d1a9276bb61a679f61  # main
-        with:
-          url: ${{ secrets.GOOGLE_CHAT_DSP_RELEASES_WEBHOOK_URL }}
+        env:
+          WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_DSP_RELEASES_WEBHOOK_URL }}
+        # jq builds the body so the tag is JSON-escaped, never interpolated. The same step is in
+        # publish-release.yml, app-deploy.yml and release-dsp-js.yml: change all three.
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          release_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+          body=$(jq -n --arg version "$version" --arg release_url "$release_url" \
+            '{text: "🚀 *DSP-API* \($version) released\n\n<\($release_url)|Release Notes> · <https://hub.docker.com/r/daschswiss/knora-api|Docker Hub>"}')
+          curl --fail-with-body --silent --show-error --max-time 30 --retry 3 --retry-delay 2 \
+            -H 'Content-Type: application/json; charset=UTF-8' --data "$body" "$WEBHOOK_URL"
 
