@@ -864,6 +864,7 @@ object OntologyConstants {
     val GeolocationValueHasCrs: IRI         = KnoraApiV2PrefixExpansion + "geolocationValueHasCrs"
     val GeolocationValueHasShape: IRI       = KnoraApiV2PrefixExpansion + "geolocationValueHasShape"
     val GeolocationValueHasCoordinates: IRI = KnoraApiV2PrefixExpansion + "geolocationValueHasCoordinates"
+    val GeolocationValueHasVerticalCrs: IRI = KnoraApiV2PrefixExpansion + "geolocationValueHasVerticalCrs"
 
     val RegionPreviewValue: IRI = KnoraApiV2PrefixExpansion + "RegionPreviewValue"
     val IsRegionPreviewOf: IRI  = KnoraApiV2PrefixExpansion + "isRegionPreviewOf"

@@ -1241,7 +1241,7 @@
 :valueHasGeolocation
     rdf:type                  owl:DatatypeProperty ;
     rdfs:label                "value has geolocation"@en ;
-    rdfs:comment              "A geographic location as an OGC GeoSPARQL 1.1 wktLiteral: an optional coordinate reference system definition IRI in angle brackets, linear whitespace, then a WKT geometry."@en ;
+    rdfs:comment              "A geographic location as an OGC GeoSPARQL 1.1 wktLiteral: an optional coordinate reference system definition IRI in angle brackets, linear whitespace, then a WKT geometry. A third ordinate (POINT Z) is the elevation in metres above mean sea level (vertical CRS EPSG:5714, http://www.opengis.net/def/crs/EPSG/0/5714), whatever the horizontal coordinate reference system; it is not a height above the ellipsoid."@en ;
     rdfs:subPropertyOf        :valueHas ;
     :subjectClassConstraint   :GeolocationValue ;
     :objectDatatypeConstraint xsd:string .

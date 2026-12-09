@@ -561,7 +561,7 @@
         },
         {
             "rdfs:label": "Geolocation literal",
-            "rdfs:comment": "Represents a geographic location as an OGC GeoSPARQL wktLiteral.",
+            "rdfs:comment": "Represents a geographic location as an OGC GeoSPARQL wktLiteral. A third ordinate (POINT Z) is the elevation in metres above mean sea level (vertical CRS EPSG:5714, http://www.opengis.net/def/crs/EPSG/0/5714), whatever the horizontal coordinate reference system; it is not a height above the ellipsoid.",
             "@type": "rdfs:Datatype",
             "owl:onDatatype": {
                 "@id": "xsd:string"

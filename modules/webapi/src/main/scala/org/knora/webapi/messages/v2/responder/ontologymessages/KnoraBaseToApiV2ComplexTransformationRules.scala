@@ -385,7 +385,8 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     .withSubjectType(KA.GeolocationValue)
     .withRdfLabelEn("Geolocation value as geolocation")
     .withRdfCommentEn(
-      "Represents the literal geolocation of a GeolocationValue as an OGC GeoSPARQL wktLiteral: a coordinate reference system definition IRI in angle brackets, whitespace, then a WKT geometry.",
+      "Represents the literal geolocation of a GeolocationValue as an OGC GeoSPARQL wktLiteral: a coordinate reference system definition IRI in angle brackets, whitespace, then a WKT geometry. " +
+        "A third ordinate (POINT Z) is the elevation in metres above mean sea level (vertical CRS EPSG:5714, http://www.opengis.net/def/crs/EPSG/0/5714), whatever the horizontal coordinate reference system; it is not a height above the ellipsoid.",
     )
 
   private val GeolocationValueHasCrs = makeOwlDatatypeProperty(KA.GeolocationValueHasCrs, XSD.STRING)
@@ -408,6 +409,14 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     .withRdfLabelEn("geolocation value has coordinates")
     .withRdfCommentEn(
       "The geolocation's bare coordinates, without the CRS prefix or geometry wrapper (computed on read).",
+    )
+
+  private val GeolocationValueHasVerticalCrs = makeOwlDatatypeProperty(KA.GeolocationValueHasVerticalCrs, XSD.STRING)
+    .withSubPropertyOf(KA.ValueHas)
+    .withSubjectType(KA.GeolocationValue)
+    .withRdfLabelEn("geolocation value has vertical CRS")
+    .withRdfCommentEn(
+      "The definition IRI of the vertical coordinate reference system of the geolocation's elevation, always http://www.opengis.net/def/crs/EPSG/0/5714, metres above mean sea level (computed on read, present only when the value has an elevation).",
     )
 
   private val FileValueAsUrl = makeOwlDatatypeProperty(KA.FileValueAsUrl, XSD.ANYURI)
@@ -638,7 +647,7 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     KA.GeonameValueAsGeonameCode -> ExactlyOne,
   )
 
-  // Only the literal is required: a create request supplies it alone, and the three derived fields are
+  // Only the literal is required: a create request supplies it alone, and the four derived fields are
   // read-only projections the server computes. Declaring them ExactlyOne compiles and passes unit tests,
   // and fails InstanceChecker validation.
   private val GeolocationValueCardinalities = Map(
@@ -646,6 +655,7 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     KA.GeolocationValueHasCrs         -> ZeroOrOne,
     KA.GeolocationValueHasShape       -> ZeroOrOne,
     KA.GeolocationValueHasCoordinates -> ZeroOrOne,
+    KA.GeolocationValueHasVerticalCrs -> ZeroOrOne,
   )
 
   private val FileValueCardinalities = Map(
@@ -819,6 +829,7 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     GeolocationValueHasCrs,
     GeolocationValueHasShape,
     GeolocationValueHasCoordinates,
+    GeolocationValueHasVerticalCrs,
     HasCopyrightHolder,
     HasAuthorship,
     HasIncomingLinkValue,
