@@ -2663,7 +2663,11 @@ status: planned
         one release PR per component (API `v*`, `dsp-app-v*`, `dsp-js-v*`); the API's bumps `version.txt`,
         the manifest and `CHANGELOG.md`, and its `v*` GitHub Release triggers `publish-release.yml`, which
         builds and pushes the API's images; `dsp-app-v*` tags publish the app image (`app-deploy.yml`),
-        `dsp-js-v*` tags the npm package (`release-dsp-js.yml`). Rules: `docs/commit-conventions.md`.
+        `dsp-js-v*` tags the npm package (`release-dsp-js.yml`). The API package's `exclude-paths`
+        lists `frontend` and `.github/release-please`, so a `dsp-app` or `dsp-js` release commit stays out of
+        the API's `CHANGELOG.md`, and so does a commit that changes only the release-please config;
+        release-please matches them as directory prefixes only, never single files. Rules:
+        `docs/commit-conventions.md`.
     - `.claude/settings.json`, `.mcp.json` and `eng.yaml` configure the agent harness itself: the Metals MCP
         server, the permission lists and hooks, and the conventions, commands and reviewers eng skills
         bind per path. They affect agent behavior, not the build.
