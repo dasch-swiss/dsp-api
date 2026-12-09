@@ -52,7 +52,7 @@ jobs:
     steps:
       # On a PR the checkout is the merge commit, whose first parent is the base tip, so
       # HEAD^1..HEAD is the PR's own change. On a push to main, BEFORE..HEAD is the pushed range.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -60,7 +60,7 @@ jobs:
       # so the spec the app's client is generated from, or the images its E2E runs against. On a PR
       # the changed files come from the API, a rename as both its old and its new path; on a push to
       # main, from git against the commit before the push.
-      - uses: dorny/paths-filter@v4
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d  # v4.0.3
         id: filter
         with:
           filters: .github/change-filters.yml
@@ -154,7 +154,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Nix, the Bazel caches and RBE
@@ -171,7 +171,7 @@ jobs:
         run: nix develop ..#frontend --command just lint
       - name: Upload the build event logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: bep-lint
           path: ${{ runner.temp }}/bep-*.json
@@ -190,7 +190,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Nix, the Bazel caches and RBE
@@ -217,7 +217,7 @@ jobs:
           jq -r 'select(.mnemonic == "TsProject") | [.targetLabel, .runner, (.exitCode // 0)] | @tsv' "$RUNNER_TEMP/exec.json" | sort
       - name: Upload the build event logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: bep-test
           path: |
@@ -250,7 +250,7 @@ jobs:
             specs: cypress/e2e/system-admin/resource-edit-preserves-view.cy.ts,cypress/e2e/system-admin/ontology.cy.ts,cypress/e2e/system-admin/projects.cy.ts,cypress/e2e/system-admin/lists.cy.ts,cypress/e2e/system-admin/project-members.cy.ts,cypress/e2e/system-admin/project-overview.cy.ts,cypress/e2e/system-admin/image-settings.cy.ts,cypress/e2e/project-member/**/*.cy.ts,cypress/e2e/logged-out-user/**/*.cy.ts,cypress/e2e/performance/**/*.cy.ts
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Nix, the Bazel caches and RBE
@@ -263,7 +263,7 @@ jobs:
           client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
           client-key: ${{ secrets.REMOTEBUILD_CLIENT_KEY }}
       - name: Cache Cypress binary
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cache/Cypress
           key: cypress-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
@@ -305,13 +305,13 @@ jobs:
         run: nix develop ..#frontend-e2e --command just e2e "$SPECS"
       - name: Upload the build event logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: bep-e2e-${{ matrix.runner }}
           path: ${{ runner.temp }}/bep-*.json
           if-no-files-found: ignore
       - name: Upload artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: failure()
         with:
           name: cypress-snapshots-${{ matrix.runner }}
@@ -357,7 +357,7 @@ jobs:
         shard: [1, 2]
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Nix, the Bazel caches and RBE
@@ -377,7 +377,7 @@ jobs:
         run: nix develop ..#frontend --command just storybook-test "--shard=$SHARD"
       - name: Upload the build event logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: bep-storybook-${{ matrix.shard }}
           path: ${{ runner.temp }}/bep-*.json
@@ -432,7 +432,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           # Full history required: `@pixeleye/cli-api` resolves baselines with
           # `git log -n 128` and `git merge-base HEAD <targetBranch>`.
@@ -494,7 +494,7 @@ jobs:
           PIXELEYE_ENDPOINT: ${{ vars.PIXELEYE_ENDPOINT }}
       - name: Upload the build event logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: bep-pixeleye
           path: ${{ runner.temp }}/bep-*.json
@@ -586,7 +586,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Nix, the Bazel caches and RBE
@@ -627,12 +627,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@v3
+        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
       - name: Lint documentation
         run: nix develop ..#frontend --command just docs-lint
       - name: Build documentation

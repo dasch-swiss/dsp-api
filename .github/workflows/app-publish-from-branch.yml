@@ -15,10 +15,10 @@ jobs:
     name: Publish the app from branch
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0 # gets additionally all tags which we need
-      - uses: DeterminateSystems/determinate-nix-action@v3
+      - uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
       - id: rbe
         uses: ./.github/actions/bazel-rbe
         with:
@@ -27,7 +27,7 @@ jobs:
           client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
           client-key: ${{ secrets.REMOTEBUILD_CLIENT_KEY }}
       # crane and oci_push read the credentials it writes to ~/.docker/config.json.
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
         with:
           username: ${{ secrets.DOCKER_USER }}
           password: ${{ secrets.DOCKER_HUB_TOKEN }}
@@ -36,7 +36,7 @@ jobs:
         run: nix develop ..#frontend --command just docker-publish
       - name: Upload the build event logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: bep-publish
           path: ${{ runner.temp }}/bep-*.json
