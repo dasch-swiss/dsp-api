@@ -59,6 +59,23 @@ export const ShowsProjectedOrdinateNames: Story = {
   },
 };
 
+export const ShowsTheElevationWithItsUnit: Story = {
+  name: 'Shows the elevation with its unit after the coordinates',
+  args: {
+    value: readValue(`<${CRS_84.iri}> POINT Z (8.550 47.37 412.50)`, CRS_84.iri, 'PointZ', '8.550 47.37 412.50'),
+  },
+  play: async ({ canvasElement, step }) => {
+    const elevation = canvasElement.querySelector('[data-cy="geolocation-elevation"]');
+    await step('The elevation is shown as written, with its unit', async () => {
+      await expect(elevation?.textContent).toContain('Elevation 412.50 m');
+    });
+    await step('The elevation sits with the coordinates, outside the dimmed CRS', async () => {
+      await expect(elevation?.closest('[data-cy="geolocation-coordinates"]')).not.toBeNull();
+      await expect(elevation?.closest('[data-cy="geolocation-crs"]')).toBeNull();
+    });
+  },
+};
+
 /** The lenient read path: a geometry this release cannot edit still reads back as stored. */
 export const FallsBackToTheStoredLiteralForAnUneditableGeometry: Story = {
   name: 'Shows the stored literal for a geometry it cannot lay out as a coordinate pair',

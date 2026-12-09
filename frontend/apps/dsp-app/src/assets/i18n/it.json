@@ -1288,7 +1288,10 @@
         "easting": "Coordinata est",
         "northing": "Coordinata nord",
         "reinterpretationWarning": "Cambiare il sistema di riferimento reinterpreta queste coordinate, non le converte. I numeri restano invariati e ora indicano un luogo diverso.",
-        "outOfRange": "{{ordinate}} deve essere compresa tra {{min}} e {{max}} per {{crs}}."
+        "outOfRange": "{{ordinate}} deve essere compresa tra {{min}} e {{max}} per {{crs}}.",
+        "elevation": "Altitudine (m s.l.m.)",
+        "elevationOutOfRange": "L'altitudine deve essere un numero compreso tra {{min}} e {{max}} metri.",
+        "elevationDisplay": "Altitudine {{elevation}} m"
       },
       "example": "es."
     },

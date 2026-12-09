@@ -1288,7 +1288,10 @@
         "easting": "Easting",
         "northing": "Northing",
         "reinterpretationWarning": "Changing the coordinate reference system reinterprets these coordinates, it does not convert them. The numbers stay as they are and will now mean a different place.",
-        "outOfRange": "{{ordinate}} must be between {{min}} and {{max}} for {{crs}}."
+        "outOfRange": "{{ordinate}} must be between {{min}} and {{max}} for {{crs}}.",
+        "elevation": "Elevation (m a.s.l.)",
+        "elevationOutOfRange": "Elevation must be a number between {{min}} and {{max}} metres.",
+        "elevationDisplay": "Elevation {{elevation}} m"
       },
       "example": "e.g."
     },
