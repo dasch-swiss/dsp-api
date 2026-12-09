@@ -90,7 +90,7 @@ export class ReadValue extends BaseValue {
     if (userHasPermission !== undefined) this.userHasPermission = userHasPermission;
     if (uuid !== undefined) this.uuid = uuid;
     if (propertyLabel !== undefined) this.propertyLabel = propertyLabel;
-    if (propertyComment !== undefined) this.propertyComment = propertyLabel;
+    if (propertyComment !== undefined) this.propertyComment = propertyComment;
     if (property !== undefined) this.property = property;
     if (strval !== undefined) this.strval = strval;
     if (valueHasComment !== undefined) this.valueHasComment = valueHasComment;
