@@ -1,10 +1,15 @@
-# Automated version updates are off: Renovate is disabled in .github/renovate.json and library
-# updates are made by hand.
+# Automated version updates are off for libraries: Renovate is disabled in .github/renovate.json and
+# library updates are made by hand.
 #
 # The npm entry below is kept solely so that Dependabot security update PRs for the app inherit
 # these settings. open-pull-requests-limit: 0 disables version update PRs for npm; security update
 # PRs are unaffected by the limit. The commit-message settings give them a `fix(deps): …` subject,
 # which commitlint accepts (a type and a scope).
+#
+# github-actions is the exception, with version updates on: actions are pinned to commit SHAs, which
+# get no security alerts, so these monthly PRs are what move the pins. Keep both `directories`
+# entries: "/" alone skips .github/actions. A pin whose comment names a branch (`# master`, `# main`)
+# has no release to follow: bump it by hand.
 
 version: 2
 updates:
@@ -18,4 +23,23 @@ updates:
       include: "scope"
     labels:
       - "security"
+      - "dependencies"
+
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: "monthly"
+    # Proposes only releases at least 7 days old, so a compromised release has a week to be
+    # spotted and pulled first. Security updates ignore the cooldown, but SHA pins get none.
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
       - "dependencies"
