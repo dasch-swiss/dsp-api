@@ -23,7 +23,7 @@
     ".": {
       "package-name": "dsp-api",
       "component": "dsp-api",
-      "exclude-paths": ["frontend"]
+      "exclude-paths": ["frontend", ".github/release-please"]
     },
     "frontend": {
       "release-type": "node",
