@@ -148,6 +148,11 @@
       "enabled": false
     },
     {
+      "description": "glob: an override only, not a dependency. Its selector starts at glob 8 on purpose: @storybook/test-runner loads nyc 15 and rimraf 3, which call glob 7's callback API and fail at load with any later glob, so glob 7 stays for them. Widening the selector to every glob breaks `just storybook-test`; drop its lower bound only once @storybook/test-runner no longer needs glob 7.",
+      "matchPackageNames": ["glob"],
+      "enabled": false
+    },
+    {
       "description": "eslint-plugin-storybook: major updates disabled — its peer dependency pins storybook to the same major, and storybook's own major is ceiling-locked by @storybook/angular (peer @angular <23.0.0). It is therefore bound by the Angular major coupling, and is upgraded in lockstep during ng update",
       "matchPackageNames": ["eslint-plugin-storybook"],
       "matchUpdateTypes": ["major"],
