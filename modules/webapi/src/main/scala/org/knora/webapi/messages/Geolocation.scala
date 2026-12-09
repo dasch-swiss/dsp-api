@@ -87,25 +87,27 @@ object Crs {
 /**
  * A validated geographic location: a point in a known CRS. The ordinates are kept as the lexical forms
  * that were submitted and are never re-serialised through a numeric type, so submitted decimal
- * precision survives storage and retrieval (`8.550` stays `8.550`).
+ * precision survives storage and retrieval (`8.550` stays `8.550`). The optional elevation `z` is in
+ * metres above mean sea level; its vertical datum is not recorded.
  */
-final case class Geolocation(crs: Crs, x: String, y: String) {
+final case class Geolocation(crs: Crs, x: String, y: String, z: Option[String]) {
 
   /**
    * The literal as it is stored: always CRS-tagged, so no stored value is ambiguous, with the
    * ordinates verbatim.
    */
-  def toStoredLiteral: String = s"<${crs.iri}> POINT($x $y)"
+  def toStoredLiteral: String =
+    z.fold(s"<${crs.iri}> POINT($x $y)")(elevation => s"<${crs.iri}> POINT Z ($x $y $elevation)")
 
   /** The bare space-separated coordinates, used as `valueHasString`. */
-  def coordinates: String = s"$x $y"
+  def coordinates: String = z.fold(s"$x $y")(elevation => s"$x $y $elevation")
 }
 
 /**
  * The decomposed parts of a stored literal, as exposed to clients so that they need not parse the
  * literal themselves. Produced by a deliberately lenient parse: reading must never fail on a geometry
- * the write path rejects, because the storage form accommodates lines, areas and elevation even though
- * this release does not accept them.
+ * the write path rejects, because the storage form accommodates lines and areas even though this
+ * release does not accept them.
  */
 final case class GeolocationParts(crs: IRI, shape: String, coordinates: String)
 
@@ -113,6 +115,9 @@ object Geolocation {
 
   private val CrsPrefix = """^<([^<>\s]*)>(\s+)(.*)$""".r
   private val Geometry  = """^([A-Za-z]+(?:\s+[A-Za-z]+)*)\s*(?:\((.*)\)|(EMPTY))$""".r
+
+  private val MinElevation = BigDecimal("-12000")
+  private val MaxElevation = BigDecimal("9000")
 
   private val canonicalShapes: Map[String, String] = Map(
     "POINT"              -> "Point",
@@ -126,7 +131,8 @@ object Geolocation {
 
   /**
    * Validates a submitted `wktLiteral`: an optional CRS definition IRI in angle brackets, linear
-   * whitespace, then a WKT geometry. Only a 2D `POINT` in an allowlisted CRS is accepted.
+   * whitespace, then a WKT geometry. Only a `POINT`, or a `POINT Z` carrying an elevation as its third
+   * ordinate, in an allowlisted CRS is accepted.
    *
    * Returns a message naming the problem rather than an empty [[Option]], because a coordinate can be
    * wrong in ways the author needs told apart — an unsupported CRS, a swapped axis surfacing as an
@@ -135,9 +141,9 @@ object Geolocation {
   def parse(literal: String): Either[String, Geolocation] =
     for {
       (crs, geometry) <- splitCrs(literal.trim)
-      (x, y)          <- parsePoint(geometry)
-      _               <- checkBounds(crs, x, y)
-    } yield Geolocation(crs, x, y)
+      (x, y, z)       <- parsePoint(geometry)
+      _               <- checkBounds(crs, x, y, z)
+    } yield Geolocation(crs, x, y, z)
 
   /**
    * Decomposes a stored literal into its CRS, shape and coordinates. Never fails: an unrecognised CRS
@@ -185,24 +191,27 @@ object Geolocation {
         Right((Crs.Default, rest))
     }
 
-  private def parsePoint(geometry: String): Either[String, (String, String)] =
+  private def parsePoint(geometry: String): Either[String, (String, String, Option[String])] =
     geometry match {
       case Geometry(keyword, body, empty) =>
-        val words = keyword.trim.split("""\s+""").toSeq
-        if (!words.head.equalsIgnoreCase("POINT")) {
+        val words          = keyword.trim.split("""\s+""").toSeq
+        val isPointKeyword =
+          words.head.equalsIgnoreCase("POINT") && words.sizeIs <= 2 && words.drop(1).forall(_.equalsIgnoreCase("Z"))
+        if (!isPointKeyword) {
           Left(
-            s"Unsupported geometry '${words.head.toUpperCase}': only POINT is accepted. " +
-              "Lines and areas are not yet supported.",
+            s"Unsupported geometry '${words.map(_.toUpperCase).mkString(" ")}': only POINT is accepted, " +
+              "or POINT Z for a point with an elevation. Lines and areas are not yet supported.",
           )
-        } else if (words.sizeIs > 1) {
-          Left(
-            s"Unsupported geometry '${words.map(_.toUpperCase).mkString(" ")}': only a two-dimensional " +
-              "POINT is accepted. An elevation is not yet supported.",
-          )
-        } else if (empty != null || body == null || body.trim.isEmpty) {
-          Left("Malformed geolocation: POINT carries no coordinate pair.")
         } else {
-          ordinatesOf(body.trim)
+          val hasZ = words.sizeIs == 2
+          if (empty != null || body == null || body.trim.isEmpty) {
+            Left(
+              if (hasZ) "Malformed geolocation: POINT Z carries three ordinates, x y z."
+              else "Malformed geolocation: POINT carries no coordinate pair.",
+            )
+          } else {
+            ordinatesOf(body.trim, hasZ)
+          }
         }
       case _ =>
         Left(
@@ -211,24 +220,28 @@ object Geolocation {
         )
     }
 
-  private def ordinatesOf(body: String): Either[String, (String, String)] = {
+  private def ordinatesOf(body: String, hasZ: Boolean): Either[String, (String, String, Option[String])] = {
     val ordinates = body.split("""\s+""").toSeq
     if (body.contains(",")) {
-      Left("Malformed geolocation: a POINT carries a single coordinate pair, separated by whitespace.")
-    } else if (ordinates.sizeIs > 2) {
+      Left("Malformed geolocation: a POINT carries a single coordinate tuple, separated by whitespace.")
+    } else if (hasZ && ordinates.size != 3) {
+      Left(s"Malformed geolocation: POINT Z carries three ordinates, x y z, but ${ordinates.size} were given.")
+    } else if (!hasZ && ordinates.sizeIs > 2) {
       Left(
-        s"Unsupported geometry: POINT carries ${ordinates.size} ordinates. Only a two-dimensional " +
-          "POINT is accepted; an elevation is not yet supported.",
+        s"Unsupported geometry: POINT carries ${ordinates.size} ordinates. An elevation is accepted " +
+          "only as a third ordinate in the tagged form POINT Z (x y z).",
       )
     } else if (ordinates.sizeIs < 2) {
       Left("Malformed geolocation: POINT carries no coordinate pair.")
     } else {
       val x = ordinates.head
       val y = ordinates(1)
+      val z = Option.when(hasZ)(ordinates(2))
       for {
         _ <- asNumber(x, "first")
         _ <- asNumber(y, "second")
-      } yield (x, y)
+        _ <- z.fold[Either[String, Unit]](Right(()))(asNumber(_, "third").map(_ => ()))
+      } yield (x, y, z)
     }
   }
 
@@ -239,13 +252,25 @@ object Geolocation {
       s"Malformed geolocation: the $position ordinate '$ordinate' is not a number.",
     )
 
-  private def checkBounds(crs: Crs, x: String, y: String): Either[String, Unit] =
+  private def checkBounds(crs: Crs, x: String, y: String, z: Option[String]): Either[String, Unit] =
     for {
       xNum <- asNumber(x, "first")
       yNum <- asNumber(y, "second")
       _    <- inRange(xNum, crs.xMin, crs.xMax, crs.xName, crs)
       _    <- inRange(yNum, crs.yMin, crs.yMax, crs.yName, crs)
+      _    <- z.fold[Either[String, Unit]](Right(()))(inElevationRange)
     } yield ()
+
+  private def inElevationRange(z: String): Either[String, Unit] =
+    asNumber(z, "third").flatMap { value =>
+      if (value >= MinElevation && value <= MaxElevation) { Right(()) }
+      else {
+        Left(
+          s"The elevation $z is outside the valid range: $MinElevation to $MaxElevation metres above " +
+            "mean sea level, inclusive.",
+        )
+      }
+    }
 
   // BigDecimal comparison ignores scale and has no signed zero, so -0.0 checks as 0.0.
   private def inRange(

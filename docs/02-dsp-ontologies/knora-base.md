@@ -352,15 +352,28 @@ would put two axis orders in one field. WGS84 is identified as `OGC/1.3/CRS84`, 
 longitude-first and is also what an untagged literal means; an untagged literal is stored with the
 CRS84 prefix made explicit, so no stored value is ambiguous.
 
-Only a two-dimensional `POINT` is accepted on write; `POINT Z`, lines and areas are rejected. The
-storage form accommodates them unchanged, so admitting them later is a validator change and never a
-data migration.
+A point may carry an optional **elevation** as a third ordinate, written as `<crs> POINT Z (x y z)` with
+any of the three CRSs; the `Z` keyword is mandatory for three ordinates and case-insensitive, while the CRS
+prefix stays optional as for any literal. `POINT(x y z)`, three ordinates without `Z`, is rejected whether
+or not it has a CRS prefix, as are `POINT M` and `POINT ZM`. The elevation is in metres above mean sea
+level. It must lie within −12000…9000 inclusive, for every CRS. It is
+stored exactly as written (`412.50` stays `412.50`), and the stored literal uses canonical spacing,
+`<iri> POINT Z (x y z)`:
+
+```
+<http://www.opengis.net/def/crs/OGC/1.3/CRS84> POINT Z (8.55 47.37 412.50)
+```
+
+Lines and areas are rejected on write. The storage form accommodates them unchanged, so admitting them
+later is a validator change and never a data migration.
 
 The complex v2 schema exposes the literal as `geolocationValueAsGeolocation`, along with three
 read-only fields derived on read — `geolocationValueHasCrs`, `geolocationValueHasShape` and
 `geolocationValueHasCoordinates` — so that a client dispatches on a declared shape instead of parsing
 the literal. `valueHasString` holds the bare space-separated coordinates, so that each coordinate is a
-whole token under the text index's whitespace tokenizer.
+whole token under the text index's whitespace tokenizer; an elevation is its own token. With an
+elevation, `geolocationValueHasShape` is `PointZ` and `geolocationValueHasCoordinates` and
+`valueHasString` are `x y z`; otherwise they are `Point` and `x y`. No further API property is added.
 
 ##### GeonameValue
 

@@ -1,7 +1,7 @@
 ---
 dune_map: true
 schema_version: 2
-date: 2026-12-08
+date: 2026-12-10
 ---
 
 # dsp-api architecture map
@@ -427,7 +427,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `slice/resourceinfo` in test.
     - `modules/webapi/BUILD.bazel` builds one `scala_library` covering all of webapi, so no Bazel visibility
         can enforce any rule above until Phase 1 splits targets.
-- **Fingerprint**: `5ef0011c4d3a`
+- **Fingerprint**: `a191301acdb3`
 
 ### webapi-security
 
@@ -1230,7 +1230,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `GetStandoffTagByUUIDQuery` lives in test source under `modules/test-it` but sits in this component's
         production package namespace. `StandoffLinkAlgebraSpec` and `GeolocationSpec`, the unit tests of
         `StandoffLink` and `Geolocation`, sit under webapi-common's test globs.
-- **Fingerprint**: `2bb029f31a13`
+- **Fingerprint**: `107a7aa43647`
 
 ### webapi-standoff
 
