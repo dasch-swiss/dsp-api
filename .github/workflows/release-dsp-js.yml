@@ -45,13 +45,16 @@ jobs:
     needs: [ publish ]
     runs-on: ubuntu-latest
     steps:
-      - name: Extract version from tag
-        id: version
-        working-directory: .
-        run: echo "version=${GITHUB_REF_NAME#dsp-js-v}" >> "$GITHUB_OUTPUT"
       - name: Send notification to google chat room "DSP releases"
-        uses: google-github-actions/send-google-chat-webhook@21736222f072d3b7f252ea778ff7098d7aabe85a  # v0.0.4
-        with:
-          webhook_url: ${{ secrets.GOOGLE_CHAT_DSP_RELEASES_WEBHOOK_URL }}
-          mention: '<users/all>'
-          text: '📦 *@dasch-swiss/dsp-js* ${{ steps.version.outputs.version }} released\n\n<https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}|Release Notes> · <https://www.npmjs.com/package/@dasch-swiss/dsp-js|npm>'
+        working-directory: .
+        env:
+          WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_DSP_RELEASES_WEBHOOK_URL }}
+        # jq builds the body so the tag is JSON-escaped, never interpolated. The same step is in
+        # publish-release.yml, app-deploy.yml and release-dsp-js.yml: change all three.
+        run: |
+          version="${GITHUB_REF_NAME#dsp-js-v}"
+          release_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+          body=$(jq -n --arg version "$version" --arg release_url "$release_url" \
+            '{text: "📦 *@dasch-swiss/dsp-js* \($version) released\n\n<\($release_url)|Release Notes> · <https://www.npmjs.com/package/@dasch-swiss/dsp-js|npm>"}')
+          curl --fail-with-body --silent --show-error --max-time 30 --retry 3 --retry-delay 2 \
+            -H 'Content-Type: application/json; charset=UTF-8' --data "$body" "$WEBHOOK_URL"
