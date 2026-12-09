@@ -13,13 +13,21 @@ import { CRS_84, crsByIri, parseGeolocation } from '../value-components/geolocat
   template: `
     <span data-cy="geolocation-coordinates">
       @if (parts) {
-        {{ xLabelKey | translate }} {{ parts.x }}, {{ yLabelKey | translate }} {{ parts.y }}
+        {{ xLabelKey | translate }} {{ parts.x }}, {{ yLabelKey | translate }} {{ parts.y
+        }}{{ hasElevation ? ',' : '' }}
+        @if (hasElevation) {
+          <span data-cy="geolocation-elevation">{{
+            'resourceEditor.templateSwitcher.geolocationValue.elevationDisplay' | translate: { elevation: parts.z }
+          }}</span>
+        }
       } @else {
-        <!-- A geometry this release cannot represent (a line, an area, an elevation) still reads back
+        <!-- A geometry this release cannot represent (a line, an area, a measured point) still reads back
              as it was stored, rather than showing nothing. -->
         {{ value.coordinates || value.geolocation }}
       }
-      <span class="crs" data-cy="geolocation-crs" [title]="crsIri">({{ crsLabelKey | translate }})</span>
+      <!-- The leading space is inside the span: Angular drops the whitespace-only text node after the
+           elevation span, which would join "m" and "(". -->
+      <span class="crs" data-cy="geolocation-crs" [title]="crsIri"> ({{ crsLabelKey | translate }})</span>
     </span>
   `,
   styles: [
@@ -36,6 +44,10 @@ export class GeolocationViewerComponent {
 
   get parts() {
     return parseGeolocation(this.value);
+  }
+
+  get hasElevation(): boolean {
+    return (this.parts?.z ?? '').trim() !== '';
   }
 
   get crsIri(): string {
