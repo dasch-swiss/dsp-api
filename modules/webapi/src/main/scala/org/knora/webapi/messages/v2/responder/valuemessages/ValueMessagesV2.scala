@@ -1940,8 +1940,8 @@ object GeonameValueContentV2 {
  * Represents a geolocation value: a geographic location as an OGC GeoSPARQL 1.1 `wktLiteral`.
  *
  * Holds the **stored literal** rather than parsed ordinates, so that a value reads back exactly as it
- * was written, and so that a geometry this release does not yet accept — a line, an area, an elevation
- * — survives a round trip untouched.
+ * was written, and so that a geometry this release does not yet accept — a line or an area —
+ * survives a round trip untouched.
  *
  * @param valueHasGeolocation the stored literal, always CRS-tagged, e.g.
  *                            `<http://www.opengis.net/def/crs/OGC/1.3/CRS84> POINT(8.55 47.37)`.
@@ -1988,6 +1988,7 @@ case class GeolocationValueContentV2(
           GeolocationValueHasCrs         -> parts.crs,
           GeolocationValueHasShape       -> parts.shape,
           GeolocationValueHasCoordinates -> parts.coordinates,
+          GeolocationValueHasVerticalCrs -> parts.verticalCrs,
         ).collect { case (predicate, value) if value.nonEmpty => predicate -> JsonLDString(value) }
         JsonLDObject(
           Map(GeolocationValueAsGeolocation -> JsonLDString(valueHasGeolocation)) ++ derived,

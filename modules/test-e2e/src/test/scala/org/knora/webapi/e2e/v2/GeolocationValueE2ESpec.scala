@@ -13,6 +13,7 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.messages.Crs
+import org.knora.webapi.messages.Geolocation
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.rdf.JsonLDKeywords
@@ -96,6 +97,24 @@ class GeolocationValueE2ESpec extends E2EZSpec {
         crs == Crs.Crs84.iri,
         shape == "Point",
         coordinates == "8.550 47.37",
+        !value.value.contains(KA.GeolocationValueHasVerticalCrs),
+      )
+    },
+    test("creates a POINT Z value and returns its CRS, PointZ shape, x y z coordinates and vertical CRS") {
+      val literal = s"<${Crs.Crs84.iri}> POINT Z (8.550 47.37 412.50)"
+      for {
+        value       <- savedGeolocation(literal)
+        geolocation <- ZIO.fromEither(value.getRequiredString(KA.GeolocationValueAsGeolocation))
+        crs         <- ZIO.fromEither(value.getRequiredString(KA.GeolocationValueHasCrs))
+        shape       <- ZIO.fromEither(value.getRequiredString(KA.GeolocationValueHasShape))
+        coordinates <- ZIO.fromEither(value.getRequiredString(KA.GeolocationValueHasCoordinates))
+        verticalCrs <- ZIO.fromEither(value.getRequiredString(KA.GeolocationValueHasVerticalCrs))
+      } yield assertTrue(
+        geolocation == literal,
+        crs == Crs.Crs84.iri,
+        shape == "PointZ",
+        coordinates == "8.550 47.37 412.50",
+        verticalCrs == Geolocation.VerticalCrsIri,
       )
     },
     test("stores an untagged literal with an explicit CRS84 prefix") {
@@ -119,6 +138,17 @@ class GeolocationValueE2ESpec extends E2EZSpec {
         miss <- TestApiClient.getJsonLd(uri"/v2/search/$notStored", anythingUser1).map(_.body.getOrElse(""))
       } yield assertTrue(hit.body.toString.contains(aThingIri), !miss.contains(aThingIri))
     },
+    // The elevation is indexed as its own whitespace-separated token of valueHasString.
+    test("finds the resource by a full-text search for a stored elevation") {
+      val elevation = "1234.567"
+      val notStored = "1234.568"
+      for {
+        _   <- create(s"<${Crs.Crs84.iri}> POINT Z (6.1234 45.5678 $elevation)").flatMap(_.assert200)
+        hit <- TestApiClient.getJsonLdDocument(uri"/v2/search/$elevation", anythingUser1).flatMap(_.assert200)
+        // Negative control: keeps the assertion above from passing on a response that mentions the resource anyway.
+        miss <- TestApiClient.getJsonLd(uri"/v2/search/$notStored", anythingUser1).map(_.body.getOrElse(""))
+      } yield assertTrue(hit.body.toString.contains(aThingIri), !miss.contains(aThingIri))
+    },
     test("rejects EPSG:4326 with a 400 naming CRS84") {
       rejectionOf(s"<${Crs.RejectedEpsg4326}> POINT(8.55 47.37)")
         .map(message => assertTrue(message.contains(Crs.Crs84.iri)))
@@ -135,9 +165,13 @@ class GeolocationValueE2ESpec extends E2EZSpec {
       rejectionOf(s"<${Crs.Crs84.iri}> LINESTRING(8.55 47.37, 8.56 47.38)")
         .map(message => assertTrue(message.contains("LINESTRING")))
     },
-    test("rejects an elevation with a 400") {
-      rejectionOf(s"<${Crs.Crs84.iri}> POINT Z (8.55 47.37 400)")
+    test("rejects a POINT with three ordinates and no Z keyword with a 400 asking for POINT Z") {
+      rejectionOf(s"<${Crs.Crs84.iri}> POINT(8.55 47.37 400)")
         .map(message => assertTrue(message.contains("POINT Z")))
+    },
+    test("rejects an elevation above the valid range with a 400 naming the elevation") {
+      rejectionOf(s"<${Crs.Crs84.iri}> POINT Z (8.55 47.37 9000.01)")
+        .map(message => assertTrue(message.contains("elevation")))
     },
     test("rejects a POINT with no coordinate pair with a 400") {
       rejectionOf(s"<${Crs.Crs84.iri}> POINT EMPTY").map(message => assertTrue(message.nonEmpty))

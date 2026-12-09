@@ -106,7 +106,9 @@ object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationR
 
   private val Geolocation = makeStringDatatypeClass(KnoraApiV2Simple.Geolocation)
     .withRdfsLabelEn("Geolocation literal")
-    .withRdfsCommentEn("Represents a geographic location as an OGC GeoSPARQL wktLiteral.")
+    .withRdfsCommentEn(
+      "Represents a geographic location as an OGC GeoSPARQL wktLiteral. A third ordinate (POINT Z) is the elevation in metres above mean sea level (vertical CRS EPSG:5714, http://www.opengis.net/def/crs/EPSG/0/5714), whatever the horizontal coordinate reference system; it is not a height above the ellipsoid.",
+    )
 
   private val Geom = makeStringDatatypeClass(KnoraApiV2Simple.Geom)
     .withRdfsLabelEn("Geometry specification")
