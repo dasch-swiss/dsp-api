@@ -41,8 +41,8 @@
         </mat-chip-listbox>
         }
       </td>
-      <!-- action: menu with edit, remove, etc. -->
       <td>
+        @if (allowEraseProject && (isSysAdmin$ | async)) {
         <button
           mat-icon-button
           [matMenuTriggerFor]="projectMenu"
@@ -54,12 +54,21 @@
           <button mat-menu-item (click)="editProject(project.id)" data-cy="edit-button">
             {{ 'pages.system.projectsList.edit' | translate }}
           </button>
-          @if (allowEraseProject && (isSysAdmin$ | async)) {
           <button mat-menu-item (click)="askToEraseProject(project)" data-cy="erase-button">
             {{ 'pages.system.projectsList.erase' | translate }}
           </button>
-          }
         </mat-menu>
+        } @else {
+        <a
+          mat-icon-button
+          [routerLink]="editProjectLink(project.id)"
+          [disabled]="(userHasPermission$(project.id) | async) === false || systemProjects.includes(project.id)"
+          [matTooltip]="'pages.system.projectsList.edit' | translate"
+          [attr.aria-label]="'pages.system.projectsList.edit' | translate"
+          data-cy="edit-button">
+          <mat-icon>edit</mat-icon>
+        </a>
+        }
       </td>
     </tr>
     }

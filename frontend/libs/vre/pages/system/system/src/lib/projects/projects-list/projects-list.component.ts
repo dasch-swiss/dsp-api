@@ -5,7 +5,8 @@ import { MatChip, MatChipListbox } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import { Router } from '@angular/router';
+import { MatTooltip } from '@angular/material/tooltip';
+import { Router, RouterLink } from '@angular/router';
 import { Constants, StoredProject } from '@dasch-swiss/dsp-js';
 import { AppConfigService, RouteConstants } from '@dasch-swiss/vre/core/config';
 import { AppError } from '@dasch-swiss/vre/core/error-handler';
@@ -38,6 +39,8 @@ type ProjectSortKey = 'shortcode' | 'shortname' | 'longname';
     MatMenu,
     MatMenuItem,
     MatMenuTrigger,
+    MatTooltip,
+    RouterLink,
     SortButtonComponent,
     TranslatePipe,
   ],
@@ -149,9 +152,12 @@ export class ProjectsListComponent implements OnInit, OnDestroy {
     this._router.navigate([RouteConstants.createNew, RouteConstants.project], { queryParams });
   }
 
+  editProjectLink(iri: string): string[] {
+    return ['/', RouteConstants.project, ProjectService.IriToUuid(iri), RouteConstants.settings, RouteConstants.edit];
+  }
+
   editProject(iri: string) {
-    const uuid = ProjectService.IriToUuid(iri);
-    this._router.navigate([RouteConstants.project, uuid, RouteConstants.settings, RouteConstants.edit]);
+    this._router.navigate(this.editProjectLink(iri));
   }
 
   askToEraseProject(project: StoredProject) {
