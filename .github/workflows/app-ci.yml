@@ -531,10 +531,11 @@ jobs:
     # The Pixeleye GitHub App only posts its status for a commit it received
     # snapshots for. When none were uploaded — capture skipped (release-please, bot
     # PRs, a change that does not touch the app) or pixeleye unreachable — post a
-    # green status under the Pixeleye app's context, or a required Pixeleye check
-    # would stay pending forever and block the PR. Failing open on an unreachable
-    # instance is deliberate: one VM with a known DB-pool wedge must not block
-    # every merge. The required check must accept any source, not only the app.
+    # green status under the Pixeleye app's context, so the PR does not show it
+    # pending forever. Pixeleye is informational, not a required check; were it
+    # made one, it must accept any source, not only the app, because this job
+    # posts it. Failing open on an unreachable instance is deliberate: one VM with
+    # a known DB-pool wedge must not hold up a merge.
     name: Pixeleye Status Fallback
     needs: [changes, pixeleye]
     if: ${{ !cancelled() }}
