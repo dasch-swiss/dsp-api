@@ -6,10 +6,14 @@ export const railModel = (label: string) => cy.contains('[data-cy=data-models-tr
 /** A class's card in the Classes section, by the class's name (the end of its IRI). */
 export const classCard = (name: string) => cy.get(`[data-cy=data-model-class-card][data-iri$="#${name}"]`);
 
-/** Opens the "Create class" menu and picks the kind, by its menu label. */
+/**
+ * Opens the "Create class" menu and picks the kind, by its menu label. Returns once the menu has closed: until its
+ * exit animation ends, its backdrop is still `.cdk-overlay-backdrop-showing` while the dialog's is not yet.
+ */
 export const openCreateClassDialog = (kindLabel: string) => {
   cy.get('[data-cy=data-model-classes-create]').should('be.visible').click();
   cy.get(`[data-cy="data-model-classes-create-${kindLabel}"]`).should('be.visible').click();
+  cy.get('.mat-mdc-menu-panel').should('not.exist');
 };
 
 /**
