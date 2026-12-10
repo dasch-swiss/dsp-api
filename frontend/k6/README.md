@@ -1,6 +1,6 @@
 # DSP-DAS Performance Testing
 
-This repository contains performance tests for the DSP-DAS project.
+This directory contains performance tests for DSP-APP.
 To run the tests, you need to install [k6](https://k6.io/).
 
 Use brew to install it:
@@ -150,7 +150,7 @@ just run-grafana <test_name>
 ### Test Types
 
 | Test | Duration | Purpose | Command |
-|------|----------|---------|---------|
+| ------ | ---------- | --------- | --------- |
 | `state-quick` | 2-4 min | Fast state validation (CI/CD) | `just state-quick` |
 | `state-performance` | 5-10 min | Deep state analysis (pre-deploy) | `just state-performance` |
 | `ui-performance` | 30s | UI interaction benchmarks | `just ui-performance` |
@@ -159,7 +159,7 @@ just run-grafana <test_name>
 ### Environment-Aware Thresholds
 
 | Environment | Bootstrap | Memory Growth | State Updates | Success Rate |
-|-------------|-----------|---------------|---------------|--------------|
+| ------------- | ----------- | --------------- | --------------- | -------------- |
 | **DEV** | < 20s | < 60MB | < 800ms | > 50% |
 | **STAGE** | < 15s | < 50MB | < 600ms | > 60% |
 | **PROD** | < 12s | < 40MB | < 500ms | > 70% |
@@ -167,12 +167,14 @@ just run-grafana <test_name>
 ### Usage
 
 **Compare environments:**
+
 ```bash
 just state-compare stage dev02    # STAGE vs DEV-02
 just state-quick dev02            # Auto-detects environment thresholds
 ```
 
 **CI/CD integration:**
+
 ```bash
 just state-quick && echo "✅ Performance OK" || echo "❌ Performance issues detected"
 ```
@@ -184,11 +186,12 @@ Compare NGXS → UserService performance impact with K6 browser tests + Cypress 
 ### K6 Tests
 
 | Test | Purpose | Command |
-|------|---------|---------|
+| --- | --- | --- |
 | `login-performance` | Auth flow timing + API requests | `just login-performance stage` |
 | `login-propagation` | Cross-page state updates + API analysis | `just login-propagation dev` |
 
 **Compare environments:**
+
 ```bash
 just login-compare stage dev    # Compare login performance
 # Results include: login_duration, auth_flow_success, api_auth_requests, api_total_requests
@@ -199,11 +202,12 @@ just login-compare stage dev    # Compare login performance
 ### Cypress Tests
 
 | Test | Purpose |
-|------|---------|
+| --- | --- |
 | `change-detection-cycles.cy.ts` | Angular change detection + memory |
 | `memory-leak-detection.cy.ts` | Subscription cleanup + leaks |
 
 **Usage:**
+
 ```bash
 # Local, with the dsp-api stack up (`just e2e-stack-up`, which first builds and loads the API, Sipi and Fuseki images from the checkout) and the app served (`just serve`)
 cd apps/dsp-app && pnpm exec cypress run --spec "cypress/e2e/performance/**/*.cy.ts" --env VERSION=ngxs

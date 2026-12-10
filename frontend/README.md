@@ -1,4 +1,4 @@
-# DaSCH Applications and Libraries Monorepo
+# DSP-APP and DSP-JS
 
 [![Github](https://img.shields.io/github/v/tag/dasch-swiss/dsp-api?include_prereleases&label=Github%20tag)](https://github.com/dasch-swiss/dsp-api)
 [![Docker](https://img.shields.io/docker/v/daschswiss/dsp-app?label=Docker%20image)](https://hub.docker.com/r/daschswiss/dsp-app)
@@ -6,7 +6,7 @@
 
 DSP-APP is the user interface for the [DaSCH Service Platform](https://dasch.swiss) — a software framework for storing, sharing, and working with primary resources and data in the humanities. It connects to [DSP-API](https://github.com/dasch-swiss/dsp-api) via [DSP-JS](libs/dsp-js/) and is released under the [GNU Affero General Public License](http://www.gnu.org/licenses/agpl-3.0.en.html).
 
-This monorepo is built on:
+`frontend/` is built on:
 
 - **Bazel** — Version pinned in `.bazelversion`; every command is a `just` recipe
 - **Angular** — See [package.json](https://github.com/dasch-swiss/dsp-api/blob/main/frontend/package.json) for current version

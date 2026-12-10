@@ -23,7 +23,7 @@ When you need test data that reflects current API behavior or tests specific sce
 ### When to Use Each Approach
 
 | Scenario | Approach |
-|----------|----------|
+| ---------- | ---------- |
 | Existing tests pass with legacy data | Keep using legacy data |
 | API response format changed | Add new manually-generated test data |
 | Testing new features not in legacy data | Add new manually-generated test data |

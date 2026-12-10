@@ -16,7 +16,7 @@ Build commands and gotchas live in [`CLAUDE.md`](CLAUDE.md), the library topolog
 ## Naming Conventions
 
 | Element | Convention | Example |
-|---------|-----------|---------|
+| --------- | ----------- | --------- |
 | Selectors | `app-` prefix, kebab-case for components (not lint-enforced); camelCase attribute for directives (lint-enforced) | `selector: 'app-my-component'` |
 | Private fields | `_camelCase` | `private readonly _apiService` |
 | Injected services | `private readonly _name`, abbreviations allowed | `_cd`, `_translateService` |
@@ -105,13 +105,13 @@ Per-environment settings live in `apps/dsp-app/src/config/config.*.json` and rea
 
 - Stories live alongside their component file as `<component>.stories.ts`
 - Story titles follow the format: `Feature Area / Component / Scenario`
-  - e.g. `UI / Pager / Pagination`, `Resource Editor / Property Form / Validation`
+    - e.g. `UI / Pager / Pagination`, `Resource Editor / Property Form / Validation`
 - Story export names encode acceptance criteria in plain language:
-  - e.g. `ShowsErrorWhenRequiredFieldIsEmpty`, `DisablesSubmitWhileLoading`
+    - e.g. `ShowsErrorWhenRequiredFieldIsEmpty`, `DisablesSubmitWhileLoading`
 - Use `storyName` when the export name would be awkward
 - Every story must have at least one `play()` function asserting a user-visible outcome
 - `argTypes` must include a `description` for every `@Input()` and `@Output()`
-- Run Storybook locally: `just storybook` (http://localhost:4400)
+- Run Storybook locally: `just storybook` (<http://localhost:4400>)
 - Run interaction tests: `just storybook-test`
 - **Stories that render a real container break when its DI changes.** Some stories mount the actual container component (others mock it) — adding a service injection to a container breaks exactly those stories, not the mocked ones. When you add a dependency to a component that appears in stories, check which stories render it for real and stub the new providers there (e.g. `provideRouter([])`, service stubs).
 
@@ -140,7 +140,7 @@ These must be clean:
 
 For a faster edit loop only; none of these is a gate, and the Bazel recipes above stay the check before committing.
 
-- `just ng-serve [config]` — the Angular CLI dev server with live reload on http://localhost:4200 (default `development`). It writes the gitignored `environment.ts` and the component `.css` files Bazel otherwise compiles (`scripts/dev-styles.mjs`), and compiles with the strict flags off (`apps/dsp-app/tsconfig.serve.json`), so `just build` still catches type errors.
+- `just ng-serve [config]` — the Angular CLI dev server with live reload on <http://localhost:4200> (default `development`). It writes the gitignored `environment.ts` and the component `.css` files Bazel otherwise compiles (`scripts/dev-styles.mjs`), and compiles with the strict flags off (`apps/dsp-app/tsconfig.serve.json`), so `just build` still catches type errors.
 - `just jest <library> [jest args]` — Jest on one library's sources; an import the library's `BUILD.bazel` does not declare passes here and fails in `just test`.
 - `just eslint <paths>` — ESLint on the given files or directories.
 
