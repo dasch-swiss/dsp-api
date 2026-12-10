@@ -134,6 +134,12 @@ if [ -z "$JVM_ARGS" ]; then
   JVM_ARGS="-Xmx4G"
 fi
 #export JVM_ARGS="${JVM_ARGS} --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector"
+# Cap direct (off-heap) buffer memory, unless JVM_ARGS already sets it: see "Memory" in README.md.
+case " $JVM_ARGS " in
+  *" -XX:MaxDirectMemorySize="*) ;;
+  *) JVM_ARGS="$JVM_ARGS -XX:MaxDirectMemorySize=512m" ;;
+esac
+export JVM_ARGS
 info "JVM_ARGS: $JVM_ARGS"
 
 # Start Fueski server
