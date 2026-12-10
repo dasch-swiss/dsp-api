@@ -16,10 +16,6 @@ build --incompatible_strict_action_env
 # host clang — without this Bazel can silently fall back to the host compiler
 # (system Xcode / Nix clang), breaking hermeticity and RBE.
 build --action_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
-# Strict action env otherwise rebuilds PATH from a small allow-list that omits
-# the Nix dev-shell's /nix/store/…/bin entries; inherit it so tools like `git`
-# (used by tools/workspace_status.sh) stay reachable.
-build --action_env=PATH
 # Auto-apply the :macos / :linux blocks below by detected host platform.
 build --enable_platform_specific_config
 # protobuf/upb (built from source for the rules_scala worker) needs C++17.
@@ -35,6 +31,14 @@ build:macos --host_copt=-mmacosx-version-min=13.3
 build:macos --host_linkopt=-mmacosx-version-min=13.3
 build:macos --action_env=MACOSX_DEPLOYMENT_TARGET=13.3
 build:macos --repo_env=PATH
+# Actions inherit PATH on macOS only, so Nix dev-shell tools stay reachable there. Elsewhere they get
+# Bazel's fixed strict PATH, so their cache keys do not depend on the shell or the runner image; a
+# Linux action missing a tool gets it from its rule, never from an inherited PATH.
+# tools/workspace_status.sh keeps the shell's `git`: Bazel runs it with the client environment.
+# Re-check: under the command below every action with BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN shows PATH
+# (aquery omits inherited variables, so it shows PATH only when fixed):
+# bazel aquery --noenable_platform_specific_config --output=jsonproto 'deps(//modules/webapi:load)'
+build:macos --action_env=PATH
 # Metals-on-Bazel-9 support (macOS only — all local dev is macOS; CI is Linux and never runs
 # bazel-bsp). bazel-bsp's aspects reference JavaInfo/java_common/CcInfo as bare Starlark globals,
 # which Bazel 9 moved into @rules_java / @rules_cc behind this flag. Autoloading them back fixes

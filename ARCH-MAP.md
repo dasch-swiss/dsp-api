@@ -2641,6 +2641,10 @@ status: planned
     - RBE connection secrets never live in `.bazelrc`, where env vars are not expanded; flags are threaded
         per invocation by the `bazel-rbe` composite action into `just` recipes - enforcement: structure
         (`.bazelrc` has nowhere to put them, and `try-import user.bazelrc` is git-ignored).
+    - Outside macOS, actions get Bazel's fixed strict `PATH` (`.bazelrc` sets `--action_env=PATH` for
+        `build:macos` only), so the shared cache keys do not depend on the dev shell or the runner image; a
+        Linux action that needs a tool gets it from its rule, never from an inherited `PATH` - enforcement:
+        review.
     - The Docker and testcontainer suites are tagged `no-remote` and run with local Docker - enforcement:
         static-analysis (the Bazel tag excludes them from RBE and the remote cache).
     - Wiring: hybrid. Bazel module discovery is reserved-path, but tooling and CI coverage requires
