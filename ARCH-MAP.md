@@ -2726,9 +2726,9 @@ status: planned
         what the document said before and why (`docs/commit-conventions.md` § History lives in
         git, documents hold the current state); ADR-0011 was rewritten this way - enforcement: docs-only.
         Currently violated by ADR-0007, kept whole with status Superseded instead of being retired.
-    - Every tracked markdown file outside `frontend/` passes the markdownlint step of `just check` -
-        enforcement: static-analysis (`markdownlint-cli` from the Nix dev shell against `.markdownlint.yml`;
-        `CHANGELOG.md` and `modules/ingest/CHANGELOG.md` are excluded, and `frontend/` lints its own docs).
+    - Every tracked markdown file passes the markdownlint step of `just check` - enforcement: static-analysis
+        (`markdownlint-cli` from the Nix dev shell against `.markdownlint.yml`; the `CHANGELOG.md` files and
+        `frontend/docs/`, which `just docs-lint` in `frontend/` lints, are excluded).
     - The legacy product name must not appear in human-readable doc prose; package and class names are
         exempt - enforcement: docs-only (stated in `CLAUDE.md`, no lint rule).
     - `docs/contexts/**` is out of scope for this component and belongs to the agent-context layer -
