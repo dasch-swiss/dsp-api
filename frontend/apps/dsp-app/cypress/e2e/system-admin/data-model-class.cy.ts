@@ -229,8 +229,7 @@ describe('Data Model Class', () => {
 
     openCreateClassDialog(classType.label);
     cy.get('.mat-mdc-dialog-container').should('be.visible');
-    // The dialog's backdrop is the last one; the create menu's may still be fading out.
-    cy.get('.cdk-overlay-backdrop-showing').last().click(-50, -50, { force: true });
+    cy.get('.cdk-overlay-backdrop-showing').click(-50, -50, { force: true });
     cy.get('.mat-mdc-dialog-container').should('not.exist');
     cy.get('[data-cy=data-model-class-card]').should('not.exist');
   });
