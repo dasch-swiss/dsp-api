@@ -22,7 +22,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working under `
 
 ## Project Overview
 
-This is DaSCH Service Platform (DSP) monorepo - a digital humanities platform for storing, sharing, and working with primary research resources and data. Built with Angular and Node.js (see [package.json](package.json) for current versions); Bazel builds and tests it, and `just` recipes are the entry points.
+`frontend/` holds the browser client of the DaSCH Service Platform (DSP) inside the dsp-api repository. DSP is a digital humanities platform for storing, sharing, and working with primary research resources and data. Built with Angular and Node.js (see [package.json](package.json) for current versions); Bazel builds and tests it, and `just` recipes are the entry points.
 
 The main application is **DSP-APP** - a user interface for the Swiss National Data and Service Center for the Humanities (DaSCH) research data repository, connecting to DSP-API backend and implementing DSP-JS client library.
 
@@ -33,6 +33,7 @@ Standard commands are `just` recipes (`just --list`); `just test-files -- <paths
 ## Coding Conventions
 
 Read [`CONVENTIONS.md`](CONVENTIONS.md) before writing code: components, dependency injection, RxJS, library boundaries, styles, testing and commit conventions.
+On demand: [`CONTEXT.md`](CONTEXT.md) for the domain vocabulary, [`ARCH-MAP.md`](ARCH-MAP.md) for libraries and their boundary rules, and [`REVIEW.md`](REVIEW.md) when reviewing.
 
 ## Architecture Overview
 
@@ -52,10 +53,11 @@ Story placement, titles, `play()` assertions, `argTypes`, and which stories to s
 ### Internationalization
 
 Multi-language support with translation files in:
+
 - `apps/dsp-app/src/assets/i18n/` (de.json, en.json, fr.json, it.json)
 - Romansh (`rm`) has no file; it is bound to English at runtime by the fallback loader (`apps/dsp-app/src/app/i18n-fallback-translate-loader.ts`). See DEV-6629.
 
-## DSP-JS Client Library (Monorepo Library)
+## DSP-JS Client Library (`libs/dsp-js`)
 
 **@dasch-swiss/dsp-js** is the primary API client library for communicating with DSP-API backend. It's located at `libs/dsp-js/` and is deeply integrated throughout the application. The library is also published to NPM for external consumers.
 

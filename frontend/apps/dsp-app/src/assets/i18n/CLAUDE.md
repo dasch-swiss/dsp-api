@@ -5,6 +5,7 @@ This file provides guidance to Claude Code when working with translation files i
 ## Overview
 
 This directory contains internationalization files for the DSP-APP application in JSON format:
+
 - `en.json` - English (reference language)
 - `de.json` - German
 - `fr.json` - French  
@@ -15,16 +16,19 @@ Romansh (`rm`) has no file of its own. It is bound to English at runtime by the 
 ## Core Translation Rules
 
 ### 1. Key Parity Requirement
+
 All translation files keep exact key parity with the English reference file (`en.json`).
 Every key that exists in English must exist in all other language files.
 
 ### 2. English as Reference
+
 - `en.json` is the authoritative reference for all translation keys
 - Any changes to English keys must be immediately reflected in all other language files
 - New keys should always be added to English first, then propagated to other languages
 - If no translation is provided by PM for a new key, the English value should be used as a placeholder in the other language files
 
 ### 3. Romansh Policy
+
 - Don't create `rm.json` or add Romansh translations unless real, PM-provided Romansh translations exist; doing so would reintroduce the duplicate file this setup removed (DEV-6629).
 - When real translations do arrive, add `rm.json` and remove the `{ rm: 'en' }` entry from the fallback loader.
 
@@ -52,19 +56,22 @@ PY
 
 ## Workflow for Translation Changes
 
-### When Adding New Keys:
+### When Adding New Keys
+
 1. Add the key to `en.json` with the English text
 2. Add proper translations to `de.json`, `fr.json`, and `it.json`
 3. **Update the relevant code** to replace hardcoded text with the translation key (e.g., `"Cancel"` → `{{ 'ui.common.actions.cancel' | translate }}`)
 4. Run the parity check (see **Key Parity Verification**)
 5. Run the tests of each project whose templates you changed (`just test-files -- <paths>`), and `just storybook-test` if a changed component appears in stories (see the Storybook caveat above)
 
-### When Updating Existing Keys:
+### When Updating Existing Keys
+
 1. Update the key in `en.json`
 2. Update translations in other language files as needed
 3. Run the parity check (see **Key Parity Verification**)
 
-### When Removing Keys:
+### When Removing Keys
+
 1. Remove from `en.json` first
 2. Remove from all other language files (`de.json`, `fr.json`, `it.json`)
 3. Verify no references remain in the codebase
@@ -76,7 +83,7 @@ After making translation changes, run the parity check (see **Key Parity Verific
 
 ## Translation Structure
 
-### Overview
+### Top-level sections
 
 The translation files follow a hierarchical structure with two main top-level sections:
 
@@ -99,11 +106,13 @@ ui.common/
 ### Decision Tree: `ui.common` vs `pages.*`
 
 **Use `ui.common` when:**
+
 - The text is used in 3+ different feature areas
 - It's a standard action/field/status label
 - The text is generic and context-independent
 
 **Use `pages.*` when:**
+
 - The text has business domain-specific context
 - The text is unique to one feature
 - The text includes feature-specific terminology
@@ -111,6 +120,7 @@ ui.common/
 **Examples:**
 
 ✅ **Good:**
+
 ```typescript
 'ui.common.actions.cancel'              // Generic action button
 'ui.common.fields.username'             // Generic field label
@@ -118,6 +128,7 @@ ui.common/
 ```
 
 ❌ **Bad:**
+
 ```typescript
 'pages.search.cancel'                   // Don't duplicate common actions!
 'pages.system.loading'                  // Don't duplicate common status labels!
@@ -128,12 +139,14 @@ ui.common/
 Keys use dot notation in the application code:
 
 **Template usage (HTML):**
+
 ```html
 <button mat-button>{{ 'ui.common.actions.cancel' | translate }}</button>
 <mat-label>{{ 'ui.common.fields.username' | translate }}</mat-label>
 ```
 
 **TypeScript usage:**
+
 ```typescript
 const label = this._translateService.instant('ui.common.actions.cancel');
 ```

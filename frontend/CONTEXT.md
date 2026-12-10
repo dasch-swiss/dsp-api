@@ -4,11 +4,11 @@ The browser client for the DaSCH Service Platform (DSP). It is the user interfac
 
 ## Vocabulary ownership
 
-dsp-api owns the domain vocabulary. Its root [`CONTEXT.md`](https://github.com/dasch-swiss/dsp-api/blob/main/CONTEXT.md) indexes eight bounded contexts, each with its own `CONTEXT.md` reached through that index: Projects, Identity & Access, Data Model, Resources & Values, Search, Assets, Project Migration and Operations. Follow the index rather than a path, because those files move when a context is extracted into its own module. Where a term appears in both repositories, the dsp-api definition wins and this file adds only what the client needs: the UI label it appears under, the code name that carries it, and where the two disagree. An agent that reads the same term in both repositories must find the same meaning.
+dsp-api owns the domain vocabulary. The root [`CONTEXT.md`](../CONTEXT.md) indexes eight bounded contexts, each with its own `CONTEXT.md` reached through that index: Projects, Identity & Access, Data Model, Resources & Values, Search, Assets, Project Migration and Operations. Follow the index rather than a path, because those files move when a context is extracted into its own module. Where a term appears in both the API and the app, the dsp-api definition wins and this file adds only what the client needs: the UI label it appears under, the code name that carries it, and where the two disagree. An agent that reads the same term in both places must find the same meaning.
 
 This file owns the terms dsp-api has not named yet: the kinds of Resource the client renders specially (Representation, Region, Segment, Compound), the citation and editing vocabulary (ARK URL, Delete, Erase), the search-page vocabulary (Advanced search, Criterion) and the modelling widgets (GUI element, GUI attribute). They are listed under "Terms not yet in dsp-api" so they can be proposed upstream. Once dsp-api adopts one, its definition wins here too.
 
-Rule for prose in this repository: use the domain term. Code identifiers, API paths, URLs and wire vocabulary keep their names and are written in backticks.
+Rule for prose under `frontend/`: use the domain term. Code identifiers, API paths, URLs and wire vocabulary keep their names and are written in backticks.
 
 ## Language
 
@@ -33,7 +33,7 @@ One user-authored model within a Project: a set of Classes, Properties and Cardi
 _Avoid_: Ontology in prose (see Flagged ambiguities); schema, which means something else (see Schema)
 
 **Class**:
-A user-defined type of Resource within a Data Model. Code names say `ResourceClass`, and **Resource class** is the accepted long form in this repository wherever "class" alone would read as the TypeScript keyword.
+A user-defined type of Resource within a Data Model. Code names say `ResourceClass`, and **Resource class** is the accepted long form under `frontend/` wherever "class" alone would read as the TypeScript keyword.
 _Avoid_: Type, entity type, predicate
 
 **Property**:

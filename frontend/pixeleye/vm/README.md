@@ -14,7 +14,7 @@ service instead.
 ## What differs from the self-hosting file
 
 | Change | Why |
-|---|---|
+| --- | --- |
 | Six `ports:` entries deleted | mailslurper 4436/4437, kratos admin 4434, postgres 5431, rabbitmq 5672/15672 must never be public |
 | Caddy added, only container bound to 0.0.0.0 | Single TLS entry point, automatic Let's Encrypt |
 | All credentials from `.env` | No `CHANGEME` in a deployed stack |
@@ -73,7 +73,7 @@ by the pixeleye GitHub App (see [GitHub App](#github-app)). Approving a build in
 dashboard turns it green within seconds — no CI re-run.
 
 | build status | check |
-|---|---|
+| --- | --- |
 | `unchanged`, `approved`, `orphaned` | passes |
 | `unreviewed`, `rejected` | fails |
 | no snapshots uploaded | passes, posted by CI's `Pixeleye Status Fallback` job |
@@ -100,7 +100,7 @@ never reports.
 App settings (org `dasch-swiss` → Developer settings → GitHub Apps):
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Homepage URL | `https://<HOST_BASE>` |
 | Callback URLs | `https://auth.<HOST_BASE>/self-service/methods/oidc/callback/github` (GitHub login, via Kratos) and `https://api.<HOST_BASE>/v1/git/github/callback` (account linking) |
 | Setup URL | `https://<HOST_BASE>/add/github`, with *Redirect on update* on |
