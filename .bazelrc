@@ -1,6 +1,7 @@
 # Bazel configuration for dsp-api.
 #
-# Builds the Scala build (rules_scala) and the container images (rules_oci).
+# Builds the API (rules_scala), the app and its API client under frontend/ (rules_js, rules_ts), and the
+# container images (rules_oci). The app's flags are in the frontend/ section below.
 
 common --incompatible_disallow_empty_glob
 build --show_timestamps

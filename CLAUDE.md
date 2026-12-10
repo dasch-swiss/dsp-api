@@ -257,7 +257,8 @@ traces) — read `docs/observability/` first. Key entry points:
 ### Markdown Formatting
 
 After editing any markdown files, run `just check`. Its markdownlint step is the CI gate and covers every markdown
-file tracked by git (the `markdownlint` binary comes from the Nix dev shell).
+file tracked by git except the generated CHANGELOGs and `frontend/docs/`, which `just docs-lint` in `frontend/`
+lints with the app's config (the `markdownlint` binary comes from the Nix dev shell).
 
 ### IRI Handling
 
