@@ -36,7 +36,8 @@ jobs:
           permission-pull-requests: write
       # One run serves the three components (API, dsp-app, dsp-js), each with its own release PR. A
       # component whose release merge changes files outside frontend/ other than the manifest needs
-      # docker-publish.yml's paths-ignore extended, or each of its releases publishes the API.
+      # them in docker-publish.yml's paths-ignore or in the `api` excludes of
+      # .github/change-filters.yml, or each of its releases publishes the API.
       - name: Run release please action
         uses: googleapis/release-please-action@v5
         with:

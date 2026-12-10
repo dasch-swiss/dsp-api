@@ -53,7 +53,7 @@ runs:
         key: pnpm-store-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
         restore-keys: pnpm-store-${{ runner.os }}-
     # The workspace's one repository cache: the key must stay identical to build-and-test.yml's,
-    # whose E2E job is its only writer.
+    # whose E2E job writes it, or its `save-repo-cache` job on a main push that skips the E2E job.
     - name: Restore Bazel repository cache
       uses: actions/cache/restore@v5
       with:
