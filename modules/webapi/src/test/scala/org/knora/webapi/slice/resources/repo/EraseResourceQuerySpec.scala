@@ -51,17 +51,19 @@ class EraseResourceQuerySpec extends ZIOSpecDefault {
             |DELETE { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing_with_history> ?resourcePred ?resourceObj .
             |?value ?valuePred ?valueObj .
             |?standoff ?standoffPred ?standoffObj . } }
-            |WHERE { <http://rdfh.ch/0001/thing_with_history> a ?resourceClass .
+            |WHERE { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing_with_history> a ?resourceClass . }
             |?resourceClass rdfs:subClassOf* knora-base:Resource .
-            |{ <http://rdfh.ch/0001/thing_with_history> ?resourcePred ?resourceObj . } UNION { <http://rdfh.ch/0001/thing_with_history> ?valueProp ?currentValue .
+            |{ GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing_with_history> ?resourcePred ?resourceObj . } }
+            |UNION { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing_with_history> ?valueProp ?currentValue .
             |?currentValue a ?currentValueClass .
-            |?currentValueClass rdfs:subClassOf* knora-base:Value .
             |?currentValue knora-base:previousValue* ?value .
-            |?value ?valuePred ?valueObj . } UNION { <http://rdfh.ch/0001/thing_with_history> ?valueProp ?currentTextValue .
+            |?value ?valuePred ?valueObj . }
+            |?currentValueClass rdfs:subClassOf* knora-base:Value . }
+            |UNION { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/0001/thing_with_history> ?valueProp ?currentTextValue .
             |?currentTextValue a knora-base:TextValue ;
             |    knora-base:previousValue* ?textValue .
             |?textValue knora-base:valueHasStandoff ?standoff .
-            |?standoff ?standoffPred ?standoffObj . } }""".stripMargin,
+            |?standoff ?standoffPred ?standoffObj . } } }""".stripMargin,
         ),
       )
     },
