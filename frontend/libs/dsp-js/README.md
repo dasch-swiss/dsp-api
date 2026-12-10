@@ -4,11 +4,11 @@ TypeScript client library for DSP-API (Digital Scholarly Publishing API).
 
 ## Overview
 
-This library provides a JavaScript/TypeScript interface for interacting with DSP-API. It's part of the dsp-app monorepo and is also published to NPM for external consumers.
+This library provides a JavaScript/TypeScript interface for interacting with DSP-API. It is built with DSP-APP in the [dsp-api repository](https://github.com/dasch-swiss/dsp-api/tree/main/frontend/libs/dsp-js) and is also published to npm for external consumers.
 
 ## Usage
 
-Within the monorepo, import via the path alias:
+Within `frontend/`, import via the path alias:
 
 ```typescript
 import { KnoraApiConnection, KnoraApiConfig } from '@dasch-swiss/dsp-js';
