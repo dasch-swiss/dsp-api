@@ -582,7 +582,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 ### build-tooling
 
 - **Bazel package**: none
-- **Paths**: `tools/**`, `scripts/**`, `.storybook/**`, `types/**`, `mocks/**`, `nix/**`, `../platforms/**`, `../MODULE.bazel`, `../MODULE.bazel.lock`, `BUILD.bazel`, `../.bazelrc`, `../.bazelversion`, `../.bazelignore`, `justfile`, `../flake.nix`, `../flake.lock`, `.envrc`, `angular.json`, `tsconfig.base.json`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `vendor/**`, `eslint.config.mjs`, `eslint.config.angular.mjs`, `jest.preset.js`, `jest.resolver.js`, `.editorconfig`, `.prettierrc`, `.prettierignore`, `.markdownlint.json`, `.remarkrc.json`, `.kodus-readiness.yml`, `knip.jsonc`, `.gitignore`, `pixeleye/**`, `libs/.gitkeep`
+- **Paths**: `tools/**`, `scripts/**`, `.storybook/**`, `types/**`, `mocks/**`, `nix/**`, `../platforms/**`, `../MODULE.bazel`, `../MODULE.bazel.lock`, `BUILD.bazel`, `../.bazelrc`, `../.bazelversion`, `../.bazelignore`, `justfile`, `../flake.nix`, `../flake.lock`, `.envrc`, `angular.json`, `tsconfig.base.json`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `vendor/**`, `eslint.config.mjs`, `eslint.config.angular.mjs`, `jest.preset.js`, `jest.resolver.js`, `.editorconfig`, `.prettierrc`, `.prettierignore`, `.markdownlint.json`, `.remarkrc.json`, `knip.jsonc`, `.gitignore`, `pixeleye/**`, `libs/.gitkeep`
 - **Purpose**: The app's part of the root Bazel module (`../MODULE.bazel`), the `vre_library` and `vre_application` macros, the `just` recipes, the Nix dev shells (`devShells.frontend` and `devShells.frontend-e2e` in `../flake.nix`), and the lint, test, Storybook and Pixeleye configuration for the whole workspace, plus ambient type declarations and test mocks.
 - **Key entities**: `vre_library`, `vre_application`, `vre_jest_test`, `LIBRARIES`, `APPLICATIONS`, `TYPE_MAY_DEPEND_ON`, `package_visibility`, `extra_visibility`, `LOOSE_LIBRARIES`, `visibility-check.sh`, `write_manifest.sh`, `openapi_files_test`
 - **Public interface**: The `just` recipes (`just help`); `vre_library` in `tools/angular/defs.bzl` for a library's `BUILD.bazel`; `LIBRARIES` in `tools/angular/visibility.bzl` for its type and scope. `tsconfig.base.json` `paths` stays the list of aliases the IDE and the ESLint rules read; the build generates each library's own tsconfig.
@@ -602,7 +602,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 ### ci-release
 
 - **Bazel package**: none
-- **Paths**: `../.github/workflows/app-*.yml`, `../.github/workflows/release-dsp-js.yml`, `../.github/actions/bazel-setup/**`, `../.github/release-please/**`, `renovate.json`, `CHANGELOG.md`
+- **Paths**: `../.github/workflows/app-*.yml`, `../.github/workflows/release-dsp-js.yml`, `../.github/actions/bazel-setup/**`, `../.github/release-please/**`, `CHANGELOG.md`
 - **Purpose**: The application's continuous integration workflows and release automation for both the application and the published `dsp-js` package, all in the root `.github/`. The release-please configuration is shared with the dsp-api component.
 - **Key entities**: `release-dsp-js.yml`, `app-ci.yml`, `e2e-images-load`, `release-please`
 - **Public interface**: None.
@@ -612,7 +612,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Boundary rules**:
     - release-please owns `CHANGELOG.md` and every version field. Never hand-edit either. It runs from the root `create-release.yml` with `../.github/release-please/config.json`, where `dsp-app` is the component at path `frontend` and `dsp-js` the one at `frontend/libs/dsp-js`. `review`
     - Every job runs with `working-directory: frontend` as `nix develop ..#frontend --command just <recipe>`, the E2E jobs in `..#frontend-e2e`; `../.github/actions/bazel-setup` sets up Nix, the Bazel caches and the NativeLink remote flags in `BAZEL_FLAGS`. `structure`
-    - Dependency updates are made by hand, and Dependabot opens security PRs only; Renovate is disabled for the repository (`../.github/renovate.json`); `renovate.json` here is read by no tool and keeps the rules that record why packages are coupled. `docs-only`
+    - Dependency updates are made by hand, and Dependabot opens security PRs only; Renovate is disabled for the repository (`../.github/renovate.json`); `docs/contribution/dependency-coupling.md` records why packages are coupled. `docs-only`
     - `dsp-js` publishes to NPM on `dsp-js-v*` tags via `../.github/workflows/release-dsp-js.yml`. `docs-only`
     - The `changes` job's `app` and `api` outputs come from the filters in `../.github/change-filters.yml`, shared with `build-and-test.yml`: `api` is true for a change the API's build or images can read, and for any path the filters do not exclude; `DSP-APP Unit tests` and the E2E matrix run on `app` or `api`, the other app jobs on `app` only. `structure`
     - The E2E job runs `just e2e-images-load` as its own step before the stack starts, so the stack runs the API, Sipi and Fuseki images built from the same commit; `e2e-stack-wait` fails when the api container runs another image. `static-analysis`

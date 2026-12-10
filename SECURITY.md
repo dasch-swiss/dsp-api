@@ -16,4 +16,6 @@ advisory unless you prefer otherwise.
 
 ## Supported versions
 
-Only the latest release receives security fixes. DaSCH operates the deployed instances and upgrades them itself.
+This policy covers DSP-API, DSP-APP and the `@dasch-swiss/dsp-js` npm package, all released from this repository.
+Only the latest release of each receives security fixes. DaSCH operates the deployed instances and upgrades them
+itself.
