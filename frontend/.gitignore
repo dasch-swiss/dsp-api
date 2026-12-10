@@ -40,13 +40,6 @@ metals*
 .npmrc
 !/.npmrc
 
-#Documentation Files
-docs/_site/
-docs/.sass-cache
-docs/.jekyll-metadata
-docs/vendor
-docs/bin
-
 # System Files
 .DS_Store
 Thumbs.db
@@ -86,7 +79,3 @@ libs/vre/3rd-party-services/open-api/src/generated/
 
 # direnv
 .direnv/
-
-# Bazel
-/bazel-*
-/user.bazelrc
