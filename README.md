@@ -126,6 +126,9 @@ Run all tests:
 just test-unit test-it test-e2e
 ```
 
+The app (DSP-APP and DSP-JS, under `frontend/`) has its own tests and `just` recipes. Run them from `frontend/`, in
+the `frontend` dev shell, with `just test`; see [`frontend/README.md`](frontend/README.md).
+
 ## Release Versioning Convention
 
 The DSP-API release versioning follows the [Semantic Versioning](https://semver.org) convention:
@@ -138,6 +141,9 @@ The DSP-API release versioning follows the [Semantic Versioning](https://semver.
 
 Additionally, we will also increment the MAJOR version in the case when any kind of changes to existing
 data would be necessary, e.g., any changes to the [knora-base ontology](https://docs.dasch.swiss/DSP-API/02-dsp-ontologies/knora-base/) which are not backwards compatible.
+
+The app and its API client under `frontend/` are released separately, each with its own version and changelog:
+DSP-APP is tagged `dsp-app-v*` and the `@dasch-swiss/dsp-js` npm package `dsp-js-v*`. DSP-API's own tags are `v*`.
 
 ## Issues & Contributions
 

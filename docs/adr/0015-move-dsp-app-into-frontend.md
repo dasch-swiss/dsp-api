@@ -6,7 +6,7 @@ Relates to: DEV-7930 (planning), DEV-8062 (path-scoped required checks), DEV-806
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 

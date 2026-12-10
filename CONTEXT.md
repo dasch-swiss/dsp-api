@@ -392,5 +392,7 @@ Still open:
 
 The current implementation sequence is recorded in [`MODULARIZATION-PLAN.md`](./MODULARIZATION-PLAN.md).
 Component topology and dependencies are recorded separately in [`ARCH-MAP.md`](./ARCH-MAP.md).
+The app's vocabulary (UI labels, client code names, and terms dsp-api has not named yet) is in
+[`frontend/CONTEXT.md`](frontend/CONTEXT.md).
 How contexts may depend on each other is decided in
 [ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md).
