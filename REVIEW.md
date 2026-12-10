@@ -2,6 +2,8 @@
 
 Agent reference card for the **review phase**. Pair with `CONVENTIONS.md` (work phase). Authoritative detail lives in `docs/development/`.
 
+A change under `frontend/` is also reviewed against the app's checklist, [`frontend/REVIEW.md`](frontend/REVIEW.md).
+
 ## Always Check
 
 ### Build & history

@@ -9,7 +9,7 @@ The project uses ZIO for functional programming, zio-http as HTTP server and tap
 
 ## Frontend
 
-The browser client DSP-APP (Angular, with the `@dasch-swiss/dsp-js` client library) lives in `frontend/`; there `frontend/CLAUDE.md`, `frontend/CONVENTIONS.md` and `frontend/ARCH-MAP.md` apply. Run its `just` recipes from `frontend/` in the `frontend` dev shell (`direnv allow` once in `frontend/`, or `nix develop ..#frontend --command just <recipe>`). Its Bazel targets are `//frontend/...` in the root module.
+The browser client DSP-APP (Angular, with the `@dasch-swiss/dsp-js` client library) lives in `frontend/`; there `frontend/CLAUDE.md`, `frontend/CONVENTIONS.md`, `frontend/ARCH-MAP.md` and `frontend/CONTEXT.md` apply, and `frontend/REVIEW.md` in review. Run its `just` recipes from `frontend/` in the `frontend` dev shell (`direnv allow` once in `frontend/`, or `nix develop ..#frontend --command just <recipe>`). Its Bazel targets are `//frontend/...` in the root module.
 
 ## Naming Conventions
 
