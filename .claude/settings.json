@@ -4,9 +4,6 @@
     "allow": [
       "Bash(just:*)",
       "Bash(bazel:*)",
-      "Bash(npm run lint)",
-      "Bash(npm run test:*)",
-      "Bash(npm test :*)",
       "Bash(git status)",
       "Bash(git diff :*)",
       "Bash(git log :*)",
