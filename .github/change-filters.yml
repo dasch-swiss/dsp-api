@@ -1,6 +1,7 @@
 # Which CI suites a change can affect. dorny/paths-filter reads this file in the `changes` jobs of
-# build-and-test.yml and app-ci.yml, with `predicate-quantifier: some-with-excludes`: a file matches a
-# filter if it matches one of its patterns and none of its `!` patterns.
+# build-and-test.yml, app-ci.yml and docker-publish.yml, with `predicate-quantifier:
+# some-with-excludes`: a file matches a filter if it matches one of its patterns and none of its `!`
+# patterns.
 
 # Files every app build and every API build read. tools/workspace_status.sh stamps every Bazel
 # build (.bazelrc) and gives the app its build tag.
@@ -53,3 +54,8 @@ api_docs_input:
 docs:
   - 'docs/**'
   - 'mkdocs.yml'
+
+# `api` excludes the publish workflow, as no PR suite needs to run for it; an edit to it must still
+# publish on merge, so docker-publish.yml ORs this filter with `api` into its `publish` output.
+docker_publish:
+  - '.github/workflows/docker-publish.yml'

@@ -5,14 +5,40 @@ on:
     branches:
       - main
     # An app change, or an app or dsp-js release merge (it bumps the shared manifest), publishes no API
-    # image and deploys nothing to DEV; app-deploy.yml publishes the app.
+    # image and deploys nothing to DEV; app-deploy.yml publishes the app. The `changes` job skips
+    # publish and deploy for every other push that cannot change an image.
     paths-ignore:
       - 'frontend/**'
       - '.github/release-please/manifest.json'
 
 jobs:
+  # Whether the push can change an image, by the filters in .github/change-filters.yml, which
+  # build-and-test.yml's `changes` job shares; an edit to this workflow publishes too.
+  changes:
+    name: Detect changed components
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      # A failed filter step leaves its outputs empty, so the outcome is tested too: it publishes.
+      publish: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.api == 'true' || steps.filter.outputs.api_docs_input == 'true' || steps.filter.outputs.docker_publish == 'true' }}
+    steps:
+      # paths-filter lists the pushed files with git against the commit before the push, which it
+      # fetches when the shallow clone lacks it.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: .github/change-filters.yml
+          predicate-quantifier: some-with-excludes
+
   publish-from-branch:
-    if: github.event_name != 'release'
+    needs: changes
+    # `!cancelled()` and `!= 'false'`: a failed `changes` job publishes instead of skipping.
+    if: ${{ !cancelled() && github.event_name != 'release' && needs.changes.outputs.publish != 'false' }}
     name: Publish
     runs-on: ubuntu-latest
     outputs:

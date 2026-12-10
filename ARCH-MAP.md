@@ -2895,12 +2895,18 @@ status: planned
         derived from `LIBRARIES` - enforcement: structure.
     - The landing-page proxy keeps the `/internal/landing-pages/resources/{shortcode}/{id}` path webapi-fair
         serves - enforcement: static-analysis (`just nginx-smoke-test` in the `Gate (just ci)` job).
+    - `.github/change-filters.yml` sets the `changes` jobs' outputs for `build-and-test.yml` and `app-ci.yml`
+        (`app`, `api`, `docs`) and for `docker-publish.yml` (`publish`, which adds the `docker_publish` filter),
+        on pull requests and main pushes alike (dorny/paths-filter); a path the `api` filter does not exclude
+        counts as an API change, a path is excluded only if no Bazel target, image or gated PR job reads it,
+        and a `docs/` file the root `BUILD.bazel` exports is listed in `api_docs_input` - enforcement: review.
     - The app's CI jobs skip a change that touches neither `frontend/`, an `app-*.yml` workflow nor a shared
         build file, except `DSP-APP Unit tests` and the E2E matrix, which also run for an API change
         (`app-ci.yml`'s `api` output); the E2E matrix also skips a PR that touches only `frontend/docs/`,
         `frontend/k6/` or `frontend/*.md` (`docs_only`); the API's test jobs skip a change that touches only
-        `frontend/`, docs or files no build reads - enforcement: structure (job-level `if:` in `app-ci.yml`
-        and `build-and-test.yml`). The path filters themselves are build-toolchain's
+        `frontend/`, docs or files no build reads, and a main push of such a change publishes no API image and
+        deploys nothing to DEV - enforcement: structure (job-level `if:` in `app-ci.yml`, `build-and-test.yml`
+        and `docker-publish.yml`). The path filters themselves are build-toolchain's
         (`.github/change-filters.yml`).
     - The app's markdown is linted by its own `just docs-lint` (`Docs Build Test`), not by the root
         `just check`, which excludes `frontend/` - enforcement: structure.
