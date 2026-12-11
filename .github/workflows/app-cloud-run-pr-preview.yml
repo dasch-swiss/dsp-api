@@ -2,7 +2,7 @@ name: App PR Preview
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
     paths:
       - 'frontend/apps/dsp-app/src/**'
       - 'frontend/apps/dsp-app/BUILD.bazel'
@@ -21,7 +21,7 @@ jobs:
   deploy-preview:
     name: Build and deploy PR preview
     if: >-
-      github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'release-please-')
+      github.event_name == 'pull_request' && github.event.action != 'closed' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'release-please-')
     runs-on: ubuntu-latest
     concurrency:
       group: cloud-run-preview-pr-${{ github.event.pull_request.number }}
@@ -149,7 +149,7 @@ jobs:
           | **Commit** | ${COMMIT} |
           | **Backend** | DEV API (\`api.dev.dasch.swiss\`) |
 
-          _Updated on every push. Deleted when PR closes or after 90 days._
+          _Shows the commit listed. Updated on every push while the PR is ready for review; a draft gets a preview through a manual run of this workflow. Deleted when the PR closes or after 90 days._
           EOF
 
           echo "${METHOD} ${ENDPOINT}"
@@ -309,7 +309,7 @@ jobs:
           | **Branch** | \`${BRANCH}\` |
           | **Backend** | DEV API (\`api.dev.dasch.swiss\`) |
 
-          _Deployed manually via workflow_dispatch. Deleted when PR closes or after 90 days._
+          _Deployed manually via workflow_dispatch. Pushes to a draft do not update it; run the workflow again to refresh. Deleted when the PR closes or after 90 days._
           EOF
 
           echo "${METHOD} ${ENDPOINT}"
