@@ -204,6 +204,27 @@ describe('DataModelEditorService', () => {
     ]);
   });
 
+  it('names a property of another of the project’s data models by its label in the cardinality dialog', async () => {
+    const shared = Object.assign(new ReadOntology(), {
+      id: SHARED,
+      properties: {
+        [CITES]: Object.assign(new ResourcePropertyDefinitionWithAllLanguages(), {
+          id: CITES,
+          labels: [{ language: 'en', value: 'Cites' }],
+          comments: [],
+        }),
+      },
+    });
+    TestBed.overrideProvider(ProjectPageService, {
+      useValue: { currentProject$: of({ id: 'project' }), ontologies$: of([ontology(), shared]) },
+    });
+    const service = TestBed.inject(DataModelEditorService);
+
+    await firstValueFrom(service.setCardinality(ARTICLE, CITES, Cardinality._0_n));
+
+    expect(openDialog.mock.calls[0][1].data.propertyLabel).toBe('Cites');
+  });
+
   it('hands a refused cardinality change to the error handler, which shows the API’s reason', async () => {
     const refusal = Object.create(ApiResponseError.prototype) as ApiResponseError;
     jest.spyOn(api.v2.onto, 'replaceCardinalityOfResourceClass').mockReturnValue(throwError(() => refusal));

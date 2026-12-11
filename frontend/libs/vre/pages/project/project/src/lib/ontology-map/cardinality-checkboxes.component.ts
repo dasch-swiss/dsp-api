@@ -14,9 +14,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Cardinality } from '@dasch-swiss/dsp-js';
 import { TranslatePipe } from '@ngx-translate/core';
-import { concatMap, from, map } from 'rxjs';
-import { CHECK_DELAY_MS } from '../data-models-rail/can-do-checks';
-import { CanDo, DATA_MODEL_EDITOR, injectDataModelEditing } from './data-model-editor';
+import { DATA_MODEL_EDITOR, injectDataModelEditing } from './data-model-editor';
 
 /** A cardinality from its two checkboxes, as the Data models tab reads them. */
 function cardinalityFrom(multiple: boolean, required: boolean): Cardinality {
@@ -37,9 +35,8 @@ type Box = 'multiple' | 'required';
 /**
  * A property's cardinality on a class as the Data models tab shows it: two checkboxes, "Multiple values" and
  * "Required". `labelled` writes the words beside each box; without, the card names the two columns once. Where it can
- * change, ticking a box opens the dialog that asks the API whether the existing resources allow the new cardinality,
- * says why not or asks to confirm, and saves it; a box they rule out (or a yes/no property's "Multiple values") greys
- * out, the reason on hover. Hovering the row asks ahead.
+ * change, ticking a box opens the dialog that asks the API whether the new cardinality is allowed, gives the API's
+ * reason or asks to confirm, and saves it. Only a yes/no property's "Multiple values" greys out, as it never can.
  */
 @Component({
   selector: 'app-cardinality-checkboxes',
@@ -51,9 +48,6 @@ type Box = 'multiple' | 'required';
     '[class.labelled]': 'labelled()',
     '[class.ticked-only]': 'tickedOnly()',
     '[class.icons]': "appearance() === 'icons'",
-    '(mouseenter)': 'checkSoon()',
-    '(mouseleave)': 'cancelCheck()',
-    '(focusin)': 'check()',
   },
   template: `
     @let c = 'pages.ontology.cardinality';
@@ -62,8 +56,8 @@ type Box = 'multiple' | 'required';
       @for (box of iconOrder; track box) {
         @let label = c + '.' + (box === 'multiple' ? 'multipleValues' : 'required') | translate;
         @let on = state()[box];
-        @let reason = reasons()[box];
-        <span class="box" [matTooltip]="reason || label | translate">
+        <!-- The icons carry no words: the tooltip names them. -->
+        <span class="box" [matTooltip]="label">
           <button
             type="button"
             class="icon-toggle"
@@ -85,13 +79,7 @@ type Box = 'multiple' | 'required';
     } @else {
       @for (box of boxes; track box) {
         @let label = c + '.' + (box === 'multiple' ? 'multipleValues' : 'required') | translate;
-        @let reason = reasons()[box];
-        <span
-          class="box"
-          [class.unticked]="!state()[box]"
-          [matTooltip]="reason || (changeable() ? 'pages.dataModels.cardinalityRule' : '') | translate"
-          [matTooltipDisabled]="!reason && !changeable()"
-          [matTooltipShowDelay]="reason ? 0 : 600">
+        <span class="box" [class.unticked]="!state()[box]">
           <mat-checkbox
             color="primary"
             [attr.data-cy]="'cardinality-' + box"
@@ -129,17 +117,11 @@ export class CardinalityCheckboxesComponent {
   private readonly _editing = inject(DATA_MODEL_EDITOR, { optional: true }) ? injectDataModelEditing() : undefined;
   private readonly _destroyRef = inject(DestroyRef);
 
-  constructor() {
-    this._destroyRef.onDestroy(() => this.cancelCheck());
-  }
-
   readonly boxes: Box[] = ['multiple', 'required'];
   /** The star after a label comes first, as the card reads it; then the stack. */
   readonly iconOrder: Box[] = ['required', 'multiple'];
   readonly state = computed(() => checkboxesOf(this.cardinality()));
   readonly saving = signal(false);
-  /** What the API says of ticking or unticking each box, once asked; per cardinality, so a saved change asks again. */
-  private readonly _checks = signal<{ for?: Cardinality; boxes: Partial<Record<Box, CanDo>> }>({ boxes: {} });
 
   /** The cardinality ticking or unticking the box would give. */
   private _next(box: Box): Cardinality {
@@ -147,75 +129,15 @@ export class CardinalityCheckboxesComponent {
     return box === 'multiple' ? cardinalityFrom(!multiple, required) : cardinalityFrom(multiple, !required);
   }
 
-  private _result(box: Box): CanDo | undefined {
-    const checks = this._checks();
-    return checks.for === this.cardinality() ? checks.boxes[box] : undefined;
-  }
-
-  /** A box is out of reach once the API said the existing resources rule it out; a yes/no property's "Multiple values" always. */
-  readonly blockedBoxes = computed<Record<Box, boolean>>(() => {
-    // A check the API could not answer blocks nothing: the save asks again.
-    const blocked = (box: Box) => {
-      const result = this._result(box);
-      return result?.canDo === false && !result.failed;
-    };
-    return { multiple: this.type() === 'Boolean' || blocked('multiple'), required: blocked('required') };
-  });
-
-  /** Why each box can't change, for its tooltip; nothing while it can, or for one that never can here. */
-  readonly reasons = computed<Record<Box, string>>(() => {
-    const reasonOf = (box: Box): string => {
-      if (!this.changeable()) return '';
-      if (box === 'multiple' && this.type() === 'Boolean') return 'pages.dataModels.booleanOne';
-      return this.blockedBoxes()[box] ? 'pages.dataModels.cardinalityBlocked' : '';
-    };
-    return { multiple: reasonOf('multiple'), required: reasonOf('required') };
-  });
-
-  /** Asks the API, once per cardinality shown, whether the existing resources allow each box to change. */
-  check(): void {
-    const classIri = this.classIri();
-    const editing = this._editing;
-    const current = this.cardinality();
-    if (!this.changeable() || !classIri || !editing || this._checks().for === current) return;
-    const boxes: Partial<Record<Box, CanDo>> = {};
-    if (this.type() === 'Boolean') boxes.multiple = { canDo: false };
-    this._checks.set({ for: current, boxes });
-    // One question at a time: the API turns several at once away as too many requests.
-    from(this.boxes.filter(box => !boxes[box]))
-      .pipe(
-        concatMap(box =>
-          editing
-            .canSetCardinality(classIri, this.propertyIri(), this._next(box))
-            .pipe(map(result => ({ box, result })))
-        ),
-        takeUntilDestroyed(this._destroyRef)
-      )
-      .subscribe(({ box, result }) =>
-        this._checks.update(checks => {
-          if (checks.for !== current) return checks;
-          // Not answered: forgotten, so the next hover asks again.
-          if (result.failed) return { boxes: {} };
-          return { ...checks, boxes: { ...checks.boxes, [box]: result } };
-        })
-      );
-  }
-
-  private _pending?: ReturnType<typeof setTimeout>;
-
-  /** Asks once the pointer has rested on the row a moment: sweeping across rows asks nothing. */
-  checkSoon(): void {
-    this.cancelCheck();
-    this._pending = setTimeout(() => this.check(), CHECK_DELAY_MS);
-  }
-
-  cancelCheck(): void {
-    clearTimeout(this._pending);
-  }
+  /** A yes/no property's "Multiple values" never changes; every other box asks the API once clicked. */
+  readonly blockedBoxes = computed<Record<Box, boolean>>(() => ({
+    multiple: this.type() === 'Boolean',
+    required: false,
+  }));
 
   /**
-   * Saves the cardinality the ticked or unticked box gives, in the dialog that says why the existing resources rule it
-   * out or asks to confirm; the data model is then read again. Not saved, the box goes back.
+   * Saves the cardinality the ticked or unticked box gives, in the dialog that asks the API, then gives its reason why
+   * not or asks to confirm; the data model is then read again. Not saved, the box goes back.
    */
   toggle(box: Box, checkbox?: MatCheckbox): void {
     const classIri = this.classIri();

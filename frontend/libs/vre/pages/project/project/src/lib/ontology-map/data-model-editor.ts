@@ -43,11 +43,6 @@ export interface DataModelEditor {
   /** Checks whether the property can be deleted, saying why not, then asks to confirm and deletes it; `true` once deleted. */
   deleteProperty(propertyIri: string, label: string): Observable<boolean>;
   /**
-   * Whether the class's property can take that cardinality, given the resources there are: to grey out a choice ahead,
-   * never to gate `setCardinality`, which asks again and says why not.
-   */
-  canSetCardinality(classIri: string, propertyIri: string, cardinality: Cardinality): Observable<CanDo>;
-  /**
    * Asks the API whether the existing resources allow that cardinality, says why not or asks to confirm, then saves it;
    * `true` once saved.
    */
@@ -155,8 +150,6 @@ export function injectDataModelEditing() {
     /** Deletes the property once checked and confirmed, then reads the project again. */
     deleteProperty: (propertyIri: string, label: string): Observable<boolean> =>
       editor ? reloadOnceSaved(editor.deleteProperty(propertyIri, label)) : of(false),
-    canSetCardinality: (classIri: string, propertyIri: string, cardinality: Cardinality): Observable<CanDo> =>
-      editor ? editor.canSetCardinality(classIri, propertyIri, cardinality) : of({ canDo: false }),
     /** Gives the class's property that cardinality once checked and confirmed, then reads the project again. */
     setCardinality: (classIri: string, propertyIri: string, cardinality: Cardinality): Observable<boolean> =>
       editor ? reloadOnceSaved(editor.setCardinality(classIri, propertyIri, cardinality)) : of(false),
