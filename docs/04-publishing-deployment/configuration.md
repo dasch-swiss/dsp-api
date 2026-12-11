@@ -142,9 +142,10 @@ variable is read by both the API's `application.conf` and `ingest.conf`. Ingest 
   `/ingest/health` answers `503` when either directory is missing.
 - `use-local-dev` must stay `false` in a container: ingest then runs the Sipi CLI, `ffmpeg` and `ffprobe` shipped in
   the API image. `true` runs Sipi through `docker run` of `local-dev-image`, for a local API outside a container.
-- `max-image-pixels` caps width x height of a TIFF, PNG, JPEG, JP2 or JPX upload, read from the file header before
-  Sipi runs; a larger image is answered with `422` `image_too_large`. Size it to the memory Sipi has on the host.
-  A header ingest cannot read leaves the decision to Sipi.
+- `max-image-pixels` caps width x height of a TIFF, BigTIFF, PNG, JPEG, JP2 or JPX upload, read from the file header
+  before Sipi runs; a larger image is answered with `422` `image_too_large`. Size it to the memory Sipi has on the
+  host. While it is set, an image whose header ingest cannot read is answered with `422` `image_header_unreadable`;
+  unset, Sipi decides.
 - `allow-erase-projects` enables `DELETE /ingest/projects/{shortcode}/erase` and lets the API's project erasure delete
   the project's asset folder. It is separate from the API's `ALLOW_ERASE_PROJECTS` feature flag below.
 - `cpu-share` sizes the ingest thread pool and the number of concurrent child processes (Sipi, `ffmpeg`, `ffprobe`)

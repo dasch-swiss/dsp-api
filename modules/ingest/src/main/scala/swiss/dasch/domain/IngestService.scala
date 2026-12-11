@@ -107,7 +107,17 @@ class IngestServiceLive(
   private def checkPixelLimit(original: Original): Task[Unit] =
     ImageHeaderReader.read(original.file).flatMap {
       case None =>
-        ZIO.logInfo(s"Image ${original.originalFilename}: no dimensions in the header, Sipi decides")
+        sipiConfig.maxImagePixels match {
+          case None =>
+            ZIO.logInfo(s"Image ${original.originalFilename}: no dimensions in the header, Sipi decides")
+          case Some(limit) =>
+            ZIO.fail(
+              IngestRejected(
+                "image_header_unreadable",
+                s"The size of ${original.originalFilename} cannot be read from its header; the limit is $limit pixels",
+              ),
+            )
+        }
       case Some(dim) =>
         val pixels = dim.width.value.toLong * dim.height.value.toLong
         ZIO.logInfo(s"Image ${original.originalFilename} has ${dim.width} x ${dim.height} pixels") *>
