@@ -153,6 +153,11 @@ target's `env`), not by reading a version-report object.
   can't `load()` MODULE.bazel directly).
 - Dependency versions: `MODULE.bazel`'s `maven.install` is the sole source, updated by hand (Renovate is
   disabled in `.github/renovate.json`); the lock is re-pinned by `bazel run @unpinned_maven//:pin`.
+- GitHub Actions: every `uses:` of an action names a full commit SHA with its release in a trailing comment
+  (`@<sha>  # vX.Y.Z`), never a tag or a branch, which upstream can move under us; this repository's own
+  actions are called by local path (`./.github/actions/...`). The repository setting *Require actions to be
+  pinned to a full-length commit SHA* fails any run that uses an unpinned action, our own included; the
+  version comment, which Dependabot (`.github/dependabot.yml`) updates with the pin, is checked in review.
 
 ### Code style (formerly Codacy-enforced)
 
