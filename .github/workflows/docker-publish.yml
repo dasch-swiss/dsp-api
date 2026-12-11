@@ -25,7 +25,7 @@ jobs:
     steps:
       # paths-filter lists the pushed files with git against the commit before the push, which it
       # fetches when the shallow clone lacks it.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -45,7 +45,7 @@ jobs:
       tag: ${{ steps.output_docker_image_tag.outputs.tag }}
     steps:
       - name: Checkout (bootstrap so the local preparation action resolves)
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Run preparatory steps
@@ -53,7 +53,7 @@ jobs:
       - name: Install Nix (Bazel drives the knora-sipi image build)
         uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
       - name: Restore Bazel repository cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cache/bazel-repo
           key: bazel-repo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_install.json', 'frontend/pnpm-lock.yaml') }}
