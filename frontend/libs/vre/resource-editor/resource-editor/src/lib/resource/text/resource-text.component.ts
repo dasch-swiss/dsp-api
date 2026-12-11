@@ -15,7 +15,7 @@ import { TextComponent } from './text.component';
 @Component({
   selector: 'app-resource-text',
   template: `
-    @if (resource.res.userHasPermission === 'RV') {
+    @if (resource.res.userHasPermission === 'RV' && fileValue) {
       <app-resource-restriction />
     }
     <app-resource-header [resource]="resource" />

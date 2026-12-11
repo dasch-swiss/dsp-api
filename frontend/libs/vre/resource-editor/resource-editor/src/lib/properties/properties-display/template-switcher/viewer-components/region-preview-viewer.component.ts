@@ -45,7 +45,7 @@ import { ResourceExplorerButtonComponent } from '../../../resource-explorer-butt
       @if (imageFailed) {
         <!-- The API always returns a crop; the only non-normal state is the media server denying the pixels. -->
         <app-alert-info>
-          <p>{{ 'resourceEditor.restricted' | translate }}</p>
+          <p style="margin: 0">{{ 'resourceEditor.restricted' | translate }}</p>
         </app-alert-info>
       } @else if (cropSrc) {
         <!-- Media row: full-page thumbnail (constant width) on the left, the region crop on the right.

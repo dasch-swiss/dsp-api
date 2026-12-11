@@ -24,11 +24,12 @@ const HAS_SEGMENT_BOUNDS = 'http://api.knora.org/ontology/knora-api/v2#hasSegmen
 @Component({
   selector: 'app-resource-audio-segment',
   template: `
-    @if (resource.res.userHasPermission === 'RV') {
+    @let parentResource = parentResource$ | async;
+    @if (resource.res.userHasPermission === 'RV' && parentResource && getFileValue(parentResource)) {
       <app-resource-restriction />
     }
     <app-resource-header [resource]="resource" />
-    @if (parentResource$ | async; as parentResource) {
+    @if (parentResource) {
       @if (getFileValue(parentResource); as file) {
         <app-resource-legal [fileValue]="file" />
         @if (isPlaceholder(parentResource)) {
