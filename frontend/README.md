@@ -24,7 +24,7 @@ just test      # every Bazel test target
 Requires a running [DSP-API](https://github.com/dasch-swiss/dsp-api) backend. `just e2e-stack-up` builds the API, Sipi and Fuseki images from the checkout and starts
 it from the repository root with a fresh test database and `just e2e-stack-down` stops it.
 
-Every PR that touches `apps/dsp-app/src/` or `libs/` gets an automatic live preview deployed to Google Cloud Run — the URL is posted as a PR comment. You can also trigger a preview for any branch manually via the [PR Preview](https://github.com/dasch-swiss/dsp-api/actions/workflows/app-cloud-run-pr-preview.yml) workflow. To publish a Docker image directly from any branch (e.g. for a hotfix), trigger the [Publish from branch](https://github.com/dasch-swiss/dsp-api/actions/workflows/app-publish-from-branch.yml) workflow manually.
+Every PR that touches `apps/dsp-app/src/` or `libs/` gets an automatic live preview deployed to Google Cloud Run once it is ready for review — the URL is posted as a PR comment. A draft PR gets no preview on its own; trigger one for its branch manually via the [PR Preview](https://github.com/dasch-swiss/dsp-api/actions/workflows/app-cloud-run-pr-preview.yml) workflow. To publish a Docker image directly from any branch (e.g. for a hotfix), trigger the [Publish from branch](https://github.com/dasch-swiss/dsp-api/actions/workflows/app-publish-from-branch.yml) workflow manually.
 
 ## Quick Commands
 
