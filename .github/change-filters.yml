@@ -38,6 +38,7 @@ api:
   - '!.commitlintrc.yml'
   - '!.markdownlint.yml'
   - '!.github/renovate.json'
+  - '!.github/release-please/**'
   - '!.github/workflows/claude.yml'
   - '!.github/workflows/commit-hygiene.yml'
   - '!.github/workflows/create-release.yml'

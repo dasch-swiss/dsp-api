@@ -2,8 +2,8 @@ name: CI-build-and-test
 
 on:
   # `paths-ignore` skips the whole workflow when a main push touches only these three files, which is
-  # exactly (and only) what an API release merge commit changes (app and dsp-js release merges touch
-  # frontend/ too, so they run it). Applied to `push` only: on
+  # exactly (and only) what an API release merge commit changes. App and dsp-js release merges touch
+  # frontend/ too, so they run it, and the `changes` job skips the API jobs. Applied to `push` only: on
   # `pull_request` the jobs must still REPORT (as skipped) for branch protection, so those keep
   # their job-level `if:` guards. See DEV-6678.
   push:
