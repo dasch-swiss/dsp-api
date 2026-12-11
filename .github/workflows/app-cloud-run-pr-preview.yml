@@ -2,7 +2,7 @@ name: App PR Preview
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'frontend/apps/dsp-app/src/**'
       - 'frontend/apps/dsp-app/BUILD.bazel'
@@ -21,8 +21,10 @@ jobs:
   deploy-preview:
     name: Build and deploy PR preview
     if: >-
-      github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'release-please-')
+      github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'release-please-')
     runs-on: ubuntu-latest
+    # app-pr-preview-cleanup.yml repeats this group, SERVICE_NAME and IMAGE_TAG to delete the preview on close:
+    # change them together.
     concurrency:
       group: cloud-run-preview-pr-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -149,7 +151,7 @@ jobs:
           | **Commit** | ${COMMIT} |
           | **Backend** | DEV API (\`api.dev.dasch.swiss\`) |
 
-          _Updated on every push. Deleted when PR closes or after 90 days._
+          _Shows the commit listed. Updated on every push while the PR is ready for review; a draft gets a preview through a manual run of this workflow. Deleted when the PR closes or after 90 days._
           EOF
 
           echo "${METHOD} ${ENDPOINT}"
@@ -309,41 +311,10 @@ jobs:
           | **Branch** | \`${BRANCH}\` |
           | **Backend** | DEV API (\`api.dev.dasch.swiss\`) |
 
-          _Deployed manually via workflow_dispatch. Deleted when PR closes or after 90 days._
+          _Deployed manually via workflow_dispatch. Pushes to a draft do not update it; run the workflow again to refresh. Deleted when the PR closes or after 90 days._
           EOF
 
           echo "${METHOD} ${ENDPOINT}"
-
-  cleanup-preview:
-    name: Clean up PR close
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
-    runs-on: ubuntu-latest
-    env:
-      SERVICE_NAME: dsp-app-pr-${{ github.event.pull_request.number }}
-      IMAGE_TAG: pr-${{ github.event.pull_request.number }}
-    permissions:
-      id-token: write
-    steps:
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093  # v3.0.0
-        with:
-          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
-
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db  # v3.0.1
-
-      - name: Delete Cloud Run service (if it exists)
-        run: |
-          gcloud run services delete "$SERVICE_NAME" \
-            --region="${{ secrets.GCP_REGION }}" \
-            --quiet 2>/dev/null || echo "Service $SERVICE_NAME not found, nothing to clean up."
-
-      - name: Delete container image (if it exists)
-        run: |
-          gcloud artifacts docker images delete \
-            "${{ secrets.GCP_ARTIFACT_REGISTRY }}/dsp-app:${{ env.IMAGE_TAG }}" \
-            --delete-tags --quiet 2>/dev/null || echo "Image not found, nothing to clean up."
 
   cleanup-stale:
     name: Clean up stale (>90 days)

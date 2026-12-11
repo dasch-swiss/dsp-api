@@ -1,0 +1,46 @@
+# Deletes a PR's app preview (app-cloud-run-pr-preview.yml) when the PR closes. It is a workflow of its own
+# because a `paths:` filter gates the `closed` event too: in the preview workflow, a PR whose final diff no
+# longer touches the app's paths would leave its service running until the 90-day sweep.
+name: App PR Preview Cleanup
+
+on:
+  pull_request:
+    types: [closed]
+
+jobs:
+  cleanup-preview:
+    name: Clean up PR close
+    # A run Dependabot triggers (closing a PR it superseded) gets no repository secrets, so it could not
+    # authenticate; a preview it leaves is deleted by the 90-day sweep.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    # The deploy job's group: closing cancels a deploy still running.
+    concurrency:
+      group: cloud-run-preview-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    env:
+      SERVICE_NAME: dsp-app-pr-${{ github.event.pull_request.number }}
+      IMAGE_TAG: pr-${{ github.event.pull_request.number }}
+    permissions:
+      id-token: write
+    steps:
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093  # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db  # v3.0.1
+
+      - name: Delete Cloud Run service (if it exists)
+        run: |
+          gcloud run services delete "$SERVICE_NAME" \
+            --region="${{ secrets.GCP_REGION }}" \
+            --quiet 2>/dev/null || echo "Service $SERVICE_NAME not found, nothing to clean up."
+
+      - name: Delete container image (if it exists)
+        run: |
+          gcloud artifacts docker images delete \
+            "${{ secrets.GCP_ARTIFACT_REGISTRY }}/dsp-app:${{ env.IMAGE_TAG }}" \
+            --delete-tags --quiet 2>/dev/null || echo "Image not found, nothing to clean up."
