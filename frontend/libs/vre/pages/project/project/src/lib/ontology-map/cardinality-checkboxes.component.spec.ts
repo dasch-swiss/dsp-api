@@ -4,23 +4,21 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { ProjectPageService } from '../project-page.service';
 import { CardinalityCheckboxesComponent } from './cardinality-checkboxes.component';
-import { CanDo, DATA_MODEL_EDITOR, DataModelEditor } from './data-model-editor';
+import { DATA_MODEL_EDITOR, DataModelEditor } from './data-model-editor';
 
 describe('CardinalityCheckboxesComponent', () => {
   let fixture: ComponentFixture<CardinalityCheckboxesComponent>;
-  let canSetCardinality: jest.Mock;
   let setCardinality: jest.Mock;
   const multiple = () =>
     fixture.nativeElement.querySelector('[data-cy="cardinality-multiple"] input') as HTMLInputElement;
 
   beforeEach(() => {
-    canSetCardinality = jest.fn(() => of<CanDo>({ canDo: false, reason: 'Some resources have several values.' }));
     setCardinality = jest.fn(() => of(false));
     TestBed.configureTestingModule({
       imports: [CardinalityCheckboxesComponent],
       providers: [
         provideTranslateService(),
-        { provide: DATA_MODEL_EDITOR, useValue: { canSetCardinality, setCardinality } as Partial<DataModelEditor> },
+        { provide: DATA_MODEL_EDITOR, useValue: { setCardinality } as Partial<DataModelEditor> },
         { provide: ProjectPageService, useValue: { reloadProject: jest.fn() } },
       ],
     });
@@ -45,5 +43,18 @@ describe('CardinalityCheckboxesComponent', () => {
 
     expect(multiple().checked).toBe(true);
     expect(multiple().disabled).toBe(false);
+  });
+
+  it('asks the API nothing on hover: both boxes stay clickable, the dialog asks once one is clicked', () => {
+    jest.useFakeTimers();
+    fixture.nativeElement.dispatchEvent(new MouseEvent('mouseenter'));
+    jest.advanceTimersByTime(1000);
+    fixture.detectChanges();
+    jest.useRealTimers();
+
+    const required = fixture.nativeElement.querySelector('[data-cy="cardinality-required"] input') as HTMLInputElement;
+    expect(multiple().disabled).toBe(false);
+    expect(required.disabled).toBe(false);
+    expect(setCardinality).not.toHaveBeenCalled();
   });
 });

@@ -591,7 +591,8 @@ export class DataModelEditorService implements DataModelEditor {
     );
   }
 
-  canSetCardinality(classIri: string, propertyIri: string, cardinality: Cardinality): Observable<CanDo> {
+  /** Whether the API allows the cardinality, for Undo, which saves without the dialog. */
+  private _canSetCardinality(classIri: string, propertyIri: string, cardinality: Cardinality): Observable<CanDo> {
     return this._canDo(this._api.v2.onto.canReplaceCardinalityOfResourceClassWith(classIri, propertyIri, cardinality));
   }
 
@@ -612,10 +613,11 @@ export class DataModelEditorService implements DataModelEditor {
   ): Observable<boolean> {
     return this._serially(() =>
       this._withEditing(classIri, editing =>
-        editing.currentOntology$.pipe(
-          filter(ontology => !!ontology?.classes[classIri]),
+        // The project's properties, as a property of another of its data models is labelled from there.
+        combineLatest([editing.currentOntology$, editing.currentProjectsProperties$]).pipe(
+          filter(([ontology]) => !!ontology?.classes[classIri]),
           take(1),
-          switchMap(ontology => {
+          switchMap(([ontology, projectProperties]) => {
             // The class's own properties, as the API replaces them all, and this one with its new cardinality. An
             // inherited one becomes the class's own then, as a subclass may hold a property more strictly.
             const list = ontology!.classes[classIri].propertiesList;
@@ -630,7 +632,9 @@ export class DataModelEditorService implements DataModelEditor {
               (Array.isArray(definition?.labels) && stringify.transform(definition.labels as MultiLanguages)) ||
               definition?.label ||
               iri.split('#').pop()!;
-            const property = ontology!.properties[propertyIri];
+            const property =
+              projectProperties.find(info => info.propDef.id === propertyIri)?.propDef ??
+              ontology!.properties[propertyIri];
             const labels = {
               property: labelOf(property, propertyIri),
               class: labelOf(ontology!.classes[classIri], classIri),
@@ -679,7 +683,7 @@ export class DataModelEditorService implements DataModelEditor {
                 );
             }
             // Undo saves at once, once the API says the existing resources allow it.
-            return this.canSetCardinality(classIri, propertyIri, cardinality).pipe(
+            return this._canSetCardinality(classIri, propertyIri, cardinality).pipe(
               switchMap(check => {
                 if (check.canDo) return save();
                 this._notify(this._translate.instant('pages.dataModels.cardinalityBlocked'), check.reason);
