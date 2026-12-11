@@ -32,9 +32,11 @@ jobs:
     name: Commit hygiene
     runs-on: ubuntu-latest
     # A draft holds working commits, curated before it leaves draft, so the job
-    # skips; `ready_for_review` runs it. A required check skipped by a job-level
-    # `if:` counts as passing; only a workflow that never reports wedges a PR.
-    if: ${{ !github.event.pull_request.draft }}
+    # skips; `ready_for_review` runs it. A release-please PR holds one generated
+    # commit and changes no gate script, so it skips too. A required check skipped
+    # by a job-level `if:` counts as passing; only a workflow that never reports
+    # wedges a PR.
+    if: ${{ !github.event.pull_request.draft && !startsWith(github.head_ref, 'release-please') }}
     steps:
       - name: Checkout PR head (full history for merge-base)
         uses: actions/checkout@v5
