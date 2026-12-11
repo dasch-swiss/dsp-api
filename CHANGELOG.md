@@ -1,5 +1,55 @@
 # Changelog
 
+## [41.3.0](https://github.com/dasch-swiss/dsp-api/compare/v41.2.0...v41.3.0) (2026-12-11)
+
+
+### Maintenances
+
+* **build-toolchain:** Keep the dev shell's PATH out of Linux action keys (DEV-8493) ([eaae633](https://github.com/dasch-swiss/dsp-api/commit/eaae6336bdd06fe135384478b8d3fad39dd256c9))
+* **build-toolchain:** Lint the app's agent docs in just check (DEV-8496) ([4adc241](https://github.com/dasch-swiss/dsp-api/commit/4adc241958f764768405b6e120b1ba587700fba8))
+* **build-toolchain:** Run openapi_files_test in just test-unit ([2f62033](https://github.com/dasch-swiss/dsp-api/commit/2f62033774add24238bdb07523bc4a6f7e4b32fd))
+* **ci:** Call the preparation action by local path, so every action ref is a SHA pin (DEV-8494) ([91a8cb2](https://github.com/dasch-swiss/dsp-api/commit/91a8cb25a3ab4ab731c04b6c69cc81b803995137))
+* **ci:** Drop the app's npm-era agent permissions, and the Pixeleye required-check claim (DEV-8496) ([18ffb25](https://github.com/dasch-swiss/dsp-api/commit/18ffb2577de2056c61933d2754854f69d3037e93))
+* **ci:** Let Dependabot move the SHA-pinned actions monthly (DEV-8494) ([5e0e214](https://github.com/dasch-swiss/dsp-api/commit/5e0e2147eb72a998f637f5f22f3f8abf9e8683d8))
+* **ci:** Pin every external GitHub Action to a commit SHA (DEV-8494) ([1caeaeb](https://github.com/dasch-swiss/dsp-api/commit/1caeaeb806b1b2cd920cf427ae4718f83ccce1de))
+* **ci:** Post release notifications to Google Chat with curl, not actions (DEV-8494) ([83335e6](https://github.com/dasch-swiss/dsp-api/commit/83335e6c67ce812f7da1dbf5ae5382d9c7f9360a))
+* **ci:** Remind agents to curate a PR when it leaves draft, not to lint it (DEV-8223) ([2f800fa](https://github.com/dasch-swiss/dsp-api/commit/2f800fab6e71127e50e4522484177a4c72fda47d))
+* **ci:** Run no suite on a draft PR, and the full run when it leaves draft (DEV-8224) ([afd4b9e](https://github.com/dasch-swiss/dsp-api/commit/afd4b9e85b9e10460dd150ec2dc9b5f565fdd2a2))
+* **ci:** Run no suite on release-please PRs or on the app's and dsp-js's release merges (DEV-8493) ([4df19bb](https://github.com/dasch-swiss/dsp-api/commit/4df19bb7fe5d61b81370557b4ee9e9faab6abcfa))
+* **ci:** Skip the API suites and the API image on main pushes that cannot affect them (DEV-8493) ([c5921e9](https://github.com/dasch-swiss/dsp-api/commit/c5921e9885a769de5a0045067f8655d7d8a6a702))
+* **frontend:** Remove the files the move left behind in frontend/ (DEV-8496) ([58ec3d2](https://github.com/dasch-swiss/dsp-api/commit/58ec3d2a6e99749ec0565018bd34455b0f4091f7))
+* **release:** Keep the app's and dsp-js's release commits out of the API changelog (DEV-8492) ([26f3302](https://github.com/dasch-swiss/dsp-api/commit/26f33029d076f801ac77ece3429e8d8442703b85))
+
+
+### Documentation
+
+* **admin:** Plan and journal for the per-project resource descriptions setting (DEV-8161) ([bfbb0d4](https://github.com/dasch-swiss/dsp-api/commit/bfbb0d45680c79c080307c577d1b024c2669042c))
+* **ci:** Add the plan to skip the API suites and image on main pushes that cannot affect them (DEV-8493) ([fe75d8c](https://github.com/dasch-swiss/dsp-api/commit/fe75d8ca881f976c3a00efec3adcf45bea57739c))
+* **docs:** Move the commit conventions to docs/ and drop the append-only ADR rule (DEV-8186) ([53c1a92](https://github.com/dasch-swiss/dsp-api/commit/53c1a92521cbb3c6533285c0b5b0db82f9e1f94a))
+* **docs:** Point the root docs at the app under frontend/ (DEV-8496) ([e795535](https://github.com/dasch-swiss/dsp-api/commit/e795535b2117e3b1f986964e93bd59327bc7036e))
+* **docs:** Record provider contracts, gateways and the Bulk Import saga (DEV-8186) ([86a63cb](https://github.com/dasch-swiss/dsp-api/commit/86a63cb768700337b0e9e516a57237ab905698d3))
+* **frontend:** Name only public repositories in frontend ADR-0007 (DEV-8186) ([3cd162c](https://github.com/dasch-swiss/dsp-api/commit/3cd162c173fffa2a7554b978a17880c19a7e864a))
+
+
+### Enhancements
+
+* **admin:** Store a per-project setting for whether resource descriptions are switched on (DEV-8161) ([d3c3f6a](https://github.com/dasch-swiss/dsp-api/commit/d3c3f6a20b71730816718a47e8dee0400bbac34b))
+* **project:** Let system admins switch resource descriptions on for a project (DEV-8164) ([9751b24](https://github.com/dasch-swiss/dsp-api/commit/9751b2477d3076d1f86ce2064abaf5c26973a654))
+
+
+### Performance Improvements
+
+* **build-toolchain:** Read the stamped BuildInfo values at runtime ([01c7da8](https://github.com/dasch-swiss/dsp-api/commit/01c7da8e9cac19a05701a2ebb02d48462401634d))
+* **ci:** Capture the Pixeleye snapshots in shards on the NativeLink workers ([1c2f280](https://github.com/dasch-swiss/dsp-api/commit/1c2f28061e122c3593b5d2d08311721e16342569))
+* **ci:** Capture the Pixeleye snapshots with Playwright and upload them in batches ([60f9a74](https://github.com/dasch-swiss/dsp-api/commit/60f9a741d0bfa636df7fcff114443389a762f7d4))
+* **resources:** Scope the erase-resource query to the project graph (DEV-8531) ([f8cc8d3](https://github.com/dasch-swiss/dsp-api/commit/f8cc8d3613c1be64e8f2aa11fa843e834c268c01))
+
+
+### Tests
+
+* **build-tooling:** Serve pdf.js's worker from the Storybook ([48c53b5](https://github.com/dasch-swiss/dsp-api/commit/48c53b52db5cf6f9f15682cdc2d3a10c62bcf6b5))
+* **resources,testkit:** Run the batch resources spec and require @RunWith in the guides (DEV-8222) ([9b98f6c](https://github.com/dasch-swiss/dsp-api/commit/9b98f6c18d1ccd1c3edff19640a21e2c6f0e3b77))
+
 ## [41.2.0](https://github.com/dasch-swiss/dsp-api/compare/v41.1.0...v41.2.0) (2026-12-07)
 
 
