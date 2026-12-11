@@ -90,9 +90,9 @@ integer specifying the number of colors to display.
 
 ### Geolocation
 
-`Geolocation` is a GUI element for entering a geographic location: a coordinate pair and the
-coordinate reference system it is expressed in (see
-[GeolocationValue](knora-base.md#geolocationvalue)).
+`Geolocation` is a GUI element for entering a geographic location: a coordinate pair, an optional
+elevation in metres above mean sea level, and the coordinate reference system they are expressed in
+(see [GeolocationValue](knora-base.md#geolocationvalue)).
 
 ### Geometry
 

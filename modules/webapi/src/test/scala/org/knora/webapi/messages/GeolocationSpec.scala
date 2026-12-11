@@ -35,15 +35,15 @@ class GeolocationSpec extends ZIOSpecDefault {
       test("a CRS84-tagged point") {
         val actual = accepted(s"<$crs84> POINT(8.55 47.37)")
         assertTrue(
-          actual == Geolocation(Crs.Crs84, "8.55", "47.37"),
+          actual == Geolocation(Crs.Crs84, "8.55", "47.37", None),
           actual.toStoredLiteral == s"<$crs84> POINT(8.55 47.37)",
         )
       },
       test("an LV95-tagged point") {
-        assertTrue(accepted(s"<$lv95> POINT(2600000 1200000)") == Geolocation(Crs.Lv95, "2600000", "1200000"))
+        assertTrue(accepted(s"<$lv95> POINT(2600000 1200000)") == Geolocation(Crs.Lv95, "2600000", "1200000", None))
       },
       test("an LV03-tagged point") {
-        assertTrue(accepted(s"<$lv03> POINT(600000 200000)") == Geolocation(Crs.Lv03, "600000", "200000"))
+        assertTrue(accepted(s"<$lv03> POINT(600000 200000)") == Geolocation(Crs.Lv03, "600000", "200000", None))
       },
       test("an untagged literal, storing it with an explicit CRS84 prefix") {
         val actual = accepted("POINT(8.55 47.37)")
@@ -59,12 +59,12 @@ class GeolocationSpec extends ZIOSpecDefault {
       },
       test("the geometry keyword case-insensitively, and leading and trailing whitespace") {
         assertTrue(
-          accepted(s"  <$crs84> point(8.55 47.37)  ") == Geolocation(Crs.Crs84, "8.55", "47.37"),
-          accepted(s"<$crs84> PoInT (8.55 47.37)") == Geolocation(Crs.Crs84, "8.55", "47.37"),
+          accepted(s"  <$crs84> point(8.55 47.37)  ") == Geolocation(Crs.Crs84, "8.55", "47.37", None),
+          accepted(s"<$crs84> PoInT (8.55 47.37)") == Geolocation(Crs.Crs84, "8.55", "47.37", None),
         )
       },
       test("LWSP as the separator: tabs and newlines, not just a single space") {
-        assertTrue(accepted(s"<$crs84>\t\nPOINT(8.55 47.37)") == Geolocation(Crs.Crs84, "8.55", "47.37"))
+        assertTrue(accepted(s"<$crs84>\t\nPOINT(8.55 47.37)") == Geolocation(Crs.Crs84, "8.55", "47.37", None))
       },
       test("the WGS84 bounds inclusively") {
         assertTrue(
@@ -87,6 +87,40 @@ class GeolocationSpec extends ZIOSpecDefault {
       },
       test("a negative and an exponent-notated ordinate") {
         assertTrue(parse(s"<$crs84> POINT(-8.55 -47.37)").isRight, parse(s"<$crs84> POINT(8.55E1 47.37)").isRight)
+      },
+      test("POINT Z with each CRS, keeping the elevation as written") {
+        assertTrue(
+          accepted(s"<$crs84> POINT Z (8.55 47.37 412.50)") == Geolocation(Crs.Crs84, "8.55", "47.37", Some("412.50")),
+          accepted(s"<$lv95> POINT Z (2600000 1200000 0)") == Geolocation(Crs.Lv95, "2600000", "1200000", Some("0")),
+          accepted(s"<$lv03> POINT Z (600000 200000 -0)") == Geolocation(Crs.Lv03, "600000", "200000", Some("-0")),
+        )
+      },
+      test("POINT Z case-insensitively, with extra spaces, or without a space before the parenthesis") {
+        val expected = Geolocation(Crs.Crs84, "8.55", "47.37", Some("400"))
+        assertTrue(
+          accepted(s"<$crs84> point z (8.55 47.37 400)") == expected,
+          accepted(s"<$crs84> POINT  Z (8.55 47.37 400)") == expected,
+          accepted(s"<$crs84> POINT Z(8.55 47.37 400)") == expected,
+          accepted(s"<$crs84> POINT Z(8.55 47.37 400)").toStoredLiteral == s"<$crs84> POINT Z (8.55 47.37 400)",
+        )
+      },
+      test("a POINT Z literal without a CRS prefix, storing it with an explicit CRS84 prefix") {
+        val actual = accepted("POINT Z (8.55 47.37 400)")
+        assertTrue(
+          actual == Geolocation(Crs.Crs84, "8.55", "47.37", Some("400")),
+          actual.toStoredLiteral == s"<$crs84> POINT Z (8.55 47.37 400)",
+        )
+      },
+      test("an elevation at -12000 and 9000 inclusively, however many decimals") {
+        assertTrue(
+          parse(s"<$crs84> POINT Z (8.55 47.37 -12000)").isRight,
+          parse(s"<$crs84> POINT Z (8.55 47.37 9000)").isRight,
+          parse(s"<$crs84> POINT Z (8.55 47.37 9000.000)").isRight,
+        )
+      },
+      test("a stored POINT Z literal, re-serialising it byte-identically") {
+        val stored = s"<$crs84> POINT Z (8.550 47.3700 412.50)"
+        assertTrue(accepted(stored).toStoredLiteral == stored)
       },
     ),
     suite("rejects")(
@@ -124,11 +158,44 @@ class GeolocationSpec extends ZIOSpecDefault {
           parse(s"<$crs84> MULTIPOINT((8.55 47.37))").isLeft,
         )
       },
-      test("a third ordinate, whether tagged POINT Z or merely present") {
+      test("a third ordinate that is not tagged POINT Z, naming POINT Z as the accepted spelling") {
+        assertTrue(rejection(s"<$crs84> POINT(8.55 47.37 400)").contains("POINT Z"))
+      },
+      test("POINT Z with other than three ordinates, with a message about the three ordinates") {
         assertTrue(
-          rejection(s"<$crs84> POINT Z (8.55 47.37 400)").contains("POINT Z"),
-          rejection(s"<$crs84> POINT(8.55 47.37 400)").contains("ordinates"),
+          rejection(s"<$crs84> POINT Z (8.55 47.37)").contains("three ordinates"),
+          rejection(s"<$crs84> POINT Z (8.55 47.37 400 5)").contains("three ordinates"),
+          rejection(s"<$crs84> POINT Z ()").contains("three ordinates"),
+          rejection(s"<$crs84> POINT Z EMPTY").contains("three ordinates"),
         )
+      },
+      test("a keyword other than POINT or POINT Z, naming both as accepted") {
+        val messages = Seq(
+          rejection(s"<$crs84> POINT Z Z (8.55 47.37 400)"),
+          rejection(s"<$crs84> POINTZ(8.55 47.37 400)"),
+          rejection(s"<$crs84> POINT M (8.55 47.37 400)"),
+          rejection(s"<$crs84> POINT ZM (8.55 47.37 400 1)"),
+          rejection(s"<$crs84> POINT Q (8.55 47.37 400)"),
+          rejection(s"<$crs84> LINESTRING(8.55 47.37, 8.56 47.38)"),
+        )
+        assertTrue(messages.forall(m => m.contains("only POINT is accepted") && m.contains("POINT Z")))
+      },
+      test("an elevation outside -12000 to 9000, naming the elevation and its range") {
+        val above = rejection(s"<$crs84> POINT Z (8.55 47.37 9000.01)")
+        val below = rejection(s"<$crs84> POINT Z (8.55 47.37 -12000.01)")
+        assertTrue(
+          above.contains("elevation"),
+          above.contains("9000.01"),
+          above.contains("-12000"),
+          below.contains("elevation"),
+          below.contains("-12000.01"),
+        )
+      },
+      test("an elevation that is not a number") {
+        assertTrue(rejection(s"<$crs84> POINT Z (8.55 47.37 high)").contains("not a number"))
+      },
+      test("an out-of-range x before an out-of-range elevation") {
+        assertTrue(rejection(s"<$crs84> POINT Z (947.55 47.37 99999)").contains("longitude"))
       },
       test("a POINT carrying no coordinate pair") {
         assertTrue(
@@ -151,12 +218,16 @@ class GeolocationSpec extends ZIOSpecDefault {
       // project-extent hint or a map, both out of scope. The test records the gap so that a later
       // reader does not mistake its absence for an oversight.
       test("does not detect a CRS84 pair transposed within ±90") {
-        assertTrue(accepted(s"<$crs84> POINT(47.37 8.55)") == Geolocation(Crs.Crs84, "47.37", "8.55"))
+        assertTrue(accepted(s"<$crs84> POINT(47.37 8.55)") == Geolocation(Crs.Crs84, "47.37", "8.55", None))
       },
     ),
     suite("valueHasString")(
       test("is the bare space-separated coordinates, without CRS prefix or geometry wrapper") {
         assertTrue(accepted(s"<$crs84> POINT(8.550 47.37)").coordinates == "8.550 47.37")
+      },
+      test("of a POINT Z is the x y z coordinates, read back through decompose") {
+        val stored = accepted(s"<$crs84> POINT Z (8.550 47.37 412.50)").toStoredLiteral
+        assertTrue(Geolocation.decompose(stored).coordinates == "8.550 47.37 412.50")
       },
     ),
     suite("decompose (the lenient read path)")(

@@ -7,7 +7,15 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
 import { startWith } from 'rxjs/operators';
-import { Crs, CRS_84, CRS_LIST, crsByIri, GeolocationFormValue, ordinateOutOfRange } from './geolocation-crs';
+import {
+  Crs,
+  CRS_84,
+  CRS_LIST,
+  crsByIri,
+  elevationOutOfRange,
+  GeolocationFormValue,
+  ordinateOutOfRange,
+} from './geolocation-crs';
 
 const I18N = 'resourceEditor.templateSwitcher.geolocationValue';
 
@@ -71,6 +79,16 @@ class ShowErrorWhileTypingMatcher extends ErrorStateMatcher {
       }
     </mat-form-field>
 
+    <mat-form-field>
+      <mat-label>{{ '${I18N}.elevation' | translate }}</mat-label>
+      <input matInput type="text" data-cy="z-input" [formControl]="zControl" />
+      @if (zOutOfRange; as violated) {
+        <mat-error data-cy="z-error">{{
+          '${I18N}.elevationOutOfRange' | translate: { min: violated.min, max: violated.max }
+        }}</mat-error>
+      }
+    </mat-form-field>
+
     @if (crsChangedWithoutCoordinates) {
       <p class="reinterpretation-warning" data-cy="crs-reinterpretation-warning">
         {{ '${I18N}.reinterpretationWarning' | translate }}
@@ -111,6 +129,7 @@ export class GeolocationValueComponent implements OnInit {
   // defeat the server's precision guarantee.
   xControl = new FormControl<string>('', { nonNullable: true });
   yControl = new FormControl<string>('', { nonNullable: true });
+  zControl = new FormControl<string>('', { nonNullable: true });
 
   /** The CRS and coordinates the value was opened with, so a change of CRS alone can be detected. */
   private _initialCrs: string | null = null;
@@ -130,9 +149,14 @@ export class GeolocationValueComponent implements OnInit {
     return ordinateOutOfRange(this.selectedCrs, 'y', this.yControl.value);
   }
 
+  get zOutOfRange() {
+    return elevationOutOfRange(this.zControl.value);
+  }
+
   /**
    * REQ-3.4: changing the CRS reinterprets the coordinates, it does not convert them. Warn while the
-   * ordinates still hold the values the editor was opened with.
+   * ordinates still hold the values the editor was opened with. The elevation is deliberately left out of
+   * the comparison: a CRS change does not reinterpret it.
    */
   get crsChangedWithoutCoordinates(): boolean {
     return (
@@ -156,12 +180,14 @@ export class GeolocationValueComponent implements OnInit {
         if (change === null) {
           this.xControl.setValue('', { emitEvent: false });
           this.yControl.setValue('', { emitEvent: false });
+          this.zControl.setValue('', { emitEvent: false });
         } else {
           // REQ-3.2: the selector opens on the value's own CRS, never on a default — getting this wrong
           // silently relabels a Swiss coordinate as WGS84.
           this.crsControl.setValue(change.crs, { emitEvent: false });
           this.xControl.setValue(change.x, { emitEvent: false });
           this.yControl.setValue(change.y, { emitEvent: false });
+          this.zControl.setValue(change.z, { emitEvent: false });
           if (this._initialCrs === null) {
             this._initialCrs = change.crs;
             this._initialCoordinates = `${change.x} ${change.y}`;
@@ -181,8 +207,9 @@ export class GeolocationValueComponent implements OnInit {
 
       const x = this.xControl.value;
       const y = this.yControl.value;
+      const z = this.zControl.value;
       if (x.trim() !== '' && y.trim() !== '') {
-        this.control.patchValue({ crs: this.crsControl.value, x, y });
+        this.control.patchValue({ crs: this.crsControl.value, x, y, z });
       } else {
         this.control.patchValue(null);
       }
@@ -194,6 +221,7 @@ export class GeolocationValueComponent implements OnInit {
     this.crsControl.valueChanges.subscribe(push);
     this.xControl.valueChanges.subscribe(push);
     this.yControl.valueChanges.subscribe(push);
+    this.zControl.valueChanges.pipe(takeUntilDestroyed(this._destroyRef)).subscribe(push);
   }
 
   /**
@@ -203,7 +231,8 @@ export class GeolocationValueComponent implements OnInit {
   private _applyRangeErrors() {
     this.xControl.setErrors(this.xOutOfRange === null ? null : { outOfRange: this.xOutOfRange }, { emitEvent: false });
     this.yControl.setErrors(this.yOutOfRange === null ? null : { outOfRange: this.yOutOfRange }, { emitEvent: false });
-    const invalid = this.xControl.errors !== null || this.yControl.errors !== null;
+    this.zControl.setErrors(this.zOutOfRange === null ? null : { outOfRange: this.zOutOfRange }, { emitEvent: false });
+    const invalid = this.xControl.errors !== null || this.yControl.errors !== null || this.zControl.errors !== null;
     this.control.setErrors(invalid ? { outOfRange: true } : null, { emitEvent: false });
   }
 }

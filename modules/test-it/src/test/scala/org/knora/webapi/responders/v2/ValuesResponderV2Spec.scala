@@ -1770,12 +1770,11 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     test("store and read back geometries the write path rejects, unchanged") {
       val resourceIri = aThingIri
       val propertyIri = geolocationPropertyIri
-      // Written directly, bypassing the request validator: if admitting lines, areas or elevation
+      // Written directly, bypassing the request validator: if admitting lines or areas
       // later needed a data migration, this test would fail.
       val literals = List(
         s"<${Crs.Crs84.iri}> LINESTRING(8.55 47.37, 8.56 47.38)",
         s"<${Crs.Crs84.iri}> POLYGON((8.55 47.37, 8.56 47.38, 8.57 47.39, 8.55 47.37))",
-        s"<${Crs.Crs84.iri}> POINT Z (8.55 47.37 400)",
       )
 
       ZIO

@@ -1288,7 +1288,10 @@
         "easting": "Ostwert",
         "northing": "Nordwert",
         "reinterpretationWarning": "Ein Wechsel des Koordinatenbezugssystems interpretiert diese Koordinaten neu, er rechnet sie nicht um. Die Zahlen bleiben unverändert und bezeichnen nun einen anderen Ort.",
-        "outOfRange": "{{ordinate}} muss für {{crs}} zwischen {{min}} und {{max}} liegen."
+        "outOfRange": "{{ordinate}} muss für {{crs}} zwischen {{min}} und {{max}} liegen.",
+        "elevation": "Höhe (m ü. M.)",
+        "elevationOutOfRange": "Die Höhe muss eine Zahl zwischen {{min}} und {{max}} Metern sein.",
+        "elevationDisplay": "Höhe {{elevation}} m"
       },
       "example": "z.B."
     },
