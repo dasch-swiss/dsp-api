@@ -1,5 +1,56 @@
 # Changelog
 
+## [14.5.0](https://github.com/dasch-swiss/dsp-api/compare/dsp-app-v14.4.0...dsp-app-v14.5.0) (2026-12-11)
+
+
+### Maintenances
+
+* **ci:** Let Dependabot move the SHA-pinned actions monthly (DEV-8494) ([5e0e214](https://github.com/dasch-swiss/dsp-api/commit/5e0e2147eb72a998f637f5f22f3f8abf9e8683d8))
+* **deps:** Lift the app's dev dependencies out of the ranges Dependabot flags (DEV-8495) ([2233a6e](https://github.com/dasch-swiss/dsp-api/commit/2233a6ee5eca6ce00289a6a86742aa5c7109dab1))
+* **frontend:** Remove the files the move left behind in frontend/ (DEV-8496) ([58ec3d2](https://github.com/dasch-swiss/dsp-api/commit/58ec3d2a6e99749ec0565018bd34455b0f4091f7))
+
+
+### Documentation
+
+* **docs:** Move the commit conventions to docs/ and drop the append-only ADR rule (DEV-8186) ([53c1a92](https://github.com/dasch-swiss/dsp-api/commit/53c1a92521cbb3c6533285c0b5b0db82f9e1f94a))
+* **frontend:** Describe the app as a directory of dsp-api, and fix its markdownlint findings (DEV-8496) ([9d71634](https://github.com/dasch-swiss/dsp-api/commit/9d7163483ce62809ed24a7ff41150adce3bffb07))
+* **frontend:** Name only public repositories in frontend ADR-0007 (DEV-8186) ([3cd162c](https://github.com/dasch-swiss/dsp-api/commit/3cd162c173fffa2a7554b978a17880c19a7e864a))
+
+
+### Enhancements
+
+* **admin:** Store a per-project setting for whether resource descriptions are switched on (DEV-8161) ([d3c3f6a](https://github.com/dasch-swiss/dsp-api/commit/d3c3f6a20b71730816718a47e8dee0400bbac34b))
+* **data-browser:** Show the description column only in switched-on projects (DEV-8163) ([f7b2326](https://github.com/dasch-swiss/dsp-api/commit/f7b23268c40b646f8b47ba638195c9e29aa94808))
+* **project:** Let system admins switch resource descriptions on for a project (DEV-8164) ([9751b24](https://github.com/dasch-swiss/dsp-api/commit/9751b2477d3076d1f86ce2064abaf5c26973a654))
+* **project:** List the resource description in the data model of a switched-on project (DEV-8163) ([6b8fbc4](https://github.com/dasch-swiss/dsp-api/commit/6b8fbc4565bfe14178ea17d40e5bf52d49ba0d4d))
+* **project:** Pass the project's description setting to the create-resource form (DEV-8163) ([b2f9364](https://github.com/dasch-swiss/dsp-api/commit/b2f93647f2310fdb1e1d93fd2781b5c90c53a094))
+* **resource-editor:** Offer adding a resource description only while the resource has none (DEV-8163) ([2a22546](https://github.com/dasch-swiss/dsp-api/commit/2a225463e9722cd9ecd24e07e37e76bcee574bba))
+* **resource-editor:** Offer one collapsed description when creating a resource in a switched-on project (DEV-8163) ([1bd4ff4](https://github.com/dasch-swiss/dsp-api/commit/1bd4ff402995810d8edbf7bde042a5b1c6bd372b))
+* **resource-editor:** Show existing resource descriptions and offer one where the project allows it (DEV-8163) ([3d85f32](https://github.com/dasch-swiss/dsp-api/commit/3d85f32c6148132d4170c372d4df0a73b9dd2e14))
+* **system:** Edit a project from the projects list with one click ([b0b54e3](https://github.com/dasch-swiss/dsp-api/commit/b0b54e3edd929a7cbbab527ad094f502801caf89))
+
+
+### Bug Fixes
+
+* **frontend:** Change a cardinality in the Data models tab as the former tab did, by its dialog only ([30bac52](https://github.com/dasch-swiss/dsp-api/commit/30bac52454638192192515acd0b867eb27088a88))
+* **frontend:** Save cardinality changes on classes with link properties, and show the API's refusal (DEV-8483) ([fb44357](https://github.com/dasch-swiss/dsp-api/commit/fb44357e496a32cfc4d5d789c3d0a55be6b45020))
+* **frontend:** Show the clicked vocabulary's items when switching lists (DEV-8485) ([6d2d539](https://github.com/dasch-swiss/dsp-api/commit/6d2d539ce700ed5c431b88bec796c8dcdb068e0f))
+* **pixeleye:** Restart the backend before its RabbitMQ channels run out ([cecfd16](https://github.com/dasch-swiss/dsp-api/commit/cecfd16e0e354562adaabe8acb97f2cb07756329))
+
+
+### Performance Improvements
+
+* **build-toolchain:** Read the stamped BuildInfo values at runtime ([01c7da8](https://github.com/dasch-swiss/dsp-api/commit/01c7da8e9cac19a05701a2ebb02d48462401634d))
+* **ci:** Capture the Pixeleye snapshots in shards on the NativeLink workers ([1c2f280](https://github.com/dasch-swiss/dsp-api/commit/1c2f28061e122c3593b5d2d08311721e16342569))
+* **ci:** Capture the Pixeleye snapshots with Playwright and upload them in batches ([60f9a74](https://github.com/dasch-swiss/dsp-api/commit/60f9a741d0bfa636df7fcff114443389a762f7d4))
+
+
+### Tests
+
+* **build-tooling:** Serve pdf.js's worker from the Storybook ([48c53b5](https://github.com/dasch-swiss/dsp-api/commit/48c53b52db5cf6f9f15682cdc2d3a10c62bcf6b5))
+* **dsp-app-e2e:** Close the create-class dialog by its own backdrop (DEV-8497) ([f349fda](https://github.com/dasch-swiss/dsp-api/commit/f349fda29c12acf8ce594656ed60535461a13a48))
+* **search-filters:** Wait for the link-value results before the snapshot ([05c48b1](https://github.com/dasch-swiss/dsp-api/commit/05c48b163f8463f88cb703e699b57e990251870f))
+
 ## [14.4.0](https://github.com/dasch-swiss/dsp-api/compare/dsp-app-v14.3.0...dsp-app-v14.4.0) (2026-12-07)
 
 
