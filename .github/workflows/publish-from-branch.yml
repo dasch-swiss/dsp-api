@@ -8,8 +8,12 @@ jobs:
     name: Publish from branch
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout (bootstrap so the local preparation action resolves)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
       - name: Run preparatory steps
-        uses: dasch-swiss/dsp-api/.github/actions/preparation@main
+        uses: ./.github/actions/preparation
       - name: Install Nix (Bazel drives the knora-sipi image build)
         uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
       - name: Restore Bazel repository cache

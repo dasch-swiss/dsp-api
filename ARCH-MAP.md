@@ -2631,6 +2631,9 @@ status: planned
         (`//tools/lint:no_relative_imports`, part of `just check`).
     - Every Scala file carries an Apache-2.0 SPDX header - enforcement: static-analysis
         (`//tools/license:spdx_header_check`, part of `just check`).
+    - Every GitHub Actions `uses:` of an action is a commit SHA with a `# <version>` comment, or a local
+        `./` path; Dependabot moves the pins - enforcement: platform (the repository setting *Require actions
+        to be pinned to a full-length commit SHA* fails the run); the version comment: review.
     - `-Wunused:all -Werror` turns unused imports and vals into build failures - enforcement:
         static-analysis (a compiler flag).
     - Every commit of a PR has a type from the `.commitlintrc.yml` allowlist and a scope; a new type needs a
