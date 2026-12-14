@@ -20,8 +20,10 @@ defaults:
 
 jobs:
 
-  # A green App CI run on main publishes the app only when its push changed frontend/: App CI concludes
-  # `success` on an API-only push too, with every app job skipped.
+  # A green App CI run on main publishes the app only when its push changed frontend/ outside the docs
+  # site and the markdown directly in frontend/: App CI concludes `success` on an API-only push too, with
+  # every app job skipped, and on such a docs push with only `Docs Build Test` run (the `app_docs` filter
+  # in .github/change-filters.yml). Neither is in the image.
   # App CI also runs on pull requests, and `head_branch` is only a name: a fork PR from its own `main`
   # matches it. Only a push to this repository's main may reach the publish job and its secrets.
   changes:
@@ -49,7 +51,7 @@ jobs:
           persist-credentials: false
       # The event has no `before`: the pushed range starts at the commit the previous App CI main run
       # tested (every push to main gets its own run). Without one, treat the push as an app change.
-      - name: Check the push changed frontend/
+      - name: Check the push changed the app in frontend/
         id: detect
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,7 +63,7 @@ jobs:
             --jq "[.workflow_runs[] | select(.run_number < $RUN_NUMBER)] | max_by(.run_number) | .head_sha // empty")
           frontend=true
           if [ -n "$before" ] && git cat-file -e "$before^{commit}" 2>/dev/null; then
-            git diff --quiet "$before" "$HEAD_SHA" -- . && frontend=false
+            git diff --quiet "$before" "$HEAD_SHA" -- . ':(exclude)docs' ':(exclude)mkdocs.yml' ':(exclude,glob)*.md' && frontend=false
           else
             echo "::notice::no previous App CI run on main found; publishing as an app change"
           fi

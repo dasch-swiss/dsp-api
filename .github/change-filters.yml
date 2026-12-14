@@ -17,10 +17,28 @@ shared: &shared
   - 'platforms/**'
   - '.github/actions/**'
 
-app:
+# The app's docs site and the markdown directly in frontend/ are read only by `Docs Build Test`
+# (`frontend/docs/index.md` includes README.md, the release notes CHANGELOG.md), so they are in
+# `app_docs`, not `app`. A *.md deeper down can be a build input (libs/dsp-js packages its README).
+# Of the app workflows only app-ci.yml defines a job these filters gate; App CodeQL has its own
+# trigger, and the preview, deploy and publish workflows run in no PR suite.
+app: &app
   - *shared
   - 'frontend/**'
-  - '.github/workflows/app-*.yml'
+  - '!frontend/docs/**'
+  - '!frontend/mkdocs.yml'
+  - '!frontend/*.md'
+  - '.github/workflows/app-ci.yml'
+
+# What the E2E run reads: the app minus the k6 load tests, which `just lint` lints but no E2E run uses.
+app_e2e:
+  - *app
+  - '!frontend/k6/**'
+
+app_docs:
+  - 'frontend/docs/**'
+  - 'frontend/mkdocs.yml'
+  - 'frontend/*.md'
 
 # Every path not excluded here counts as an API change, so a new build input runs the API suites
 # until someone classifies it. Exclude a path only if no Bazel target, image or gated PR job reads
