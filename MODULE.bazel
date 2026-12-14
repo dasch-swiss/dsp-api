@@ -327,21 +327,21 @@ use_repo(image_versions, "dsp_image_versions")
 # Also pulls the app's nginx base image (frontend/ section below).
 oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")
 
-# Upstream Sipi image (daschswiss/sipi:v10.2.0), pinned per-arch by manifest digest: the arm64 entry
-# of the v10.2.0 index carries a `v8` variant, which a bare `linux/arm64` platform request does not
+# Upstream Sipi image (daschswiss/sipi:v11.0.0), pinned per-arch by manifest digest: the arm64 entry
+# of the v11.0.0 index carries a `v8` variant, which a bare `linux/arm64` platform request does not
 # match. These two digests are the SOLE source of the sipi version: the /version endpoint reads the
 # tag from the image's own `org.opencontainers.image.version` OCI label
 # (//tools/buildinfo:oci_config_label). To bump, see "Bumping Sipi" in
 # docs/05-internals/development/third-party.md.
-# Index digest: sha256:6a9167a5002f0d7e24e4d35a425b4221d543a235860f2255f94b723a283ba41d
+# Index digest: sha256:a73175cdb80d2d438b90deef20b9c76d2dcfe891500b05831cfb094ebb7babe9
 oci.pull(
     name = "sipi_base_amd64",
-    digest = "sha256:a2946e9d03c0394bc61a53b42b0d6036dcc8df089228352021e313d1c5206557",
+    digest = "sha256:ceb2e57263e67e8a539193774c0f35d14b4af9ed9e1cc7677240cdb3fcb5739d",
     image = "index.docker.io/daschswiss/sipi",
 )
 oci.pull(
     name = "sipi_base_arm64",
-    digest = "sha256:1102fdc10e056fe991721b454e4f5373e428402c37df8f614465fc56f3430076",
+    digest = "sha256:161b5a3011e26b166ce543b7e87e766e3f9902436e70c29962c8bfaedc69e4a2",
     image = "index.docker.io/daschswiss/sipi",
 )
 use_repo(
