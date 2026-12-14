@@ -20,7 +20,11 @@ import { MatInput } from '@angular/material/input';
 import { MatMenu, MatMenuContent, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ListApiService } from '@dasch-swiss/vre/3rd-party-services/api';
-import { LocalizationService, pickPreferredLanguageString } from '@dasch-swiss/vre/shared/app-helper-services';
+import {
+  LocalizationService,
+  pickPreferredLanguageString,
+  SortingHelper,
+} from '@dasch-swiss/vre/shared/app-helper-services';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, filter, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { injectDataModelEditing } from '../ontology-map/data-model-editor';
@@ -275,9 +279,12 @@ export class DataModelListsComponent {
   /** The vocabularies and values opened, by IRI. */
   readonly expanded = signal(new Set<string>());
 
-  /** Every vocabulary of the project with all its values; a vocabulary that cannot be read shows without them. */
-  readonly vocabularies = toSignal(
-    toObservable(computed(() => ({ lists: this.state.lists(), reload: this._reload() }))).pipe(
+  /**
+   * Every vocabulary of the project with all its values; a vocabulary that cannot be read shows without them. Read
+   * from the vocabularies as fetched, so a change of language sorts them again without reading them again.
+   */
+  private readonly _read = toSignal(
+    toObservable(computed(() => ({ lists: this.state.fetchedLists(), reload: this._reload() }))).pipe(
       switchMap(({ lists }) => {
         if (!lists) return of(undefined);
         if (!lists.length) return of([]);
@@ -285,6 +292,12 @@ export class DataModelListsComponent {
       })
     )
   );
+
+  /** The vocabularies alphabetically by their label in the viewer's language; their values in the project's order. */
+  readonly vocabularies = computed(() => {
+    const read = this._read();
+    return read && SortingHelper.sortVocabularies(read, this.state.language());
+  });
 
   readonly rows = computed(() =>
     vocabularyRows(

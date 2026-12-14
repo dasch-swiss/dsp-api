@@ -22,9 +22,10 @@ export class DataModelsRailState {
   private readonly _project = inject(ProjectPageService);
   private readonly _listApi = inject(ListApiService);
   private readonly _params = toSignal(inject(ActivatedRoute).queryParamMap);
+  private readonly _localization = inject(LocalizationService);
 
   private readonly _ontologies = toSignal(
-    combineLatest([this._graphs.projectOntologies$, inject(LocalizationService).currentLanguage$]).pipe(
+    combineLatest([this._graphs.projectOntologies$, this._localization.currentLanguage$]).pipe(
       map(([ontologies, lang]) =>
         ontologies
           .map(({ ontology }) => ({ iri: ontology.iri, label: ontology.label }))
@@ -83,12 +84,25 @@ export class DataModelsRailState {
   }
   readonly linkCount = computed(() => this.graph()?.edges.filter(edge => edge.kind === 'link').length ?? 0);
 
-  readonly lists = toSignal(
+  /** The viewer's language, for sorting by labels. */
+  readonly language = toSignal(this._localization.currentLanguage$, { requireSync: true });
+
+  /**
+   * The project's vocabularies in the order the API returns them, which is no fixed order. Read once per project:
+   * a section that reads each vocabulary from them does not read them all again when the language changes.
+   */
+  readonly fetchedLists = toSignal(
     this._project.currentProject$.pipe(
       switchMap(project => this._listApi.listInProject(project.id)),
       map(response => response.lists)
     )
   );
+
+  /** The project's vocabularies, alphabetically by their label in the viewer's language. */
+  readonly lists = computed(() => {
+    const lists = this.fetchedLists();
+    return lists && SortingHelper.sortVocabularies(lists, this.language());
+  });
 
   /** The query parameter that keeps the data model across sections. */
   readonly modelParam = computed(() => {
