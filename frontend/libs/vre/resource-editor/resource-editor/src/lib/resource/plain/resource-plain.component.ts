@@ -8,9 +8,7 @@ import { ResourceDefaultTabsComponent } from '../../properties/resource-default-
 @Component({
   selector: 'app-resource-plain',
   template: `
-    @if (resource.res.userHasPermission === 'RV') {
-      <app-resource-restriction />
-    }
+    <app-resource-restriction [resource]="resource.res" />
     <app-resource-header [resource]="resource" />
     <app-resource-default-tabs [resource]="resource" style="display: block; margin-top: 50px" />
   `,

@@ -15,9 +15,7 @@ import { PdfDocumentComponent } from './pdf-document.component';
 @Component({
   selector: 'app-resource-pdf',
   template: `
-    @if (resource.res.userHasPermission === 'RV') {
-      <app-resource-restriction />
-    }
+    <app-resource-restriction [resource]="resource.res" />
     <app-resource-header [resource]="resource" />
     @if (fileValue; as file) {
       <app-resource-legal [fileValue]="file" />

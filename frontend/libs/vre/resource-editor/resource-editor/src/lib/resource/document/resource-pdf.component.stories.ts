@@ -35,7 +35,7 @@ const makeResource = (permission = 'CR'): DspResource => {
     type: Constants.DocumentFileValue,
     fileUrl: STORY_PDF_URL,
     filename: 'document.pdf',
-    userHasPermission: 'RV',
+    userHasPermission: permission,
     copyrightHolder: null,
     authorship: [],
     license: null,
@@ -125,11 +125,11 @@ export const Editable: Story = {
 };
 
 export const ReadOnly: Story = {
-  name: 'Shows restriction banner when user has read-only permission (RV)',
+  name: 'Shows restriction banner when the user sees values at the restricted-view level (RV)',
   args: { resource: makeResource('RV') },
   play: async ({ canvasElement, step }) => {
     await step('Restriction banner is rendered', async () => {
-      await expect(canvasElement.querySelector('app-resource-restriction')).not.toBeNull();
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull();
     });
     await step('PDF page is painted', async () => {
       await waitForPdfPainted(canvasElement);

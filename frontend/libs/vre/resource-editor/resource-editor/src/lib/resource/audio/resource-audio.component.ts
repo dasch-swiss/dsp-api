@@ -16,9 +16,7 @@ import { AudioComponent } from './audio.component';
 @Component({
   selector: 'app-resource-audio',
   template: `
-    @if (resource.res.userHasPermission === 'RV') {
-      <app-resource-restriction />
-    }
+    <app-resource-restriction [resource]="resource.res" />
     <app-resource-header [resource]="resource" />
     @if (fileValue; as file) {
       <app-resource-legal [fileValue]="file" />

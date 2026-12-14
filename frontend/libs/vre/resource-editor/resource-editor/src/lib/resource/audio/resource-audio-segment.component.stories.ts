@@ -28,7 +28,7 @@ const AUDIO_IRI = 'http://rdfh.ch/resource/audio-1';
 const IS_AUDIO_SEGMENT_OF_VALUE = 'http://api.knora.org/ontology/knora-api/v2#isAudioSegmentOfValue';
 const HAS_SEGMENT_BOUNDS = 'http://api.knora.org/ontology/knora-api/v2#hasSegmentBounds';
 
-const makeAudioResource = (): ReadResource =>
+const makeAudioResource = (filePermission = 'CR'): ReadResource =>
   ({
     id: AUDIO_IRI,
     attachedToProject: 'http://rdfh.ch/projects/0001',
@@ -41,7 +41,7 @@ const makeAudioResource = (): ReadResource =>
           id: 'http://rdfh.ch/value/audio-1',
           fileUrl: STORY_AUDIO_URL,
           filename: 'audio.mp3',
-          userHasPermission: 'CR',
+          userHasPermission: filePermission,
         } as unknown as ReadAudioFileValue,
       ],
     },
@@ -160,11 +160,11 @@ export const Editable: Story = {
 };
 
 export const ReadOnly: Story = {
-  name: 'Shows restriction banner when user has read-only permission (RV)',
+  name: 'Shows restriction banner when the user sees values at the restricted-view level (RV)',
   args: { resource: makeResource('RV') },
   play: async ({ canvasElement, step }) => {
     await step('Restriction banner is rendered', async () => {
-      await expect(canvasElement.querySelector('app-resource-restriction')).not.toBeNull();
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull();
     });
   },
 };
@@ -184,6 +184,44 @@ export const WithheldParentFileValue: Story = {
     await step('Neither the player nor a spinner is rendered', async () => {
       await expect(canvasElement.querySelector('app-audio')).toBeNull();
       await expect(canvasElement.querySelector('app-progress-indicator')).toBeNull();
+    });
+  },
+};
+
+export const RestrictedParentFile: Story = {
+  name: 'Shows restriction banner when the user sees the parent audio file at the restricted-view level (RV)',
+  args: { resource: makeResource() },
+  decorators: [
+    applicationConfig({
+      providers: [{ provide: DspApiConnectionToken, useValue: dspApiStub(makeAudioResource('RV')) }],
+    }),
+  ],
+  play: async ({ canvasElement, step }) => {
+    await step('Restriction banner is rendered although every value of the segment itself is visible', async () => {
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull();
+    });
+    await step('Player is still rendered', async () => {
+      await expect(canvasElement.querySelector('app-audio')).not.toBeNull();
+    });
+  },
+};
+
+export const HiddenParent: Story = {
+  name: 'Shows the no-permission notice when the parent audio is hidden, so the segment comes without its link to it',
+  args: {
+    resource: (() => {
+      // dsp-api leaves out a link value whose target the user may not see.
+      const resource = makeResource();
+      delete resource.res.properties[IS_AUDIO_SEGMENT_OF_VALUE];
+      return resource;
+    })(),
+  },
+  play: async ({ canvasElement, step }) => {
+    await step('No-permission notice is rendered', async () => {
+      await expect(canvasElement.querySelector('app-representation-restricted')).not.toBeNull();
+    });
+    await step('Player is not rendered', async () => {
+      await expect(canvasElement.querySelector('app-audio')).toBeNull();
     });
   },
 };

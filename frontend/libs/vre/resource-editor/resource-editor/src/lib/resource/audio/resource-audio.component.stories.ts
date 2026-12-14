@@ -38,7 +38,7 @@ const makeResource = (permission = 'CR'): DspResource => {
         id: 'http://rdfh.ch/value/audio-1',
         fileUrl: STORY_AUDIO_URL,
         filename: 'audio.mp3',
-        userHasPermission: 'RV',
+        userHasPermission: permission,
       } as unknown as ReadAudioFileValue,
     ],
   };
@@ -126,11 +126,11 @@ export const Editable: Story = {
 };
 
 export const ReadOnly: Story = {
-  name: 'Shows restriction banner when user has read-only permission (RV)',
+  name: 'Shows restriction banner when the user sees values at the restricted-view level (RV)',
   args: { resource: makeResource('RV') },
   play: async ({ canvasElement, step }) => {
     await step('Restriction banner is rendered', async () => {
-      await expect(canvasElement.querySelector('app-resource-restriction')).not.toBeNull();
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull();
     });
   },
 };
