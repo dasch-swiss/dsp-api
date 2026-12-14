@@ -166,6 +166,13 @@ mat-radio-group {
   height: 44px;
 }
 
+// Material drops the last row's line, counting on a bordered card around the table; our box is taller than a
+// filtered table, so the last row keeps its line.
+.mat-mdc-row:last-child > .mat-mdc-cell {
+  border-bottom: var(--mat-table-row-item-outline-width, 1px) solid
+    var(--mat-table-row-item-outline-color, var(--mat-sys-outline, rgba(0, 0, 0, 0.12)));
+}
+
 // What a search or filter matches.
 mark {
   border-radius: 2px;
