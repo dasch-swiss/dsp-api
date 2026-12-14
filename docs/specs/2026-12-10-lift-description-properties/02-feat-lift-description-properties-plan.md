@@ -24,74 +24,97 @@ ID syntax: `@X` marks the one origin of an ID, `^X` a reference to it. Requireme
 goals, tasks, assumptions and open questions originate here. Goals form a tree; tasks are subgoals, assumptions and
 open questions hang off goals. Done is marked in place with `[x]`; the journal records the path.
 
-- [ ] @G0 RDU can lift an existing description property of a project, on their own, through one route (P-DEV-430).
-    - [ ] @G1 The route exists, is system-admin-only and works regardless of the description switch. ^REQ-5.1
-      ^REQ-5.2 ^A1 ^A2
-        - [ ] @T1 `POST /admin/maintenance/projects/{shortcode}/lift-description-property` in
-          `MaintenanceEndpoints` on `systemAdminPolicyEndpoint`. Body: `propertyIri`, `mode` (`fold` | `reparent`),
-          `lastModificationDate` (of the property's ontology), `dryRun` (default `false`). Response: the lift report
-          (^T12), also on a real run. Wiring in `MaintenanceServerEndpoints` and `MaintenanceRestService`
-          (request validation: shortcode, `IriDto` → `PropertyIri` via `IriConverter`, 400 on a bad IRI).
-        - [ ] @T2 `LiftDescriptionPropertyService` in `slice/ontology/domain/service/`: checks (^G2), plan of changes
-          (^G5), dry run or execute (^G6), all under `IriLocker.runWithIriLock(ONTOLOGY_CACHE_LOCK_IRI)`, with
-          `OntologyTriplestoreHelpers.checkOntologyLastModificationDate` first and `ontologyCache.refreshCache()`
-          after the write.
-    - [ ] @G2 A lift that must not happen is refused before anything is written, with a reason naming the offending
-      property, class or values. ^REQ-1.4 ^REQ-2.4 ^REQ-2.5 ^REQ-3.6 ^REQ-4.4 ^A3 ^A4 ^A10
-        - [ ] @T3 Checks for both modes: the property belongs to an ontology of the project; its
-          `objectClassConstraint` is `kb:TextValue`; no class outside the project's ontologies has a cardinality on
-          it; none of its values (current, earlier versions, deleted) is `CustomFormattedText` or has a mapping other
-          than `StandardMapping`.
-        - [ ] @T4 Fold only: the property has no subproperties; every class that will receive the values allows
-          `kb:hasDescription` once the property's own cardinality is gone (no other project subproperty of
-          `kb:hasDescription` overrides it there, ^A4).
-        - [ ] @T5 Re-parent only: the property is not already a subproperty of `kb:hasDescription` (directly or
-          indirectly) ^REQ-2.4; no resource of a class with a cardinality on P has a direct `kb:hasDescription` value,
-          the report listing any that do ^REQ-2.5 ^A10.
-    - [ ] @G3 Fold. ^REQ-1.1 ^REQ-1.2 ^REQ-1.3 ^REQ-1.5 ^A5 ^A6
-        - [ ] @T6 `FoldDescriptionPropertyQuery` (`sparql"..."`, `slice/ontology/repo/`): one `Update` of
-          `;`-joined operations, in this order, because `DeletePropertyQuery` refuses while anything still points at
-          the property: (1) re-point `<res> P <v>` to `<res> kb:hasDescription <v>` for every value, deleted ones
-          included, shifting `kb:valueHasOrder` past the resource's existing `kb:hasDescription` values (^A5);
-          (2) set each touched resource's `kb:lastModificationDate`; (3) delete every blank-node restriction on P
-          (`ReplaceClassCardinalitiesQuery` pattern); (4) delete P's definition; (5) bump the ontology's
-          `kb:lastModificationDate`, guarded by the previous date in `WHERE`.
-    - [ ] @G4 Re-parent. ^REQ-2.1 ^REQ-2.2 ^REQ-2.3 ^A10
-        - [ ] @T7 `ReparentDescriptionPropertyQuery`: add `rdfs:subPropertyOf kb:hasDescription`; replace
-          `salsah-gui:guiElement` with `salsah-gui:Richtext` and drop P's `salsah-gui:guiAttribute`s (Richtext takes
-          none); bump the ontology's `kb:lastModificationDate`. Labels, comments, other super-properties and
-          cardinalities untouched.
-    - [ ] @G5 Plain text becomes standard-mapping Richtext in place, across all versions and deleted values.
-      ^REQ-3.1 ^REQ-3.2 ^REQ-3.3 ^REQ-3.4 ^REQ-3.5 ^A7 ^A8 ^A9
-        - [ ] @T8 `PlainTextToRichtext` (pure, `slice/resources/domain/`): escape `& < >`, turn `\r\n` and `\n` into
+Shape (ADR-0011): Data Model owns the lift, because its subject is a property. It changes the ontology graph itself
+and reaches the project data graph only through a contract that Resources & Values publishes. ^A11
+
+- [x] @G0 RDU can lift an existing description property of a project, on their own, through one route (P-DEV-430).
+    - [x] @G1 Resources & Values publishes the value operations a lift needs, as its first ADR-0011 contract. ^A11
+      ^A12
+        - [x] @T17 `ContractFailure` in the shared kernel (`slice/common/contract/`): `Refused(reason)` and
+          `Unavailable(reason)`, the two failures of ADR-0011 decision 4.
+        - [x] @T18 `DescriptionValuesContract` in `slice/resources/contract/`, every operation taking the caller
+          (`User`) and refusing a caller who is not a system admin: `survey(caller, property, classes)` (counts of
+          values to move and to convert by current / earlier version / deleted; the IRIs of values that are not
+          text or have a custom mapping; the resources of `classes` that have a direct `kb:hasDescription` value);
+          `convertPlainText(caller, property, batchSize)` (converts in batches what is left, returns the count);
+          `moveToDescription(caller, property)` (moves what is left, returns the count). Request and response types
+          belong to the contract.
+        - [x] @T8 `PlainTextToRichtext` (pure, `slice/resources/domain/`): escape `& < >`, turn `\r\n` and `\n` into
           `<br/>`, wrap in `<text>…</text>`, convert with `StandoffTagUtilV2.convertXMLtoStandoffTagV2` and the
           standard mapping into `TextWithStandoffTagsV2`. `valueHasXml` rendered as `TextValueContentV2` renders it.
-        - [ ] @T9 `ConvertTextValuesQuery`: for a batch of value IRIs, delete `kb:valueHasString`,
-          `kb:hasTextValueType` and insert the new string, `kb:FormattedText`, `kb:valueHasMapping`,
-          `kb:valueHasMaxStandoffStartIndex`, `kb:valueHasXml` and the standoff nodes. Standoff patterns reuse
-          `InsertValueQueryBuilder.buildStandoffPatterns`. IRI, UUID, permissions, language, comment, order,
-          creation date and `kb:previousValue` untouched.
-        - [ ] @T10 `LiftDescriptionPropertyRepo.findPlainTextValues(P)`: every value reachable as `<res> P ?v` and
-          `?v kb:previousValue* ?old`, deleted ones included, with no mapping (^A7).
-    - [ ] @G6 Dry run reports what a lift would do and writes nothing. ^REQ-4.1 ^REQ-4.2 ^REQ-4.3 ^REQ-4.4
-        - [ ] @T11 Dry run runs every check of ^G2 and the counting queries, and stops before any `Update`.
-        - [ ] @T12 Report: mode; values to move; values to convert (current / earlier versions / deleted); classes
+        - [x] @T10 Survey queries in `slice/resources/repo/` (`sparql"..."`): values reachable as `<res> P ?v` and
+          `?v kb:previousValue* ?old`, deleted ones included, classified by mapping (^A7); resources of given classes
+          with a direct `kb:hasDescription` value.
+        - [x] @T9 `ConvertTextValuesQuery`: for a batch of value IRIs still without a mapping, delete
+          `kb:valueHasString`, `kb:hasTextValueType` and insert the new string, `kb:FormattedText`,
+          `kb:valueHasMapping`, `kb:valueHasMaxStandoffStartIndex`, `kb:valueHasXml` and the standoff nodes
+          (`InsertValueQueryBuilder.buildStandoffPatterns`). IRI, UUID, permissions, language, comment, order, creation
+          date and `kb:previousValue` untouched. ^A9
+        - [x] @T6 `MoveValuesToDescriptionQuery`: re-point `<res> P <v>` to `<res> kb:hasDescription <v>` for every
+          value, deleted ones included, with `kb:valueHasOrder` shifted past the resource's existing
+          `kb:hasDescription` values (^A5), and set each touched resource's `kb:lastModificationDate` (^A6).
+          Idempotent: a re-run finds nothing left to move.
+        - [x] @T19 `DescriptionValuesContractLive` (`slice/resources/service/`) wires the queries and the converter;
+          `DescriptionValuesContractInMemory` (test scope) models values in memory; one contract suite runs against
+          both (Live in `test-it`, InMemory in unit tests).
+    - [x] @G2 Data Model reaches those operations only through its own gateway. ^A11
+        - [x] @T20 `DescriptionValues` gateway trait in `slice/ontology/gateways/`, in Data Model's words, and
+          `DescriptionValuesLive` there, calling the contract and mapping its types; wired in `LayersLive`.
+    - [x] @G3 A lift that must not happen is refused before anything is written, with a reason naming the offending
+      property, class or values. ^REQ-1.4 ^REQ-2.4 ^REQ-2.5 ^REQ-3.6 ^REQ-4.4 ^A3 ^A4 ^A10
+        - [x] @T3 Ontology checks, both modes, from the ontology cache: the property belongs to an ontology of the
+          project; its `objectClassConstraint` is `kb:TextValue`; no class outside the project's ontologies has a
+          cardinality on it.
+        - [x] @T4 Fold only: the property has no subproperties; no class with the property in its cardinalities has
+          another subproperty of `kb:hasDescription` there (^A4).
+        - [x] @T5 Re-parent only: the property is not already a subproperty of `kb:hasDescription` ^REQ-2.4.
+        - [x] @T21 Data checks through the gateway's survey: no value of the property is non-text or has a custom
+          mapping ^REQ-3.6; for a re-parent, no resource of a class with the property has a direct
+          `kb:hasDescription` value ^REQ-2.5.
+    - [x] @G4 Fold and re-parent change the ontology graph. ^REQ-1.2 ^REQ-1.3 ^REQ-1.5 ^REQ-2.1 ^REQ-2.2 ^REQ-2.3
+        - [x] @T22 `FoldDescriptionPropertyQuery` (`slice/ontology/repo/`): delete every blank-node restriction on P
+          (`ReplaceClassCardinalitiesQuery` pattern), then P's definition, then bump the ontology's
+          `kb:lastModificationDate`, guarded by the previous date; `;`-joined, one `Update`. Runs after the move,
+          because `DeletePropertyQuery`'s pattern refuses while any triple points at P.
+        - [x] @T7 `ReparentDescriptionPropertyQuery`: add `rdfs:subPropertyOf kb:hasDescription`; replace
+          `salsah-gui:guiElement` with `salsah-gui:Richtext` and drop P's `salsah-gui:guiAttribute`s; bump the
+          ontology's `kb:lastModificationDate`. Labels, comments, other super-properties and cardinalities untouched.
+    - [x] @G5 The lift runs as ordered, re-runnable steps. ^REQ-1.1 ^REQ-3.1 ^REQ-3.2 ^REQ-3.3 ^REQ-3.4 ^REQ-3.5 ^A9
+      ^A12
+        - [x] @T2 `LiftDescriptionPropertyService` (`slice/ontology/domain/service/`), under
+          `IriLocker.runWithIriLock(ONTOLOGY_CACHE_LOCK_IRI)` for the whole run: check the ontology's
+          `lastModificationDate`; run ^G3's checks; stop here on a dry run; convert plain text; for a fold, move the
+          values; run the ontology `Update` of ^G4; `ontologyCache.refreshCache()`. A failure after the first write
+          leaves the ontology unchanged, and the same request finishes the lift.
+    - [x] @G6 Dry run reports what a lift would do and writes nothing. ^REQ-4.1 ^REQ-4.2 ^REQ-4.3 ^REQ-4.4
+        - [x] @T12 Report: mode; values to move; values to convert (current / earlier versions / deleted); classes
           whose cardinality goes, each with the relaxed cardinality and GUI order; for a fold, the warning that P's
           IRI will no longer exist; on refusal, the reasons. Same shape for a real run, with what was done.
-    - [ ] @G7 Verified.
-        - [ ] @T13 Unit: `PlainTextToRichtextSpec` (escaping, `\n`, `\r\n`, empty string, leading and trailing
-          breaks, non-BMP characters); query render specs for ^T6, ^T7, ^T9 against expected SPARQL.
-        - [ ] @T14 Integration (`test-it`, own fixture `test_data/project_data/lift-description-data.ttl` with a
+    - [x] @G7 The route exists, is system-admin-only and works regardless of the description switch. ^REQ-5.1
+      ^REQ-5.2 ^A1 ^A2
+        - [x] @T1 `POST /admin/maintenance/projects/{shortcode}/lift-description-property` in
+          `MaintenanceEndpoints` on `systemAdminPolicyEndpoint`. Body: `propertyIri`, `mode` (`fold` | `reparent`),
+          `lastModificationDate` (of the property's ontology), `dryRun` (default `false`). Response: the report
+          (^T12). Wiring in `MaintenanceServerEndpoints` and `MaintenanceRestService` (shortcode, `IriDto` →
+          `PropertyIri` via `IriConverter`, 400 on a bad IRI).
+    - [x] @G8 Verified.
+        - [x] @T13 Unit: `PlainTextToRichtextSpec` (escaping, `\n`, `\r\n`, empty string, leading and trailing
+          breaks, non-BMP characters); query render specs for ^T6, ^T7, ^T9, ^T22; the contract suite on the
+          InMemory double; `LiftDescriptionPropertyService` against the InMemory double (every check, dry run, step
+          order, re-run after a failed step).
+        - [x] @T14 Integration (`test-it`, own fixture `test_data/project_data/lift-description-data.ttl` with a
           small project ontology: one Richtext and one plain-text description property, a class with min 1 and one
           with max 1, a value with an earlier version, a deleted value, a resource that already has a
-          `kb:hasDescription` value, a custom-mapping value): each mode × each text type; every refusal of ^G2;
-          the dry run leaves the dataset byte-identical; after a lift, v2 returns the values as
-          `knora-api:hasDescription` (fold) or under P with P a subproperty of it (re-parent), and the version
+          `kb:hasDescription` value, a custom-mapping value): the contract suite on the Live contract; each mode ×
+          each text type end to end; the dry run leaves the dataset unchanged; after a lift, v2 returns the values
+          as `knora-api:hasDescription` (fold) or under P with P a subproperty of it (re-parent), and the version
           history converts too.
-        - [ ] @T15 E2E: a project admin gets 403; `AuthorizationMatrixE2ESpec` row for the route.
-        - [ ] @T16 `docs/03-endpoints/api-admin/maintenance.md` documents the route, both modes, the dry run and the
+        - [x] @T15 E2E: a project admin gets 403; `AuthorizationMatrixE2ESpec` exemption entry pointing at that spec.
+        - [x] @T16 `docs/03-endpoints/api-admin/maintenance.md` documents the route, both modes, the dry run and the
           report; `just -f frontend/justfile openapi-generate` if the new models change the OpenAPI file list.
-    - [ ] @G8 Shipped: draft PR, `/eng:workflows:finalize`, description built from the diff's change groups.
+        - [x] @T23 ADR-0011 records the deviation of ^A12; `ARCH-MAP.md` names the new `contract` and `gateways`
+          packages and the edge webapi-ontology gateways → webapi-resources contract.
+    - [x] @G9 Shipped: draft PR, `/eng:workflows:finalize`, description built from the diff's change groups.
 
 Done-when (P-DEV-430): RDU lifts a real project's property on stage through this route on their own. Checked after
 deploy, outside this plan.
@@ -113,14 +136,18 @@ deploy, outside this plan.
 - @A7 A plain-text value is a `kb:TextValue` with no `kb:valueHasMapping`, whatever its `kb:hasTextValueType`
   (`UnformattedText`, `UndefinedTextType` or absent in old data).
 - @A8 Standoff tag IRIs follow `StandoffStringUtil`: `<value>/standoff/<startIndex>`.
-- @A9 Values are converted in batches before the ontology change, not in the same `Update`: a large property would
-  make one `Update` too big. A batch only touches values that still have no mapping, so it is idempotent; a converted
-  value is valid and reads the same under the old property. The move and the ontology change then run as one
-  `Update`. A failure can leave some values converted; running the lift again finishes it. Decided with the user.
+- @A9 Values are converted in batches, each touching only values that still have no mapping, so a batch is idempotent;
+  a converted value is valid and reads the same under the old property. Decided with the user.
 - @A10 A cardinality on a re-parented P replaces the inherited `kb:hasDescription` in that class
   (`OntologyHelpers.overrideCardinalities`). Direct `kb:hasDescription` values there would stay readable but no longer
   editable, so a re-parent refuses while any exist in those classes. Classes without P are not affected. Decided with
   the user.
+- @A11 ADR-0011 graph sovereignty: Data Model writes only the ontology graphs, Resources & Values only the project data
+  graphs, and Data Model reaches the values through Resources & Values' contract and its own gateway. Decided with the
+  user. There is no `contract` or `gateways` package yet; this work creates the first of each.
+- @A12 ADR-0011 decision 8 asks for a saga with persisted step rows and a worker. No saga machinery exists, so the lift
+  runs its steps in order within the request instead: every step is idempotent, the ontology changes last, and the
+  same request finishes a lift that failed part-way. Recorded as a deviation in the ADR (^T23). Decided with the user.
 
 ## Open questions
 
@@ -128,14 +155,15 @@ None.
 
 ## Execution
 
-One phase in dsp-api. The tasks share the service, the repo and the fixture, so they run in sequence in this session.
+One phase in dsp-api, in sequence in this session.
 
-Order: ^T8 → ^T13 (converter part) → ^T10 → ^T9 → ^T3 → ^T4 → ^T5 → ^T6 → ^T7 → ^T11 → ^T12 → ^T2 → ^T1 → ^T14
-→ ^T15 → ^T16 → ^G8.
+Order: ^T17 → ^T8 → ^T13 (converter) → ^T10 → ^T9 → ^T6 → ^T18 → ^T19 → ^T20 → ^T3 → ^T4 → ^T5 → ^T21 → ^T22 → ^T7 →
+^T12 → ^T2 → ^T1 → ^T13 (rest) → ^T14 → ^T15 → ^T16 → ^T23 → ^G9.
 
-Commits (rebase-merged; `docs/development/commit-conventions.md`): `feat(ontology)` for the route, the service and
-the ontology queries with tests; `feat(resources)` for the plain-text conversion with its tests, landing first; this
-plan, the PRD and the journal go in the first commit of the slice.
+Commits (rebase-merged; `docs/development/commit-conventions.md`): `feat(resources)` for the contract, its
+implementation and the conversion with their tests; `feat(ontology)` for the gateway, the service, the ontology
+queries and the route with their tests; `docs(adr)`-style updates to ADR-0011 and `ARCH-MAP.md` ride with the commit
+whose code they describe. The PRD, this plan and the journal go in the first commit.
 
 ## Triple changes, case by case
 
@@ -231,6 +259,7 @@ Values move; cardinalities and the property go.
 +    "2026-12-14T09:00:00Z"^^xsd:dateTime .
 ```
 
+The move (data graph, Resources & Values) and the ontology change (Data Model) are two updates; the move runs first.
 Earlier versions and their history do not move: they hang off `<res/values/V1>` through `kb:previousValue`, which
 stays. A deleted value moves like a current one (its `<res> P <v>` triple stays after deletion).
 

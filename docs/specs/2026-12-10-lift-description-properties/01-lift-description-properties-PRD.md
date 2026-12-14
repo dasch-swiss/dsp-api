@@ -145,8 +145,9 @@ As RDU, I want to see what a lift would change before it changes anything, so th
 
 - One property of one project per call.
 - Exposed as an API route only; RDU calls it through Claude Code.
-- The ontology change and the move of values are all or nothing. Converting plain text may run in batches before them;
-  if a lift fails part-way, some values may already be Richtext with the same text, and running it again finishes it.
+- The ontology change is one update and comes last. Values are converted and moved before it, in steps that can run
+  again safely (ADR-0011: each context writes only its own graphs). If a lift fails part-way, some values may already
+  be converted or moved while the ontology is unchanged; sending the same request again finishes it.
 
 ## Success Criteria
 
