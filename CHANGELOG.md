@@ -1,5 +1,18 @@
 # Changelog
 
+## [41.4.0](https://github.com/dasch-swiss/dsp-api/compare/v41.3.0...v41.4.0) (2026-12-14)
+
+
+### Maintenances
+
+* **ci:** Delete a PR's app preview on close whatever its final diff (DEV-8553) ([1d94247](https://github.com/dasch-swiss/dsp-api/commit/1d942470e53e9f570f920e47870cff84f7080593))
+* **ci:** Deploy no app preview from a draft PR or a title or body edit (DEV-8553) ([24a42d1](https://github.com/dasch-swiss/dsp-api/commit/24a42d1674245aae49f9b793e6671c6ab406dd49))
+
+
+### Enhancements
+
+* **resources:** Accept an elevation as POINT Z on geolocation values (DEV-8499) ([423f413](https://github.com/dasch-swiss/dsp-api/commit/423f413302d516b5a93a67e99ea98523099e1322))
+
 ## [41.3.0](https://github.com/dasch-swiss/dsp-api/compare/v41.2.0...v41.3.0) (2026-12-14)
 
 
