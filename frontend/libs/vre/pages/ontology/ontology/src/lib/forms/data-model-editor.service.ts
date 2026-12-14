@@ -21,6 +21,7 @@ import {
   CreateListItemDialogProps,
   EditListItemDialogComponent,
   EditListItemDialogProps,
+  isListNodeInUseRefusal,
   ListInfoFormComponent,
 } from '@dasch-swiss/vre/pages/ontology/list';
 import {
@@ -397,14 +398,18 @@ export class DataModelEditorService implements DataModelEditor {
   }
 
   deleteVocabularyValue(value: VocabularyValue): Observable<boolean> {
+    const label = new StringifyStringLiteralPipe(this._localization).transform(value.labels as MultiLanguages);
     return this._confirm
-      .afterConfirmation(
-        this._translate.instant('pages.ontology.list.actionBubble.deleteNode'),
-        new StringifyStringLiteralPipe(this._localization).transform(value.labels as MultiLanguages)
-      )
+      .afterConfirmation(this._translate.instant('pages.ontology.list.actionBubble.deleteNode'), label)
       .pipe(
         switchMap(() => this._listApi.deleteListNode(value.id)),
-        map(() => true)
+        map(() => true),
+        // The API names the value by its IRI; the user knows it by its label.
+        catchError(error => {
+          if (!isListNodeInUseRefusal(error)) throw error;
+          this._notify(this._translate.instant('pages.dataModels.cannotDeleteInUse', { value: label }));
+          return of(false);
+        })
       );
   }
 

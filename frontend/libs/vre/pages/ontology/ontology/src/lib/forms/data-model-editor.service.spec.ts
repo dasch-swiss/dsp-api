@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -244,5 +245,24 @@ describe('DataModelEditorService', () => {
 
     // The list select's options carry bare list IRIs, not the stored `hlist=<iri>`.
     expect(openDialog.mock.calls[0][1].data.guiAttribute).toBe(LANGUAGE_LIST);
+  });
+
+  it('names the value, not its IRI, when the API refuses to delete it because it is in use', async () => {
+    const iri = 'http://rdfh.ch/lists/0810/pCY4BDJgSuuFcsGMWRe4HA';
+    const refusal = new HttpErrorResponse({
+      status: 400,
+      error: { message: `Node ${iri} cannot be deleted, because it is in use.` },
+    });
+    TestBed.overrideProvider(DialogService, { useValue: { afterConfirmation: () => of(true) } });
+    TestBed.overrideProvider(ListApiService, { useValue: { deleteListNode: () => throwError(() => refusal) } });
+    const notification = TestBed.inject(NotificationService);
+    const instant = jest.spyOn(TestBed.inject(TranslateService), 'instant');
+    const service = TestBed.inject(DataModelEditorService);
+
+    const deleted = await firstValueFrom(service.deleteVocabularyValue({ id: iri, labels: [{ value: 'C' }] }));
+
+    expect(deleted).toBe(false);
+    expect(notification.openSnackBar).toHaveBeenCalledWith('pages.dataModels.cannotDeleteInUse', 'error');
+    expect(instant).toHaveBeenCalledWith('pages.dataModels.cannotDeleteInUse', { value: 'C' });
   });
 });

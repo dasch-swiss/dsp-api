@@ -27,9 +27,10 @@ import {
 } from '@dasch-swiss/vre/shared/app-helper-services';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, filter, forkJoin, map, Observable, of, switchMap } from 'rxjs';
-import { injectDataModelEditing } from '../ontology-map/data-model-editor';
+import { CanDo, injectDataModelEditing } from '../ontology-map/data-model-editor';
 import { TabShadePipe } from '../ontology-map/tab-shade.pipe';
 import { LanguageText } from '../sidenav/data-model-map/data-model-graph';
+import { CanDoChecks } from './can-do-checks';
 import { DataModelsRailState } from './data-models-rail-state';
 import { LanguageTextsComponent } from './language-texts.component';
 import { expandableIds, VocabularyNode, vocabularyRows, VocabularyRow, vocabularyUses } from './vocabulary-tree';
@@ -207,7 +208,8 @@ class LanguageTextsPipe implements PipeTransform {
                       [matTooltip]="r + '.valueActions' | translate: { value: row.label }"
                       matTooltipShowDelay="600"
                       [matMenuTriggerFor]="actions"
-                      [matMenuTriggerData]="{ row }">
+                      [matMenuTriggerData]="{ row }"
+                      (menuOpened)="checkDelete(row)">
                       <mat-icon>more_vert</mat-icon>
                     </button>
                   </td>
@@ -237,8 +239,23 @@ class LanguageTextsPipe implements PipeTransform {
                 <mat-icon>arrow_downward</mat-icon>{{ r + '.moveDown' | translate }}
               </button>
               <mat-divider />
-              <button mat-menu-item class="delete" data-cy="data-model-lists-delete" (click)="deleteValue(row)">
-                <mat-icon>delete</mat-icon>{{ r + '.deleteValue' | translate }}
+              <!-- Deletes once the API says no resource uses the value or a value under it; why not, under it. -->
+              @let check = deleteChecks().get(row.node.id);
+              <button
+                mat-menu-item
+                class="delete"
+                data-cy="data-model-lists-delete"
+                [disabled]="!check || (!check.canDo && !check.failed)"
+                (click)="deleteValue(row)">
+                <mat-icon>delete</mat-icon>
+                <span class="menu-text">
+                  {{ r + '.deleteValue' | translate }}
+                  @if (!check) {
+                    <small>{{ r + '.checkingDelete' | translate }}</small>
+                  } @else if (!check.canDo && !check.failed) {
+                    <small data-cy="data-model-lists-cannot-delete">{{ r + '.cannotDeleteValue' | translate }}</small>
+                  }
+                </span>
               </button>
             }
           </ng-template>
@@ -257,6 +274,10 @@ export class DataModelListsComponent {
   private readonly _listApi = inject(ListApiService);
   private readonly _localization = inject(LocalizationService);
   private readonly _destroyRef = inject(DestroyRef);
+
+  /** Whether each value can be deleted, as the API says once its menu opens; forgotten once a value changed. */
+  private readonly _deleteChecks = new CanDoChecks(iri => this._canDeleteValue(iri), this._destroyRef);
+  readonly deleteChecks = this._deleteChecks.results;
 
   private readonly _editing = injectDataModelEditing();
   /** Whether values can be added, edited, moved and deleted here. */
@@ -359,6 +380,11 @@ export class DataModelListsComponent {
     if (row.parent) this._changed(this._editing.moveVocabularyValue(row.node.id, row.parent, row.position + step));
   }
 
+  /** Asks whether the value can be deleted, for its menu to say so; a vocabulary's menu has no "Delete". */
+  checkDelete(row: VocabularyRow): void {
+    if (row.depth > 0) this._deleteChecks.check(row.node.id);
+  }
+
   deleteValue(row: VocabularyRow): void {
     this._changed(this._editing.deleteVocabularyValue(row.node));
   }
@@ -367,8 +393,17 @@ export class DataModelListsComponent {
   private _changed(saved: Observable<boolean>, open?: string): void {
     saved.pipe(filter(Boolean), takeUntilDestroyed(this._destroyRef)).subscribe(() => {
       if (open) this.expanded.update(expanded => new Set(expanded).add(open));
+      // What was used may no longer be, and the other way round.
+      this._deleteChecks.clear();
       this._reload.update(count => count + 1);
     });
+  }
+
+  private _canDeleteValue(iri: string): Observable<CanDo> {
+    return this._listApi.canDelete(iri).pipe(
+      map(response => ({ canDo: response.canDeleteList })),
+      catchError(() => of({ canDo: false, failed: true }))
+    );
   }
 
   private _text(texts: VocabularyNode['labels'] | undefined): string {

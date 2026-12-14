@@ -22,11 +22,18 @@
         <mat-icon>edit</mat-icon>
         {{ 'ui.common.actions.edit' | translate }}
       </button>
+      <!-- Disabled but focusable, so keyboard and screen reader users reach the tooltip saying why. -->
+      @let canDelete = canDeleteList$ | async;
       <button
         color="warn"
         mat-button
-        (click)="askToDeleteList(list)"
-        [matTooltip]="'pages.ontology.list.deleteList' | translate"
+        disabledInteractive
+        [disabled]="canDelete === false"
+        (click)="canDelete !== false && askToDeleteList(list)"
+        [matTooltip]="
+          (canDelete === false ? 'pages.dataModels.cannotDeleteVocabulary' : 'pages.ontology.list.deleteList')
+            | translate
+        "
         data-cy="delete-button">
         <mat-icon>delete</mat-icon>
         {{ 'ui.common.actions.delete' | translate }}
