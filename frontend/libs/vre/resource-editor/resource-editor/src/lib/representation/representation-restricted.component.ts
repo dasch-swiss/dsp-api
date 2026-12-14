@@ -15,8 +15,15 @@ import { AlertInfoComponent } from '../header/alert-info.component';
   imports: [AlertInfoComponent, TranslatePipe],
   template: `
     <app-alert-info>
-      <p>{{ 'resourceEditor.representations.noPermission' | translate }}</p>
+      <p class="message">{{ 'resourceEditor.representations.noPermission' | translate }}</p>
     </app-alert-info>
   `,
+  styles: [
+    `
+      .message {
+        margin: 0;
+      }
+    `,
+  ],
 })
 export class RepresentationRestrictedComponent {}
