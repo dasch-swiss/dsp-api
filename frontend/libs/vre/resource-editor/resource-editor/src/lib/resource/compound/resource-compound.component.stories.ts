@@ -7,7 +7,7 @@ import { DspResource, generateDspResource } from '@dasch-swiss/vre/shared/app-co
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { of } from 'rxjs';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 
 import { RegionService } from '../../representation/region.service';
 import { RepresentationService } from '../../representation/representation.service';
@@ -32,13 +32,13 @@ const PAGES: { filename: string; dimX: number; dimY: number }[] = [
   { filename: 'b18035723_0004.JP2', dimX: 2411, dimY: 3372 },
 ];
 
-const makeStillImageFileValue = (page: number): ReadStillImageFileValue => {
+const makeStillImageFileValue = (page: number, permission: string): ReadStillImageFileValue => {
   const { filename, dimX, dimY } = PAGES[page];
   return {
     type: Constants.StillImageFileValue,
     fileUrl: STORY_IMAGE_URL,
     filename,
-    userHasPermission: 'RV',
+    userHasPermission: permission,
     copyrightHolder: null,
     authorship: [],
     license: null,
@@ -48,7 +48,7 @@ const makeStillImageFileValue = (page: number): ReadStillImageFileValue => {
   } as unknown as ReadStillImageFileValue;
 };
 
-const makeIncomingImageResource = (index: number): ReadResource => {
+const makeIncomingImageResource = (index: number, filePermission: string): ReadResource => {
   const titlePropId = 'http://0.0.0.0:3333/ontology/0803/example/v2#hasTitle';
   const titleDef = makeTextPropDef(titlePropId, 'Title');
   const propEntries = [makePropEntry(titleDef, 0)];
@@ -63,15 +63,31 @@ const makeIncomingImageResource = (index: number): ReadResource => {
   res.hasPermissions = DEFAULT_HAS_PERMISSIONS;
   res.creationDate = '2024-03-15T10:30:00Z';
   res.properties = {
-    [Constants.HasStillImageFileValue]: [makeStillImageFileValue(index)],
+    [Constants.HasStillImageFileValue]: [makeStillImageFileValue(index, filePermission)],
     [titlePropId]: [makeTextValue(`http://rdfh.ch/value/title-${index + 1}`, `Compound Page ${index + 1}`)],
   };
   res.entityInfo = makeEntityInfo(res.type, propEntries, 'Still Image Representation');
   return res;
 };
 
-const incomingResources = PAGES.map((_, i) => makeIncomingImageResource(i));
-const incomingResourceMap = Object.fromEntries(incomingResources.map(r => [r.id, r]));
+const makeIncomingSequence = (pages: ReadResource[]) =>
+  ({ resources: pages, mayHaveMoreResults: false }) as unknown as ReadResourceSequence;
+
+const makePages = (filePermission: string) => PAGES.map((_, i) => makeIncomingImageResource(i, filePermission));
+
+const dspApiStub = (pages: ReadResource[]) => {
+  const pageMap = Object.fromEntries(pages.map(r => [r.id, r]));
+  return {
+    v2: {
+      res: { getResource: (iri: string) => of(pageMap[iri] ?? pages[0]) },
+      search: {
+        ...dspApiConnectionStub.v2.search,
+        doSearchStillImageRepresentations: () => of(makeIncomingSequence(pages)),
+        doSearchIncomingRegions: () => of({ resources: [], mayHaveMoreResults: false }),
+      },
+    },
+  };
+};
 
 const makeResource = (permission = 'CR'): DspResource => {
   const titlePropId = 'http://0.0.0.0:3333/ontology/0001/example/v2#hasTitle';
@@ -98,8 +114,6 @@ const makeResource = (permission = 'CR'): DspResource => {
   res.entityInfo = makeEntityInfo(res.type, propEntries, 'Still Image Representation');
   return generateDspResource(res);
 };
-
-const incomingSequence = { resources: incomingResources, mayHaveMoreResults: false } as unknown as ReadResourceSequence;
 
 const meta: Meta<ResourceCompoundComponent> = {
   title: 'Resource Editor / Resource / Compound',
@@ -146,19 +160,7 @@ const meta: Meta<ResourceCompoundComponent> = {
           provide: AdminAPIApiService,
           useValue: { getAdminProjectsShortcodeProjectshortcodeLegalInfoLicenses: () => of({ data: [] }) },
         },
-        {
-          provide: DspApiConnectionToken,
-          useValue: {
-            v2: {
-              res: { getResource: (iri: string) => of(incomingResourceMap[iri] ?? incomingResources[0]) },
-              search: {
-                ...dspApiConnectionStub.v2.search,
-                doSearchStillImageRepresentations: () => of(incomingSequence),
-                doSearchIncomingRegions: () => of({ resources: [], mayHaveMoreResults: false }),
-              },
-            },
-          },
-        },
+        { provide: DspApiConnectionToken, useValue: dspApiStub(makePages('CR')) },
       ],
     }),
   ],
@@ -186,15 +188,33 @@ export const Editable: Story = {
     await step('Tab group is rendered', async () => {
       await expect(canvasElement.querySelector('mat-tab-group')).not.toBeNull();
     });
+    await step('Restriction banner is not rendered', async () => {
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).toBeNull();
+    });
   },
 };
 
 export const ReadOnly: Story = {
-  name: 'Shows restriction banner when user has read-only permission (RV)',
+  name: 'Shows restriction banner when the user sees values at the restricted-view level (RV)',
   args: { resource: makeResource('RV'), compoundCount: 3 },
   play: async ({ canvasElement, step }) => {
     await step('Restriction banner is rendered', async () => {
-      await expect(canvasElement.querySelector('app-resource-restriction')).not.toBeNull();
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull();
+    });
+  },
+};
+
+export const RestrictedPageFile: Story = {
+  name: "Shows restriction banner when the compound's values are viewable but the current page's file is at the restricted-view level (RV)",
+  args: { resource: makeResource(), compoundCount: 5 },
+  decorators: [
+    applicationConfig({ providers: [{ provide: DspApiConnectionToken, useValue: dspApiStub(makePages('RV')) }] }),
+  ],
+  play: async ({ canvasElement, step }) => {
+    await step('Restriction banner is rendered once the current page has loaded', async () => {
+      await waitFor(() =>
+        expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull()
+      );
     });
   },
 };

@@ -37,7 +37,7 @@ const makeResource = (permission = 'CR'): DspResource => {
         id: 'http://rdfh.ch/value/document-1',
         fileUrl: 'https://example.org/document.docx',
         filename: 'document.docx',
-        userHasPermission: 'RV',
+        userHasPermission: permission,
       } as unknown as ReadDocumentFileValue,
     ],
   };
@@ -105,11 +105,11 @@ export const Editable: Story = {
 };
 
 export const ReadOnly: Story = {
-  name: 'Shows restriction banner when user has read-only permission (RV)',
+  name: 'Shows restriction banner when the user sees values at the restricted-view level (RV)',
   args: { resource: makeResource('RV') },
   play: async ({ canvasElement, step }) => {
     await step('Restriction banner is rendered', async () => {
-      await expect(canvasElement.querySelector('app-resource-restriction')).not.toBeNull();
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull();
     });
   },
 };
@@ -126,6 +126,28 @@ export const WithheldFileValue: Story = {
     });
     await step('Legal panel is not rendered, so it never receives a null file value', async () => {
       await expect(canvasElement.querySelector('app-resource-legal')).toBeNull();
+    });
+  },
+};
+
+export const RestrictedResourceWithWithheldFile: Story = {
+  name: 'Shows only the no-permission notice when the resource is restricted (RV) and none of its values is returned',
+  args: {
+    // What dsp-api returns to an anonymous user for a resource that grants them RV and its file nothing: the
+    // resource with RV and no values at all.
+    resource: (() => {
+      const res = withheldFileValue(makeResource('RV').res, Constants.HasDocumentFileValue);
+      res.userHasPermission = 'RV';
+      res.properties = {};
+      return generateDspResource(res);
+    })(),
+  },
+  play: async ({ canvasElement, step }) => {
+    await step('No-permission notice is rendered', async () => {
+      await expect(canvasElement.querySelector('app-representation-restricted')).not.toBeNull();
+    });
+    await step('Restriction banner is not rendered: no value is restricted, so it has nothing to say', async () => {
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).toBeNull();
     });
   },
 };

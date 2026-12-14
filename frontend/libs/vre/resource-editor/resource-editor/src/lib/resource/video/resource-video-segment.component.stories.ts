@@ -34,7 +34,7 @@ const VIDEO_IRI = 'http://rdfh.ch/resource/video-1';
 const IS_VIDEO_SEGMENT_OF_VALUE = 'http://api.knora.org/ontology/knora-api/v2#isVideoSegmentOfValue';
 const HAS_SEGMENT_BOUNDS = 'http://api.knora.org/ontology/knora-api/v2#hasSegmentBounds';
 
-const makeVideoResource = (): ReadResource =>
+const makeVideoResource = (filePermission = 'CR'): ReadResource =>
   ({
     id: VIDEO_IRI,
     attachedToProject: 'http://rdfh.ch/projects/0869',
@@ -47,7 +47,7 @@ const makeVideoResource = (): ReadResource =>
           id: 'http://rdfh.ch/value/video-1',
           fileUrl: STORY_VIDEO_URL,
           filename: 'video.mp4',
-          userHasPermission: 'CR',
+          userHasPermission: filePermission,
         } as unknown as ReadMovingImageFileValue,
       ],
     },
@@ -167,11 +167,11 @@ export const Editable: Story = {
 };
 
 export const ReadOnly: Story = {
-  name: 'Shows restriction banner when user has read-only permission (RV)',
+  name: 'Shows restriction banner when the user sees values at the restricted-view level (RV)',
   args: { resource: makeResource('RV') },
   play: async ({ canvasElement, step }) => {
     await step('Restriction banner is rendered', async () => {
-      await expect(canvasElement.querySelector('app-resource-restriction')).not.toBeNull();
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull();
     });
   },
 };
@@ -191,6 +191,44 @@ export const WithheldParentFileValue: Story = {
     await step('Neither the player nor a spinner is rendered', async () => {
       await expect(canvasElement.querySelector('app-video')).toBeNull();
       await expect(canvasElement.querySelector('app-progress-indicator')).toBeNull();
+    });
+  },
+};
+
+export const RestrictedParentFile: Story = {
+  name: 'Shows restriction banner when the user sees the parent video file at the restricted-view level (RV)',
+  args: { resource: makeResource() },
+  decorators: [
+    applicationConfig({
+      providers: [{ provide: DspApiConnectionToken, useValue: dspApiStub(makeVideoResource('RV')) }],
+    }),
+  ],
+  play: async ({ canvasElement, step }) => {
+    await step('Restriction banner is rendered although every value of the segment itself is visible', async () => {
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull();
+    });
+    await step('Player is still rendered', async () => {
+      await expect(canvasElement.querySelector('app-video')).not.toBeNull();
+    });
+  },
+};
+
+export const HiddenParent: Story = {
+  name: 'Shows the no-permission notice when the parent video is hidden, so the segment comes without its link to it',
+  args: {
+    resource: (() => {
+      // dsp-api leaves out a link value whose target the user may not see.
+      const resource = makeResource();
+      delete resource.res.properties[IS_VIDEO_SEGMENT_OF_VALUE];
+      return resource;
+    })(),
+  },
+  play: async ({ canvasElement, step }) => {
+    await step('No-permission notice is rendered', async () => {
+      await expect(canvasElement.querySelector('app-representation-restricted')).not.toBeNull();
+    });
+    await step('Player is not rendered', async () => {
+      await expect(canvasElement.querySelector('app-video')).toBeNull();
     });
   },
 };

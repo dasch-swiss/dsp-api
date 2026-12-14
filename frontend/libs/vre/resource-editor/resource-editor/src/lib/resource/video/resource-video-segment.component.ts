@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import { Component, Inject, Input, OnInit } from '@angular/core';
-import { KnoraApiConnection, ReadIntervalValue, ReadLinkValue, ReadResource } from '@dasch-swiss/dsp-js';
+import { KnoraApiConnection, ReadIntervalValue, ReadResource } from '@dasch-swiss/dsp-js';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { DspResource } from '@dasch-swiss/vre/shared/app-common';
 import { map, Observable, of } from 'rxjs';
@@ -8,6 +8,7 @@ import { ResourceHeaderComponent } from '../../header/resource-header.component'
 import { ResourceRestrictionComponent } from '../../meta/resource-restriction.component';
 import { PropertiesDisplayService } from '../../properties/properties-display/property-value/properties-display.service';
 import { ResourceDefaultTabsComponent } from '../../properties/resource-default-tabs.component';
+import { getAnnotatedResourceLink } from '../../representation/get-annotated-resource-link';
 import { getFileValue } from '../../representation/get-file-value';
 import { isPlaceholderFileValue } from '../../representation/is-placeholder-file-value';
 import { RepresentationPlaceholderComponent } from '../../representation/representation-placeholder.component';
@@ -23,11 +24,10 @@ const HAS_SEGMENT_BOUNDS = 'http://api.knora.org/ontology/knora-api/v2#hasSegmen
 @Component({
   selector: 'app-resource-video-segment',
   template: `
-    @if (resource.res.userHasPermission === 'RV') {
-      <app-resource-restriction />
-    }
+    @let parentResource = parentResource$ | async;
+    <app-resource-restriction [resource]="resource.res" [mediaResource]="parentResource" />
     <app-resource-header [resource]="resource" />
-    @if (parentResource$ | async; as parentResource) {
+    @if (parentResource) {
       @if (getFileValue(parentResource); as file) {
         <app-resource-legal [fileValue]="file" />
         @if (isPlaceholder(parentResource)) {
@@ -42,6 +42,8 @@ const HAS_SEGMENT_BOUNDS = 'http://api.knora.org/ontology/knora-api/v2#hasSegmen
       } @else {
         <app-representation-restricted />
       }
+    } @else if (parentHidden) {
+      <app-representation-restricted />
     }
     <app-resource-default-tabs [resource]="resource" style="display: block; margin-top: 50px" />
   `,
@@ -61,14 +63,16 @@ export class ResourceVideoSegmentComponent implements OnInit {
   @Input({ required: true }) resource!: DspResource;
 
   parentResource$!: Observable<ReadResource>;
+  parentHidden = false;
   start = 0;
   currentSegments: Segment[] = [];
 
   constructor(@Inject(DspApiConnectionToken) private readonly _dspApi: KnoraApiConnection) {}
 
   ngOnInit() {
-    const linkValue = this.resource.res.properties[IS_VIDEO_SEGMENT_OF_VALUE]?.[0] as ReadLinkValue | undefined;
+    const linkValue = getAnnotatedResourceLink(this.resource.res, IS_VIDEO_SEGMENT_OF_VALUE);
     if (!linkValue) {
+      this.parentHidden = true;
       this.parentResource$ = of();
       return;
     }

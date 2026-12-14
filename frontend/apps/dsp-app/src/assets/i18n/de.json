@@ -940,7 +940,7 @@
     "properties": "Eigenschaften",
     "labelAnnotations": "Annotationen",
     "representation": "Repräsentation",
-    "restricted": "Nur eingeschränkte Anzeige verfügbar. Bilder werden möglicherweise nicht in voller Qualität angezeigt und gewisse Werte sind eventuell ausgeblendet.",
+    "restrictedContent": "Eingeschränkter Zugriff: Einige Inhalte sind möglicherweise ausgeblendet oder nur eingeschränkt verfügbar. Für den vollen Zugriff wenden Sie sich an das Projekt.",
     "versioned": "Dies ist eine ältere Version der Ressource.",
     "seeCurrentVersion": "Zur aktuellen Version",
     "versionNotValid": "Die angeforderte Version ist ungültig. Die aktuelle Version wird angezeigt.",

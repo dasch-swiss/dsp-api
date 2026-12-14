@@ -89,11 +89,11 @@ export const Editable: Story = {
 };
 
 export const ReadOnly: Story = {
-  name: 'Shows restriction banner when user has read-only permission (RV)',
+  name: 'Shows restriction banner when the user sees values at the restricted-view level (RV)',
   args: { resource: makeResource('RV') },
   play: async ({ canvasElement, step }) => {
     await step('Restriction banner is rendered', async () => {
-      await expect(canvasElement.querySelector('app-resource-restriction')).not.toBeNull();
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull();
     });
   },
 };

@@ -940,7 +940,7 @@
     "properties": "Properties",
     "labelAnnotations": "Annotations",
     "representation": "Representation",
-    "restricted": "Access restricted: Images may be of lower quality and some values may be hidden.",
+    "restrictedContent": "Access restricted: some content may be hidden or only available in limited form. Contact the project for full access.",
     "versioned": "This is an outdated version of the resource.",
     "seeCurrentVersion": "Go to current version",
     "versionNotValid": "The version you requested is not valid. The latest version is displayed.",

@@ -25,26 +25,29 @@ import { ResourceAnnotationComponent } from './resource-annotation.component';
 
 const IMAGE_IRI = 'http://rdfh.ch/resource/image-1';
 
-const makeImageResource = (): ReadResource =>
+const makeImageResource = (filePermission: string | null = 'CR'): ReadResource =>
   ({
     id: IMAGE_IRI,
     attachedToProject: 'http://rdfh.ch/projects/0001',
     attachedToUser: 'http://rdfh.ch/users/test',
     userHasPermission: 'CR',
-    properties: {
-      [Constants.HasStillImageFileValue]: [
-        {
-          type: Constants.StillImageFileValue,
-          id: 'http://rdfh.ch/value/image-1',
-          fileUrl: STORY_IMAGE_URL,
-          iiifBaseUrl: STORY_IIIF_BASE_URL,
-          filename: '1awyJYmiA5Z-FQ9xDcEh2Hi.jp2',
-          dimX: 1333,
-          dimY: 1815,
-          userHasPermission: 'CR',
-        } as unknown as ReadStillImageFileValue,
-      ],
-    },
+    properties:
+      filePermission === null
+        ? {}
+        : {
+            [Constants.HasStillImageFileValue]: [
+              {
+                type: Constants.StillImageFileValue,
+                id: 'http://rdfh.ch/value/image-1',
+                fileUrl: STORY_IMAGE_URL,
+                iiifBaseUrl: STORY_IIIF_BASE_URL,
+                filename: '1awyJYmiA5Z-FQ9xDcEh2Hi.jp2',
+                dimX: 1333,
+                dimY: 1815,
+                userHasPermission: filePermission,
+              } as unknown as ReadStillImageFileValue,
+            ],
+          },
   }) as unknown as ReadResource;
 
 const makeResource = (permission = 'CR'): DspResource => {
@@ -74,6 +77,20 @@ const makeResource = (permission = 'CR'): DspResource => {
   res.entityInfo = makeEntityInfo(res.type, propEntries, 'Region');
   return generateDspResource(res);
 };
+
+const dspApiStub = (imageResource: ReadResource) => ({
+  v2: {
+    res: { getResource: () => of(imageResource) },
+    search: {
+      doSearchIncomingLinks: () => of({ resources: [], mayHaveMoreResults: false }),
+      doExtendedSearch: () => of({ resources: [], mayHaveMoreResults: false }),
+      doSearchIncomingRegions: () => of({ resources: [], mayHaveMoreResults: false }),
+    },
+  },
+});
+
+const withImage = (imageResource: ReadResource) =>
+  applicationConfig({ providers: [{ provide: DspApiConnectionToken, useValue: dspApiStub(imageResource) }] });
 
 const osdServiceStub = {
   viewer: {
@@ -117,19 +134,7 @@ const meta: Meta<ResourceAnnotationComponent> = {
           useValue: { get: () => of({ project: { id: '', shortcode: '0001', shortname: 'test', longname: 'Test' } }) },
         },
         { provide: ResourceFetcherService, useValue: resourceFetcherServiceStub() },
-        {
-          provide: DspApiConnectionToken,
-          useValue: {
-            v2: {
-              res: { getResource: () => of(makeImageResource()) },
-              search: {
-                doSearchIncomingLinks: () => of({ resources: [], mayHaveMoreResults: false }),
-                doExtendedSearch: () => of({ resources: [], mayHaveMoreResults: false }),
-                doSearchIncomingRegions: () => of({ resources: [], mayHaveMoreResults: false }),
-              },
-            },
-          },
-        },
+        { provide: DspApiConnectionToken, useValue: dspApiStub(makeImageResource()) },
         {
           provide: RepresentationService,
           useValue: {
@@ -167,11 +172,63 @@ export const Editable: Story = {
 };
 
 export const ReadOnly: Story = {
-  name: 'Shows restriction banner when user has read-only permission (RV)',
+  name: 'Shows restriction banner when the user sees values at the restricted-view level (RV)',
   args: { resource: makeResource('RV') },
   play: async ({ canvasElement, step }) => {
     await step('Restriction banner is rendered', async () => {
-      await expect(canvasElement.querySelector('app-resource-restriction')).not.toBeNull();
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull();
+    });
+  },
+};
+
+export const RestrictedImageFile: Story = {
+  name: "Shows restriction banner and the image when the region's values are viewable but its image file is at the restricted-view level (RV)",
+  args: { resource: makeResource() },
+  decorators: [withImage(makeImageResource('RV'))],
+  play: async ({ canvasElement, step }) => {
+    await step('Restriction banner is rendered', async () => {
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).not.toBeNull();
+    });
+    await step('Image viewer is rendered', async () => {
+      await expect(canvasElement.querySelector('app-still-image')).not.toBeNull();
+    });
+  },
+};
+
+export const WithheldImageFile: Story = {
+  name: "Shows the no-permission notice when the region's image is viewable but its file is withheld",
+  args: { resource: makeResource() },
+  decorators: [withImage(makeImageResource(null))],
+  play: async ({ canvasElement, step }) => {
+    await step('No-permission notice is rendered', async () => {
+      await expect(canvasElement.querySelector('app-representation-restricted')).not.toBeNull();
+    });
+    await step('Image viewer is not rendered, so no misleading image error shows', async () => {
+      await expect(canvasElement.querySelector('app-still-image')).toBeNull();
+    });
+    await step('Restriction banner is not rendered', async () => {
+      await expect(canvasElement.querySelector('app-resource-restriction app-alert-info')).toBeNull();
+    });
+  },
+};
+
+export const HiddenImage: Story = {
+  name: 'Shows the no-permission notice when the image is hidden, so the region comes without its link to it',
+  args: {
+    resource: (() => {
+      // dsp-api leaves out a link value whose target the user may not see.
+      const resource = makeResource();
+      delete resource.res.properties[Constants.IsRegionOfValue];
+      return resource;
+    })(),
+  },
+  play: async ({ canvasElement, step }) => {
+    await step('No-permission notice is rendered', async () => {
+      await expect(canvasElement.querySelector('app-representation-restricted')).not.toBeNull();
+    });
+    await step('Neither the image viewer nor the generic load error is rendered', async () => {
+      await expect(canvasElement.querySelector('app-still-image')).toBeNull();
+      await expect(canvasElement.querySelector('app-representation-error-message')).toBeNull();
     });
   },
 };
