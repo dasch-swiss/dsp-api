@@ -107,6 +107,21 @@ const RELOAD_TIMEOUT_MS = 15_000;
         </div>
       </div>
 
+      <!-- Nothing to show: said under the title and the data model's name, above the cards. -->
+      @if (state.graph() && rows().length === 0) {
+        @if (state.classRows().length) {
+          <p class="empty">{{ r + '.noMatch' | translate }}</p>
+        } @else {
+          <!-- A new data model; for editors, how to add its first class. -->
+          <div class="empty" data-cy="data-model-classes-none">
+            <p class="none-title">{{ r + '.noClasses' | translate }}</p>
+            @if (canCreate()) {
+              <p class="none-hint">{{ r + '.noClassesCreate' | translate }}</p>
+            }
+          </div>
+        }
+      }
+
       <app-data-model-class-cards
         class="cards-box"
         [rows]="rows()"
@@ -122,9 +137,6 @@ const RELOAD_TIMEOUT_MS = 15_000;
         (reorder)="reorderProperties($event)"
         (editClass)="edit($event)"
         (editProperty)="editing.editProperty($event)" />
-      @if (rows().length === 0) {
-        <p class="empty">{{ r + '.noMatch' | translate }}</p>
-      }
     </div>
     @if (saving()) {
       <app-progress-indicator-overlay data-cy="data-model-classes-saving" />

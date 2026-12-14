@@ -95,3 +95,19 @@
   flex: 0 1 280px;
   min-width: 140px;
 }
+
+// Under the head, in line with the title rather than indented as in a table.
+.empty {
+  padding: 0;
+}
+
+// A new data model: the message, then, for editors, how to add a class, in a softer tone.
+.empty .none-title {
+  margin: 0 0 4px;
+  color: $cool_gray_700;
+}
+
+.empty .none-hint {
+  margin: 0;
+  color: $cool_gray_500;
+}
