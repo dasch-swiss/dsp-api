@@ -1045,7 +1045,7 @@ final case class ListsResponder(
   }
 
   /**
-   * Checks if a list can be deleted (none of its nodes is used in data).
+   * Checks if a list or a list node can be deleted (neither it nor a node under it is used in data).
    */
   def canDeleteList(iri: ListIri): Task[CanDeleteListResponseADM] =
     triplestore.query(IsListInUseQuery.build(iri)).negate.map(CanDeleteListResponseADM(iri, _))
