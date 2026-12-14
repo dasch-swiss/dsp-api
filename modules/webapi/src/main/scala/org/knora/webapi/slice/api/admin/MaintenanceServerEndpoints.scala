@@ -21,6 +21,7 @@ final class MaintenanceServerEndpoints(
     ),
     endpoints.postReplaceUserIri.serverLogic(restService.replaceUserIri),
     endpoints.postReplaceUserIriInProject.serverLogic(restService.replaceUserIriInProject),
+    endpoints.postLiftDescriptionProperty.serverLogic(restService.liftDescriptionProperty),
   )
 }
 object MaintenanceServerEndpoints {
