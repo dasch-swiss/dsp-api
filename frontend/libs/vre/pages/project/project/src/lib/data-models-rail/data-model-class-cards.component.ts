@@ -162,7 +162,11 @@ export interface PropertyOrder {
                   }
                 </small>
               </ng-template>
-              <span class="title">
+              <span
+                class="title"
+                data-cy="data-model-class-card-title"
+                [matTooltip]="row.description"
+                matTooltipPosition="above">
                 <b>
                   @for (part of row.label | highlight: [query()]; track $index) {
                     <span [class.hit]="part.match">{{ part.text }}</span>
