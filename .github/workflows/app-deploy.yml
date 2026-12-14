@@ -167,8 +167,12 @@ jobs:
     name: Send google chat notification
     needs: [publish]
     runs-on: ubuntu-latest
-    # Only send notifications for tag releases
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/dsp-app-v')
+    # Tag releases only. `changes` is skipped on a tag push, and an `if:` without a status function
+    # gets an implicit success(), which is false when any job up the needs chain was skipped; so the
+    # condition tests `publish` itself.
+    if: |
+      !cancelled() && needs.publish.result == 'success' &&
+      github.event_name == 'push' && startsWith(github.ref, 'refs/tags/dsp-app-v')
     steps:
       - name: Send notification to google chat room "DSP releases"
         working-directory: .
