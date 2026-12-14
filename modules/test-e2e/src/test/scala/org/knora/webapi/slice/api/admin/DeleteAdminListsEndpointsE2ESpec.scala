@@ -113,6 +113,21 @@ class DeleteAdminListsEndpointsE2ESpec extends E2EZSpec {
             .flatMap(_.assert200)
             .map(response => assertTrue(!response.canDeleteList, response.listIri == usedList))
         },
+        test("return negative response for a child node whose own child is used") {
+          // treeList03 is used by no value, but its child treeList10 is.
+          val nodeWithUsedChild = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/treeList03")
+          TestApiClient
+            .getJson[CanDeleteListResponseADM](uri"/admin/lists/candelete/$nodeWithUsedChild", rootUser)
+            .flatMap(_.assert200)
+            .map(response => assertTrue(!response.canDeleteList, response.listIri == nodeWithUsedChild))
+        },
+        test("return positive response for an unused child node of a used list") {
+          val unusedChild = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/treeList11")
+          TestApiClient
+            .getJson[CanDeleteListResponseADM](uri"/admin/lists/candelete/$unusedChild", rootUser)
+            .flatMap(_.assert200)
+            .map(response => assertTrue(response.canDeleteList, response.listIri == unusedChild))
+        },
       ),
       suite("The admin lists comments route (/admin/lists/comments)")(
         suite("deleting comments")(

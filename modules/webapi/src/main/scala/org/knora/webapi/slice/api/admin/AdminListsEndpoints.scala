@@ -167,7 +167,11 @@ final class AdminListsEndpoints(baseEndpoints: BaseEndpoints) {
     .get
     .in(base / "candelete" / listIriPathVar)
     .out(jsonBody[CanDeleteListResponseADM])
-    .description(s"Checks if a list can be deleted (none of its nodes is used in data). $publicRequirement")
+    .description(
+      "Checks if a list or a list node can be deleted: no value, deleted values included, uses the node or a node " +
+        "under it. " +
+        s"Does not check whether a property's `salsah-gui:guiAttribute` names the list. $publicRequirement",
+    )
 
   val deleteListsComment = baseEndpoints
     .projectAdminPolicyEndpoint(listNode)
