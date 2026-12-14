@@ -292,7 +292,9 @@ object InsertValueQueryBuilder extends QueryBuilderHelper {
     }
   }
 
-  private def buildTextValuePatterns(
+  // Package-private (`private[webapi]`) so the converted-text-value equivalence test can compare this canonical RDF
+  // against ConvertTextValuesQuery.
+  private[webapi] def buildTextValuePatterns(
     valueIri: rdf.Iri,
     textValue: org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2,
   ): List[TriplePattern] = {
