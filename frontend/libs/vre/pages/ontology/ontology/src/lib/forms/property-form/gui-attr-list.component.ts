@@ -7,10 +7,11 @@ import { MatIcon } from '@angular/material/icon';
 import { MatSelect } from '@angular/material/select';
 import { ListApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { ProjectPageService } from '@dasch-swiss/vre/pages/project/project';
+import { LocalizationService, SortingHelper } from '@dasch-swiss/vre/shared/app-helper-services';
 import { StringifyStringLiteralPipe } from '@dasch-swiss/vre/ui/string-literal';
 import { HumanReadableErrorPipe } from '@dasch-swiss/vre/ui/ui';
 import { TranslatePipe } from '@ngx-translate/core';
-import { map, switchMap } from 'rxjs';
+import { combineLatest, map, switchMap } from 'rxjs';
 import { PropertyForm } from './property-form.type';
 
 @Component({
@@ -51,13 +52,18 @@ import { PropertyForm } from './property-form.type';
 })
 export class GuiAttrListComponent {
   @Input({ required: true }) control!: PropertyForm['controls']['guiAttr'];
-  lists$ = this._projectPageService.currentProject$.pipe(
-    switchMap(project => this._listApiService.listInProject(project.id)),
-    map(response => response.lists)
-  );
+  /** The project's vocabularies, alphabetically by their label in the viewer's language. */
+  lists$ = combineLatest([
+    this._projectPageService.currentProject$.pipe(
+      switchMap(project => this._listApiService.listInProject(project.id)),
+      map(response => response.lists)
+    ),
+    this._localizationService.currentLanguage$,
+  ]).pipe(map(([lists, lang]) => SortingHelper.sortVocabularies(lists, lang)));
 
   constructor(
     private readonly _projectPageService: ProjectPageService,
-    private readonly _listApiService: ListApiService
+    private readonly _listApiService: ListApiService,
+    private readonly _localizationService: LocalizationService
   ) {}
 }
