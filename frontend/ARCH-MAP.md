@@ -279,7 +279,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Public interface**: `NotificationService` and `UpdateRetryStatusService`.
 - **Local-context kit**: `src/index.ts`, `src/lib/app-notification/app-notification.service.ts`, `src/lib/update-retry-status/update-retry-status.service.ts`, `BUILD.bazel`
 - **Depends on**: none
-- **Used by**: `dsp-app`, `vre/core/config`, `vre/core/error-handler`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-common-to-move`, `vre/ui/ui`
+- **Used by**: `dsp-app`, `vre/core/config`, `vre/core/error-handler`, `vre/pages/ontology/list`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-common-to-move`, `vre/ui/ui`
 - **Boundary rules**: `vre/core/error-handler` and `vre/core/config` depend on this library, so the dependency runs from `core` into `ui`. That inversion is why "core never imports ui" cannot be stated as a rule today. `docs-only`
 - **Durable state**: `UpdateRetryStatusService._activeRetries`, the number of requests being resent. Two writers, each pairing every `retryStarted` with one `retryEnded`: `dsp-app`'s `updateRetryInterceptorFn` and the dsp-js retry callbacks wired in `vre/core/config`. A third writer is a design change, not a local one. The snackbar's state lives in Material's overlay.
 - **Fingerprint**: `944d11bd4efb`
@@ -457,9 +457,9 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Paths**: `libs/vre/pages/ontology/list/**`
 - **Purpose**: The controlled-vocabulary editor: the list page and its recursive node tree, plus the create and edit dialogs.
 - **Key entities**: `ListPageComponent`, `ListInfoFormComponent`, `ListItemComponent`, `ListItemService`, `ListItemFormComponent`, `ReusableListItemFormComponent`, `ActionBubbleComponent`
-- **Public interface**: Two exports. `ListInfoFormComponent` is exported solely so `vre/pages/ontology/ontology` can open it as a dialog.
+- **Public interface**: `ListInfoFormComponent` and the create and edit item dialogs, exported so `vre/pages/ontology/ontology` can open them; `isListNodeInUseRefusal`, which tells a delete the API refused because the node is in use.
 - **Local-context kit**: `src/index.ts`, `src/lib/list-page.component.ts`, `src/lib/list-page.component.html`, `src/lib/list-item/list-item.service.ts`, `src/lib/list-item/list-item.component.ts`, `src/lib/list-item-form/list-item-form.component.ts`, `src/lib/list-info-form/list-info-form.component.ts`
-- **Depends on**: `dsp-js`, `vre/3rd-party-services/api`, `vre/3rd-party-services/open-api`, `vre/core/config`, `vre/pages/project/project`, `vre/shared/app-common`, `vre/shared/app-helper-services`, `vre/ui/progress-indicator`, `vre/ui/string-literal`, `vre/ui/ui`
+- **Depends on**: `dsp-js`, `vre/3rd-party-services/api`, `vre/3rd-party-services/open-api`, `vre/core/config`, `vre/pages/project/project`, `vre/shared/app-common`, `vre/shared/app-helper-services`, `vre/ui/notification`, `vre/ui/progress-indicator`, `vre/ui/string-literal`, `vre/ui/ui`
 - **Used by**: `dsp-app`, `vre/pages/ontology/ontology`
 - **Boundary rules**:
     - No cache. Every mutation calls `ListApiService` directly from a component and re-fetches. Writers are spread across six files. `docs-only`

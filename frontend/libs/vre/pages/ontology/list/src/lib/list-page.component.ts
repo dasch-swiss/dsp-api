@@ -5,19 +5,34 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ListNodeInfo, ListResponse } from '@dasch-swiss/dsp-js';
+import { ListNodeInfo, ListResponse, ReadOntology, ResourcePropertyDefinition } from '@dasch-swiss/dsp-js';
 import { ListApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { DspDialogConfig, RouteConstants } from '@dasch-swiss/vre/core/config';
 import { ProjectPageService } from '@dasch-swiss/vre/pages/project/project';
+import { listRootIriFromGuiAttributes } from '@dasch-swiss/vre/shared/app-common';
 import { LocalizationService, pickPreferredLanguageString } from '@dasch-swiss/vre/shared/app-helper-services';
+import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { ProgressIndicatorOverlayComponent } from '@dasch-swiss/vre/ui/progress-indicator';
 import { StringifyStringLiteralPipe } from '@dasch-swiss/vre/ui/string-literal';
 import { CenteredLayoutComponent, DialogService } from '@dasch-swiss/vre/ui/ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, combineLatest, map, of, Subject, switchMap, takeUntil } from 'rxjs';
+import {
+  BehaviorSubject,
+  catchError,
+  combineLatest,
+  EMPTY,
+  map,
+  of,
+  shareReplay,
+  startWith,
+  Subject,
+  switchMap,
+  takeUntil,
+} from 'rxjs';
 import { ListInfoFormComponent } from './list-info-form/list-info-form.component';
 import { ListItemComponent } from './list-item/list-item.component';
 import { ListItemService } from './list-item/list-item.service';
+import { isListNodeInUseRefusal } from './list-node-in-use';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,7 +63,25 @@ export class ListPageComponent implements OnInit, OnDestroy {
     switchMap(([listIri, project]) =>
       this._listApiService.get(`http://rdfh.ch/lists/${project.shortcode}/${listIri!}`)
     ),
-    map(res => (res as ListResponse).list.listinfo)
+    map(res => (res as ListResponse).list.listinfo),
+    shareReplay({ bufferSize: 1, refCount: true })
+  );
+
+  /**
+   * Whether the vocabulary can be deleted: no property of the project's data models takes its values from it, and no
+   * resource uses one of its values. Unknown until both are read, or if either cannot be.
+   */
+  canDeleteList$ = this.rootListNodeInfo$.pipe(
+    switchMap(list =>
+      combineLatest([
+        this._projectPageService.ontologies$.pipe(map(ontologies => !this._usedByProperty(list.id, ontologies))),
+        this._listApiService.canDelete(list.id).pipe(map(response => response.canDeleteList)),
+      ]).pipe(
+        map(([noProperty, noResource]) => noProperty && noResource),
+        catchError(() => of(undefined)),
+        startWith(undefined)
+      )
+    )
   );
 
   hasProjectAdminRights$ = this._projectPageService.hasProjectAdminRights$;
@@ -57,6 +90,7 @@ export class ListPageComponent implements OnInit, OnDestroy {
 
   private _destroy = new Subject<void>();
   private readonly _translate = inject(TranslateService);
+  private readonly _notification = inject(NotificationService);
 
   constructor(
     private readonly _dialog: DialogService,
@@ -91,12 +125,21 @@ export class ListPageComponent implements OnInit, OnDestroy {
   }
 
   askToDeleteList(list: ListNodeInfo): void {
+    const label = pickPreferredLanguageString(list.labels, this._localizationService.currentLanguage);
     this._dialog
-      .afterConfirmation(
-        this._translate.instant('pages.ontology.list.deleteConfirmation'),
-        pickPreferredLanguageString(list.labels, this._localizationService.currentLanguage)
+      .afterConfirmation(this._translate.instant('pages.ontology.list.deleteConfirmation'), label)
+      .pipe(
+        switchMap(() => this._listApiService.deleteListNode(list.id)),
+        // The API names the vocabulary by its IRI; the user knows it by its label.
+        catchError(error => {
+          if (!isListNodeInUseRefusal(error)) throw error;
+          this._notification.openSnackBar(
+            this._translate.instant('pages.dataModels.cannotDeleteInUse', { value: label }),
+            'error'
+          );
+          return EMPTY;
+        })
       )
-      .pipe(switchMap(() => this._listApiService.deleteListNode(list.id)))
       .subscribe(() => {
         this.navigateToDataModels();
       });
@@ -111,6 +154,15 @@ export class ListPageComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this._destroy.next();
     this._destroy.complete();
+  }
+
+  /** Whether a property of the data models names the vocabulary in its `hlist` GUI attribute. */
+  private _usedByProperty(listIri: string, ontologies: ReadOntology[]): boolean {
+    return ontologies.some(ontology =>
+      ontology
+        .getPropertyDefinitionsByType(ResourcePropertyDefinition)
+        .some(property => listRootIriFromGuiAttributes(property.guiAttributes) === listIri)
+    );
   }
 
   private _reloadMainList() {

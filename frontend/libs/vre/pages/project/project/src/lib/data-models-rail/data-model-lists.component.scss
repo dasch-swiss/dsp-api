@@ -145,6 +145,14 @@ tr:focus-within .row-menu,
   }
 }
 
+// Why a value cannot be deleted, under "Delete", as in the class cards' menu.
+.menu-text small {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: $cool_gray_500;
+}
+
 .count {
   flex: none;
   padding: 0 6px;

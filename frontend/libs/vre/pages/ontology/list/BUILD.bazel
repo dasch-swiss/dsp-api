@@ -27,6 +27,7 @@ vre_library(
         "//frontend/libs/vre/pages/project/project",
         "//frontend/libs/vre/shared/app-common",
         "//frontend/libs/vre/shared/app-helper-services",
+        "//frontend/libs/vre/ui/notification",
         "//frontend/libs/vre/ui/progress-indicator",
         "//frontend/libs/vre/ui/string-literal",
         "//frontend/libs/vre/ui/ui",

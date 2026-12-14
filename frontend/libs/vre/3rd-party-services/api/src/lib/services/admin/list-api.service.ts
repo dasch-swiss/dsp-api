@@ -108,6 +108,13 @@ export class ListApiService extends BaseApi {
     return this._http.delete<DeleteListNodeResponse>(this._listRoute(iri));
   }
 
+  /** Whether no resource uses the node or any node under it; a vocabulary a property names is not checked. */
+  canDelete(iri: string) {
+    return this._http.get<{ listIri: string; canDeleteList: boolean }>(
+      `${this.baseUri}/candelete/${encodeURIComponent(iri)}`
+    );
+  }
+
   private _listRoute(iri: string) {
     return `${this.baseUri}/${encodeURIComponent(iri)}`;
   }

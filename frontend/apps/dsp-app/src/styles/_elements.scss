@@ -162,8 +162,11 @@ a {
         margin: 0 -1px;
       }
 
-      &:disabled {
+      // `disabledInteractive` buttons stay focusable for their tooltip: Material sets `aria-disabled`, not `disabled`.
+      &:disabled,
+      &[aria-disabled='true'] {
         color: $cold_grey_400;
+        cursor: default;
       }
 
       .material-icons {
@@ -187,7 +190,7 @@ a {
       cursor: inherit;
     }
 
-    button:hover {
+    button:hover:not(:disabled, [aria-disabled='true']) {
       background-color: #c7c7c7;
     }
   }
