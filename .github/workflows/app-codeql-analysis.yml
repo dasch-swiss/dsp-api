@@ -1,14 +1,14 @@
 name: App CodeQL
 
 # JavaScript/TypeScript analysis of the app in frontend/. Not a required check, so a `paths:` filter is
-# safe here.
+# safe here. The app's docs site and the markdown directly in frontend/ hold no code to analyse.
 on:
   push:
     branches: [ main ]
-    paths: [ 'frontend/**', '.github/workflows/app-codeql-analysis.yml' ]
+    paths: [ 'frontend/**', '!frontend/docs/**', '!frontend/mkdocs.yml', '!frontend/*.md', '.github/workflows/app-codeql-analysis.yml' ]
   pull_request:
     branches: [ main ]
-    paths: [ 'frontend/**', '.github/workflows/app-codeql-analysis.yml' ]
+    paths: [ 'frontend/**', '!frontend/docs/**', '!frontend/mkdocs.yml', '!frontend/*.md', '.github/workflows/app-codeql-analysis.yml' ]
     types: [opened, reopened, synchronize, ready_for_review]
   schedule:
     - cron: '37 3 * * 5'
