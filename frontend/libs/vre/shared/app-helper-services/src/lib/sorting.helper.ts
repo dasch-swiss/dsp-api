@@ -53,4 +53,14 @@ export class SortingHelper {
       )
     );
   }
+
+  /**
+   * Sort a project's vocabularies (lists) by their label in `language`, as the API returns them in no fixed order.
+   * Only the vocabularies: the values inside one keep the order the project gave them, so leave those unsorted.
+   */
+  static sortVocabularies<
+    T extends { labels?: ReadonlyArray<StringLiteral | StringLiteralV2 | LanguageStringDto> | null },
+  >(vocabularies: ReadonlyArray<T>, language: AvailableLanguage): T[] {
+    return SortingHelper.sortByLocalizedString(vocabularies, vocabulary => vocabulary.labels, language);
+  }
 }
