@@ -87,3 +87,10 @@ body {
   border-radius: 4px;
   background: white;
 }
+
+// pdf.js appends a text-measuring <canvas class="hiddenCanvasElement"> to <body> and hides it only in
+// pdfjs-dist/web/pdf_viewer.css, which ng2-pdf-viewer does not load; without this rule it shows as a
+// 300x150 box below the page content.
+.hiddenCanvasElement {
+  display: none;
+}
