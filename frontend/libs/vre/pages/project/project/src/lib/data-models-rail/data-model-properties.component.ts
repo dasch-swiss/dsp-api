@@ -466,8 +466,8 @@ const COLUMN_LABELS: Record<Column, string> = {
             (focusin)="checkDelete(row.id)"
             data-cy="data-model-properties-row"></tr>
         </table>
-        @if (rows().length === 0) {
-          <p class="empty">{{ r + '.noMatch' | translate }}</p>
+        @if (state.graph() && rows().length === 0) {
+          <p class="empty">{{ r + (state.propertyRows().length ? '.noMatch' : '.noModelProperties') | translate }}</p>
         }
       </div>
     </div>
