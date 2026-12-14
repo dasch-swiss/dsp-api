@@ -99,8 +99,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         its `contract` and each consumer's `<Gateway>Live` to that contract, and holds no adapter logic. The
         provider-side port adapters it wires today (`FairResourcesLive`, `FairProjectsLive`, `FairClassesLive`,
         `FairAssetsLive` for webapi-fair's `ports`, `ProjectDataGraphsLive` for webapi-search's) stay under the
-        ratchet (decision 9); no new `ports` trait or `<Port>Live` is added. No `contract` or `gateways`
-        package exists yet - enforcement: review (`REVIEW.md`, cross-context checkbox).
+        ratchet (decision 9); no new `ports` trait or `<Port>Live` is added. The worked template is
+        `DescriptionValuesContract` (provider `slice/resources/contract`, wired to `DescriptionValuesContractLive`)
+        with the `DescriptionValues` gateway in `slice/ontology/gateways` - enforcement: review (`REVIEW.md`,
+        cross-context checkbox).
     - `ServiceIdentityConfig` (`app.service-identity.trusted-keys`, env
         `KNORA_WEBAPI_SERVICE_IDENTITY_TRUSTED_KEYS`, default `"[]"`) is projected in `AppConfigurations` as one
         raw JSON string. It is parsed and validated by `TrustedServiceKeys` in webapi-security, not in the
@@ -375,6 +377,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `slice.admin.domain.model` imports above is moving those identifiers here (MODULARIZATION-PLAN.md
         Phase 1). A provider's `contract` may depend on nothing but this kernel (decision 2); a type only one
         contract uses belongs to that contract, not here - enforcement: review.
+    - `slice/common/contract/ContractFailure` (`Refused` | `Unavailable`) is the contract kernel failure type: every
+        contract operation fails with it and nothing else.
+    - Named exception to decision 2: a contract takes the caller as a `User` (`slice.admin.domain.model.User`) on
+        every operation, so contracts depend on the kernel plus `User`, until `User` moves into the kernel (the same
+        debt as the `slice.admin.domain.model` imports above) - enforcement: review.
     - `messages/util/ConstructResponseUtilV2.scala` is a responder-level orchestrator sitting in the
         foundation; it imports `responders.admin.ListsResponder`, `slice.admin.domain.service.ProjectService`,
         `slice.standoff.service.StandoffMappingService`, `slice.resources.IiifImageRequestUrl`,
@@ -827,7 +834,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         every operation, a `<Contract>InMemory` double and a contract suite), which consumers call from their own
         `gateways` packages as `<Gateway>Live`; no new `ports` traits - enforcement: review (`REVIEW.md`,
         cross-context checkbox); an ArchUnit rule and Bazel visibility are planned, not in code. No `contract`
-        package exists yet.
+        package exists yet (`DescriptionValuesContract` is in `slice/resources/contract`, the worked template).
     - This component is the sole reader and writer of the admin and permissions named graphs (ADR-0011
         decision 1) - enforcement: review; a graph-owner lint is planned, not in code. Currently violated by
         webapi-export, which reads them in `AdminDataQuery`, `AdminUsersQuery`, `PermissionDataQuery` and
@@ -951,10 +958,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `docs/contexts/data-model/CONTEXT.md`.
 - **Depends on**: webapi-common, webapi-triplestore, webapi-admin (domain types such as `KnoraProject` and
     `User`; `DoapResolverLive` calls `PermissionsResponder`), webapi-resources (`ValueRepo`, and `valuemessages`
-    types in `OntologyTransformer`), webapi-standoff (`StandoffDataTypeClasses`, `StandoffTagUtilV2`,
+    types in `OntologyTransformer`; `DescriptionValuesContract` from the `DescriptionValues` gateway in
+    `slice/ontology/gateways` only, ADR-0011), webapi-standoff (`StandoffDataTypeClasses`, `StandoffTagUtilV2`,
     `StandoffMappingService`), webapi-sipi-client (`OntologyTransformer` only), webapi-app
     (`AppConfig`), webapi-api (inverted), webapi-fair (`FairClassesLive` implements the `FairClasses` port),
-    sparql-builder (23 files under `slice/ontology/repo`), bulk-import (planned, ADR-0016) (planned: its
+    sparql-builder (25 files under `slice/ontology/repo`), bulk-import (planned, ADR-0016) (planned: its
     ontology-changing operations ask Bulk Import whether a job is open), build-toolchain.
 - **Used by**: webapi-app, webapi-api, webapi-admin, webapi-search, webapi-resources, webapi-export,
     webapi-standoff, webapi-common, testkit, test-it, test-e2e, bulk-import (planned, ADR-0016).
@@ -966,9 +974,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         (`<Gateway>Live`); what others need from it, it publishes in `slice/ontology/contract`, with refused and
         unavailable as its only failures, the caller on every operation, a `<Contract>InMemory` double and a
         contract suite (ADR-0011 decisions 2-5); no new `ports` traits - enforcement: review (`REVIEW.md`,
-        cross-context checkbox); an ArchUnit rule and Bazel visibility are planned, not in code. Neither package
-        exists yet; `DoapResolverLive`, which calls webapi-admin's `PermissionsResponder` directly, stays under
-        the ratchet.
+        cross-context checkbox); an ArchUnit rule and Bazel visibility are planned, not in code. `slice/ontology/contract`
+        does not exist yet; `slice/ontology/gateways/DescriptionValues` (calling Resources and Values'
+        `DescriptionValuesContract`) is the worked template for a gateway; `DoapResolverLive`, which calls webapi-admin's
+        `PermissionsResponder` directly, stays under the ratchet.
+    - `LiftDescriptionPropertyService` runs a saga inside one request, without step rows (ADR-0011 deviation
+        "Sagas without step rows"). The deviation is allowed only when every step is idempotent, the owner's own
+        update (the ontology change) comes last, and sending the request again finishes a run that failed
+        part-way. `LiftDescriptionPropertyService` is its only user - enforcement: review.
     - Data Model is the sole reader and writer of the ontology graphs and reads no other context's graph
         (ADR-0011 decision 1) - enforcement: review; a graph-owner lint is planned, not in code. Currently violated
         by `IsClassUsedInDataQuery`, `IsPropertyUsedInResourcesQuery`, `CountPropertyUsedWithClassQuery` and
@@ -1078,7 +1091,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `OntologyTransformer`), `StandoffLink` (`fragment`, `patterns`, `valuesOptional`, also called by
     webapi-search's main-query generators), `ResourcesModule.layer`; for writes, `ObjectAccess.within` /
     `withinAsProjectAdmin` with an `AccessRequest`, answering with a `Grant[T]`, and `decideOnly`, which hands
-    its check the caller's view, never a grant.
+    its check the caller's view, never a grant; the ADR-0011 contract `DescriptionValuesContract`
+    (`slice/resources/contract`, implemented by `DescriptionValuesContractLive`), which surveys, converts and moves
+    a property's values for lifting it to `knora-base:hasDescription`, with its in-memory double in webapi tests and
+    its shared suite in testkit.
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/resources/ResourcesModule.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/resources/access/ObjectAccess.scala`
@@ -1096,7 +1112,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-common, webapi-admin, webapi-ontology, webapi-standoff, webapi-search,
     webapi-triplestore, webapi-sipi-client, webapi-app (`config.AppConfig` and `config.KnoraApi` only), webapi-api
     (inverted and cyclic), webapi-fair (`FairResourcesLive` implements the `FairResources` port), sparql-builder
-    (40 files: 37 under `slice/resources/repo`, plus `ReorderSlots`, `MetadataService` and `StandoffLink`),
+    (45 files: 42 under `slice/resources/repo`, plus `ReorderSlots`, `MetadataService` and
+    `DescriptionValuesContractLive`),
     ingest (no import: `ResourceMetadataRules.originalFileUrl` hardcodes the `/ingest/` original-file URL),
     webapi-infrastructure (test only: `CacheManager` in `ReadResourcesServiceLiveSpec`), build-toolchain.
 - **Used by**: webapi-api, webapi-app, webapi-search, webapi-standoff, webapi-ontology, webapi-export,
@@ -1116,6 +1133,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         Exceptions recorded in ADR-0013 Addendum 1's "Not yet in code": `CreateResourceV2Handler` uses the grant
         only for its first checks and then reads the caller and project from the request, and the in-use answer of
         resource delete and `candelete` lists every referencing resource IRI.
+    - `DescriptionValuesContractLive` reaches `KnoraProjectService` (webapi-admin) directly. It is a ratchet item
+        until a Projects contract exists - enforcement: review.
     - Planned exception to the gate ([ADR-0016](docs/adr/0016-bulk-import-saga.md) decision 6): this context's
         contract gains one operation that writes already validated resources without the per-write cardinality
         and link-target checks. Only Bulk Import's service identity (ADR-0014) may call it, and only with the id
@@ -1137,7 +1156,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         (`slice/resources/domain`) holds the pure file-value selection and type-of-data rules shared by
         `FairResourcesLive` and webapi-export's `ExportService` - enforcement: review.
     - A new cross-context read or write of this context's data is an operation in its provider contract,
-        `slice/resources/contract` (none exists yet), with a `<Contract>InMemory` double and a contract suite,
+        `slice/resources/contract`, with a `<Contract>InMemory` double and a contract suite, as
+        `DescriptionValuesContract` is (the template for the four homes of a contract: the contract in
+        `slice/<provider>/contract`, `<Contract>Live` in `slice/<provider>/service`, the suite and fixture in
+        `//modules/testkit:contract_suites`, `<Contract>InMemory` and its spec in webapi test scope, the Live spec in test-it),
         called from the consumer's own `slice/<consumer>/gateways` as `<Gateway>Live`
         ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) decisions 2, 3 and 9) -
         enforcement: review (`REVIEW.md`, cross-context checkbox). Until then outside callers use
@@ -2224,8 +2246,8 @@ status: planned
 - **Depends on**: build-toolchain; testkit, test scope only (`//modules/test-runner` in `:test`). No other
     inventory component; zero main-source deps, with RDF4J's `sparqlbuilder` present only as a test-scope
     escaping oracle.
-- **Used by**: 100 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (40: 37 files under
-    `slice/resources/repo`, plus `ReorderSlots`, `MetadataService` and `StandoffLink`), webapi-ontology (23
+- **Used by**: 108 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (45: 42 files under
+    `slice/resources/repo`, plus `ReorderSlots`, `MetadataService` and `DescriptionValuesContractLive`), webapi-ontology (25
     files under `slice/ontology/repo`), webapi-admin (17: permission and legal-info services,
     `ProjectExportService`, the `ReplaceUserIri*` maintenance actions, the `slice/admin/repo` queries and
     `*RepoLive` repos), webapi-triplestore (`TriplestoreService` and seven upgrade plugins), webapi-export
@@ -2422,11 +2444,13 @@ status: planned
     - test-it must not run concurrently with test-e2e or `test_gravsearch_span`, because of the fixed port
         and shared stable tmpdir - enforcement: structure (the `exclusive` tag serializes them).
     - Target (ADR-0011 decision 2): each provider contract ships a `<Contract>InMemory` double and a contract
-        suite run against both the real implementation and the double. None exist yet (no `slice/*/contract`
-        package in code). The ADR names no module for the suite, and the real-implementation run needs Fuseki
-        (integration, hence test-it). Today no shared home exists for one suite body: webapi's `src/test` is
-        the `scala_junit_test` `//modules/webapi:test`, not a library test-it can import, and webapi's tests
-        cannot depend on testkit - enforcement: review.
+        suite run against both the real implementation and the double. The first is
+        `DescriptionValuesContract`: its suite and fixture live in testkit (`slice/resources/contract`) but in
+        their own target `//modules/testkit:contract_suites`, which `//modules/webapi:test` depends on to run
+        the suite against `DescriptionValuesContractInMemory` (webapi test scope, with its spec); the Live spec
+        runs the same suite against Fuseki in test-it. webapi's tests must not depend on all of
+        `//modules/testkit`: both define `org.knora.webapi.GoldenTest`, in different shapes, and the clash
+        breaks every golden spec at runtime - enforcement: review.
     - Wiring: shared inventory. New specs are `*Spec`, `*IT` or `*Test`-suffixed files picked up by the
         `scala_junit_test` `srcs` glob; the only per-file registration is the exclude list for the isolated
         Gravsearch-span spec.
@@ -3082,7 +3106,12 @@ New work is registered in a shared inventory, not discovered from a reserved pat
     and a contract suite run against both); a consumer declares a gateway in `slice/<consumer>/gateways` and implements
     it there as `<Gateway>Live` by calling the contract; `core/LayersLive.scala` wires the provider's implementation to
     the contract and the gateway to it, with no adapter logic - enforcement: review (`REVIEW.md`, cross-context
-    checkbox), target: structure via Bazel visibility. No `contract` or `gateways` package exists yet. The earlier form,
+    checkbox), target: structure via Bazel visibility. The first is `DescriptionValuesContract`
+    (`slice/resources/contract`, `DescriptionValuesContractLive` in `slice/resources/service`, gateway
+    `slice/ontology/gateways/DescriptionValues`); it is the template. A contract has four homes: the contract in
+    `slice/<provider>/contract`, `<Contract>Live` in `slice/<provider>/service`, the suite and fixture in
+    `//modules/testkit:contract_suites`, `<Contract>InMemory` and its spec in webapi test scope, with the Live spec in test-it. The
+    earlier form,
     a consumer's `ports` trait with a provider-side `<Port>Live`, stays under the ratchet (decision 9) and gets no
     new members: webapi-fair's `FairResources`, `FairProjects`, `FairClasses` and `FairAssets` (adapters
     `FairResourcesLive`, `FairProjectsLive`, `FairClassesLive`, `FairAssetsLive` in their providers),
@@ -3091,7 +3120,10 @@ New work is registered in a shared inventory, not discovered from a reserved pat
 - A workflow that changes the state of several contexts is a saga owned by the context that owns its subject
     ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) decision 8): every check before the pivot, the
     pivot one transaction in the owner's store writing one step row per step, then idempotent steps retried until done
-    and a verify step. Bulk Import is the first ([ADR-0016](docs/adr/0016-bulk-import-saga.md)); none exists in code yet
+    and a verify step. Bulk Import is the first ([ADR-0016](docs/adr/0016-bulk-import-saga.md)); none exists in code yet.
+    The in-request deviation without step rows (ADR-0011 "Sagas without step rows") is allowed only when every step is
+    idempotent, the owner's own update comes last and sending the request again finishes a run that failed
+    part-way; `LiftDescriptionPropertyService` is its only user
     - enforcement: review, target: static-analysis (a model-checked saga specification and a crash test per saga).
 
 Enforcement: `structure` where the compiler forces registration, since a ZLayer that is not provided fails at
@@ -3129,7 +3161,7 @@ failure.
 | Importing another slice's `repo/*Query` class | Query internals become a de facto public surface, so the owning slice cannot change its persistence without breaking callers | An operation in the owning context's `contract` (with its `<Contract>InMemory` double and contract suite), called from a `<Gateway>Live` in your slice's `gateways`; `LayersLive` wires both ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md)). No new `ports` trait | review (`REVIEW.md`, cross-context checkbox) |
 | Raw SPARQL against the admin or permission graphs from another context | Two contexts encode the same graph shape, and an admin schema change silently breaks the other | An operation in the `contract` of Projects or Identity & Access, called under the caller's identity from a `<Gateway>Live` in your slice's `gateways` ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md), worked example 3) | review, ratchet |
 | Reading or writing another context's named graph | Two owners for one graph means no single answer to who changed it, and extraction becomes impossible | An operation in the graph owner's `contract`, reached through your gateway; whole-graph movement by Project Migration is the only exception (decision 10) | review ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md)) |
-| One transaction across contexts, or one context writing another's state to finish a workflow | Couples the contexts' state and release, cannot run for hours, and a crash leaves another context half-written | A saga owned by the subject's owner: checks before the pivot, one pivot transaction writing step rows, idempotent retried steps, a verify step ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) decision 8, [ADR-0016](docs/adr/0016-bulk-import-saga.md)) | review |
+| One transaction across contexts, or one context writing another's state to finish a workflow | Couples the contexts' state and release, cannot run for hours, and a crash leaves another context half-written | A saga owned by the subject's owner: checks before the pivot, one pivot transaction writing step rows, idempotent retried steps, a verify step ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) decision 8, [ADR-0016](docs/adr/0016-bulk-import-saga.md)). In-request deviation without step rows: only with idempotent steps, the owner's update last and a resend that finishes a failed run; `LiftDescriptionPropertyService` is its only user | review |
 | A contract operation with its own failure cases, or one that reads as anonymous on behalf of a user | Each consumer handles each provider's errors its own way, and authorization is skipped without a trace | Two failures only, refused (never retried) and unavailable (retried); the caller, a user or a service identity, is a parameter of every operation and the provider authorizes it ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) decision 4) | review |
 | A new trait plus `*Live` for a plain domain service | Doubles the surface with no test seam to justify it, and the split gets copied as the house style | `final class` with `ZLayer.derive` in the companion; trait plus `*Live` only for repos and explicit test seams | review |
 | Hand-editing a generated fixture such as `knoraApiOntologyWithValueObjects.jsonld` | The generator and the fixture diverge silently, and the next regeneration reverts the edit | Regenerate via `OntologyFormatsE2ESpec` and commit the result | review |

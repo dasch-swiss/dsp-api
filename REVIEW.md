@@ -18,7 +18,7 @@ A change under `frontend/` is also reviewed against the app's checklist, [`front
 ### Services & API layering
 
 - [ ] New services are `final class (…)` with `ZLayer.derive` in the companion — **no** new trait + `*Live` split for plain domain services
-- [ ] Trait + `*Live` is acceptable only for repos and explicit test seams; any such new repo ships an in-memory companion at `modules/webapi/src/test/.../service/<Name>InMemory.scala`
+- [ ] Trait + `*Live` is acceptable only for repos and explicit test seams; any such new repo ships an in-memory companion at `modules/webapi/src/test/.../service/<Name>InMemory.scala`; the in-memory companion of a contract lives at `slice/<provider>/contract/<Contract>InMemory.scala` in webapi test scope
 - [ ] Endpoints split across the three tiers: `*Endpoints` (definition) → `*ServerEndpoints` (wiring) → `*RestService` (logic) — and registered in the API's aggregator (`AdminApiServerEndpoints` for admin)
 - [ ] **Endpoint policy (ADR-0013):** a new endpoint uses a policy-declaring factory and is not added to `endpoints-without-policy.txt`, and a commit that removes baseline lines lowers `baselineSize` in `EndpointPolicyE2ESpec` by as many; the declared `Policy` matches what the code enforces (a `ProjectAdmin` handler obtains its grant for the project the write targets); every `Public` and `Authenticated` reason justifies why no stronger rule applies; no slice re-sets `Policy.key` or calls `withInfo` (which replaces all attributes, the policy included; `//tools/lint:check_authz` enforces it); every role-based endpoint has an `AuthorizationMatrixE2ESpec` row or an `exempt` entry
 - [ ] No new entry in `tools/lint/api_imports_allowlist.txt`: domain code takes no DTO, codec or other type from `slice/api`
