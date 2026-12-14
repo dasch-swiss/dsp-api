@@ -1,0 +1,257 @@
+@prefix xsd:         <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:         <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:        <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix knora-base:  <http://www.knora.org/ontology/knora-base#> .
+@prefix knora-admin: <http://www.knora.org/ontology/knora-admin#> .
+@prefix standoff:    <http://www.knora.org/ontology/standoff#> .
+@prefix liftdesc:    <http://www.knora.org/ontology/0001/liftdesc#> .
+
+# Data of the lift description ontology (project 0001), loaded as the project's data graph by
+# DescriptionValuesContractLiveSpec and MaintenanceLiftDescriptionPropertyE2ESpec.
+
+<http://rdfh.ch/0001/lift-rich-1>
+    a                            liftdesc:RichPage ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
+    knora-base:creationDate      "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    liftdesc:hasRichNote         <http://rdfh.ch/0001/lift-rich-1/values/r1> ;
+    rdfs:label                   "Rich page 1" ;
+    knora-base:isDeleted         false .
+
+
+<http://rdfh.ch/0001/lift-rich-1/values/r1>
+    a                            knora-base:TextValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "jcosR2GwXVCeoT7bF4fCtg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:valueCreationDate "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Rich one" ;
+    knora-base:valueHasMapping   <http://rdfh.ch/standoff/mappings/StandardMapping> ;
+    knora-base:valueHasStandoff  <http://rdfh.ch/0001/lift-rich-1/values/r1/standoff/0>,
+                                 <http://rdfh.ch/0001/lift-rich-1/values/r1/standoff/1> ;
+    knora-base:valueHasMaxStandoffStartIndex "1"^^xsd:nonNegativeInteger .
+
+<http://rdfh.ch/0001/lift-rich-1/values/r1/standoff/0>
+    a                                   standoff:StandoffRootTag ;
+    knora-base:standoffTagHasStart      0 ;
+    knora-base:standoffTagHasEnd        8 ;
+    knora-base:standoffTagHasStartIndex 0 ;
+    knora-base:standoffTagHasUUID       "7f009a72-0f18-55d8-87dd-9d49f77099cc" .
+
+<http://rdfh.ch/0001/lift-rich-1/values/r1/standoff/1>
+    a                                    standoff:StandoffParagraphTag ;
+    knora-base:standoffTagHasStart       0 ;
+    knora-base:standoffTagHasEnd         8 ;
+    knora-base:standoffTagHasStartIndex  1 ;
+    knora-base:standoffTagHasStartParent <http://rdfh.ch/0001/lift-rich-1/values/r1/standoff/0> ;
+    knora-base:standoffTagHasUUID        "0b9288f8-ec46-53ee-89db-78a0351302e5" .
+
+
+<http://rdfh.ch/0001/lift-rich-2>
+    a                            liftdesc:RichPage ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
+    knora-base:creationDate      "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    liftdesc:hasRichNote         <http://rdfh.ch/0001/lift-rich-2/values/r2> ;
+    rdfs:label                   "Rich page 2" ;
+    knora-base:isDeleted         false .
+
+
+<http://rdfh.ch/0001/lift-rich-2/values/r2>
+    a                            knora-base:TextValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "tCfe0jf6WrGqmu4TAVfbcA"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:valueCreationDate "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Rich two" ;
+    knora-base:valueHasMapping   <http://rdfh.ch/standoff/mappings/StandardMapping> ;
+    knora-base:valueHasStandoff  <http://rdfh.ch/0001/lift-rich-2/values/r2/standoff/0>,
+                                 <http://rdfh.ch/0001/lift-rich-2/values/r2/standoff/1> ;
+    knora-base:valueHasMaxStandoffStartIndex "1"^^xsd:nonNegativeInteger .
+
+<http://rdfh.ch/0001/lift-rich-2/values/r2/standoff/0>
+    a                                   standoff:StandoffRootTag ;
+    knora-base:standoffTagHasStart      0 ;
+    knora-base:standoffTagHasEnd        8 ;
+    knora-base:standoffTagHasStartIndex 0 ;
+    knora-base:standoffTagHasUUID       "78d9e79f-23fa-5278-806b-3c477f6fc65e" .
+
+<http://rdfh.ch/0001/lift-rich-2/values/r2/standoff/1>
+    a                                    standoff:StandoffParagraphTag ;
+    knora-base:standoffTagHasStart       0 ;
+    knora-base:standoffTagHasEnd         8 ;
+    knora-base:standoffTagHasStartIndex  1 ;
+    knora-base:standoffTagHasStartParent <http://rdfh.ch/0001/lift-rich-2/values/r2/standoff/0> ;
+    knora-base:standoffTagHasUUID        "b7506b06-c047-5d60-87bf-f370a6dff348" .
+
+
+<http://rdfh.ch/0001/lift-plain-1>
+    a                            liftdesc:PlainPage ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
+    knora-base:creationDate      "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    liftdesc:hasPlainNote        <http://rdfh.ch/0001/lift-plain-1/values/p1> ;
+    rdfs:label                   "Plain page 1" ;
+    knora-base:isDeleted         false .
+
+
+<http://rdfh.ch/0001/lift-plain-1/values/p1>
+    a                            knora-base:TextValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "YH0mF_paVY-ygo7a-LmraA"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:hasTextValueType  knora-base:UnformattedText ;
+    knora-base:valueCreationDate "2026-11-10T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "First line\nSecond line" ;
+    knora-base:previousValue     <http://rdfh.ch/0001/lift-plain-1/values/p0> .
+
+
+<http://rdfh.ch/0001/lift-plain-1/values/p0>
+    a                            knora-base:TextValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:isDeleted         false ;
+    knora-base:hasTextValueType  knora-base:UnformattedText ;
+    knora-base:valueCreationDate "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Earlier text" .
+
+
+<http://rdfh.ch/0001/lift-plain-2>
+    a                            liftdesc:PlainPage ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
+    knora-base:creationDate      "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    liftdesc:hasPlainNote        <http://rdfh.ch/0001/lift-plain-2/values/p2> ;
+    liftdesc:hasPlainNote        <http://rdfh.ch/0001/lift-plain-2/values/pd> ;
+    knora-base:hasDescription    <http://rdfh.ch/0001/lift-plain-2/values/d1> ;
+    rdfs:label                   "Plain page 2" ;
+    knora-base:isDeleted         false .
+
+
+<http://rdfh.ch/0001/lift-plain-2/values/p2>
+    a                            knora-base:TextValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "osIE1yQ7Wz28QnffanR-dw"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:hasTextValueType  knora-base:UnformattedText ;
+    knora-base:valueCreationDate "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Second page" .
+
+
+<http://rdfh.ch/0001/lift-plain-2/values/pd>
+    a                            knora-base:TextValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "fE8es4yMWqWsfHN4alM8Pw"^^xsd:string ;
+    knora-base:isDeleted         true ;
+    knora-base:deleteDate        "2026-11-15T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:deletedBy         <http://rdfh.ch/users/root> ;
+    knora-base:valueCreationDate "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     1 ;
+    knora-base:valueHasString    "Removed text" .
+
+
+<http://rdfh.ch/0001/lift-plain-2/values/d1>
+    a                            knora-base:TextValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "v_7L08I2U86MpzZ4sDBqVg"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:valueCreationDate "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Existing description" ;
+    knora-base:valueHasMapping   <http://rdfh.ch/standoff/mappings/StandardMapping> ;
+    knora-base:valueHasStandoff  <http://rdfh.ch/0001/lift-plain-2/values/d1/standoff/0>,
+                                 <http://rdfh.ch/0001/lift-plain-2/values/d1/standoff/1> ;
+    knora-base:valueHasMaxStandoffStartIndex "1"^^xsd:nonNegativeInteger .
+
+<http://rdfh.ch/0001/lift-plain-2/values/d1/standoff/0>
+    a                                   standoff:StandoffRootTag ;
+    knora-base:standoffTagHasStart      0 ;
+    knora-base:standoffTagHasEnd        20 ;
+    knora-base:standoffTagHasStartIndex 0 ;
+    knora-base:standoffTagHasUUID       "fc6adc5d-c249-563b-b518-0fd005a3b05a" .
+
+<http://rdfh.ch/0001/lift-plain-2/values/d1/standoff/1>
+    a                                    standoff:StandoffParagraphTag ;
+    knora-base:standoffTagHasStart       0 ;
+    knora-base:standoffTagHasEnd         20 ;
+    knora-base:standoffTagHasStartIndex  1 ;
+    knora-base:standoffTagHasStartParent <http://rdfh.ch/0001/lift-plain-2/values/d1/standoff/0> ;
+    knora-base:standoffTagHasUUID        "935f7a78-446f-5df4-99f0-9e39c31d4201" .
+
+
+<http://rdfh.ch/0001/lift-custom-1>
+    a                            liftdesc:CustomPage ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
+    knora-base:creationDate      "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    liftdesc:hasCustomNote       <http://rdfh.ch/0001/lift-custom-1/values/c1> ;
+    rdfs:label                   "Custom page 1" ;
+    knora-base:isDeleted         false .
+
+
+<http://rdfh.ch/0001/lift-custom-1/values/c1>
+    a                            knora-base:TextValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "-hU-JKfkWEKOznE2Bo0W1w"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:valueCreationDate "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "Custom one" ;
+    knora-base:valueHasMapping   <http://rdfh.ch/projects/0001/mappings/custom> ;
+    knora-base:valueHasStandoff  <http://rdfh.ch/0001/lift-custom-1/values/c1/standoff/0>,
+                                 <http://rdfh.ch/0001/lift-custom-1/values/c1/standoff/1> ;
+    knora-base:valueHasMaxStandoffStartIndex "1"^^xsd:nonNegativeInteger .
+
+<http://rdfh.ch/0001/lift-custom-1/values/c1/standoff/0>
+    a                                   standoff:StandoffRootTag ;
+    knora-base:standoffTagHasStart      0 ;
+    knora-base:standoffTagHasEnd        10 ;
+    knora-base:standoffTagHasStartIndex 0 ;
+    knora-base:standoffTagHasUUID       "dda7ed34-520e-5038-b764-d3da977335f6" .
+
+<http://rdfh.ch/0001/lift-custom-1/values/c1/standoff/1>
+    a                                    standoff:StandoffParagraphTag ;
+    knora-base:standoffTagHasStart       0 ;
+    knora-base:standoffTagHasEnd         10 ;
+    knora-base:standoffTagHasStartIndex  1 ;
+    knora-base:standoffTagHasStartParent <http://rdfh.ch/0001/lift-custom-1/values/c1/standoff/0> ;
+    knora-base:standoffTagHasUUID        "5d380f1b-609e-58e1-8d9b-a8cc8c8fbbb5" .
+
+
+<http://rdfh.ch/0001/lift-count-1>
+    a                            liftdesc:CountPage ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions    "V knora-admin:UnknownUser|M knora-admin:ProjectMember" ;
+    knora-base:creationDate      "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    liftdesc:hasCount            <http://rdfh.ch/0001/lift-count-1/values/c1> ;
+    rdfs:label                   "Count page 1" ;
+    knora-base:isDeleted         false .
+
+<http://rdfh.ch/0001/lift-count-1/values/c1>
+    a                            knora-base:IntValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "Qq3dXfS9RbSv5KtXk0yWzA"^^xsd:string ;
+    knora-base:isDeleted         false ;
+    knora-base:valueCreationDate "2026-11-01T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasInteger   7 ;
+    knora-base:valueHasString    "7" .
