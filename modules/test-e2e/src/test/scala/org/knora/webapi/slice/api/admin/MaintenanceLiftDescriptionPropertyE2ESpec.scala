@@ -22,6 +22,7 @@ import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.OntologyConstants.Xsd
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.rdf.JsonLDDocument
+import org.knora.webapi.sharedtestdata.SharedTestDataADM.anythingAdminUser
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.rootUser
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyRequest
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyResponse
@@ -55,6 +56,8 @@ class MaintenanceLiftDescriptionPropertyE2ESpec extends E2EZSpec {
   private val richNote    = s"$ontologyIri#hasRichNote"
   private val plainNote   = s"$ontologyIri#hasPlainNote"
   private val customNote  = s"$ontologyIri#hasCustomNote"
+  private val countProp   = s"$ontologyIri#hasCount"
+  private val otherOnto   = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#title"
   private val liftUri     = uri"/admin/maintenance/projects/0001/lift-description-property"
 
   private val richPage1  = "http://rdfh.ch/0001/lift-rich-1"
@@ -150,6 +153,45 @@ class MaintenanceLiftDescriptionPropertyE2ESpec extends E2EZSpec {
 
   override val e2eSpec: Spec[env, Any] =
     suite("POST /admin/maintenance/projects/{shortcode}/lift-description-property")(
+      suite("authorization")(
+        test("returns 401 without authentication") {
+          TestApiClient
+            .postJson[Json, LiftDescriptionPropertyRequest](
+              liftUri,
+              LiftDescriptionPropertyRequest(IriDto(plainNote), LiftModeDto.Fold, Instant.EPOCH, Some(true)),
+            )
+            .map(response => assertTrue(response.code == StatusCode.Unauthorized))
+        },
+        test("returns 403 for an admin of the project who is not a system admin") {
+          TestApiClient
+            .postJson[Json, LiftDescriptionPropertyRequest](
+              liftUri,
+              LiftDescriptionPropertyRequest(IriDto(plainNote), LiftModeDto.Fold, Instant.EPOCH, Some(true)),
+              anythingAdminUser,
+            )
+            .map(response => assertTrue(response.code == StatusCode.Forbidden))
+        },
+      ),
+      suite("rejected requests")(
+        test("an unknown shortcode answers 403, as the project cannot be authorized") {
+          TestApiClient
+            .postJson[Json, LiftDescriptionPropertyRequest](
+              uri"/admin/maintenance/projects/FFFE/lift-description-property",
+              LiftDescriptionPropertyRequest(IriDto(plainNote), LiftModeDto.Fold, Instant.EPOCH, Some(true)),
+              rootUser,
+            )
+            .map(response => assertTrue(response.code == StatusCode.Forbidden))
+        },
+        test("a property of another project's ontology answers 403") {
+          TestApiClient
+            .postJson[Json, LiftDescriptionPropertyRequest](
+              liftUri,
+              LiftDescriptionPropertyRequest(IriDto(otherOnto), LiftModeDto.Fold, Instant.EPOCH, Some(true)),
+              rootUser,
+            )
+            .map(response => assertTrue(response.code == StatusCode.Forbidden))
+        },
+      ),
       suite("fold")(
         test("plain text: a dry run reports and changes nothing, then the lift folds into hasDescription") {
           for {
@@ -307,6 +349,22 @@ class MaintenanceLiftDescriptionPropertyE2ESpec extends E2EZSpec {
           } yield assertTrue(
             refusalOf(foldDry).contains("custom standoff mapping"),
             refusalOf(repDry).contains("custom standoff mapping"),
+            foldReal.code == StatusCode.BadRequest,
+            repReal.code == StatusCode.BadRequest,
+            before == after,
+          )
+        },
+        test("a property that does not take text refuses both modes") {
+          for {
+            _        <- reset
+            date     <- lastModificationDate
+            before   <- datasetState
+            foldDry  <- lift(countProp, LiftModeDto.Fold, date, dryRun = true).flatMap(_.assert200)
+            foldReal <- lift(countProp, LiftModeDto.Fold, date, dryRun = false)
+            repReal  <- lift(countProp, LiftModeDto.Reparent, date, dryRun = false)
+            after    <- datasetState
+          } yield assertTrue(
+            refusalOf(foldDry).contains("does not take text values"),
             foldReal.code == StatusCode.BadRequest,
             repReal.code == StatusCode.BadRequest,
             before == after,
