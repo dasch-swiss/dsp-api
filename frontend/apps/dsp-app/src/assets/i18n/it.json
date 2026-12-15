@@ -862,9 +862,6 @@
       "deleteProperty": "Elimina proprietà",
       "deletePropertyConfirm": "Eliminare la proprietà «{{property}}»? L’operazione è irreversibile.",
       "cannotDeleteProperty": "«{{property}}» non può essere eliminata finché una classe o un valore la usa.",
-      "cardinalityBlocked": "Risorse esistenti non vi si adattano",
-      "cardinalitySaved": "«{{property}}» in «{{class}}»: {{cardinality}}",
-      "undo": "Annulla",
       "propertyShared": "{{count}} classi usano questa proprietà ({{classes}}). Le modifiche valgono per tutte.",
       "andMore": "{{names}} e altre {{count}}",
       "findInCards": "Cerca classi e proprietà",
@@ -875,12 +872,6 @@
       "orderSaved": "Il nuovo ordine è salvato.",
       "showMore": "Mostra altri {{count}}",
       "showLess": "Mostra meno",
-      "cardinality": {
-        "requiredOne": "Obbligatorio, un valore",
-        "optionalOne": "Facoltativo, un valore",
-        "requiredMultiple": "Obbligatorio, più valori",
-        "optionalMultiple": "Facoltativo, più valori"
-      },
       "createVocabulary": "Crea vocabolario controllato",
       "createClass": "Crea classe di risorsa",
       "createProperty": "Crea proprietà",

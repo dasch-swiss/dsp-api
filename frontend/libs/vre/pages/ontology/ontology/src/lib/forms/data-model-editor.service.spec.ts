@@ -2,7 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   ApiResponseError,
   Cardinality,
@@ -23,7 +22,7 @@ import { LocalizationService, OntologyService } from '@dasch-swiss/vre/shared/ap
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { DialogService } from '@dasch-swiss/vre/ui/ui';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, EMPTY, firstValueFrom, NEVER, of, throwError } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, NEVER, of, throwError } from 'rxjs';
 import { DataModelEditorService } from './data-model-editor.service';
 
 const ONTO = 'http://api.test.dasch.swiss/ontology/0810/test/v2';
@@ -109,7 +108,6 @@ describe('DataModelEditorService', () => {
       providers: [
         DataModelEditorService,
         { provide: MatDialog, useValue: { open: openDialog } },
-        { provide: MatSnackBar, useValue: { open: () => ({ onAction: () => EMPTY }) } },
         { provide: ErrorHandler, useValue: errorHandler },
         { provide: DialogService, useValue: {} },
         { provide: TranslateService, useValue: { instant: (key: string) => key } },
@@ -174,6 +172,18 @@ describe('DataModelEditorService', () => {
       [AUTHOR, Cardinality._0_n],
       [PAGES, Cardinality._0_1],
     ]);
+  });
+
+  it('saves a cardinality without a snackbar', async () => {
+    jest
+      .spyOn(api.v2.onto, 'replaceCardinalityOfResourceClass')
+      .mockReturnValue(of(new ResourceClassDefinitionWithAllLanguages()));
+    openDialog.mockReturnValue({ backdropClick: () => NEVER, afterClosed: () => of(true) });
+    const service = TestBed.inject(DataModelEditorService);
+
+    await firstValueFrom(service.setCardinality(BOOK, AUTHOR, Cardinality._0_n));
+
+    expect(TestBed.inject(NotificationService).openSnackBar).not.toHaveBeenCalled();
   });
 
   it('leaves out the link value of a link property from another ontology, read from that ontology', async () => {
