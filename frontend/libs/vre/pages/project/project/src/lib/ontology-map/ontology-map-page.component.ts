@@ -102,6 +102,7 @@ const LEVEL_LABELS_KEY = 'dsp-ontology-map-level-labels';
 /** The widest screen, in CSS px, on which the graph uses the whole width; see `fullWidth`. */
 const FULL_WIDTH_UP_TO = 2560;
 const LABELS_KEY = 'dsp-ontology-map-labels';
+const KEEP_PLACES_KEY = 'dsp-ontology-map-keep-places';
 
 const LABEL_OPTIONS: GraphLabels[] = ['labels', 'names', 'both'];
 
@@ -149,6 +150,7 @@ const SIZES: GraphSize[] = ['small', 'normal', 'large'];
                 #mainGraph
                 class="view"
                 [remember]="true"
+                [keepPlaces]="keepPlaces()"
                 [graph]="graphShown() ?? graph"
                 [emptyText]="graph.nodes.length ? 'pages.ontologyMap.graphNoMatch' : 'pages.ontologyMap.graphEmpty'"
                 [selectedIri]="classIri()"
@@ -386,7 +388,10 @@ const SIZES: GraphSize[] = ['small', 'normal', 'large'];
                       </button>
                     }
                     @for (
-                      option of [{ section: 'links', key: 'levelLabels', cy: 'level-labels', on: levelLabels() }];
+                      option of [
+                        { section: 'links', key: 'levelLabels', cy: 'level-labels', on: levelLabels() },
+                        { section: 'layout', key: 'keepPlaces', cy: 'keep-places', on: keepPlaces() },
+                      ];
                       track option.key
                     ) {
                       <hr class="menu-divider" />
@@ -456,6 +461,16 @@ const SIZES: GraphSize[] = ['small', 'normal', 'large'];
                   matTooltipPosition="left"
                   (click)="graphView()?.fit()">
                   <mat-icon>fit_screen</mat-icon>
+                </button>
+                <button
+                  type="button"
+                  class="tool"
+                  data-cy="ontology-map-rearrange"
+                  [attr.aria-label]="m + '.rearrange' | translate"
+                  [matTooltip]="m + '.rearrange' | translate"
+                  matTooltipPosition="left"
+                  (click)="graphView()?.rearrange()">
+                  <mat-icon>auto_fix_high</mat-icon>
                 </button>
               </div>
               @if (panelIri(); as openIri) {
@@ -539,6 +554,11 @@ export class OntologyMapPageComponent {
   readonly size = signal<GraphSize>(SIZES.find(size => size === readStored(SIZE_KEY)) ?? 'normal');
   /** Whether the graph draws link labels level, rather than along their line; remembered in this browser. */
   readonly levelLabels = signal(readStored(LEVEL_LABELS_KEY) === 'true');
+  /**
+   * Whether a filter leaves the classes still shown where they are, rather than laying them out anew; on unless
+   * switched off, remembered in this browser.
+   */
+  readonly keepPlaces = signal(readStored(KEEP_PLACES_KEY) !== 'false');
   /** Islands show no frame on hover and cannot be dragged. */
   readonly islands = signal(false).asReadonly();
   /** A family's colour shows as a tab at the left of white boxes, rather than as their fill. */
@@ -1082,6 +1102,12 @@ export class OntologyMapPageComponent {
   /** A switch of the View options menu. */
   setViewOption(key: string, on: boolean): void {
     if (key === 'levelLabels') this.setLevelLabels(on);
+    if (key === 'keepPlaces') this.setKeepPlaces(on);
+  }
+
+  setKeepPlaces(keep: boolean): void {
+    this.keepPlaces.set(keep);
+    store(KEEP_PLACES_KEY, String(keep));
   }
 
   /** Opens the export preview: the image as it will be, its settings, then copied or downloaded. */

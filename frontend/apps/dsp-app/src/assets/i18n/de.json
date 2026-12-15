@@ -744,7 +744,9 @@
       "viewMenu": {
         "textSize": "Textgrösse",
         "links": "Verknüpfungen",
-        "levelLabelsHint": "Leichter lesbar als entlang der Linie"
+        "levelLabelsHint": "Leichter lesbar als entlang der Linie",
+        "layout": "Anordnung",
+        "keepPlacesHint": "Beim Filtern von Klassen oder Eigenschaften bleibt die Anordnung des Diagramms nach Möglichkeit erhalten."
       },
       "propertyPanel": {
         "close": "Details der Eigenschaft schliessen",
@@ -831,7 +833,9 @@
         "filterBody": "Suchen Sie eine Klasse, oder blenden Sie Klassen und Verknüpfungen mit den Filtern ein und aus.",
         "exportTitle": "Diagramm exportieren",
         "exportBody": "Laden Sie das Diagramm als PNG oder SVG herunter, etwa für eine Publikation oder Präsentation."
-      }
+      },
+      "rearrange": "Neu anordnen",
+      "keepPlaces": "Positionen nach Möglichkeit beibehalten"
     },
     "dataModels": {
       "classActions": "Aktionen für {{class}}",
