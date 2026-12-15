@@ -118,6 +118,36 @@ interface KeptLayout {
  */
 const KEPT_LAYOUTS = new Map<string, KeptLayout>();
 
+/** Where a class was shown, and the scale and texts (`_drawKey`) it was drawn at there. */
+interface PlacedClass {
+  x: number;
+  y: number;
+  scale: number;
+  key: string;
+}
+
+/** How far, in model px, two class boxes may reach into each other before they count as overlapping. */
+const OVERLAP_TOLERANCE = 1;
+
+/** Whether any two of the classes' boxes overlap. */
+function overlapping(classes: NodeSingular[]): boolean {
+  // The boxes alone: a highlight's underlay or overlay reaches past them.
+  const boxes = classes.map(node =>
+    node.boundingBox({ includeLabels: false, includeOverlays: false, includeUnderlays: false })
+  );
+  return boxes.some((a, i) =>
+    boxes
+      .slice(i + 1)
+      .some(
+        b =>
+          a.x1 < b.x2 - OVERLAP_TOLERANCE &&
+          b.x1 < a.x2 - OVERLAP_TOLERANCE &&
+          a.y1 < b.y2 - OVERLAP_TOLERANCE &&
+          b.y1 < a.y2 - OVERLAP_TOLERANCE
+      )
+  );
+}
+
 let svgExtension: Promise<void> | undefined;
 
 /** Registers cytoscape-svg once, loaded only when a graph is first exported as SVG. */
@@ -728,6 +758,11 @@ export class OntologyGraphComponent {
    * another tab; only in memory, so reloading the page lays it out afresh. The diagram's, not a copy drawn to export.
    */
   readonly remember = input(false);
+  /**
+   * Whether other classes, as after a filter, are shown where they were last placed rather than laid out anew, so the
+   * classes still shown do not move; see `_place`. `rearrange` lays them out anew.
+   */
+  readonly keepPlaces = input(false);
   /** What the open panel is about, a class or a link property, kept clear of the panel. */
   readonly panelFocus = input<{ kind: 'class' | 'property'; iri: string } | undefined>(undefined);
   /** Label for knora-api's "any resource" node, in the current language. */
@@ -765,6 +800,11 @@ export class OntologyGraphComponent {
   private _restored = false;
   /** The classes and links last laid out, to tell a new model from the same one handed over again. */
   private _shown = '';
+  /**
+   * Where each class was last shown, with the scale and texts it was drawn at, also once a filter hides it; see
+   * `_place`.
+   */
+  private readonly _places = new Map<string, PlacedClass>();
   /** The Cytoscape factory, once loaded, for layouts run apart from the graph shown. */
   private _cytoscape?: CytoscapeFactory;
   /** How much bigger than at scale 1 boxes, text and lines are drawn; see `graphScale`. */
@@ -974,8 +1014,9 @@ export class OntologyGraphComponent {
       }
     });
 
-    // Other classes or links replace every element and lay them out again; a new outline only restyles. The same
-    // classes and links, handed over again, change nothing: places the user dragged and the view stay.
+    // Other classes or links replace every element and, unless `keepPlaces` finds them all a place, lay them out
+    // again; a new outline only restyles. The same classes and links, handed over again, change nothing: places the
+    // user dragged and the view stay.
     effect(() => {
       const cy = this._cy();
       const graph = this.graph();
@@ -983,16 +1024,19 @@ export class OntologyGraphComponent {
       // Labels count too, so a class renamed in the edit dialog is drawn with its new name.
       const shown = `${graph.nodes.map(node => `${node.id}\t${node.label}`).join(' ')} ${graph.edges.map(edgeKey).join(' ')}`;
       if (shown === this._shown) return;
-      // The layout left is kept, to come back to: the classes shown before another filter, say.
+      // The layout left is kept, to come back to: the classes shown before another filter, say. Both read the classes
+      // still drawn, so they come before the elements are replaced.
       untracked(() => this._keep(cy));
+      untracked(() => this._notePlaces(cy));
       this._shown = shown;
       // Other classes: their links are grouped again.
       this._expanded.set(new Set());
       cy.elements().remove();
       cy.add(withLabelsOnTop(untracked(() => this._elements())));
       measureIconBoxes(cy);
-      // Before the box has its size, the first size lays them out; laid out now, they would be again then.
-      if (this._sized) untracked(() => this._restore(cy) || this._arrange(cy));
+      // Before the box has its size, the first size lays them out; laid out now, they would be again then. Places come
+      // first, so classes stay where the user left them, over a layout kept from before for the same classes.
+      if (this._sized) untracked(() => this._place(cy) || this._restore(cy) || this._arrange(cy));
     });
     effect(() => {
       const cy = this._cy();
@@ -1151,9 +1195,13 @@ export class OntologyGraphComponent {
     this._route(cy);
   }
 
-  /** Lays the classes out over the whole box and fits them in it; dragged places are forgotten. */
+  /**
+   * Lays the classes out over the whole box and fits them in it; dragged places are forgotten, and so are the places
+   * of classes a filter hides, which belong to the layout replaced; see `_place`.
+   */
   private _arrange(cy: Core): void {
     if (cy.elements().empty()) return;
+    this._places.clear();
     // Lay out at scale 1, so the scale changes how big things are drawn, not how far apart they are.
     cy.style(this._style(1));
     arrangeIslands(cy, this._cytoscape!, 1, this._aspect(cy), this._labelWidth());
@@ -1164,14 +1212,55 @@ export class OntologyGraphComponent {
 
   /** What `_keep` keeps the layout under: the classes and links shown, and the texts and size they are drawn with. */
   private _layoutKey(): string {
-    return [
-      this._shown,
-      this.size(),
-      this._screenScale(),
-      this.labels(),
-      this.levelLabels(),
-      this.showProperties(),
-    ].join('|');
+    return [this._shown, this._drawKey()].join('|');
+  }
+
+  /** The texts and size classes are drawn with, which set how big their boxes are. */
+  private _drawKey(): string {
+    return untracked(() =>
+      [this.size(), this._screenScale(), this.labels(), this.levelLabels(), this.showProperties()].join('|')
+    );
+  }
+
+  /** Notes where the classes shown are, for `_place`; once laid out, as before that they have no place yet. */
+  private _notePlaces(cy: Core): void {
+    if (!this.laidOut()) return;
+    const key = this._drawKey();
+    cy.nodes()
+      .filter(node => !node.isParent())
+      .forEach(node => {
+        this._places.set(node.id(), { ...node.position(), scale: this._scale, key });
+      });
+  }
+
+  /**
+   * With `keepPlaces`, shows the classes where they were last shown, so those still shown after a filter stay where
+   * they are, and those it brings back come back where they were; then fits them in the box. Places last as long as
+   * the layout they were taken from: `_arrange` and `_restore` forget them. `false`, leaving them to be laid out, when
+   * one has no place, was placed with other texts or at another scale, or would overlap another, as after moving a
+   * class where a hidden one was. It moves the classes before it can tell an overlap, so `false` must be followed by
+   * `_restore` or `_arrange`.
+   */
+  private _place(cy: Core): boolean {
+    if (!untracked(() => this.keepPlaces()) || !this.laidOut()) return false;
+    const classes = cy.nodes(':childless').toArray();
+    const key = this._drawKey();
+    const places: PlacedClass[] = [];
+    for (const node of classes) {
+      const place = this._places.get(node.id());
+      if (!place || place.key !== key || place.scale !== (places[0]?.scale ?? place.scale)) return false;
+      places.push(place);
+    }
+    if (!places.length) return false;
+    const scale = places[0].scale;
+    this._scale = scale;
+    cy.style(this._style(scale));
+    cy.batch(() => classes.forEach((node, i) => node.position({ x: places[i].x, y: places[i].y })));
+    if (overlapping(classes)) return false;
+    this._route(cy);
+    this._restored = false;
+    this._fit(cy);
+    return true;
   }
 
   /** Keeps the layout shown, places, scale and view, in memory for `_restore`; see `remember`. */
@@ -1219,6 +1308,8 @@ export class OntologyGraphComponent {
     this._keepInView(cy, false);
     this._dragged = kept.dragged;
     this._restored = true;
+    // Places of hidden classes belong to the layout replaced; see `_place`.
+    this._places.clear();
     this._revealWhenSettled();
     return true;
   }
@@ -1549,5 +1640,11 @@ export class OntologyGraphComponent {
   fit(): void {
     const cy = this._cy();
     if (cy) this._fit(cy);
+  }
+
+  /** Lays the classes shown out anew, as on load, forgetting where they were moved or kept from before a filter. */
+  rearrange(): void {
+    const cy = this._cy();
+    if (cy) this._arrange(cy);
   }
 }

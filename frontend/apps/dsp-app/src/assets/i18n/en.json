@@ -744,7 +744,9 @@
       "viewMenu": {
         "textSize": "Text size",
         "links": "Links",
-        "levelLabelsHint": "Easier to read than along the line"
+        "levelLabelsHint": "Easier to read than along the line",
+        "layout": "Layout",
+        "keepPlacesHint": "Filtering classes or properties will maintain the diagram's layout if possible."
       },
       "propertyPanel": {
         "close": "Close the property details",
@@ -831,7 +833,9 @@
         "filterBody": "Search for a class, or show and hide classes and links with the filters.",
         "exportTitle": "Export the diagram",
         "exportBody": "Download the diagram as PNG or SVG, for example for a publication or presentation."
-      }
+      },
+      "rearrange": "Re-arrange",
+      "keepPlaces": "Keep positions if possible"
     },
     "dataModels": {
       "classActions": "Actions for {{class}}",

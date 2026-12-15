@@ -744,7 +744,9 @@
       "viewMenu": {
         "textSize": "Dimensione del testo",
         "links": "Collegamenti",
-        "levelLabelsHint": "Più leggibili che lungo la linea"
+        "levelLabelsHint": "Più leggibili che lungo la linea",
+        "layout": "Disposizione",
+        "keepPlacesHint": "Filtrando classi o proprietà, la disposizione del diagramma viene mantenuta se possibile."
       },
       "propertyPanel": {
         "close": "Chiudi i dettagli della proprietà",
@@ -831,7 +833,9 @@
         "filterBody": "Cerca una classe, oppure mostra e nascondi classi e collegamenti con i filtri.",
         "exportTitle": "Esporta il diagramma",
         "exportBody": "Scarica il diagramma come PNG o SVG, per esempio per una pubblicazione o una presentazione."
-      }
+      },
+      "rearrange": "Riordina",
+      "keepPlaces": "Mantieni le posizioni se possibile"
     },
     "dataModels": {
       "classActions": "Azioni per {{class}}",

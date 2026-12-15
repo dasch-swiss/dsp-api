@@ -744,7 +744,9 @@
       "viewMenu": {
         "textSize": "Taille du texte",
         "links": "Liens",
-        "levelLabelsHint": "Plus lisibles que le long de la ligne"
+        "levelLabelsHint": "Plus lisibles que le long de la ligne",
+        "layout": "Disposition",
+        "keepPlacesHint": "Le filtrage des classes ou des propriétés conserve si possible la disposition du diagramme."
       },
       "propertyPanel": {
         "close": "Fermer les détails de la propriété",
@@ -831,7 +833,9 @@
         "filterBody": "Recherchez une classe, ou affichez et masquez des classes et des liens avec les filtres.",
         "exportTitle": "Exporter le diagramme",
         "exportBody": "Téléchargez le diagramme en PNG ou en SVG, par exemple pour une publication ou une présentation."
-      }
+      },
+      "rearrange": "Réorganiser",
+      "keepPlaces": "Conserver les positions si possible"
     },
     "dataModels": {
       "classActions": "Actions pour {{class}}",
