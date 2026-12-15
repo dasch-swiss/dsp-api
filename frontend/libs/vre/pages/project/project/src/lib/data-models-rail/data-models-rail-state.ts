@@ -49,6 +49,8 @@ export class DataModelsRailState {
     const ontologies = this.ontologies();
     return ontologies.find(o => OntologyService.getOntologyNameFromIri(o.iri) === name) ?? ontologies[0];
   });
+  /** Whether the project, once read, has no data model: then there is nothing to list, and nothing can be created in one. */
+  readonly noDataModel = computed(() => this.loaded() && this.ontologies().length === 0);
   private readonly _graphsByIri = toSignal(this._graphs.graphs$);
   /** The tab whose sections these are: Data models. */
   tab: string = RouteConstants.dataModels;

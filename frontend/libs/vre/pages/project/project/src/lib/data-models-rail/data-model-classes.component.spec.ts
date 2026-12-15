@@ -100,3 +100,57 @@ describe('DataModelClassesComponent, saving a new order', () => {
     expect(overlay()).toBeTruthy();
   });
 });
+
+describe('DataModelClassesComponent, a project without a data model', () => {
+  const render = (state: { loaded: boolean; noDataModel: boolean }) => {
+    TestBed.configureTestingModule({
+      imports: [DataModelClassesComponent],
+      providers: [
+        provideTranslateService(),
+        { provide: LiveAnnouncer, useValue: { announce: jest.fn() } },
+        { provide: ProjectPageService, useValue: { reloadProject: jest.fn() } },
+        { provide: DATA_MODEL_EDITOR, useValue: {} as Partial<DataModelEditor> },
+        {
+          provide: DataModelsRailState,
+          useValue: {
+            classRows: signal<ClassRow[]>([]),
+            canEdit: signal(true),
+            loaded: signal(state.loaded),
+            noDataModel: signal(state.noDataModel),
+            graph: signal(undefined),
+            descriptionsEnabled: signal(false),
+            selected: signal(undefined),
+            labelOf: (iri: string) => iri,
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(DataModelClassesComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return {
+      message: el.querySelector('[data-cy="data-model-classes-no-data-model"]'),
+      create: el.querySelector('[data-cy="data-model-classes-create"]'),
+      search: el.querySelector('[data-cy="data-model-classes-search"]'),
+    };
+  };
+
+  it('says so and offers no class to create', () => {
+    const { message, create, search } = render({ loaded: true, noDataModel: true });
+    expect(message).toBeTruthy();
+    expect(create).toBeNull();
+    expect(search).toBeNull();
+  });
+
+  it('offers a class to create when there is one', () => {
+    const { message, create } = render({ loaded: true, noDataModel: false });
+    expect(message).toBeNull();
+    expect(create).toBeTruthy();
+  });
+
+  it('says nothing yet while the data models are read, and keeps the search to focus', () => {
+    const { message, search } = render({ loaded: false, noDataModel: false });
+    expect(message).toBeNull();
+    expect(search).toBeTruthy();
+  });
+});

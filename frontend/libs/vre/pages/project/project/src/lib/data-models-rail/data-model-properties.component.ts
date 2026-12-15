@@ -119,357 +119,365 @@ const COLUMN_LABELS: Record<Column, string> = {
     <div class="section">
       <div class="head">
         <h2>{{ r + '.properties' | translate }}</h2>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
-          <mat-icon matPrefix>search</mat-icon>
-          <input
-            #search
-            matInput
-            data-cy="data-model-properties-search"
-            [placeholder]="r + '.findProperty' | translate"
-            [attr.aria-label]="r + '.findProperty' | translate"
-            (input)="typed.set(search.value)" />
-        </mat-form-field>
-        <!-- Which columns show, as in the Data tab's table. -->
-        <app-table-view-options
-          class="view-options"
-          [entries]="columnEntries()"
-          [showRowHeight]="false"
-          (columnVisibilityChanged)="showColumn($event.key, $event.isVisible)"
-          (allColumnsVisibilityChanged)="columns.showAll($event)" />
-        <!-- For editors, at the head's right end: a property of the type picked, for no class yet, made in the data model
+        @if (!state.noDataModel()) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+            <mat-icon matPrefix>search</mat-icon>
+            <input
+              #search
+              matInput
+              data-cy="data-model-properties-search"
+              [placeholder]="r + '.findProperty' | translate"
+              [attr.aria-label]="r + '.findProperty' | translate"
+              (input)="typed.set(search.value)" />
+          </mat-form-field>
+          <!-- Which columns show, as in the Data tab's table. -->
+          <app-table-view-options
+            class="view-options"
+            [entries]="columnEntries()"
+            [showRowHeight]="false"
+            (columnVisibilityChanged)="showColumn($event.key, $event.isVisible)"
+            (allColumnsVisibilityChanged)="columns.showAll($event)" />
+          <!-- For editors, at the head's right end: a property of the type picked, for no class yet, made in the data model
              editor's dialog. -->
-        @if (canCreate()) {
-          <button
-            mat-flat-button
-            color="primary"
-            type="button"
-            class="create"
-            data-cy="data-model-properties-create"
-            [matMenuTriggerFor]="createMenu">
-            <mat-icon>add</mat-icon>
-            {{ r + '.createProperty' | translate }}
-          </button>
-          <mat-menu #createMenu="matMenu">
-            @for (category of propertyTypes; track category.group) {
-              <button mat-menu-item type="button" [matMenuTriggerFor]="typeMenu">{{ category.group }}</button>
-              <mat-menu #typeMenu="matMenu">
-                @for (type of category.elements; track type.label) {
-                  <button
-                    mat-menu-item
-                    type="button"
-                    [attr.data-cy]="'data-model-properties-create-' + type.label"
-                    (click)="createProperty(type)">
-                    <mat-icon>{{ type.icon }}</mat-icon>
-                    {{ type.label }}
-                  </button>
-                }
-              </mat-menu>
-            }
-          </mat-menu>
+          @if (canCreate()) {
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              class="create"
+              data-cy="data-model-properties-create"
+              [matMenuTriggerFor]="createMenu">
+              <mat-icon>add</mat-icon>
+              {{ r + '.createProperty' | translate }}
+            </button>
+            <mat-menu #createMenu="matMenu">
+              @for (category of propertyTypes; track category.group) {
+                <button mat-menu-item type="button" [matMenuTriggerFor]="typeMenu">{{ category.group }}</button>
+                <mat-menu #typeMenu="matMenu">
+                  @for (type of category.elements; track type.label) {
+                    <button
+                      mat-menu-item
+                      type="button"
+                      [attr.data-cy]="'data-model-properties-create-' + type.label"
+                      (click)="createProperty(type)">
+                      <mat-icon>{{ type.icon }}</mat-icon>
+                      {{ type.label }}
+                    </button>
+                  }
+                </mat-menu>
+              }
+            </mat-menu>
+          }
         }
       </div>
 
-      <div
-        #box
-        class="table-box"
-        [class.scrolled]="scrolled()"
-        [class.more-right]="moreRight()"
-        (scroll)="onScroll($event)">
-        <table
-          mat-table
-          [dataSource]="rows()"
-          data-cy="data-model-properties"
-          [class.expanded]="expanded"
-          [style.width.px]="cols.tableWidth() + actionsWidth()"
-          cdkDropList
-          cdkDropListOrientation="horizontal"
-          cdkDropListElementContainer="thead tr"
-          [cdkDropListSortPredicate]="cols.canDropAt"
-          (cdkDropListDropped)="cols.drop($event)">
-          <ng-container matColumnDef="property" sticky>
-            <th
-              mat-header-cell
-              *matHeaderCellDef
-              class="frozen"
-              cdkDrag
-              cdkDragDisabled
-              [style.width.px]="cols.widthOf('property')"
-              [class.filtered]="namedAs().trim()">
-              <app-column-header
-                [columns]="cols"
-                column="property"
-                [label]="columnLabels.property"
-                [filtered]="!!namedAs().trim()"
-                filterCy="data-model-properties-filter-property"
-                resizeCy="data-model-properties-resize">
-                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="contains">
-                  <input
-                    #named
-                    matInput
-                    [placeholder]="r + '.contains' | translate"
-                    [attr.aria-label]="r + '.contains' | translate"
-                    [value]="namedAs()"
-                    (input)="namedAs.set(named.value)" />
-                </mat-form-field>
-                <button type="button" class="clear" (click)="namedAs.set('')">
-                  {{ r + '.clearFilter' | translate }}
-                </button>
-              </app-column-header>
-            </th>
-            <td mat-cell *matCellDef="let row" class="frozen" [title]="row.name">
-              <span class="labelled">
-                <span class="texts">
-                  <app-language-texts
-                    kind="label"
-                    cyPrefix="data-model-properties"
-                    [texts]="row.labels"
-                    [shown]="row.label"
-                    [owner]="row.label"
-                    [expanded]="expanded"
-                    [highlight]="nameTerms()" />
-                  @if (expanded) {
-                    <code class="name">
-                      @for (part of row.name | highlight: nameTerms(); track $index) {
-                        @if (part.match) {
-                          <mark>{{ part.text }}</mark>
-                        } @else {
-                          <span>{{ part.text }}</span>
+      @if (!state.noDataModel()) {
+        <div
+          #box
+          class="table-box"
+          [class.scrolled]="scrolled()"
+          [class.more-right]="moreRight()"
+          (scroll)="onScroll($event)">
+          <table
+            mat-table
+            [dataSource]="rows()"
+            data-cy="data-model-properties"
+            [class.expanded]="expanded"
+            [style.width.px]="cols.tableWidth() + actionsWidth()"
+            cdkDropList
+            cdkDropListOrientation="horizontal"
+            cdkDropListElementContainer="thead tr"
+            [cdkDropListSortPredicate]="cols.canDropAt"
+            (cdkDropListDropped)="cols.drop($event)">
+            <ng-container matColumnDef="property" sticky>
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                class="frozen"
+                cdkDrag
+                cdkDragDisabled
+                [style.width.px]="cols.widthOf('property')"
+                [class.filtered]="namedAs().trim()">
+                <app-column-header
+                  [columns]="cols"
+                  column="property"
+                  [label]="columnLabels.property"
+                  [filtered]="!!namedAs().trim()"
+                  filterCy="data-model-properties-filter-property"
+                  resizeCy="data-model-properties-resize">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="contains">
+                    <input
+                      #named
+                      matInput
+                      [placeholder]="r + '.contains' | translate"
+                      [attr.aria-label]="r + '.contains' | translate"
+                      [value]="namedAs()"
+                      (input)="namedAs.set(named.value)" />
+                  </mat-form-field>
+                  <button type="button" class="clear" (click)="namedAs.set('')">
+                    {{ r + '.clearFilter' | translate }}
+                  </button>
+                </app-column-header>
+              </th>
+              <td mat-cell *matCellDef="let row" class="frozen" [title]="row.name">
+                <span class="labelled">
+                  <span class="texts">
+                    <app-language-texts
+                      kind="label"
+                      cyPrefix="data-model-properties"
+                      [texts]="row.labels"
+                      [shown]="row.label"
+                      [owner]="row.label"
+                      [expanded]="expanded"
+                      [highlight]="nameTerms()" />
+                    @if (expanded) {
+                      <code class="name">
+                        @for (part of row.name | highlight: nameTerms(); track $index) {
+                          @if (part.match) {
+                            <mark>{{ part.text }}</mark>
+                          } @else {
+                            <span>{{ part.text }}</span>
+                          }
                         }
+                      </code>
+                    }
+                  </span>
+                </span>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="description">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                class="movable"
+                cdkDrag
+                [style.width.px]="cols.widthOf('description')"
+                [class.filtered]="describedAs().trim()">
+                <app-column-header
+                  [columns]="cols"
+                  column="description"
+                  [label]="columnLabels.description"
+                  [filtered]="!!describedAs().trim()"
+                  filterCy="data-model-properties-filter-description"
+                  resizeCy="data-model-properties-resize">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="contains">
+                    <input
+                      #contains
+                      matInput
+                      [placeholder]="r + '.contains' | translate"
+                      [attr.aria-label]="r + '.contains' | translate"
+                      [value]="describedAs()"
+                      (input)="describedAs.set(contains.value)" />
+                  </mat-form-field>
+                  <button type="button" class="clear" (click)="describedAs.set('')">
+                    {{ r + '.clearFilter' | translate }}
+                  </button>
+                </app-column-header>
+              </th>
+              <td mat-cell *matCellDef="let row" class="description">
+                <app-language-texts
+                  kind="description"
+                  cyPrefix="data-model-properties"
+                  [texts]="row.descriptions"
+                  [shown]="row.description"
+                  [owner]="row.label"
+                  [expanded]="expanded"
+                  [highlight]="descriptionTerms()" />
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="type">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                class="movable"
+                cdkDrag
+                [style.width.px]="cols.widthOf('type')"
+                [class.filtered]="types().size">
+                <app-column-header
+                  [columns]="cols"
+                  column="type"
+                  [label]="columnLabels.type"
+                  [filtered]="!!types().size"
+                  filterCy="data-model-properties-filter-type"
+                  resizeCy="data-model-properties-resize">
+                  <span class="filter-head">
+                    <span class="filter-heading">{{ columnLabels.type | translate }}</span>
+                    <button mat-button type="button" class="filter-all" (click)="toggleAll(types, typeOptions())">
+                      {{ (allTypesOn() ? r + '.deselectAll' : r + '.selectAll') | translate }}
+                    </button>
+                  </span>
+                  @for (option of typeOptions(); track option) {
+                    <mat-checkbox [checked]="types().has(option)" (change)="toggle(types, option)">
+                      <span class="option">
+                        <mat-icon>{{ option | propertyTypeIcon }}</mat-icon>
+                        {{ option | propertyTypeName }}
+                      </span>
+                    </mat-checkbox>
+                  }
+                </app-column-header>
+              </th>
+              <td mat-cell *matCellDef="let row">
+                <span class="type">
+                  <mat-icon>{{ row.type | propertyTypeIcon }}</mat-icon>
+                  <span>
+                    @for (part of row.type | propertyTypeName | highlight: searchTerms(); track $index) {
+                      @if (part.match) {
+                        <mark>{{ part.text }}</mark>
+                      } @else {
+                        <span>{{ part.text }}</span>
                       }
-                    </code>
-                  }
-                </span>
-              </span>
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="description">
-            <th
-              mat-header-cell
-              *matHeaderCellDef
-              class="movable"
-              cdkDrag
-              [style.width.px]="cols.widthOf('description')"
-              [class.filtered]="describedAs().trim()">
-              <app-column-header
-                [columns]="cols"
-                column="description"
-                [label]="columnLabels.description"
-                [filtered]="!!describedAs().trim()"
-                filterCy="data-model-properties-filter-description"
-                resizeCy="data-model-properties-resize">
-                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="contains">
-                  <input
-                    #contains
-                    matInput
-                    [placeholder]="r + '.contains' | translate"
-                    [attr.aria-label]="r + '.contains' | translate"
-                    [value]="describedAs()"
-                    (input)="describedAs.set(contains.value)" />
-                </mat-form-field>
-                <button type="button" class="clear" (click)="describedAs.set('')">
-                  {{ r + '.clearFilter' | translate }}
-                </button>
-              </app-column-header>
-            </th>
-            <td mat-cell *matCellDef="let row" class="description">
-              <app-language-texts
-                kind="description"
-                cyPrefix="data-model-properties"
-                [texts]="row.descriptions"
-                [shown]="row.description"
-                [owner]="row.label"
-                [expanded]="expanded"
-                [highlight]="descriptionTerms()" />
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="type">
-            <th
-              mat-header-cell
-              *matHeaderCellDef
-              class="movable"
-              cdkDrag
-              [style.width.px]="cols.widthOf('type')"
-              [class.filtered]="types().size">
-              <app-column-header
-                [columns]="cols"
-                column="type"
-                [label]="columnLabels.type"
-                [filtered]="!!types().size"
-                filterCy="data-model-properties-filter-type"
-                resizeCy="data-model-properties-resize">
-                <span class="filter-head">
-                  <span class="filter-heading">{{ columnLabels.type | translate }}</span>
-                  <button mat-button type="button" class="filter-all" (click)="toggleAll(types, typeOptions())">
-                    {{ (allTypesOn() ? r + '.deselectAll' : r + '.selectAll') | translate }}
-                  </button>
-                </span>
-                @for (option of typeOptions(); track option) {
-                  <mat-checkbox [checked]="types().has(option)" (change)="toggle(types, option)">
-                    <span class="option">
-                      <mat-icon>{{ option | propertyTypeIcon }}</mat-icon>
-                      {{ option | propertyTypeName }}
-                    </span>
-                  </mat-checkbox>
-                }
-              </app-column-header>
-            </th>
-            <td mat-cell *matCellDef="let row">
-              <span class="type">
-                <mat-icon>{{ row.type | propertyTypeIcon }}</mat-icon>
-                <span>
-                  @for (part of row.type | propertyTypeName | highlight: searchTerms(); track $index) {
-                    @if (part.match) {
-                      <mark>{{ part.text }}</mark>
-                    } @else {
-                      <span>{{ part.text }}</span>
                     }
+                  </span>
+                </span>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="pointsTo">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                class="movable"
+                cdkDrag
+                [style.width.px]="cols.widthOf('pointsTo')"
+                [class.filtered]="targets().size">
+                <app-column-header
+                  [columns]="cols"
+                  column="pointsTo"
+                  [label]="columnLabels.pointsTo"
+                  [filtered]="!!targets().size"
+                  filterCy="data-model-properties-filter-points-to"
+                  resizeCy="data-model-properties-resize">
+                  <span class="filter-head">
+                    <span class="filter-heading">{{ columnLabels.pointsTo | translate }}</span>
+                    <button mat-button type="button" class="filter-all" (click)="toggleAll(targets, targetOptions())">
+                      {{ (allTargetsOn() ? r + '.deselectAll' : r + '.selectAll') | translate }}
+                    </button>
+                  </span>
+                  @for (option of targetOptions(); track option) {
+                    <mat-checkbox [checked]="targets().has(option)" (change)="toggle(targets, option)">
+                      <!-- Plain names, as Used by lists them. -->
+                      @if (option === noTarget) {
+                        {{ r + '.noTarget' | translate }}
+                      } @else {
+                        {{ state.labelOf(option) }}
+                      }
+                    </mat-checkbox>
                   }
-                </span>
-              </span>
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="pointsTo">
-            <th
-              mat-header-cell
-              *matHeaderCellDef
-              class="movable"
-              cdkDrag
-              [style.width.px]="cols.widthOf('pointsTo')"
-              [class.filtered]="targets().size">
-              <app-column-header
-                [columns]="cols"
-                column="pointsTo"
-                [label]="columnLabels.pointsTo"
-                [filtered]="!!targets().size"
-                filterCy="data-model-properties-filter-points-to"
-                resizeCy="data-model-properties-resize">
-                <span class="filter-head">
-                  <span class="filter-heading">{{ columnLabels.pointsTo | translate }}</span>
-                  <button mat-button type="button" class="filter-all" (click)="toggleAll(targets, targetOptions())">
-                    {{ (allTargetsOn() ? r + '.deselectAll' : r + '.selectAll') | translate }}
-                  </button>
-                </span>
-                @for (option of targetOptions(); track option) {
-                  <mat-checkbox [checked]="targets().has(option)" (change)="toggle(targets, option)">
-                    <!-- Plain names, as Used by lists them. -->
-                    @if (option === noTarget) {
-                      {{ r + '.noTarget' | translate }}
-                    } @else {
-                      {{ state.labelOf(option) }}
-                    }
-                  </mat-checkbox>
+                </app-column-header>
+              </th>
+              <td mat-cell *matCellDef="let row">
+                <app-class-chips
+                  [iris]="row.linkTarget ? [row.linkTarget] : []"
+                  [expanded]="expanded"
+                  [highlight]="searchTerms()" />
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="usedBy">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                class="movable"
+                cdkDrag
+                [style.width.px]="cols.widthOf('usedBy')"
+                [class.filtered]="users().size">
+                <app-column-header
+                  [columns]="cols"
+                  column="usedBy"
+                  [label]="columnLabels.usedBy"
+                  [filtered]="!!users().size"
+                  menuPosition="before"
+                  filterCy="data-model-properties-filter-used-by"
+                  resizeCy="data-model-properties-resize">
+                  <span class="filter-head">
+                    <span class="filter-heading">{{ columnLabels.usedBy | translate }}</span>
+                    <button mat-button type="button" class="filter-all" (click)="toggleAll(users, userOptions())">
+                      {{ (allUsersOn() ? r + '.deselectAll' : r + '.selectAll') | translate }}
+                    </button>
+                  </span>
+                  @for (option of userOptions(); track option) {
+                    <mat-checkbox [checked]="users().has(option)" (change)="toggle(users, option)">{{
+                      state.labelOf(option)
+                    }}</mat-checkbox>
+                  }
+                </app-column-header>
+              </th>
+              <td mat-cell *matCellDef="let row">
+                @if (row.unused) {
+                  <span class="none" data-cy="data-model-properties-unused">{{
+                    r + '.notUsedByClass' | translate
+                  }}</span>
                 }
-              </app-column-header>
-            </th>
-            <td mat-cell *matCellDef="let row">
-              <app-class-chips
-                [iris]="row.linkTarget ? [row.linkTarget] : []"
-                [expanded]="expanded"
-                [highlight]="searchTerms()" />
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="usedBy">
-            <th
-              mat-header-cell
-              *matHeaderCellDef
-              class="movable"
-              cdkDrag
-              [style.width.px]="cols.widthOf('usedBy')"
-              [class.filtered]="users().size">
-              <app-column-header
-                [columns]="cols"
-                column="usedBy"
-                [label]="columnLabels.usedBy"
-                [filtered]="!!users().size"
-                menuPosition="before"
-                filterCy="data-model-properties-filter-used-by"
-                resizeCy="data-model-properties-resize">
-                <span class="filter-head">
-                  <span class="filter-heading">{{ columnLabels.usedBy | translate }}</span>
-                  <button mat-button type="button" class="filter-all" (click)="toggleAll(users, userOptions())">
-                    {{ (allUsersOn() ? r + '.deselectAll' : r + '.selectAll') | translate }}
-                  </button>
-                </span>
-                @for (option of userOptions(); track option) {
-                  <mat-checkbox [checked]="users().has(option)" (change)="toggle(users, option)">{{
-                    state.labelOf(option)
-                  }}</mat-checkbox>
-                }
-              </app-column-header>
-            </th>
-            <td mat-cell *matCellDef="let row">
-              @if (row.unused) {
-                <span class="none" data-cy="data-model-properties-unused">{{ r + '.notUsedByClass' | translate }}</span>
-              }
-              <app-class-chips
-                [iris]="row.usedBy"
-                [max]="maxUsedBy"
-                [expanded]="expanded"
-                [highlight]="searchTerms()" />
-            </td>
-          </ng-container>
-          <!-- Each property's actions, as icons shown on hover, kept in view at the end of the row. -->
-          <ng-container matColumnDef="actions" stickyEnd>
-            <th mat-header-cell *matHeaderCellDef class="actions-cell" [style.width.px]="actionsWidth()"></th>
-            <td
-              mat-cell
-              *matCellDef="let row"
-              class="actions-cell"
-              (click)="$event.stopPropagation()"
-              (keydown.enter)="$event.stopPropagation()">
-              <span class="row-actions">
-                @if (canEdit()) {
-                  <button
-                    mat-icon-button
-                    type="button"
-                    data-cy="data-model-properties-edit"
-                    [attr.aria-label]="r + '.editProperty' | translate"
-                    [matTooltip]="r + '.editProperty' | translate"
-                    (click)="edit(row.id)">
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                }
-                <!-- Deletes once the API says nothing uses the property; why not, on hover, otherwise. -->
-                @if (canEdit() && editing.canDelete) {
-                  @let check = deleteChecks().get(row.id);
-                  <span
-                    (mouseenter)="checkDelete(row.id)"
-                    [matTooltip]="
-                      (!check
-                        ? r + '.checkingDelete'
-                        : check.canDo
-                          ? r + '.deleteProperty'
-                          : r + '.cannotDeletePropertyShort'
-                      ) | translate
-                    ">
+                <app-class-chips
+                  [iris]="row.usedBy"
+                  [max]="maxUsedBy"
+                  [expanded]="expanded"
+                  [highlight]="searchTerms()" />
+              </td>
+            </ng-container>
+            <!-- Each property's actions, as icons shown on hover, kept in view at the end of the row. -->
+            <ng-container matColumnDef="actions" stickyEnd>
+              <th mat-header-cell *matHeaderCellDef class="actions-cell" [style.width.px]="actionsWidth()"></th>
+              <td
+                mat-cell
+                *matCellDef="let row"
+                class="actions-cell"
+                (click)="$event.stopPropagation()"
+                (keydown.enter)="$event.stopPropagation()">
+                <span class="row-actions">
+                  @if (canEdit()) {
                     <button
                       mat-icon-button
                       type="button"
-                      class="delete"
-                      data-cy="data-model-properties-delete"
-                      [attr.aria-label]="r + '.deleteProperty' | translate"
-                      [disabled]="!check?.canDo"
-                      (click)="deleteProperty(row)">
-                      <mat-icon>delete</mat-icon>
+                      data-cy="data-model-properties-edit"
+                      [attr.aria-label]="r + '.editProperty' | translate"
+                      [matTooltip]="r + '.editProperty' | translate"
+                      (click)="edit(row.id)">
+                      <mat-icon>edit</mat-icon>
                     </button>
-                  </span>
-                }
-              </span>
-            </td>
-          </ng-container>
-          <tr mat-header-row *matHeaderRowDef="shownColumns(); sticky: true"></tr>
-          <tr
-            mat-row
-            *matRowDef="let row; columns: shownColumns()"
-            (mouseenter)="checkDelete(row.id, true)"
-            (mouseleave)="cancelCheck()"
-            (focusin)="checkDelete(row.id)"
-            data-cy="data-model-properties-row"></tr>
-        </table>
-        @if (state.graph() && rows().length === 0) {
-          <p class="empty">{{ r + (state.propertyRows().length ? '.noMatch' : '.noModelProperties') | translate }}</p>
-        }
-      </div>
+                  }
+                  <!-- Deletes once the API says nothing uses the property; why not, on hover, otherwise. -->
+                  @if (canEdit() && editing.canDelete) {
+                    @let check = deleteChecks().get(row.id);
+                    <span
+                      (mouseenter)="checkDelete(row.id)"
+                      [matTooltip]="
+                        (!check
+                          ? r + '.checkingDelete'
+                          : check.canDo
+                            ? r + '.deleteProperty'
+                            : r + '.cannotDeletePropertyShort'
+                        ) | translate
+                      ">
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="delete"
+                        data-cy="data-model-properties-delete"
+                        [attr.aria-label]="r + '.deleteProperty' | translate"
+                        [disabled]="!check?.canDo"
+                        (click)="deleteProperty(row)">
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    </span>
+                  }
+                </span>
+              </td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="shownColumns(); sticky: true"></tr>
+            <tr
+              mat-row
+              *matRowDef="let row; columns: shownColumns()"
+              (mouseenter)="checkDelete(row.id, true)"
+              (mouseleave)="cancelCheck()"
+              (focusin)="checkDelete(row.id)"
+              data-cy="data-model-properties-row"></tr>
+          </table>
+          @if (state.graph() && rows().length === 0) {
+            <p class="empty">{{ r + (state.propertyRows().length ? '.noMatch' : '.noModelProperties') | translate }}</p>
+          }
+        </div>
+      } @else {
+        <p class="empty" data-cy="data-model-properties-no-data-model">{{ r + '.noDataModel' | translate }}</p>
+      }
     </div>
   `,
   styleUrl: './data-model-properties.component.css',
