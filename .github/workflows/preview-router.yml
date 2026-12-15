@@ -1,0 +1,97 @@
+# Deploys the preview router (tools/preview-router/README.md): the one Cloud Run service in front of the per-PR
+# previews, so every preview is served from one host. It is always present and the same for every pull request,
+# so it deploys from main only, when its files change, or by hand.
+name: Preview Router
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/preview-router/**'
+      - '.github/workflows/preview-router.yml'
+  workflow_dispatch:
+
+# app-cloud-run-pr-preview.yml derives the router's URL from this name: change them together.
+env:
+  SERVICE_NAME: preview
+
+jobs:
+  deploy:
+    name: Build and deploy the preview router
+    runs-on: ubuntu-latest
+    concurrency:
+      group: preview-router
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install Nix
+        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04  # v3.24.5
+
+      - name: Configure RBE
+        id: rbe
+        uses: ./.github/actions/bazel-rbe
+        with:
+          runner-endpoint: ${{ vars.REMOTEBUILD_RUNNER_ENDPOINT }}
+          ca-cert: ${{ secrets.REMOTEBUILD_CA_CERT }}
+          client-cert: ${{ secrets.REMOTEBUILD_CLIENT_CERT }}
+          client-key: ${{ secrets.REMOTEBUILD_CLIENT_KEY }}
+
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093  # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          token_format: 'access_token'
+
+      # oci_push reads the credentials it writes to ~/.docker/config.json.
+      - name: Log in to Artifact Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ${{ secrets.GCP_REGION }}-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+
+      - name: Build and push image
+        id: build
+        env:
+          BAZEL_FLAGS: ${{ steps.rbe.outputs.flags }} --lockfile_mode=error
+          REPOSITORY: ${{ secrets.GCP_ARTIFACT_REGISTRY }}/preview-router
+          TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086 # BAZEL_FLAGS is a list of flags
+          nix develop --command bazel run $BAZEL_FLAGS //tools/preview-router:push -- --repository "$REPOSITORY" --tag "$TAG"
+          echo "digest=$(nix develop --command crane digest "$REPOSITORY:$TAG")" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to Cloud Run
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d  # v3.0.1
+        with:
+          service: ${{ env.SERVICE_NAME }}
+          region: ${{ secrets.GCP_REGION }}
+          image: ${{ secrets.GCP_ARTIFACT_REGISTRY }}/preview-router@${{ steps.build.outputs.digest }}
+          wait: true
+          flags: >-
+            --port=8080
+            --allow-unauthenticated
+            --cpu=1
+            --memory=128Mi
+            --max-instances=2
+            --cpu-throttling
+
+      - name: Check the router answers
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          status=$(curl -s -o /dev/null -w '%{http_code}' "$URL/")
+          if [ "$status" != 404 ]; then
+            echo "::error::$URL/ answered $status, expected the router's own 404."
+            exit 1
+          fi
+          echo "Router live at $URL"
