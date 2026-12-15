@@ -911,6 +911,7 @@
       "notUsedByClass": "Von keiner Klasse verwendet",
       "noMatch": "Nichts entspricht der Suche.",
       "noLists": "Dieses Projekt hat noch keine Listen.",
+      "noDataModel": "Dieses Projekt hat noch kein Datenmodell.",
       "noClasses": "Dieses Datenmodell hat noch keine Ressourcenklassen.",
       "noClassesCreate": "Mit «Ressourcenklasse erstellen» legen Sie die erste an.",
       "noModelProperties": "Dieses Datenmodell hat noch keine Eigenschaften.",

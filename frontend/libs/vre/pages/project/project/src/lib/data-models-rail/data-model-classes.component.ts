@@ -62,81 +62,87 @@ const RELOAD_TIMEOUT_MS = 15_000;
           <h2>{{ r + '.classes' | translate }}</h2>
           <span class="subtitle">{{ state.selected()?.label }}</span>
         </div>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
-          <mat-icon matPrefix>search</mat-icon>
-          <input
-            #search
-            matInput
-            data-cy="data-model-classes-search"
-            [placeholder]="r + '.findInCards' | translate"
-            [attr.aria-label]="r + '.findInCards' | translate"
-            (input)="typed.set(search.value)" />
-        </mat-form-field>
-        <!-- For editors: a class of the kind picked, made in the data model editor's dialog. -->
-        @if (canCreate()) {
-          <button
-            mat-flat-button
-            color="primary"
-            type="button"
-            class="create"
-            data-cy="data-model-classes-create"
-            [matMenuTriggerFor]="createMenu">
-            <mat-icon>add</mat-icon>
-            {{ r + '.createClass' | translate }}
-          </button>
-          <mat-menu #createMenu="matMenu">
-            @for (kind of classKinds; track kind.iri) {
-              <button
-                mat-menu-item
-                type="button"
-                [attr.data-cy]="'data-model-classes-create-' + kind.label"
-                (click)="createClass(kind)">
-                <mat-icon>{{ kind.icon }}</mat-icon>
-                {{ kind.label }}
-              </button>
-            }
-          </mat-menu>
-        }
-        <div class="tools">
-          @if (rows().length) {
-            <button mat-button type="button" data-cy="data-model-class-cards-fold" (click)="toggleAllCards()">
-              <mat-icon>{{ allCardsOpen() ? 'unfold_less' : 'unfold_more' }}</mat-icon>
-              {{ (allCardsOpen() ? r + '.collapseAll' : r + '.expandAll') | translate }}
+        @if (!state.noDataModel()) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+            <mat-icon matPrefix>search</mat-icon>
+            <input
+              #search
+              matInput
+              data-cy="data-model-classes-search"
+              [placeholder]="r + '.findInCards' | translate"
+              [attr.aria-label]="r + '.findInCards' | translate"
+              (input)="typed.set(search.value)" />
+          </mat-form-field>
+          <!-- For editors: a class of the kind picked, made in the data model editor's dialog. -->
+          @if (canCreate()) {
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              class="create"
+              data-cy="data-model-classes-create"
+              [matMenuTriggerFor]="createMenu">
+              <mat-icon>add</mat-icon>
+              {{ r + '.createClass' | translate }}
             </button>
+            <mat-menu #createMenu="matMenu">
+              @for (kind of classKinds; track kind.iri) {
+                <button
+                  mat-menu-item
+                  type="button"
+                  [attr.data-cy]="'data-model-classes-create-' + kind.label"
+                  (click)="createClass(kind)">
+                  <mat-icon>{{ kind.icon }}</mat-icon>
+                  {{ kind.label }}
+                </button>
+              }
+            </mat-menu>
           }
-        </div>
-      </div>
-
-      <!-- Nothing to show: said under the title and the data model's name, above the cards. -->
-      @if (state.graph() && rows().length === 0) {
-        @if (state.classRows().length) {
-          <p class="empty">{{ r + '.noMatch' | translate }}</p>
-        } @else {
-          <!-- A new data model; for editors, how to add its first class. -->
-          <div class="empty" data-cy="data-model-classes-none">
-            <p class="none-title">{{ r + '.noClasses' | translate }}</p>
-            @if (canCreate()) {
-              <p class="none-hint">{{ r + '.noClassesCreate' | translate }}</p>
+          <div class="tools">
+            @if (rows().length) {
+              <button mat-button type="button" data-cy="data-model-class-cards-fold" (click)="toggleAllCards()">
+                <mat-icon>{{ allCardsOpen() ? 'unfold_less' : 'unfold_more' }}</mat-icon>
+                {{ (allCardsOpen() ? r + '.collapseAll' : r + '.expandAll') | translate }}
+              </button>
             }
           </div>
         }
-      }
+      </div>
 
-      <app-data-model-class-cards
-        class="cards-box"
-        [rows]="rows()"
-        [classes]="state.classRows()"
-        [labelOf]="labelOf"
-        [canEdit]="state.canEdit()"
-        [canReorder]="editing.canReorder"
-        [descriptionsEnabled]="state.descriptionsEnabled()"
-        [query]="query()"
-        [style.--card-width.px]="cardWidth()"
-        data-density="comfortable"
-        [(folded)]="foldedCards"
-        (reorder)="reorderProperties($event)"
-        (editClass)="edit($event)"
-        (editProperty)="editing.editProperty($event)" />
+      @if (!state.noDataModel()) {
+        <!-- Nothing to show: said under the title and the data model's name, above the cards. -->
+        @if (state.graph() && rows().length === 0) {
+          @if (state.classRows().length) {
+            <p class="empty">{{ r + '.noMatch' | translate }}</p>
+          } @else {
+            <!-- A new data model; for editors, how to add its first class. -->
+            <div class="empty" data-cy="data-model-classes-none">
+              <p class="none-title">{{ r + '.noClasses' | translate }}</p>
+              @if (canCreate()) {
+                <p class="none-hint">{{ r + '.noClassesCreate' | translate }}</p>
+              }
+            </div>
+          }
+        }
+
+        <app-data-model-class-cards
+          class="cards-box"
+          [rows]="rows()"
+          [classes]="state.classRows()"
+          [labelOf]="labelOf"
+          [canEdit]="state.canEdit()"
+          [canReorder]="editing.canReorder"
+          [descriptionsEnabled]="state.descriptionsEnabled()"
+          [query]="query()"
+          [style.--card-width.px]="cardWidth()"
+          data-density="comfortable"
+          [(folded)]="foldedCards"
+          (reorder)="reorderProperties($event)"
+          (editClass)="edit($event)"
+          (editProperty)="editing.editProperty($event)" />
+      } @else {
+        <p class="empty" data-cy="data-model-classes-no-data-model">{{ r + '.noDataModel' | translate }}</p>
+      }
     </div>
     @if (saving()) {
       <app-progress-indicator-overlay data-cy="data-model-classes-saving" />
