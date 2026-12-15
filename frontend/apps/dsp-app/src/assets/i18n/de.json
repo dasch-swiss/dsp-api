@@ -686,8 +686,7 @@
         "linksOnlyMany": "Nur {{count}} Arten von Verknüpfungen",
         "linksAllButOne": "Alle Verknüpfungen ausser {{names}}",
         "linksAllButNamed": "Alle Verknüpfungen ausser {{names}}",
-        "linksAllButMany": "Alle Verknüpfungen ausser {{count}} Arten",
-        "showAll": "Zurück zum ganzen Diagramm"
+        "linksAllButMany": "Alle Verknüpfungen ausser {{count}} Arten"
       },
       "dataModels": "Datenmodelle",
       "noDataModels": "Dieses Projekt hat noch kein Datenmodell.",

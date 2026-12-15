@@ -686,8 +686,7 @@
         "linksOnlyMany": "Only {{count}} kinds of links",
         "linksAllButOne": "Every link but {{names}}",
         "linksAllButNamed": "Every link but {{names}}",
-        "linksAllButMany": "Every link but {{count}} kinds",
-        "showAll": "Back to the full diagram"
+        "linksAllButMany": "Every link but {{count}} kinds"
       },
       "dataModels": "Data models",
       "noDataModels": "This project does not have any data model yet.",

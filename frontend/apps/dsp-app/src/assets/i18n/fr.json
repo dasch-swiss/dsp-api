@@ -686,8 +686,7 @@
         "linksOnlyMany": "Seulement {{count}} sortes de liens",
         "linksAllButOne": "Tous les liens sauf {{names}}",
         "linksAllButNamed": "Tous les liens sauf {{names}}",
-        "linksAllButMany": "Tous les liens sauf {{count}} sortes",
-        "showAll": "Retour au diagramme complet"
+        "linksAllButMany": "Tous les liens sauf {{count}} sortes"
       },
       "dataModels": "Modèles de données",
       "noDataModels": "Ce projet n'a pas encore de modèle de données.",

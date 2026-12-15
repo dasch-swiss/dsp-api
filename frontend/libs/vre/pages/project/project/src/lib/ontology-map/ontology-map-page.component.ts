@@ -11,7 +11,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { MatButton } from '@angular/material/button';
 import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
@@ -89,7 +88,7 @@ const sameFilter = (a: ListFilter, b: ListFilter) =>
 
 const classNameOf = (iri: string) => iri.substring(iri.lastIndexOf('#') + 1);
 
-/** How many classes or properties the filter banner names; past that, it counts them. */
+/** How many classes or properties the filter text names; past that, it counts them. */
 const MAX_NAMED = 3;
 
 // Renamed when the sizes moved up a step, so a size chosen before starts again from the new normal, the old large.
@@ -128,7 +127,6 @@ const SIZES: GraphSize[] = ['small', 'normal', 'large'];
     MatMenuContent,
     MatMenuItem,
     MatMenuTrigger,
-    MatButton,
     MatButtonToggle,
     MatButtonToggleGroup,
     MatSlideToggle,
@@ -315,17 +313,6 @@ const SIZES: GraphSize[] = ['small', 'normal', 'large'];
                       </ng-template>
                     </mat-menu>
                   </div>
-                  <!-- While a filter narrows the graph, right of the filters: what it shows, and the way back. -->
-                  @if (filterNote(); as note) {
-                    <div class="filter-note" role="status" data-cy="ontology-map-filter-note">
-                      <mat-icon>filter_alt</mat-icon>
-                      @let noteText = m + '.filterNote.' + note.key | translate: note.params;
-                      <span class="note-text" [title]="noteText">{{ noteText }}</span>
-                      <button mat-flat-button type="button" data-cy="ontology-map-show-all" (click)="clearFilters()">
-                        {{ m + '.filterNote.showAll' | translate }}
-                      </button>
-                    </div>
-                  }
                 </div>
 
                 <!-- How to show it, and the Export menu: top right, left of an open panel. -->
@@ -710,8 +697,9 @@ export class OntologyMapPageComponent {
   });
 
   /**
-   * What the banner over a narrowed graph says, under `filterNote` in the translations: only some classes with those
-   * they link to, all but some, only some links, or all but some links. The property filter wins, as in `graphShown`.
+   * What a narrowed graph shows, under `filterNote` in the translations, for the exported image: only some classes
+   * with those they link to, all but some, only some links, or all but some links. The property filter wins, as in
+   * `graphShown`.
    */
   readonly filterNote = computed<{ key: string; params: Record<string, string | number> } | undefined>(() => {
     if (!this.narrowed()) return undefined;
@@ -1124,7 +1112,7 @@ export class OntologyMapPageComponent {
     );
   }
 
-  /** What the graph is filtered on, as its banner says it, for the exported image; none unfiltered. */
+  /** What the graph is filtered on, for the exported image; none unfiltered. */
   private _filterLine(): string | undefined {
     const note = this.filterNote();
     if (!note) return undefined;

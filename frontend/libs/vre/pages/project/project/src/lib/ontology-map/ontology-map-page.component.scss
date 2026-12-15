@@ -65,53 +65,8 @@
   padding-left: 14px;
 }
 
-// Right of the filters, as tall as them: what the filter shows, and the way back.
-.filter-note {
-  // Shrinks, its text cut short, before it wraps under the filters.
-  flex: 1 1 0;
-  min-width: 360px;
-  max-width: max-content;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  box-sizing: border-box;
-  height: 42px;
-  padding: 0 6px 0 12px;
-  border-radius: 24px;
-  background: $yellow_50;
-  color: $yellow_900;
-  font-size: 13px;
-  box-shadow: 0 2px 10px rgba($black, 0.08);
-
-  mat-icon {
-    flex: none;
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-  }
-
-  .note-text {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  // A small pill, so the way back reads as an action of the note, not a page's main button.
-  button.mat-mdc-unelevated-button {
-    --mat-button-filled-container-height: 26px;
-    --mat-button-filled-horizontal-padding: 10px;
-    --mat-button-filled-label-text-size: 12px;
-    flex: none;
-    height: 26px;
-    border-radius: 13px;
-    background-color: $yellow_900;
-    color: $yellow_50;
-  }
-}
-
 .top-left {
-  // Takes the room left of the top right, for the filter note to use.
+  // Takes the room left of the top right, for the search and the filters.
   flex: 1 1 0;
   min-width: 0;
   display: flex;

@@ -686,8 +686,7 @@
         "linksOnlyMany": "Solo {{count}} tipi di collegamenti",
         "linksAllButOne": "Tutti i collegamenti tranne {{names}}",
         "linksAllButNamed": "Tutti i collegamenti tranne {{names}}",
-        "linksAllButMany": "Tutti i collegamenti tranne {{count}} tipi",
-        "showAll": "Torna al diagramma completo"
+        "linksAllButMany": "Tutti i collegamenti tranne {{count}} tipi"
       },
       "dataModels": "Modelli di dati",
       "noDataModels": "Questo progetto non ha ancora un modello di dati.",
