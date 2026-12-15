@@ -1,5 +1,18 @@
 # Changelog
 
+## [41.4.1](https://github.com/dasch-swiss/dsp-api/compare/v41.4.0...v41.4.1) (2026-12-15)
+
+
+### Maintenances
+
+* **ci:** Post a DSP-APP release to Google Chat despite the skipped change check (DEV-8574) ([94266e3](https://github.com/dasch-swiss/dsp-api/commit/94266e3d876ef7ed3029477def2c574c0ff0faad))
+* **ci:** Run no app suite for a non-CI app workflow or the app docs alone (DEV-8573) ([fbcf7e5](https://github.com/dasch-swiss/dsp-api/commit/fbcf7e55b5b36381dcb1c4f5fea781265be5a188))
+
+
+### Documentation
+
+* **admin:** Say the list candelete route answers for any list node (DEV-8154) ([da4bb14](https://github.com/dasch-swiss/dsp-api/commit/da4bb14b7b6d2e8a68e1d21d276e45ac28fd35fb))
+
 ## [41.4.0](https://github.com/dasch-swiss/dsp-api/compare/v41.3.0...v41.4.0) (2026-12-14)
 
 
