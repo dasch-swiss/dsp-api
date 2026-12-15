@@ -403,6 +403,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
     - A project identifier is a UUID in routes and an IRI in services. `ProjectService.IriToUuid` and `uuidToIri` are the only permitted conversion. `docs-only`
     - License captions are managed in `src/lib/description/license-captions-mapping.ts`. `docs-only`
     - The Data models pages edit only through `injectDataModelEditing()`, which calls the `DATA_MODEL_EDITOR` the app provides (`DataModelEditorService` in `vre/pages/ontology/ontology`); without it they only read. This library does not import the editor library. `structure`
+    - The class side panel (`ResourceClassPanelComponent`) is read-only, and only the Diagram (`OntologyMapPageComponent`) opens it, from the `panel` URL parameter. The Resource classes and Properties pages edit on their cards and table and show no panel. `review`
     - Export from `src/index.ts` only when a symbol is routed or consumed across a library boundary. `docs-only`
 - **Durable state**:
     - `ProjectPageService`, root-provided, holding `_currentProjectIdSubject`, `_reloadProjectSubject` and a mutable `_currentProject` written by a `tap` inside `currentProject$`. The synchronous getter throws if nothing has subscribed yet. Seeded by `ProjectPageGuard.canActivate`, so navigation order matters.

@@ -130,23 +130,6 @@ h3 {
   border-top: 1px solid $cool_gray_100;
 }
 
-// Where a dragged property lands.
-.drop-line {
-  height: 2px;
-  background: $primary;
-}
-
-.cdk-drag-animating,
-.props.cdk-drop-list-dragging .prop:not(.cdk-drag-placeholder) {
-  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
-}
-
-.add-property {
-  display: block;
-  margin: 0 -16px;
-  border-top: 1px solid $cool_gray_100;
-}
-
 // A footer across the panel, against its padding: pushed down when the panel is short, stuck to the bottom when
 // it scrolls.
 .actions {
@@ -159,12 +142,6 @@ h3 {
   gap: 8px;
   background: white;
   border-top: 1px solid $cool_gray_200;
-
-  // Deleting, in red, once possible.
-  .delete:not([disabled]) {
-    color: $red_800;
-    border-color: $red_800;
-  }
 
   button {
     --mat-button-filled-container-height: 36px;

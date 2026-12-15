@@ -68,11 +68,10 @@ export interface PropertyOrder {
 
 /**
  * Data models › Resource classes as cards: one box per class, with the kind of file its resources carry, then its
- * properties in their form order, one line each. A subclass
- * lists its own properties; those from its superclass fold into one row. Past {@link CARD_PROPERTIES}, "Show more" opens
- * the rest. A link's target opens its card. The text searched for is marked, and the rows it is in are opened. Editors
- * drag a class's own properties to another place. A card folds to its title. Its menu edits the class, or shows
- * its details in the side panel.
+ * properties in their form order, one line each. A subclass lists its own properties; those from its superclass fold
+ * into one row. Past {@link CARD_PROPERTIES}, "Show more" opens the rest. A link's target opens its card. The text
+ * searched for is marked, and the rows it is in are opened. Editors drag a class's own properties to another place. A
+ * card folds to its title. Its menu edits the class, opens its resources, copies its IRI or deletes it.
  */
 @Component({
   selector: 'app-data-model-class-cards',
@@ -151,7 +150,6 @@ export interface PropertyOrder {
           class="card"
           data-cy="data-model-class-card"
           [attr.data-iri]="row.id"
-          [class.selected]="row.id === selected()"
           [class.flash]="row.id === flashed()">
           <header class="card-head" (mouseenter)="checkDelete(row.id, true)" (mouseleave)="cancelCheck()">
             <span class="texts">
@@ -265,7 +263,7 @@ export interface PropertyOrder {
             } @else {
               <p class="none">{{ r + '.noProperties' | translate }}</p>
             }
-            <!-- For editors: a new property of a type, or one the project has, as in the class's panel. -->
+            <!-- For editors: a new property of a type, or one the project has. -->
             @if (canEdit()) {
               <div class="add-property">
                 <app-add-property-menu [classIri]="row.id" [row]="true" />
@@ -314,8 +312,6 @@ export class DataModelClassCardsComponent {
   readonly classes = input<ClassRow[]>();
   /** A class's label from its IRI, for superclasses and link targets. */
   readonly labelOf = input.required<(iri: string) => string>();
-  /** The class whose panel is open. */
-  readonly selected = input<string | undefined>(undefined);
   /** Whether an opened card offers "Add property": for those who may edit the data model. */
   readonly canEdit = input(false);
   /** Whether editors may drag a class's own properties to another place, where the editor can save it. */

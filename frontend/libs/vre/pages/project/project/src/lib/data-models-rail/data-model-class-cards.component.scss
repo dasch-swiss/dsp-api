@@ -19,7 +19,7 @@
   background: white;
   border: 1px solid $cool_gray_200;
   border-radius: 10px;
-  // A faint lift off the page, which the outline of a selected or flashed card replaces.
+  // A faint lift off the page, which the outline of a flashed card replaces.
   box-shadow:
     0 1px 3px rgba($cool_gray_900, 0.06),
     0 1px 2px rgba($cool_gray_900, 0.03);
@@ -28,13 +28,8 @@
   scroll-margin: 16px;
   transition: box-shadow 0.2s;
 
-  &.selected,
   &.flash {
     border-color: $primary;
-    box-shadow: 0 0 0 1px $primary;
-  }
-
-  &.flash {
     box-shadow: 0 0 0 3px rgba($primary, 0.35);
   }
 }

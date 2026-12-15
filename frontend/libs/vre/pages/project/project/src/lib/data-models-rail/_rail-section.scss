@@ -1,4 +1,4 @@
-// Styles the sections of the Data models tab share: the head, the search, the table box and the panel.
+// Styles the sections of the Data models tab share: the head, the search and the table box.
 @use 'config' as *;
 
 :host {
@@ -153,16 +153,4 @@
 .empty {
   margin: 0;
   padding: 16px;
-}
-
-// The panel floats over the right of the section, as over the graph, and over the table's sticky header (z-index
-// 100) too.
-.panel {
-  position: absolute;
-  z-index: 101;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 440px;
-  max-width: 50%;
 }
