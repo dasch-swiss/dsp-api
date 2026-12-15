@@ -862,9 +862,6 @@
       "deleteProperty": "Eigenschaft löschen",
       "deletePropertyConfirm": "Die Eigenschaft «{{property}}» löschen? Dies kann nicht rückgängig gemacht werden.",
       "cannotDeleteProperty": "«{{property}}» kann nicht gelöscht werden, solange eine Klasse oder ein Wert sie verwendet.",
-      "cardinalityBlocked": "Bestehende Ressourcen passen nicht dazu",
-      "cardinalitySaved": "«{{property}}» in «{{class}}»: {{cardinality}}",
-      "undo": "Rückgängig",
       "propertyShared": "{{count}} Klassen verwenden diese Eigenschaft ({{classes}}). Ihre Änderungen gelten für alle.",
       "andMore": "{{names}} und {{count}} weitere",
       "findInCards": "Klassen und Eigenschaften suchen",
@@ -875,12 +872,6 @@
       "orderSaved": "Die neue Reihenfolge ist gespeichert.",
       "showMore": "{{count}} weitere anzeigen",
       "showLess": "Weniger anzeigen",
-      "cardinality": {
-        "requiredOne": "Pflichtfeld, ein Wert",
-        "optionalOne": "Optional, ein Wert",
-        "requiredMultiple": "Pflichtfeld, mehrere Werte",
-        "optionalMultiple": "Optional, mehrere Werte"
-      },
       "createVocabulary": "Kontrolliertes Vokabular erstellen",
       "createClass": "Ressourcenklasse erstellen",
       "createProperty": "Eigenschaft erstellen",

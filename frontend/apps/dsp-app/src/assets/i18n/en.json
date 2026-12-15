@@ -862,9 +862,6 @@
       "deleteProperty": "Delete property",
       "deletePropertyConfirm": "Delete the property “{{property}}”? This cannot be undone.",
       "cannotDeleteProperty": "“{{property}}” cannot be deleted while a class or a value uses it.",
-      "cardinalityBlocked": "Existing resources don’t fit it",
-      "cardinalitySaved": "“{{property}}” in “{{class}}”: {{cardinality}}",
-      "undo": "Undo",
       "propertyShared": "{{count}} classes use this property ({{classes}}). Your changes apply to all of them.",
       "andMore": "{{names}} and {{count}} more",
       "findInCards": "Search classes and properties",
@@ -875,12 +872,6 @@
       "orderSaved": "The new order is saved.",
       "showMore": "Show {{count}} more",
       "showLess": "Show less",
-      "cardinality": {
-        "requiredOne": "Required, one value",
-        "optionalOne": "Optional, one value",
-        "requiredMultiple": "Required, multiple values",
-        "optionalMultiple": "Optional, multiple values"
-      },
       "createVocabulary": "Create controlled vocabulary",
       "createClass": "Create resource class",
       "createProperty": "Create property",

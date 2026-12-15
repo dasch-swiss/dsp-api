@@ -1,6 +1,5 @@
 import { createEnvironmentInjector, EnvironmentInjector, ErrorHandler, inject, Injectable } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   ApiResponseError,
   CanDoResponse,
@@ -79,14 +78,6 @@ import {
 } from './resource-class-form/edit-resource-class-dialog.component';
 import { UpdateResourceClassData } from './resource-class-form/resource-class-form.type';
 
-/** The words for each cardinality, under `pages.dataModels.cardinality`. */
-const CARDINALITY_KEYS: Record<Cardinality, string> = {
-  [Cardinality._1]: 'requiredOne',
-  [Cardinality._0_1]: 'optionalOne',
-  [Cardinality._1_n]: 'requiredMultiple',
-  [Cardinality._0_n]: 'optionalMultiple',
-};
-
 /**
  * Opens the data model editor's "Customize resource class" and "Edit property" dialogs away from it, as on the Data
  * models 2 pages: each dialog gets an editing service of its own, on the data model of what it edits, dropped once it
@@ -103,7 +94,6 @@ export class DataModelEditorService implements DataModelEditor {
   private readonly _translate = inject(TranslateService);
   private readonly _api = inject<KnoraApiConnection>(DspApiConnectionToken);
   private readonly _notification = inject(NotificationService);
-  private readonly _snackBar = inject(MatSnackBar);
   private readonly _errorHandler = inject(ErrorHandler);
   /**
    * Cardinality saves, one after another: each reads the data model as the one before left it, since the API turns a
@@ -596,26 +586,11 @@ export class DataModelEditorService implements DataModelEditor {
     );
   }
 
-  /** Whether the API allows the cardinality, for Undo, which saves without the dialog. */
-  private _canSetCardinality(classIri: string, propertyIri: string, cardinality: Cardinality): Observable<CanDo> {
-    return this._canDo(this._api.v2.onto.canReplaceCardinalityOfResourceClassWith(classIri, propertyIri, cardinality));
-  }
-
   /**
-   * Gives the class's property that cardinality once the user confirms, after any save still running, then offers to
-   * undo it. Emits whether it
-   * was saved; the API's refusal shows as its message, and emits false.
+   * Gives the class's property that cardinality once the user confirms, after any save still running. Emits whether
+   * it was saved; the API's refusal shows as its message, and emits false.
    */
   setCardinality(classIri: string, propertyIri: string, cardinality: Cardinality): Observable<boolean> {
-    return this._saveCardinality(classIri, propertyIri, cardinality, true);
-  }
-
-  private _saveCardinality(
-    classIri: string,
-    propertyIri: string,
-    cardinality: Cardinality,
-    offerUndo: boolean
-  ): Observable<boolean> {
     return this._serially(() =>
       this._withEditing(classIri, editing =>
         // The project's properties, as a property of another of its data models is labelled from there.
@@ -662,63 +637,27 @@ export class DataModelEditorService implements DataModelEditor {
                   )
                 )
               );
-            const offered = (saved: boolean) => {
-              if (saved && offerUndo) this._offerUndo(classIri, propertyIri, previous, cardinality, labels);
-            };
-            // A change of the user's own opens the dialog the former Data models tab opened: it asks the API whether
+            // A change opens the dialog the former Data models tab opened: it asks the API whether
             // the existing resources allow it, then says why not, or warns and asks. Cancelling saves nothing.
-            if (offerUndo) {
-              return this._dialog
-                .open<CardinalityChangeDialogComponent, CardinalityChangeData, boolean>(
-                  CardinalityChangeDialogComponent,
-                  cardinalityChangeDialogConfig({
-                    classIri,
-                    propertyIri,
-                    classLabel: labels.class,
-                    propertyLabel: labels.property,
-                    isBoolean: property?.objectType === Constants.BooleanValue,
-                    currentCardinality: previous,
-                    targetCardinality: cardinality,
-                  })
-                )
-                .afterClosed()
-                .pipe(
-                  switchMap(confirmed => (confirmed ? save() : of(false))),
-                  tap(offered)
-                );
-            }
-            // Undo saves at once, once the API says the existing resources allow it.
-            return this._canSetCardinality(classIri, propertyIri, cardinality).pipe(
-              switchMap(check => {
-                if (check.canDo) return save();
-                this._notify(this._translate.instant('pages.dataModels.cardinalityBlocked'), check.reason);
-                return of(false);
-              })
-            );
+            return this._dialog
+              .open<CardinalityChangeDialogComponent, CardinalityChangeData, boolean>(
+                CardinalityChangeDialogComponent,
+                cardinalityChangeDialogConfig({
+                  classIri,
+                  propertyIri,
+                  classLabel: labels.class,
+                  propertyLabel: labels.property,
+                  isBoolean: property?.objectType === Constants.BooleanValue,
+                  currentCardinality: previous,
+                  targetCardinality: cardinality,
+                })
+              )
+              .afterClosed()
+              .pipe(switchMap(confirmed => (confirmed ? save() : of(false))));
           })
         )
       )
     );
-  }
-
-  /** Says what the cardinality now is, with Undo, which saves the one before and reads the project again. */
-  private _offerUndo(
-    classIri: string,
-    propertyIri: string,
-    previous: Cardinality,
-    cardinality: Cardinality,
-    labels: { property: string; class: string }
-  ): void {
-    const r = 'pages.dataModels';
-    const message = this._translate.instant(`${r}.cardinalitySaved`, {
-      ...labels,
-      cardinality: this._translate.instant(`${r}.cardinality.${CARDINALITY_KEYS[cardinality]}`),
-    });
-    this._snackBar
-      .open(message, this._translate.instant(`${r}.undo`), { duration: 8000, verticalPosition: 'top' })
-      .onAction()
-      .pipe(switchMap(() => this._saveCardinality(classIri, propertyIri, previous, false)))
-      .subscribe(saved => saved && this._project.reloadProject());
   }
 
   /**
