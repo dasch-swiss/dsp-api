@@ -1,6 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -279,6 +279,7 @@ export class DataModelClassCardsComponent {
   readonly editing = injectDataModelEditing();
   private readonly _state = inject(DataModelsRailState);
   private readonly _router = inject(Router);
+  private readonly _location = inject(Location);
   private readonly _clipboard = inject(Clipboard);
   private readonly _notification = inject(NotificationService);
   private readonly _translate = inject(TranslateService);
@@ -291,7 +292,9 @@ export class DataModelClassCardsComponent {
       OntologyService.getOntologyNameFromIri(ontologyIri),
       className
     );
-    window.open(this._router.serializeUrl(this._router.createUrlTree(path)), '_blank');
+    // prepareExternalUrl adds the base href, which serializeUrl leaves out.
+    const url = this._router.serializeUrl(this._router.createUrlTree(path));
+    window.open(this._location.prepareExternalUrl(url), '_blank');
   }
 
   /** Copies the class's IRI, and says so. */

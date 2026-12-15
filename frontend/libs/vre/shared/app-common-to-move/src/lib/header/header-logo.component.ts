@@ -45,7 +45,7 @@ export class HeaderLogoComponent {
   ) {
     this._matIconRegistry.addSvgIcon(
       'dasch_mosaic_icon_color',
-      this._domSanitizer.bypassSecurityTrustResourceUrl('/assets/images/dasch-mosaic-icon-color.svg')
+      this._domSanitizer.bypassSecurityTrustResourceUrl('assets/images/dasch-mosaic-icon-color.svg')
     );
 
     this._titleService.setTitle('DaSCH Service Platform');

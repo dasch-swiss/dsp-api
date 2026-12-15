@@ -428,7 +428,7 @@ export class RegionPreviewViewerComponent implements OnChanges, OnDestroy, OnIni
   // These getters return primitives (value-equal across CD passes) → safe under OnPush.
   // The caption's navigable target is the region itself (label + arrow), not the full image.
   get regionLink() {
-    return `/resource${this._resourceService.getResourcePath(this.value.regionIri)}`;
+    return `resource${this._resourceService.getResourcePath(this.value.regionIri)}`;
   }
 
   get hasBox() {

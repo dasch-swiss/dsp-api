@@ -71,7 +71,7 @@ export class ViewRestrictionsByPropertyTableComponent {
   ) {}
 
   resourceLink(resourceIri: string): string {
-    return `/resource${this._resourceService.getResourcePath(resourceIri)}`;
+    return `resource${this._resourceService.getResourcePath(resourceIri)}`;
   }
 
   /** Deep-links to the specific value, as the class table does. */

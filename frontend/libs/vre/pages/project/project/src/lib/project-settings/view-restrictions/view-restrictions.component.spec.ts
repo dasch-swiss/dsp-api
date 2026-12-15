@@ -346,17 +346,17 @@ describe('ViewRestrictionsComponent', () => {
 
   describe('links', () => {
     it('resourceLink builds /resource/{shortcode}/{uuid} from the resource IRI', () => {
-      expect(component.resourceLink('http://rdfh.ch/0001/a-thing')).toBe('/resource/0001/a-thing');
+      expect(component.resourceLink('http://rdfh.ch/0001/a-thing')).toBe('resource/0001/a-thing');
     });
 
     it('itemLink deep-links to the value via highlightValue (value UUID = last IRI segment)', () => {
       expect(component.itemLink('http://rdfh.ch/0001/a-thing', 'http://rdfh.ch/0001/a-thing/values/xyz')).toBe(
-        '/resource/0001/a-thing?highlightValue=xyz'
+        'resource/0001/a-thing?highlightValue=xyz'
       );
     });
 
     it('itemLink falls back to the resource link when there is no value IRI', () => {
-      expect(component.itemLink('http://rdfh.ch/0001/a-thing', undefined)).toBe('/resource/0001/a-thing');
+      expect(component.itemLink('http://rdfh.ch/0001/a-thing', undefined)).toBe('resource/0001/a-thing');
     });
   });
 

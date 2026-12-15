@@ -188,7 +188,7 @@ describe('RegionPreviewViewerComponent', () => {
     // the region label is the emphasized, navigable target -> region page
     const regionLink = el.querySelector('.cap-region') as HTMLAnchorElement;
     expect(regionLink.textContent?.trim()).toEqual('A test region');
-    expect(regionLink.getAttribute('href')).toEqual('/resource/project/0001/img');
+    expect(regionLink.getAttribute('href')).toEqual('resource/project/0001/img');
     // the image label is subdued, plain context text (not a link)
     const imageLabel = el.querySelector('.cap-image') as HTMLElement;
     expect(imageLabel.textContent?.trim()).toEqual('Source page 42');

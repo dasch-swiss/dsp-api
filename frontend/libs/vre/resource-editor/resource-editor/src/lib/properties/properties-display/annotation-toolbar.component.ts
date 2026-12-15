@@ -148,7 +148,7 @@ export class AnnotationToolbarComponent {
 
   openRegionInNewTab() {
     const resPath = this._resourceService.getResourcePath(this.resource.id);
-    window.open(`/${RouteConstants.resource}${resPath}`, '_blank');
+    window.open(`${RouteConstants.resource}${resPath}`, '_blank');
   }
 
   onPinPointClicked() {

@@ -1,7 +1,7 @@
 // Include non-theme styles for core.
 @use '@angular/material' as mat;
 @use "config";
-@use "styles/font";
+@use "font";
 @use "styles/layout";
 @use "styles/elements";
 @use "styles/typography" as t;

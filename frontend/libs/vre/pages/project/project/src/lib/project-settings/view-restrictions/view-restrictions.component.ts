@@ -141,9 +141,12 @@ export class ViewRestrictionsComponent {
     });
   }
 
-  /** In-app path to open a resource: `/resource/{shortcode}/{uuid}` (getResourcePath strips the iriBase). */
+  /**
+   * In-app path to open a resource: `resource/{shortcode}/{uuid}` (getResourcePath strips the iriBase), relative so it
+   * resolves against the base href.
+   */
   resourceLink(resourceIri: string): string {
-    return `/resource${this._resourceService.getResourcePath(resourceIri)}`;
+    return `resource${this._resourceService.getResourcePath(resourceIri)}`;
   }
 
   /**
