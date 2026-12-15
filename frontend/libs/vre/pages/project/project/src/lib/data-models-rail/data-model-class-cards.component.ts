@@ -1,5 +1,5 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -79,7 +79,6 @@ export interface PropertyOrder {
   imports: [
     AddPropertyMenuComponent,
     CdkDrag,
-    CdkDragPlaceholder,
     CdkDropList,
     ClassCardPropertyComponent,
     HighlightPipe,
@@ -110,6 +109,7 @@ export interface PropertyOrder {
             cdkDrag
             cdkDragLockAxis="y"
             cdkDragBoundary=".props"
+            cdkDragPreviewContainer="parent"
             [cdkDragDisabled]="!drag || isBuiltIn(property)"
             [homeIri]="card.row.id"
             [property]="property"
@@ -123,9 +123,7 @@ export interface PropertyOrder {
             [className]="card.row.label"
             (edit)="editProperty.emit($event)"
             (remove)="removeProperty(card.row, property)"
-            (goTo)="goTo($event)">
-            <div class="drop-line" *cdkDragPlaceholder></div>
-          </li>
+            (goTo)="goTo($event)"></li>
         }
       </ul>
       @if (hidden > 0) {
