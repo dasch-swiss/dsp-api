@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -8,12 +9,25 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
-import { Cardinality, KnoraApiConnection } from '@dasch-swiss/dsp-js';
-import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
+import { RouterLink } from '@angular/router';
+import {
+  ApiResponseError,
+  CanDoResponse,
+  Cardinality,
+  Constants,
+  KnoraApiConnection,
+  ReadOntology,
+  ResourceClassDefinitionWithAllLanguages,
+  StringLiteralV2,
+} from '@dasch-swiss/dsp-js';
+import { DspApiConnectionToken, RouteConstants } from '@dasch-swiss/vre/core/config';
+import { ProjectPageService } from '@dasch-swiss/vre/pages/project/project';
+import { OntologyService, ProjectService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { ProgressIndicatorOverlayComponent } from '@dasch-swiss/vre/ui/progress-indicator';
+import { StringifyStringLiteralPipe } from '@dasch-swiss/vre/ui/string-literal';
 import { DialogHeaderComponent } from '@dasch-swiss/vre/ui/ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { take } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, take } from 'rxjs';
 
 export interface CardinalityChangeData {
   classIri: string;
@@ -25,6 +39,18 @@ export interface CardinalityChangeData {
   isBoolean: boolean;
   currentCardinality: Cardinality;
   targetCardinality: Cardinality;
+}
+
+/** A super-class or subclass whose cardinality the change would break, as the dialog names it. */
+export interface ClassInTheWay {
+  iri: string;
+  /** Its labels in every language, shown in the app's; empty when its data model could not be read. */
+  labels: StringLiteralV2[];
+  /** Its name, where it has no label in any language. */
+  name: string;
+  ontologyLabel: string;
+  /** The path and query to its data model on the Data models page; absent for one of another project. */
+  link?: { path: string[]; queryParams: Record<string, string> };
 }
 
 /** How the dialog opens, as in the former Data models tab. */
@@ -57,8 +83,36 @@ export const cardinalityChangeDialogConfig = (data: CardinalityChangeData): MatD
       </div>
       @if (canDo() === false) {
         <div data-cy="cardinality-dialog-reason">
-          <p>{{ reason().detail }}</p>
-          <p>{{ reason().hint }}</p>
+          @for (group of classesInTheWay(); track group.kind) {
+            <p>{{ d + '.' + group.kind + 'Error' | translate }}</p>
+            <ul data-cy="cardinality-dialog-classes-in-the-way" [attr.data-kind]="group.kind">
+              @for (inTheWay of group.classes; track inTheWay.iri) {
+                <li>
+                  {{
+                    d + '.classOf'
+                      | translate: { className: (inTheWay.labels | appStringifyStringLiteral) || inTheWay.name }
+                  }}
+                  @if (inTheWay.link; as link) {
+                    <a
+                      [routerLink]="link.path"
+                      [queryParams]="link.queryParams"
+                      (click)="closeOnPlainClick($event)"
+                      data-cy="cardinality-dialog-data-model-link"
+                      >{{ inTheWay.ontologyLabel }}</a
+                    >
+                  } @else {
+                    {{ inTheWay.ontologyLabel }}
+                  }
+                </li>
+              }
+            </ul>
+          }
+          @if (reason().detail) {
+            <p>{{ reason().detail }}</p>
+          }
+          @if (reason().hint) {
+            <p>{{ reason().hint }}</p>
+          }
         </div>
       }
       @if (canDo()) {
@@ -108,6 +162,8 @@ export const cardinalityChangeDialogConfig = (data: CardinalityChangeData): MatD
     MatDialogContent,
     MatIcon,
     ProgressIndicatorOverlayComponent,
+    RouterLink,
+    StringifyStringLiteralPipe,
     TranslatePipe,
   ],
 })
@@ -116,10 +172,14 @@ export class CardinalityChangeDialogComponent implements OnInit {
   readonly dialogRef = inject<MatDialogRef<CardinalityChangeDialogComponent, boolean>>(MatDialogRef);
   private readonly _api = inject<KnoraApiConnection>(DspApiConnectionToken);
   private readonly _translate = inject(TranslateService);
+  private readonly _project = inject(ProjectPageService);
+  private readonly _destroyRef = inject(DestroyRef);
 
   /** Whether the existing resources allow the change; undefined while the API is asked. */
   readonly canDo = signal<boolean | undefined>(undefined);
   readonly reason = signal({ detail: '', hint: '' });
+  /** The super-classes and subclasses in the way, named and linked in place of the API's IRIs. */
+  readonly classesInTheWay = signal<{ kind: 'superClass' | 'subclass'; classes: ClassInTheWay[] }[]>([]);
 
   /** From one value to several. */
   private get _toMultiple(): boolean {
@@ -142,11 +202,108 @@ export class CardinalityChangeDialogComponent implements OnInit {
       .pipe(take(1))
       .subscribe({
         next: response => {
-          if (!response.canDo) this.reason.set(this._reasonOf(response.cannotDoReason));
-          this.canDo.set(response.canDo);
+          if (response.canDo) this.canDo.set(true);
+          else this._explain(response);
         },
         error: () => this.canDo.set(false),
       });
+  }
+
+  /**
+   * Says why not. Where only super-classes or subclasses are in the way, they are named by their labels and data
+   * models, which the API gives as IRIs; any other reason stays the API's. The refusal shows once its reason is known,
+   * so the dialog does not stand empty while the classes' data models are read.
+   */
+  private _explain(response: CanDoResponse | ApiResponseError): void {
+    const refuse = () => this.canDo.set(false);
+    if (response instanceof ApiResponseError) {
+      refuse();
+      return;
+    }
+    const failures = response.cannotDoContext?.canSetCardinalityCheckFailure ?? [];
+    const superClasses = failures.flatMap(f => f.canSetCardinalityOntologySuperClassCheckFailed ?? []).map(c => c.id);
+    const subclasses = failures.flatMap(f => f.canSetCardinalityOntologySubclassCheckFailed ?? []).map(c => c.id);
+    const onlyClasses =
+      failures.length > 0 &&
+      failures.every(
+        f =>
+          f.canSetCardinalityOntologySuperClassCheckFailed?.length ||
+          f.canSetCardinalityOntologySubclassCheckFailed?.length
+      );
+    if (!onlyClasses) {
+      this.reason.set(this._reasonOf(response.cannotDoReason));
+      refuse();
+      return;
+    }
+    this._classesInTheWay([...superClasses, ...subclasses])
+      .pipe(takeUntilDestroyed(this._destroyRef))
+      .subscribe({
+        next: classes => {
+          const inGroup = (iris: string[]) => classes.filter(c => iris.includes(c.iri));
+          this.classesInTheWay.set(
+            [
+              { kind: 'superClass' as const, classes: inGroup(superClasses) },
+              { kind: 'subclass' as const, classes: inGroup(subclasses) },
+            ].filter(group => group.classes.length)
+          );
+        },
+        // Refused all the same where the classes cannot be named.
+        complete: refuse,
+      });
+  }
+
+  /** Closes the dialog as its link leaves for the data model; one opened in another tab leaves the dialog open. */
+  closeOnPlainClick(event: MouseEvent): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    this.dialogRef.close(false);
+  }
+
+  /** The classes, each from its data model as read in every language; one that cannot be read keeps its name. */
+  private _classesInTheWay(iris: string[]): Observable<ClassInTheWay[]> {
+    const ontologyOf = (iri: string) => iri.split(Constants.HashDelimiter)[0];
+    const ontologyIris = [...new Set(iris.map(ontologyOf))];
+    const read = (iri: string) =>
+      this._api.v2.onto.getOntology(iri, true).pipe(
+        take(1),
+        map(ontology => (ontology instanceof ReadOntology ? ontology : undefined)),
+        catchError(() => of(undefined))
+      );
+    return forkJoin([
+      forkJoin(ontologyIris.map(read)),
+      this._project.currentProject$.pipe(
+        take(1),
+        catchError(() => of(undefined))
+      ),
+    ]).pipe(
+      map(([ontologies, project]) =>
+        iris.map(iri => {
+          const ontologyIri = ontologyOf(iri);
+          const ontology = ontologies[ontologyIris.indexOf(ontologyIri)];
+          const definition = ontology?.classes[iri] as ResourceClassDefinitionWithAllLanguages | undefined;
+          const ontologyName = OntologyService.getOntologyNameFromIri(ontologyIri);
+          // The project's own data models are on its Data models page; a shared one is not.
+          const ofProject = !!project && ontologyIri.split('/').includes(project.shortcode);
+          return {
+            iri,
+            labels: definition?.labels ?? [],
+            name: definition?.label || OntologyService.getNameFromIri(iri),
+            ontologyLabel: ontology?.label || ontologyName,
+            link: ofProject
+              ? {
+                  path: [
+                    '/',
+                    RouteConstants.project,
+                    ProjectService.IriToUuid(project.id),
+                    RouteConstants.dataModels,
+                    RouteConstants.classes,
+                  ],
+                  queryParams: { [RouteConstants.ontologyParameter]: ontologyName },
+                }
+              : undefined,
+          };
+        })
+      )
+    );
   }
 
   /** The API's reason, said in the user's words where it is that existing values do not fit. */

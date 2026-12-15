@@ -13,6 +13,7 @@ vre_library(
     stylesheets = glob(["src/**/*.scss"]),
     sass_deps = ["//frontend/libs/vre/ui/styles"],
     test_size = "small",
+    test_deps = ["//frontend/libs/vre/shared/app-helper-services:testing"],
     test_srcs = glob(TEST_SRCS, allow_empty = True),
     deps = [
         "//frontend:node_modules/@angular/cdk",
