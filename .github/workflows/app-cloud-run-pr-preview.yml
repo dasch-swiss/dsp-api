@@ -16,6 +16,9 @@ on:
 # The bundle configuration every preview is built in: the DEV API.
 env:
   PREVIEW_CONFIG: dev-server
+  # The preview router (tools/preview-router), the service named in preview-router.yml. The PR comment links a
+  # preview through it, so every preview has one host and a password manager offers the saved login on each.
+  ROUTER_SERVICE: preview
 
 jobs:
   deploy-preview:
@@ -119,12 +122,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+          DIRECT_URL: ${{ steps.deploy.outputs.url }}
           SERVICE: ${{ env.SERVICE_NAME }}
           COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           MARKER='<!-- dsp-app-preview -->'
+          # The router shares the preview's host suffix: swap the service name for the router's, add the path.
+          PREVIEW_URL="https://${ROUTER_SERVICE}${DIRECT_URL#"https://${SERVICE}"}/${SERVICE}/"
 
           COMMENT_ID=$(gh api \
             "repos/${REPO}/issues/${PR_NUMBER}/comments" \
@@ -147,6 +152,7 @@ jobs:
           | | |
           |---|---|
           | **Preview URL** | ${PREVIEW_URL} |
+          | **Direct URL** | ${DIRECT_URL} (no saved login offered) |
           | **Cloud Run Service** | \`${SERVICE}\` |
           | **Commit** | ${COMMIT} |
           | **Backend** | DEV API (\`api.dev.dasch.swiss\`) |
@@ -279,12 +285,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
-          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+          DIRECT_URL: ${{ steps.deploy.outputs.url }}
           SERVICE: ${{ env.SERVICE_NAME }}
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           MARKER='<!-- dsp-app-preview -->'
+          # The router shares the preview's host suffix: swap the service name for the router's, add the path.
+          PREVIEW_URL="https://${ROUTER_SERVICE}${DIRECT_URL#"https://${SERVICE}"}/${SERVICE}/"
 
           COMMENT_ID=$(gh api \
             "repos/${REPO}/issues/${PR_NUMBER}/comments" \
@@ -307,6 +315,7 @@ jobs:
           | | |
           |---|---|
           | **Preview URL** | ${PREVIEW_URL} |
+          | **Direct URL** | ${DIRECT_URL} (no saved login offered) |
           | **Cloud Run Service** | \`${SERVICE}\` |
           | **Branch** | \`${BRANCH}\` |
           | **Backend** | DEV API (\`api.dev.dasch.swiss\`) |

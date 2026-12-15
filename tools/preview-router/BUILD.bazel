@@ -1,0 +1,67 @@
+load("@rules_oci//oci:defs.bzl", "oci_image", "oci_load", "oci_push")
+load("@tar.bzl", "tar")
+
+# The preview router image (README.md): the stock nginx image with one server template. Cloud Run runs
+# amd64; arm64 is only for `bazel run :load` on an Apple-silicon Mac.
+
+tar(
+    name = "config_layer",
+    srcs = ["default.conf.template"],
+    mtree = [
+        "./etc type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/nginx type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/nginx/templates type=dir uid=0 gid=0 mode=0755 time=0",
+        # Named like the image's own default.conf, which the rendered template replaces.
+        "./etc/nginx/templates/default.conf.template type=file uid=0 gid=0 mode=0644 time=0 content=$(execpath default.conf.template)",
+    ],
+)
+
+ARCHITECTURES = {
+    "amd64": "@nginx_linux_amd64",
+    "arm64": "@nginx_linux_arm64_v8",
+}
+
+[
+    oci_image(
+        name = "image_" + arch,
+        base = base,
+        env = {
+            # Cloud Run sets both; these are the values for a local run.
+            "K_SERVICE": "preview",
+            "PORT": "8080",
+            # The services the router proxies to: a regex for one path segment, anchored by the template.
+            "PREVIEW_SERVICES": "dsp-app-pr-[0-9]+",
+            # The entrypoint sets NGINX_LOCAL_RESOLVERS from /etc/resolv.conf.
+            "NGINX_ENTRYPOINT_LOCAL_RESOLVERS": "1",
+            # Substitute only these, so nginx's own `$host`, `$args` and so on stay as they are.
+            "NGINX_ENVSUBST_FILTER": "^(PORT|K_SERVICE|PREVIEW_SERVICES|NGINX_LOCAL_RESOLVERS)$",
+        },
+        exposed_ports = ["8080/tcp"],
+        tars = [":config_layer"],
+    )
+    for arch, base in ARCHITECTURES.items()
+]
+
+[
+    oci_load(
+        name = "load_" + arch,
+        image = ":image_" + arch,
+        repo_tags = ["preview-router:latest"],
+    )
+    for arch in ARCHITECTURES
+]
+
+alias(
+    name = "load",
+    actual = select({
+        "@platforms//cpu:aarch64": ":load_arm64",
+        "@platforms//cpu:x86_64": ":load_amd64",
+    }),
+)
+
+# `bazel run :push -- --repository <repo> --tag <tag>`; the repository is the CI's Artifact Registry.
+oci_push(
+    name = "push",
+    image = ":image_amd64",
+    repository = "europe-west6-docker.pkg.dev/unset/preview-router",
+)

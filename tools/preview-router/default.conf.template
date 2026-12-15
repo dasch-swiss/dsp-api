@@ -1,0 +1,74 @@
+# The preview router: one stable host in front of the per-PR Cloud Run previews, so a browser's password manager
+# sees one site instead of one site per preview (`*.run.app` is a public suffix). `/<service>/...` is proxied to
+# that Cloud Run service. See tools/preview-router/README.md.
+#
+# At start the nginx image substitutes the environment variables PORT, K_SERVICE, PREVIEW_SERVICES and
+# NGINX_LOCAL_RESOLVERS (and only those, NGINX_ENVSUBST_FILTER): every other `$name` below is an nginx variable.
+
+# Every service of one project and region shares the host suffix after its name, in both URL forms Cloud Run
+# serves (`-<hash>-<region code>.a.run.app` and `-<project number>.<region>.run.app`). The router's own host,
+# minus its own name (K_SERVICE, which Cloud Run sets), is therefore the suffix of every preview.
+map $host $run_app_suffix {
+    "~^${K_SERVICE}(?<host_suffix>-[a-z0-9-]+(\.[a-z0-9-]+)*\.run\.app)$" $host_suffix;
+    default "";
+}
+
+# The path after the service segment, still percent-encoded as the browser sent it.
+map $request_uri $upstream_path {
+    "~^/[^/?]+(?<raw_path>/[^?]*)" $raw_path;
+    default /;
+}
+
+server {
+    listen ${PORT};
+    server_tokens off;
+    # Redirects stay relative, so they keep the router's host.
+    absolute_redirect off;
+
+    # proxy_pass with variables resolves at request time, so nginx needs a resolver: the container's own, from
+    # /etc/resolv.conf (NGINX_ENTRYPOINT_LOCAL_RESOLVERS). Docker's 127.0.0.11 does not exist on Cloud Run, and
+    # public resolvers are not reachable from every network.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=60s ipv6=off;
+    resolver_timeout 5s;
+
+    gzip on;
+    gzip_proxied any;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Only the preview services listed in PREVIEW_SERVICES, so the router reaches nothing else in the project.
+    location ~ "^/(?<svc>${PREVIEW_SERVICES})(?<rest>/.*)?$" {
+        if ($run_app_suffix = "") {
+            return 502;
+        }
+        # `/dsp-app-pr-1` to `/dsp-app-pr-1/`, or relative URLs resolve one level too high.
+        if ($rest = "") {
+            return 301 /$svc/$is_args$args;
+        }
+
+        proxy_pass https://$svc$run_app_suffix$upstream_path$is_args$args;
+        proxy_http_version 1.1;
+        # Cloud Run routes by Host and SNI.
+        proxy_set_header Host $svc$run_app_suffix;
+        proxy_ssl_server_name on;
+        proxy_ssl_name $svc$run_app_suffix;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+
+        # The app resolves its assets and routes against <base href>; serve it from the service's path.
+        # sub_filter needs the body uncompressed, so the upstream must not gzip it (this server does).
+        proxy_set_header Accept-Encoding "";
+        sub_filter '<base href="/"' '<base href="/$svc/"';
+        sub_filter_once on;
+
+        # Redirects and cookies of the preview stay under its path.
+        proxy_redirect ~^https?://[^/]+\.run\.app(?::[0-9]+)?(/.*)?$ /$svc$1;
+        proxy_redirect ~^(/.*)$ /$svc$1;
+        proxy_cookie_path / /$svc/;
+    }
+
+    location / {
+        default_type text/plain;
+        return 404 "No preview here. A pull request's preview is at /<service>/, e.g. /dsp-app-pr-123/; its PR comment has the link.\n";
+    }
+}
