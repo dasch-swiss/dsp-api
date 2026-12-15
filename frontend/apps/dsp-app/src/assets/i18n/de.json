@@ -868,6 +868,8 @@
       "builtInDescription": "Beschreibung",
       "builtInReadOnly": "Eingebaut, schreibgeschützt",
       "dragToReorder": "Ziehen, um die Reihenfolge zu ändern",
+      "savingOrder": "Die neue Reihenfolge wird gespeichert…",
+      "orderSaved": "Die neue Reihenfolge ist gespeichert.",
       "showMore": "{{count}} weitere anzeigen",
       "showLess": "Weniger anzeigen",
       "cardinality": {

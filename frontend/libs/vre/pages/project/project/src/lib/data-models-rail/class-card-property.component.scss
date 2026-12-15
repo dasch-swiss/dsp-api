@@ -23,6 +23,27 @@
   }
 }
 
+// Where a dragged property lands: a slot as wide and tall as the row, outlined, its content hidden. The row's own
+// size keeps the rows around it still.
+:host(.cdk-drag-placeholder) {
+  background: rgba($primary, 0.06);
+  outline: 2px dotted rgba($primary, 0.6);
+  outline-offset: -2px;
+
+  > * {
+    visibility: hidden;
+  }
+}
+
+// The row being dragged, lifted off the card over the rows it passes.
+:host(.cdk-drag-preview) {
+  z-index: 1;
+  background: white;
+  box-shadow:
+    0 4px 12px rgba($cool_gray_900, 0.16),
+    0 1px 3px rgba($cool_gray_900, 0.1);
+}
+
 .type {
   font-size: 15px;
   width: 15px;
