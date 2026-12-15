@@ -1,5 +1,33 @@
 # Changelog
 
+## [14.6.0](https://github.com/dasch-swiss/dsp-api/compare/dsp-app-v14.5.0...dsp-app-v14.6.0) (2026-12-15)
+
+
+### Maintenances
+
+* **ci:** Run no app suite for a non-CI app workflow or the app docs alone (DEV-8573) ([fbcf7e5](https://github.com/dasch-swiss/dsp-api/commit/fbcf7e55b5b36381dcb1c4f5fea781265be5a188))
+* **project:** Remove the class side panel nothing opens in Data models (DEV-8482) ([76d7ce6](https://github.com/dasch-swiss/dsp-api/commit/76d7ce668791e0073c34c07a68ed08126ffe78f5))
+
+
+### Enhancements
+
+* **project:** Keep classes in place when the Data models diagram is filtered (DEV-8583) ([653980e](https://github.com/dasch-swiss/dsp-api/commit/653980e878528d62e50ace64074768766c44e58f))
+* **project:** Remove the filter banner from the Data models diagram (DEV-8583) ([de761fd](https://github.com/dasch-swiss/dsp-api/commit/de761fdac22d9f1639c472c6126653cef0e12a19))
+
+
+### Bug Fixes
+
+* **frontend:** List vocabularies alphabetically in the property form's list picker (DEV-8157) ([aef1682](https://github.com/dasch-swiss/dsp-api/commit/aef168212f61c49640bdea90c7713ba3446c1522))
+* **frontend:** Make snackbars opaque, with a white button on the default one (DEV-8580) ([c27b68e](https://github.com/dasch-swiss/dsp-api/commit/c27b68e861eb1df5796c308a31dad1c70258b705))
+* **frontend:** Name the super-classes and subclasses in the way of a cardinality change by their labels, and link their data models (DEV-8584) ([03bc6ac](https://github.com/dasch-swiss/dsp-api/commit/03bc6ac678007e45c15925c949a61d7dccd1ac2c))
+* **frontend:** Save a cardinality in Data models without a snackbar (DEV-8580) ([1faa9fd](https://github.com/dasch-swiss/dsp-api/commit/1faa9fd46bb06ff11fa0fcfc06b8147fb5ef168f))
+* **frontend:** Say why a controlled vocabulary item cannot be deleted, and name it (DEV-8154) ([33502ef](https://github.com/dasch-swiss/dsp-api/commit/33502ef816b371aface14d341ab816a0017469e6))
+* **project:** Keep rows still while a property is dragged, and block edits while the new order saves (DEV-8482) ([7eb2dd7](https://github.com/dasch-swiss/dsp-api/commit/7eb2dd74147479ecc5152e87152fea0d45447e84))
+* **project:** Keep the bottom border of the last row in the Data models properties table ([34cfeed](https://github.com/dasch-swiss/dsp-api/commit/34cfeede00b0b5953b909548745a2b574b8b1436))
+* **project:** List controlled vocabularies alphabetically in Data models (DEV-8157) ([2b91ae8](https://github.com/dasch-swiss/dsp-api/commit/2b91ae88e64959f5321cb6e54ffb495c83066563))
+* **project:** Say a data model has no classes or properties yet instead of "Nothing matches the search" ([5b96b33](https://github.com/dasch-swiss/dsp-api/commit/5b96b33a60a024cfed6925b69b5dcd8769239ec3))
+* **project:** Say a project has no data model yet, and offer no class or property to create (DEV-8579) ([8dcaaa8](https://github.com/dasch-swiss/dsp-api/commit/8dcaaa856d7d4650af0fa838f62c3ab74854935b))
+
 ## [14.5.0](https://github.com/dasch-swiss/dsp-api/compare/dsp-app-v14.4.0...dsp-app-v14.5.0) (2026-12-14)
 
 
