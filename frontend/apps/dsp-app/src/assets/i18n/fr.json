@@ -409,7 +409,10 @@
         "multiplePropertiesError": "Au moins une ressource de la classe \"{{className}}\" possède plusieurs propriétés \"{{propertyLabel}}\" dans vos données.",
         "multiplePropertiesHint": "Pour définir la cardinalité de \"{{propertyLabel}}\" sur unique, chaque ressource \"{{className}}\" doit avoir une seule valeur \"{{propertyLabel}}\" avant cette modification.",
         "missingPropertyError": "Au moins une ressource de la classe \"{{className}}\" ne possède pas de propriété \"{{propertyLabel}}\" dans vos données.",
-        "missingPropertyHint": "Pour définir la cardinalité de \"{{propertyLabel}}\" sur obligatoire, chaque ressource \"{{className}}\" doit avoir une valeur \"{{propertyLabel}}\" avant cette modification."
+        "missingPropertyHint": "Pour définir la cardinalité de \"{{propertyLabel}}\" sur obligatoire, chaque ressource \"{{className}}\" doit avoir une valeur \"{{propertyLabel}}\" avant cette modification.",
+        "superClassError": "La nouvelle cardinalité n'est pas comprise dans la cardinalité d'une super-classe. Veuillez d'abord corriger ces super-classes :",
+        "subclassError": "La nouvelle cardinalité n'inclut pas la cardinalité d'une sous-classe. Veuillez d'abord corriger ces sous-classes :",
+        "classOf": "{{className}} du modèle de données"
       },
       "resourceClassInfo": {
         "collapse": "Réduire",

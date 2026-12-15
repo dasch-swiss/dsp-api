@@ -409,7 +409,10 @@
         "multiplePropertiesError": "At least one resource of the class \"{{className}}\" has multiple \"{{propertyLabel}}\" properties in your data.",
         "multiplePropertiesHint": "In order to set the cardinality of \"{{propertyLabel}}\" to single, every resource \"{{className}}\" must have only one \"{{propertyLabel}}\" value prior to this change.",
         "missingPropertyError": "At least one resource of the class \"{{className}}\" does not have a \"{{propertyLabel}}\" property in your data.",
-        "missingPropertyHint": "In order to set the cardinality of \"{{propertyLabel}}\" to required every resource \"{{className}}\" needs to have a \"{{propertyLabel}}\" value prior to this change."
+        "missingPropertyHint": "In order to set the cardinality of \"{{propertyLabel}}\" to required every resource \"{{className}}\" needs to have a \"{{propertyLabel}}\" value prior to this change.",
+        "superClassError": "The new cardinality is not included in the cardinality of a super-class. Please fix these super-classes first:",
+        "subclassError": "The new cardinality does not include the cardinality of a subclass. Please fix these subclasses first:",
+        "classOf": "{{className}} of the data model"
       },
       "resourceClassInfo": {
         "collapse": "Collapse",
