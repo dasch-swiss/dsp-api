@@ -23,6 +23,7 @@
     ".": {
       "package-name": "dsp-api",
       "component": "dsp-api",
+      "pull-request-title-pattern": "chore${scope}: Release dsp-api ${version}",
       "exclude-paths": ["frontend", ".github/release-please"]
     },
     "frontend": {
