@@ -33,8 +33,8 @@ $theme: mat.m2-define-light-theme((
 
 // Global snack-bar theme override (DaSCH blue)
 :root {
-  --mat-snack-bar-button-color: rgba(51, 103, 144, 1);
-  --mat-snack-bar-container-color: rgba(51, 103, 144, 0.9);
+  --mat-snack-bar-button-color: rgb(255, 255, 255);
+  --mat-snack-bar-container-color: rgb(51, 103, 144);
   --mat-snack-bar-supporting-text-color: rgb(255, 255, 255);
 }
 
