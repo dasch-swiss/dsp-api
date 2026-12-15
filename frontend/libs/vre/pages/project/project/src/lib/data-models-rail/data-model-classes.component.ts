@@ -9,25 +9,19 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatFormField, MatPrefix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import { ActivatedRoute, Router } from '@angular/router';
-import { RouteConstants } from '@dasch-swiss/vre/core/config';
-import { DefaultClass, DefaultResourceClasses, OntologyService } from '@dasch-swiss/vre/shared/app-helper-services';
+import { DefaultClass, DefaultResourceClasses } from '@dasch-swiss/vre/shared/app-helper-services';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { injectDataModelEditing } from '../ontology-map/data-model-editor';
-import { ClassRow, localNameOf } from '../ontology-map/ontology-graph-elements';
-import { ONTOLOGY_MAP_PARAM } from '../ontology-map/ontology-map-page.component';
-import { ResourceClassPanelComponent } from '../ontology-map/resource-class-panel.component';
+import { ClassRow } from '../ontology-map/ontology-graph-elements';
 import { DataModelClassCardsComponent, PropertyOrder } from './data-model-class-cards.component';
 import { DataModelsRailState } from './data-models-rail-state';
 import { debounced } from './debounced';
-import { escapeClosesPanel } from './escape-closes';
 
 /**
  * Data models › Resource classes: the data model's classes as cards, one per class with its properties, by label. A
@@ -36,7 +30,6 @@ import { escapeClosesPanel } from './escape-closes';
 @Component({
   selector: 'app-data-model-classes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown.escape)': 'closeOnEscape($event)' },
   imports: [
     DataModelClassCardsComponent,
     MatButton,
@@ -47,12 +40,10 @@ import { escapeClosesPanel } from './escape-closes';
     MatMenuItem,
     MatMenuTrigger,
     MatPrefix,
-    ResourceClassPanelComponent,
     TranslatePipe,
   ],
   template: `
     @let r = 'pages.dataModels';
-    @let t = 'pages.dataBrowser.dataModelMap';
     <div class="section">
       <!-- On one line: the title, the search and the create button; the tools, small, on a line under it. -->
       <div class="head one-line">
@@ -111,7 +102,6 @@ import { escapeClosesPanel } from './escape-closes';
         [rows]="rows()"
         [classes]="state.classRows()"
         [labelOf]="labelOf"
-        [selected]="panelIri()"
         [canEdit]="state.canEdit()"
         [canReorder]="editing.canReorder"
         [descriptionsEnabled]="state.descriptionsEnabled()"
@@ -125,33 +115,12 @@ import { escapeClosesPanel } from './escape-closes';
       @if (rows().length === 0) {
         <p class="empty">{{ r + '.noMatch' | translate }}</p>
       }
-
-      @if (state.graph(); as graph) {
-        @if (panelIri(); as iri) {
-          <app-resource-class-panel
-            class="panel"
-            [graph]="graph"
-            [classIri]="iri"
-            [anyResourceLabel]="t + '.anyResource' | translate"
-            [canEdit]="state.canEdit()"
-            [colors]="state.colors()"
-            (classSelected)="openPanel($event)"
-            (closed)="openPanel(undefined)"
-            (browse)="browse($event)"
-            (edit)="edit($event)"
-            (editProperty)="editing.editProperty($event)" />
-        }
-      }
     </div>
   `,
   styleUrl: './data-model-classes.component.css',
 })
 export class DataModelClassesComponent {
   readonly state = inject(DataModelsRailState);
-  private readonly _router = inject(Router);
-  private readonly _route = inject(ActivatedRoute);
-  private readonly _dialog = inject(MatDialog);
-  private readonly _params = toSignal(this._route.queryParamMap);
   private readonly _translate = inject(TranslateService);
   readonly editing = injectDataModelEditing();
   private readonly _destroyRef = inject(DestroyRef);
@@ -207,12 +176,6 @@ export class DataModelClassesComponent {
       .sort((a, b) => a.label.localeCompare(b.label) || a.name.localeCompare(b.name));
   });
 
-  /** The class whose panel is open, named in the URL like in the graph. */
-  readonly panelIri = computed(() => {
-    const name = this._params()?.get(ONTOLOGY_MAP_PARAM.panel);
-    return name ? this.state.classRows().find(row => row.name === name)?.id : undefined;
-  });
-
   private readonly _search = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly _cards = viewChild(DataModelClassCardsComponent);
 
@@ -221,36 +184,9 @@ export class DataModelClassesComponent {
     afterNextRender(() => this._search()?.nativeElement.focus());
   }
 
-  /** Esc closes the class's side panel open. */
-  closeOnEscape(event: Event): void {
-    if (!escapeClosesPanel(event, this._dialog)) return;
-    if (this.panelIri()) this.openPanel(undefined);
-  }
-
-  /** Opens the class's panel, or closes it; a step in the browser history. */
-  openPanel(classIri: string | undefined): void {
-    this._navigate({ [ONTOLOGY_MAP_PARAM.panel]: classIri ? localNameOf(classIri) : null });
-  }
-
-  /** Opens the class in the Data tab. */
-  browse(iri: string): void {
-    const [ontologyIri, className] = iri.split('#');
-    this._router.navigate(
-      this.state.projectPath(RouteConstants.data, OntologyService.getOntologyNameFromIri(ontologyIri), className)
-    );
-  }
-
   /** Edits the class in the data model editor's dialog; see `injectDataModelEditing`. */
   edit(iri: string): void {
     this.editing.editClass(iri);
-  }
-
-  private _navigate(queryParams: Record<string, string | null>): void {
-    this._router.navigate([], {
-      relativeTo: this._route,
-      queryParamsHandling: 'merge',
-      queryParams: { ...this.state.modelParam(), ...queryParams },
-    });
   }
 
   /** Whether what a card shows of a class has the searched text: its names, its file or its properties. */

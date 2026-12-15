@@ -705,7 +705,6 @@
         "many": "molteplici",
         "oneOrMore": "una o più",
         "none": "Nessuna",
-        "edit": "Modifica",
         "editProperty": "Modifica la proprietà {{property}}"
       },
       "filters": "Filtra",

@@ -16,7 +16,6 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
-import { MatDialog } from '@angular/material/dialog';
 import { MatFormField, MatPrefix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
@@ -34,22 +33,17 @@ import {
   MatTable,
 } from '@angular/material/table';
 import { MatTooltip } from '@angular/material/tooltip';
-import { ActivatedRoute, Router } from '@angular/router';
-import { RouteConstants } from '@dasch-swiss/vre/core/config';
 import { TableViewOptionsComponent, ViewOptionsEntry } from '@dasch-swiss/vre/pages/data-browser';
-import { DefaultProperties, DefaultProperty, OntologyService } from '@dasch-swiss/vre/shared/app-helper-services';
+import { DefaultProperties, DefaultProperty } from '@dasch-swiss/vre/shared/app-helper-services';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { injectDataModelEditing } from '../ontology-map/data-model-editor';
-import { localNameOf, PropertyRow } from '../ontology-map/ontology-graph-elements';
-import { ONTOLOGY_MAP_PARAM } from '../ontology-map/ontology-map-page.component';
+import { PropertyRow } from '../ontology-map/ontology-graph-elements';
 import { typeNameOf } from '../ontology-map/property-types';
-import { ResourceClassPanelComponent } from '../ontology-map/resource-class-panel.component';
 import { CanDoChecks } from './can-do-checks';
 import { ClassChipsComponent } from './class-chips.component';
 import { ColumnHeaderComponent } from './column-header.component';
 import { DataModelsRailState } from './data-models-rail-state';
 import { debounced } from './debounced';
-import { escapeClosesPanel } from './escape-closes';
 import { HighlightPipe } from './highlight.pipe';
 import { LanguageTextsComponent } from './language-texts.component';
 import { PropertyTypeIconPipe, PropertyTypeNamePipe } from './property-type.pipes';
@@ -79,13 +73,12 @@ const COLUMN_LABELS: Record<Column, string> = {
 
 /**
  * Data models › Properties: every property of the data model in a table, each row showing all it has. Each column
- * filters from its header, moves by dragging it and resizes from its edge. A class chip opens the class's panel; an
- * editor edits a property's name and description in each language from its cell.
+ * filters from its header, moves by dragging it and resizes from its edge. An editor edits a property's name and
+ * description in each language from its cell.
  */
 @Component({
   selector: 'app-data-model-properties',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown.escape)': 'closeOnEscape($event)' },
   imports: [
     CdkDrag,
     CdkDropList,
@@ -116,13 +109,11 @@ const COLUMN_LABELS: Record<Column, string> = {
     MatRowDef,
     MatTable,
     MatTooltip,
-    ResourceClassPanelComponent,
     TableViewOptionsComponent,
     TranslatePipe,
   ],
   template: `
     @let r = 'pages.dataModels';
-    @let t = 'pages.dataBrowser.dataModelMap';
     @let expanded = true;
     @let cols = columns;
     <div class="section">
@@ -479,34 +470,12 @@ const COLUMN_LABELS: Record<Column, string> = {
           <p class="empty">{{ r + '.noMatch' | translate }}</p>
         }
       </div>
-
-      @if (state.graph(); as graph) {
-        <!-- A class clicked in the table, described here. -->
-        @if (classPanelIri(); as iri) {
-          <app-resource-class-panel
-            class="panel"
-            [graph]="graph"
-            [classIri]="iri"
-            [anyResourceLabel]="t + '.anyResource' | translate"
-            [canEdit]="state.canEdit()"
-            [colors]="state.colors()"
-            (classSelected)="showClass($event)"
-            (closed)="closeClass()"
-            (browse)="browse($event)"
-            (edit)="editing.editClass($event)"
-            (editProperty)="edit($event)" />
-        }
-      }
     </div>
   `,
   styleUrl: './data-model-properties.component.css',
 })
 export class DataModelPropertiesComponent {
   readonly state = inject(DataModelsRailState);
-  private readonly _router = inject(Router);
-  private readonly _route = inject(ActivatedRoute);
-  private readonly _dialog = inject(MatDialog);
-  private readonly _params = toSignal(this._route.queryParamMap);
   readonly editing = injectDataModelEditing();
   private readonly _destroyRef = inject(DestroyRef);
   readonly canEdit = this.state.canEdit;
@@ -617,12 +586,6 @@ export class DataModelPropertiesComponent {
       .sort((a, b) => a.label.localeCompare(b.label) || a.name.localeCompare(b.name));
   });
 
-  /** The class whose panel is open, from a click on its chip; named in the URL. */
-  readonly classPanelIri = computed(() => {
-    const name = this._params()?.get(ONTOLOGY_MAP_PARAM.panel);
-    return name ? this.state.classRows().find(row => row.name === name)?.id : undefined;
-  });
-
   private readonly _search = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly _box = viewChild<ElementRef<HTMLElement>>('box');
   /** The table box's inner width, once measured. */
@@ -679,48 +642,6 @@ export class DataModelPropertiesComponent {
       if (!next.delete(option)) next.add(option);
       return next;
     });
-  }
-
-  /**
-   * Esc closes the class's side panel open. Not the name or description editor, which edits: Esc never drops an edit,
-   * and leaves the panel under it open too.
-   */
-  closeOnEscape(event: Event): void {
-    if (!escapeClosesPanel(event, this._dialog)) return;
-    if (this.classPanelIri()) this.closeClass();
-  }
-
-  /**
-   * Opens a class of the data model in its panel, here, a step in the browser history; one of another data model in
-   * the Classes section, where its data model shows.
-   */
-  showClass(iri: string): void {
-    if (!this.state.classRows().some(row => row.id === iri)) {
-      this.state.openSection(RouteConstants.classes, { [ONTOLOGY_MAP_PARAM.panel]: localNameOf(iri) });
-      return;
-    }
-    this._router.navigate([], {
-      relativeTo: this._route,
-      queryParamsHandling: 'merge',
-      queryParams: { ...this.state.modelParam(), [ONTOLOGY_MAP_PARAM.panel]: localNameOf(iri) },
-    });
-  }
-
-  /** Closes the class's panel. */
-  closeClass(): void {
-    this._router.navigate([], {
-      relativeTo: this._route,
-      queryParamsHandling: 'merge',
-      queryParams: { [ONTOLOGY_MAP_PARAM.panel]: null },
-    });
-  }
-
-  /** Browses the class's resources. */
-  browse(iri: string): void {
-    const [ontologyIri, className] = iri.split('#');
-    this._router.navigate(
-      this.state.projectPath(RouteConstants.data, OntologyService.getOntologyNameFromIri(ontologyIri), className)
-    );
   }
 
   /** Asks the API whether the property can be deleted, for its bin to say so; `soon` waits for the pointer to rest. */
