@@ -22,7 +22,7 @@ export class LinkViewerComponent {
   @Input({ required: true }) value!: ReadLinkValue;
 
   get link() {
-    return `/resource${this._resourceService.getResourcePath(this.value.linkedResourceIri)}`;
+    return `resource${this._resourceService.getResourcePath(this.value.linkedResourceIri)}`;
   }
 
   constructor(private readonly _resourceService: ResourceService) {}

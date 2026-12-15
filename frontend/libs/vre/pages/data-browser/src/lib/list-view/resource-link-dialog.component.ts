@@ -125,7 +125,7 @@ export class ResourceLinkDialogComponent implements OnDestroy {
       )
       .subscribe(res => {
         const path = this._resourceService.getResourcePath(res.id);
-        const goto = `/resource${path}`;
+        const goto = `resource${path}`;
         this._router.navigate([]).then(() => window.open(goto, '_blank'));
         this.dialogRef.close();
       });

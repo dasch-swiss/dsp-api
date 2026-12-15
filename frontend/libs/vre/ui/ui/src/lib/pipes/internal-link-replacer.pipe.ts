@@ -31,10 +31,10 @@ export class InternalLinkReplacerPipe implements PipeTransform {
     links.forEach((link: HTMLAnchorElement) => {
       const href = link.getAttribute('href');
 
-      // If the href starts with "http://rdfh.ch/...", replace it with "/resource/..."
+      // If the href starts with "http://rdfh.ch/...", replace it with "resource/...", relative to the base href
       if (href && href.startsWith('http://rdfh.ch/')) {
         const path = href.replace('http://rdfh.ch/', '');
-        link.setAttribute('href', `/resource/${path}`);
+        link.setAttribute('href', `resource/${path}`);
       }
     });
 

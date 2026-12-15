@@ -27,10 +27,12 @@ string_flag(
     for config in ENVIRONMENTS
 ]
 
-# The global stylesheet's partials, which `@use` them relative to src/styles.scss.
+# The global stylesheet's partials, which `@use` them relative to src/styles.scss. _font.scss sits next to
+# it: its `url(assets/...)` must name the file both from the partial's folder (Storybook's build resolves it
+# there) and from the bundle root the stylesheet is served at (the Bazel build leaves it as written).
 sass_library(
     name = "global_partials",
-    srcs = glob(["src/styles/_*.scss"]),
+    srcs = ["src/_font.scss"] + glob(["src/styles/_*.scss"]),
     deps = [
         "//frontend/libs/vre/ui/styles",
         "//frontend/libs/vre/ui/styles:material",
@@ -75,6 +77,7 @@ vre_application(
         "cypress/uploads/**",
         "src/styles/_*.scss",
     ]) + [
+        "src/_font.scss",
         "tsconfig.app.json",
         "tsconfig.json",
     ],

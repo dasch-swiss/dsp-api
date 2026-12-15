@@ -1,7 +1,7 @@
 // Google's icon class rule. Each component stylesheet that uses `config` scopes its own copy, which
 // keeps icons there at 24px over Angular Material's smaller button-icon size. Plain-CSS inline
 // styles that need it copy it verbatim (optimization_test checks the copies match). The face is
-// declared once, in apps/dsp-app/src/styles/_font.scss.
+// declared once, in apps/dsp-app/src/_font.scss.
 .material-icons {
   font-family: 'Material Icons';
   font-weight: normal;

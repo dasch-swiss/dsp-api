@@ -145,7 +145,7 @@ export class VideoToolbarComponent {
   private _setupCssMaterialIcon() {
     this._matIconRegistry.addSvgIcon(
       'draw_region_icon',
-      this._domSanitizer.bypassSecurityTrustResourceUrl('/assets/images/draw-region-icon.svg')
+      this._domSanitizer.bypassSecurityTrustResourceUrl('assets/images/draw-region-icon.svg')
     );
   }
 }
