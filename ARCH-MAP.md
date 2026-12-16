@@ -140,7 +140,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         It also defines webapi-api's OpenAPI targets `openapi_spec_lib`, `openapi_spec_jars` and the
         `openapi_spec` genrule, which compile against `:webapi`. Both images layer
         `//modules/sipi:runtime_fs_{amd64,arm64}` (Sipi CLI, `ffmpeg`, `ffprobe` for ingest).
-- **Fingerprint**: `247a695a83fa`
+- **Fingerprint**: `62aa3a4c295d`
 
 ### webapi-api
 

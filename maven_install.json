@@ -82,7 +82,6 @@
     "org.bouncycastle:bcutil-jdk18on": -1596907153,
     "org.eclipse.rdf4j:rdf4j-queryparser-sparql": -307740180,
     "org.eclipse.rdf4j:rdf4j-sparqlbuilder": 1854673555,
-    "org.ehcache:ehcache": -2082176898,
     "org.glassfish:jakarta.json": 1056313227,
     "org.jline:jline-reader": -1677610264,
     "org.jline:jline-terminal": -490010335,
@@ -232,10 +231,6 @@
     "com.squareup.okhttp3:okhttp-jvm:jar:sources": -246379991,
     "com.squareup.okio:okio-jvm": -1634377331,
     "com.squareup.okio:okio-jvm:jar:sources": 306698482,
-    "com.sun.activation:jakarta.activation": 692559776,
-    "com.sun.activation:jakarta.activation:jar:sources": -1737828991,
-    "com.sun.istack:istack-commons-runtime": 1751873978,
-    "com.sun.istack:istack-commons-runtime:jar:sources": 794386617,
     "com.typesafe:config": -367467253,
     "com.typesafe:config:jar:sources": 686115203,
     "commons-beanutils:commons-beanutils": 852036681,
@@ -406,10 +401,10 @@
     "io.opentelemetry:opentelemetry-sdk-trace": -19974944,
     "io.opentelemetry:opentelemetry-sdk-trace:jar:sources": -1852071164,
     "io.opentelemetry:opentelemetry-sdk:jar:sources": 1536420409,
-    "jakarta.xml.bind:jakarta.xml.bind-api": 522960898,
-    "jakarta.xml.bind:jakarta.xml.bind-api:jar:sources": -869228526,
-    "javax.cache:cache-api": -1155577852,
-    "javax.cache:cache-api:jar:sources": 499453082,
+    "jakarta.activation:jakarta.activation-api": 345559132,
+    "jakarta.activation:jakarta.activation-api:jar:sources": 928484586,
+    "jakarta.xml.bind:jakarta.xml.bind-api": -1815831407,
+    "jakarta.xml.bind:jakarta.xml.bind-api:jar:sources": 1029140391,
     "junit:junit": 1626373082,
     "junit:junit:jar:sources": 940567721,
     "net.datafaker:datafaker": 1002041592,
@@ -584,14 +579,6 @@
     "org.eclipse.rdf4j:rdf4j-rio-turtle:jar:sources": -81468401,
     "org.eclipse.rdf4j:rdf4j-sparqlbuilder": 1488722332,
     "org.eclipse.rdf4j:rdf4j-sparqlbuilder:jar:sources": 737011528,
-    "org.ehcache:ehcache": -447136515,
-    "org.ehcache:ehcache:jar:sources": 917936710,
-    "org.glassfish.jaxb:jaxb-core": 188053491,
-    "org.glassfish.jaxb:jaxb-core:jar:sources": 740649838,
-    "org.glassfish.jaxb:jaxb-runtime": 549132050,
-    "org.glassfish.jaxb:jaxb-runtime:jar:sources": 894808836,
-    "org.glassfish.jaxb:txw2": 48157633,
-    "org.glassfish.jaxb:txw2:jar:sources": -1552397316,
     "org.glassfish:jakarta.json": -475452808,
     "org.glassfish:jakarta.json:jar:sources": -1199095535,
     "org.gwtproject:gwt-servlet": -653689555,
@@ -669,16 +656,16 @@
     "org.typelevel:jawn-parser_3": -810038881,
     "org.typelevel:jawn-parser_3:jar:sources": -945769445,
     "org.webjars:swagger-ui": -690338883,
-    "org.wiremock:wiremock": 1617816234,
+    "org.wiremock:wiremock": 1655940922,
     "org.wiremock:wiremock:jar:sources": 1230375324,
     "org.xmlresolver:xmlresolver": -12887924,
     "org.xmlresolver:xmlresolver:jar:data": -1403738106,
     "org.xmlresolver:xmlresolver:jar:sources": 788648457,
-    "org.xmlunit:xmlunit-core": 1536615703,
+    "org.xmlunit:xmlunit-core": -990151045,
     "org.xmlunit:xmlunit-core:jar:sources": -1021293483,
-    "org.xmlunit:xmlunit-legacy": 1166630244,
+    "org.xmlunit:xmlunit-legacy": 2138209860,
     "org.xmlunit:xmlunit-legacy:jar:sources": -1741974250,
-    "org.xmlunit:xmlunit-placeholders": 1840311926,
+    "org.xmlunit:xmlunit-placeholders": -1483075754,
     "org.xmlunit:xmlunit-placeholders:jar:sources": 787968157,
     "org.yaml:snakeyaml": 1068613154,
     "org.yaml:snakeyaml:jar:sources": -665563845,
@@ -1141,20 +1128,6 @@
         "sources": "967a2e30e8504e48c2de60acfc96d091d2fd44671def26875896a37a1624a0f4"
       },
       "version": "3.18.1"
-    },
-    "com.sun.activation:jakarta.activation": {
-      "shasums": {
-        "jar": "db9c7e30f4d61ec33fd47942c9b7cf6e094025e7d5d8e20db73fce5a912a4366",
-        "sources": "e668daa3b81eff8fedcffd037fe02eedb3926ceac17939ab8e2ca0fc137db71d"
-      },
-      "version": "2.0.0"
-    },
-    "com.sun.istack:istack-commons-runtime": {
-      "shasums": {
-        "jar": "a76df5ebcc743b4c936870bd95afba1ec25857c69cdc4c16b26a6e3be70f25c0",
-        "sources": "d61b039f70c31b12337fc59d3c04b743aec140bcf115c1258fabe7d91d28d6a9"
-      },
-      "version": "4.0.0"
     },
     "com.typesafe:config": {
       "shasums": {
@@ -1741,19 +1714,19 @@
       },
       "version": "1.68.0"
     },
+    "jakarta.activation:jakarta.activation-api": {
+      "shasums": {
+        "jar": "a187a939103aef5849a7af84bd7e27be2d120c410af291437375ffe061f4f09d",
+        "sources": "d796357781c245863f310599daf09fa95e8deacb61d150ab73b9db9cfff0dbab"
+      },
+      "version": "1.2.2"
+    },
     "jakarta.xml.bind:jakarta.xml.bind-api": {
       "shasums": {
-        "jar": "0037ab1eba33a969b36119c61a9f28313460a85eea9b800470a70cb2227d35f4",
-        "sources": "6d2428d87afebeaec9e1d0fcaa97d1ceafc5f97e76336c1f1b319f2a39252a0f"
+        "jar": "c04539f472e9a6dd0c7685ea82d677282269ab8e7baca2e14500e381e0c6cec5",
+        "sources": "6da17f357f2e37a53ddeefb2d7445c1da550e50119fe87e0b4c7f275dc48b3cb"
       },
-      "version": "3.0.0"
-    },
-    "javax.cache:cache-api": {
-      "shasums": {
-        "jar": "6c980ad1ae4a6dda3bdb62986c3ef5b41ccf766e12353587ee4e4307e27e155a",
-        "sources": "10a9fee95a3d4b881a5e38c98f62cce262465dd8a2e447beaa1e0ea5efd5442b"
-      },
-      "version": "1.1.0"
+      "version": "2.3.3"
     },
     "junit:junit": {
       "shasums": {
@@ -2363,34 +2336,6 @@
         "sources": "64b626047b5e60e8d72843a86e565e01b271c76ebbb64cf9ee9dcb6dc0b2d363"
       },
       "version": "6.0.1"
-    },
-    "org.ehcache:ehcache": {
-      "shasums": {
-        "jar": "b8313aeff14294dac6cd0f7d18d2797afb23b1cc7fba452fa2e30369bd9791cf",
-        "sources": "98a3d14755715f7267c318a5a75c75f34bfb37a8550d89c7aee7e6acc84772a8"
-      },
-      "version": "3.12.0"
-    },
-    "org.glassfish.jaxb:jaxb-core": {
-      "shasums": {
-        "jar": "b7317036c0e6ce32759981868e8caef8fa51427b6fe842c9eae3118d01ec8343",
-        "sources": "1029efc9cd886dbfa4ce99bb318e5602cbe622cd742247cab85a4e3c0b7afc5b"
-      },
-      "version": "3.0.0-M5"
-    },
-    "org.glassfish.jaxb:jaxb-runtime": {
-      "shasums": {
-        "jar": "bd9fee078e831797d3a71dcc56b60fbeb6599be5dff608e0ee4cb791842ed04b",
-        "sources": "bd4d5105aa13c05e535dc4eff09d80c35a1b277e1a505958a032604369576649"
-      },
-      "version": "3.0.0-M5"
-    },
-    "org.glassfish.jaxb:txw2": {
-      "shasums": {
-        "jar": "c6cf02130a0622ac5197c59548a3b3f7fbca1857e9374fcb61827da3d3bfe06c",
-        "sources": "03d288dc042a4d0dda6c8f17351749824f221a17cedcd4d8573e16af9a5b6b67"
-      },
-      "version": "3.0.0-M5"
     },
     "org.glassfish:jakarta.json": {
       "shasums": {
@@ -3260,7 +3205,7 @@
       "io.opentelemetry:opentelemetry-sdk-common"
     ],
     "jakarta.xml.bind:jakarta.xml.bind-api": [
-      "com.sun.activation:jakarta.activation"
+      "jakarta.activation:jakarta.activation-api"
     ],
     "junit:junit": [
       "org.hamcrest:hamcrest-core"
@@ -3598,21 +3543,6 @@
     ],
     "org.eclipse.rdf4j:rdf4j-sparqlbuilder": [
       "org.eclipse.rdf4j:rdf4j-model"
-    ],
-    "org.ehcache:ehcache": [
-      "javax.cache:cache-api",
-      "org.glassfish.jaxb:jaxb-runtime",
-      "org.slf4j:slf4j-api"
-    ],
-    "org.glassfish.jaxb:jaxb-core": [
-      "com.sun.activation:jakarta.activation",
-      "com.sun.istack:istack-commons-runtime",
-      "jakarta.xml.bind:jakarta.xml.bind-api",
-      "org.glassfish.jaxb:txw2"
-    ],
-    "org.glassfish.jaxb:jaxb-runtime": [
-      "com.sun.activation:jakarta.activation",
-      "org.glassfish.jaxb:jaxb-core"
     ],
     "org.hamcrest:hamcrest-core": [
       "org.hamcrest:hamcrest"
@@ -4273,15 +4203,6 @@
       "okio",
       "okio.internal"
     ],
-    "com.sun.activation:jakarta.activation": [
-      "com.sun.activation.registries",
-      "jakarta.activation"
-    ],
-    "com.sun.istack:istack-commons-runtime": [
-      "com.sun.istack",
-      "com.sun.istack.localization",
-      "com.sun.istack.logging"
-    ],
     "com.typesafe:config": [
       "com.typesafe.config",
       "com.typesafe.config.impl",
@@ -4838,24 +4759,16 @@
       "io.opentelemetry.sdk.trace.internal.shaded.jctools.util",
       "io.opentelemetry.sdk.trace.samplers"
     ],
-    "jakarta.xml.bind:jakarta.xml.bind-api": [
-      "jakarta.xml.bind",
-      "jakarta.xml.bind.annotation",
-      "jakarta.xml.bind.annotation.adapters",
-      "jakarta.xml.bind.attachment",
-      "jakarta.xml.bind.helpers",
-      "jakarta.xml.bind.util"
+    "jakarta.activation:jakarta.activation-api": [
+      "javax.activation"
     ],
-    "javax.cache:cache-api": [
-      "javax.cache",
-      "javax.cache.annotation",
-      "javax.cache.configuration",
-      "javax.cache.event",
-      "javax.cache.expiry",
-      "javax.cache.integration",
-      "javax.cache.management",
-      "javax.cache.processor",
-      "javax.cache.spi"
+    "jakarta.xml.bind:jakarta.xml.bind-api": [
+      "javax.xml.bind",
+      "javax.xml.bind.annotation",
+      "javax.xml.bind.annotation.adapters",
+      "javax.xml.bind.attachment",
+      "javax.xml.bind.helpers",
+      "javax.xml.bind.util"
     ],
     "junit:junit": [
       "junit.extensions",
@@ -6547,211 +6460,6 @@
       "org.eclipse.rdf4j.sparqlbuilder.rdf",
       "org.eclipse.rdf4j.sparqlbuilder.util"
     ],
-    "org.ehcache:ehcache": [
-      "com.terracottatech.frs",
-      "com.terracottatech.frs.action",
-      "com.terracottatech.frs.compaction",
-      "com.terracottatech.frs.config",
-      "com.terracottatech.frs.flash",
-      "com.terracottatech.frs.io",
-      "com.terracottatech.frs.io.nio",
-      "com.terracottatech.frs.log",
-      "com.terracottatech.frs.object",
-      "com.terracottatech.frs.object.heap",
-      "com.terracottatech.frs.recovery",
-      "com.terracottatech.frs.transaction",
-      "com.terracottatech.frs.util",
-      "com.terracottatech.offheapstore.filesystem",
-      "com.terracottatech.offheapstore.filesystem.impl",
-      "com.terracottatech.offheapstore.storage.restartable",
-      "com.terracottatech.offheapstore.storage.restartable.partial",
-      "com.terracottatech.offheapstore.storage.restartable.portability",
-      "org.ehcache",
-      "org.ehcache.config",
-      "org.ehcache.config.builders",
-      "org.ehcache.config.units",
-      "org.ehcache.core",
-      "org.ehcache.core.collections",
-      "org.ehcache.core.config",
-      "org.ehcache.core.config.store",
-      "org.ehcache.core.events",
-      "org.ehcache.core.exceptions",
-      "org.ehcache.core.internal.resilience",
-      "org.ehcache.core.internal.statistics",
-      "org.ehcache.core.internal.util",
-      "org.ehcache.core.osgi",
-      "org.ehcache.core.resilience",
-      "org.ehcache.core.spi",
-      "org.ehcache.core.spi.service",
-      "org.ehcache.core.spi.store",
-      "org.ehcache.core.spi.store.events",
-      "org.ehcache.core.spi.store.heap",
-      "org.ehcache.core.spi.store.tiering",
-      "org.ehcache.core.spi.time",
-      "org.ehcache.core.statistics",
-      "org.ehcache.core.store",
-      "org.ehcache.core.util",
-      "org.ehcache.event",
-      "org.ehcache.expiry",
-      "org.ehcache.impl.config",
-      "org.ehcache.impl.config.copy",
-      "org.ehcache.impl.config.event",
-      "org.ehcache.impl.config.executor",
-      "org.ehcache.impl.config.loaderwriter",
-      "org.ehcache.impl.config.loaderwriter.writebehind",
-      "org.ehcache.impl.config.persistence",
-      "org.ehcache.impl.config.resilience",
-      "org.ehcache.impl.config.serializer",
-      "org.ehcache.impl.config.store.disk",
-      "org.ehcache.impl.config.store.heap",
-      "org.ehcache.impl.config.store.shared",
-      "org.ehcache.impl.copy",
-      "org.ehcache.impl.events",
-      "org.ehcache.impl.internal",
-      "org.ehcache.impl.internal.classes",
-      "org.ehcache.impl.internal.classes.commonslang",
-      "org.ehcache.impl.internal.classes.commonslang.reflect",
-      "org.ehcache.impl.internal.concurrent",
-      "org.ehcache.impl.internal.events",
-      "org.ehcache.impl.internal.executor",
-      "org.ehcache.impl.internal.loaderwriter.writebehind",
-      "org.ehcache.impl.internal.loaderwriter.writebehind.operations",
-      "org.ehcache.impl.internal.persistence",
-      "org.ehcache.impl.internal.resilience",
-      "org.ehcache.impl.internal.sizeof",
-      "org.ehcache.impl.internal.sizeof.listeners",
-      "org.ehcache.impl.internal.sizeof.listeners.exceptions",
-      "org.ehcache.impl.internal.spi.copy",
-      "org.ehcache.impl.internal.spi.event",
-      "org.ehcache.impl.internal.spi.loaderwriter",
-      "org.ehcache.impl.internal.spi.resilience",
-      "org.ehcache.impl.internal.spi.serialization",
-      "org.ehcache.impl.internal.store",
-      "org.ehcache.impl.internal.store.basic",
-      "org.ehcache.impl.internal.store.copy",
-      "org.ehcache.impl.internal.store.disk",
-      "org.ehcache.impl.internal.store.disk.factories",
-      "org.ehcache.impl.internal.store.heap",
-      "org.ehcache.impl.internal.store.heap.holders",
-      "org.ehcache.impl.internal.store.loaderwriter",
-      "org.ehcache.impl.internal.store.offheap",
-      "org.ehcache.impl.internal.store.offheap.factories",
-      "org.ehcache.impl.internal.store.offheap.portability",
-      "org.ehcache.impl.internal.store.shared",
-      "org.ehcache.impl.internal.store.shared.authoritative",
-      "org.ehcache.impl.internal.store.shared.caching",
-      "org.ehcache.impl.internal.store.shared.caching.higher",
-      "org.ehcache.impl.internal.store.shared.caching.lower",
-      "org.ehcache.impl.internal.store.shared.composites",
-      "org.ehcache.impl.internal.store.shared.store",
-      "org.ehcache.impl.internal.store.tiering",
-      "org.ehcache.impl.internal.util",
-      "org.ehcache.impl.persistence",
-      "org.ehcache.impl.serialization",
-      "org.ehcache.impl.store",
-      "org.ehcache.javadoc",
-      "org.ehcache.jsr107",
-      "org.ehcache.jsr107.config",
-      "org.ehcache.jsr107.internal",
-      "org.ehcache.jsr107.internal.tck",
-      "org.ehcache.shadow.org.terracotta.context",
-      "org.ehcache.shadow.org.terracotta.context.annotations",
-      "org.ehcache.shadow.org.terracotta.context.extractor",
-      "org.ehcache.shadow.org.terracotta.context.query",
-      "org.ehcache.shadow.org.terracotta.offheapstore",
-      "org.ehcache.shadow.org.terracotta.offheapstore.buffersource",
-      "org.ehcache.shadow.org.terracotta.offheapstore.concurrent",
-      "org.ehcache.shadow.org.terracotta.offheapstore.disk.paging",
-      "org.ehcache.shadow.org.terracotta.offheapstore.disk.persistent",
-      "org.ehcache.shadow.org.terracotta.offheapstore.disk.storage",
-      "org.ehcache.shadow.org.terracotta.offheapstore.disk.storage.portability",
-      "org.ehcache.shadow.org.terracotta.offheapstore.eviction",
-      "org.ehcache.shadow.org.terracotta.offheapstore.exceptions",
-      "org.ehcache.shadow.org.terracotta.offheapstore.paging",
-      "org.ehcache.shadow.org.terracotta.offheapstore.pinning",
-      "org.ehcache.shadow.org.terracotta.offheapstore.set",
-      "org.ehcache.shadow.org.terracotta.offheapstore.storage",
-      "org.ehcache.shadow.org.terracotta.offheapstore.storage.allocator",
-      "org.ehcache.shadow.org.terracotta.offheapstore.storage.listener",
-      "org.ehcache.shadow.org.terracotta.offheapstore.storage.portability",
-      "org.ehcache.shadow.org.terracotta.offheapstore.util",
-      "org.ehcache.shadow.org.terracotta.statistics",
-      "org.ehcache.shadow.org.terracotta.statistics.archive",
-      "org.ehcache.shadow.org.terracotta.statistics.derived",
-      "org.ehcache.shadow.org.terracotta.statistics.derived.histogram",
-      "org.ehcache.shadow.org.terracotta.statistics.derived.latency",
-      "org.ehcache.shadow.org.terracotta.statistics.observer",
-      "org.ehcache.shadow.org.terracotta.statistics.registry",
-      "org.ehcache.shadow.org.terracotta.utilities.classloading",
-      "org.ehcache.shadow.org.terracotta.utilities.exec",
-      "org.ehcache.shadow.org.terracotta.utilities.io",
-      "org.ehcache.shadow.org.terracotta.utilities.io.buffer",
-      "org.ehcache.shadow.org.terracotta.utilities.logging",
-      "org.ehcache.shadow.org.terracotta.utilities.memory",
-      "org.ehcache.sizeof",
-      "org.ehcache.sizeof.annotations",
-      "org.ehcache.sizeof.filters",
-      "org.ehcache.sizeof.impl",
-      "org.ehcache.sizeof.util",
-      "org.ehcache.spi.copy",
-      "org.ehcache.spi.loaderwriter",
-      "org.ehcache.spi.persistence",
-      "org.ehcache.spi.resilience",
-      "org.ehcache.spi.serialization",
-      "org.ehcache.spi.service",
-      "org.ehcache.xml",
-      "org.ehcache.xml.exceptions",
-      "org.ehcache.xml.model",
-      "org.ehcache.xml.multi",
-      "org.ehcache.xml.multi.model",
-      "org.ehcache.xml.provider",
-      "org.ehcache.xml.service"
-    ],
-    "org.glassfish.jaxb:jaxb-core": [
-      "org.glassfish.jaxb.core",
-      "org.glassfish.jaxb.core.annotation",
-      "org.glassfish.jaxb.core.api",
-      "org.glassfish.jaxb.core.api.impl",
-      "org.glassfish.jaxb.core.marshaller",
-      "org.glassfish.jaxb.core.unmarshaller",
-      "org.glassfish.jaxb.core.util",
-      "org.glassfish.jaxb.core.v2",
-      "org.glassfish.jaxb.core.v2.model.annotation",
-      "org.glassfish.jaxb.core.v2.model.core",
-      "org.glassfish.jaxb.core.v2.model.impl",
-      "org.glassfish.jaxb.core.v2.model.nav",
-      "org.glassfish.jaxb.core.v2.model.util",
-      "org.glassfish.jaxb.core.v2.runtime",
-      "org.glassfish.jaxb.core.v2.runtime.unmarshaller",
-      "org.glassfish.jaxb.core.v2.schemagen.episode",
-      "org.glassfish.jaxb.core.v2.util"
-    ],
-    "org.glassfish.jaxb:jaxb-runtime": [
-      "org.glassfish.jaxb.runtime",
-      "org.glassfish.jaxb.runtime.api",
-      "org.glassfish.jaxb.runtime.marshaller",
-      "org.glassfish.jaxb.runtime.unmarshaller",
-      "org.glassfish.jaxb.runtime.util",
-      "org.glassfish.jaxb.runtime.v2",
-      "org.glassfish.jaxb.runtime.v2.bytecode",
-      "org.glassfish.jaxb.runtime.v2.model.annotation",
-      "org.glassfish.jaxb.runtime.v2.model.impl",
-      "org.glassfish.jaxb.runtime.v2.model.runtime",
-      "org.glassfish.jaxb.runtime.v2.runtime",
-      "org.glassfish.jaxb.runtime.v2.runtime.output",
-      "org.glassfish.jaxb.runtime.v2.runtime.property",
-      "org.glassfish.jaxb.runtime.v2.runtime.reflect",
-      "org.glassfish.jaxb.runtime.v2.runtime.reflect.opt",
-      "org.glassfish.jaxb.runtime.v2.runtime.unmarshaller",
-      "org.glassfish.jaxb.runtime.v2.schemagen",
-      "org.glassfish.jaxb.runtime.v2.schemagen.xmlschema",
-      "org.glassfish.jaxb.runtime.v2.util"
-    ],
-    "org.glassfish.jaxb:txw2": [
-      "com.sun.xml.txw2",
-      "com.sun.xml.txw2.annotation",
-      "com.sun.xml.txw2.output"
-    ],
     "org.glassfish:jakarta.json": [
       "jakarta.json",
       "jakarta.json.spi",
@@ -8029,10 +7737,6 @@
       "com.squareup.okhttp3:okhttp-jvm:jar:sources",
       "com.squareup.okio:okio-jvm",
       "com.squareup.okio:okio-jvm:jar:sources",
-      "com.sun.activation:jakarta.activation",
-      "com.sun.activation:jakarta.activation:jar:sources",
-      "com.sun.istack:istack-commons-runtime",
-      "com.sun.istack:istack-commons-runtime:jar:sources",
       "com.typesafe:config",
       "com.typesafe:config:jar:sources",
       "commons-beanutils:commons-beanutils",
@@ -8203,10 +7907,10 @@
       "io.opentelemetry:opentelemetry-sdk-trace",
       "io.opentelemetry:opentelemetry-sdk-trace:jar:sources",
       "io.opentelemetry:opentelemetry-sdk:jar:sources",
+      "jakarta.activation:jakarta.activation-api",
+      "jakarta.activation:jakarta.activation-api:jar:sources",
       "jakarta.xml.bind:jakarta.xml.bind-api",
       "jakarta.xml.bind:jakarta.xml.bind-api:jar:sources",
-      "javax.cache:cache-api",
-      "javax.cache:cache-api:jar:sources",
       "junit:junit",
       "junit:junit:jar:sources",
       "net.datafaker:datafaker",
@@ -8381,14 +8085,6 @@
       "org.eclipse.rdf4j:rdf4j-rio-turtle:jar:sources",
       "org.eclipse.rdf4j:rdf4j-sparqlbuilder",
       "org.eclipse.rdf4j:rdf4j-sparqlbuilder:jar:sources",
-      "org.ehcache:ehcache",
-      "org.ehcache:ehcache:jar:sources",
-      "org.glassfish.jaxb:jaxb-core",
-      "org.glassfish.jaxb:jaxb-core:jar:sources",
-      "org.glassfish.jaxb:jaxb-runtime",
-      "org.glassfish.jaxb:jaxb-runtime:jar:sources",
-      "org.glassfish.jaxb:txw2",
-      "org.glassfish.jaxb:txw2:jar:sources",
       "org.glassfish:jakarta.json",
       "org.glassfish:jakarta.json:jar:sources",
       "org.gwtproject:gwt-servlet",
@@ -9195,61 +8891,6 @@
       ],
       "org.eclipse.rdf4j.rio.RDFWriterFactory": [
         "org.eclipse.rdf4j.rio.turtle.TurtleWriterFactory"
-      ]
-    },
-    "org.ehcache:ehcache": {
-      "javax.cache.spi.CachingProvider": [
-        "org.ehcache.jsr107.EhcacheCachingProvider"
-      ],
-      "org.ehcache.core.spi.service.ServiceFactory": [
-        "org.ehcache.core.internal.statistics.DefaultStatisticsServiceFactory",
-        "org.ehcache.impl.internal.TimeSourceServiceFactory",
-        "org.ehcache.impl.internal.events.CacheEventNotificationListenerServiceProviderFactory",
-        "org.ehcache.impl.internal.executor.DefaultExecutionServiceFactory",
-        "org.ehcache.impl.internal.loaderwriter.writebehind.WriteBehindProviderFactory",
-        "org.ehcache.impl.internal.persistence.DefaultDiskResourceServiceFactory",
-        "org.ehcache.impl.internal.persistence.DefaultLocalPersistenceServiceFactory",
-        "org.ehcache.impl.internal.sizeof.DefaultSizeOfEngineProviderFactory",
-        "org.ehcache.impl.internal.spi.copy.DefaultCopyProviderFactory",
-        "org.ehcache.impl.internal.spi.event.DefaultCacheEventListenerProviderFactory",
-        "org.ehcache.impl.internal.spi.loaderwriter.DefaultCacheLoaderWriterProviderFactory",
-        "org.ehcache.impl.internal.spi.resilience.DefaultResilienceStrategyProviderFactory",
-        "org.ehcache.impl.internal.spi.serialization.DefaultSerializationProviderFactory",
-        "org.ehcache.impl.internal.store.copy.CopierStoreProviderFactory",
-        "org.ehcache.impl.internal.store.disk.OffHeapDiskStoreProviderFactory",
-        "org.ehcache.impl.internal.store.heap.OnHeapStoreProviderFactory",
-        "org.ehcache.impl.internal.store.loaderwriter.LoaderWriterStoreProviderFactory",
-        "org.ehcache.impl.internal.store.offheap.OffHeapStoreProviderFactory",
-        "org.ehcache.impl.internal.store.shared.SharedStorageProviderFactory",
-        "org.ehcache.impl.internal.store.shared.authoritative.SharedAuthoritativeTierProviderFactory",
-        "org.ehcache.impl.internal.store.shared.caching.SharedCachingTierProviderFactory",
-        "org.ehcache.impl.internal.store.shared.caching.higher.SharedHigherCachingTierProviderFactory",
-        "org.ehcache.impl.internal.store.shared.caching.lower.SharedLowerCachingTierProviderFactory",
-        "org.ehcache.impl.internal.store.shared.store.SharedStoreProviderFactory",
-        "org.ehcache.impl.internal.store.tiering.CompoundCachingTierProviderFactory",
-        "org.ehcache.impl.internal.store.tiering.TieredStoreProviderFactory"
-      ],
-      "org.ehcache.xml.CacheManagerServiceConfigurationParser": [
-        "org.ehcache.jsr107.internal.Jsr107ServiceConfigurationParser"
-      ],
-      "org.ehcache.xml.CacheServiceConfigurationParser": [
-        "org.ehcache.jsr107.internal.Jsr107CacheConfigurationParser"
-      ]
-    },
-    "org.glassfish.jaxb:jaxb-runtime": {
-      "jakarta.xml.bind.JAXBContext": [
-        "org.glassfish.jaxb.runtime.v2.ContextFactory"
-      ],
-      "jakarta.xml.bind.JAXBContextFactory": [
-        "org.glassfish.jaxb.runtime.v2.JAXBContextFactory"
-      ]
-    },
-    "org.glassfish.jaxb:jaxb-runtime:jar:sources": {
-      "jakarta.xml.bind.JAXBContext": [
-        "org.glassfish.jaxb.runtime.v2.ContextFactory"
-      ],
-      "jakarta.xml.bind.JAXBContextFactory": [
-        "org.glassfish.jaxb.runtime.v2.JAXBContextFactory"
       ]
     },
     "org.jline:jline-terminal": {
