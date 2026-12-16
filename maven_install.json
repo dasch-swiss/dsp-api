@@ -99,7 +99,9 @@
     "org.typelevel:jawn-parser_3": 429315359,
     "org.wiremock:wiremock": -1393305765,
     "org.xmlunit:xmlunit-core": 290609275,
-    "repositories": -1949687017
+    "repositories": -1949687017,
+    "tools.jackson.core:jackson-core": -158601615,
+    "tools.jackson.core:jackson-databind": 431628457
   },
   "__RESOLVED_ARTIFACTS_HASH": {
     "com.apicatalog:titanium-jcs": 899225244,
@@ -559,23 +561,23 @@
     "org.eclipse.rdf4j:rdf4j-model-vocabulary": 650851289,
     "org.eclipse.rdf4j:rdf4j-model-vocabulary:jar:sources": -372187587,
     "org.eclipse.rdf4j:rdf4j-model:jar:sources": -1373930819,
-    "org.eclipse.rdf4j:rdf4j-query": -2123718442,
+    "org.eclipse.rdf4j:rdf4j-query": 1605899581,
     "org.eclipse.rdf4j:rdf4j-query:jar:sources": -1910719977,
-    "org.eclipse.rdf4j:rdf4j-queryalgebra-model": -637062118,
+    "org.eclipse.rdf4j:rdf4j-queryalgebra-model": 875775431,
     "org.eclipse.rdf4j:rdf4j-queryalgebra-model:jar:sources": -1481525054,
-    "org.eclipse.rdf4j:rdf4j-queryparser-api": 334121500,
+    "org.eclipse.rdf4j:rdf4j-queryparser-api": -2137068447,
     "org.eclipse.rdf4j:rdf4j-queryparser-api:jar:sources": -1961895632,
-    "org.eclipse.rdf4j:rdf4j-queryparser-sparql": -2035342443,
+    "org.eclipse.rdf4j:rdf4j-queryparser-sparql": -1067796653,
     "org.eclipse.rdf4j:rdf4j-queryparser-sparql:jar:sources": -1690940032,
-    "org.eclipse.rdf4j:rdf4j-rio-api": -945499721,
+    "org.eclipse.rdf4j:rdf4j-rio-api": 665885254,
     "org.eclipse.rdf4j:rdf4j-rio-api:jar:sources": 672905725,
-    "org.eclipse.rdf4j:rdf4j-rio-datatypes": 224128445,
+    "org.eclipse.rdf4j:rdf4j-rio-datatypes": -2075565117,
     "org.eclipse.rdf4j:rdf4j-rio-datatypes:jar:sources": 407915585,
-    "org.eclipse.rdf4j:rdf4j-rio-languages": 1927449927,
+    "org.eclipse.rdf4j:rdf4j-rio-languages": 1997253369,
     "org.eclipse.rdf4j:rdf4j-rio-languages:jar:sources": 154080221,
-    "org.eclipse.rdf4j:rdf4j-rio-trig": -2065997776,
+    "org.eclipse.rdf4j:rdf4j-rio-trig": 483716515,
     "org.eclipse.rdf4j:rdf4j-rio-trig:jar:sources": 1418214102,
-    "org.eclipse.rdf4j:rdf4j-rio-turtle": -860822327,
+    "org.eclipse.rdf4j:rdf4j-rio-turtle": -164725345,
     "org.eclipse.rdf4j:rdf4j-rio-turtle:jar:sources": -81468401,
     "org.eclipse.rdf4j:rdf4j-sparqlbuilder": 1488722332,
     "org.eclipse.rdf4j:rdf4j-sparqlbuilder:jar:sources": 737011528,
@@ -669,10 +671,10 @@
     "org.xmlunit:xmlunit-placeholders:jar:sources": 787968157,
     "org.yaml:snakeyaml": 1068613154,
     "org.yaml:snakeyaml:jar:sources": -665563845,
-    "tools.jackson.core:jackson-core": 1798856334,
-    "tools.jackson.core:jackson-core:jar:sources": -1463079516,
-    "tools.jackson.core:jackson-databind": 1512428712,
-    "tools.jackson.core:jackson-databind:jar:sources": -507991739
+    "tools.jackson.core:jackson-core": -1215609380,
+    "tools.jackson.core:jackson-core:jar:sources": 1284115178,
+    "tools.jackson.core:jackson-databind": -301771486,
+    "tools.jackson.core:jackson-databind:jar:sources": -1392629555
   },
   "artifacts": {
     "com.apicatalog:titanium-jcs": {
@@ -2654,17 +2656,17 @@
     },
     "tools.jackson.core:jackson-core": {
       "shasums": {
-        "jar": "2688aaa60b207403287e16a71fb5644bf2f9cfc464cc601ae95c6c86a5af1f94",
-        "sources": "06db11dfde5279230a7fb63a91659ead5d4f37879a5368c8493590324356619d"
+        "jar": "494b9f5fccf008042d5a72c5bf00629b144c0ba7362a9864cbb02234c9772651",
+        "sources": "bc4a044f6517b1b2a1b374fdd24ee4c02094c95e9aaa579bca8549e0ca9531ac"
       },
-      "version": "3.2.1"
+      "version": "3.2.4"
     },
     "tools.jackson.core:jackson-databind": {
       "shasums": {
-        "jar": "8d005c5626b1839e2eea6bd33a437287e7a24d54e1bb3746b8f861193262b519",
-        "sources": "e6455e24b0621c5f9def55101fdb1e0599fbadce11389f9b51e478d5a664d4e5"
+        "jar": "c4af37223d5024f1294a5450598b01b65f30c53d9e906f02c3955ba1fb14a67d",
+        "sources": "6c4666fd8aebaf625f089eb76f486acc99d79d9cc721edad61973f88efbdfc58"
       },
-      "version": "3.2.1"
+      "version": "3.2.4"
     }
   },
   "dependencies": {

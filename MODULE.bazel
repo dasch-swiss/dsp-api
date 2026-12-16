@@ -257,6 +257,9 @@ maven.install(
         "org.jline:jline-reader:3.30.17",
         "org.jline:jline-terminal:3.30.17",
         "org.jline:jline-terminal-jna:3.30.17",
+        # jackson 3 (rdf4j-query, rdf4j-rio-api)
+        "tools.jackson.core:jackson-core:3.2.4",
+        "tools.jackson.core:jackson-databind:3.2.4",
         # jawn (tapir-swagger-ui-bundle), guava (rdf4j, wiremock)
         "org.typelevel:jawn-parser_3:1.8.0",
         "com.google.guava:guava:33.8.0-jre",
