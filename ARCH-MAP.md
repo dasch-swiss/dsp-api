@@ -536,14 +536,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/infrastructure/**`
     - `modules/webapi/src/test/scala/org/knora/webapi/slice/infrastructure/**`
 - **Purpose**: Cross-cutting technical services with no domain knowledge: JWT issuing and parsing, an
-    in-memory Ehcache cache manager and the caches built on it, CSV writing, OpenTelemetry setup and
+    in-memory cache manager and the size-limited LRU caches it creates, CSV writing, OpenTelemetry setup and
     span-sanitization helpers, a traced HTTP client backend, and the metrics and docs HTTP server.
-- **Key entities**: `JwtService`, `JwtServiceLive`, `Jwt`, `TokenId`, `CacheManager`, `EhCache`,
+- **Key entities**: `JwtService`, `JwtServiceLive`, `Jwt`, `TokenId`, `CacheManager`, `LruCache`,
     `CsvService`, `CsvRowBuilder`, `ColumnDef`, `Scope`, `ScopeValue`, `MetricsServer`, `DocsServer`,
     `PrometheusRoutes`, `OtelSetup`, `SanitizedSpan`, `TracingHttpClient`, `InfrastructureModule`
 - **Public interface**: `JwtService` (`createJwt`, `createJwtForDspIngest`, `parseToken`, `tokenId`,
     `extractUserIriFromToken`), `Jwt` and `TokenId`; `CacheManager` (`createCache`, `onClearAll`, `clearAll`) and
-    `EhCache[K,V]`; `Scope` / `ScopeValue`; `CsvService` with `CsvRowBuilder` /
+    `LruCache[K,V]`; `Scope` / `ScopeValue`; `CsvService` with `CsvRowBuilder` /
     `ColumnDef`; the `SanitizedSpan` helpers; `TracingHttpClient.layer` / `.layer(timeout)` / `.http11Layer`;
     `OtelSetup.layer` / `.stdOut` / `.custom`; `MetricsServer.make` / `MetricsServerEnv`;
     `InfrastructureModule.layer` / `.Provided` / `.Dependencies`.
@@ -572,9 +572,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `IngestServerEndpointsSpec` wire `JwtServiceLive`, `CacheManager`), observability
     (remote-owned: `SanitizedSpan`'s span status and `MetricsServer`'s `/metrics`), testkit, test-it, test-e2e.
 - **Boundary rules**:
-    - New per-slice caches are created via `CacheManager.createCache`, not by instantiating Ehcache directly;
-        in-memory state that is no `EhCache` but must go with the caches registers with `CacheManager.onClearAll`
-        - enforcement: docs-only.
+    - New per-slice caches are created via `CacheManager.createCache`, so a triplestore reset empties them; the
+        `LruCache` constructor is `private[infrastructure]` - enforcement: structure. In-memory state that is no
+        `LruCache` but must go with the caches registers with `CacheManager.onClearAll` - enforcement: docs-only.
     - `TracingHttpClient` and `OtelSetup` are consumed as bare `ZLayer` values by their callers
         (`TriplestoreServiceLive`, `SipiServiceLive`, `AppShellLive` in webapi-fair, `LayersLive`, testkit's
         `E2EZSpec`, and `OtelSetup.stdOut` in unit specs) rather than through `InfrastructureModule.Provided`.
@@ -589,16 +589,17 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - Wiring: shared inventory. New services are added to `InfrastructureModule.Provided` / `.layer`, which is
         registered once in `core/LayersLive.scala`; `TracingHttpClient` and `OtelSetup` are the exception, and
         `MetricsServer.make` is started from `Main.scala`.
-- **Durable state**: in-memory only, process-local, lost on restart. The underlying `org.ehcache.CacheManager`
-    has a single writer, created and closed by `CacheManager.layer` as a `ZLayer.scoped` acquire and release.
-    `CacheManager.clearAll()` is a second, wholesale writer of every cache created through it, and runs every
-    hook registered with `onClearAll` (webapi-security's logged-out-token copy):
-    `StoreRestService.resetTriplestoreContent` and testkit's `E2EZSpec` call it.
+- **Durable state**: in-memory only, process-local, lost on restart. `CacheManager`'s registry of named caches
+    has a single writer, `CacheManager.createCache`; each `LruCache` is a lock-guarded access-ordered
+    `java.util.LinkedHashMap` of at most 1,000 entries by default. `CacheManager.clearAll()` is a second,
+    wholesale writer of every cache created through it, and runs every hook registered with `onClearAll`
+    (webapi-security's logged-out-token copy): `StoreRestService.resetTriplestoreContent` and testkit's
+    `E2EZSpec` call it.
     - `MetricsServer` also serves the OpenAPI and Swagger docs UI on the same port as `/metrics`.
-    - Specs in this slice: `CacheManagerSpec`, `JwtServiceLiveSpec`, `ScopeSpec`; `SanitizedSpanSpec` lives in
-        test-it. `CsvService` and `TracingHttpClient` have no dedicated spec.
+    - Specs in this slice: `CacheManagerSpec`, `LruCacheSpec`, `JwtServiceLiveSpec`, `ScopeSpec`;
+        `SanitizedSpanSpec` lives in test-it. `CsvService` and `TracingHttpClient` have no dedicated spec.
     - ingest has its own, unrelated `swiss.dasch.domain.CsvService`; grep by package, not by class name.
-- **Fingerprint**: `6e6c69242e5d`
+- **Fingerprint**: `3ff0e3fc147d`
 
 ### webapi-triplestore
 
@@ -909,15 +910,16 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         multi-writer: admin writes via `LegalInfoService`, `TopLeftCorrectionAction`, `ReplaceUserIriInProjectAction`,
         `ReplaceUserIriAction` (whose second update rewrites user references in every graph), `ProjectEraseService`
         and `ListsResponder`, while webapi-resources owns the same graphs.
-    - EhCache instances `knoraProject`, `knoraUser`, `knoraGroup` via `EntityCache` / `CachingEntityRepo`,
-        single writer each. `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory
+    - `LruCache` instances `knoraProject`, `knoraUser`, `knoraGroup` via `EntityCache` / `CachingEntityRepo`,
+        single writer each: `EntityCache`, whose writes evict before and after, and whose reads cache only when
+        no write ran meanwhile. `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory
         zio-cache of the report's count rows, 60-minute TTL), loaded only through `ViewRestrictionsRepo` and
         invalidated only by `ViewRestrictionsService.classSummaries`. Project export TriG and zip files on disk
         (`ProjectExportService`), single writer.
     - `responders/admin` is the legacy migration parking lot: `ListsResponder`, `PermissionsResponder`,
         `AssetPermissionsResponder` and `AssetPermissionsCache` have no slice home and are excluded from
         review scope by `REVIEW.md`'s Skip section.
-- **Fingerprint**: `acf83dd6c900`
+- **Fingerprint**: `60927f45cd29`
 
 ### webapi-ontology
 
@@ -1300,7 +1302,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-ontology (`StandoffEntityInfoService`), webapi-resources (reach-in:
     `GetMappingQuery`, `CreateNewMappingQuery`, `MappingElement`, `MappingXMLAttribute`,
     `MappingStandoffDatatypeClass` live under `slice/resources/repo`), webapi-admin (`KnoraProjectService`,
-    `ProjectService` for named-graph resolution), webapi-infrastructure (`CacheManager`, `EhCache`),
+    `ProjectService` for named-graph resolution), webapi-infrastructure (`CacheManager`, `LruCache`),
     webapi-triplestore, webapi-sipi-client (`SipiService.getTextFileRequest`), webapi-common, webapi-app
     (`AppConfig`), sparql-builder (`GetXslTransformationMetadataQuery`), build-toolchain.
 - **Used by**: webapi-resources (`ResourceMessagesV2`, `ValueMessagesV2`, `ReadResourcesServiceLive`,
@@ -1348,7 +1350,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and class IRIs used to tell built-in from user-defined standoff entities during validation.
     - Golden renderer output `StandoffRendererGoldenSpec__renderedXml.txt`, single writer:
         `StandoffRendererGoldenSpec`.
-- **Fingerprint**: `02265abb9482`
+- **Fingerprint**: `6c60d89fac8c`
 
 ### webapi-search
 
@@ -3162,4 +3164,4 @@ failure.
 | Hand-editing a generated fixture such as `knoraApiOntologyWithValueObjects.jsonld` | The generator and the fixture diverge silently, and the next regeneration reverts the edit | Regenerate via `OntologyFormatsE2ESpec` and commit the result | review |
 | Asserting insertion order of repeated RDF literals in a test | Repeated datatype triples are unordered, so the test pins an accident of the store and fails on an unrelated change | Compare sorted lists or sets; if order matters in production it is `ORDER BY` in the query | review |
 | Adding `ServeStoredXml` to the schema options of an internal read (a responder, `ReadResourcesService`, `SearchResponderV2`, an export) | A served text value carries no standoff, so a write path that reads it computes empty link targets and corrupts the standoff link reference counts | Pass the options of an internal read unchanged; the client REST read services in `slice/api/v2` get the option from `StoredXmlServing` (webapi-api boundary rules). The link-target accessors of a served value (`TextValueContentV2.isServedFromStore`) fail with an `AssertionException`, and every write path that computes link targets lifts that failure before any update | review |
-| Instantiating Ehcache directly in a slice | A second cache lifecycle escapes `CacheManager.clearAll`, so a store reset leaves stale entries behind | `CacheManager.createCache` from webapi-infrastructure | docs-only |
+| Instantiating `LruCache` directly in a slice | A second cache lifecycle escapes `CacheManager.clearAll`, so a store reset leaves stale entries behind | `CacheManager.createCache` from webapi-infrastructure (the constructor is `private[infrastructure]`) | structure |

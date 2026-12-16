@@ -31,12 +31,20 @@ class CacheManagerSpec extends ZIOSpecDefault {
         exit <- cacheManager(_.createCache[String, String]("testCache")).exit
       } yield assert(exit)(diesWithA[IllegalArgumentException])
     },
-    test("when clearing all caches, the entries are removed") {
+    test("when clearing all caches, the entries of every cache are removed") {
       for {
-        cache <- cacheManager(_.createCache[String, String]("testCache"))
-        _      = cache.put("one", "1")
-        _     <- cacheManager(_.clearAll())
-      } yield assertTrue(cache.get("one").isEmpty)
+        first  <- cacheManager(_.createCache[String, String]("first"))
+        second <- cacheManager(_.createCache[String, Int]("second"))
+        _       = first.put("one", "1")
+        _       = second.put("two", 2)
+        _      <- cacheManager(_.clearAll())
+      } yield assertTrue(first.get("one").isEmpty, second.get("two").isEmpty)
+    },
+    test("a cache holds the default number of entries") {
+      for {
+        cache <- cacheManager(_.createCache[Int, Int]("testCache"))
+        _      = (1 to CacheManager.defaultMaxEntries + 1).foreach(i => cache.put(i, i))
+      } yield assertTrue(cache.get(1).isEmpty, cache.get(2).contains(2))
     },
   ).provide(CacheManager.layer)
 }
