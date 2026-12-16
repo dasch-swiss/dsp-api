@@ -22,7 +22,11 @@ final case class EhCache[K, V](cache: org.ehcache.Cache[K, V]) {
   def clear(): Unit                     = cache.clear()
 }
 
-final case class CacheManager(manager: org.ehcache.CacheManager, knownCaches: Ref[Set[EhCache[?, ?]]]) {
+final case class CacheManager(
+  manager: org.ehcache.CacheManager,
+  knownCaches: Ref[Set[EhCache[?, ?]]],
+  clearHooks: Ref[List[UIO[Unit]]],
+) {
 
   def createCache[K: ClassTag, V: ClassTag](alias: String): UIO[EhCache[K, V]] =
     createCache(alias, defaultCacheConfigBuilder[K, V]().build())
@@ -32,7 +36,12 @@ final case class CacheManager(manager: org.ehcache.CacheManager, knownCaches: Re
     knownCaches.update(_ + cache).as(cache)
   }
 
-  def clearAll(): UIO[Unit] = knownCaches.get.flatMap(ZIO.foreachDiscard(_)(c => ZIO.succeed(c.clear())))
+  /** For in-memory state that is not an [[EhCache]] but must be dropped with the caches, e.g. on a triplestore reset. */
+  def onClearAll(clear: UIO[Unit]): UIO[Unit] = clearHooks.update(clear :: _)
+
+  def clearAll(): UIO[Unit] =
+    knownCaches.get.flatMap(ZIO.foreachDiscard(_)(c => ZIO.succeed(c.clear()))) *>
+      clearHooks.get.flatMap(ZIO.foreachDiscard(_)(identity))
 }
 
 object CacheManager {
@@ -56,6 +65,8 @@ object CacheManager {
 
     ZIO
       .acquireRelease(acquire)(release)
-      .flatMap(mgr => Ref.make(Set.empty[EhCache[?, ?]]).map(CacheManager(mgr, _)))
+      .flatMap(mgr =>
+        Ref.make(Set.empty[EhCache[?, ?]]).zipWith(Ref.make(List.empty[UIO[Unit]]))(CacheManager(mgr, _, _)),
+      )
   }
 }

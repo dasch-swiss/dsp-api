@@ -24,7 +24,9 @@ import org.knora.webapi.responders.admin.AssetPermissionsCache
 import org.knora.webapi.slice.admin.domain.service.DspIngestClient
 import org.knora.webapi.slice.admin.domain.service.DspIngestClientLive
 import org.knora.webapi.slice.admin.domain.service.IngestFetchAssetPermissions
+import org.knora.webapi.slice.ingest.gateways.LoggedOutTokenCheckLive
 import org.knora.webapi.slice.security.Authenticator
+import org.knora.webapi.slice.security.contract.LoggedOutTokens
 
 /**
  * Builds ingest from its own layers and exposes only the three types dsp-api uses; ingest's other services stay out
@@ -37,7 +39,8 @@ import org.knora.webapi.slice.security.Authenticator
 object IngestModule {
 
   type Dependencies =
-    AppConfig & PrometheusPublisher & StorageConfig & SipiConfig & IngestConfig & Features & ExecutorConfig
+    AppConfig & PrometheusPublisher & StorageConfig & SipiConfig & IngestConfig & Features & ExecutorConfig &
+      LoggedOutTokens
 
   type Provided = AssetInfoService & DspIngestClient & Internals
 
@@ -87,6 +90,7 @@ object IngestModule {
     IngestExecutor.layer,
     IngestService.layer,
     jwtConfig,
+    LoggedOutTokenCheckLive.layer,
     MaintenanceActionsLive.layer,
     MaintenanceEndpoints.layer,
     MaintenanceEndpointsHandler.layer,

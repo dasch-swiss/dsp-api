@@ -22,16 +22,18 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.DspIngestConfig
 import org.knora.webapi.config.JwtConfig
+import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.responders.admin.AssetPermissionsCache
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.api.admin.service.SparqlPassthroughTestEnv
 import org.knora.webapi.slice.infrastructure.CacheManager
-import org.knora.webapi.slice.infrastructure.InvalidTokenCache
 import org.knora.webapi.slice.infrastructure.JwtService
 import org.knora.webapi.slice.infrastructure.JwtServiceLive
 import org.knora.webapi.slice.infrastructure.Scope as AuthScope
 import org.knora.webapi.slice.security.AuthenticatorError
+import org.knora.webapi.slice.security.LoggedOutTokensLive
+import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class IngestModuleSpec extends ZIOSpecDefault {
@@ -46,9 +48,8 @@ class IngestModuleSpec extends ZIOSpecDefault {
     for {
       jwt         <- ZIO.service[JwtConfig]
       ingest      <- ZIO.service[DspIngestConfig]
-      cache       <- ZIO.service[InvalidTokenCache]
       (jwt2, ing2) = change(jwt, ingest)
-      token       <- JwtServiceLive(jwt2, ing2, cache).createJwt(UserIri.unsafeFrom(SystemUser.id), AuthScope.admin)
+      token       <- JwtServiceLive(jwt2, ing2).createJwt(UserIri.unsafeFrom(SystemUser.id), AuthScope.admin)
     } yield token.jwtString
 
   val spec = suite("IngestModule")(
@@ -70,19 +71,27 @@ class IngestModuleSpec extends ZIOSpecDefault {
         status <- getProjects(token)
       } yield assertTrue(status == Status.Unauthorized)
     },
+    test("refuses a logged-out user token") {
+      for {
+        token   <- ZIO.serviceWithZIO[JwtService](_.createJwt(UserIri.unsafeFrom(SystemUser.id), AuthScope.admin))
+        tokenId <- ZIO.serviceWithZIO[JwtService](_.tokenId(token.jwtString))
+        _       <- ZIO.serviceWithZIO[LoggedOutTokensLive](_.add(tokenId))
+        status  <- getProjects(token.jwtString)
+      } yield assertTrue(status == Status.Unauthorized)
+    },
     test("refuses a token from another issuer") {
       for {
         token  <- foreignToken((jwt, ingest) => (jwt.copy(issuer = Some("https://elsewhere")), ingest))
         status <- getProjects(token)
       } yield assertTrue(status == Status.Unauthorized)
     },
-  ).provide(layer, CacheManager.layer, InvalidTokenCache.layer, JwtServiceLive.layer) @@ TestAspect.withLiveClock
+  ).provide(layer, JwtServiceLive.layer) @@ TestAspect.withLiveClock
 }
 
 object IngestModuleSpec {
 
   /** Ingest over empty temporary storage, behind an authenticator and permission cache that refuse everything. */
-  val layer: ULayer[AppConfig.AppConfigurations & IngestServerEndpoints & StorageConfig] = {
+  val layer: ULayer[AppConfig.AppConfigurations & IngestServerEndpoints & StorageConfig & LoggedOutTokensLive] = {
     val storage = ZLayer.scoped(
       Files.createTempDirectoryScoped(None, List.empty).map(dir => StorageConfig(dir.toString, dir.toString)),
     )
@@ -91,9 +100,13 @@ object IngestModuleSpec {
     ) ++ ZLayer(
       AssetPermissionsCache.makeCache(1, 1.minute)(_ => ZIO.dieMessage("unused")).map(AssetPermissionsCache(_)),
     )
-    AppConfig.layer >+> ZLayer.makeSome[AppConfig, IngestServerEndpoints & StorageConfig](
+    AppConfig.layer >+> ZLayer.makeSome[AppConfig, IngestServerEndpoints & StorageConfig & LoggedOutTokensLive](
       IngestModule.layer,
       IngestModule.endpointsLayer,
+      CacheManager.layer,
+      LoggedOutTokensLive.layer,
+      StringFormatter.test,
+      TriplestoreServiceInMemory.emptyLayer,
       prometheus.publisherLayer,
       refusing,
       storage.orDie,

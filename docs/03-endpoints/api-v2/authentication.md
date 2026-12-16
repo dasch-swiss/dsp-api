@@ -14,9 +14,9 @@ A client can obtain an *access token* by sending a POST request (e.g., `{"identi
 If the credentials are valid, a [JSON WEB Token](https://jwt.io) (JWT) will be sent back in the
 response (e.g., `{"token": "eyJ0eXAiOiJ..."}`). 
 
-To **logout**, the client sends a DELETE request to the same route **/v2/authentication** 
-along with the *access token*. This will invalidate the access token,
-thus not allowing further request that would supply the invalidated token.
+To **logout**, the client sends a DELETE request to the same route **/v2/authentication**
+along with the *access token*. Every route, `/ingest/` included, then refuses that token until it expires,
+also after the API restarts.
 
 ## Checking Credentials
 

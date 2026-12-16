@@ -13,7 +13,6 @@ import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.admin.domain.service.KnoraUserRepo
 import org.knora.webapi.slice.admin.domain.service.PasswordService
 import org.knora.webapi.slice.admin.domain.service.UserService
-import org.knora.webapi.slice.infrastructure.InvalidTokenCache
 import org.knora.webapi.slice.infrastructure.Jwt
 import org.knora.webapi.slice.infrastructure.JwtService
 import org.knora.webapi.slice.security.AuthenticatorError.*
@@ -62,11 +61,11 @@ final case class AuthenticatorLive(
   private val jwtService: JwtService,
   private val scopeResolver: ScopeResolver,
   private val passwordService: PasswordService,
-  private val invalidTokens: InvalidTokenCache,
+  private val loggedOutTokens: LoggedOutTokensLive,
 ) extends Authenticator {
 
   override def parseToken(jwt: String): IO[AuthenticatorError, Jwt] = for {
-    _   <- ZIO.fail(BadCredentials).when(invalidTokens.contains(jwt))
+    _   <- ensureNotLoggedOut(jwt)
     jwt <- jwtService.parseToken(jwt).orElseFail(AuthenticatorError.BadCredentials)
   } yield jwt
 
@@ -94,7 +93,7 @@ final case class AuthenticatorLive(
   private def createToken(user: User) = scopeResolver.resolve(user).flatMap(jwtService.createJwt(user.userIri, _))
 
   override def authenticate(jwtToken: String): IO[AuthenticatorError, User] = for {
-    _       <- ZIO.fail(BadCredentials).when(invalidTokens.contains(jwtToken))
+    _       <- ensureNotLoggedOut(jwtToken)
     userIri <-
       jwtService.extractUserIriFromToken(jwtToken).logError.some.map(UserIri.from).right.orElseFail(BadCredentials)
     user <- getUserByIri(userIri)
@@ -119,8 +118,20 @@ final case class AuthenticatorLive(
     "KnoraAuthentication" + base32.encodeAsString(appConfig.knoraApi.externalKnoraApiHostPort.getBytes())
   }
 
+  /** A failed write to the triplestore is a defect: the logout must not report success while the token stays valid. */
   override def invalidateToken(jwt: String): IO[AuthenticatorError, Unit] =
-    authenticate(jwt).as(invalidTokens.put(jwt))
+    for {
+      _       <- authenticate(jwt)
+      tokenId <- jwtService.tokenId(jwt).orElseFail(BadCredentials)
+      _       <- loggedOutTokens.add(tokenId).orDie
+    } yield ()
+
+  private def ensureNotLoggedOut(jwt: String): IO[AuthenticatorError, Unit] =
+    for {
+      tokenId   <- jwtService.tokenId(jwt).orElseFail(BadCredentials)
+      loggedOut <- loggedOutTokens.isLoggedOut(tokenId.value).orDieWith(e => IllegalStateException(e.toString))
+      _         <- ZIO.fail(BadCredentials).when(loggedOut)
+    } yield ()
 }
 
 object AuthenticatorLive {

@@ -22,6 +22,12 @@ import org.knora.testrunner.DspZTestJUnitRunner
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class AuthServiceLiveSpec extends ZIOSpecDefault {
+  private val loggedOutId = "logged-out-id"
+
+  private val loggedOut: ULayer[LoggedOutTokenCheck] = ZLayer.succeed(new LoggedOutTokenCheck {
+    def isLoggedOut(tokenId: String): UIO[Boolean] = ZIO.succeed(tokenId == loggedOutId)
+  })
+
   val spec = suite("AuthServiceLive")(
     test("Should extract AuthScope from contents") {
       for {
@@ -102,6 +108,34 @@ class AuthServiceLiveSpec extends ZIOSpecDefault {
         result == Exit.fail(NonEmptyChunk(SubjectMissing("Subject is missing."))),
       )
     },
-  ).provide(jwtConfigLayer, AuthServiceLive.layer) @@ TestAspect.withLiveClock
+    test("A logged-out token should fail with LoggedOut") {
+      for {
+        token  <- createToken(jwtId = Some(loggedOutId))
+        result <- AuthService.authenticate(token).exit
+      } yield assertTrue(result == Exit.fail(NonEmptyChunk(LoggedOut("Token was logged out."))))
+    },
+    test("A token without an id should fail with TokenIdMissing") {
+      for {
+        token  <- createToken(jwtId = None)
+        result <- AuthService.authenticate(token).exit
+      } yield assertTrue(result == Exit.fail(NonEmptyChunk(TokenIdMissing("Token id is missing."))))
+    },
+    test("A logged-out token for another audience should fail with InvalidAudience") {
+      for {
+        token  <- createToken(jwtId = Some(loggedOutId), audience = Some(Set("https://elsewhere")))
+        result <- AuthService.authenticate(token).exit
+      } yield assertTrue(
+        result == Exit.fail(
+          NonEmptyChunk(InvalidAudience("Invalid audience: expected https://dsp-ingest.dev.dasch.swiss")),
+        ),
+      )
+    },
+    test("A token with another id should be verified") {
+      for {
+        token  <- createToken(jwtId = Some("another-id"))
+        result <- AuthService.authenticate(token)
+      } yield assertTrue(result == Principal("some-subject", jwtRaw = token))
+    },
+  ).provide(jwtConfigLayer, loggedOut, AuthServiceLive.layer) @@ TestAspect.withLiveClock
 
 }

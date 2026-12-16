@@ -322,6 +322,10 @@ _Avoid_: Object-access authorization
 A coarse JWT grant used to gate an endpoint.
 _Avoid_: Object-access permission
 
+**Logged-out token**:
+A JWT whose id (`jti`) a logout recorded; it is refused, by dsp-api and its `/ingest/` routes, until it expires.
+_Avoid_: Invalid token, invalidated token, revoked token
+
 **Contract**:
 The operations a providing context publishes for other contexts: a Scala trait in its own `contract`
 package, with its request and response types, a `<Contract>InMemory` test double and a contract

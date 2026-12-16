@@ -64,7 +64,6 @@ import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.domain.LanguageCode
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
-import org.knora.webapi.slice.infrastructure.InvalidTokenCache
 import org.knora.webapi.slice.infrastructure.JwtService
 import org.knora.webapi.slice.infrastructure.JwtServiceLive
 import org.knora.webapi.slice.infrastructure.Scope as AuthScope
@@ -264,14 +263,18 @@ class AuthenticatorLiveSpec extends ZIOSpecDefault {
         user1.userIri == user.id,
       )
     },
-    test("given the user exists and the jwt is valid when invalidating the token then authentication should fail") {
+    test("given the user exists and the jwt is valid when invalidating the token then every token check should fail") {
       for {
         user  <- createUser(UserStatus.Active)
         jwt   <- jwtService(_.createJwt(user.id, AuthScope.empty))
         _     <- authenticator(_.invalidateToken(jwt.jwtString))
         exit1 <- authenticator(_.authenticate(jwt.jwtString)).exit
+        exit2 <- authenticator(_.parseToken(jwt.jwtString)).exit
+        exit3 <- authenticator(_.invalidateToken(jwt.jwtString)).exit
       } yield assertTrue(
         exit1 == Exit.fail(AuthenticatorError.BadCredentials),
+        exit2 == Exit.fail(AuthenticatorError.BadCredentials),
+        exit3 == Exit.fail(AuthenticatorError.BadCredentials),
       )
     },
     test("given the user exists but is inactive and the jwt is valid authentication should succeed") {
@@ -291,7 +294,6 @@ class AuthenticatorLiveSpec extends ZIOSpecDefault {
     AuthenticatorLive.layer,
     CacheManager.layer,
     GroupService.layer,
-    InvalidTokenCache.layer,
     IriConverter.layer,
     IriService.layer,
     JwtServiceLive.layer,
@@ -303,6 +305,7 @@ class AuthenticatorLiveSpec extends ZIOSpecDefault {
     KnoraUserService.layer,
     KnoraUserToUserConverter.layer,
     LicenseRepo.layer,
+    LoggedOutTokensLive.layer,
     OntologyCacheFake.emptyCache,
     OntologyRepoLive.layer,
     PasswordService.layer,
