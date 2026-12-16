@@ -1,0 +1,91 @@
+@prefix :           <http://www.knora.org/ontology/0001/liftdesc#> .
+@prefix xsd:        <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:        <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:       <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:        <http://www.w3.org/2002/07/owl#> .
+@prefix knora-base: <http://www.knora.org/ontology/knora-base#> .
+@prefix salsah-gui: <http://www.knora.org/ontology/salsah-gui#> .
+@base <http://www.knora.org/ontology/0001/liftdesc> .
+
+# A small ontology for lifting a project's description properties to knora-base:hasDescription:
+# a Richtext description property, a plain-text one, and one whose values use a custom mapping.
+# Used by DescriptionValuesContractLiveSpec and MaintenanceLiftDescriptionPropertyE2ESpec.
+
+<http://www.knora.org/ontology/0001/liftdesc>
+    rdf:type                        owl:Ontology ;
+    rdfs:label                      "The lift description ontology" ;
+    knora-base:attachedToProject    <http://rdfh.ch/projects/0001> ;
+    knora-base:lastModificationDate "2026-12-01T10:00:00Z"^^xsd:dateTime .
+
+:hasRichNote
+    rdf:type                         owl:ObjectProperty ;
+    rdfs:label                       "has rich note"@en ;
+    rdfs:comment                     "A description in Richtext."@en ;
+    rdfs:subPropertyOf               knora-base:hasValue ;
+    knora-base:objectClassConstraint knora-base:TextValue ;
+    salsah-gui:guiElement            salsah-gui:Richtext .
+
+:hasPlainNote
+    rdf:type                         owl:ObjectProperty ;
+    rdfs:label                       "has plain note"@en ;
+    rdfs:comment                     "A description in plain text."@en ;
+    rdfs:subPropertyOf               knora-base:hasValue ;
+    knora-base:objectClassConstraint knora-base:TextValue ;
+    salsah-gui:guiElement            salsah-gui:Textarea ;
+    salsah-gui:guiAttribute          "rows=10" .
+
+:hasCustomNote
+    rdf:type                         owl:ObjectProperty ;
+    rdfs:label                       "has custom note"@en ;
+    rdfs:comment                     "A description whose values use a custom standoff mapping."@en ;
+    rdfs:subPropertyOf               knora-base:hasValue ;
+    knora-base:objectClassConstraint knora-base:TextValue ;
+    salsah-gui:guiElement            salsah-gui:Richtext .
+
+:RichPage
+    rdf:type          owl:Class ;
+    rdfs:subClassOf   knora-base:Resource,
+                      [ rdf:type            owl:Restriction ;
+                        owl:onProperty      :hasRichNote ;
+                        owl:minCardinality  "1"^^xsd:nonNegativeInteger ;
+                        salsah-gui:guiOrder "3"^^xsd:nonNegativeInteger ] ;
+    rdfs:label        "Rich page"@en ;
+    rdfs:comment      "A page with a required Richtext description."@en .
+
+:PlainPage
+    rdf:type          owl:Class ;
+    rdfs:subClassOf   knora-base:Resource,
+                      [ rdf:type            owl:Restriction ;
+                        owl:onProperty      :hasPlainNote ;
+                        owl:maxCardinality  "1"^^xsd:nonNegativeInteger ;
+                        salsah-gui:guiOrder "2"^^xsd:nonNegativeInteger ] ;
+    rdfs:label        "Plain page"@en ;
+    rdfs:comment      "A page with at most one plain-text description."@en .
+
+:CustomPage
+    rdf:type          owl:Class ;
+    rdfs:subClassOf   knora-base:Resource,
+                      [ rdf:type            owl:Restriction ;
+                        owl:onProperty      :hasCustomNote ;
+                        owl:minCardinality  "0"^^xsd:nonNegativeInteger ;
+                        salsah-gui:guiOrder "1"^^xsd:nonNegativeInteger ] ;
+    rdfs:label        "Custom page"@en ;
+    rdfs:comment      "A page whose description uses a custom standoff mapping."@en .
+
+:hasCount
+    rdf:type                         owl:ObjectProperty ;
+    rdfs:label                       "has count"@en ;
+    rdfs:comment                     "An integer, not a description."@en ;
+    rdfs:subPropertyOf               knora-base:hasValue ;
+    knora-base:objectClassConstraint knora-base:IntValue ;
+    salsah-gui:guiElement            salsah-gui:SimpleText .
+
+:CountPage
+    rdf:type          owl:Class ;
+    rdfs:subClassOf   knora-base:Resource,
+                      [ rdf:type            owl:Restriction ;
+                        owl:onProperty      :hasCount ;
+                        owl:maxCardinality  "1"^^xsd:nonNegativeInteger ;
+                        salsah-gui:guiOrder "1"^^xsd:nonNegativeInteger ] ;
+    rdfs:label        "Count page"@en ;
+    rdfs:comment      "A page with at most one integer."@en .

@@ -1,8 +1,7 @@
-load("//tools/scalafmt:defs.bzl", "scala_macro_library")
+load("//tools/scalafmt:defs.bzl", "scala_library", "scala_macro_library")
 
 # testkit is a compile-scope support library (base specs, container layers, test services) that
-# webapi's own integration/e2e test modules depend on directly. It has no `src/test`, so no test
-# target here; its two main-scope specs (FileModelsSpec, core/TestContainerLayersSpec) are not run.
+# webapi's own integration/e2e test modules depend on directly. It has no `src/test`, so no test target here; its two main-scope specs (FileModelsSpec, core/TestContainerLayersSpec) are not run.
 #
 # scala_macro_library (not scala_library): GoldenTest.scala defines a real inline macro
 # (`goldenPath`) whose implementation the Scala 3 compiler must interpret via reflection when it's
@@ -20,9 +19,14 @@ load("//tools/scalafmt:defs.bzl", "scala_macro_library")
 scala_macro_library(
     name = "testkit",
     format = True,
-    srcs = glob(["src/main/scala/**/*.scala"]),
+    srcs = glob(
+        ["src/main/scala/**/*.scala"],
+        exclude = ["src/main/scala/org/knora/webapi/slice/*/contract/**"],
+    ),
     visibility = ["//visibility:public"],
+    exports = [":contract_suites"],
     deps = [
+        ":contract_suites",
         "//modules/ingest",
         "//modules/webapi:webapi",
         "@maven//:dev_zio_zio_3",
@@ -30,6 +34,21 @@ scala_macro_library(
         "@maven//:io_opentelemetry_opentelemetry_sdk_testing",
         "@maven//:net_datafaker_datafaker",
         "@maven//:org_testcontainers_testcontainers",
+    ],
+)
+
+# The shared suites and fixtures of cross-context contracts (ADR-0011), every implementation's spec runs them:
+# the Live one in test-it, the in-memory double in webapi's unit tests. A target of their own because webapi's
+# unit tests cannot depend on testkit: both define org.knora.webapi.GoldenTest, in different shapes.
+scala_library(
+    name = "contract_suites",
+    srcs = glob(["src/main/scala/org/knora/webapi/slice/*/contract/**/*.scala"]),
+    format = True,
+    visibility = ["//visibility:public"],
+    deps = [
+        "//modules/webapi:webapi",
+        "@maven//:dev_zio_zio_3",
+        "@maven//:dev_zio_zio_test_3",
     ],
 )
 

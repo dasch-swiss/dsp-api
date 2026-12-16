@@ -1,0 +1,37 @@
+/*
+ * Copyright © 2021 - 2026 Swiss National Data and Service Center for the Humanities and/or DaSCH Service Platform contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package org.knora.webapi.slice.resources.repo
+
+import org.apache.jena.query.QueryFactory
+import org.junit.runner.RunWith
+import zio.test.*
+
+import org.knora.sparqlbuilder.Iri
+import org.knora.testrunner.DspZTestJUnitRunner
+
+@RunWith(classOf[DspZTestJUnitRunner])
+class PlainTextValuesBatchQuerySpec extends ZIOSpecDefault {
+
+  private val graph    = Iri.unsafeFrom("http://www.knora.org/data/0001/anything")
+  private val property = Iri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasDescriptionText")
+
+  override def spec: Spec[TestEnvironment, Any] = suite("PlainTextValuesBatchQuerySpec")(
+    test("renders the plain-text filter, the optional fields, the order and the limit") {
+      val sparql = PlainTextValuesBatchQuery.build(graph, property, 50).sparql
+      val query  = QueryFactory.create(sparql)
+      assertTrue(
+        query.isSelectType,
+        query.getLimit == 50L,
+        query.getResultVars.size == 4,
+        sparql.contains("?current knora-base:previousValue+ ?value ."),
+        sparql.contains("FILTER NOT EXISTS { ?value knora-base:valueHasMapping ?mapping }"),
+        sparql.contains("OPTIONAL { ?value knora-base:valueHasLanguage ?language }"),
+        sparql.contains("OPTIONAL { ?value knora-base:valueHasComment ?comment }"),
+        sparql.contains("ORDER BY ?value\nLIMIT 50"),
+      )
+    },
+  )
+}

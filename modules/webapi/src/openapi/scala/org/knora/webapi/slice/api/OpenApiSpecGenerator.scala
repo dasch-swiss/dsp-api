@@ -66,6 +66,7 @@ import org.knora.webapi.slice.infrastructure.InvalidTokenCache
 import org.knora.webapi.slice.infrastructure.JwtService
 import org.knora.webapi.slice.ingest.IngestServerEndpoints
 import org.knora.webapi.slice.ontology.domain.service.CardinalityService
+import org.knora.webapi.slice.ontology.domain.service.LiftDescriptionPropertyService
 import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
@@ -190,6 +191,7 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         stubLayer[SearchResponderV2],
         stubLayer[ResourceInfoRepo],
         stubLayer[CardinalityService],
+        stubLayer[LiftDescriptionPropertyService],
         stubLayer[OntologyCacheHelpers],
         stubLayer[OntologyRepo],
         stubLayer[OntologyResponderV2],

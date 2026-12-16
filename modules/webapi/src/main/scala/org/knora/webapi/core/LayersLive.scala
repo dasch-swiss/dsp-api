@@ -50,6 +50,8 @@ import org.knora.webapi.slice.ontology.IdSourceLive
 import org.knora.webapi.slice.ontology.OntologyModule
 import org.knora.webapi.slice.ontology.OntologyTransformer
 import org.knora.webapi.slice.ontology.domain.service.FairClassesLive
+import org.knora.webapi.slice.ontology.domain.service.LiftDescriptionPropertyService
+import org.knora.webapi.slice.ontology.gateways.DescriptionValuesLive
 import org.knora.webapi.slice.resources.ResourcesModule
 import org.knora.webapi.slice.resources.access.ObjectAccess
 import org.knora.webapi.slice.resources.access.ObjectLoader
@@ -59,6 +61,7 @@ import org.knora.webapi.slice.resources.repo.service.StandoffLinkRefCountRepo
 import org.knora.webapi.slice.resources.repo.service.StandoffLinkRefCountRepoLive
 import org.knora.webapi.slice.resources.repo.service.ValueHasXmlBackfillRepo
 import org.knora.webapi.slice.resources.repo.service.ValueHasXmlBackfillRepoLive
+import org.knora.webapi.slice.resources.service.DescriptionValuesContractLive
 import org.knora.webapi.slice.resources.service.FairResourcesLive
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.resources.service.ReadResourcesServiceLive
@@ -95,6 +98,7 @@ object LayersLive { self =>
     CreateResourceV2Handler &
     DefaultObjectAccessPermissionService &
     InfrastructureModule.Provided &
+    LiftDescriptionPropertyService &
     IngestModule.Internals &
     IriService &
     ListsResponder &
@@ -161,12 +165,15 @@ object LayersLive { self =>
       FairProjectsLive.layer,
       FairResourcesLive.layer,
       IdSourceLive.layer,
+      DescriptionValuesContractLive.layer,
+      DescriptionValuesLive.layer,
       InfrastructureModule.layer,
       ingestConfigLayer,
       IngestModule.layer,
       IngestModule.endpointsLayer,
       IriService.layer,
       KnoraResponseRenderer.layer,
+      LiftDescriptionPropertyService.layer,
       ListsResponder.layer,
       ObjectAccess.layer,
       ObjectLoader.layer,
