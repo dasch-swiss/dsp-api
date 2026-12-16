@@ -3,7 +3,7 @@ import { outputFromObservable } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { Cardinality, ReadResource, ReadValue } from '@dasch-swiss/dsp-js';
-import { GenerateProperty, PropertyInfoValues } from '@dasch-swiss/vre/shared/app-common';
+import { PropertyInfoValues } from '@dasch-swiss/vre/shared/app-common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { BehaviorSubject, combineLatest, distinctUntilChanged, map } from 'rxjs';
 import { ResourceFetcherService } from '../../../representation/resource-fetcher.service';
@@ -36,11 +36,7 @@ import { PropertyValueService } from './property-value.service';
       </ng-template>
     </app-draggable-value-list>
 
-    @if (
-      userCanAdd &&
-      !currentlyAdding &&
-      (editModeData.values.length === 0 || (matchesCardinality && !isSingleDescription))
-    ) {
+    @if (userCanAdd && !currentlyAdding && (editModeData.values.length === 0 || matchesCardinality)) {
       <button
         mat-button
         type="button"
@@ -122,10 +118,6 @@ export class PropertyValuesComponent implements OnChanges {
 
   get matchesCardinality() {
     return [Cardinality._0_n, Cardinality._1_n].includes(this.propertyValueService.cardinality);
-  }
-
-  get isSingleDescription(): boolean {
-    return GenerateProperty.isSingleDescription(this.myProperty.propDef.id, this.editModeData.resource.type);
   }
 
   get propertyDefinition() {

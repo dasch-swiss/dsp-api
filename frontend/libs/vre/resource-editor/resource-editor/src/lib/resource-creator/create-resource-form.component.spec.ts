@@ -255,9 +255,9 @@ describe('CreateResourceFormComponent description', () => {
   let component: CreateResourceFormComponent;
   let createResource: jest.Mock;
 
-  const guiProperty = (id: string, subPropertyOf: string[] = []) => ({
+  const guiProperty = (id: string, subPropertyOf: string[] = [], cardinality = Cardinality._0_1) => ({
     propertyIndex: id,
-    cardinality: Cardinality._0_1,
+    cardinality,
     propertyDefinition: {
       id,
       objectType: Constants.TextValue,
@@ -287,7 +287,7 @@ describe('CreateResourceFormComponent description', () => {
                         id: CLASS_IRI,
                         getResourcePropertiesList: () => [
                           guiProperty(OWN_IRI),
-                          guiProperty(Constants.HasDescription),
+                          guiProperty(Constants.HasDescription, [], Cardinality._0_n),
                           ...extraProperties,
                         ],
                       },
@@ -320,41 +320,35 @@ describe('CreateResourceFormComponent description', () => {
   };
 
   const propertyIris = () => component.properties.map(p => p.propDef.id);
-  const addButton = (): HTMLButtonElement | null =>
-    fixture.nativeElement.querySelector('[data-cy="add-collapsible-value"]');
+  const descriptionRow = (): HTMLElement =>
+    fixture.nativeElement.querySelector(`[data-cy="creator-row-${Constants.HasDescription}"]`);
+  const addButton = (): HTMLButtonElement | null => descriptionRow().querySelector('[data-cy="add-value"]');
   const descriptionArray = () => component.form.controls.properties.controls[Constants.HasDescription];
 
-  it('offers the description first, collapsed, when the project switched it on', async () => {
+  it('offers the description first, with one empty value open, when the project switched it on', async () => {
     await setup(true);
 
     expect(propertyIris()).toEqual([Constants.HasDescription, OWN_IRI]);
-    expect(descriptionArray().length).toBe(0);
-    expect(addButton()).not.toBeNull();
+    expect(descriptionArray().length).toBe(1);
+    expect(descriptionArray().valid).toBe(true);
   });
 
-  it('opens exactly one value on add, with no way to add another, and collapses on remove', async () => {
+  it('adds another description once the open one has a value', async () => {
     await setup(true);
+    expect(addButton()).toBeNull();
 
+    descriptionArray().at(0).controls.item.setValue('<p>One</p>');
+    fixture.detectChanges();
     addButton()!.click();
     fixture.detectChanges();
 
-    expect(descriptionArray().length).toBe(1);
-    expect(addButton()).toBeNull();
-    expect(
-      fixture.nativeElement.querySelector(`[data-cy="creator-row-${Constants.HasDescription}"] button`)
-    ).toBeNull();
-
-    descriptionArray().removeAt(0);
-    fixture.detectChanges();
-
-    expect(addButton()).not.toBeNull();
+    expect(descriptionArray().length).toBe(2);
   });
 
   it('has no description when the project has it switched off', async () => {
     await setup(false);
 
     expect(propertyIris()).toEqual([OWN_IRI]);
-    expect(addButton()).toBeNull();
   });
 
   it('has no description when the class has its own subproperty of it', async () => {
@@ -363,21 +357,22 @@ describe('CreateResourceFormComponent description', () => {
     expect(propertyIris()).not.toContain(Constants.HasDescription);
   });
 
-  it('posts the description only when a value was entered', async () => {
+  it('posts only the descriptions that have a value', async () => {
     await setup(true);
     component.form.controls.label.setValue('A label');
 
     component.submitData();
     expect(Object.keys(createResource.mock.calls[0][0].properties)).not.toContain(Constants.HasDescription);
 
-    addButton()!.click();
-    fixture.detectChanges();
     descriptionArray().at(0).controls.item.setValue('   ');
     component.submitData();
     expect(Object.keys(createResource.mock.calls[1][0].properties)).not.toContain(Constants.HasDescription);
 
     descriptionArray().at(0).controls.item.setValue('<p>About</p>');
+    fixture.detectChanges();
+    addButton()!.click();
+    descriptionArray().at(1).controls.item.setValue('  ');
     component.submitData();
-    expect(Object.keys(createResource.mock.calls[2][0].properties)).toContain(Constants.HasDescription);
+    expect(createResource.mock.calls[2][0].properties[Constants.HasDescription]).toHaveLength(1);
   });
 });

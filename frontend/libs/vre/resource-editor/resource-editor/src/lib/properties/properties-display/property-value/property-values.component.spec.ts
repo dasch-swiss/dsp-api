@@ -92,29 +92,6 @@ describe('PropertyValuesComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  describe('isSingleDescription', () => {
-    const descriptionProperty = { ...mockMyProperty, propDef: { id: Constants.HasDescription } } as PropertyInfoValues;
-    const resourceOfType = (type: string) => ({ ...mockResource, type }) as unknown as ReadResource;
-
-    it('should be true for a description on a normal resource', () => {
-      component.myProperty = descriptionProperty;
-      expect(component.isSingleDescription).toBe(true);
-    });
-
-    it.each(['AudioSegment', 'VideoSegment'])('should be false for a description on a %s', segment => {
-      component.myProperty = descriptionProperty;
-      component.editModeData = {
-        resource: resourceOfType(`http://api.knora.org/ontology/knora-api/v2#${segment}`),
-        values: [mockValues[0]],
-      };
-      expect(component.isSingleDescription).toBe(false);
-    });
-
-    it('should be false for a normal multi-value property', () => {
-      expect(component.isSingleDescription).toBe(false);
-    });
-  });
-
   describe('canReorder', () => {
     it('should return true when user has modify permission and not viewing old version', () => {
       expect(component.canReorder).toBe(true);
