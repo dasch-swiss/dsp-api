@@ -18,8 +18,6 @@ import java.util.concurrent.atomic.AtomicReference
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.slice.admin.domain.model.UserIri
-import org.knora.webapi.slice.infrastructure.CacheManager
-import org.knora.webapi.slice.infrastructure.InvalidTokenCache
 import org.knora.webapi.slice.infrastructure.JwtService
 import org.knora.webapi.slice.infrastructure.JwtServiceLive
 import org.knora.webapi.slice.infrastructure.Scope as AuthScope
@@ -119,6 +117,6 @@ class IngestServerEndpointsSpec extends ZIOSpecDefault {
         root   <- serve(Request.get(URL(Path.root / "info")))
       } yield assertTrue(ingest.status == Status.Ok, root.status == Status.NotFound)
     },
-  ).provide(IngestModuleSpec.layer, CacheManager.layer, InvalidTokenCache.layer, JwtServiceLive.layer, Scope.default) @@
+  ).provide(IngestModuleSpec.layer, JwtServiceLive.layer, Scope.default) @@
     TestAspect.withLiveClock
 }

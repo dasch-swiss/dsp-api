@@ -16,6 +16,7 @@ import zio.ZLayer
 import zio.durationInt
 import zio.json.ast.Json
 
+import java.time.Instant
 import scala.util.Success
 
 import dsp.errors.BadCredentialsException
@@ -30,6 +31,9 @@ import org.knora.webapi.config.JwtConfig
 import org.knora.webapi.slice.admin.domain.model.UserIri
 
 case class Jwt(jwtString: String, expiration: Long)
+
+/** The id (`jti` claim) and expiry of a token that validates. */
+final case class TokenId(value: String, expiresAt: Instant)
 
 /**
  * Provides functions for creating, decoding, and validating JWT tokens.
@@ -48,14 +52,16 @@ trait JwtService {
   def createJwtForDspIngest(): UIO[Jwt]
 
   /**
-   * Validates a JWT, taking the invalidation cache into account. The invalidation cache holds invalidated
-   * tokens, which would otherwise validate. This method also makes sure that the required headers and claims are
-   * present.
+   * Validates a JWT and makes sure that the required headers and claims are present. Logged-out tokens still
+   * validate here: `Authenticator` rejects them.
    *
    * @param token  the JWT.
-   * @return a [[Boolean]].
+   * @return the Jwt or fails with BadCredentialsException.
    */
   def parseToken(token: String): IO[BadCredentialsException, Jwt]
+
+  /** Validates a JWT like [[parseToken]] and returns its id and expiry. */
+  def tokenId(token: String): IO[BadCredentialsException, TokenId]
 
   /**
    * Extracts the encoded user IRI. This method also makes sure that the required headers and claims are present.
@@ -69,7 +75,6 @@ trait JwtService {
 final case class JwtServiceLive(
   private val jwtConfig: JwtConfig,
   private val dspIngestConfig: DspIngestConfig,
-  private val cache: InvalidTokenCache,
 ) extends JwtService {
   private val header: String = """{"typ":"JWT","alg":"HS256"}"""
   private val audience       = Set("Knora", "Sipi", dspIngestConfig.audience)
@@ -110,24 +115,18 @@ final case class JwtServiceLive(
               ) + ("scope", scope.toScopeString)
     } yield Jwt(JwtCodec.encode(header, claim.toJson, secretBytes), exp.getEpochSecond)
 
-  /**
-   * Validates a JWT, taking the invalidation cache into account. The invalidation cache holds invalidated
-   * tokens, which would otherwise validate. This method also makes sure that the required headers and claims are
-   * present.
-   *
-   * @param token  the JWT.
-   * @return the Jwt or fails with BadCredentialsException.
-   */
   override def parseToken(str: String): IO[BadCredentialsException, Jwt] =
-    if (cache.contains(str)) {
-      ZIO.fail(BadCredentialsException("Invalid JWT token"))
-    } else {
-      decodeToken(str) match {
-        case Some((_, claim)) =>
-          ZIO.succeed(Jwt(str, claim.expiration.getOrElse(0L)))
-        case None =>
-          ZIO.fail(BadCredentialsException("Invalid JWT token"))
-      }
+    decodeToken(str) match {
+      case Some((_, claim)) => ZIO.succeed(Jwt(str, claim.expiration.getOrElse(0L)))
+      case None             => ZIO.fail(BadCredentialsException("Invalid JWT token"))
+    }
+
+  override def tokenId(str: String): IO[BadCredentialsException, TokenId] =
+    decodeToken(str).flatMap { case (_, claim) =>
+      claim.jwtId.zip(claim.expiration).map((id, exp) => TokenId(id, Instant.ofEpochSecond(exp)))
+    } match {
+      case Some(id) => ZIO.succeed(id)
+      case None     => ZIO.fail(BadCredentialsException("Invalid JWT token"))
     }
 
   /**

@@ -624,6 +624,7 @@ class ProjectsEndpointSpec extends ZIOSpecDefault {
   ).provide(
     AssetInfoServiceLive.layer,
     AuthServiceLive.layer,
+    LoggedOutTokenCheck.none,
     AuthorizationHandlerLive.layer,
     BaseEndpoints.layer,
     BulkIngestService.layer,
@@ -655,6 +656,7 @@ class ProjectsEndpointSpec extends ZIOSpecDefault {
   ).provide(
     AssetInfoServiceLive.layer,
     AuthServiceLive.layer,
+    LoggedOutTokenCheck.none,
     AuthorizationHandlerLive.layer,
     BaseEndpoints.layer,
     BulkIngestService.layer,
@@ -685,6 +687,7 @@ class ProjectsEndpointSpec extends ZIOSpecDefault {
   ).provide(
     AssetInfoServiceLive.layer,
     AuthServiceLive.layer,
+    LoggedOutTokenCheck.none,
     AuthorizationHandlerLive.layer,
     BaseEndpoints.layer,
     BulkIngestService.layer,

@@ -14,17 +14,16 @@ import org.knora.webapi.config.ServiceIdentityConfig
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.PasswordService
 import org.knora.webapi.slice.admin.domain.service.UserService
-import org.knora.webapi.slice.infrastructure.InvalidTokenCache
 import org.knora.webapi.slice.infrastructure.JwtService
 
 object SecurityModule { self =>
   type Dependencies =
       // format: off
       AppConfig &
-      InvalidTokenCache &
       JwtService &
       KnoraApi &
       KnoraProjectService &
+      LoggedOutTokensLive &
       PasswordService &
       ServiceIdentityConfig &
       UserService

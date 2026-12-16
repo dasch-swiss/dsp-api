@@ -66,6 +66,7 @@ import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
 import org.knora.webapi.slice.resources.service.ValueHasXmlBackfillService
 import org.knora.webapi.slice.resources.service.ValueHasXmlRenderer
 import org.knora.webapi.slice.resources.service.ValueHasXmlRendererLive
+import org.knora.webapi.slice.security.LoggedOutTokensLive
 import org.knora.webapi.slice.security.SecurityModule
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.slice.standoff.service.StandoffMappingServiceLive
@@ -168,6 +169,8 @@ object LayersLive { self =>
       IriService.layer,
       KnoraResponseRenderer.layer,
       ListsResponder.layer,
+      // Not inside SecurityModule: IngestModule needs it, and SecurityModule needs admin services that need IngestModule.
+      LoggedOutTokensLive.layer,
       ObjectAccess.layer,
       ObjectLoader.layer,
       OntologyModule.layer,

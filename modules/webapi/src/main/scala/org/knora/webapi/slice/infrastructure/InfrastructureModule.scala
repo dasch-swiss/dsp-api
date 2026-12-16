@@ -19,13 +19,11 @@ object InfrastructureModule { self =>
     // format: off
     CacheManager &
     CsvService &
-    InvalidTokenCache &
     JwtService
     // format: on
 
   val layer: URLayer[self.Dependencies, self.Provided] = {
-    val cacheLayer = CacheManager.layer >+> InvalidTokenCache.layer
-    val jwtLayer   = (cacheLayer ++ ZLayer.service[JwtConfig] ++ ZLayer.service[DspIngestConfig]) >>> JwtServiceLive.layer
-    cacheLayer ++ jwtLayer ++ CsvService.layer
+    val jwtLayer = (ZLayer.service[JwtConfig] ++ ZLayer.service[DspIngestConfig]) >>> JwtServiceLive.layer
+    CacheManager.layer ++ jwtLayer ++ CsvService.layer
   }
 }

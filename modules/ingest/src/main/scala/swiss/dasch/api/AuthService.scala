@@ -35,6 +35,8 @@ object AuthenticationError       {
   final case class InvalidAudience(message: String) extends AuthenticationError
   final case class InvalidIssuer(message: String)   extends AuthenticationError
   final case class SubjectMissing(message: String)  extends AuthenticationError
+  final case class TokenIdMissing(message: String)  extends AuthenticationError
+  final case class LoggedOut(message: String)       extends AuthenticationError
   def jwtProblem(e: Throwable): AuthenticationError       = JwtProblem(e.getMessage)
   def invalidContents(error: String): AuthenticationError =
     InvalidContents(s"Invalid contents: $error")
@@ -46,7 +48,7 @@ object AuthenticationError       {
     SubjectMissing(s"Subject is missing.")
 }
 
-final case class AuthServiceLive(jwtConfig: JwtConfig) extends AuthService {
+final case class AuthServiceLive(jwtConfig: JwtConfig, loggedOutTokens: LoggedOutTokenCheck) extends AuthService {
   private val secretBytes = jwtConfig.secret.getBytes(java.nio.charset.StandardCharsets.UTF_8)
   private val audience    = jwtConfig.audience
   private val issuer      = jwtConfig.issuer
@@ -61,7 +63,18 @@ final case class AuthServiceLive(jwtConfig: JwtConfig) extends AuthService {
       ZIO
         .fromTry(JwtCodec.decode(jwtString, secretBytes))
         .mapError(e => NonEmptyChunk(AuthenticationError.jwtProblem(e)))
-        .flatMap(verifyClaim(_, jwtString))
+        .flatMap(claim => verifyClaim(claim, jwtString).zipLeft(ensureNotLoggedOut(claim)))
+    }
+
+  /** dsp-api mints every token with an id, so a token without one can never be logged out and is refused. */
+  private def ensureNotLoggedOut(claim: JwtClaim): IO[NonEmptyChunk[AuthenticationError], Unit] =
+    claim.jwtId match {
+      case None     => ZIO.fail(NonEmptyChunk(AuthenticationError.TokenIdMissing("Token id is missing.")))
+      case Some(id) =>
+        ZIO
+          .fail(NonEmptyChunk(AuthenticationError.LoggedOut("Token was logged out.")))
+          .whenZIO(loggedOutTokens.isLoggedOut(id))
+          .unit
     }
 
   private def verifyClaim(
@@ -97,10 +110,11 @@ final case class AuthServiceLive(jwtConfig: JwtConfig) extends AuthService {
 
 object AuthServiceLive {
   val layer =
-    ZLayer.fromZIO(ZIO.serviceWithZIO[JwtConfig] { config =>
-      ZIO
-        .logWarning("Authentication is disabled => Development flag JWT_DISABLE_AUTH set to true.")
-        .when(config.disableAuth) *>
-        ZIO.succeed(AuthServiceLive(config))
-    })
+    ZLayer.fromZIO(for {
+      config          <- ZIO.service[JwtConfig]
+      loggedOutTokens <- ZIO.service[LoggedOutTokenCheck]
+      _               <- ZIO
+             .logWarning("Authentication is disabled => Development flag JWT_DISABLE_AUTH set to true.")
+             .when(config.disableAuth)
+    } yield AuthServiceLive(config, loggedOutTokens))
 }

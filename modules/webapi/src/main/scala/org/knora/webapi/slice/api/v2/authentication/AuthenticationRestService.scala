@@ -98,8 +98,7 @@ final class AuthenticationRestService(
     tokenFromCookie: Option[String],
   ): UIO[(CookieValueWithMeta, LogoutResponse)] =
     ZIO
-      .foreachDiscard(Set(tokenFromBearer, tokenFromCookie).flatten)(authenticator.invalidateToken)
-      .ignore
+      .foreachDiscard(Set(tokenFromBearer, tokenFromCookie).flatten)(authenticator.invalidateToken(_).ignore)
       .as((removeCookie, LogoutResponse(0, "Logout OK")))
 }
 

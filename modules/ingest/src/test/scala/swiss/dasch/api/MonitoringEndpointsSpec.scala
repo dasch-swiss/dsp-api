@@ -128,6 +128,7 @@ class MonitoringEndpointsSpec extends ZIOSpecDefault {
     SpecConfigurations.storageConfigLayer,
     BaseEndpoints.layer,
     AuthServiceLive.layer,
+    LoggedOutTokenCheck.none,
     SpecConfigurations.jwtConfigLayer,
     prometheus.publisherLayer,
   )
@@ -139,6 +140,7 @@ class MonitoringEndpointsSpec extends ZIOSpecDefault {
       MockHealthCheckService.layer,
       BaseEndpoints.layer,
       AuthServiceLive.layer,
+      LoggedOutTokenCheck.none,
       SpecConfigurations.jwtConfigLayer,
       prometheus.publisherLayer,
     ),
