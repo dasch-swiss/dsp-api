@@ -19,6 +19,7 @@ final case class EhCache[K, V](cache: org.ehcache.Cache[K, V]) {
   def put(key: K, value: V): Unit       = cache.put(key, value)
   def get(key: K): Option[V]            = Option(cache.get(key))
   def remove(key: K, value: V): Boolean = cache.remove(key, value)
+  def remove(key: K): Unit              = cache.remove(key)
   def clear(): Unit                     = cache.clear()
 }
 

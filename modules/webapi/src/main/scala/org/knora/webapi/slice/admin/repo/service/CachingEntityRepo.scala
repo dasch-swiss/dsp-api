@@ -6,7 +6,6 @@
 package org.knora.webapi.slice.admin.repo.service
 
 import zio.Task
-import zio.ZIO
 
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -17,10 +16,9 @@ abstract class CachingEntityRepo[E <: EntityWithId[Id], Id <: StringValue](
   private val cache: EntityCache[Id, E],
 ) extends AbstractEntityRepo[E, Id](triplestore, mapper) {
 
-  override def findById(id: Id): Task[Option[E]] =
-    cache.get(id).fold(super.findById(id).map(_.map(cache.put)))(ZIO.some(_))
+  override def findById(id: Id): Task[Option[E]] = cache.getOrLoad(id)(super.findById(id))
 
-  override def save(entity: E): Task[E] = super.save(entity).map(cache.put)
+  override def save(entity: E): Task[E] = cache.evictAround(entity.id)(super.save(entity))
 
-  override def delete(entity: E): Task[Unit] = super.delete(entity) <* ZIO.succeed(cache.remove(entity))
+  override def delete(entity: E): Task[Unit] = cache.evictAround(entity.id)(super.delete(entity))
 }
