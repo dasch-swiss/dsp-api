@@ -8,6 +8,7 @@ package org.knora.webapi.slice.resources.service
 import org.junit.runner.RunWith
 import zio.Scope
 import zio.ZIO
+import zio.durationInt
 import zio.test.*
 
 import java.time.Instant
@@ -77,10 +78,61 @@ class ReadResourcesServiceLiveSpec extends ZIOSpecDefault {
       name = "http://www.knora.org/data/0001/anything",
     ),
     RdfDataObject(
+      path = "test_data/project_data/region-preview-cycle-test-data.ttl",
+      name = "http://www.knora.org/data/0001/anything",
+    ),
+    RdfDataObject(
       path = "test_data/project_data/admin-data.ttl",
       name = "http://www.knora.org/data/admin",
     ),
   ).toSet
+
+  private def readPreviews(iri: ResourceIri) =
+    for {
+      _        <- ZIO.serviceWithZIO[TriplestoreService](_.insertDataIntoTriplestore(dataSets.toList, false))
+      sequence <- ZIO.serviceWithZIO[ReadResourcesService](
+                    _.readResourcesSequence(
+                      resourceIris = Seq(iri),
+                      targetSchema = ApiV2Complex,
+                      requestingUser = TestDataFactory.User.rootUser,
+                    ),
+                  )
+    } yield sequence.resources
+      .flatMap(_.values.values.flatten)
+      .map(_.valueContent)
+      .collect { case rp: RegionPreviewValueContentV2 => rp }
+
+  private val regionPreviewCycleSuite =
+    suite("readResourcesSequence ends when region previews form a cycle")(
+      test("two images whose previews point at each other's regions") {
+        for {
+          previews <- readPreviews(ResourceIri.unsafeFrom("http://rdfh.ch/0001/cycle-image-1"))
+          preview   = previews.headOption
+        } yield assertTrue(
+          previews.size == 1,
+          preview.flatMap(_.regionLabel).contains("cycle region 2"),
+          preview.flatMap(_.fullImage).map(_.iri).contains("http://rdfh.ch/0001/cycle-image-2"),
+          preview
+            .flatMap(_.cropUrl)
+            .contains(
+              "http://0.0.0.0:1024/0001/cycleImage2.jp2/pct:10.000000,20.000000,20.000000,40.000000/max/0/default.jpg",
+            ),
+        )
+      },
+      test("an image that previews one of its own regions") {
+        for {
+          previews <- readPreviews(ResourceIri.unsafeFrom("http://rdfh.ch/0001/self-preview-image"))
+          preview   = previews.headOption
+        } yield assertTrue(
+          previews.size == 1,
+          preview.flatMap(_.regionLabel).contains("self preview region"),
+          preview.flatMap(_.fullImage).map(_.iri).contains("http://rdfh.ch/0001/self-preview-image"),
+          preview
+            .flatMap(_.thumbnailUrl)
+            .contains("http://0.0.0.0:1024/0001/selfPreviewImage.jp2/full/^,256/0/default.jpg"),
+        )
+      },
+    ) @@ TestAspect.timeout(30.seconds)
 
   override def spec: Spec[TestEnvironment & Scope, Any] =
     suite("ReadResourcesServiceLive")(
@@ -324,6 +376,7 @@ class ReadResourcesServiceLiveSpec extends ZIOSpecDefault {
           !body.contains("iiifUrl"),
         )
       },
+      regionPreviewCycleSuite,
     ).provide(
       AppConfig.layer,
       CacheManager.layer,
