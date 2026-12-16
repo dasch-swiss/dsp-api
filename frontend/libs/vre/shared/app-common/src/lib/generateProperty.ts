@@ -32,11 +32,6 @@ export class GenerateProperty {
     return subPropertyOfLists.some(subPropertyOf => subPropertyOf.includes(Constants.HasDescription));
   }
 
-  /** A resource holds one description, which a segment does not: segments keep their cardinality. */
-  public static isSingleDescription(propertyIri: string, resourceType: string): boolean {
-    return propertyIri === Constants.HasDescription && !this.isSegment(resourceType);
-  }
-
   /**
    * Whether the editor offers an empty built-in description row: always on segments, otherwise only when the
    * project switched descriptions on and the class has no direct subproperty of `hasDescription` of its own.
