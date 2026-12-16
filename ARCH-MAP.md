@@ -593,8 +593,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     has a single writer, `CacheManager.createCache`; each `LruCache` is a lock-guarded access-ordered
     `java.util.LinkedHashMap` of at most 1,000 entries by default. `CacheManager.clearAll()` is a second,
     wholesale writer of every cache created through it, and runs every hook registered with `onClearAll`
-    (webapi-security's logged-out-token copy): `StoreRestService.resetTriplestoreContent`, the maintenance action
-    `ReplaceUserIriAction` and testkit's `E2EZSpec` call it.
+    (webapi-security's logged-out-token copy, webapi-standoff's two caches):
+    `StoreRestService.resetTriplestoreContent`, the maintenance action `ReplaceUserIriAction` and testkit's
+    `E2EZSpec` call it.
     - `MetricsServer` also serves the OpenAPI and Swagger docs UI on the same port as `/metrics`.
     - Specs in this slice: `CacheManagerSpec`, `LruCacheSpec`, `JwtServiceLiveSpec`, `ScopeSpec`;
         `SanitizedSpanSpec` lives in test-it. `CsvService` and `TracingHttpClient` have no dedicated spec.
@@ -1304,7 +1305,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-ontology (`StandoffEntityInfoService`), webapi-resources (reach-in:
     `GetMappingQuery`, `CreateNewMappingQuery`, `MappingElement`, `MappingXMLAttribute`,
     `MappingStandoffDatatypeClass` live under `slice/resources/repo`), webapi-admin (`KnoraProjectService`,
-    `ProjectService` for named-graph resolution), webapi-infrastructure (`CacheManager`, `LruCache`),
+    `ProjectService` for named-graph resolution), webapi-infrastructure (`CacheManager.onClearAll`),
     webapi-triplestore, webapi-sipi-client (`SipiService.getTextFileRequest`), webapi-common, webapi-app
     (`AppConfig`), sparql-builder (`GetXslTransformationMetadataQuery`), build-toolchain.
 - **Used by**: webapi-resources (`ResourceMessagesV2`, `ValueMessagesV2`, `ReadResourcesServiceLive`,
@@ -1344,15 +1345,16 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         the project's data named graph, single writer `CreateNewMappingQuery.build`, called only from
         `StandoffResponderV2.createMappingV2`, under `IriLocker.runWithIriLock` keyed `<projectIri>/mappings`.
     - The in-memory `xsltCache` (XSL transformation text keyed by Sipi URL) and `mappingCache`
-        (`MappingXMLtoStandoff` keyed by mapping IRI), both created via `CacheManager` in
-        `StandoffMappingServiceLive`, single writer each.
+        (`MappingXMLtoStandoff` keyed by mapping IRI), zio-cache caches built by
+        `StandoffMappingServiceLive.makeCache`. Single writer each: the cache's own lookup, which keeps a success
+        and drops a failure; `CacheManager.clearAll()` empties both through `onClearAll`.
     - Standoff markup itself is written by webapi-resources' value-insert queries; this component only
         supplies the conversion and validation logic.
     - `StandoffProperties` and `StandoffDataTypeClasses` hardcode the system and data-type standoff property
         and class IRIs used to tell built-in from user-defined standoff entities during validation.
     - Golden renderer output `StandoffRendererGoldenSpec__renderedXml.txt`, single writer:
         `StandoffRendererGoldenSpec`.
-- **Fingerprint**: `6c60d89fac8c`
+- **Fingerprint**: `733065b62a94`
 
 ### webapi-search
 
