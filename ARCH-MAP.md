@@ -561,7 +561,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-api (inverted: `MetricsServer` and `DocsServer` read `Endpoints.serverEndpoints` and render them with
     `OpenApiDocs.openApi` / `.yaml` for the Swagger UI), jwt, build-toolchain.
 - **Used by**: webapi-security, webapi-admin (`CacheManager` in `AdminModule`, `AdminRepoModule`,
-    `EntityCache`), webapi-api (`CacheManager` in `AdminApiModule` and `StoreRestService`, `CsvService` in
+    `AdminDomainModule`, `EntityCache`, `ReplaceUserIriAction`), webapi-api (`CacheManager` in `AdminApiModule` and `StoreRestService`, `CsvService` in
     `MetadataServerEndpoints` / `MetadataRestService`, `CsvRowBuilder` / `ColumnDef` in `MetadataEndpoints`,
     `Jwt` in `AuthenticationEndpointsV2` / `AuthenticationRestService`, `SanitizedSpan` in
     `SparqlPassthroughRestService`, stubs in `OpenApiSpecGenerator`), webapi-standoff (`CacheManager` in
@@ -593,8 +593,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     has a single writer, `CacheManager.createCache`; each `LruCache` is a lock-guarded access-ordered
     `java.util.LinkedHashMap` of at most 1,000 entries by default. `CacheManager.clearAll()` is a second,
     wholesale writer of every cache created through it, and runs every hook registered with `onClearAll`
-    (webapi-security's logged-out-token copy): `StoreRestService.resetTriplestoreContent` and testkit's
-    `E2EZSpec` call it.
+    (webapi-security's logged-out-token copy): `StoreRestService.resetTriplestoreContent`, the maintenance action
+    `ReplaceUserIriAction` and testkit's `E2EZSpec` call it.
     - `MetricsServer` also serves the OpenAPI and Swagger docs UI on the same port as `/metrics`.
     - Specs in this slice: `CacheManagerSpec`, `LruCacheSpec`, `JwtServiceLiveSpec`, `ScopeSpec`;
         `SanitizedSpanSpec` lives in test-it. `CsvService` and `TracingHttpClient` have no dedicated spec.
@@ -912,14 +912,16 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and `ListsResponder`, while webapi-resources owns the same graphs.
     - `LruCache` instances `knoraProject`, `knoraUser`, `knoraGroup` via `EntityCache` / `CachingEntityRepo`,
         single writer each: `EntityCache`, whose writes evict before and after, and whose reads cache only when
-        no write ran meanwhile. `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory
+        no write ran meanwhile; plus the wholesale `CacheManager.clearAll()` that `ReplaceUserIriAction` calls
+        after its update. `ProjectMigrationImportService` writes users in the admin graph without clearing them
+        (DEV-8599). `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory
         zio-cache of the report's count rows, 60-minute TTL), loaded only through `ViewRestrictionsRepo` and
         invalidated only by `ViewRestrictionsService.classSummaries`. Project export TriG and zip files on disk
         (`ProjectExportService`), single writer.
     - `responders/admin` is the legacy migration parking lot: `ListsResponder`, `PermissionsResponder`,
         `AssetPermissionsResponder` and `AssetPermissionsCache` have no slice home and are excluded from
         review scope by `REVIEW.md`'s Skip section.
-- **Fingerprint**: `60927f45cd29`
+- **Fingerprint**: `38c3c0d3c374`
 
 ### webapi-ontology
 
