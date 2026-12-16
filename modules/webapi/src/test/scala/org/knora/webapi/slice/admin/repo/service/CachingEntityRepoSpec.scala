@@ -10,6 +10,7 @@ import zio.Chunk
 import zio.Exit
 import zio.IO
 import zio.NonEmptyChunk
+import zio.Promise
 import zio.ZIO
 import zio.ZLayer
 import zio.test.*
@@ -84,6 +85,60 @@ class CachingEntityRepoSpec extends ZIOSpecDefault {
         cacheEmpty <- checkAllEntitiesRemovedFromCache(entities)
       } yield assertTrue(actual2.isEmpty, actual3.isEmpty, cacheEmpty)
     },
+    suite("cache coherence with writes")(
+      test("save evicts the cached entity, and the next read caches the saved one") {
+        val updated = entity1.copy(name = "updatedName1")
+        for {
+          _           <- repo(_.save(entity1))
+          _           <- repo(_.findById(entity1.id))
+          _           <- repo(_.save(updated))
+          afterSave   <- cache(_.get(entity1.id))
+          actual      <- repo(_.findById(entity1.id))
+          actualCache <- cache(_.get(entity1.id))
+        } yield assertTrue(afterSave.isEmpty, actual.contains(updated), actualCache.contains(updated))
+      },
+      test("a read that overlaps a write does not cache what it read before the write") {
+        val updated = entity1.copy(name = "updatedName1")
+        for {
+          _ <- repo(_.save(entity1))
+          // The read sees the triplestore before the write, and ends after it.
+          testRepo       <- ZIO.service[TestRepo]
+          readBeforeWrite = testRepo.save(updated).as(Some(entity1))
+          read           <- ZIO.serviceWithZIO[EntityCache[TestId, TestEntity]](_.getOrLoad(entity1.id)(readBeforeWrite))
+          actualCache    <- cache(_.get(entity1.id))
+          actual         <- repo(_.findById(entity1.id))
+        } yield assertTrue(read.contains(entity1), actualCache.isEmpty, actual.contains(updated))
+      },
+      test("a write that is interrupted evicts the cached entity, as it may have reached the triplestore") {
+        for {
+          _       <- repo(_.save(entity1))
+          started <- Promise.make[Nothing, Unit]
+          // A client that disconnects interrupts the request while its triplestore update may already be committed.
+          writing <- ZIO
+                       .serviceWithZIO[EntityCache[TestId, TestEntity]](
+                         _.evictAround(entity1.id)(started.succeed(()) *> ZIO.never),
+                       )
+                       .fork
+          _           <- started.await
+          _           <- repo(_.findById(entity1.id))
+          duringWrite <- cache(_.get(entity1.id))
+          _           <- writing.interrupt
+          actualCache <- cache(_.get(entity1.id))
+        } yield assertTrue(duringWrite.contains(entity1), actualCache.isEmpty)
+      },
+      test("a write that fails evicts the cached entity, as it may have reached the triplestore") {
+        for {
+          _ <- repo(_.save(entity1))
+          _ <- repo(_.findById(entity1.id))
+          _ <- ZIO
+                 .serviceWithZIO[EntityCache[TestId, TestEntity]](
+                   _.evictAround(entity1.id)(ZIO.fail(IllegalStateException("timeout"))),
+                 )
+                 .ignore
+          actualCache <- cache(_.get(entity1.id))
+        } yield assertTrue(actualCache.isEmpty)
+      },
+    ) @@ TestAspect.sequential,
     suite("findAll resilience")(
       test("empty class extent returns Chunk.empty before any built-in append") {
         for {
