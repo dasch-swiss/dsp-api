@@ -22,7 +22,6 @@ object Logger {
     rootLogLevel,
     ("org.apache.jena", LogLevel.Info),
     ("io.netty", LogLevel.Info),
-    ("org.ehcache", LogLevel.Info),
     ("zio.http.*", LogLevel.Debug),
     // Uncomment the following lines to change the log level for specific loggers:
     // ("zio.logging.slf4j", LogLevel.Debug)

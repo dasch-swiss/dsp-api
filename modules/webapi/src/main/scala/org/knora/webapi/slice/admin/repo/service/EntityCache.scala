@@ -11,11 +11,9 @@ import zio.URLayer
 import zio.ZIO
 import zio.ZLayer
 
-import scala.reflect.ClassTag
-
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.infrastructure.CacheManager
-import org.knora.webapi.slice.infrastructure.EhCache
+import org.knora.webapi.slice.infrastructure.LruCache
 
 /**
  * An in-memory cache of entities by id, kept coherent with the writes of one API instance.
@@ -26,7 +24,7 @@ import org.knora.webapi.slice.infrastructure.EhCache
  * read that overlaps a write can put the stale entity back after the write has evicted or replaced it, and the
  * cache then serves it until the next write.
  */
-final class EntityCache[I <: StringValue, E <: EntityWithId[I]](val cache: EhCache[I, E]) {
+final class EntityCache[I <: StringValue, E <: EntityWithId[I]](val cache: LruCache[I, E]) {
 
   // Counts the evictions by writes; guarded by `this`. One counter for the whole cache: a write to any entity
   // keeps the reads it overlaps from caching, which is rare and only costs a later cache miss.
@@ -58,7 +56,7 @@ final class EntityCache[I <: StringValue, E <: EntityWithId[I]](val cache: EhCac
 }
 
 object EntityCache {
-  def layer[I <: StringValue: ClassTag: Tag, E <: EntityWithId[I]: ClassTag: Tag](
+  def layer[I <: StringValue: Tag, E <: EntityWithId[I]: Tag](
     cacheName: String,
   ): URLayer[CacheManager, EntityCache[I, E]] =
     ZLayer.fromZIO(ZIO.serviceWithZIO[CacheManager](_.createCache[I, E](cacheName).map(new EntityCache(_))))
