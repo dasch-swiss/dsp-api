@@ -264,6 +264,18 @@ async function upload(run, dirs) {
   const { createBuild, API } = await import('@pixeleye/cli-api');
   const api = API({ endpoint, token });
 
+  // `createBuild` compares a PR against PIXELEYE_PR_BRANCH, read when it runs, or else the PR's base
+  // branch, and throws when that branch has no build, as the base of a stacked PR often has not.
+  const base = process.env['GITHUB_BASE_REF'];
+  if (base && base !== 'main') {
+    const path = `/v1/client/builds?branch=${encodeURIComponent(base)}&limit=1`;
+    const builds = await request(endpoint, token, 'POST', path);
+    if (builds.length === 0) {
+      console.log(`no Pixeleye build for ${base}; comparing against main`);
+      process.env['PIXELEYE_PR_BRANCH'] = 'main';
+    }
+  }
+
   // A build the server has failed cannot take more snapshots, and the only way on is a new build
   // with everything in it again: Pixeleye fails the whole build when processing any batch fails.
   for (let attempt = 1; ; attempt++) {
