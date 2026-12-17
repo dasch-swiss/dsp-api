@@ -86,6 +86,8 @@ build --remote_max_connections=200
 # Pinning a stable path lets CI persist it across runs via actions/cache (keyed on MODULE.bazel.lock)
 # and gives local dev one shared location across workspaces.
 common --repository_cache=~/.cache/bazel-repo
+# Maven Central downloads try a mirror first; see bazel/downloader.cfg.
+common --downloader_config=bazel/downloader.cfg
 
 # Disk cache of action results, shared by all checkouts and worktrees of the user (and other repos
 # that use the same path), so a new or long-idle worktree builds warm. Garbage-collected in the

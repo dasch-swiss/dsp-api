@@ -10,7 +10,8 @@ description: >
   Only main and v* tags upload locally executed results to the shared cache; every ref reads it.
   Execution and target platform are pinned to //platforms:linux_x86_64, the worker's platform (all
   runners are x86_64 too, so nothing cross-compiles). External archives are cached via
-  --repository_cache + the actions/cache step, not a remote downloader.
+  --repository_cache + the actions/cache step, not a remote downloader; Maven Central downloads go
+  to a mirror first (bazel/downloader.cfg).
 
 inputs:
   runner-endpoint:

@@ -291,6 +291,7 @@ maven.install(
         "protobuf",
     ],
     lock_file = "//:maven_install.json",
+    # bazel/downloader.cfg sends these downloads to a Maven Central mirror first.
     repositories = ["https://repo1.maven.org/maven2"],
     version_conflict_policy = "pinned",
 )

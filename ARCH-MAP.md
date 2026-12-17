@@ -2628,14 +2628,14 @@ status: planned
     - Sufficiency gap: `CONVENTIONS.md` carries the build, format and lint conventions agents must follow, and
         `.github/change-filters.yml` decides which CI suites a change runs; both are needed alongside the
         seven above.
-- **Depends on**: none inside the inventory. It consumes the Bazel Central Registry, Maven Central, the
-    NativeLink RBE backend `dasch-remotebuild-prod-01` (remote-owned, provisioned in separate ops
-    repositories), GitHub Actions, release-please, commitlint-rs, and Nix with nixpkgs. The license and lint
-    targets read every Scala module's `license_srcs` filegroup, and `tools/lint` encodes webapi package
-    paths (`slice/api`, the prequery seam in `SearchResponderV2Live`); these are build-time reach-ins, not
+- **Depends on**: none inside the inventory. It consumes the Bazel Central Registry, Maven Central (through Google's
+    mirror first, `bazel/downloader.cfg`), the NativeLink RBE backend `dasch-remotebuild-prod-01` (remote-owned,
+    provisioned in separate ops repositories), GitHub Actions, release-please, commitlint-rs, and Nix with nixpkgs.
+    The license and lint targets read every Scala module's `license_srcs` filegroup, and `tools/lint` encodes webapi
+    package paths (`slice/api`, the prequery seam in `SearchResponderV2Live`); these are build-time reach-ins, not
     recorded as edges. `just test-unit` also runs frontend's `//frontend/tools/openapi:openapi_files_test`, and
-    `MODULE.bazel` loads frontend's Pixeleye browser extension (`//frontend/tools/pixeleye:browser.bzl`), two
-    more such reach-ins.
+    `MODULE.bazel` loads frontend's Pixeleye browser extension (`//frontend/tools/pixeleye:browser.bzl`), two more
+    such reach-ins.
 - **Used by**: every other component, namely webapi-app, webapi-api, webapi-common, webapi-security,
     webapi-infrastructure, webapi-triplestore, webapi-sipi-client, webapi-admin, webapi-ontology,
     webapi-resources, webapi-standoff, webapi-search, webapi-export, webapi-fair, ingest, sipi, fuseki, bagit,
@@ -2710,7 +2710,7 @@ status: planned
         server, the permission lists and hooks, and the conventions, commands and reviewers eng skills
         bind per path. They affect agent behavior, not the build.
     - `.env.example` is the template for the git-ignored `.env` that only `just run-with-dev-db` reads.
-- **Fingerprint**: `05e5ab64ec55`
+- **Fingerprint**: `9a1af1bd8718`
 
 ### docs
 
