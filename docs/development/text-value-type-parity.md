@@ -17,7 +17,7 @@ Each site converts its own input to a `TextValueType`, then calls the shared map
 
 1. **v2 resource create** — `ResourcesRepoLive`: `buildFormattedTextValuePatterns` (converts
    `FormattedTextValueType`) and the `UnformattedTextValueInfo` case in `buildTypeSpecificValuePattern`.
-2. **v2 add value** — `InsertValueQueryBuilder.textValueTypeIri` (holds a `TextValueType`).
+2. **v2 add value** — `InsertValueQueryBuilder.textTriples` (holds a `TextValueType`).
 3. **v3 bulk import** — `OntologyTransformer.addTextValueType` (maps the presence of `textValueAsXml`
    to `FormattedText` or `UnformattedText`).
 

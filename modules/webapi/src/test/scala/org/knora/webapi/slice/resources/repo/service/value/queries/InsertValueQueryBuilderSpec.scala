@@ -542,7 +542,6 @@ object InsertValueQueryBuilderTestSupport {
       )
     }
 
-    // Edge case test data factories
     def createTextValueWithEmptyString(): TextValueContentV2 =
       TextValueContentV2(
         ontologySchema = ApiV2Complex,
@@ -626,7 +625,6 @@ object InsertValueQueryBuilderTestSupport {
         comment = None,
       )
 
-    // Security test data factories - SPARQL injection attempts
     def createTextValueWithSparqlInjection(): TextValueContentV2 =
       TextValueContentV2(
         ontologySchema = ApiV2Complex,
@@ -767,8 +765,6 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
             }
       }))
     }
-
-  // Comparison test suites per value type
 
   def spec = suite("InsertValueQueryBuilderSpec")(
     suite("Builder vs Twirl template comparison")(
@@ -985,8 +981,8 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
             builderQuery <-
               ZIO.attempt(TestDataFactory.createBuilderQuery(TestDataFactory.createDecimalValueScientific))
           } yield assertTrue(
-            builderQuery.contains("\"100\"^^xsd:decimal"),
-            !builderQuery.contains("\"1E+2\"^^xsd:decimal"),
+            builderQuery.contains("\"100\"^^<http://www.w3.org/2001/XMLSchema#decimal>"),
+            !builderQuery.contains("1E+2"),
           )
         },
       ),
@@ -1298,55 +1294,74 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
                             ),
                           )
         } yield assertTrue(
-          builderQuery.contains("?currentValue rdf:type ?currentValueType"),
-          !builderQuery.contains("?currentValue rdf:type ?valueType"),
+          builderQuery.contains("?currentValue a ?currentValueType"),
+          !builderQuery.contains("?currentValue a ?valueType"),
         )
       },
     ),
-    suite("Order preservation")(
-      test("Update query reads order from current value instead of MAX + 1") {
-        for {
-          testValue       <- ZIO.succeed(TestDataFactory.createTextValue())
-          currentValueIri <- ZIO.serviceWithZIO[IriConverter](_.asInternalIri("http://rdfh.ch/0803/861b5644b302"))
-          builderQuery    <- ZIO.attempt(
-                            TestDataFactory.createBuilderQuery(
-                              testValue,
-                              newUuidOrCurrentIri = Right(currentValueIri),
-                            ),
-                          )
-        } yield assertTrue(
-          builderQuery.contains("OPTIONAL { ?currentValue knora-base:valueHasOrder ?existingOrder"),
-          builderQuery.contains("BIND( IF( BOUND( ?existingOrder ), ?existingOrder, 0 ) AS ?nextOrder )"),
-          !builderQuery.contains("MAX( ?order )"),
+    suite("Order")(
+      test("an update keeps the order of the current value, or 0 when it has none") {
+        val query = TestDataFactory.createBuilderQuery(
+          TestDataFactory.createTextValue(),
+          newUuidOrCurrentIri = Right(InternalIri("http://rdfh.ch/0803/861b5644b302")),
+        )
+        assertTrue(
+          query.contains("OPTIONAL { ?currentValue knora-base:valueHasOrder ?existingOrder . }"),
+          query.contains("BIND(IF(BOUND(?existingOrder), ?existingOrder, 0) AS ?nextOrder)"),
+          !query.contains("MAX(?order)"),
         )
       },
-      test("Create query still uses MAX + 1 for order calculation") {
-        for {
-          testValue    <- ZIO.succeed(TestDataFactory.createTextValue())
-          builderQuery <- ZIO.attempt(TestDataFactory.createBuilderQuery(testValue))
-        } yield assertTrue(
-          builderQuery.contains("MAX( ?order )"),
-          builderQuery.contains("?maxOrder + 1"),
-          !builderQuery.contains("?existingOrder"),
+      test("an update ignores an explicit order") {
+        val currentValue = Right(InternalIri("http://rdfh.ch/0803/861b5644b302"))
+        val value        = TestDataFactory.createTextValue()
+        assertTrue(
+          TestDataFactory.createBuilderQuery(value, newUuidOrCurrentIri = currentValue, valueHasOrder = Some(5)) ==
+            TestDataFactory.createBuilderQuery(value, newUuidOrCurrentIri = currentValue),
         )
       },
-      test("Create query with explicit order binds the supplied integer directly") {
-        for {
-          testValue    <- ZIO.succeed(TestDataFactory.createTextValue())
-          builderQuery <- ZIO.attempt(TestDataFactory.createBuilderQuery(testValue, valueHasOrder = Some(5)))
-        } yield assertTrue(
-          builderQuery.contains("BIND( IF( true, 5, 0 ) AS ?nextOrder )"),
-          !builderQuery.contains("MAX( ?order )"),
-          !builderQuery.contains("?maxOrder"),
+      test("a new value goes after the highest existing order") {
+        val query = TestDataFactory.createBuilderQuery(TestDataFactory.createTextValue())
+        assertTrue(
+          query.contains("(MAX(?order) AS ?maxOrder) (IF(BOUND(?maxOrder), ?maxOrder + 1, 0) AS ?nextOrder)"),
+          !query.contains("?existingOrder"),
         )
       },
-      test("Create query with explicit order 0 binds 0 directly") {
-        for {
-          testValue    <- ZIO.succeed(TestDataFactory.createTextValue())
-          builderQuery <- ZIO.attempt(TestDataFactory.createBuilderQuery(testValue, valueHasOrder = Some(0)))
-        } yield assertTrue(
-          builderQuery.contains("BIND( IF( true, 0, 0 ) AS ?nextOrder )"),
-          !builderQuery.contains("MAX( ?order )"),
+      test("a new value with an explicit order gets exactly that order") {
+        val queries = List(5, 0).map(order =>
+          order -> TestDataFactory.createBuilderQuery(TestDataFactory.createTextValue(), valueHasOrder = Some(order)),
+        )
+        assertTrue(
+          queries.forall((order, query) => query.contains(s"BIND($order AS ?nextOrder)")),
+          queries.forall((_, query) => !query.contains("?maxOrder")),
+        )
+      },
+    ),
+    suite("Link updates")(
+      test("replacing an existing link requires the stored link and LinkValue to be unchanged") {
+        val update = TestDataFactory
+          .createSparqlTemplateLinkUpdate(newReferenceCount = 0)
+          .copy(
+            directLinkExists = true,
+            insertDirectLink = false,
+            deleteDirectLink = true,
+            linkValueExists = true,
+            currentReferenceCount = 1,
+          )
+        val query = TestDataFactory.createBuilderQuery(TestDataFactory.createTextValue(), linkUpdates = Seq(update))
+        assertGolden(query, "linkUpdate_existingLinkValue")
+      },
+      test("a link target that does not exist is not checked") {
+        val update = TestDataFactory.createSparqlTemplateLinkUpdate().copy(linkTargetExists = false)
+        val query  = TestDataFactory.createBuilderQuery(TestDataFactory.createTextValue(), linkUpdates = Seq(update))
+        assertTrue(!query.substring(query.indexOf("WHERE {")).contains(update.linkTargetIri))
+      },
+      test("several link updates use separate variables") {
+        val update = TestDataFactory.createSparqlTemplateLinkUpdate()
+        val query  =
+          TestDataFactory.createBuilderQuery(TestDataFactory.createTextValue(), linkUpdates = Seq(update, update))
+        assertTrue(
+          query.contains("?linkValue0 a knora-base:LinkValue"),
+          query.contains("?linkValue1 a knora-base:LinkValue"),
         )
       },
     ),

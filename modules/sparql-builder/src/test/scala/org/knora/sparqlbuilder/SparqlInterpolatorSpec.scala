@@ -92,7 +92,7 @@ class SparqlInterpolatorSpec extends ZIOSpecDefault with GoldenTest {
         ),
       )
 
-      // Build delete patterns with conditional logic (mirrors InsertValueQueryBuilder.buildDeletePatterns)
+      // Build delete patterns with conditional logic
       val linkValueDeletePatterns: Fragment = linkUpdates.zipWithIndex.map { case (linkUpdate, index) =>
         val linkProp         = Iri.unsafeFrom(linkUpdate.linkPropertyIri)
         val target           = Iri.unsafeFrom(linkUpdate.linkTargetIri)

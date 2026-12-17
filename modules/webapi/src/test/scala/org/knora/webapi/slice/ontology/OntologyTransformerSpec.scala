@@ -26,6 +26,7 @@ import scala.jdk.CollectionConverters.*
 
 import dsp.errors.NotFoundException
 import dsp.valueobjects.UuidUtil
+import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.InternalSchema
 import org.knora.webapi.TestDataFactory
@@ -1667,7 +1668,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
 
   // ---- Cross-emitter standoff equivalence ----
   // Checks that the import transformer's standoff RDF matches the canonical create-path emission
-  // (InsertValueQueryBuilder.buildStandoffPatterns) for the same tags. standoffTagHasUUID is projected out: the
+  // (InsertValueQueryBuilder.standoffTriples) for the same tags. standoffTagHasUUID is projected out: the
   // transformer mints a fresh UUID, while the create path keeps the parse-time UUID.
 
   /** Builds the canonical standoff RDF for `rawXml` through the create-path emitter, into a fresh Jena model. */
@@ -1685,13 +1686,13 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
       standoff = tws.standoffTagV2,
       mappingIri = Some(StandoffMappingIri.StandardMapping),
     )
-    val patterns =
-      InsertValueQueryBuilder.buildStandoffPatterns(
-        org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf.iri(valueIri.value),
-        textValue,
-      )
-    val insertData = patterns.map(_.getQueryString).mkString("INSERT DATA {\n", "\n", "\n}")
-    val model      = ModelFactory.createDefaultModel()
+    val triples    = InsertValueQueryBuilder.standoffTriples(Iri.unsafeFrom(valueIri.value), textValue)
+    val insertData =
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |INSERT DATA {
+               |  $triples
+               |}""".render
+    val model = ModelFactory.createDefaultModel()
     UpdateAction.parseExecute(insertData, model)
     model
   }
