@@ -5,55 +5,42 @@
 
 package org.knora.webapi.slice.ontology.repo
 
-import org.eclipse.rdf4j.model.vocabulary.OWL
-
+import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.slice.common.QueryBuilderHelper
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
-object IsOntologyUsedQuery extends QueryBuilderHelper {
+object IsOntologyUsedQuery {
 
   def build(
     ontologyNamedGraphIri: SmartIri,
     classIris: Set[SmartIri],
     propertyIris: Set[SmartIri],
-  ): String = {
-    val s        = variable("s")
-    val o        = variable("o")
-    val g        = variable("g")
-    val pred     = variable("pred")
-    val ontology = variable("ontology")
-    val graphIri = toRdfIri(ontologyNamedGraphIri)
+  ): Select = {
+    val ontologyGraph = internalIri(ontologyNamedGraphIri)
+    val usages        =
+      propertyIris.toList.map(internalIri).flatMap { property =>
+        List(sparql"?s $property ?o .", referencedInOtherOntology(property, ontologyGraph))
+      } ++ classIris.toList.map(internalIri).flatMap { cls =>
+        List(sparql"?s a $cls .", referencedInOtherOntology(cls, ontologyGraph))
+      }
 
-    def dataUsageOfProperty(propIri: SmartIri): String =
-      s"{ ${s.has(toRdfIri(propIri), o).getQueryString} }"
-
-    def dataUsageOfClass(classIri: SmartIri): String =
-      s"{ ${s.isA(toRdfIri(classIri)).getQueryString} }"
-
-    def otherOntologyRef(iri: SmartIri): String = {
-      val graphContent = ontology.isA(OWL.ONTOLOGY).and(s.has(pred, toRdfIri(iri)))
-      s"""|{ GRAPH ${g.getQueryString} {
-          |    ${graphContent.getQueryString}
-          |  }
-          |  FILTER ( ${g.getQueryString} != ${graphIri.getQueryString} )
-          |}""".stripMargin
-    }
-
-    val propertyUnions = propertyIris.toVector.flatMap { propIri =>
-      Seq(dataUsageOfProperty(propIri), otherOntologyRef(propIri))
-    }
-
-    val classUnions = classIris.toVector.flatMap { classIri =>
-      Seq(dataUsageOfClass(classIri), otherOntologyRef(classIri))
-    }
-
-    val allUnions    = propertyUnions ++ classUnions
-    val whereContent = if (allUnions.nonEmpty) allUnions.mkString(" UNION\n") else ""
-
-    s"""SELECT DISTINCT ${s.getQueryString}
-       |WHERE {
-       |$whereContent
-       |}
-       |LIMIT 100""".stripMargin
+    Select(
+      sparql"""|PREFIX owl: <http://www.w3.org/2002/07/owl#>
+               |
+               |SELECT DISTINCT ?s
+               |WHERE {
+               |  ${if (usages.isEmpty) Fragment.empty else Fragments.union(usages*)}
+               |}
+               |LIMIT 100""".render,
+    )
   }
+
+  private def referencedInOtherOntology(entity: Iri, ontologyGraph: Iri): Fragment =
+    sparql"""|GRAPH ?g {
+             |  ?ontology a owl:Ontology .
+             |  ?s ?pred $entity .
+             |}
+             |FILTER(?g != $ontologyGraph)"""
+
+  private def internalIri(iri: SmartIri): Iri = Iri.unsafeFrom(iri.toInternalSchema.toIri)
 }
