@@ -459,3 +459,4 @@ docker-image-tag:
 # Test the image: bundle served, landing pages forwarded to a stub dsp-api, compose healthcheck inside
 nginx-smoke-test: docker-build-app
     ./scripts/nginx-smoke-test.sh
+# throwaway: DEV-8605 stacked-PR Pixeleye check, do not merge
