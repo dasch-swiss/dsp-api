@@ -5,10 +5,6 @@
 
 package org.knora.webapi.store.triplestore.api
 
-import org.eclipse.rdf4j.sparqlbuilder.core.query.ConstructQuery
-import org.eclipse.rdf4j.sparqlbuilder.core.query.InsertDataQuery
-import org.eclipse.rdf4j.sparqlbuilder.core.query.ModifyQuery
-import org.eclipse.rdf4j.sparqlbuilder.core.query.SelectQuery
 import sttp.model.StatusCode
 import zio.*
 import zio.stream.ZStream
@@ -21,7 +17,6 @@ import org.knora.sparqlbuilder.sparql
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.rdf.QuadFormat
 import org.knora.webapi.messages.util.rdf.SparqlSelectResult
-import org.knora.webapi.slice.common.QueryBuilderHelper
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.repo.rdf.RdfModel
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
@@ -29,7 +24,6 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Constru
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.RawSparqlRequest
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.RawSparqlResponse
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
-import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout.Standard
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 import org.knora.webapi.store.triplestore.domain.TriplestoreStatus
@@ -37,7 +31,7 @@ import org.knora.webapi.store.triplestore.errors.SparqlPassthroughException
 import org.knora.webapi.store.triplestore.errors.TriplestoreResponseException
 import org.knora.webapi.store.triplestore.upgrade.GraphsForMigration
 
-trait TriplestoreService extends QueryBuilderHelper {
+trait TriplestoreService {
 
   def isIriInObjectPosition(iri: Iri): Task[Boolean] =
     query(Ask(sparql"ASK WHERE { ?s ?p $iri . }".render))
@@ -57,7 +51,6 @@ trait TriplestoreService extends QueryBuilderHelper {
    * @return a [[SparqlConstructResponse]]
    */
   def query(sparql: Construct): Task[SparqlConstructResponse]
-  final def query(sparql: ConstructQuery): Task[SparqlConstructResponse] = query(Construct(sparql))
 
   def queryRdf(sparql: Construct): Task[String]
 
@@ -71,9 +64,6 @@ trait TriplestoreService extends QueryBuilderHelper {
    * @return A [[SparqlSelectResult]].
    */
   def query(sparql: Select): Task[SparqlSelectResult]
-  final def select(sparql: SelectQuery): Task[SparqlSelectResult]                                    = query(Select(sparql))
-  final def selectWithTimeout(sparql: SelectQuery, timeout: SparqlTimeout): Task[SparqlSelectResult] =
-    query(Select(sparql, timeout))
 
   /**
    * Forwards a caller-supplied SPARQL query string to the store without inspecting it, and returns the store's raw
@@ -100,8 +90,6 @@ trait TriplestoreService extends QueryBuilderHelper {
    * @return a [[Unit]].
    */
   def query(sparql: Update): Task[Unit]
-  final def query(q: ModifyQuery): Task[Unit]      = query(Update(q))
-  final def insert(q: InsertDataQuery): Task[Unit] = query(Update(q))
 
   /**
    * Given a SPARQL CONSTRUCT query string, runs the query, saving the result in a file.
@@ -118,13 +106,6 @@ trait TriplestoreService extends QueryBuilderHelper {
     outputFile: zio.nio.file.Path,
     outputFormat: QuadFormat,
   ): Task[Unit]
-
-  final def queryToFile(
-    sparql: ConstructQuery,
-    graphIri: InternalIri,
-    outputFile: zio.nio.file.Path,
-    outputFormat: QuadFormat,
-  ): Task[Unit] = queryToFile(Construct(sparql), graphIri, outputFile, outputFormat)
 
   /**
    * Requests the contents of a named graph, saving the response in a file.
@@ -242,9 +223,6 @@ object TriplestoreService {
 
     case class Select(sparql: String, override val timeout: SparqlTimeout = SparqlTimeout.Standard) extends SparqlQuery
     object Select {
-      def apply(sparql: SelectQuery): Select                         = Select(sparql.getQueryString)
-      def apply(sparql: SelectQuery, timeout: SparqlTimeout): Select = Select(sparql.getQueryString, timeout)
-
       def gravsearch(sparql: String): Select  = Select(sparql, SparqlTimeout.Gravsearch)
       def search(sparql: String): Select      = Select(sparql, SparqlTimeout.Search)
       def searchProbe(sparql: String): Select = Select(sparql, SparqlTimeout.SearchProbe)
@@ -253,18 +231,10 @@ object TriplestoreService {
     case class Construct(sparql: String, override val timeout: SparqlTimeout = SparqlTimeout.Standard)
         extends SparqlQuery
     object Construct {
-      def apply(query: ConstructQuery): Construct = Construct(query.getQueryString)
-
-      def gravsearch(query: ConstructQuery): Construct = Construct.gravsearch(query.getQueryString)
-      def gravsearch(query: String): Construct         = Construct(query, SparqlTimeout.Gravsearch)
+      def gravsearch(query: String): Construct = Construct(query, SparqlTimeout.Gravsearch)
     }
 
     case class Update(sparql: String, override val timeout: SparqlTimeout = SparqlTimeout.Standard) extends SparqlQuery
-    object Update {
-      def apply(query: ModifyQuery): Update                         = Update(query.getQueryString)
-      def apply(query: ModifyQuery, timeout: SparqlTimeout): Update = Update(query.getQueryString, timeout)
-      def apply(query: InsertDataQuery): Update                     = Update(query.getQueryString)
-    }
 
     /**
      * An uninspected SPARQL query to forward to the store, as submitted by a caller of the admin passthrough.
