@@ -1,13 +1,13 @@
 ---
 name: sparqlbuilder
-description: "Write SPARQL and Gravsearch queries in Scala. NEW queries use the in-house sparql\"...\" interpolator (modules/sparql-builder); RDF4J SparqlBuilder is not used for new code and documented here only for maintaining existing query sites. Triggers on: sparqlbuilder, sparql interpolator, rdf4j query, scala sparql, build sparql query, gravsearch."
+description: "Write SPARQL and Gravsearch queries in Scala with the in-house sparql\"...\" interpolator (modules/sparql-builder). Triggers on: sparqlbuilder, sparql interpolator, scala sparql, build sparql query, gravsearch."
 ---
 
 # SPARQL and Gravsearch Queries in Scala
 
-## The rule: new queries use the `sparql"..."` interpolator
+## The rule: every query uses the `sparql"..."` interpolator
 
-All **new** SPARQL generation uses the in-house interpolated-template library in
+All SPARQL generation uses the in-house interpolated-template library in
 `modules/sparql-builder/` (package `org.knora.sparqlbuilder`): whole queries as
 `sparql"""|..."""` templates with typed holes (`Iri`, `Variable`, `Literal`), dynamic
 structure composed as `Fragment` values.
@@ -27,7 +27,7 @@ val query = sparql"""|SELECT ?resource
 
 - API guide and safety model:
   [modules/sparql-builder/README.md](https://github.com/dasch-swiss/dsp-api/blob/main/modules/sparql-builder/README.md)
-- Why, and the migration plan: [docs/development/sparql-builder.md](sparql-builder.md)
+- Why: [docs/development/sparql-builder.md](sparql-builder.md)
 - Never build SPARQL with plain `s"..."` string interpolation. Untrusted values enter
   queries only through the typed holes; `Fragment.raw` is the audited escape hatch.
 - Keep fixed variables, predicates, and syntax in the template. Interpolate only dynamic
@@ -35,11 +35,8 @@ val query = sparql"""|SELECT ?resource
   standalone nested fragments inherit their interpolation site's indentation, and empty
   standalone fragments remove their complete line.
 
-**Do not write new queries with RDF4J SparqlBuilder.** This is a code-review convention
-(see `CONVENTIONS.md` / `REVIEW.md` § SPARQL), not a CI gate: existing query sites keep
-the builder until they are migrated. Verify a migration by diffing the rendered SPARQL
-against the old builder's `getQueryString` output. Only new *SparqlBuilder* usage is out;
-RDF4J model classes (`org.eclipse.rdf4j.model.*`, `Vocabulary`) remain fine.
+RDF4J SparqlBuilder is not a dependency of `modules/webapi`. RDF4J is still used there for the Gravsearch
+parser and for its model and vocabulary classes (`org.eclipse.rdf4j.model.*`).
 
 ## Keep the query readable: one explicit template per query
 
@@ -60,6 +57,10 @@ A reader should be able to read the whole query, top to bottom, inside a single
 - **Do not duplicate a template to avoid a hole.** Two complete templates selected by `match` are
   only justified when the query backbone differs (a different query form, or a different grouping
   that a performance-pinned query depends on), not when a few optional lines differ.
+- **Name a part instead of commenting it.** When a part of the query would need a comment to be understood, or when the
+  triples depend on the runtime type of the input (about twenty value types), let a private function return that part
+  as a `Fragment`, with a name that says what it adds (`standoffTriples`, `fileTriples`, `linkPreconditions`). The
+  backbone stays in one template. See `InsertValueQueryBuilder` and `ResourcesRepoLive`.
 - **One statement where one statement will do.** If the previous builder emitted several `;`-joined
   statements only because it could not express one `DELETE ... INSERT ... WHERE`, write one, and
   prove the equivalence with a data-level test (run the old and the new update on the same Jena
@@ -108,184 +109,16 @@ val query = sparql"""|PREFIX owl: <http://www.w3.org/2002/07/owl#>
 
 See `ChangePropertyGuiElementQuery` and `ChangePropertyLabelsOrCommentsQuery` for live examples.
 
----
+## Update a named graph
 
-The rest of this document covers the **grandfathered** RDF4J SparqlBuilder style — needed
-when maintaining the existing query sites until they are migrated — and Gravsearch.
-
-## Maintaining grandfathered queries: RDF4J SparqlBuilder
-
-Existing query sites use the
-[RDF4J SparqlBuilder](https://rdf4j.org/documentation/tutorials/sparqlbuilder/)
-fluent API, and Gravsearch queries via string interpolation.
-
-## Reference Implementation
-
-The dps-api project contains a helper trait and many real-world examples.
-Read `modules/webapi/src/main/scala/org/knora/webapi/slice/common/QueryBuilderHelper.scala`
-for the base trait — your query builders should extend or mix in `QueryBuilderHelper`.
-
-## Dependency
-
-The `org.eclipse.rdf4j:rdf4j-sparqlbuilder` artifact is provided through the Bazel `maven.install`
-in `MODULE.bazel` (the version is managed there); no manual dependency wiring is needed to use it.
-
-## Core Imports
-
-```scala
-import org.eclipse.rdf4j.sparqlbuilder.core.{Queries, SparqlBuilder, Variable}
-import org.eclipse.rdf4j.sparqlbuilder.core.query.{SelectQuery, ConstructQuery, ModifyQuery}
-import org.eclipse.rdf4j.sparqlbuilder.graphpattern.{GraphPattern, GraphPatterns, TriplePattern}
-import org.eclipse.rdf4j.sparqlbuilder.rdf.{Iri, Rdf, RdfLiteral, RdfValue}
-import org.eclipse.rdf4j.sparqlbuilder.constraint.Expressions
-import org.eclipse.rdf4j.sparqlbuilder.constraint.propertypath.builder.PropertyPathBuilder
-import org.eclipse.rdf4j.model.vocabulary.{RDF, RDFS, XSD, OWL}
-```
-
-## Vocabularies
-
-Standard RDF vocabularies are available from `org.eclipse.rdf4j.model.vocabulary`:
-
-| Import   | Prefix        | Namespace                                        |
-|----------|---------------|--------------------------------------------------|
-| `RDF`    | `rdf:`        | `http://www.w3.org/1999/02/22-rdf-syntax-ns#`    |
-| `RDFS`   | `rdfs:`       | `http://www.w3.org/2000/01/rdf-schema#`          |
-| `XSD`    | `xsd:`        | `http://www.w3.org/2001/XMLSchema#`              |
-| `OWL`    | `owl:`        | `http://www.w3.org/2002/07/owl#`                 |
-
-The dsp-api project vocabularies are defined in
-`modules/webapi/src/main/scala/org/knora/webapi/slice/common/repo/rdf/Vocabulary.scala`:
-
-```scala
-import org.knora.webapi.slice.common.repo.rdf.Vocabulary.KnoraBase as KB
-import org.knora.webapi.slice.common.repo.rdf.Vocabulary.KnoraAdmin as KA
-import org.knora.webapi.slice.common.repo.rdf.Vocabulary.NamedGraphs
-import org.knora.webapi.slice.common.repo.rdf.Vocabulary.SalsahGui
-```
-
-| Object        | Prefix         | Example terms                                          |
-|---------------|----------------|--------------------------------------------------------|
-| `KnoraBase`   | `knora-base:`  | `KB.Resource`, `KB.isDeleted`, `KB.linkValue`          |
-| `KnoraAdmin`  | `knora-admin:` | `KA.User`, `KA.KnoraProject`, `KA.forProject`          |
-| `NamedGraphs` | (none)         | `NamedGraphs.dataAdmin`, `NamedGraphs.dataPermissions` |
-| `SalsahGui`   | `salsah-gui:`  | `SalsahGui.guiOrder`, `SalsahGui.guiElement`           |
-
-Each vocabulary object provides a `.NS` namespace for use with `.prefix()`.
-There is no `knora-api` vocabulary object — the `knora-api:` prefix is only used in
-Gravsearch queries via string interpolation (see [Gravsearch Queries](#gravsearch-queries)).
-
-## Factory Classes
-
-| Class            | Purpose                                                                                             |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| `Queries`        | Create query objects: `SELECT()`, `CONSTRUCT()`, `MODIFY()`                                         |
-| `SparqlBuilder`  | Create variables and prefixes: `` `var`(name) ``, `prefix(ns)`                                      |
-| `Rdf`            | Create RDF values: `iri()`, `literalOf()`, `literalOfType()`, `literalOfLanguage()`, `bNode()`      |
-| `GraphPatterns`  | Create patterns: `tp()`, `and()`, `union()`, `optional()`, `select()` (subquery)                    |
-| `Expressions`    | Create constraints: `regex()`, `lt()`, `gt()`, `equals()`, `notEquals()`, `not()`, `and()`, `or()`  |
-
-## Building Queries
-
-### Variables and IRIs
-
-```scala
-// Variables — note backticks because `var` is a Scala keyword
-val x    = SparqlBuilder.`var`("x")
-val name = SparqlBuilder.`var`("name")
-
-// Or using the QueryBuilderHelper convenience method
-val x    = variable("x")
-val name = variable("name")
-
-// IRIs
-val bookIri = Rdf.iri("http://example.org/book/1")
-
-// From a namespace prefix
-import org.eclipse.rdf4j.model.vocabulary.FOAF
-val foafName: org.eclipse.rdf4j.model.IRI = FOAF.NAME  // model IRI, not builder Iri
-```
-
-### SELECT
-
-```scala
-val (name, mbox) = (variable("name"), variable("mbox"))
-val query: SelectQuery =
-  Queries.SELECT(name, mbox)
-    .prefix(FOAF.NS)
-    .where(
-      x.has(FOAF.NAME, name)
-       .andHas(FOAF.MBOX, mbox)
-    )
-    .orderBy(name)
-    .limit(10)
-    .offset(0)
-
-query.getQueryString  // produces the SPARQL string
-```
-
-### CONSTRUCT
-
-```scala
-val (s, p, o) = spo  // from QueryBuilderHelper — shortcut for (variable("s"), variable("p"), variable("o"))
-val graphPattern = s.has(p, o)
-val query: ConstructQuery =
-  Queries.CONSTRUCT(graphPattern)
-    .prefix(KB.NS)
-    .where(graphPattern.from(toRdfIri(ontologyIri)))
-```
-
-### MODIFY (INSERT/DELETE)
-
-```scala
-val query: ModifyQuery =
-  Queries.MODIFY()
-    .prefix(RDF.NS, RDFS.NS, XSD.NS, KB.NS)
-    .from(dataGraphIri)
-    .delete(oldTriple1, oldTriple2)
-    .into(dataGraphIri)
-    .insert(newTriple1, newTriple2, newTriple3)
-    .where(wherePattern1, wherePattern2)
-```
-
-### DELETE
-
-For deleting triples without inserting replacements, use `Queries.DELETE()`:
-
-```scala
-val graph   = graphIri(project)
-val pattern = toRdfIri(nodeIri).has(RDFS.COMMENT, variable("comments"))
-Queries.DELETE(pattern).prefix(RDFS.NS).from(graph).where(pattern.from(graph))
-```
-
-This is distinct from `Queries.MODIFY()` which supports combined DELETE/INSERT.
-
-Note the named graph methods on `MODIFY`:
-
-- `` .`with`(graphIri) `` — produces `WITH <graph>`, setting the default graph
-  for both DELETE and INSERT clauses. Triples appear without a GRAPH wrapper.
-- `.from(graphIri)` — wraps the DELETE clause in `DELETE { GRAPH <graph> { ... } }`
-- `.into(graphIri)` — wraps the INSERT clause in `INSERT { GRAPH <graph> { ... } }`
-
-```scala
-// WITH — single default graph for both DELETE and INSERT (note backticks — `with` is a Scala keyword)
-// Produces: WITH <graph> DELETE { ... } INSERT { ... } WHERE { ... }
-Queries.MODIFY().`with`(graphIri(project)).delete(...).insert(...).where(...)
-
-// FROM/INTO — explicit GRAPH blocks, can target different graphs
-// Produces: DELETE { GRAPH <graph> { ... } } INSERT { GRAPH <graph> { ... } } WHERE { ... }
-Queries.MODIFY().from(dataGraph).delete(...).into(dataGraph).insert(...).where(...)
-```
-
-These are **not** semantically equivalent. `WITH` sets the default graph for DELETE, INSERT,
-**and** WHERE — patterns in WHERE implicitly match against that graph. With `.from()`/`.into()`,
-only DELETE and INSERT get GRAPH wrappers — the WHERE clause has no default graph, so you
-must use `pattern.from(graph)` explicitly to match triples in a named graph.
+`WITH <graph>` sets the default graph for DELETE, INSERT **and** WHERE. An explicit `GRAPH <graph> { … }` in DELETE and
+INSERT only wraps those two clauses: the WHERE clause then has no default graph.
 
 **Why this matters for updates:** an ungraphed WHERE matches the dataset default graph. On a
 store **without** a union default graph — e.g. the in-memory triplestore used in tests — that
 default graph is empty, so the WHERE matches nothing and the whole update **silently no-ops**.
-Deployed Fuseki enables the union default graph, so `.from()`/`.into()` would work there, but at
-the cost of scanning the union of all graphs. Prefer `` .`with`(graph) `` for single-graph
+Deployed Fuseki enables the union default graph, so it would work there, but at
+the cost of scanning the union of all graphs. Prefer `WITH` for single-graph
 updates: it is correct regardless of the union-default-graph setting.
 
 **Invariant:** `WITH` is correct only while every WHERE pattern matches triples in that one data
@@ -293,130 +126,6 @@ graph (the resource's own `rdf:type`, `lastModificationDate`, values, …). A pa
 another graph — e.g. an ontology class or cardinality check — will not match under `WITH` and
 requires `USING <data> USING <ontology>` or explicit `GRAPH {}` blocks. State this invariant in
 a comment when you rely on it (see `ChangeResourceAuthorshipQuery` / `ChangeResourceMetadataQuery`).
-
-## Graph Patterns
-
-### Triple Patterns
-
-```scala
-// subject.has(predicate, object)
-val triple: TriplePattern = book.has(DC.AUTHOR, Rdf.literalOf("Tolkien"))
-
-// Chaining multiple predicates on the same subject
-val triple = resource
-  .isA(KB.Resource)                              // rdf:type shortcut
-  .andHas(KB.hasPermissions, permissions)
-  .andHas(KB.attachedToUser, creator)
-  .andHas(KB.attachedToProject, project)
-```
-
-### Combining Patterns
-
-```scala
-// AND — group graph patterns (joined with .)
-val combined = pattern1.and(pattern2).and(pattern3)
-
-// Or pass varargs to .where()
-Queries.SELECT(vars).where(pattern1, pattern2, pattern3)
-
-// OPTIONAL
-val opt = pattern.optional()
-// or:  GraphPatterns.optional(pattern)
-
-// UNION
-val union = GraphPatterns.union(pattern1, pattern2)
-
-// NAMED GRAPH (FROM)
-val fromGraph = pattern.from(graphIri)
-```
-
-### FILTER NOT EXISTS
-
-```scala
-val existingType = variable("existingType")
-val filterNotExists = GraphPatterns.filterNotExists(ontology.isA(existingType))
-```
-
-**Workaround**: rdf4j drops `FILTER NOT EXISTS` when it is the only pattern in a WHERE
-clause ([rdf4j#5561](https://github.com/eclipse-rdf4j/rdf4j/issues/5561), fixed in 5.3.0).
-We are on 5.2.2 — remove this workaround when upgrading. Build the query without WHERE,
-then append it manually:
-
-```scala
-val insertQuery = Queries.MODIFY()
-  .prefix(KB.NS, RDF.NS)
-  .insert(insertPattern)
-  .into(ontology)
-  .getQueryString
-  .replaceFirst("WHERE \\{\\s*}", "")
-  .strip()
-
-val sparql = s"$insertQuery\nWHERE { ${filterNotExists.getQueryString} }"
-```
-
-### Property Paths
-
-```scala
-// Transitive closure: zeroOrMore
-val subClassPath = PropertyPathBuilder.of(RDFS.SUBCLASSOF).zeroOrMore().build()
-// Usage: subject.has(subClassPath, object)
-
-// Sequence path: pred1 / pred2
-x.has(p => p.pred(FOAF.ACCOUNT).then(FOAF.MBOX), name)
-// => foaf:account / foaf:mbox
-
-// Alternative path: pred1 | pred2
-x.has(p => p.pred(EX.MOTHER_OF).or(EX.FATHER_OF).oneOrMore(), ancestor)
-// => ( ex:motherOf | ex:fatherOf )+
-
-// QueryBuilderHelper provides shortcut:
-val path = zeroOrMore(KB.previousValue)
-```
-
-### Filters
-
-```scala
-// Inline filter on a triple pattern
-fileValue.has(objPred, objObj)
-  .filter(Expressions.notEquals(objPred, KB.previousValue))
-
-// Common expressions
-Expressions.regex(name, "Smith")
-Expressions.lt(price, Rdf.literalOf(100))
-Expressions.equals(x, y)
-Expressions.not(Expressions.bound(optionalVar))
-Expressions.and(expr1, expr2)
-Expressions.or(expr1, expr2)
-```
-
-### Conditional and Aggregate Expressions
-
-```scala
-import org.eclipse.rdf4j.sparqlbuilder.constraint.Expressions
-
-// IF/THEN/ELSE — produces IF(condition, thenExpr, elseExpr)
-Expressions.iff(
-  Expressions.bound(maxOrder),
-  Expressions.add(maxOrder, literalOf(1)),
-  literalOf(0),
-).as(nextOrder)
-
-// Aggregate functions
-Expressions.max(order).as(maxOrder)
-
-// Arithmetic
-Expressions.add(x, literalOf(1))
-
-// BOUND check — useful in OPTIONAL patterns
-Expressions.bound(optionalVar)
-```
-
-### Subqueries
-
-```scala
-val subSelect = GraphPatterns.select()
-// configure the subselect, then use it as a graph pattern in the outer query
-```
 
 ## Pattern Order and Query Performance
 
@@ -448,11 +157,8 @@ runs in single-digit milliseconds (DEV-6796).
 
 ### Flat groups, not nested ones
 
-`pattern.and(group)` does **not** splice the group's contents — it emits
-`{ pattern . { ...group... } }`, and the OPTIONALs inside the nested braces keep their own
-scope, away from the binding. Compose the leading pattern into the **same** group: build the
-group starting from the pattern (see `AbstractEntityRepo.graphP(sub, leading)`) or pass all
-patterns to a single `GraphPatterns.and(...)` call.
+A nested `{ … }` group is its own scope: the OPTIONALs inside it are evaluated without the bindings of the patterns
+around it. Write the leading pattern into the **same** group as the OPTIONALs that depend on it.
 
 ### Every OPTIONAL multiplies
 
@@ -466,7 +172,7 @@ left-joins, and future property additions cannot regress the plan (DEV-6798).
 ### Anchor property paths
 
 An unanchored `*` path is a cartesian join.
-`zeroOrMore()` / `*` / `+` paths are evaluated by a non-indexed traversal, and a path pattern
+`*` / `+` paths are evaluated by a non-indexed traversal, and a path pattern
 splits the BGP — the optimizer never reorders across it. If neither path variable is bound by
 the patterns *before* it, the path cross-joins everything matched so far against the whole
 closure. Both directions of this were measured in the DEV-6803 audit:
@@ -629,67 +335,22 @@ Review such changes as query changes: look at the pinned/golden query diff and c
 plan, not just the mapping code. A builder on a hot path without a pinned or golden spec is a
 blind spot — add one (see [Testing Query Builders](#testing-query-builders)).
 
-## Literals
-
-```scala
-Rdf.literalOf("plain string")
-Rdf.literalOf(42)                           // xsd:integer
-Rdf.literalOf(3.14)                         // xsd:double
-Rdf.literalOf(true)                         // xsd:boolean
-Rdf.literalOfLanguage("Hallo", "de")        // "Hallo"@de
-Rdf.literalOfType("2024-01-01", XSD.DATE)   // "2024-01-01"^^xsd:date
-Rdf.literalOfType(instant.toString, XSD.DATETIME)
-```
-
-## QueryBuilderHelper Trait
-
-When working in the dsp-api codebase, extend `QueryBuilderHelper` for these conveniences:
-
-| Method                      | Purpose                                                                         |
-| --------------------------- | ------------------------------------------------------------------------------- |
-| `variable(name)`            | Create a `Variable` (wraps `` SparqlBuilder.`var`(name) ``)                     |
-| `spo`                       | Returns `(variable("s"), variable("p"), variable("o"))`                         |
-| `toRdfIri(iri)`             | Convert `SmartIri`, `InternalIri`, `KnoraIri`, or `StringValue` to `Iri`        |
-| `toRdfLiteral(v)`           | Convert `StringLiteralV2`, `BooleanLiteralV2`, `Instant`, `Int` to `RdfLiteral` |
-| `toRdfValue(v)`             | Convert `OntologyLiteralV2` to `RdfValue`                                       |
-| `zeroOrMore(pred)`          | Create a `PropertyPath` with `*` modifier                                       |
-| `graphIri(project)`         | Get the named graph IRI for a `KnoraProject`                                    |
-| `askWhere(triple)`          | Wrap a triple pattern in an `ASK WHERE { ... }` query                           |
-| `ontologyAndNamespace(iri)` | Get `(Iri, SimpleNamespace)` tuple for prefix declarations                      |
-
-## Getting the Query String
-
-Every query element implements `QueryElement` with `.getQueryString`:
-
-```scala
-val queryString: String = query.getQueryString
-```
-
 ## Integrating with TriplestoreService
 
-Query builders produce rdf4j query objects. To execute them, wrap in the appropriate
-`TriplestoreService.Queries` type:
+Render the template and wrap it in the appropriate `TriplestoreService.Queries` type:
 
 ```scala
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.*
 
-// From rdf4j query objects — preferred
-val select: Select       = Select(selectQuery)           // SelectQuery → Select
-val construct: Construct = Construct(constructQuery)      // ConstructQuery → Construct
-val update: Update       = Update(modifyQuery)            // ModifyQuery → Update
-val update2: Update      = Update(insertDataQuery)        // InsertDataQuery → Update
-
-// From raw SPARQL strings — when using string interpolation fallbacks
-val ask: Ask         = Ask(sparqlString)
-val select: Select   = Select(sparqlString)
-val update: Update   = Update(sparqlString)
+val ask: Ask             = Ask(sparql"...".render)
+val select: Select       = Select(sparql"...".render)
+val construct: Construct = Construct(sparql"...".render)
+val update: Update       = Update(sparql"...".render)
 
 // Gravsearch variants with extended timeout
-val gs: Select     = Select.gravsearch(sparqlString)
-val gc: Construct  = Construct.gravsearch(sparqlString)
-val gc2: Construct = Construct.gravsearch(constructQuery)
+val gs: Select    = Select.gravsearch(queryString)
+val gc: Construct = Construct.gravsearch(queryString)
 
-// Execute via TriplestoreService
 triplestore.query(select)    // Task[SparqlSelectResult]
 triplestore.query(construct) // Task[SparqlConstructResponse]
 triplestore.query(update)    // Task[Unit]
@@ -698,100 +359,24 @@ triplestore.query(ask)       // Task[Boolean]
 
 ## ZIO Effect Wrapping and Validation
 
-Query builders return ZIO effects to handle validation and side effects like timestamps or UUIDs:
-
-```scala
-object CreateLinkQuery extends QueryBuilderHelper {
-
-  def build(
-    project: Project,
-    resourceIri: ResourceIri,
-    linkUpdate: SparqlTemplateLinkUpdate,
-  ): IO[SparqlGenerationException, ModifyQuery] =
-    for {
-      // Validate preconditions — fails with SparqlGenerationException
-      _ <- failIf(!linkUpdate.insertDirectLink, "insertDirectLink must be true")
-      _ <- failIf(linkUpdate.directLinkExists, "directLinkExists must be false")
-    } yield {
-      Queries.MODIFY()...
-    }
-}
-```
-
-The `failIf` helper from `QueryBuilderHelper` is a concise way to validate preconditions:
-
-```scala
-// Definition in QueryBuilderHelper:
-inline def failIf(condition: Boolean, message: String): IO[SparqlGenerationException, Unit] =
-  ZIO.fail(SparqlGenerationException(message)).when(condition).unit
-```
-
-For queries that generate timestamps or UUIDs, use ZIO's `Clock` and `Random`:
+A query builder that can reject its input or needs a timestamp or UUID returns a ZIO effect. Use ZIO's `Clock` and
+`Random`, so that tests can control the values:
 
 ```scala
 def build(...): IO[SparqlGenerationException, (UUID, Update)] =
   for {
-    newValueUUID <- Random.nextUUID
+    _            <- ZIO.fail(SparqlGenerationException("directLinkExists must be false")).when(linkUpdate.directLinkExists)
+    newValueUuid <- Random.nextUUID
     currentTime  <- Clock.instant
-    _            <- failIf(...)
-  } yield (newValueUUID, Update(query))
-```
-
-## Known Limitations
-
-The SparqlBuilder does **not** support:
-
-- VALUES blocks
-- RDF collection syntax `( ... )`
-- DESCRIBE queries
-- ASK queries (use `QueryBuilderHelper.askWhere()` which builds the string manually)
-
-For these, fall back to string interpolation with `.getQueryString` for the parts that *are* supported.
-
-## String Interpolation Fallbacks
-
-When SparqlBuilder lacks support, fall back to string interpolation. Common cases:
-
-### BIND
-
-Not needed for standard SPARQL queries — use the actual IRI directly in triple patterns
-via `Rdf.iri()` or `toRdfIri()` rather than binding to a variable.
-
-### VALUES
-
-```scala
-val valuesClause = iris.map(iri => s"<$iri>").mkString(" ")
-s"VALUES ?resource { $valuesClause }"
-```
-
-### GROUP_CONCAT and complex aggregates
-
-```scala
-s"""(GROUP_CONCAT(IF(BOUND(?valueObject), STR(?valueObject), ""); SEPARATOR="$separator") AS ?valueObjectConcat)"""
-```
-
-When mixing string interpolation with builder output, use `.getQueryString` to extract
-the SPARQL string from builder elements:
-
-```scala
-val filterClause = filterNotExists.getQueryString
-val builderPart = Queries.MODIFY().prefix(...).insert(...).into(...).getQueryString
-val sparql = s"$builderPart\nWHERE { $filterClause }"
+  } yield (newValueUuid, Update(sparql"...".render))
 ```
 
 ## Patterns to Follow
 
 1. **One query builder object per file** — keep query construction in dedicated `*Query.scala` objects
-2. **Extend QueryBuilderHelper** — use the trait for consistent IRI/literal conversions
-3. **Separate concerns** — split complex MODIFY queries into `buildDeletePatterns()`,
-   `buildInsertPatterns()`, `buildWhereClause()` methods
-4. **Use `.andHas()` for readability** — chain multiple predicates on the same subject
-5. **Use `.and()` for combining** — join independent graph patterns
-6. **Use `.optional()` on patterns** that may not match
-7. **Use `zeroOrMore()` / property paths** for transitive relations like `rdfs:subClassOf*` —
-   but only *anchored*: a path variable must be bound by the patterns before it (see
+2. **Anchor property paths** such as `rdfs:subClassOf*`: a path variable must be bound by the patterns before it (see
    [Anchor property paths](#anchor-property-paths))
-8. **Order patterns by selectivity** — the most selective pattern first, always before `OPTIONAL`
+3. **Order patterns by selectivity** — the most selective pattern first, always before `OPTIONAL`
    blocks and within the same flat group (see
    [Pattern Order and Query Performance](#pattern-order-and-query-performance))
 
@@ -808,32 +393,25 @@ to the triplestore. They differ from standard SPARQL in three ways:
    IRIs (via `.toComplexSchema`), not internal-schema IRIs.
 
 IRIs like `ResourceIri`, `ProjectIri`, `UserIri`, and `ValueIri` have no schema
-representation — for these it is safe to use `toRdfIri()`. Ontology, class, and property
+representation and can be used as they are. Ontology, class, and property
 IRIs **must** be converted to complex schema with `.toComplexSchema`.
 
-Because of the BIND requirement, Gravsearch queries use string interpolation rather than
-SparqlBuilder (which does not support BIND):
-
 ```scala
-object MyGravsearchQuery extends QueryBuilderHelper {
+object MyGravsearchQuery {
 
   def build(resourceIri: ResourceIri, propertyIri: PropertyIri): String = {
-    val resourceIriStr = toRdfIri(resourceIri).getQueryString  // no schema — safe
-    val apiV2Property  = propertyIri.toComplexSchema            // must use complex schema
+    val property = Iri.unsafeFrom(propertyIri.toComplexSchema.toIri)
 
-    s"""|PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
-        |
-        |CONSTRUCT {
-        |  ?resource knora-api:isMainResource true .
-        |  ?resource <$apiV2Property> ?value .
-        |} WHERE {
-        |  BIND($resourceIriStr AS ?resource)
-        |  ?resource a knora-api:Resource .
-        |  OPTIONAL {
-        |    ?resource <$apiV2Property> ?value .
-        |  }
-        |}
-        |""".stripMargin
+    sparql"""|PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
+             |
+             |CONSTRUCT {
+             |  ?resource knora-api:isMainResource true .
+             |  ?resource $property ?value .
+             |} WHERE {
+             |  BIND(${Iri.unsafeFrom(resourceIri.value)} AS ?resource)
+             |  ?resource a knora-api:Resource .
+             |  OPTIONAL { ?resource $property ?value . }
+             |}""".render
   }
 }
 ```
@@ -893,7 +471,7 @@ class CreateLinkQuerySpec extends ZIOSpecDefault with GoldenTest {
   test("should produce correct INSERT query") {
     for {
       query <- CreateLinkQuery.build(project, resourceIri, linkUpdate, uuid, instant, None)
-      result = replaceUuidPatterns(query.getQueryString) // normalise nondeterministic output (e.g. UUIDs)
+      result = replaceUuidPatterns(query.sparql) // normalise nondeterministic output (e.g. UUIDs)
     } yield assertGolden(result, "createLink__basic")
   }
 }
@@ -910,7 +488,7 @@ For a trivial one-off query where an inline expectation reads better than a sepa
 
 ```scala
 test("should produce correct DELETE query") {
-  val actual = DeleteListNodeCommentsQuery.build(nodeIri, project).getQueryString
+  val actual = DeleteListNodeCommentsQuery.build(nodeIri, project).sparql
   assertTrue(actual == """PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                          |DELETE { ... }
                          |WHERE { ... }""".stripMargin)
@@ -920,9 +498,9 @@ test("should produce correct DELETE query") {
 ### Apache Jena parsing for structural validation
 
 When you need a *semantic*, order-insensitive check rather than an exact snapshot — for
-example asserting two queries are structurally equal regardless of formatting — parse the
+example asserting that two `INSERT DATA` updates insert the same quads in any order — parse the
 generated SPARQL with Apache Jena and compare or inspect the parsed structure (see
-`ResourcesRepoLiveSpec.assertUpdateQueriesEqual`):
+`ResourcesRepoLiveSpec.assertUpdateQueriesEqual`, which compares the inserted quads as sets):
 
 ```scala
 import org.apache.jena.update.UpdateFactory
@@ -931,7 +509,7 @@ test("should produce a valid SPARQL update") {
   for {
     query <- CreateLinkQuery.build(...)
   } yield {
-    val parsed = UpdateFactory.create(query.getQueryString)
+    val parsed = UpdateFactory.create(query.sparql)
     assertTrue(parsed.getOperations.size() == 1)
   }
 }

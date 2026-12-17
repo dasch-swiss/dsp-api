@@ -312,11 +312,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Key entities**: `SmartIri`, `StringFormatter`, `OntologyConstants`, `KnoraIris`, `ResourceIri`,
     `ValueIri`, `StandoffMappingIri`, `IriConverter`, `InternalIri`, `Value`, `StringValue`, `WithFrom`,
     `LanguageCode`, `ServiceName`, `BaseEndpoints`, `AuthorizationRestService`, `KnoraResponseRenderer`,
-    `Vocabulary`, `PredicateObjectMapper`, `Repository`, `CrudRepository`, `IriLocker`, `IriService`,
+    `PredicateObjectMapper`, `Repository`, `CrudRepository`, `IriLocker`, `IriService`,
     `KnoraSystemInstances`, `PermissionUtilADM`, `NegotiatesOwnAccept`, `ClosesOnUnreadBody`,
     `OwnAcceptNegotiation`, `RequiresMethod`, `JsonLDUtil`, `RdfFormatUtil`, `SparqlSelectResult`,
     `ModelOps`, `ResourceOps`, `StatementOps`, `ConstructResponseUtilV2`, `ApiComplexV2JsonLdRequestParser`,
-    `QueryBuilderHelper`, `SalsahGui`, `UuidUtil`, `BadRequestException`, `NotFoundException`,
+    `UuidUtil`, `BadRequestException`, `NotFoundException`,
     `ForbiddenException`
 - **Public interface**: `CommonModule.layer` (provides `IriConverter & StringFormatter & FusekiAvailability &
     TriplestoreService`); `BaseEndpoints.retryAfterSeconds` and `triplestoreConnectionLostBody`, the shared
@@ -326,7 +326,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     (`authorize*` minting `ProjectAdminGrant` / `ProjectMemberGrant` from a `ProjectCandidate`;
     webapi-resources' `ObjectAccess.withinAsProjectAdmin` takes the `ProjectAdminGrant` for resource erase);
     `KnoraResponseRenderer`; value-type companions via `WithFrom.from` and `unsafeFrom`; `Repository` /
-    `CrudRepository`; `IriLocker.runWithIriLock`; `IriService`; `Vocabulary.{KnoraBase,KnoraAdmin,SalsahGui}`;
+    `CrudRepository`; `IriLocker.runWithIriLock`; `IriService`;
     the `dsp.errors.*` hierarchy; `JsonLDUtil` / `RdfFormatUtil`; the Jena `ModelOps` / `ResourceOps` /
     `StatementOps` / `DatasetOps` extension syntax.
 - **Local-context kit**:
@@ -350,7 +350,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     (`IngestServerEndpoints` uses `ClosesOnUnreadBody`), testkit, test-it, test-e2e, bulk-import (planned, ADR-0016).
     Every slice's main sources import it. Files under `modules/webapi` (main and test) naming each, by word match:
     `StringFormatter` 202, `dsp.errors` 189, `OntologyConstants` 137, `KnoraIris` 125, `SmartIri` 120, `InternalIri` 95,
-    `IriConverter` 68, `dsp.valueobjects` 61, `LanguageCode` 42, `Vocabulary` 11.
+    `IriConverter` 68, `dsp.valueobjects` 61, `LanguageCode` 42.
 - **Boundary rules**:
     - The foundation must not import Projects, Identity and Access, Data Model, Resources, HTTP delivery,
         responders or application composition (MODULARIZATION-PLAN.md Phase 1 gate) - enforcement: docs-only.
@@ -362,10 +362,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `slice.ontology.domain.model.OntologyName`, `KnoraProject.Shortcode`), `slice/common/KnoraIris.scala`
         and `slice/common/Iris.scala`, the four files under `slice/common/api` (`BaseEndpoints`,
         `AuthorizationRestService`, `KnoraResponseRenderer`, `ProjectAdminGrant`),
-        `slice/common/repo/rdf/Vocabulary.scala` (`slice.admin.AdminConstants`),
         `slice/common/CommonModule.scala` (`store.triplestore.impl.TriplestoreServiceLive`,
         `store.triplestore.api.FusekiAvailability`),
-        `slice/common/QueryBuilderHelper.scala`, `slice/common/ApiComplexV2JsonLdRequestParser.scala`
+        `slice/common/ApiComplexV2JsonLdRequestParser.scala`
         (`config.*`, the v2 resource and value message models, `slice.admin` services, `slice.api.*`,
         `StandoffMappingService`, `SipiService`), `messages/util/ConstructResponseRdfData.scala` and
         `ConstructResponseRdfDataParser.scala` (`slice.admin.domain.model.{Permission, User}`, ontology and
@@ -423,7 +422,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         paths.
     - `OntologyConstants` (1117 lines) mixes generic vocabulary (`Rdf`, `Rdfs`, `Owl`, `Xsd`, `SchemaOrg`)
         with context-owned vocabulary (`KnoraBase`, `KnoraAdmin`, `KnoraApiV2Complex`, `KnoraApiV2Simple`,
-        `Standoff`, `NamedGraphs`, `Fuseki`) and duplicates much of `slice/common/repo/rdf/Vocabulary.scala`.
+        `Standoff`, `NamedGraphs`, `Fuseki`).
     - `IriConverterLiveSpec` and the shared fixture `IriTestConstants` (used by seven specs) live under
         `slice/resourceinfo` in test.
     - `modules/webapi/BUILD.bazel` builds one `scala_library` covering all of webapi, so no Bazel visibility
@@ -634,10 +633,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/common/CommonModule.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/core/LayersLive.scala`
     - `docs/development/fuseki-query-execution.md`
-- **Depends on**: webapi-common (`QueryBuilderHelper`, `InternalIri`, `RdfModel`, `messages/util/rdf/*`),
+- **Depends on**: webapi-common (`InternalIri`, `RdfModel`, `messages/util/rdf/*`),
     webapi-infrastructure (`TracingHttpClient`), webapi-admin (eight upgrade plugins import
     `slice.admin.*`), webapi-app (`config.Triplestore`, `config.Fuseki`, `config.SparqlPassthroughConfig`),
-    sparql-builder (`TriplestoreService.scala` and seven upgrade plugins import `org.knora.sparqlbuilder`),
+    sparql-builder (`TriplestoreService.scala`, `TriplestoreServiceLive.scala` and seven upgrade plugins import `org.knora.sparqlbuilder`),
     fuseki (remote-owned), build-toolchain.
 - **Used by**: webapi-resources (47 main-source importers of `store.triplestore` or `messages.store`, the largest
     consumer), webapi-ontology (33), webapi-admin (33), webapi-api (19), webapi-export (14), webapi-common (10;
@@ -668,7 +667,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         (`SparqlPassthroughTestEnv`, `ProjectMigrationImportServiceSpec`, `ProjectMigrationExportServiceSpec`)
         only because it is in the `downloadRepository` signature; no main code outside this component calls
         `downloadRepository`.
-    - New SPARQL query sites use the `sparql"..."` interpolator, not RDF4J SparqlBuilder or string
+    - New SPARQL query sites use the `sparql"..."` interpolator, not string
         concatenation - enforcement: review (`docs/development/sparql-queries.md`).
     - Which triplestore failure means "Fuseki is gone" is decided only in `FusekiAvailability`:
         `connectionFailure` classifies a client failure (refused or connect timeout: unreachable, flips the flag at
@@ -888,9 +887,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         section Services, `REVIEW.md`). Currently violated by `KnoraGroupRepoInMemory`, defined inside
         `KnoraGroupRepoLiveSpec.scala`, `KnoraProjectRepoInMemory`, at `slice/admin/domain/repo/`, and
         `AdministrativePermissionRepoInMemory`, at `slice/admin/domain/model/`.
-    - New SPARQL uses the `sparql"..."` interpolator; no file in `slice/admin` or `responders/admin` imports the
-        RDF4J `SparqlBuilder` (`git grep -l 'org.eclipse.rdf4j.sparqlbuilder' -- <those paths>`, 2026-12-03) -
-        enforcement: review (`REVIEW.md` § SPARQL).
+    - New SPARQL uses the `sparql"..."` interpolator - enforcement: review (`REVIEW.md` § SPARQL).
     - No compile-time or Bazel enforcement exists: all of webapi is one `//modules/webapi:webapi` target with
         `//visibility:public` - enforcement: docs-only.
     - Wiring: shared inventory. Domain services register in `AdminDomainModule.scala`, repos in
@@ -1033,8 +1030,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - Built-in ontology edits follow the version-bump rules and regenerate fixtures via
         `OntologyFormatsE2ESpec`; generated ontology fixtures are never hand-edited - enforcement: review
         (`REVIEW.md` section Ontology and RDF).
-    - New SPARQL uses the `sparql"..."` interpolator; the existing `repo/*Query` classes using
-        `QueryBuilderHelper` are grandfathered - enforcement: review.
+    - New SPARQL uses the `sparql"..."` interpolator - enforcement: review.
     - Wiring: shared inventory. New services register in `OntologyModule.scala` in both the `Provided` type
         and the `layer` composition; `OntologyResponderV2`, `OntologyTransformer`, `CardinalityHandler`,
         `IdSourceLive` and `DoapResolverLive` register in `core/LayersLive.scala` instead because they depend on
@@ -1192,8 +1188,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - No `unsafeFrom` and no `.die` on IRI conversion in responders or RestServices - enforcement: review
         (`REVIEW.md` and `CONVENTIONS.md`, both under "IRI handling").
     - New SPARQL is written with the `sparql"..."` interpolator, never string concatenation - enforcement:
-        review. `ResourcesRepoLive` and `InsertValueQueryBuilder` still use the grandfathered rdf4j
-        `SparqlBuilder`.
+        review.
     - Wiring: shared inventory. `ResourcesModule.layer` registers only `MetadataService`,
         `ResourceInfoRepoLive` and `ValueContentValidator`; `ResourcesRepoLive.layer`,
         `ReadResourcesServiceLive.layer`, `ResourceUtilV2.layer`, `ResourcesResponderV2.layer`,
@@ -1410,12 +1405,13 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `docs/development/sparql-queries.md`, and the target shape for cross-context access in
         `docs/adr/0011-cross-context-access-ports-and-adapters.md` are load-bearing but do not fit in seven files.
 - **Depends on**: webapi-common (`StringFormatter`, `SmartIri`, `IriConverter`, `ConstructResponseUtilV2`,
-    `ConstructResponseRdfData`, `QueryBuilderHelper`, `KnoraIris`, `dsp.errors.*`), webapi-ontology
+    `ConstructResponseRdfData`, `KnoraIris`, `dsp.errors.*`), webapi-ontology
     (`OntologyRepo`, `OntologyCacheHelpers`, `OntologyCache`, `ReadClassInfoV2`, `ReadPropertyInfoV2`),
     webapi-resources (`GetResourcesByClassInProjectPrequery`, `SearchResultResourcesQuery`,
     `resourcemessages`, `StandoffLink` in three query generators), webapi-admin (`ProjectService`, `User`, `ProjectIri`,
     `Shortcode`), webapi-standoff (`StandoffTagUtilV2`), webapi-triplestore, webapi-infrastructure (`SanitizedSpan`),
-    webapi-app (`AppConfig`), sparql-builder (`sparql"..."` in `SearchQueries`, `SearchFulltextQuery`, `SparqlQuery`),
+    webapi-app (`AppConfig`), sparql-builder (`sparql"..."` in `SearchQueries`, `SearchFulltextQuery`, `DataGraphs` and the two
+    `Get*GravsearchQuery` objects),
     fuseki (remote-owned: its GRAPH-scoped `text:query` lookups rely on the Lucene `entMap` layout, ADR-0012),
     build-toolchain.
 - **Used by**: webapi-api (`SearchRestService`, `SearchEndpoints`, `ResourcesRestService`,
@@ -1504,9 +1500,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         prequery SPARQL after the inference pass, so a change to prequery generation, pattern order or
         inference variable naming shows up as a golden diff - enforcement: review (`REVIEW.md` section
         SPARQL).
-    - New queries use the `sparql"..."` interpolator; no file of this component imports the RDF4J
-        `SparqlBuilder` (`git grep -l 'org.eclipse.rdf4j.sparqlbuilder' -- <its paths>`, 2026-12-03) -
-        enforcement: review.
+    - New queries use the `sparql"..."` interpolator - enforcement: review.
     - A search timeout handler (in `SearchResponderV2` and `SearchRestService`) matches
         `FusekiAvailability.SlowQuery`, never `TriplestoreTimeoutException` itself: a connect timeout is a lost
         triplestore and must reach the shared `503` with `Retry-After`, not the search-timeout `503` - enforcement:
@@ -1595,9 +1589,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         violated, under the decision 9 ratchet, by `AdminDataQuery`, `AdminUsersQuery`, `PermissionDataQuery` and
         `ReferencedUserIrisQuery`; `ProjectListNodesQuery`, `ProjectDataGraphExistsQuery` and
         `FindResourcesQueries` likewise read meaning out of the project data graph that Resources & Values owns.
-    - New SPARQL uses the `sparql"..."` interpolator, never string interpolation or new RDF4J SparqlBuilder -
+    - New SPARQL uses the `sparql"..."` interpolator, never string interpolation -
         enforcement: review (`REVIEW.md` section SPARQL). No current violation: every query builder of the slice,
-        `FindResourcesQueries` included, uses the interpolator, and none imports RDF4J (2026-12-03).
+        `FindResourcesQueries` included, uses the interpolator (2026-12-17).
     - A slice's Scala package matches its directory - enforcement: docs-only. Currently violated by
         `slice/export/api/**`, whose four files `ExportedResource`, `ExportService`, `FindResourcesQueries` and
         `FindResourcesService` declare `package org.knora.webapi.slice.api.v3.export_`.
@@ -2255,22 +2249,21 @@ status: planned
 - **Depends on**: build-toolchain; testkit, test scope only (`//modules/test-runner` in `:test`). No other
     inventory component; zero main-source deps, with RDF4J's `sparqlbuilder` present only as a test-scope
     escaping oracle.
-- **Used by**: 101 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (40: 37 files under
-    `slice/resources/repo`, plus `ReorderSlots`, `MetadataService` and `StandoffLink`), webapi-ontology (23
-    files under `slice/ontology/repo`), webapi-admin (17: permission and legal-info services,
-    `ProjectExportService`, the `ReplaceUserIri*` maintenance actions, the `slice/admin/repo` queries and
-    `*RepoLive` repos), webapi-triplestore (`TriplestoreService` and seven upgrade plugins), webapi-export
+- **Used by**: 113 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (44: 41 files under
+    `slice/resources/repo`, plus `ReorderSlots`, `MetadataService` and `StandoffLink`), webapi-ontology (27
+    files under `slice/ontology/repo`), webapi-admin (18: permission and legal-info services,
+    `ProjectExportService`, the `ReplaceUserIri*` and `TopLeftCorrectionAction` maintenance actions, the `slice/admin/repo` queries and
+    `*RepoLive` repos), webapi-triplestore (`TriplestoreService`, `TriplestoreServiceLive` and seven upgrade plugins), webapi-export
     (every query builder: `FindResourcesQueries`, `FindResourcesService`, `AdminDataQuery`, `AdminUsersQuery`,
     `PermissionDataQuery`, `ProjectDataGraphExistsQuery`, `ProjectListNodesQuery`, `ReferencedUserIrisQuery`),
-    webapi-search (`SearchQueries`, `SearchFulltextQuery`, `SparqlQuery`), webapi-standoff
+    webapi-search (`SearchQueries`, `SearchFulltextQuery`, `DataGraphs` and the two
+    `Get*GravsearchQuery` objects), webapi-standoff
     (`GetXslTransformationMetadataQuery`), webapi-security (`LoggedOutTokensLive`). Test scope: test-it (`StandoffLinkRefCountQuerySemanticsSpec`,
     `ValueHasXmlBackfillQuerySemanticsSpec`), test-e2e (`ValueHasXmlTestSupport`).
 - **Boundary rules**:
-    - New SPARQL query code uses the `sparql"..."` interpolator, not string concatenation or the legacy RDF4J
-        `SparqlBuilder`; existing RDF4J sites (five main-source files: `QueryBuilderHelper`, `Vocabulary`,
-        `ResourcesRepoLive`, `InsertValueQueryBuilder`, `TriplestoreService`) are grandfathered until
-        migrated - enforcement: review (`REVIEW.md` section SPARQL, `CONVENTIONS.md` section SPARQL; no
-        compiler or lint gate).
+    - New SPARQL query code uses the `sparql"..."` interpolator, not string concatenation - enforcement: review (`REVIEW.md`
+        section SPARQL, `CONVENTIONS.md` section SPARQL). RDF4J `SparqlBuilder` is no dependency of webapi -
+        enforcement: static-analysis (Bazel `deps`).
     - The interpolator accepts only `SparqlValue | Fragment` holes at compile time, so a bare `String` cannot
         be interpolated - enforcement: static-analysis (compile error on any other hole type).
     - The sole raw-text escape hatch is `Fragment.raw(...)`, and every use is meant to be auditable by
@@ -2284,10 +2277,8 @@ status: planned
 - **Durable state**: none. The library only renders strings; execution and the triplestore belong to
     webapi-triplestore and fuseki.
     - Colocated docs: `modules/sparql-builder/README.md`, `docs/development/sparql-builder.md` (the
-        decision record) and `docs/development/sparql-queries.md` (the migration guide).
-    - Migrations from RDF4J are verified by diffing rendered SPARQL against the old builder's
-        `getQueryString` output, a review-time check (`REVIEW.md` section SPARQL), not automated per
-        migration. Golden-file tests (the module's own `GoldenTest`, six snapshots under
+        decision record) and `docs/development/sparql-queries.md` (the query-writing guide).
+    - Golden-file tests (the module's own `GoldenTest`, six snapshots under
         `src/test/resources`) snapshot rendered output for representative query shapes.
 - **Fingerprint**: `ac70122b241e`
 
@@ -3009,7 +3000,7 @@ These have no `Paths` of their own; their files belong to the component named in
     formatting, validation, identifiers and schema-aware `SmartIri` behavior and holds a two-writer global
     `var`. `SmartIri` is explicitly a temporary compatibility implementation per `CONTEXT.md`.
 - **`OntologyConstants`** (webapi-common): 144 importing files, mixing generic RDF vocabulary with
-    Data Model, Resources and administration vocabulary, and duplicating `slice/common/repo/rdf/Vocabulary.scala`.
+    Data Model, Resources and administration vocabulary.
 - **`dsp.errors`** (webapi-common): 190 importing files. It gives context-specific errors global ownership
     and imports admin domain types, which is the core of the false foundation.
 - **`TriplestoreService`** (webapi-triplestore): the single in-process seam to Fuseki and the
@@ -3153,7 +3144,7 @@ failure.
 
 | Locally attractive pattern | Why it couples globally | Supported alternative | Enforcement |
 | --- | --- | --- | --- |
-| String-built SPARQL, or a new rdf4j `SparqlBuilder` site | Escaping and injection safety are re-derived per call site, and rendered output drifts with no pinned diff | The `sparql"..."` interpolator from `modules/sparql-builder/`, one explicit template per query | review |
+| String-built SPARQL | Escaping and injection safety are re-derived per call site, and rendered output drifts with no pinned diff | The `sparql"..."` interpolator from `modules/sparql-builder/`, one explicit template per query | review |
 | Adding a variant to `BaseEndpoints.errorOutputs` | It is attached to every endpoint, so one line serializes an exception `message` verbatim on every route including unauthenticated ones | `errorOutVariantsPrepend` on the producing endpoint, enumerating every outcome, precedent `V3BaseEndpoint` | review |
 | `unsafeFrom` or `.die` on a client IRI in a RestService or responder | A malformed client IRI becomes a 500 and a defect rather than a 400, and the pattern is copied by the next handler | `ZIO.fromEither(X.from(...))` mapped to `BadRequestException`, or to the typed `V3ErrorInfo` variant in v3 | review |
 | A domain slice importing `slice.api.*` DTOs or codecs | The domain becomes unbuildable without HTTP delivery, and the dependency arrow inverts; already true for six components | DTOs stay in webapi-api, domain types in the slice, translated at the RestService boundary | static-analysis, ratchet (`//tools/lint:api_imports`) |

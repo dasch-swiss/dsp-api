@@ -426,10 +426,9 @@ scalafmt orders and groups imports (`just fmt`); do not order them by hand. Unus
 
 ## Writing SPARQL queries
 
-Do not build SPARQL with plain `s"..."` string concatenation. **New** queries use the
+Do not build SPARQL with plain `s"..."` string concatenation. Queries use the
 in-house `sparql"..."` interpolator in `modules/sparql-builder/` (package
-`org.knora.sparqlbuilder`). Do not write new queries with RDF4J SparqlBuilder — it is
-grandfathered for existing sites only, until they are migrated.
+`org.knora.sparqlbuilder`).
 For more details see `sparql-queries.md`.
 
 ## Scala Idioms
