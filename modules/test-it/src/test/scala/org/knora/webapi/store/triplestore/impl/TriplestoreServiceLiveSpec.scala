@@ -5,14 +5,11 @@
 
 package org.knora.webapi.store.triplestore.impl
 
-import org.eclipse.rdf4j.model.vocabulary.RDFS
-import org.eclipse.rdf4j.sparqlbuilder.core.SparqlBuilder
-import org.eclipse.rdf4j.sparqlbuilder.core.query.Queries
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf
 import org.junit.runner.RunWith
 import zio.*
 import zio.test.*
 
+import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.messages.store.triplestoremessages.*
@@ -174,20 +171,14 @@ class TriplestoreServiceLiveSpec extends E2EZSpec { self =>
         .map(actual => assertTrue(actual == 1))
     },
     test("should allow empty Strings as values") {
-      val iri         = Rdf.iri("http://example.com/resource-with-comment")
-      val emptyString = ""
-      val commentVar  = "emptyComment"
+      val resource = Iri.unsafeFrom("http://example.com/resource-with-comment")
+      val comment  = Iri.unsafeFrom("http://www.w3.org/2000/01/rdf-schema#comment")
+      val graph    = Iri.unsafeFrom("http://example.com/allow-empty-string")
+      val insert   = Update(sparql"INSERT DATA { GRAPH $graph { $resource $comment ${Literal.string("")} . } }".render)
+      val select   = Select(sparql"SELECT ?comment WHERE { $resource $comment ?comment . }".render)
 
-      val insertQuery = Queries
-        .INSERT_DATA(iri.has(RDFS.COMMENT, emptyString))
-        .into(Rdf.iri("allowemptystringgraph"))
-
-      val selectQuery = Queries
-        .SELECT(SparqlBuilder.`var`(commentVar))
-        .where(iri.has(RDFS.COMMENT, SparqlBuilder.`var`(commentVar)))
-
-      triplestore(t => t.insert(insertQuery) *> t.select(selectQuery))
-        .map(actual => assertTrue(actual.getCol(commentVar) == Seq(emptyString)))
+      triplestore(t => t.query(insert) *> t.query(select))
+        .map(actual => assertTrue(actual.getCol("comment") == Seq("")))
     },
   )
 }
