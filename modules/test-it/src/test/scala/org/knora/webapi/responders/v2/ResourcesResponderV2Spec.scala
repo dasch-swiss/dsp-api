@@ -53,7 +53,6 @@ import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.resources.repo.GetStandoffTagByUUIDQuery
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.store.triplestore.api.TriplestoreService
-import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.util.*
 
 object GraphTestData {
@@ -525,7 +524,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       .mapError(msg => AssertionException(msg))
 
   private def getStandoffTagByUUID(uuid: UUID) = ZIO
-    .serviceWithZIO[TriplestoreService](_.query(Select(GetStandoffTagByUUIDQuery.build(uuid))))
+    .serviceWithZIO[TriplestoreService](_.query(GetStandoffTagByUUIDQuery.build(uuid)))
     .map(_.getColOrThrow("standoffTag").toSet)
 
   override val e2eSpec = suite("ResourceResponserV2")(

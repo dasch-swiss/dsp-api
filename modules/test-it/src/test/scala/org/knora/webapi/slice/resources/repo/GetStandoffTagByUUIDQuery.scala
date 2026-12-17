@@ -5,23 +5,20 @@
 
 package org.knora.webapi.slice.resources.repo
 
-import org.eclipse.rdf4j.sparqlbuilder.core.query.Queries
-import org.eclipse.rdf4j.sparqlbuilder.core.query.SelectQuery
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf
-
 import java.util.UUID
 
 import dsp.valueobjects.UuidUtil
-import org.knora.webapi.slice.common.QueryBuilderHelper
-import org.knora.webapi.slice.common.repo.rdf.Vocabulary.KnoraBase
+import org.knora.sparqlbuilder.*
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
-object GetStandoffTagByUUIDQuery extends QueryBuilderHelper {
-  def build(uuid: UUID): SelectQuery = {
-    val standoffTag = variable("standoffTag")
-    Queries
-      .SELECT(standoffTag)
-      .distinct()
-      .prefix(KnoraBase.NS)
-      .where(standoffTag.has(KnoraBase.standoffTagHasUUID, Rdf.literalOf(UuidUtil.base64Encode(uuid))))
-  }
+object GetStandoffTagByUUIDQuery {
+  def build(uuid: UUID): Select =
+    Select(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |
+               |SELECT DISTINCT ?standoffTag
+               |WHERE {
+               |  ?standoffTag knora-base:standoffTagHasUUID ${Literal.string(UuidUtil.base64Encode(uuid))} .
+               |}""".render,
+    )
 }

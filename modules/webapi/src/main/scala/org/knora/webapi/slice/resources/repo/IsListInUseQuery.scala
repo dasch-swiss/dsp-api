@@ -5,24 +5,20 @@
 
 package org.knora.webapi.slice.resources.repo
 
+import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.admin.domain.model.ListProperties.ListIri
-import org.knora.webapi.slice.common.QueryBuilderHelper
-import org.knora.webapi.slice.common.repo.rdf.Vocabulary.KnoraBase
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
-object IsListInUseQuery extends QueryBuilderHelper {
+object IsListInUseQuery {
 
-  def build(listIri: ListIri): Ask = {
-    val childNode = variable("childNode")
-    val where     = List(
-      toRdfIri(listIri).has(zeroOrMore(KnoraBase.hasSubListNode), childNode),
-      variable("someResource").has(KnoraBase.valueHasListNode, childNode),
-    ).map(_.getQueryString).mkString("\n")
-    Ask(s"""
-           |ASK
-           |WHERE {
-           |  $where
-           |}
-           |""".stripMargin)
-  }
+  def build(listIri: ListIri): Ask =
+    Ask(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |
+               |ASK
+               |WHERE {
+               |  ${Iri.unsafeFrom(listIri.value)} knora-base:hasSubListNode* ?childNode .
+               |  ?someResource knora-base:valueHasListNode ?childNode .
+               |}""".render,
+    )
 }
