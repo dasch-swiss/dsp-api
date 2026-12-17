@@ -6,26 +6,16 @@
 package org.knora.webapi.slice.resources.repo.service
 
 import org.apache.jena.rdf.model.Resource
-import org.eclipse.rdf4j.model.vocabulary.RDF
-import org.eclipse.rdf4j.model.vocabulary.RDFS
-import org.eclipse.rdf4j.model.vocabulary.XSD
-import org.eclipse.rdf4j.sparqlbuilder.core.query.*
-import org.eclipse.rdf4j.sparqlbuilder.graphpattern.TriplePattern
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Iri
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf.iri
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf.literalOf
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf.literalOfType
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf.predicateObjectList
-import org.eclipse.rdf4j.sparqlbuilder.rdf.RdfObject
-import org.eclipse.rdf4j.sparqlbuilder.rdf.RdfPredicate
-import org.eclipse.rdf4j.sparqlbuilder.rdf.RdfPredicateObjectList
 import zio.*
 
 import java.time.Instant
+import java.util.UUID
 import scala.jdk.CollectionConverters.IteratorHasAsScala
 import scala.util.Try
 
 import dsp.valueobjects.UuidUtil
+import org.knora.sparqlbuilder.*
+import org.knora.webapi.messages.OntologyConstants.Xsd
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.util.PermissionUtilADM
@@ -42,13 +32,12 @@ import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.repo.rdf.Vocabulary.KnoraBase as KB
 import org.knora.webapi.slice.resources.repo.model.FileValueTypeSpecificInfo
 import org.knora.webapi.slice.resources.repo.model.FormattedTextValueType
 import org.knora.webapi.slice.resources.repo.model.ResourceReadyToCreate
-import org.knora.webapi.slice.resources.repo.model.StandoffAttribute
 import org.knora.webapi.slice.resources.repo.model.StandoffAttributeValue
 import org.knora.webapi.slice.resources.repo.model.StandoffLinkValueInfo
+import org.knora.webapi.slice.resources.repo.model.StandoffTagInfo
 import org.knora.webapi.slice.resources.repo.model.TypeSpecificValueInfo
 import org.knora.webapi.slice.resources.repo.model.TypeSpecificValueInfo.*
 import org.knora.webapi.slice.resources.repo.model.ValueInfo
@@ -133,7 +122,6 @@ final case class ResourcesRepoLive(triplestore: TriplestoreService)(implicit val
     userIri: InternalIri,
     projectIri: InternalIri,
   ): Task[Unit] =
-    // Wrap the pure builder so textValueTypeIri's invariant throw becomes an explicit defect, not an implicit one.
     ZIO
       .attempt(ResourcesRepoLive.createNewResourceQuery(dataGraphIri, resource, projectIri, userIri))
       .orDie
@@ -236,7 +224,7 @@ final case class ResourcesRepoLive(triplestore: TriplestoreService)(implicit val
     if (classIris.isEmpty) ZIO.succeed(Map.empty)
     else
       val graph = ProjectService.projectDataNamedGraphV2(project)
-      ZIO // Run one count query per class in parallel and collect results into a Map
+      ZIO
         .foreachPar(classIris) { c =>
           triplestore
             .query(ResourceQueries.countByResourceClass(c, graph))
@@ -255,283 +243,205 @@ object ResourcesRepoLive {
     resourceToCreate: ResourceReadyToCreate,
     projectIri: InternalIri,
     creatorIri: InternalIri,
-  ) = {
-    val query: InsertDataQuery =
-      Queries
-        .INSERT_DATA()
-        .into(iri(dataGraphIri.value))
-        .prefix(KB.NS, RDF.NS, RDFS.NS, XSD.NS)
+  ): Update = {
+    val resource = Iri.unsafeFrom(resourceToCreate.resourceIri.value)
+    val created  = Literal.dateTime(resourceToCreate.creationDate)
 
-    val resourcePattern = CreateResourceQueryBuilder.buildResourcePattern(resourceToCreate, projectIri, creatorIri)
-    query.insertData(resourcePattern)
-
-    val resourceIriInternal = InternalIri(resourceToCreate.resourceIri.value)
-    val valuePatterns       = resourceToCreate.valueInfos.flatMap(
-      CreateResourceQueryBuilder.buildValuePattern(_, resourceIriInternal),
+    Update(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+               |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+               |
+               |INSERT DATA {
+               |  GRAPH ${Iri.unsafeFrom(dataGraphIri.value)} {
+               |    $resource a ${Iri.unsafeFrom(resourceToCreate.resourceClassIri.value)} ;
+               |      rdfs:label ${Literal.string(resourceToCreate.resourceLabel)} ;
+               |      knora-base:isDeleted false ;
+               |      knora-base:attachedToUser ${Iri.unsafeFrom(creatorIri.value)} ;
+               |      knora-base:attachedToProject ${Iri.unsafeFrom(projectIri.value)} ;
+               |      knora-base:hasPermissions ${Literal.string(resourceToCreate.permissions)} ;
+               |      knora-base:creationDate $created .
+               |    ${resourceToCreate.authorship
+          .map(a => sparql"$resource knora-base:hasResourceAuthorship ${Literal.string(a)} .")
+          .joinLines}
+               |    ${resourceToCreate.valueInfos.map(valueTriples(resource, _)).joinLines}
+               |    ${resourceToCreate.standoffLinks.map(standoffLinkTriples(resource, created, _)).joinLines}
+               |  }
+               |}""".render,
     )
-    query.insertData(valuePatterns*)
-
-    val standoffLinkPatterns = resourceToCreate.standoffLinks.flatMap { standoffLink =>
-      CreateResourceQueryBuilder.buildStandoffLinkPattern(
-        standoffLink,
-        resourceIriInternal,
-        resourceToCreate.creationDate,
-      )
-    }
-    query.insertData(standoffLinkPatterns*)
-
-    Update(query.getQueryString())
   }
 
-  private object CreateResourceQueryBuilder {
-    def buildResourcePattern(
-      resource: ResourceReadyToCreate,
-      projectIri: InternalIri,
-      creatorIri: InternalIri,
-    ): TriplePattern = {
-      val base =
-        iri(resource.resourceIri.value)
-          .isA(iri(resource.resourceClassIri.value))
-          .andHas(RDFS.LABEL, literalOf(resource.resourceLabel))
-          .andHas(KB.isDeleted, literalOf(false))
-          .andHas(KB.attachedToUser, iri(creatorIri.value))
-          .andHas(KB.attachedToProject, iri(projectIri.value))
-          .andHas(KB.hasPermissions, literalOf(resource.permissions))
-          .andHas(KB.creationDate, literalOfType(resource.creationDate.toString(), XSD.DATETIME))
-      // Per-resource (data-side) authorship: one triple per value, none when empty.
-      resource.authorship.foldLeft(base)((pattern, authorship) =>
-        pattern.andHas(KB.hasResourceAuthorship, literalOf(authorship)),
-      )
-    }
-
-    def buildStandoffLinkPattern(
-      standoffLink: StandoffLinkValueInfo,
-      resourceIri: InternalIri,
-      resourceCreationDate: Instant,
-    ): List[TriplePattern] =
-      List(
-        iri(resourceIri.value)
-          .has(iri(standoffLink.linkPropertyIri.value), iri(standoffLink.linkTargetIri.value))
-          .andHas(iri(standoffLink.linkPropertyIri.value + "Value"), iri(standoffLink.newLinkValueIri.value)),
-        buildStandoffLinkPatternContent(standoffLink, resourceIri, resourceCreationDate),
-      )
-
-    private def buildStandoffLinkPatternContent(
-      standoffLink: StandoffLinkValueInfo,
-      resourceIri: InternalIri,
-      resourceCreationDate: Instant,
-    ): TriplePattern =
-      iri(standoffLink.newLinkValueIri.value)
-        .isA(KB.linkValue)
-        .andHas(RDF.SUBJECT, iri(resourceIri.value))
-        .andHas(RDF.PREDICATE, iri(standoffLink.linkPropertyIri.value))
-        .andHas(RDF.OBJECT, iri(standoffLink.linkTargetIri.value))
-        .andHas(KB.valueHasString, literalOf(standoffLink.linkTargetIri.value))
-        .andHas(KB.valueHasRefCount, literalOf(standoffLink.newReferenceCount))
-        .andHas(KB.isDeleted, literalOf(false))
-        .andHas(KB.valueCreationDate, literalOfType(resourceCreationDate.toString(), XSD.DATETIME))
-        .andHas(KB.attachedToUser, iri(standoffLink.newLinkValueCreator.value))
-        .andHas(KB.hasPermissions, literalOf(standoffLink.newLinkValuePermissions))
-        .andHas(KB.valueHasUUID, literalOf(standoffLink.valueUuid))
-
-    def buildValuePattern(valueInfo: ValueInfo, resourceIri: InternalIri): List[TriplePattern] =
-      List(
-        iri(resourceIri.value).has(iri(valueInfo.propertyIri.value), iri(valueInfo.valueIri.value)),
-        buildGeneralValuePattern(valueInfo),
-      ) :::
-        buildTypeSpecificValuePattern(
-          valueInfo.value,
-          valueInfo.valueIri.value,
-          valueInfo.propertyIri.value,
-          resourceIri.value,
-        )
-
-    private def buildGeneralValuePattern(valueInfo: ValueInfo): TriplePattern =
-      iri(valueInfo.valueIri.value)
-        .isA(iri(valueInfo.valueTypeIri.value))
-        .andHas(KB.isDeleted, literalOf(false))
-        .andHas(KB.valueHasString, literalOf(valueInfo.valueHasString))
-        .andHas(KB.valueHasUUID, literalOf(UuidUtil.base64Encode(valueInfo.valueUUID)))
-        .andHas(KB.attachedToUser, iri(valueInfo.creator.value))
-        .andHas(KB.hasPermissions, literalOf(valueInfo.permissions))
-        .andHas(KB.valueHasOrder, literalOf(valueInfo.valueHasOrder))
-        .andHas(KB.valueCreationDate, literalOfType(valueInfo.creationDate.toString(), XSD.DATETIME))
-        .andHasOptional(KB.valueHasComment, valueInfo.comment.map(literalOf))
-
-    private def buildTypeSpecificValuePattern(
-      value: TypeSpecificValueInfo,
-      valueIri: String,
-      propertyIri: String,
-      resourceIri: String,
-    ): List[TriplePattern] =
-      value match
-        case v: LinkValueInfo =>
-          buildLinkValuePatterns(v, valueIri, propertyIri, resourceIri)
-        // hasTextValueType via the shared TextValueType.hasTextValueTypeIri. See text-value-type-parity.md.
-        case UnformattedTextValueInfo(valueHasLanguage) =>
-          List(
-            iri(valueIri)
-              .has(KB.hasTextValueType, iri(TextValueType.hasTextValueTypeIri(TextValueType.UnformattedText)))
-              .andHasOptional(KB.valueHasLanguage, valueHasLanguage.map(literalOf)),
-          )
-        case v: FormattedTextValueInfo =>
-          buildFormattedTextValuePatterns(v, valueIri)
-        case IntegerValueInfo(valueHasInteger) =>
-          List(iri(valueIri).has(KB.valueHasInteger, literalOf(valueHasInteger)))
-        case DecimalValueInfo(valueHasDecimal) =>
-          List(
-            iri(valueIri)
-              .has(KB.valueHasDecimal, literalOfType(ValuesValidator.canonicalDecimal(valueHasDecimal), XSD.DECIMAL)),
-          )
-        case BooleanValueInfo(valueHasBoolean) =>
-          List(iri(valueIri).has(KB.valueHasBoolean, literalOf(valueHasBoolean)))
-        case UriValueInfo(valueHasUri) =>
-          List(iri(valueIri).has(KB.valueHasUri, literalOfType(valueHasUri, XSD.ANYURI)))
-        case v: DateValueInfo =>
-          buildDateValuePattern(v, valueIri)
-        case ColorValueInfo(valueHasColor) =>
-          List(iri(valueIri).has(KB.valueHasColor, literalOf(valueHasColor)))
-        case GeomValueInfo(valueHasGeometry) =>
-          List(iri(valueIri).has(KB.valueHasGeometry, literalOf(valueHasGeometry)))
-        case v: FileValueTypeSpecificInfo =>
-          List(buildFileValuePattern(v, valueIri))
-        case HierarchicalListValueInfo(valueHasListNode) =>
-          List(iri(valueIri).has(KB.valueHasListNode, iri(valueHasListNode.value)))
-        case IntervalValueInfo(valueHasIntervalStart, valueHasIntervalEnd) =>
-          List(
-            iri(valueIri)
-              .has(
-                KB.valueHasIntervalStart,
-                literalOfType(ValuesValidator.canonicalDecimal(valueHasIntervalStart), XSD.DECIMAL),
-              )
-              .andHas(
-                KB.valueHasIntervalEnd,
-                literalOfType(ValuesValidator.canonicalDecimal(valueHasIntervalEnd), XSD.DECIMAL),
-              ),
-          )
-        case TimeValueInfo(valueHasTimeStamp) =>
-          List(iri(valueIri).has(KB.valueHasTimeStamp, literalOfType(valueHasTimeStamp.toString(), XSD.DATETIME)))
-        case GeonameValueInfo(valueHasGeonameCode) =>
-          List(iri(valueIri).has(KB.valueHasGeonameCode, literalOf(valueHasGeonameCode)))
-        case GeolocationValueInfo(valueHasGeolocation) =>
-          List(iri(valueIri).has(KB.valueHasGeolocation, literalOf(valueHasGeolocation)))
-        case RegionPreviewValueInfo(regionIri) =>
-          List(iri(valueIri).has(KB.isRegionPreviewOf, iri(regionIri.value)))
-
-    private def buildLinkValuePatterns(
-      v: LinkValueInfo,
-      valueIri: String,
-      propertyIri: String,
-      resourceIri: String,
-    ): List[TriplePattern] =
-      List(
-        iri(resourceIri).has(iri(propertyIri.stripSuffix("Value")), iri(v.referredResourceIri.value)),
-        iri(valueIri)
-          .has(RDF.SUBJECT, iri(resourceIri))
-          .andHas(RDF.PREDICATE, iri(propertyIri.stripSuffix("Value")))
-          .andHas(RDF.OBJECT, iri(v.referredResourceIri.value))
-          .andHas(KB.valueHasRefCount, literalOf(1)),
-      )
-
-    // hasTextValueType via the shared TextValueType.hasTextValueTypeIri. See text-value-type-parity.md.
-    private def buildFormattedTextValuePatterns(v: FormattedTextValueInfo, valueIri: String): List[TriplePattern] =
-      val textValueType = v.textValueType match
-        case FormattedTextValueType.StandardMapping           => TextValueType.FormattedText
-        case FormattedTextValueType.CustomMapping(mappingIri) => TextValueType.CustomFormattedText(mappingIri)
-      val txtTypeIri   = iri(TextValueType.hasTextValueTypeIri(textValueType))
-      val valuePattern =
-        iri(valueIri)
-          .has(KB.valueHasMapping, iri(v.mappingIri.value))
-          .andHas(KB.hasTextValueType, txtTypeIri)
-          .andHas(KB.valueHasMaxStandoffStartIndex, literalOf(v.maxStandoffStartIndex))
-          .andHasOptional(KB.valueHasXml, v.valueHasXml.map(literalOf))
-          .andHasOptional(KB.valueHasLanguage, v.valueHasLanguage.map(literalOf))
-      List(valuePattern) ::: v.standoff.map { standoffTagInfo =>
-        valuePattern.andHas(KB.valueHasStandoff, iri(standoffTagInfo.standoffTagInstanceIri.value))
-        iri(standoffTagInfo.standoffTagInstanceIri.value)
-          .isA(iri(standoffTagInfo.standoffTagClassIri.value))
-          .andHasOptional(KB.standoffTagHasEndIndex, standoffTagInfo.endIndex.map(i => literalOf(i)))
-          .andHasOptional(KB.standoffTagHasStartParent, standoffTagInfo.startParentIri.map(v => iri(v.value)))
-          .andHasOptional(KB.standoffTagHasEndParent, standoffTagInfo.endParentIri.map(v => iri(v.value)))
-          .andHasOptional(KB.standoffTagHasOriginalXMLID, standoffTagInfo.originalXMLID.map(literalOf))
-          .andHas(standoffAttributeLiterals(standoffTagInfo.attributes)*)
-          .andHas(KB.standoffTagHasStartIndex, literalOf(standoffTagInfo.startIndex))
-          .andHas(KB.standoffTagHasUUID, literalOf(UuidUtil.base64Encode(standoffTagInfo.uuid)))
-          .andHas(KB.standoffTagHasStart, literalOf(standoffTagInfo.startPosition))
-          .andHas(KB.standoffTagHasEnd, literalOf(standoffTagInfo.endPosition))
-      }.toList
-
-    private def standoffAttributeLiterals(attributes: Seq[StandoffAttribute]): List[RdfPredicateObjectList] =
-      attributes.map { attribute =>
-        val v = attribute.value match
-          case StandoffAttributeValue.IriAttribute(value)               => iri(value.value)
-          case StandoffAttributeValue.UriAttribute(value)               => literalOfType(value, XSD.ANYURI)
-          case StandoffAttributeValue.InternalReferenceAttribute(value) => iri(value.value)
-          case StandoffAttributeValue.StringAttribute(value)            => literalOf(value)
-          case StandoffAttributeValue.IntegerAttribute(value)           => literalOf(value)
-          case StandoffAttributeValue.DecimalAttribute(value)           => literalOfType(value.toString(), XSD.DECIMAL)
-          case StandoffAttributeValue.BooleanAttribute(value)           => literalOf(value)
-          case StandoffAttributeValue.TimeAttribute(value)              => literalOfType(value.toString(), XSD.DATETIME)
-        val p = iri(attribute.propertyIri.value)
-        predicateObjectList(p, v)
-      }.toList
-
-    private def buildDateValuePattern(v: DateValueInfo, valueIri: String): List[TriplePattern] =
-      List(
-        iri(valueIri)
-          .has(KB.valueHasStartJDN, literalOf(v.valueHasStartJDN))
-          .andHas(KB.valueHasEndJDN, literalOf(v.valueHasEndJDN))
-          .andHas(KB.valueHasStartPrecision, literalOf(v.valueHasStartPrecision.toString()))
-          .andHas(KB.valueHasEndPrecision, literalOf(v.valueHasEndPrecision.toString()))
-          .andHas(KB.valueHasCalendar, literalOf(v.valueHasCalendar.toString())),
-      )
-
-    private def buildFileValuePattern(v: FileValueTypeSpecificInfo, valueIri: String): TriplePattern = {
-      val result = iri(valueIri)
-        .has(KB.internalFilename, literalOf(v.fileValue.internalFilename))
-        .andHas(KB.internalMimeType, literalOf(v.fileValue.internalMimeType))
-        .andHasOptional(KB.originalFilename, v.fileValue.originalFilename.map(literalOf))
-        .andHasOptional(KB.originalMimeType, v.fileValue.originalMimeType.map(literalOf))
-        .andHasOptional(KB.hasCopyrightHolder, v.fileValue.copyrightHolder.map(_.value).map(literalOf))
-        .andHasOptional(KB.hasLicense, v.fileValue.licenseIri.map(_.value).map(iri))
-      v.fileValue.authorship.foreach(_.map(_.value).foreach(result.andHas(KB.hasAuthorship, _)))
-
-      v match {
-        case _: OtherFileValueInfo              => result
-        case v: StillImageFileValueInfo         => result.andHas(KB.dimX, literalOf(v.dimX)).andHas(KB.dimY, literalOf(v.dimY))
-        case v: StillImageExternalFileValueInfo => result.andHas(KB.externalUrl, literalOf(v.externalUrl))
-        case v: DocumentFileValueInfo           =>
-          result
-            .andHasOptional(KB.dimX, v.dimX.map(i => literalOf(i)))
-            .andHasOptional(KB.dimY, v.dimY.map(i => literalOf(i)))
-            .andHasOptional(KB.pageCount, v.pageCount.map(i => literalOf(i)))
-      }
-    }
+  private def standoffLinkTriples(resource: Iri, created: Literal, link: StandoffLinkValueInfo): Fragment = {
+    val linkProperty      = Iri.unsafeFrom(link.linkPropertyIri.value)
+    val linkValueProperty = Iri.unsafeFrom(link.linkPropertyIri.value + "Value")
+    val linkValue         = Iri.unsafeFrom(link.newLinkValueIri.value)
+    val target            = Iri.unsafeFrom(link.linkTargetIri.value)
+    sparql"""|$resource $linkProperty $target ;
+             |  $linkValueProperty $linkValue .
+             |$linkValue a knora-base:LinkValue ;
+             |  rdf:subject $resource ;
+             |  rdf:predicate $linkProperty ;
+             |  rdf:object $target ;
+             |  knora-base:valueHasString ${Literal.string(link.linkTargetIri.value)} ;
+             |  knora-base:valueHasRefCount ${Literal.int(link.newReferenceCount)} ;
+             |  knora-base:isDeleted false ;
+             |  knora-base:valueCreationDate $created ;
+             |  knora-base:attachedToUser ${Iri.unsafeFrom(link.newLinkValueCreator.value)} ;
+             |  knora-base:hasPermissions ${Literal.string(link.newLinkValuePermissions)} ;
+             |  knora-base:valueHasUUID ${Literal.string(link.valueUuid)} ."""
   }
+
+  private def valueTriples(resource: Iri, info: ValueInfo): Fragment = {
+    val property = Iri.unsafeFrom(info.propertyIri.value)
+    val value    = Iri.unsafeFrom(info.valueIri.value)
+    sparql"""|$resource $property $value .
+             |$value a ${Iri.unsafeFrom(info.valueTypeIri.value)} ;
+             |  knora-base:isDeleted false ;
+             |  knora-base:valueHasString ${Literal.string(info.valueHasString)} ;
+             |  knora-base:valueHasUUID ${uuidLiteral(info.valueUUID)} ;
+             |  knora-base:attachedToUser ${Iri.unsafeFrom(info.creator.value)} ;
+             |  knora-base:hasPermissions ${Literal.string(info.permissions)} ;
+             |  knora-base:valueHasOrder ${Literal.int(info.valueHasOrder)} ;
+             |  knora-base:valueCreationDate ${Literal.dateTime(info.creationDate)} .
+             |${info.comment.whenSome(c => sparql"$value knora-base:valueHasComment ${Literal.string(c)} .")}
+             |${typeSpecificTriples(resource, info.propertyIri, value, info.value)}"""
+  }
+
+  private def typeSpecificTriples(
+    resource: Iri,
+    propertyIri: InternalIri,
+    value: Iri,
+    info: TypeSpecificValueInfo,
+  ): Fragment = info match {
+    case LinkValueInfo(target)              => linkValueTriples(resource, propertyIri, value, target)
+    case UnformattedTextValueInfo(language) =>
+      Fragments.combine(
+        Some(textValueTypeTriple(value, TextValueType.UnformattedText)),
+        language.map(l => sparql"$value knora-base:valueHasLanguage ${Literal.string(l)} ."),
+      )
+    case v: FormattedTextValueInfo => formattedTextTriples(value, v)
+    case IntegerValueInfo(integer) => sparql"$value knora-base:valueHasInteger ${Literal.int(integer)} ."
+    case DecimalValueInfo(decimal) => sparql"$value knora-base:valueHasDecimal ${canonicalDecimal(decimal)} ."
+    case BooleanValueInfo(boolean) => sparql"$value knora-base:valueHasBoolean ${Literal.bool(boolean)} ."
+    case UriValueInfo(uri)         => sparql"$value knora-base:valueHasUri ${Literal.anyUri(uri)} ."
+    case v: DateValueInfo          =>
+      sparql"""|$value knora-base:valueHasStartJDN ${Literal.int(v.valueHasStartJDN)} ;
+               |  knora-base:valueHasEndJDN ${Literal.int(v.valueHasEndJDN)} ;
+               |  knora-base:valueHasStartPrecision ${Literal.string(v.valueHasStartPrecision.toString)} ;
+               |  knora-base:valueHasEndPrecision ${Literal.string(v.valueHasEndPrecision.toString)} ;
+               |  knora-base:valueHasCalendar ${Literal.string(v.valueHasCalendar.toString)} ."""
+    case ColorValueInfo(color)               => sparql"$value knora-base:valueHasColor ${Literal.string(color)} ."
+    case GeomValueInfo(geometry)             => sparql"$value knora-base:valueHasGeometry ${Literal.string(geometry)} ."
+    case v: FileValueTypeSpecificInfo        => fileTriples(value, v)
+    case HierarchicalListValueInfo(listNode) =>
+      sparql"$value knora-base:valueHasListNode ${Iri.unsafeFrom(listNode.value)} ."
+    case IntervalValueInfo(start, end) =>
+      sparql"""|$value knora-base:valueHasIntervalStart ${canonicalDecimal(start)} ;
+               |  knora-base:valueHasIntervalEnd ${canonicalDecimal(end)} ."""
+    case TimeValueInfo(timeStamp)          => sparql"$value knora-base:valueHasTimeStamp ${Literal.dateTime(timeStamp)} ."
+    case GeonameValueInfo(code)            => sparql"$value knora-base:valueHasGeonameCode ${Literal.string(code)} ."
+    case GeolocationValueInfo(geolocation) =>
+      sparql"$value knora-base:valueHasGeolocation ${Literal.string(geolocation)} ."
+    case RegionPreviewValueInfo(region) =>
+      sparql"$value knora-base:isRegionPreviewOf ${Iri.unsafeFrom(region.value)} ."
+  }
+
+  private def linkValueTriples(
+    resource: Iri,
+    linkValuePropertyIri: InternalIri,
+    value: Iri,
+    targetIri: InternalIri,
+  ): Fragment = {
+    val linkProperty = Iri.unsafeFrom(linkValuePropertyIri.value.stripSuffix("Value"))
+    val target       = Iri.unsafeFrom(targetIri.value)
+    sparql"""|$resource $linkProperty $target .
+             |$value rdf:subject $resource ;
+             |  rdf:predicate $linkProperty ;
+             |  rdf:object $target ;
+             |  knora-base:valueHasRefCount 1 ."""
+  }
+
+  private def textValueTypeTriple(value: Iri, textValueType: TextValueType): Fragment =
+    sparql"$value knora-base:hasTextValueType ${Iri.unsafeFrom(TextValueType.hasTextValueTypeIri(textValueType))} ."
+
+  private def formattedTextTriples(value: Iri, text: FormattedTextValueInfo): Fragment = {
+    val textValueType = text.textValueType match {
+      case FormattedTextValueType.StandardMapping           => TextValueType.FormattedText
+      case FormattedTextValueType.CustomMapping(mappingIri) => TextValueType.CustomFormattedText(mappingIri)
+    }
+    sparql"""|${textValueTypeTriple(value, textValueType)}
+             |$value knora-base:valueHasMapping ${Iri.unsafeFrom(text.mappingIri.value)} ;
+             |  knora-base:valueHasMaxStandoffStartIndex ${Literal.int(text.maxStandoffStartIndex)} .
+             |${text.valueHasXml.whenSome(xml => sparql"$value knora-base:valueHasXml ${Literal.string(xml)} .")}
+             |${text.valueHasLanguage.whenSome(l => sparql"$value knora-base:valueHasLanguage ${Literal.string(l)} .")}
+             |${text.standoff.map(standoffTagTriples(value, _)).joinLines}"""
+  }
+
+  private def standoffTagTriples(value: Iri, tag: StandoffTagInfo): Fragment = {
+    val tagIri = Iri.unsafeFrom(tag.standoffTagInstanceIri.value)
+    Fragments.combine(
+      Some(
+        sparql"""|$value knora-base:valueHasStandoff $tagIri .
+                 |$tagIri a ${Iri.unsafeFrom(tag.standoffTagClassIri.value)} ;
+                 |  knora-base:standoffTagHasStartIndex ${Literal.int(tag.startIndex)} ;
+                 |  knora-base:standoffTagHasUUID ${uuidLiteral(tag.uuid)} ;
+                 |  knora-base:standoffTagHasStart ${Literal.int(tag.startPosition)} ;
+                 |  knora-base:standoffTagHasEnd ${Literal.int(tag.endPosition)} .""",
+      ),
+      tag.startParentIri.map(p => sparql"$tagIri knora-base:standoffTagHasStartParent ${Iri.unsafeFrom(p.value)} ."),
+      tag.endParentIri.map(p => sparql"$tagIri knora-base:standoffTagHasEndParent ${Iri.unsafeFrom(p.value)} ."),
+      tag.endIndex.map(i => sparql"$tagIri knora-base:standoffTagHasEndIndex ${Literal.int(i)} ."),
+      tag.originalXMLID.map(id => sparql"$tagIri knora-base:standoffTagHasOriginalXMLID ${Literal.string(id)} ."),
+      Option.when(tag.attributes.nonEmpty)(
+        tag.attributes
+          .map(a => sparql"$tagIri ${Iri.unsafeFrom(a.propertyIri.value)} ${attributeValue(a.value)} .")
+          .joinLines,
+      ),
+    )
+  }
+
+  private def attributeValue(value: StandoffAttributeValue): Iri | Literal = value match {
+    case StandoffAttributeValue.IriAttribute(iri)               => Iri.unsafeFrom(iri.value)
+    case StandoffAttributeValue.UriAttribute(uri)               => Literal.anyUri(uri)
+    case StandoffAttributeValue.InternalReferenceAttribute(iri) => Iri.unsafeFrom(iri.value)
+    case StandoffAttributeValue.StringAttribute(string)         => Literal.string(string)
+    case StandoffAttributeValue.IntegerAttribute(integer)       => Literal.int(integer)
+    case StandoffAttributeValue.DecimalAttribute(decimal)       => Literal.decimal(decimal)
+    case StandoffAttributeValue.BooleanAttribute(boolean)       => Literal.bool(boolean)
+    case StandoffAttributeValue.TimeAttribute(instant)          => Literal.dateTime(instant)
+  }
+
+  private def fileTriples(value: Iri, info: FileValueTypeSpecificInfo): Fragment = {
+    val file              = info.fileValue
+    val (dimX, dimY)      = dimensions(info)
+    val externalUrl       = Option(info).collect { case v: StillImageExternalFileValueInfo => v.externalUrl }
+    val pageCount         = Option(info).collect { case v: DocumentFileValueInfo => v.pageCount }.flatten
+    val authorshipTriples =
+      file.authorship.toList.flatten.map(a => sparql"$value knora-base:hasAuthorship ${Literal.string(a.value)} .")
+    (List(
+      Some(
+        sparql"""|$value knora-base:internalFilename ${Literal.string(file.internalFilename)} ;
+                 |  knora-base:internalMimeType ${Literal.string(file.internalMimeType)} .""",
+      ),
+      file.originalFilename.map(n => sparql"$value knora-base:originalFilename ${Literal.string(n)} ."),
+      file.originalMimeType.map(m => sparql"$value knora-base:originalMimeType ${Literal.string(m)} ."),
+      file.copyrightHolder.map(c => sparql"$value knora-base:hasCopyrightHolder ${Literal.string(c.value)} ."),
+      file.licenseIri.map(l => sparql"$value knora-base:hasLicense ${Iri.unsafeFrom(l.value)} ."),
+      dimX.map(x => sparql"$value knora-base:dimX ${Literal.int(x)} ."),
+      dimY.map(y => sparql"$value knora-base:dimY ${Literal.int(y)} ."),
+      externalUrl.map(u => sparql"$value knora-base:externalUrl ${Literal.string(u)} ."),
+      pageCount.map(c => sparql"$value knora-base:pageCount ${Literal.int(c)} ."),
+    ).flatten ++ authorshipTriples).joinLines
+  }
+
+  private def dimensions(info: FileValueTypeSpecificInfo): (Option[Int], Option[Int]) = info match {
+    case v: StillImageFileValueInfo                                 => (Some(v.dimX), Some(v.dimY))
+    case v: DocumentFileValueInfo                                   => (v.dimX, v.dimY)
+    case _: StillImageExternalFileValueInfo | _: OtherFileValueInfo => (None, None)
+  }
+
+  private def canonicalDecimal(value: BigDecimal): Literal =
+    Literal.typed(ValuesValidator.canonicalDecimal(value), Iri.unsafeFrom(Xsd.Decimal))
+
+  private def uuidLiteral(uuid: UUID): Literal = Literal.string(UuidUtil.base64Encode(uuid))
 }
-
-/**
- * Extends the `TriplePattern` class to add the `andHasOptional` method.
- *
- * This method allows adding an optional triple pattern to the existing triple pattern.
- *
- * @param p The RDF predicate of the optional triple pattern.
- * @param o The RDF object of the optional triple pattern.
- * @return A new `TriplePattern` object that represents the combined triple pattern.
- */
-extension (tp: TriplePattern)
-  def andHasOptional(p: RdfPredicate, o: Option[RdfObject]): TriplePattern =
-    o.fold(tp)(o => tp.andHas(p, o))
-
-/**
- * Extends the `Iri` class to add the `hasOptional` method.
- *
- * This method allows optionally creating a triple if the object is defined.
- *
- * @param p The RDF predicate of the optional triple pattern.
- * @param o The RDF object of the optional triple pattern.
- * @return An optional `TriplePattern` object that represents the combined triple pattern.
- */
-extension (iri: Iri)
-  def hasOptional(p: RdfPredicate, o: Option[RdfObject]): Option[TriplePattern] =
-    o.map(o => iri.has(p, o))
