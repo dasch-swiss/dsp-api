@@ -5,11 +5,6 @@
 
 package org.knora.webapi.slice.admin.repo.service
 
-import org.eclipse.rdf4j.model.vocabulary.RDF
-import org.eclipse.rdf4j.model.vocabulary.XSD
-import org.eclipse.rdf4j.sparqlbuilder.core.SparqlBuilder.prefix
-import org.eclipse.rdf4j.sparqlbuilder.core.query.Queries
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf
 import org.junit.runner.RunWith
 import zio.Chunk
 import zio.RIO
@@ -21,6 +16,7 @@ import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
 import zio.test.check
 
+import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.TestDataFactory.User.*
@@ -39,7 +35,6 @@ import org.knora.webapi.slice.admin.domain.model.UserStatus
 import org.knora.webapi.slice.admin.domain.model.Username
 import org.knora.webapi.slice.admin.domain.service.*
 import org.knora.webapi.slice.common.domain.LanguageCode
-import org.knora.webapi.slice.common.repo.rdf.Vocabulary
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.store.triplestore.api.TestTripleStore
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -52,27 +47,28 @@ class KnoraUserRepoLiveSpec extends ZIOSpecDefault {
   private val KnoraUserRepo = ZIO.serviceWithZIO[KnoraUserRepo]
 
   private def createUserQuery(u: KnoraUser): Update = {
-    val triples = Rdf
-      .iri(u.id.value)
-      .has(RDF.TYPE, Vocabulary.KnoraAdmin.User)
-      .andHas(Vocabulary.KnoraAdmin.username, Rdf.literalOf(u.username.value))
-      .andHas(Vocabulary.KnoraAdmin.email, Rdf.literalOf(u.email.value))
-      .andHas(Vocabulary.KnoraAdmin.givenName, Rdf.literalOf(u.givenName.value))
-      .andHas(Vocabulary.KnoraAdmin.familyName, Rdf.literalOf(u.familyName.value))
-      .andHas(Vocabulary.KnoraAdmin.preferredLanguage, Rdf.literalOf(u.preferredLanguage.value))
-      .andHas(Vocabulary.KnoraAdmin.status, Rdf.literalOf(u.status.value))
-      .andHas(Vocabulary.KnoraAdmin.password, Rdf.literalOf(u.password.value))
-      .andHas(Vocabulary.KnoraAdmin.isInSystemAdminGroup, Rdf.literalOf(u.isInSystemAdminGroup.value))
-    u.isInProject.foreach(prjIri => triples.andHas(Vocabulary.KnoraAdmin.isInProject, Rdf.iri(prjIri.value)))
-    u.isInGroup.foreach(grpIri => triples.andHas(Vocabulary.KnoraAdmin.isInGroup, Rdf.iri(grpIri.value)))
-    u.isInProjectAdminGroup.foreach(admGrp =>
-      triples.andHas(Vocabulary.KnoraAdmin.isInProjectAdminGroup, Rdf.iri(admGrp.value)),
-    )
+    val user              = Iri.unsafeFrom(u.id.value)
+    val isInProject       = u.isInProject.map(p => sparql"$user knora-admin:isInProject ${Iri.unsafeFrom(p.value)} .")
+    val isInGroup         = u.isInGroup.map(g => sparql"$user knora-admin:isInGroup ${Iri.unsafeFrom(g.value)} .")
+    val isInProjectAdmins =
+      u.isInProjectAdminGroup.map(p => sparql"$user knora-admin:isInProjectAdminGroup ${Iri.unsafeFrom(p.value)} .")
     Update(
-      Queries
-        .INSERT_DATA(triples)
-        .into(Rdf.iri(adminDataNamedGraph.value))
-        .prefix(prefix(RDF.NS), prefix(Vocabulary.KnoraAdmin.NS), prefix(XSD.NS)),
+      sparql"""|PREFIX knora-admin: <http://www.knora.org/ontology/knora-admin#>
+               |
+               |INSERT DATA {
+               |  GRAPH ${Iri.unsafeFrom(adminDataNamedGraph.value)} {
+               |    $user a knora-admin:User ;
+               |      knora-admin:username ${Literal.string(u.username.value)} ;
+               |      knora-admin:email ${Literal.string(u.email.value)} ;
+               |      knora-admin:givenName ${Literal.string(u.givenName.value)} ;
+               |      knora-admin:familyName ${Literal.string(u.familyName.value)} ;
+               |      knora-admin:preferredLanguage ${Literal.string(u.preferredLanguage.value)} ;
+               |      knora-admin:status ${Literal.bool(u.status.value)} ;
+               |      knora-admin:password ${Literal.string(u.password.value)} ;
+               |      knora-admin:isInSystemAdminGroup ${Literal.bool(u.isInSystemAdminGroup.value)} .
+               |    ${(isInProject ++ isInGroup ++ isInProjectAdmins).joinLines}
+               |  }
+               |}""".render,
     )
   }
 
@@ -190,21 +186,21 @@ class KnoraUserRepoLiveSpec extends ZIOSpecDefault {
         } yield assertTrue(users.sortBy(_.id.value) == builtInUsers.sortBy(_.id.value))
       },
       test("skip a user subject missing a required property (username), and still return the valid ones") {
-        val brokenTriples = Rdf
-          .iri("http://rdfh.ch/users/missingUsername")
-          .has(RDF.TYPE, Vocabulary.KnoraAdmin.User)
-          .andHas(Vocabulary.KnoraAdmin.email, Rdf.literalOf("broken@example.com"))
-          .andHas(Vocabulary.KnoraAdmin.givenName, Rdf.literalOf("Broken"))
-          .andHas(Vocabulary.KnoraAdmin.familyName, Rdf.literalOf("User"))
-          .andHas(Vocabulary.KnoraAdmin.preferredLanguage, Rdf.literalOf("en"))
-          .andHas(Vocabulary.KnoraAdmin.status, Rdf.literalOf(true))
-          .andHas(Vocabulary.KnoraAdmin.password, Rdf.literalOf("hash"))
-          .andHas(Vocabulary.KnoraAdmin.isInSystemAdminGroup, Rdf.literalOf(false))
         val brokenQuery = Update(
-          Queries
-            .INSERT_DATA(brokenTriples)
-            .into(Rdf.iri(adminDataNamedGraph.value))
-            .prefix(prefix(RDF.NS), prefix(Vocabulary.KnoraAdmin.NS), prefix(XSD.NS)),
+          sparql"""|PREFIX knora-admin: <http://www.knora.org/ontology/knora-admin#>
+                   |
+                   |INSERT DATA {
+                   |  GRAPH ${Iri.unsafeFrom(adminDataNamedGraph.value)} {
+                   |    <http://rdfh.ch/users/missingUsername> a knora-admin:User ;
+                   |      knora-admin:email "broken@example.com" ;
+                   |      knora-admin:givenName "Broken" ;
+                   |      knora-admin:familyName "User" ;
+                   |      knora-admin:preferredLanguage "en" ;
+                   |      knora-admin:status true ;
+                   |      knora-admin:password "hash" ;
+                   |      knora-admin:isInSystemAdminGroup false .
+                   |  }
+                   |}""".render,
         )
         for {
           _     <- storeUsersInTripleStore(testUser)
