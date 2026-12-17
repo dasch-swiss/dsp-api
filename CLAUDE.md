@@ -222,11 +222,9 @@ See "Docker Image Versions" in `docs/05-internals/development/third-party.md`.
 ### Writing SPARQL queries
 
 Never build SPARQL with String concatenation or `s"..."` interpolation.
-New queries use the in-house `sparql"..."` interpolator from `modules/sparql-builder/`
+Queries use the in-house `sparql"..."` interpolator from `modules/sparql-builder/`
 (whole-query templates with typed `Iri`/`Variable`/`Literal` holes; dynamic structure via
-`Fragment` composition). Do not write new queries with RDF4J SparqlBuilder — existing
-sites keep it until they are migrated (verify a migration by diffing rendered SPARQL
-against the old builder's `getQueryString` output). For details see
+`Fragment` composition). For details see
 `docs/development/sparql-queries.md`.
 
 ### Development Conventions
