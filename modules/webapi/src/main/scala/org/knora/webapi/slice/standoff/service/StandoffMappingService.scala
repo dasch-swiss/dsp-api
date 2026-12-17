@@ -138,6 +138,7 @@ final class StandoffMappingServiceLive(
     } yield s"${appConfig.sipi.internalBaseUrl}/${project.shortcode.value}/${row(Q.internalFilename)}/file").mapError {
       case notFound: NotFoundException =>
         BadRequestException(s"XSL transformation $xslTransformationIri not found: ${notFound.message}")
+      case other => other
     }
 
     for {
@@ -160,22 +161,28 @@ final class StandoffMappingServiceLive(
     val systemOrDatatypePropsAsAttr: Set[IRI] = standoffPropertyIrisFromMapping.intersect(
       StandoffProperties.systemProperties ++ StandoffProperties.dataTypeProperties,
     )
-    if (systemOrDatatypePropsAsAttr.nonEmpty)
-      throw InvalidStandoffException(
-        s"attempt to define attributes for system or data type properties: ${systemOrDatatypePropsAsAttr.mkString(", ")}",
-      )
-
     for {
+      _ <-
+        ZIO
+          .fail(
+            InvalidStandoffException(
+              s"attempt to define attributes for system or data type properties: ${systemOrDatatypePropsAsAttr.mkString(", ")}",
+            ),
+          )
+          .when(systemOrDatatypePropsAsAttr.nonEmpty)
+
       standoffClassEntities <- standoffEntityInfoService.getStandoffEntityInfoResponseV2(
                                  standoffClassIris = standoffTagIrisFromMapping.map(_.toSmartIri),
                                )
 
-      _ = if (standoffTagIrisFromMapping.map(_.toSmartIri) != standoffClassEntities.standoffClassInfoMap.keySet) {
-            throw NotFoundException(
-              s"the ontology responder could not find information about these standoff classes: ${(standoffTagIrisFromMapping
-                  .map(_.toSmartIri) -- standoffClassEntities.standoffClassInfoMap.keySet).mkString(", ")}",
-            )
-          }
+      _ <- ZIO
+             .fail(
+               NotFoundException(
+                 s"the ontology responder could not find information about these standoff classes: ${(standoffTagIrisFromMapping
+                     .map(_.toSmartIri) -- standoffClassEntities.standoffClassInfoMap.keySet).mkString(", ")}",
+               ),
+             )
+             .when(standoffTagIrisFromMapping.map(_.toSmartIri) != standoffClassEntities.standoffClassInfoMap.keySet)
 
       standoffPropertyIrisFromOntologyResponder: Set[SmartIri] =
         standoffClassEntities.standoffClassInfoMap.foldLeft(Set.empty[SmartIri]) {
@@ -382,9 +389,9 @@ object StandoffMappingServiceLive {
     for {
       mappingResponse <- triplestore.query(GetMappingQuery.build(mappingIri.value))
 
-      _ = if (mappingResponse.statements.isEmpty) {
-            throw BadRequestException(s"mapping $mappingIri does not exist in triplestore")
-          }
+      _ <- ZIO
+             .fail(BadRequestException(s"mapping $mappingIri does not exist in triplestore"))
+             .when(mappingResponse.statements.isEmpty)
 
       (mappingElementStatements, otherStatements) =
         mappingResponse.statements.partition { case (_: IRI, assertions: Seq[(IRI, String)]) =>

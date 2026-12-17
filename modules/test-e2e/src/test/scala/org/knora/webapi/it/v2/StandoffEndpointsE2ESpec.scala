@@ -75,8 +75,8 @@ class StandoffEndpointsE2ESpec extends E2EZSpec {
     ),
   )
 
-  private def mappingBody(mappingName: String, label: String, xmlFile: Path, projectIri: ProjectIri) = {
-    val json = Json
+  private def mappingJson(mappingName: String, label: String, projectIri: ProjectIri) =
+    Json
       .Obj(
         ("knora-api:mappingHasName", Json.Str(mappingName)),
         ("knora-api:attachedToProject", Json.Obj("@id", Json.Str(projectIri.value))),
@@ -89,10 +89,49 @@ class StandoffEndpointsE2ESpec extends E2EZSpec {
           ),
         ),
       )
+
+  private def mappingBody(mappingName: String, label: String, xmlFile: Path, projectIri: ProjectIri) =
     Seq(
-      multipart("json", json.toString()).contentType("application/json"),
+      multipart("json", mappingJson(mappingName, label, projectIri).toString()).contentType("application/json"),
       multipartFile("xml", xmlFile).contentType("text/xml(UTF-8)"),
     )
+
+  private def postMappingXml(mappingName: String, xml: String) =
+    TestApiClient.postMultiPart[Json](
+      uri"/v2/mapping",
+      Seq(
+        multipart("json", mappingJson(mappingName, "label", anythingProjectIri).toString())
+          .contentType("application/json"),
+        multipart("xml", xml).contentType("text/xml(UTF-8)"),
+      ),
+      anythingAdminUser,
+    )
+
+  private def mappingXml(
+    defaultXslTransformation: Option[String] = None,
+    attributePropertyIri: Option[String] = None,
+  ): String = {
+    val attributes = attributePropertyIri.fold("") { iri =>
+      s"<attributes><attribute><attributeName>start</attributeName><namespace>noNamespace</namespace>" +
+        s"<propertyIri>$iri</propertyIri></attribute></attributes>"
+    }
+    s"""<?xml version="1.0" encoding="UTF-8"?>
+       |<mapping>
+       |    ${defaultXslTransformation.fold("")(iri => s"<defaultXSLTransformation>$iri</defaultXSLTransformation>")}
+       |    <mappingElement>
+       |        <tag>
+       |            <name>text</name>
+       |            <class>noClass</class>
+       |            <namespace>noNamespace</namespace>
+       |            <separatesWords>false</separatesWords>
+       |        </tag>
+       |        <standoffClass>
+       |            <classIri>http://www.knora.org/ontology/standoff#StandoffRootTag</classIri>
+       |            $attributes
+       |        </standoffClass>
+       |    </mappingElement>
+       |</mapping>
+       |""".stripMargin
   }
 
   private def postMapping(mappingName: String, user: User, projectIri: ProjectIri = anythingProjectIri) =
@@ -127,10 +166,10 @@ class StandoffEndpointsE2ESpec extends E2EZSpec {
       .mapError(Exception(_))
       .flatMap(iri => ZIO.serviceWithZIO[IriService](_.checkIriExists(iri.value)))
 
-  private def createResourceWithTextValue(
-    xmlContent: String,
-    mappingIRI: String,
-  ): RIO[TestApiClient, JsonLDDocument] = {
+  private def assertBadRequest(response: Response[Either[String, ?]], message: String) =
+    assertTrue(response.code == StatusCode.BadRequest, response.body.fold(identity, _.toString).contains(message))
+
+  private def postResourceWithTextValue(xmlContent: String, mappingIRI: String) = {
     val jsonLDEntity = Json
       .Obj(
         ("@type", Json.Str("freetest:FreeTest")),
@@ -156,11 +195,17 @@ class StandoffEndpointsE2ESpec extends E2EZSpec {
         ),
       )
 
+    TestApiClient.postJsonLd(uri"/v2/resources", jsonLDEntity.toString(), anythingUser1)
+  }
+
+  private def createResourceWithTextValue(
+    xmlContent: String,
+    mappingIRI: String,
+  ): RIO[TestApiClient, JsonLDDocument] =
     for {
-      response <- TestApiClient.postJsonLd(uri"/v2/resources", jsonLDEntity.toString(), anythingUser1).orDie
+      response <- postResourceWithTextValue(xmlContent, mappingIRI).orDie
       jsonLd   <- response.assert200.mapAttempt(JsonLDUtil.parseJsonLD).orDie
     } yield jsonLd
-  }
 
   private def getTextValueAsDocument(iri: ResourceIri): ZIO[TestApiClient, Throwable, JsonLDDocument] =
     TestApiClient.getJsonLdDocument(uri"/v2/resources/$iri", anythingUser1).flatMap(_.assert200)
@@ -209,6 +254,35 @@ class StandoffEndpointsE2ESpec extends E2EZSpec {
           _      <- postMapping("SystemAdminMapping", rootUser).flatMap(_.assert200)
           exists <- mappingExists("SystemAdminMapping")
         } yield assertTrue(exists)
+      },
+    ),
+    suite("a request with a client error answers 400")(
+      test("for a text value naming a mapping that does not exist") {
+        for {
+          xmlContent <- ZIO.attempt(FileUtil.readTextFile(Paths.get(pathToXMLWithStandardMapping)))
+          response   <- postResourceWithTextValue(xmlContent, s"$anythingProjectIri/mappings/DoesNotExist")
+        } yield assertBadRequest(response, "does not exist in triplestore")
+      },
+      test("for a mapping that does not conform to the mapping schema") {
+        postMappingXml("NonConformingMapping", "<mapping><unexpected/></mapping>")
+          .map(response => assertBadRequest(response, "the provided mapping is invalid"))
+      },
+      test("for a mapping that defines an attribute for a system property") {
+        postMappingXml("SystemPropertyMapping", mappingXml(attributePropertyIri = Some(KB.StandoffTagHasStart)))
+          .map(response =>
+            assertBadRequest(response, "attempt to define attributes for system or data type properties"),
+          )
+      },
+      test("for a mapping whose default XSL transformation is not an XSL transformation") {
+        val textRepresentation = "http://rdfh.ch/0001/MAiNrOB1Q--rzAzdkqbHOw"
+        postMappingXml("NotAnXslTransformationMapping", mappingXml(defaultXslTransformation = Some(textRepresentation)))
+          .map(response => assertBadRequest(response, s"is not a ${KB.XSLTransformation}"))
+      },
+      test("for a mapping name that already exists") {
+        for {
+          _         <- postMappingXml("DuplicateMapping", mappingXml()).flatMap(_.assert200)
+          duplicate <- postMappingXml("DuplicateMapping", mappingXml())
+        } yield assertBadRequest(duplicate, "already exists")
       },
     ),
     test("create a text value with standard mapping") {

@@ -77,14 +77,14 @@ final class StandoffResponderV2(
       validator      = schemaInstance.newValidator()
 
       // validate the provided mapping
-      _ = validator.validate(new StreamSource(new StringReader(mapping.xml)))
+      _ <- ZIO.attempt(validator.validate(new StreamSource(new StringReader(mapping.xml))))
 
       // the mapping conforms to the XML schema "src/main/resources/mappingXMLToStandoff.xsd"
-      mappingXML = XML.loadString(mapping.xml)
+      mappingXML <- ZIO.attempt(XML.loadString(mapping.xml))
 
       // get the default XSL transformation, if given (optional)
       defaultXSLTransformation <-
-        mappingXML \ "defaultXSLTransformation" match {
+        ZIO.suspend(mappingXML \ "defaultXSLTransformation" match {
           case defaultTrans: NodeSeq if defaultTrans.length == 1 =>
             // check if the IRI is valid
             val transIri = Iri
@@ -102,13 +102,13 @@ final class StandoffResponderV2(
               _ <- standoffMappingService.getXSLTransformation(transIri)
             } yield Some(transIri)
           case _ => ZIO.none
-        }
+        })
 
       // create a collection of a all elements mappingElement
       mappingElementsXML = mappingXML \ "mappingElement"
 
-      mappingElements: Seq[MappingElement] =
-        mappingElementsXML.map { (curMappingEle: Node) =>
+      mappingElements <-
+        ZIO.attempt(mappingElementsXML.map { (curMappingEle: Node) =>
           // get the name of the XML tag
           val tagName = (curMappingEle \ "tag" \ "name").headOption
             .getOrElse(throw BadRequestException(s"no '<name>' given for node $curMappingEle"))
@@ -258,12 +258,12 @@ final class StandoffResponderV2(
             separatorRequired = separatorRequired,
           )
 
-        }
+        })
 
       // transform mappingElements to the structure that is used internally to convert to or from standoff
       // in order to check for duplicates (checks are done during transformation)
-      mappingXMLToStandoff: MappingXMLtoStandoff =
-        StandoffMappingService.transformMappingElementsToMappingXMLtoStandoff(mappingElements, None)
+      mappingXMLToStandoff <-
+        ZIO.attempt(StandoffMappingService.transformMappingElementsToMappingXMLtoStandoff(mappingElements, None))
 
       // get the standoff entities used in the mapping
       // checks if the standoff classes exist in the ontology
@@ -275,9 +275,9 @@ final class StandoffResponderV2(
       getExistingMappingQuery  = GetMappingQuery.build(mappingIri.value)
       existingMappingResponse <- triplestore.query(getExistingMappingQuery)
 
-      _ = if (existingMappingResponse.statements.nonEmpty) {
-            throw BadRequestException(s"mapping IRI $mappingIri already exists")
-          }
+      _ <- ZIO
+             .fail(BadRequestException(s"mapping IRI $mappingIri already exists"))
+             .when(existingMappingResponse.statements.nonEmpty)
 
       createNewMappingQuery = CreateNewMappingQuery.build(
                                 dataNamedGraph = namedGraph,
