@@ -25,19 +25,15 @@ class GetIncomingImageLinksGravsearchQuerySpec extends ZIOSpecDefault {
              |
              |CONSTRUCT {
              |  ?resource knora-api:isMainResource true .
-             |
              |  ?representation knora-api:isPartOf ?resource ;
-             |      knora-api:hasStillImageFileValue ?fileValue .
+             |    knora-api:hasStillImageFileValue ?fileValue .
              |} WHERE {
              |  BIND(<http://rdfh.ch/0001/a-thing> AS ?resource)
-             |
              |  ?resource a knora-api:Resource .
-             |
              |  ?representation knora-api:isPartOf ?resource ;
              |    a knora-api:StillImageRepresentation ;
              |    knora-api:hasStillImageFileValue ?fileValue .
-             |}
-             |""".stripMargin,
+             |}""".stripMargin,
       )
     },
   )
