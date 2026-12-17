@@ -30,6 +30,8 @@ import scala.concurrent.duration.FiniteDuration
 import scala.io.Source
 
 import dsp.errors.*
+import org.knora.sparqlbuilder.Iri
+import org.knora.sparqlbuilder.sparql
 import org.knora.webapi.*
 import org.knora.webapi.config.SparqlPassthroughConfig
 import org.knora.webapi.config.Triplestore
@@ -325,7 +327,9 @@ case class TriplestoreServiceLive(
 
   override def dropGraph(graphName: String): Task[Unit] =
     ZIO.logInfo(s"==>> Dropping graph: $graphName") *>
-      query(Update(s"DROP GRAPH <$graphName>")) *>
+      ZIO
+        .attempt(Iri.unsafeFrom(graphName))
+        .flatMap(graph => query(Update(sparql"DROP GRAPH $graph".render))) *>
       ZIO.logDebug("Graph dropped")
 
   /**
@@ -335,7 +339,7 @@ case class TriplestoreServiceLive(
    */
   private def getAllGraphs: Task[Seq[String]] =
     for {
-      res     <- query(Select("select ?g {graph ?g {?s ?p ?o}} group by ?g"))
+      res     <- query(Select(sparql"SELECT ?g WHERE { GRAPH ?g { ?s ?p ?o } } GROUP BY ?g".render))
       bindings = res.results.bindings
       graphs   = bindings.map(_.rowMap("g"))
     } yield graphs
