@@ -5,45 +5,23 @@
 
 package org.knora.webapi.slice.resources.repo.service.value.queries
 
-import org.eclipse.rdf4j.model.vocabulary.OWL
-import org.eclipse.rdf4j.model.vocabulary.RDF
-import org.eclipse.rdf4j.model.vocabulary.RDFS
-import org.eclipse.rdf4j.model.vocabulary.XSD
-import org.eclipse.rdf4j.sparqlbuilder.constraint.Expressions
-import org.eclipse.rdf4j.sparqlbuilder.constraint.SparqlFunction
-import org.eclipse.rdf4j.sparqlbuilder.constraint.propertypath.builder.PropertyPathBuilder
-import org.eclipse.rdf4j.sparqlbuilder.core.Variable
-import org.eclipse.rdf4j.sparqlbuilder.core.query.Queries
-import org.eclipse.rdf4j.sparqlbuilder.graphpattern.GraphPattern
-import org.eclipse.rdf4j.sparqlbuilder.graphpattern.GraphPatterns
-import org.eclipse.rdf4j.sparqlbuilder.graphpattern.TriplePattern
-import org.eclipse.rdf4j.sparqlbuilder.rdf
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf.iri
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf.literalOf
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf.literalOfType
-import org.eclipse.rdf4j.sparqlbuilder.rdf.RdfObject
-import org.eclipse.rdf4j.sparqlbuilder.rdf.RdfPredicate
-import org.eclipse.rdf4j.sparqlbuilder.rdf.RdfSubject
-
 import java.time.Instant
 import java.util.UUID
-import scala.util.chaining.scalaUtilChainingOps
 
 import dsp.valueobjects.UuidUtil
+import org.knora.sparqlbuilder.*
 import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.OntologyConstants
+import org.knora.webapi.messages.OntologyConstants.Xsd
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.ValuesValidator
-import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffTagAttributeV2
-import org.knora.webapi.messages.v2.responder.valuemessages.TextValueType
-import org.knora.webapi.messages.v2.responder.valuemessages.ValueContentV2
-import org.knora.webapi.slice.common.QueryBuilderHelper
+import org.knora.webapi.messages.v2.responder.standoffmessages.*
+import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.repo.rdf.Vocabulary.KnoraBase as KB
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
-object InsertValueQueryBuilder extends QueryBuilderHelper {
+object InsertValueQueryBuilder {
+
   def createValueQuery(
     dataNamedGraph: InternalIri,
     resourceIri: InternalIri,
@@ -57,728 +35,323 @@ object InsertValueQueryBuilder extends QueryBuilderHelper {
     creationDate: Instant,
     valueHasOrder: Option[Int] = None,
   ): Update = {
-    val value = valueInitial.toOntologySchema(InternalSchema)
+    val value        = valueInitial.toOntologySchema(InternalSchema)
+    val valueType    = value.valueType.toIri
+    val resource     = Iri.unsafeFrom(resourceIri.value)
+    val property     = Iri.unsafeFrom(propertyIri.toIri)
+    val newValue     = Iri.unsafeFrom(newValueIri.value)
+    val creator      = Iri.unsafeFrom(valueCreator.value)
+    val created      = Literal.dateTime(creationDate)
+    val currentValue = newUuidOrCurrentIri.toOption
+    val valueUuid    = newUuidOrCurrentIri.fold(uuidLiteral, _ => Variable("currentValueUuid"))
+    val links        = linkUpdates.zipWithIndex.map(LinkUpdate(_, _))
 
-    val dataGraphVar = variable("dataNamedGraph")
-    val resourceVar  = variable("resource")
-    val currentVar   = variable("currentValue")
-
-    val resource = iri(resourceIri.value)
-    val property = iri(propertyIri.toString)
-    val valueIri = iri(newValueIri.value)
-
-    val currentValue     = newUuidOrCurrentIri.toOption
-    val currentVarOpt    = currentValue.map(_ => currentVar)
-    val currentValueUUID = variable("currentValueUuid")
-    val newValueUUID     = newUuidOrCurrentIri.map(_ => currentValueUUID)
-
-    val resourceLastModDate = variable("resourceLastModificationDate")
-    val nextOrder           = variable("nextOrder")
-
-    // Build delete patterns
-    val deletePatterns = buildDeletePatterns(
-      resourceVar,
-      property,
-      resourceLastModDate,
-      linkUpdates,
-      currentVarOpt,
-      currentValueUUID,
+    Update(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+               |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+               |PREFIX owl: <http://www.w3.org/2002/07/owl#>
+               |
+               |DELETE {
+               |  GRAPH ?dataNamedGraph {
+               |    ?resource knora-base:lastModificationDate ?resourceLastModificationDate .
+               |    ${sparql"""|?resource $property ?currentValue .
+                               |?currentValue knora-base:valueHasUUID ?currentValueUuid ;
+                               |  knora-base:hasPermissions ?currentValuePermissions .""".when(currentValue.isDefined)}
+               |    ${links.flatMap(deletedLinkTriples).joinLines}
+               |  }
+               |}
+               |INSERT {
+               |  GRAPH ?dataNamedGraph {
+               |    ?resource knora-base:lastModificationDate $created .
+               |    $resource $property $newValue .
+               |    $newValue a ${Iri.unsafeFrom(valueType)} ;
+               |      knora-base:isDeleted false ;
+               |      knora-base:valueHasString ${Literal.string(value.valueHasString)} ;
+               |      knora-base:attachedToUser $creator ;
+               |      knora-base:hasPermissions ${Literal.string(valuePermissions)} ;
+               |      knora-base:valueHasOrder ?nextOrder ;
+               |      knora-base:valueCreationDate $created ;
+               |      knora-base:valueHasUUID $valueUuid .
+               |    ${sparql"$newValue knora-base:previousValue ?currentValue .".when(currentValue.isDefined)}
+               |    ${value.comment.whenSome(c => sparql"$newValue knora-base:valueHasComment ${Literal.string(c)} .")}
+               |    ${typeSpecificTriples(newValue, value)}
+               |    ${links.flatMap(insertedLinkTriples(_, resource, created, creator)).joinLines}
+               |  }
+               |}
+               |WHERE {
+               |  BIND(IRI(${Literal.string(dataNamedGraph.value)}) AS ?dataNamedGraph)
+               |  BIND(IRI(${Literal.string(resourceIri.value)}) AS ?resource)
+               |  ${currentValue.whenSome(iri => sparql"BIND(IRI(${Literal.string(iri.value)}) AS ?currentValue)")}
+               |  ?resource a ?resourceClass ;
+               |    knora-base:isDeleted false .
+               |  ?resourceClass rdfs:subClassOf* knora-base:Resource .
+               |  OPTIONAL { ?resource knora-base:lastModificationDate ?resourceLastModificationDate . }
+               |  BIND(IRI(${Literal.string(propertyIri.toIri)}) AS ?property)
+               |  BIND(IRI(${Literal.string(valueType)}) AS ?valueType)
+               |  ?property knora-base:objectClassConstraint ?propertyRange .
+               |  ?valueType rdfs:subClassOf* ?propertyRange .
+               |  ?resourceClass rdfs:subClassOf* ?restriction .
+               |  ?restriction a owl:Restriction ;
+               |    owl:onProperty ?property .
+               |  ${sparql"""|?resource ?property ?currentValue .
+                             |?currentValue a ?currentValueType .
+                             |?currentValueType rdfs:subClassOf* knora-base:Value .
+                             |?currentValue knora-base:isDeleted false ;
+                             |  knora-base:valueHasUUID ?currentValueUuid ;
+                             |  knora-base:hasPermissions ?currentValuePermissions .""".when(currentValue.isDefined)}
+               |  ${listNodeExists(value)}
+               |  ${links.filter(_.update.linkTargetExists).flatMap(linkPreconditions).joinLines}
+               |  ${(currentValue, valueHasOrder) match {
+          case (Some(_), _)        => keepCurrentOrder
+          case (None, Some(order)) => sparql"BIND(${Literal.int(order)} AS ?nextOrder)"
+          case (None, None)        => appendAfterHighestOrder(resource, property)
+        }}
+               |}""".render,
     )
-
-    // Build insert patterns
-    val insertPatterns = buildInsertPatterns(
-      resource,
-      resourceVar,
-      property,
-      valueIri,
-      newValueUUID,
-      value,
-      linkUpdates,
-      valueCreator,
-      valuePermissions,
-      creationDate,
-      nextOrder,
-      currentVarOpt,
-    )
-
-    // Build where clause
-    val wherePatterns = buildWhereClause(
-      dataNamedGraph.value,
-      dataGraphVar,
-      resourceIri.value,
-      resourceVar,
-      value,
-      linkUpdates,
-      resourceLastModDate,
-      nextOrder,
-      resourceIri,
-      propertyIri.toIri,
-      currentVar,
-      currentValue,
-      currentValueUUID,
-      valueHasOrder,
-    )
-
-    val query = Queries
-      .MODIFY()
-      .from(dataGraphVar)
-      .delete(deletePatterns*)
-      .into(dataGraphVar)
-      .insert(insertPatterns*)
-      .where(wherePatterns*)
-      .prefix(KB.NS, RDF.NS, RDFS.NS, XSD.NS, OWL.NS)
-
-    Update(query.getQueryString())
   }
 
-  private def buildDeletePatterns(
-    resource: Variable,
-    property: rdf.Iri,
-    resourceLastModDate: Variable,
-    linkUpdates: Seq[SparqlTemplateLinkUpdate],
-    currentValue: Option[Variable],
-    currentValueUUID: Variable,
-  ): List[TriplePattern] = {
-    val resourceModPattern = resource.has(KB.lastModificationDate, resourceLastModDate)
+  private val keepCurrentOrder: Fragment =
+    sparql"""|OPTIONAL { ?currentValue knora-base:valueHasOrder ?existingOrder . }
+             |BIND(IF(BOUND(?existingOrder), ?existingOrder, 0) AS ?nextOrder)"""
 
-    val currentValuePatterns = currentValue.toList.flatMap { currentValue =>
-      List(
-        resource.has(property, currentValue),
-        currentValue.has(KB.valueHasUUID, currentValueUUID),
-        currentValue.has(KB.hasPermissions, variable("currentValuePermissions")),
-      )
-    }
+  private def appendAfterHighestOrder(resource: Iri, property: Iri): Fragment =
+    sparql"""|{
+             |  SELECT (MAX(?order) AS ?maxOrder) (IF(BOUND(?maxOrder), ?maxOrder + 1, 0) AS ?nextOrder)
+             |  WHERE {
+             |    $resource $property ?otherValue .
+             |    ?otherValue knora-base:valueHasOrder ?order ;
+             |      knora-base:isDeleted false .
+             |  }
+             |}"""
 
-    val linkValueDeletePatterns = linkUpdates.zipWithIndex.flatMap { case (linkUpdate, index) =>
-      val deleteDirectLink = Option.when(linkUpdate.deleteDirectLink) {
-        resource.has(iri(linkUpdate.linkPropertyIri.toString), iri(linkUpdate.linkTargetIri))
-      }
-
-      val linkValueExists = Option.when(linkUpdate.linkValueExists) {
-        val linkValue            = variable(s"linkValue$index")
-        val linkValueUUID        = variable(s"linkValueUUID$index")
-        val linkValuePermissions = variable(s"linkValuePermissions$index")
-
-        List(
-          resource.has(iri(linkUpdate.linkPropertyIri.toString + "Value"), linkValue),
-          linkValue.has(KB.valueHasUUID, linkValueUUID),
-          linkValue.has(KB.hasPermissions, linkValuePermissions),
-        )
-      }
-
-      deleteDirectLink.toList ++ linkValueExists.toList.flatten
-    }.toList
-
-    resourceModPattern :: currentValuePatterns ::: linkValueDeletePatterns
+  private def listNodeExists(value: ValueContentV2): Fragment = value match {
+    case list: HierarchicalListValueContentV2 =>
+      sparql"${Iri.unsafeFrom(list.valueHasListNode)} a knora-base:ListNode ."
+    case _ => Fragment.empty
   }
 
-  private def buildInsertPatterns(
-    resource: rdf.Iri,
-    resourceVar: Variable,
-    property: rdf.Iri,
-    valueIri: rdf.Iri,
-    valueUUID: Either[UUID, Variable],
-    value: ValueContentV2,
-    linkUpdates: Seq[SparqlTemplateLinkUpdate],
-    valueCreator: InternalIri,
-    valuePermissions: String,
-    creationDate: Instant,
-    nextOrder: Variable,
-    currentValue: Option[Variable],
-  ): List[TriplePattern] = {
-    // Resource modification date
-    val resourceModPattern =
-      resourceVar.has(KB.lastModificationDate, literalOfType(creationDate.toString, XSD.DATETIME))
+  private final case class LinkUpdate(update: SparqlTemplateLinkUpdate, index: Int) {
+    val property: Iri                  = Iri.unsafeFrom(update.linkPropertyIri.toIri)
+    val linkValueProperty: Iri         = Iri.unsafeFrom(update.linkPropertyIri.toIri + "Value")
+    val target: Iri                    = Iri.unsafeFrom(update.linkTargetIri)
+    val newLinkValue: Iri              = Iri.unsafeFrom(update.newLinkValueIri.value)
+    val linkValue: Variable            = Variable(s"linkValue$index")
+    val linkValueUuid: Variable        = Variable(s"linkValueUUID$index")
+    val linkValuePermissions: Variable = Variable(s"linkValuePermissions$index")
+  }
 
-    // Basic value pattern
-    val baseValuePattern = valueIri
-      .isA(iri(value.valueType.toString))
-      .andHas(KB.isDeleted, literalOf(false))
-      .andHas(KB.valueHasString, literalOf(value.valueHasString))
-
-    val baseValuePatternWithUUID =
-      valueUUID.fold(
-        uuid => baseValuePattern.andHas(KB.valueHasUUID, literalOf(UuidUtil.base64Encode(uuid))),
-        variable => baseValuePattern.andHas(KB.valueHasUUID, variable),
-      )
-
-    val base2 = valueIri
-      .hasOptional(KB.valueHasComment, value.comment.map(literalOf))
-      .fold(valueIri.has(KB.attachedToUser, iri(valueCreator.value)))(
-        _.andHas(KB.attachedToUser, iri(valueCreator.value)),
-      )
-      .andHas(KB.hasPermissions, literalOf(valuePermissions))
-      .andHas(KB.valueHasOrder, nextOrder)
-      .andHas(KB.valueCreationDate, literalOfType(creationDate.toString, XSD.DATETIME))
-
-    // Type-specific patterns
-    val typeSpecificPatterns = buildTypeSpecificPatterns(valueIri, value)
-
-    // Link patterns
-    val linkPatterns = buildLinkPatterns(resource, linkUpdates, creationDate, valueCreator)
-
-    // Resource to value link
-    val resourceValuePattern = resource.has(property, valueIri)
-    val previousValuePattern = currentValue.toList.map(valueIri.has(KB.previousValue, _))
-
+  private def deletedLinkTriples(link: LinkUpdate): List[Fragment] = {
+    import link.*
     List(
-      List(resourceModPattern),
-      List(baseValuePatternWithUUID),
-      previousValuePattern,
-      typeSpecificPatterns,
-      List(base2),
-      linkPatterns,
-      List(resourceValuePattern),
-    ).fold(List[TriplePattern]())(_ ::: _)
+      Option.when(update.deleteDirectLink)(sparql"?resource $property $target ."),
+      Option.when(update.linkValueExists)(
+        sparql"""|?resource $linkValueProperty $linkValue .
+                 |$linkValue knora-base:valueHasUUID $linkValueUuid ;
+                 |  knora-base:hasPermissions $linkValuePermissions .""",
+      ),
+    ).flatten
   }
 
-  private def buildTypeSpecificPatterns(
-    valueIri: rdf.Iri,
-    value: ValueContentV2,
-  ): List[TriplePattern] = {
-    import org.knora.webapi.messages.v2.responder.valuemessages.*
+  private def insertedLinkTriples(
+    link: LinkUpdate,
+    resource: Iri,
+    created: Literal,
+    valueCreator: Iri,
+  ): List[Fragment] = {
+    import link.*
+    val isDeleted = update.newReferenceCount == 0
+    val uuid      = if (update.linkValueExists) linkValueUuid else Literal.string(UuidUtil.makeRandomBase64EncodedUuid)
+    List(
+      Option.when(update.insertDirectLink)(sparql"$resource $property $target ."),
+      Some(
+        sparql"""|$resource $linkValueProperty $newLinkValue .
+                 |$newLinkValue a knora-base:LinkValue ;
+                 |  rdf:subject $resource ;
+                 |  rdf:predicate $property ;
+                 |  rdf:object $target ;
+                 |  knora-base:valueHasString ${Literal.string(update.linkTargetIri)} ;
+                 |  knora-base:valueHasRefCount ${Literal.int(update.newReferenceCount)} ;
+                 |  knora-base:isDeleted ${Literal.bool(isDeleted)} ;
+                 |  knora-base:valueCreationDate $created ;
+                 |  knora-base:attachedToUser ${Iri.unsafeFrom(update.newLinkValueCreator)} ;
+                 |  knora-base:hasPermissions ${Literal.string(update.newLinkValuePermissions)} ;
+                 |  knora-base:valueHasUUID $uuid .""",
+      ),
+      Option.when(update.linkValueExists)(sparql"$newLinkValue knora-base:previousValue $linkValue ."),
+      Option.when(isDeleted)(
+        sparql"""|$newLinkValue knora-base:deleteDate $created ;
+                 |  knora-base:deletedBy $valueCreator .""",
+      ),
+    ).flatten
+  }
 
-    // Scalar datatypes here (integer, decimal, uri, interval bounds, timestamp) are emitted with an explicit
-    // datatype. The v3 bulk-import path re-types the same literals to match this:
-    // OntologyTransformer.canonicalizeScalarLiterals. See docs/development/text-value-type-parity.md.
-    value match {
-      case textValue: TextValueContentV2 =>
-        buildTextValuePatterns(valueIri, textValue)
-      case intValue: IntegerValueContentV2 =>
-        List(valueIri.has(KB.valueHasInteger, literalOf(intValue.valueHasInteger)))
-      case decimalValue: DecimalValueContentV2 =>
-        List(
-          valueIri.has(
-            KB.valueHasDecimal,
-            literalOfType(ValuesValidator.canonicalDecimal(decimalValue.valueHasDecimal), XSD.DECIMAL),
+  private def linkPreconditions(link: LinkUpdate): List[Fragment] = {
+    import link.*
+    List(
+      Option.when(update.insertDirectLink)(targetHasExpectedClass(link)),
+      Some(
+        if (update.directLinkExists) sparql"?resource $property $target ."
+        else sparql"MINUS { ?resource $property $target . }",
+      ),
+      Some(if (update.linkValueExists) currentLinkValueMatches(link) else linkValueIsAbsent(link)),
+    ).flatten
+  }
+
+  private def targetHasExpectedClass(link: LinkUpdate): Fragment = {
+    import link.*
+    val targetClass   = Variable(s"linkTargetClass$index")
+    val expectedClass = Variable(s"expectedTargetClass$index")
+    sparql"""|$target a $targetClass ;
+             |  knora-base:isDeleted false .
+             |$targetClass rdfs:subClassOf* knora-base:Resource .
+             |$property knora-base:objectClassConstraint $expectedClass .
+             |$targetClass rdfs:subClassOf* $expectedClass ."""
+  }
+
+  private def currentLinkValueMatches(link: LinkUpdate): Fragment = {
+    import link.*
+    sparql"""|?resource $linkValueProperty $linkValue .
+             |$linkValue a knora-base:LinkValue ;
+             |  rdf:subject ?resource ;
+             |  rdf:predicate $property ;
+             |  rdf:object $target ;
+             |  knora-base:valueHasRefCount ${Literal.int(update.currentReferenceCount)} ;
+             |  knora-base:isDeleted false ;
+             |  knora-base:valueHasUUID $linkValueUuid ;
+             |  knora-base:hasPermissions $linkValuePermissions ."""
+  }
+
+  private def linkValueIsAbsent(link: LinkUpdate): Fragment = {
+    import link.*
+    sparql"""|MINUS {
+             |  ?resource $linkValueProperty $linkValue .
+             |  $linkValue a knora-base:LinkValue ;
+             |    rdf:subject ?resource ;
+             |    rdf:predicate $property ;
+             |    rdf:object $target ;
+             |    knora-base:isDeleted false .
+             |}"""
+  }
+
+  private def typeSpecificTriples(value: Iri, content: ValueContentV2): Fragment = content match {
+    case v: TextValueContentV2    => textTriples(value, v)
+    case v: IntegerValueContentV2 => sparql"$value knora-base:valueHasInteger ${Literal.int(v.valueHasInteger)} ."
+    case v: DecimalValueContentV2 =>
+      sparql"$value knora-base:valueHasDecimal ${canonicalDecimal(v.valueHasDecimal)} ."
+    case v: BooleanValueContentV2 => sparql"$value knora-base:valueHasBoolean ${Literal.bool(v.valueHasBoolean)} ."
+    case v: UriValueContentV2     => sparql"$value knora-base:valueHasUri ${Literal.anyUri(v.valueHasUri)} ."
+    case v: DateValueContentV2    =>
+      sparql"""|$value knora-base:valueHasStartJDN ${Literal.int(v.valueHasStartJDN)} ;
+               |  knora-base:valueHasEndJDN ${Literal.int(v.valueHasEndJDN)} ;
+               |  knora-base:valueHasStartPrecision ${Literal.string(v.valueHasStartPrecision.toString)} ;
+               |  knora-base:valueHasEndPrecision ${Literal.string(v.valueHasEndPrecision.toString)} ;
+               |  knora-base:valueHasCalendar ${Literal.string(v.valueHasCalendar.toString)} ."""
+    case v: ColorValueContentV2            => sparql"$value knora-base:valueHasColor ${Literal.string(v.valueHasColor)} ."
+    case v: GeomValueContentV2             => sparql"$value knora-base:valueHasGeometry ${Literal.string(v.valueHasGeometry)} ."
+    case v: FileValueContentV2             => fileTriples(value, v)
+    case v: HierarchicalListValueContentV2 =>
+      sparql"$value knora-base:valueHasListNode ${Iri.unsafeFrom(v.valueHasListNode)} ."
+    case v: IntervalValueContentV2 =>
+      sparql"""|$value knora-base:valueHasIntervalStart ${canonicalDecimal(v.valueHasIntervalStart)} ;
+               |  knora-base:valueHasIntervalEnd ${canonicalDecimal(v.valueHasIntervalEnd)} ."""
+    case v: TimeValueContentV2    => sparql"$value knora-base:valueHasTimeStamp ${Literal.dateTime(v.valueHasTimeStamp)} ."
+    case v: GeonameValueContentV2 =>
+      sparql"$value knora-base:valueHasGeonameCode ${Literal.string(v.valueHasGeonameCode)} ."
+    case v: GeolocationValueContentV2 =>
+      sparql"$value knora-base:valueHasGeolocation ${Literal.string(v.valueHasGeolocation)} ."
+    case v: RegionPreviewValueContentV2 =>
+      sparql"$value knora-base:isRegionPreviewOf ${Iri.unsafeFrom(v.regionIri.value)} ."
+    case _: LinkValueContentV2 | _: DeletedValueContentV2 => Fragment.empty
+  }
+
+  private def textTriples(value: Iri, text: TextValueContentV2): Fragment = {
+    val textValueType = Iri.unsafeFrom(TextValueType.hasTextValueTypeIri(text.textValueType))
+    val markup        = Option.when(text.standoff.nonEmpty)(text)
+    Fragments.combine(
+      Some(sparql"$value knora-base:hasTextValueType $textValueType ."),
+      text.valueHasLanguage.map(l => sparql"$value knora-base:valueHasLanguage ${Literal.string(l)} ."),
+      markup.flatMap(_.mappingIri).map(m => sparql"$value knora-base:valueHasMapping ${Iri.unsafeFrom(m.value)} ."),
+      markup
+        .flatMap(_.computedMaxStandoffStartIndex)
+        .map(i => sparql"$value knora-base:valueHasMaxStandoffStartIndex ${Literal.int(i)} ."),
+      markup
+        .flatMap(_.computedValueHasXml)
+        .map(xml => sparql"$value knora-base:valueHasXml ${Literal.string(xml)} ."),
+      markup.map(standoffTriples(value, _)),
+    )
+  }
+
+  private[webapi] def standoffTriples(value: Iri, text: TextValueContentV2): Fragment =
+    text
+      .prepareForSparqlInsert(value.value)
+      .map { tag =>
+        val node   = tag.standoffNode
+        val tagIri = Iri.unsafeFrom(tag.standoffTagInstanceIri)
+        Fragments.combine(
+          Some(
+            sparql"""|$value knora-base:valueHasStandoff $tagIri .
+                     |$tagIri a ${Iri.unsafeFrom(node.standoffTagClassIri.toIri)} ;
+                     |  knora-base:standoffTagHasStartIndex ${Literal.int(node.startIndex)} ;
+                     |  knora-base:standoffTagHasUUID ${uuidLiteral(node.uuid)} ;
+                     |  knora-base:standoffTagHasStart ${Literal.int(node.startPosition)} ;
+                     |  knora-base:standoffTagHasEnd ${Literal.int(node.endPosition)} .""",
+          ),
+          tag.startParentIri.map(p => sparql"$tagIri knora-base:standoffTagHasStartParent ${Iri.unsafeFrom(p)} ."),
+          tag.endParentIri.map(p => sparql"$tagIri knora-base:standoffTagHasEndParent ${Iri.unsafeFrom(p)} ."),
+          node.endIndex.map(i => sparql"$tagIri knora-base:standoffTagHasEndIndex ${Literal.int(i)} ."),
+          node.originalXMLID.map(id => sparql"$tagIri knora-base:standoffTagHasOriginalXMLID ${Literal.string(id)} ."),
+          Option.when(node.attributes.nonEmpty)(
+            node.attributes
+              .map(a => sparql"$tagIri ${Iri.unsafeFrom(a.standoffPropertyIri.toIri)} ${attributeValue(a)} .")
+              .joinLines,
           ),
         )
-      case booleanValue: BooleanValueContentV2 =>
-        List(valueIri.has(KB.valueHasBoolean, literalOf(booleanValue.valueHasBoolean)))
-      case uriValue: UriValueContentV2 =>
-        List(valueIri.has(KB.valueHasUri, literalOfType(uriValue.valueHasUri, XSD.ANYURI)))
-      case dateValue: DateValueContentV2 =>
-        buildDateValuePatterns(valueIri, dateValue)
-      case colorValue: ColorValueContentV2 =>
-        List(valueIri.has(KB.valueHasColor, literalOf(colorValue.valueHasColor)))
-      case geometryValue: GeomValueContentV2 =>
-        List(valueIri.has(KB.valueHasGeometry, literalOf(geometryValue.valueHasGeometry)))
-      case fileValue: FileValueContentV2 =>
-        buildFileValuePatterns(valueIri, fileValue)
-      case listValue: HierarchicalListValueContentV2 =>
-        List(valueIri.has(KB.valueHasListNode, iri(listValue.valueHasListNode.toString)))
-      case intervalValue: IntervalValueContentV2 =>
-        List(
-          valueIri
-            .has(
-              KB.valueHasIntervalStart,
-              literalOfType(ValuesValidator.canonicalDecimal(intervalValue.valueHasIntervalStart), XSD.DECIMAL),
-            )
-            .andHas(
-              KB.valueHasIntervalEnd,
-              literalOfType(ValuesValidator.canonicalDecimal(intervalValue.valueHasIntervalEnd), XSD.DECIMAL),
-            ),
-        )
-      case timeValue: TimeValueContentV2 =>
-        List(valueIri.has(KB.valueHasTimeStamp, literalOfType(timeValue.valueHasTimeStamp.toString, XSD.DATETIME)))
-      case geonameValue: GeonameValueContentV2 =>
-        List(valueIri.has(KB.valueHasGeonameCode, literalOf(geonameValue.valueHasGeonameCode)))
-      case geolocationValue: GeolocationValueContentV2 =>
-        List(valueIri.has(KB.valueHasGeolocation, literalOf(geolocationValue.valueHasGeolocation)))
-      case regionPreviewValue: RegionPreviewValueContentV2 =>
-        List(valueIri.has(KB.isRegionPreviewOf, iri(regionPreviewValue.regionIri.value)))
-      case _: LinkValueContentV2    => List.empty
-      case _: DeletedValueContentV2 => List.empty
-    }
+      }
+      .joinLines
+
+  private def attributeValue(attribute: StandoffTagAttributeV2): Iri | Literal = attribute match {
+    case a: StandoffTagIriAttributeV2               => Iri.unsafeFrom(a.value)
+    case a: StandoffTagUriAttributeV2               => Literal.anyUri(a.value)
+    case a: StandoffTagInternalReferenceAttributeV2 => Iri.unsafeFrom(a.value)
+    case a: StandoffTagStringAttributeV2            => Literal.string(a.value)
+    case a: StandoffTagIntegerAttributeV2           => Literal.int(a.value)
+    case a: StandoffTagDecimalAttributeV2           => Literal.decimal(a.value)
+    case a: StandoffTagBooleanAttributeV2           => Literal.bool(a.value)
+    case a: StandoffTagTimeAttributeV2              => Literal.dateTime(a.value)
   }
 
-  private def buildTextValuePatterns(
-    valueIri: rdf.Iri,
-    textValue: org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2,
-  ): List[TriplePattern] = {
-    val languagePattern = textValue.valueHasLanguage.toList.map { lang =>
-      valueIri.has(KB.valueHasLanguage, literalOf(lang))
-    }
-
-    // hasTextValueType via the shared TextValueType.hasTextValueTypeIri. See text-value-type-parity.md.
-    val textValueTypePattern = List(valueIri.has(KB.hasTextValueType, textValueTypeIri(textValue.textValueType)))
-
-    if (textValue.standoff.nonEmpty) {
-      val mappingPattern = textValue.mappingIri.map { mappingIri =>
-        valueIri.has(KB.valueHasMapping, iri(mappingIri.toString))
-      }.toList
-
-      val maxIndexPattern = textValue.computedMaxStandoffStartIndex.map { maxIndex =>
-        valueIri.has(KB.valueHasMaxStandoffStartIndex, literalOf(maxIndex))
-      }.toList
-
-      val xmlPattern = textValue.computedValueHasXml.map { xml =>
-        valueIri.has(KB.valueHasXml, literalOf(xml))
-      }.toList
-
-      val standoffPatterns = buildStandoffPatterns(valueIri, textValue)
-
-      languagePattern ::: textValueTypePattern ::: mappingPattern ::: maxIndexPattern ::: xmlPattern ::: standoffPatterns
-    } else {
-      languagePattern ::: textValueTypePattern
-    }
+  private def fileTriples(value: Iri, content: FileValueContentV2): Fragment = {
+    val file              = content.fileValue
+    val (dimX, dimY)      = dimensions(content)
+    val externalUrl       = Option(content).collect { case v: StillImageExternalFileValueContentV2 => v.externalUrl }
+    val pageCount         = Option(content).collect { case v: DocumentFileValueContentV2 => v.pageCount }.flatten
+    val authorshipTriples =
+      file.authorship.toList.flatten.map(a => sparql"$value knora-base:hasAuthorship ${Literal.string(a.value)} .")
+    (List(
+      Some(
+        sparql"""|$value knora-base:internalFilename ${Literal.string(file.internalFilename)} ;
+                 |  knora-base:internalMimeType ${Literal.string(file.internalMimeType)} .""",
+      ),
+      file.originalFilename.map(n => sparql"$value knora-base:originalFilename ${Literal.string(n)} ."),
+      file.originalMimeType.map(m => sparql"$value knora-base:originalMimeType ${Literal.string(m)} ."),
+      file.copyrightHolder.map(c => sparql"$value knora-base:hasCopyrightHolder ${Literal.string(c.value)} ."),
+      file.licenseIri.map(l => sparql"$value knora-base:hasLicense ${Iri.unsafeFrom(l.value)} ."),
+      dimX.map(x => sparql"$value knora-base:dimX ${Literal.int(x)} ."),
+      dimY.map(y => sparql"$value knora-base:dimY ${Literal.int(y)} ."),
+      externalUrl.map(u => sparql"$value knora-base:externalUrl ${Literal.string(u.value.toString)} ."),
+      pageCount.map(c => sparql"$value knora-base:pageCount ${Literal.int(c)} ."),
+    ).flatten ++ authorshipTriples).joinLines
   }
 
-  // The knora-base:hasTextValueType IRI for a text value, via the shared TextValueType.hasTextValueTypeIri.
-  // TextValueContentV2.getTextValue never parses a payload to UndefinedTextType, so the shared mapping's loud
-  // failure on that case guards an invariant rather than a reachable path.
-  private def textValueTypeIri(textValueType: TextValueType): rdf.Iri =
-    iri(TextValueType.hasTextValueTypeIri(textValueType))
-
-  private def standoffAttributeToRdfValue(
-    attr: org.knora.webapi.messages.v2.responder.standoffmessages.StandoffTagAttributeV2,
-  ): RdfObject = {
-    import org.knora.webapi.messages.v2.responder.standoffmessages._
-
-    attr match {
-      case iriAttr: StandoffTagIriAttributeV2           => iri(iriAttr.value)
-      case uri: StandoffTagUriAttributeV2               => literalOfType(uri.value, XSD.ANYURI)
-      case ref: StandoffTagInternalReferenceAttributeV2 => iri(ref.value)
-      case str: StandoffTagStringAttributeV2            => literalOf(str.value)
-      case int: StandoffTagIntegerAttributeV2           => literalOf(int.value)
-      case dec: StandoffTagDecimalAttributeV2           => literalOfType(dec.value.toString, XSD.DECIMAL)
-      case bool: StandoffTagBooleanAttributeV2          => literalOf(bool.value)
-      case time: StandoffTagTimeAttributeV2             => literalOfType(time.value.toString, XSD.DATETIME)
-    }
+  private def dimensions(content: FileValueContentV2): (Option[Int], Option[Int]) = content match {
+    case v: StillImageFileValueContentV2 => (Some(v.dimX), Some(v.dimY))
+    case v: DocumentFileValueContentV2   => (v.dimX, v.dimY)
+    case _                               => (None, None)
   }
 
-  // Package-private (`private[webapi]`) rather than `private` so the standoff-emission equivalence test can compare
-  // this canonical standoff RDF against the import transformer's own emission.
-  private[webapi] def buildStandoffPatterns(
-    valueIri: rdf.Iri,
-    textValue: org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2,
-  ): List[TriplePattern] = {
-    import dsp.valueobjects.UuidUtil
+  private def canonicalDecimal(value: BigDecimal): Literal =
+    Literal.typed(ValuesValidator.canonicalDecimal(value), Iri.unsafeFrom(Xsd.Decimal))
 
-    if (textValue.standoff.nonEmpty) {
-      // Follow Twirl template lines 100-161: Create standoff nodes for each standoff tag
-      val standoffTags = textValue.prepareForSparqlInsert(valueIri.getQueryString().replaceAll("[<>]", ""))
-
-      standoffTags.flatMap { createStandoff =>
-        val standoffTagIri = iri(createStandoff.standoffTagInstanceIri)
-
-        // Base pattern: valueHasStandoff connection
-        val valueHasStandoffPattern = valueIri.has(KB.valueHasStandoff, standoffTagIri)
-
-        // Build the standoff tag properties
-        val standoffPattern = standoffTagIri
-          .hasOptional(KB.standoffTagHasStartParent, createStandoff.startParentIri.map(iri))
-          .andHasOptional(
-            standoffTagIri,
-            KB.standoffTagHasOriginalXMLID,
-            createStandoff.standoffNode.originalXMLID.map(literalOf),
-          )
-          .andHasOptional(
-            standoffTagIri,
-            KB.standoffTagHasEndIndex,
-            createStandoff.standoffNode.endIndex.map(i => literalOf(i)),
-          )
-          .andHasOptional(standoffTagIri, KB.standoffTagHasEndParent, createStandoff.endParentIri.map(iri))
-          .andHasAllFn(createStandoff.standoffNode.attributes)((attr: StandoffTagAttributeV2) =>
-            (standoffTagIri, iri(attr.standoffPropertyIri.toString), standoffAttributeToRdfValue(attr)),
-          )
-          .andHas(standoffTagIri, KB.standoffTagHasStartIndex, literalOf(createStandoff.standoffNode.startIndex))
-          .andHas(KB.standoffTagHasUUID, literalOf(UuidUtil.base64Encode(createStandoff.standoffNode.uuid)))
-          .andHas(KB.standoffTagHasStart, literalOf(createStandoff.standoffNode.startPosition))
-          .andHas(KB.standoffTagHasEnd, literalOf(createStandoff.standoffNode.endPosition))
-          .andHas(RDF.TYPE, iri(createStandoff.standoffNode.standoffTagClassIri.toString))
-
-        List(valueHasStandoffPattern, standoffPattern)
-      }.toList
-    } else {
-      List.empty
-    }
-  }
-
-  private def buildDateValuePatterns(
-    valueIri: org.eclipse.rdf4j.sparqlbuilder.rdf.Iri,
-    dateValue: org.knora.webapi.messages.v2.responder.valuemessages.DateValueContentV2,
-  ): List[TriplePattern] =
-    List(
-      valueIri
-        .has(KB.valueHasStartJDN, literalOf(dateValue.valueHasStartJDN))
-        .andHas(KB.valueHasEndJDN, literalOf(dateValue.valueHasEndJDN))
-        .andHas(KB.valueHasStartPrecision, literalOf(dateValue.valueHasStartPrecision.toString))
-        .andHas(KB.valueHasEndPrecision, literalOf(dateValue.valueHasEndPrecision.toString))
-        .andHas(KB.valueHasCalendar, literalOf(dateValue.valueHasCalendar.toString)),
-    )
-
-  private def buildFileValuePatterns(
-    valueIri: org.eclipse.rdf4j.sparqlbuilder.rdf.Iri,
-    fileValue: org.knora.webapi.messages.v2.responder.valuemessages.FileValueContentV2,
-  ): List[TriplePattern] = {
-    val basePattern = valueIri
-      .has(KB.internalFilename, literalOf(fileValue.fileValue.internalFilename))
-      .andHas(KB.internalMimeType, literalOf(fileValue.fileValue.internalMimeType))
-
-    val withOptionalFields = fileValue.fileValue.originalFilename match {
-      case Some(originalFilename) => basePattern.andHas(KB.originalFilename, literalOf(originalFilename))
-      case None                   => basePattern
-    }
-
-    val withMimeType = fileValue.fileValue.originalMimeType match {
-      case Some(originalMimeType) => withOptionalFields.andHas(KB.originalMimeType, literalOf(originalMimeType))
-      case None                   => withOptionalFields
-    }
-
-    val withCopyright = fileValue.fileValue.copyrightHolder match {
-      case Some(copyrightHolder) => withMimeType.andHas(KB.hasCopyrightHolder, literalOf(copyrightHolder.value))
-      case None                  => withMimeType
-    }
-
-    val withLicense = fileValue.fileValue.licenseIri match {
-      case Some(licenseIri) => withCopyright.andHas(KB.hasLicense, iri(licenseIri.value))
-      case None             => withCopyright
-    }
-
-    val withAuthorship = fileValue.fileValue.authorship match {
-      case Some(authorshipList) =>
-        authorshipList.foldLeft(withLicense) { (pattern, author) =>
-          pattern.andHas(KB.hasAuthorship, literalOf(author.value))
-        }
-      case None => withLicense
-    }
-
-    // Add type-specific properties
-    val finalPattern = fileValue match {
-      case stillImage: org.knora.webapi.messages.v2.responder.valuemessages.StillImageFileValueContentV2 =>
-        withAuthorship.andHas(KB.dimX, literalOf(stillImage.dimX)).andHas(KB.dimY, literalOf(stillImage.dimY))
-      case stillImageExternal: org.knora.webapi.messages.v2.responder.valuemessages.StillImageExternalFileValueContentV2 =>
-        withAuthorship.andHas(KB.externalUrl, literalOf(stillImageExternal.externalUrl.value.toString))
-      case document: org.knora.webapi.messages.v2.responder.valuemessages.DocumentFileValueContentV2 =>
-        val withDimensions = (document.dimX, document.dimY) match {
-          case (Some(dimX), Some(dimY)) =>
-            withAuthorship.andHas(KB.dimX, literalOf(dimX)).andHas(KB.dimY, literalOf(dimY))
-          case (Some(dimX), None) => withAuthorship.andHas(KB.dimX, literalOf(dimX))
-          case (None, Some(dimY)) => withAuthorship.andHas(KB.dimY, literalOf(dimY))
-          case _                  => withAuthorship
-        }
-        document.pageCount match {
-          case Some(pageCount) => withDimensions.andHas(KB.pageCount, literalOf(pageCount))
-          case None            => withDimensions
-        }
-      case _ => withAuthorship
-    }
-
-    List(finalPattern)
-  }
-
-  private def buildLinkPatterns(
-    resource: org.eclipse.rdf4j.sparqlbuilder.rdf.Iri,
-    linkUpdates: Seq[SparqlTemplateLinkUpdate],
-    creationDate: Instant,
-    valueCreator: InternalIri,
-  ): List[TriplePattern] =
-    linkUpdates.flatMap { linkUpdate =>
-      val directLink = if (linkUpdate.insertDirectLink) {
-        Some(resource.has(iri(linkUpdate.linkPropertyIri.toString), iri(linkUpdate.linkTargetIri)))
-      } else None
-
-      val isDeleted = linkUpdate.newReferenceCount == 0
-
-      val linkValue = iri(linkUpdate.newLinkValueIri.value)
-        .isA(KB.linkValue)
-        .andHas(RDF.SUBJECT, resource)
-        .andHas(RDF.PREDICATE, iri(linkUpdate.linkPropertyIri.toString))
-        .andHas(RDF.OBJECT, iri(linkUpdate.linkTargetIri))
-        .andHas(KB.valueHasString, literalOf(linkUpdate.linkTargetIri))
-        .andHas(KB.valueHasRefCount, literalOf(linkUpdate.newReferenceCount))
-        .andHas(KB.isDeleted, literalOf(isDeleted))
-        .andHas(KB.valueCreationDate, literalOfType(creationDate.toString, XSD.DATETIME))
-        .andHas(KB.attachedToUser, iri(linkUpdate.newLinkValueCreator))
-        .andHas(KB.hasPermissions, literalOf(linkUpdate.newLinkValuePermissions))
-        .pipe { linkValue =>
-          if (linkUpdate.linkValueExists) {
-            val linkValueIndex    = linkUpdates.indexOf(linkUpdate)
-            val linkValueUUID     = variable(s"linkValueUUID$linkValueIndex")
-            val previousLinkValue = variable(s"linkValue$linkValueIndex")
-            linkValue
-              .andHas(KB.previousValue, previousLinkValue)
-              .andHas(KB.valueHasUUID, linkValueUUID)
-          } else {
-            linkValue.andHas(KB.valueHasUUID, literalOf(UuidUtil.base64Encode(UUID.randomUUID())))
-          }
-        }
-        .pipe { linkValue =>
-          if (isDeleted) {
-            linkValue
-              .andHas(KB.deleteDate, literalOfType(creationDate.toString, XSD.DATETIME))
-              .andHas(KB.deletedBy, iri(valueCreator.value))
-          } else {
-            linkValue
-          }
-        }
-
-      val resourceToLinkValue =
-        resource.has(iri(linkUpdate.linkPropertyIri.toString + "Value"), iri(linkUpdate.newLinkValueIri.value))
-
-      List(directLink, Some(linkValue), Some(resourceToLinkValue)).flatten
-    }.toList
-
-  private def buildWhereClause(
-    dataNamedGraph: String,
-    dataNamedGraphVar: Variable,
-    resourceString: String,
-    resourceVar: Variable,
-    value: ValueContentV2,
-    linkUpdates: Seq[SparqlTemplateLinkUpdate],
-    resourceLastModDate: Variable,
-    nextOrder: Variable,
-    resourceIri: InternalIri,
-    propertyIri: String,
-    currentVar: Variable,
-    currentValue: Option[InternalIri],
-    currentValueUUID: Variable,
-    valueHasOrder: Option[Int],
-  ): List[GraphPattern] = {
-    val resourceClass = variable("resourceClass")
-    val valueType     = variable("valueType")
-    val propertyRange = variable("propertyRange")
-    val restriction   = variable("restriction")
-    val propertyVar   = variable("property")
-
-    val subClassOfPath = PropertyPathBuilder.of(RDFS.SUBCLASSOF).zeroOrMore.build()
-
-    // Add the BIND statements that are present in the Twirl template (lines 392, 410, 411)
-    val bindPatterns = List(
-      Expressions.bind(Expressions.function(SparqlFunction.IRI, literalOf(dataNamedGraph)), dataNamedGraphVar),
-      Expressions.bind(Expressions.function(SparqlFunction.IRI, literalOf(resourceString)), resourceVar),
-    ) ++ currentValue.toList.map { currentValue =>
-      Expressions.bind(Expressions.function(SparqlFunction.IRI, literalOf(currentValue.value)), currentVar)
-    }
-
-    val basicPatterns = List(
-      // Resource validation
-      resourceVar
-        .isA(resourceClass)
-        .andHas(KB.isDeleted, literalOf(false)),
-      resourceClass.has(subClassOfPath, KB.Resource),
-
-      // Optional resource last modification date
-      resourceVar.has(KB.lastModificationDate, resourceLastModDate).optional(),
-
-      // more bind
-      Expressions.bind(Expressions.function(SparqlFunction.IRI, literalOf(propertyIri)), propertyVar),
-      Expressions.bind(Expressions.function(SparqlFunction.IRI, literalOf(value.valueType.toString)), valueType),
-
-      // Property validation
-      propertyVar.has(iri(OntologyConstants.KnoraBase.ObjectClassConstraint), propertyRange),
-      valueType.has(subClassOfPath, propertyRange),
-
-      // Cardinality validation
-      resourceClass.has(subClassOfPath, restriction),
-      restriction
-        .isA(OWL.RESTRICTION)
-        .andHas(OWL.ONPROPERTY, propertyVar),
-    )
-
-    val currentValuePatterns = currentValue.toList.flatMap { _ =>
-      val currentValueType = variable("currentValueType")
-      List(
-        resourceVar.has(propertyVar, currentVar),
-        currentVar.has(RDF.TYPE, currentValueType),
-        currentValueType.has(subClassOfPath, KB.Value),
-        currentVar.has(KB.isDeleted, literalOf(false)),
-        currentVar.has(KB.valueHasUUID, currentValueUUID),
-        currentVar.has(KB.hasPermissions, variable("currentValuePermissions")),
-      )
-    }
-
-    // List node validation for hierarchical list values
-    val listNodeValidation = value match {
-      case listValue: org.knora.webapi.messages.v2.responder.valuemessages.HierarchicalListValueContentV2 =>
-        List(iri(listValue.valueHasListNode.toString).isA(iri(OntologyConstants.KnoraBase.ListNode)))
-      case _ => List.empty
-    }
-
-    // Link update validations
-    val linkValidations = linkUpdates.zipWithIndex.flatMap { case (linkUpdate, index) =>
-      if (linkUpdate.linkTargetExists) {
-        val linkTargetClass      = variable(s"linkTargetClass$index")
-        val expectedTargetClass  = variable(s"expectedTargetClass$index")
-        val linkValue            = variable(s"linkValue$index")
-        val linkValueUUID        = variable(s"linkValueUUID$index")
-        val linkValuePermissions = variable(s"linkValuePermissions$index")
-
-        val targetValidation = if (linkUpdate.insertDirectLink) {
-          List(
-            iri(linkUpdate.linkTargetIri)
-              .isA(linkTargetClass)
-              .andHas(KB.isDeleted, literalOf(false)),
-            linkTargetClass.has(subClassOfPath, KB.Resource),
-            iri(linkUpdate.linkPropertyIri.toString)
-              .has(iri(OntologyConstants.KnoraBase.ObjectClassConstraint), expectedTargetClass),
-            linkTargetClass.has(subClassOfPath, expectedTargetClass),
-          )
-        } else List.empty
-
-        val directLinkValidation = if (linkUpdate.directLinkExists) {
-          List(resourceVar.has(iri(linkUpdate.linkPropertyIri.toString), iri(linkUpdate.linkTargetIri)))
-        } else {
-          // Follow Twirl template lines 471-473: Make sure there is no such direct link (MINUS clause)
-          // Use MINUS pattern instead of filterNotExists for semantic equivalence
-          List(
-            GraphPatterns.minus(
-              resourceVar.has(iri(linkUpdate.linkPropertyIri.toString), iri(linkUpdate.linkTargetIri)),
-            ),
-          )
-        }
-
-        val linkValueValidation = if (linkUpdate.linkValueExists) {
-          List(
-            resourceVar.has(iri(linkUpdate.linkPropertyIri.toString + "Value"), linkValue),
-            linkValue
-              .isA(KB.linkValue)
-              .andHas(RDF.SUBJECT, resourceVar)
-              .andHas(RDF.PREDICATE, iri(linkUpdate.linkPropertyIri.toString))
-              .andHas(RDF.OBJECT, iri(linkUpdate.linkTargetIri))
-              .andHas(KB.valueHasRefCount, literalOf(linkUpdate.currentReferenceCount))
-              .andHas(KB.isDeleted, literalOf(false))
-              .andHas(KB.valueHasUUID, linkValueUUID)
-              .andHas(KB.hasPermissions, linkValuePermissions),
-          )
-        } else {
-          // Follow Twirl template lines 494-501: Make sure there is no such LinkValue (MINUS clause)
-          // Use MINUS pattern instead of filterNotExists for semantic equivalence
-          List(
-            GraphPatterns.minus(
-              resourceVar
-                .has(iri(linkUpdate.linkPropertyIri.toString + "Value"), linkValue)
-                .and(
-                  linkValue
-                    .isA(KB.linkValue)
-                    .andHas(RDF.SUBJECT, resourceVar)
-                    .andHas(RDF.PREDICATE, iri(linkUpdate.linkPropertyIri.toString))
-                    .andHas(RDF.OBJECT, iri(linkUpdate.linkTargetIri))
-                    .andHas(KB.isDeleted, literalOf(false)),
-                ),
-            ),
-          )
-        }
-
-        targetValidation ::: directLinkValidation ::: linkValueValidation
-      } else List.empty
-    }.toList
-
-    // Order calculation: different strategy for creates vs updates
-    val orderPatterns: List[GraphPattern] = currentValue match {
-      case Some(_) =>
-        // Update case: preserve the existing order from the current value.
-        // Uses OPTIONAL to handle values that may not have valueHasOrder (e.g. file values),
-        // falling back to 0 (matching the old Twirl template behavior).
-        val existingOrder = variable("existingOrder")
-        List(
-          GraphPatterns.optional(currentVar.has(KB.valueHasOrder, existingOrder)),
-          Expressions.bind(
-            Expressions.iff(Expressions.bound(existingOrder), existingOrder, literalOf(0)),
-            nextOrder,
-          ),
-        )
-      case None =>
-        valueHasOrder match {
-          case Some(explicitOrder) =>
-            List(bindExplicitOrder(explicitOrder, nextOrder))
-          case None =>
-            // Create case: append at end using MAX(order) + 1
-            val maxOrder   = variable("maxOrder")
-            val order      = variable("order")
-            val otherValue = variable("otherValue")
-            List(
-              GraphPatterns
-                .select()
-                .select(
-                  Expressions.max(order).as(maxOrder),
-                  Expressions
-                    .iff(
-                      Expressions.bound(maxOrder),
-                      Expressions.add(maxOrder, literalOf(1)),
-                      literalOf(0),
-                    )
-                    .as(nextOrder),
-                )
-                .where(
-                  iri(resourceIri.value).has(iri(propertyIri.toString), otherValue),
-                  otherValue.has(KB.valueHasOrder, order).andHas(KB.isDeleted, literalOf(false)),
-                ),
-            )
-        }
-    }
-
-    List(
-      bindPatterns,
-      basicPatterns,
-      currentValuePatterns,
-      listNodeValidation,
-      linkValidations,
-      orderPatterns,
-    ).fold(List[GraphPattern]())(_ ::: _)
-  }
+  private def uuidLiteral(uuid: UUID): Literal = Literal.string(UuidUtil.base64Encode(uuid))
 }
-
-/**
- * Extends the `Option` class to add the `andHas` method.
- *
- * This method allows adding a triple to an optional triple pattern if the object is defined.
- *
- * @param s The RDF subject of the optional triple pattern.
- * @param p The RDF predicate of the optional triple pattern.
- * @param o The RDF object of the optional triple pattern.
- * @return A `TriplePattern` object that represents the combined triple pattern.
- */
-extension (optTriplePattern: Option[TriplePattern])
-  def andHas(s: RdfSubject, p: RdfPredicate, o: RdfObject): TriplePattern =
-    optTriplePattern.fold(s.has(p, o))(_.andHas(p, o))
-
-/**
- * Extends the `Option` class to add the `andHasOptional` method.
- *
- * This method allows adding an optional triple to an optional triple pattern.
- *
- * @param s The RDF subject of the optional triple pattern.
- * @param p The RDF predicate of the optional triple pattern.
- * @param o The RDF object of the optional triple pattern.
- * @return An optional `TriplePattern` object that represents the combined triple pattern.
- */
-extension (optTriplePattern: Option[TriplePattern])
-  def andHasOptional(s: RdfSubject, p: RdfPredicate, o: Option[RdfObject]): Option[TriplePattern] =
-    (optTriplePattern, o) match {
-      case (Some(triplePattern), Some(obj)) => Some(triplePattern.andHas(p, obj))
-      case (Some(triplePattern), None)      => Some(triplePattern)
-      case (None, Some(obj))                => Some(s.has(p, obj))
-      case (None, None)                     => None
-    }
-
-/**
- * Extends the `RdfSubject` class to add the `hasOptional` method.
- *
- * This method allows adding an optional triple to a subject.
- *
- * @param p The RDF predicate of the optional triple pattern.
- * @param o The RDF object of the optional triple pattern.
- * @return An optional `TriplePattern` object that represents the combined triple pattern.
- */
-extension (s: RdfSubject)
-  def hasOptional(p: RdfPredicate, o: Option[RdfObject]): Option[TriplePattern] =
-    o.map(obj => s.has(p, obj))
-
-/**
- * Extends the `Option` class to add the `andHasAll` method.
- *
- * This method allows adding multiple triples to an optional triple pattern.
- *
- * @param in A sequence of items
- * @param fn A function that takes an item and returns a tuple of (RdfSubject, RdfPredicate, RdfObject)
- * @return An optional `TriplePattern` object that represents the combined triple patterns.
- */
-extension (optTriplePattern: Option[TriplePattern])
-  def andHasAllFn[A](in: Seq[A])(fn: A => (RdfSubject, RdfPredicate, RdfObject)): Option[TriplePattern] =
-    in.foldLeft(optTriplePattern) { (acc, item) =>
-      val (s, p, o) = fn(item)
-      val pattern   = acc.fold(s.has(p, o))(_.andHas(p, o))
-      Some(pattern)
-    }
