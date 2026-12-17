@@ -10,6 +10,7 @@ import zio.Task
 import zio.ZIO
 import zio.stream.ZStream
 
+import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.model.MaintenanceAction
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
@@ -82,7 +83,7 @@ final case class TopLeftCorrectionAction[A <: ProjectsWithBakfilesReport](
     asset: ReportAsset,
   ): IO[Option[Throwable], (Dimensions, InternalIri)] =
     for {
-      result <- triplestoreService.query(checkDimensionsQuery(project, asset.id)).asSomeError
+      result <- triplestoreService.query(TopLeftCorrectionAction.checkDimensionsQuery(project, asset.id)).asSomeError
       rowMap <- ZIO.fromOption(result.getFirstRow.map(_.rowMap))
       iri    <- ZIO.fromOption(rowMap.get("valueIri")).map(InternalIri.apply)
       width  <- ZIO.fromOption(rowMap.get("dimX").flatMap(_.toIntOption))
@@ -90,55 +91,50 @@ final case class TopLeftCorrectionAction[A <: ProjectsWithBakfilesReport](
       dim    <- ZIO.fromOption(Dimensions.from(width, height).toOption)
     } yield (dim, iri)
 
-  private def checkDimensionsQuery(project: KnoraProject, assetId: AssetId) = {
-    val projectGraph = ProjectService.projectDataNamedGraphV2(project)
-    Select(s"""
-              |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-              |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-              |
-              |SELECT ?valueIri ?dimX ?dimY
-              |  FROM <${projectGraph.value}>
-              |WHERE {
-              |  ?valueIri a knora-base:StillImageFileValue .
-              |  ?valueIri knora-base:internalFilename ?filename .
-              |  FILTER (strstarts(str(?filename), "$assetId"))
-              |  ?valueIri knora-base:dimX ?dimX .
-              |  ?valueIri knora-base:dimY ?dimY .
-              |}
-              |""".stripMargin)
-  }
-
   private def transposeImageDimensions(
     project: KnoraProject,
     stillImageFileValueIri: InternalIri,
   ): IO[Option[Throwable], Unit] =
-    triplestoreService.query(transposeUpdate(project, stillImageFileValueIri)).asSomeError
+    triplestoreService.query(TopLeftCorrectionAction.transposeUpdate(project, stillImageFileValueIri)).asSomeError
+}
 
-  private def transposeUpdate(project: KnoraProject, stillImageFileValueIri: InternalIri) = {
-    val projectGraph = ProjectService.projectDataNamedGraphV2(project)
-    Update(
-      s"""
-         |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-         |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-         |
-         |WITH <${projectGraph.value}>
-         |DELETE
-         |{
-         |  ?r knora-base:dimX ?oldX .
-         |  ?r knora-base:dimY ?oldY .
-         |}
-         |INSERT
-         |{
-         |  ?r knora-base:dimX ?oldY .
-         |  ?r knora-base:dimY ?oldX .
-         |}
-         |WHERE
-         |{
-         |  BIND (<${stillImageFileValueIri.value}> AS ?r)
-         |  ?r knora-base:dimX ?oldX .
-         |  ?r knora-base:dimY ?oldY .
-         |}
-         |""".stripMargin,
+object TopLeftCorrectionAction {
+
+  private[maintenance] def checkDimensionsQuery(project: KnoraProject, assetId: AssetId): Select =
+    Select(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |
+               |SELECT ?valueIri ?dimX ?dimY
+               |FROM ${projectGraph(project)}
+               |WHERE {
+               |  ?valueIri a knora-base:StillImageFileValue .
+               |  ?valueIri knora-base:internalFilename ?filename .
+               |  FILTER(STRSTARTS(STR(?filename), ${Literal.string(assetId.value)}))
+               |  ?valueIri knora-base:dimX ?dimX .
+               |  ?valueIri knora-base:dimY ?dimY .
+               |}""".render,
     )
-  }
+
+  private[maintenance] def transposeUpdate(project: KnoraProject, stillImageFileValueIri: InternalIri): Update =
+    Update(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |
+               |WITH ${projectGraph(project)}
+               |DELETE {
+               |  ?r knora-base:dimX ?oldX .
+               |  ?r knora-base:dimY ?oldY .
+               |}
+               |INSERT {
+               |  ?r knora-base:dimX ?oldY .
+               |  ?r knora-base:dimY ?oldX .
+               |}
+               |WHERE {
+               |  BIND(${Iri.unsafeFrom(stillImageFileValueIri.value)} AS ?r)
+               |  ?r knora-base:dimX ?oldX .
+               |  ?r knora-base:dimY ?oldY .
+               |}""".render,
+    )
+
+  private def projectGraph(project: KnoraProject): Iri =
+    Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
 }
