@@ -1,4 +1,4 @@
-import { type Meta, type StoryObj } from '@storybook/angular';
+import { componentWrapperDecorator, type Meta, type StoryObj } from '@storybook/angular';
 import { expect } from 'storybook/test';
 
 import { RepresentationErrorMessageComponent } from './representation-error-message.component';
@@ -6,6 +6,7 @@ import { RepresentationErrorMessageComponent } from './representation-error-mess
 const meta: Meta<RepresentationErrorMessageComponent> = {
   title: 'Resource Editor / 3. Representation / Error Message',
   component: RepresentationErrorMessageComponent,
+  decorators: [componentWrapperDecorator(story => `<div style="border: 6px solid red">${story}</div>`)],
 };
 export default meta;
 type Story = StoryObj<RepresentationErrorMessageComponent>;
