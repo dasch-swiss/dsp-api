@@ -4,16 +4,31 @@
  */
 
 package org.knora.webapi.slice.resources.repo
+
+import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.admin.domain.model.ListProperties.ListIri
-import org.knora.webapi.slice.common.QueryBuilderHelper
-import org.knora.webapi.slice.common.repo.rdf.Vocabulary.KnoraBase
-import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
-object ListNodeExistsQuery extends QueryBuilderHelper {
+object ListNodeExistsQuery {
 
-  def anyNodeExists(listIri: ListIri): Queries.Ask = askWhere(isAListNode(listIri))
+  def anyNodeExists(listIri: ListIri): Ask =
+    Ask(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |
+               |ASK
+               |WHERE {
+               |  ${Iri.unsafeFrom(listIri.value)} a knora-base:ListNode .
+               |}""".render,
+    )
 
-  def rootNodeExists(listIri: ListIri): Queries.Ask = askWhere(isAListNode(listIri).andHas(KnoraBase.isRootNode, true))
-
-  private def isAListNode(listIri: ListIri) = toRdfIri(listIri).isA(KnoraBase.ListNode)
+  def rootNodeExists(listIri: ListIri): Ask =
+    Ask(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |
+               |ASK
+               |WHERE {
+               |  ${Iri.unsafeFrom(listIri.value)} a knora-base:ListNode ;
+               |    knora-base:isRootNode true .
+               |}""".render,
+    )
 }
