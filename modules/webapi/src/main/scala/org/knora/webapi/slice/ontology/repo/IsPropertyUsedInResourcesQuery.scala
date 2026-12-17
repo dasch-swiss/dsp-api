@@ -5,26 +5,30 @@
 
 package org.knora.webapi.slice.ontology.repo
 
-import org.eclipse.rdf4j.model.vocabulary.RDFS
-
+import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
-import org.knora.webapi.slice.common.QueryBuilderHelper
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
-object IsPropertyUsedInResourcesQuery extends QueryBuilderHelper {
+object IsPropertyUsedInResourcesQuery {
 
-  def build(propertyIri: PropertyIri, classIri: ResourceClassIri): Ask =
-    val property      = toRdfIri(propertyIri)
-    val resourceClass = toRdfIri(classIri)
-    val (s, o)        = (variable("s"), variable("o"))
-
-    val allResourcesOfClassWithProperty = s.has(property, o).andIsA(resourceClass)
-
-    val classVar                     = variable("class")
-    val subClassOfPattern            = classVar.has(zeroOrMore(RDFS.SUBCLASSOF), resourceClass)
-    val allItemsBelongingToASubclass = s.has(property, o).andIsA(classVar).and(subClassOfPattern)
-
-    val union = allResourcesOfClassWithProperty.union(allItemsBelongingToASubclass)
-    Ask(s"ASK WHERE { ${union.getQueryString} }")
+  def build(propertyIri: PropertyIri, classIri: ResourceClassIri): Ask = {
+    val property      = Iri.unsafeFrom(propertyIri.smartIri.toInternalSchema.toIri)
+    val resourceClass = Iri.unsafeFrom(classIri.smartIri.toInternalSchema.toIri)
+    Ask(
+      sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+               |
+               |ASK
+               |WHERE {
+               |  {
+               |    ?s $property ?o ;
+               |      a $resourceClass .
+               |  } UNION {
+               |    ?s $property ?o ;
+               |      a ?class .
+               |    ?class rdfs:subClassOf* $resourceClass .
+               |  }
+               |}""".render,
+    )
+  }
 }

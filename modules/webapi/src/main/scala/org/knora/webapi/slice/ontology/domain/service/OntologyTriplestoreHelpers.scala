@@ -18,7 +18,6 @@ import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.ontology.repo.IsOntologyUsedQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
-import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
 final class OntologyTriplestoreHelpers(
   ontologyRepo: OntologyRepo,
@@ -73,7 +72,7 @@ final class OntologyTriplestoreHelpers(
       classIris = ontology.classes.keySet,
       propertyIris = ontology.properties.keySet,
     )
-    triplestore.query(Select(query)).map(_.getCol("s").toSet)
+    triplestore.query(query).map(_.getCol("s").toSet)
   }
 }
 
