@@ -5,6 +5,8 @@
 
 package org.knora.webapi.slice.resources.repo.service
 
+import org.apache.jena.sparql.core.Quad
+import org.apache.jena.sparql.modify.request.UpdateDataInsert
 import org.apache.jena.update.UpdateFactory
 import org.junit.runner.RunWith
 import zio.*
@@ -12,6 +14,7 @@ import zio.test.*
 
 import java.time.Instant
 import java.util.UUID
+import scala.jdk.CollectionConverters.*
 
 import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
@@ -451,17 +454,14 @@ object TestData {
 class ResourcesRepoLiveSpec extends ZIOSpecDefault {
   import TestData.*
 
-  private def assertUpdateQueriesEqual(expected: Update, actual: Update) = {
-    val parsedExpected = UpdateFactory.create(expected.sparql)
-    val parsedActual   = UpdateFactory.create(actual.sparql)
-    if (parsedExpected.equalTo(parsedActual)) {
-      assertTrue(true)
-    } else {
-      val expectedStr = parsedExpected.toString()
-      val actualStr   = parsedActual.toString()
-      assertTrue(actualStr == expectedStr)
+  private def assertUpdateQueriesEqual(expected: Update, actual: Update) =
+    assertTrue(insertedQuads(actual) == insertedQuads(expected))
+
+  private def insertedQuads(update: Update): Set[Quad] =
+    UpdateFactory.create(update.sparql).getOperations.asScala.toSet.flatMap {
+      case insert: UpdateDataInsert => insert.getQuads.asScala.toSet
+      case other                    => throw new AssertionError(s"Expected INSERT DATA, got: $other")
     }
-  }
 
   def spec: Spec[Environment & (TestEnvironment & Scope), Any] =
     suite("ResourcesRepoLiveSpec")(

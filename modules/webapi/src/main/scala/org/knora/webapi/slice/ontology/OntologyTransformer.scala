@@ -528,7 +528,7 @@ final class OntologyTransformer(
 
   /**
    * Reify every `LinkValue` as an `rdf:Statement` and add the direct-link triple, mirroring
-   * `ResourcesRepoLive.buildLinkValuePatterns`. The link property is found from the unique `<resource> <linkProp>
+   * `ResourcesRepoLive.linkValueTriples`. The link property is found from the unique `<resource> <linkProp>
    * <value>` edge; the direct property is the link property without its `Value` suffix. The `linkValueHasTargetIri`
    * is replaced by `rdf:subject`/`rdf:predicate`/`rdf:object` plus `valueHasRefCount` (always 1 for an explicit user
    * link) and a `valueHasString` of the target IRI. Standoff (salsah-link) links are separate system LinkValues on the

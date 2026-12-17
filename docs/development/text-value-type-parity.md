@@ -15,8 +15,8 @@ and `CustomFormattedText`. It fails loud on `UndefinedTextType`, which no write 
 
 Each site converts its own input to a `TextValueType`, then calls the shared mapping:
 
-1. **v2 resource create** — `ResourcesRepoLive`: `buildFormattedTextValuePatterns` (converts
-   `FormattedTextValueType`) and the `UnformattedTextValueInfo` case in `buildTypeSpecificValuePattern`.
+1. **v2 resource create** — `ResourcesRepoLive`: `formattedTextTriples` (converts
+   `FormattedTextValueType`) and the `UnformattedTextValueInfo` case in `typeSpecificTriples`.
 2. **v2 add value** — `InsertValueQueryBuilder.textTriples` (holds a `TextValueType`).
 3. **v3 bulk import** — `OntologyTransformer.addTextValueType` (maps the presence of `textValueAsXml`
    to `FormattedText` or `UnformattedText`).
