@@ -120,6 +120,18 @@ class StandoffMappingServiceLiveSpec extends ZIOSpecDefault {
         afterClear  <- getStandardMapping.exit
       } yield assertTrue(cached.mapping == loaded.mapping, afterClear.isFailure)
     },
+    test("fails with a BadRequestException, not a defect, for a mapping that does not exist") {
+      val unknownMappingIri = StandoffMappingIri.unsafeFrom("http://rdfh.ch/projects/0001/mappings/DoesNotExist")
+      for {
+        exit <- ZIO.serviceWithZIO[StandoffMappingService](_.getMappingV2(unknownMappingIri)).exit
+      } yield assert(exit)(
+        Assertion.fails(
+          Assertion.isSubtype[BadRequestException](
+            Assertion.hasMessage(Assertion.containsString("does not exist in triplestore")),
+          ),
+        ),
+      )
+    },
   ).provide(
     AppConfig.layer,
     CacheManager.layer,
