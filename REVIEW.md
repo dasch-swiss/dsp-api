@@ -53,10 +53,9 @@ A change under `frontend/` is also reviewed against the app's checklist, [`front
 
 ### SPARQL
 
-- [ ] No string concatenation in SPARQL — new queries use the `sparql"..."` interpolator from `modules/sparql-builder/`; no **new** rdf4j SparqlBuilder usage (existing files keep it until migrated) — see `docs/development/sparql-queries.md`; the admin SPARQL passthrough is the one deliberate exception, see `CONVENTIONS.md` § SPARQL
-- [ ] A migrated query site's rendered SPARQL was diffed against the old builder's `getQueryString` output
+- [ ] No string concatenation in SPARQL — queries use the `sparql"..."` interpolator from `modules/sparql-builder/` — see `docs/development/sparql-queries.md`; the admin SPARQL passthrough is the one deliberate exception, see `CONVENTIONS.md` § SPARQL
 - [ ] Query builders are tested with **golden snapshots** (`GoldenTest`), not scattered `q.contains(...)` / `!q.contains(...)` substring assertions (brittle on serialization, blind to clause placement) — see `docs/development/sparql-queries.md` § Testing Query Builders
-- [ ] Selective patterns precede `OPTIONAL` blocks **within the same flat group** — no restriction appended after OPTIONALs, no accidental nesting via `pattern.and(group)` (emits `{ pattern . { … } }`) — see `docs/development/sparql-queries.md` § Pattern Order and Query Performance (incident DEV-6796)
+- [ ] Selective patterns precede `OPTIONAL` blocks **within the same flat group** — no restriction appended after OPTIONALs, no accidental nesting — see `docs/development/sparql-queries.md` § Pattern Order and Query Performance (incident DEV-6796)
 - [ ] Property paths (`zeroOrMore()`, `*`/`+`) are **anchored** — a path variable is bound by preceding patterns; seemingly redundant patterns adjacent to a path are treated as load-bearing anchors (DEV-6803: removing one took a 19ms tile query to ~15s); no large closures inlined as `VALUES`
 - [ ] Per-row guards (e.g. `isDeleted`) use `FILTER NOT EXISTS`, not `MINUS`; scans (class extents, unbound predicates, aggregation inputs) are `GRAPH`-scoped where the graph is known — bound-term lookups need no `GRAPH` clause (DEV-6803)
 - [ ] No redundant per-row work: `GRAPH`-scoped patterns don't also carry an `attachedToProject` join (exception: a `GRAPH`-scoped Gravsearch Lucene lookup keeps the main resource's `attachedToProject`, ADR-0012); no `DISTINCT` that provably can't dedup (always dead over `GROUP BY`); per-subject min/max via `GROUP BY` + aggregate, not nested `NOT EXISTS` anti-joins (DEV-6827)
