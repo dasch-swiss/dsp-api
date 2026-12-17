@@ -20,14 +20,16 @@ class GetStandoffTagByUUIDQuerySpec extends ZIOSpecDefault {
 
   override def spec: Spec[TestEnvironment, Any] = suite("GetStandoffTagByUUIDQuery")(
     test("should produce the expected SPARQL query") {
-      val actual   = GetStandoffTagByUUIDQuery.build(testUuid).getQueryString
+      val actual   = GetStandoffTagByUUIDQuery.build(testUuid).sparql
       val expected = UuidUtil.base64Encode(testUuid)
       assertTrue(
         actual ==
-          s"""PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-             |SELECT DISTINCT ?standoffTag
-             |WHERE { ?standoffTag knora-base:standoffTagHasUUID "$expected" . }
-             |""".stripMargin,
+          s"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+              |
+              |SELECT DISTINCT ?standoffTag
+              |WHERE {
+              |  ?standoffTag knora-base:standoffTagHasUUID "$expected" .
+              |}""".stripMargin,
       )
     },
   )
