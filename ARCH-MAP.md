@@ -1352,7 +1352,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and class IRIs used to tell built-in from user-defined standoff entities during validation.
     - Golden renderer output `StandoffRendererGoldenSpec__renderedXml.txt`, single writer:
         `StandoffRendererGoldenSpec`.
-- **Fingerprint**: `6c60d89fac8c`
+- **Fingerprint**: `1ce81269e566`
 
 ### webapi-search
 
