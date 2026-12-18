@@ -1,4 +1,4 @@
-export { AuthService } from './lib/auth.service';
+export { AuthService, EduIdSignInNotStartedError } from './lib/auth.service';
 export { AccessTokenService } from './lib/access-token.service';
 export { apiConnectionTokenProvider } from './lib/api-connection-token.provider';
 export { AutoLoginService } from './lib/auto-login.service';
