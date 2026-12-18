@@ -140,6 +140,7 @@ OPENAPI_FILES = [
     "model/not-found-exception.ts",
     "model/not-found.ts",
     "model/not-found1.ts",
+    "model/oidc-claims-response.ts",
     "model/oidc-error-response.ts",
     "model/oidc-token-request.ts",
     "model/oidc-token-response.ts",

@@ -18,6 +18,7 @@ final class OidcServerEndpoints(appConfig: AppConfig, endpoints: OidcEndpoints, 
         endpoints.getLogin.zServerLogic(_ => rest.login),
         endpoints.getCallback.zServerLogic((rest.callback).tupled),
         endpoints.postToken.zServerLogic(rest.token),
+        endpoints.getClaims.serverLogic(user => _ => rest.claims(user)),
       )
     else List.empty
 }

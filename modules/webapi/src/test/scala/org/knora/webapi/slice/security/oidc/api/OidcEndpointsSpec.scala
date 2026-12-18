@@ -51,6 +51,7 @@ import org.knora.webapi.slice.admin.repo.service.AdministrativePermissionRepoLiv
 import org.knora.webapi.slice.admin.repo.service.KnoraGroupRepoLive
 import org.knora.webapi.slice.admin.repo.service.KnoraProjectRepoLive
 import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoLive
+import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.Policy
 import org.knora.webapi.slice.common.domain.LanguageCode
@@ -86,6 +87,7 @@ class OidcEndpointsSpec extends ZIOSpecDefault {
     validation: IO[OidcError, Unit] = ZIO.unit,
     exchange: UIO[Unit] = ZIO.unit,
     authorizationFails: Boolean = false,
+    accessClaims: Option[Json.Obj] = Some(Json.Obj("scope" -> Json.Str("openid"))),
   ) extends OidcProvider {
     private val counter                     = new AtomicInteger()
     val seen: AtomicReference[List[String]] = new AtomicReference(Nil)
@@ -105,18 +107,21 @@ class OidcEndpointsSpec extends ZIOSpecDefault {
     def validateIdToken(idToken: String, nonce: String): IO[OidcError, OidcIdToken] =
       ZIO.succeed(seen.updateAndGet(nonce :: _)) *> validation.as(OidcIdToken("subject-1", idClaims))
     def userInfo(accessToken: String, subject: String): IO[OidcError, Json.Obj] = ZIO.succeed(userInfo)
-    def unverifiedAccessTokenClaims(accessToken: String): UIO[Option[Json.Obj]] = ZIO.none
+    def unverifiedAccessTokenClaims(accessToken: String): UIO[Option[Json.Obj]] = ZIO.succeed(accessClaims)
   }
 
-  private def createUser(status: UserStatus): ZIO[KnoraUserRepo & PasswordService, Throwable, UserIri] =
+  private def createUser(
+    status: UserStatus,
+    name: String = "username",
+  ): ZIO[KnoraUserRepo & PasswordService, Throwable, UserIri] =
     for {
       hash <- ZIO.serviceWith[PasswordService](_.hashPassword(Password.unsafeFrom("secret")))
       user <- ZIO.serviceWithZIO[KnoraUserRepo](
                 _.save(
                   KnoraUser(
                     UserIri.makeNew,
-                    Username.unsafeFrom("username"),
-                    Email.unsafeFrom("user@example.com"),
+                    Username.unsafeFrom(name),
+                    Email.unsafeFrom(s"$name@example.com"),
                     FamilyName.unsafeFrom("family"),
                     GivenName.unsafeFrom("given"),
                     hash,
@@ -164,10 +169,12 @@ class OidcEndpointsSpec extends ZIOSpecDefault {
       auth      <- ZIO.service[Authenticator]
       attempts  <- OidcLoginAttempts.make(attemptsCapacity)
       codes     <- OidcHandoffCodes.make(10)
+      store     <- OidcClaimsStore.make
       s          = Some(settings(mapping, redirectUri))
-      service    = OidcService(s, provider, attempts, codes, auth)
+      service    = OidcService(s, provider, attempts, codes, store, auth)
       enabled    = appConfig.copy(features = appConfig.features.copy(allowEduIdLogin = true))
-      endpoints  = OidcServerEndpoints(enabled, OidcEndpoints(BaseEndpoints(null, null)), OidcRestService(s, service))
+      base       = BaseEndpoints(auth, new AuthorizationRestService(null, null))
+      endpoints  = OidcServerEndpoints(enabled, OidcEndpoints(base), OidcRestService(s, service))
       app        = ZioHttpInterpreter().toHttp(endpoints.serverEndpoints)
     } yield Harness(request =>
       ZIO.scoped(
@@ -198,6 +205,19 @@ class OidcEndpointsSpec extends ZIOSpecDefault {
 
   private def token(h: Harness, code: String): Task[Wire] =
     h.run(Request.post(url("/oidc/token"), Body.fromString(s"""{"code":"$code"}""")))
+
+  private def tokenOf(w: Wire): String = w.body.fromJson[OidcEndpoints.OidcTokenResponse].fold(identity, _.token)
+
+  private def signedIn(h: Harness): Task[(Wire, String)] =
+    signIn(h).flatMap(w => token(h, w.fragment.stripPrefix("code=")).map(t => (w, tokenOf(t))))
+
+  private def claims(h: Harness, bearer: Option[String] = None, stateCookie: Option[String] = None): Task[Wire] =
+    h.run(
+      List(
+        bearer.map(Header.Authorization.Bearer(_)),
+        stateCookie.map(c => Header.Custom("Cookie", s"${OidcEndpoints.StateCookie}=$c")),
+      ).flatten.foldLeft(Request.get(url("/oidc/claims")))(_.addHeader(_)),
+    )
 
   private def hygienic(w: Wire): TestResult = assertTrue(
     w.status == 302,
@@ -344,7 +364,7 @@ class OidcEndpointsSpec extends ZIOSpecDefault {
         w        <- callback(h, s"?code=the-code&state=${l.stateCookie.get}", l.stateCookie)
         code      = w.fragment.stripPrefix("code=")
         first    <- token(h, code)
-        jwt       = first.body.fromJson[OidcEndpoints.OidcTokenResponse].fold(identity, _.token)
+        jwt       = tokenOf(first)
         sub      <- ZIO.serviceWithZIO[JwtService](_.extractUserIriFromToken(jwt))
         second   <- token(h, code)
         unknown  <- token(h, "unknown")
@@ -362,6 +382,66 @@ class OidcEndpointsSpec extends ZIOSpecDefault {
         second.body == rejection,
         unknown.status == 400,
         unknown.body == rejection,
+      )
+    },
+  )
+
+  private val claimsView = suite("the claims of the last sign-in")(
+    test("are returned to the mapped user and to no other user") {
+      for {
+        user     <- createUser(UserStatus.Active)
+        other    <- createUser(UserStatus.Active, "other")
+        h        <- harness(new FakeProvider(userInfo = Json.Obj("given_name" -> Json.Str("Jo"))), Map("abc123" -> user))
+        session  <- signedIn(h)
+        (w, jwt)  = session
+        own      <- claims(h, bearer = Some(jwt))
+        otherJwt <- ZIO.serviceWithZIO[Authenticator](_.issueToken(other)).map(_._2.jwtString)
+        foreign  <- claims(h, bearer = Some(otherJwt))
+        body      = own.body.fromJson[Json.Obj].getOrElse(Json.Obj())
+      } yield assertTrue(
+        own.status == 200,
+        own.header("cache-control").contains("no-store"),
+        body.get("idToken").contains(Json.Obj("public_id" -> Json.Str("abc123"))),
+        body.get("accessToken").contains(Json.Obj("scope" -> Json.Str("openid"))),
+        body.get("userInfo").contains(Json.Obj("given_name" -> Json.Str("Jo"))),
+        body.get("receivedAt").isDefined,
+        !own.body.contains("raw-"),
+        !own.body.contains(jwt),
+        !own.body.contains(w.fragment.stripPrefix("code=")),
+        foreign.status == 404,
+        foreign.body == """{"message":"No edu-ID sign-in is recorded for this user."}""",
+      )
+    },
+    test("are refused to an anonymous request") {
+      for {
+        user <- createUser(UserStatus.Active)
+        h    <- harness(new FakeProvider(), Map("abc123" -> user))
+        _    <- signedIn(h)
+        w    <- claims(h)
+      } yield assertTrue(w.status == 401)
+    },
+    test("are refused to a request that carries only the state cookie") {
+      for {
+        user <- createUser(UserStatus.Active)
+        h    <- harness(new FakeProvider(), Map("abc123" -> user))
+        l    <- login(h)
+        _    <- callback(h, s"?code=the-code&state=${l.stateCookie.get}", l.stateCookie)
+        w    <- claims(h, stateCookie = l.stateCookie)
+      } yield assertTrue(w.status == 401)
+    },
+    test("record an access token that is not a JWT without its claims, and the sign-in succeeds") {
+      for {
+        user    <- createUser(UserStatus.Active)
+        h       <- harness(new FakeProvider(accessClaims = None), Map("abc123" -> user))
+        session <- signedIn(h)
+        (w, jwt) = session
+        own     <- claims(h, bearer = Some(jwt))
+        body     = own.body.fromJson[Json.Obj].getOrElse(Json.Obj())
+      } yield hygienic(w) && assertTrue(
+        w.fragment.startsWith("code="),
+        own.status == 200,
+        body.get("accessToken").isEmpty,
+        body.get("idToken").isDefined,
       )
     },
   )
@@ -409,7 +489,7 @@ class OidcEndpointsSpec extends ZIOSpecDefault {
       } yield assertTrue(
         !appConfig.features.allowEduIdLogin,
         off.isEmpty,
-        on == List("GET /oidc/login", "GET /oidc/callback", "POST /oidc/token"),
+        on == List("GET /oidc/login", "GET /oidc/callback", "POST /oidc/token", "GET /oidc/claims"),
       )
     },
     test("each declares a public policy with a reason, and its description states the requirement") {
@@ -423,9 +503,17 @@ class OidcEndpointsSpec extends ZIOSpecDefault {
         }
       })
     },
+    test("the claims route declares the authenticated policy with a reason, and its description states it") {
+      val e = OidcEndpoints(BaseEndpoints(null, null)).getClaims.endpoint
+      assertTrue(e.attribute(Policy.key) match {
+        case Some(p @ Policy.Authenticated(reason)) =>
+          reason.nonEmpty && e.info.description.exists(_.contains(p.requirement))
+        case _ => false
+      })
+    },
   )
 
-  val spec = suite("OidcEndpoints")(tokenExchange, callbackFailures, publicIdSource, routes).provide(
+  val spec = suite("OidcEndpoints")(tokenExchange, callbackFailures, publicIdSource, claimsView, routes).provide(
     AdministrativePermissionRepoLive.layer,
     AdministrativePermissionService.layer,
     AppConfig.layer,

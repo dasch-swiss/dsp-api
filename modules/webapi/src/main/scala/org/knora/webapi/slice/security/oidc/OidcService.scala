@@ -12,6 +12,7 @@ import java.net.URI
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 
+import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.security.Authenticator
 import org.knora.webapi.slice.security.AuthenticatorError
 
@@ -32,6 +33,7 @@ final class OidcService(
   provider: OidcProvider,
   attempts: OidcLoginAttempts,
   handoffCodes: OidcHandoffCodes,
+  claimsStore: OidcClaimsStore,
   authenticator: Authenticator,
 ) {
 
@@ -56,6 +58,8 @@ final class OidcService(
 
   def redeem(handoffCode: String): UIO[Option[String]] = handoffCodes.redeem(handoffCode)
 
+  def claims(user: UserIri): UIO[Option[OidcClaims]] = claimsStore.get(user)
+
   private def complete(config: OidcSettings, request: OidcCallback): IO[OidcError, String] =
     for {
       attempt  <- takeAttempt(request.cookieState, request.state)
@@ -67,6 +71,9 @@ final class OidcService(
       publicId <- publicIdOf(idToken.claims, userInfo)
       userIri  <- ZIO.fromOption(config.userMapping.get(publicId)).orElseFail(OidcError.UnmappedUser(publicId))
       jwt      <- authenticator.issueToken(userIri).mapBoth(issueError, _._2)
+      access   <- provider.unverifiedAccessTokenClaims(tokens.accessToken)
+      now      <- Clock.instant
+      _        <- claimsStore.put(userIri, OidcClaims(idToken.claims, access, userInfo, now))
       handoff  <- handoffCodes.issue(jwt.jwtString).orElseFail(OidcError.ServerError)
     } yield handoff
 
