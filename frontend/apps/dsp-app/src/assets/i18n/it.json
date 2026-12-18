@@ -121,7 +121,8 @@
       },
       "navigation": {
         "myProjects": "I miei progetti",
-        "myAccount": "Il mio account"
+        "myAccount": "Il mio account",
+        "eduId": "edu-ID"
       },
       "profile": {
         "systemAdmin": "Amministratore di sistema"
@@ -153,6 +154,18 @@
             "exchange_failed": "The sign-in link has expired or was already used. Please sign in again.",
             "unknown": "The sign-in with edu-ID failed. Please try again."
           }
+        },
+        "claims": {
+          "idToken": "ID token",
+          "accessToken": "Access token",
+          "userInfo": "Userinfo",
+          "claim": "Claim",
+          "value": "Value",
+          "receivedAt": "Claims of your last sign-in with edu-ID, received {{date}}.",
+          "notJwt": "The access token is not a JWT, so it has no claims to show.",
+          "loading": "Loading the edu-ID claims...",
+          "empty": "No edu-ID sign-in recorded since the server last started.",
+          "failed": "The edu-ID claims could not be loaded."
         }
       }
     },
