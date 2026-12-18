@@ -1,5 +1,24 @@
 # Changelog
 
+## [41.4.2](https://github.com/dasch-swiss/dsp-api/compare/v41.4.1...v41.4.2) (2026-12-18)
+
+
+### Maintenances
+
+* **build-toolchain:** Fetch Maven artifacts from a Maven Central mirror first (DEV-8604) ([2ecb3a4](https://github.com/dasch-swiss/dsp-api/commit/2ecb3a496bcf440f3f9e006c24b19398a52ce669))
+* **ci:** Serve PR previews from one host through a preview router (DEV-8582) ([5b9da6b](https://github.com/dasch-swiss/dsp-api/commit/5b9da6be8a439404960ba5a2af73a95ba88bee3d))
+* **ci:** Submit Bazel's Maven dependencies to the dependency graph ([0097703](https://github.com/dasch-swiss/dsp-api/commit/0097703382f0b49e11baa8f7ab397308ba5a085c))
+* **deps:** Remove ehcache (DEV-8598) ([00fe3fb](https://github.com/dasch-swiss/dsp-api/commit/00fe3fbf7240744f398a11bdcd12e43671c6cedb))
+* **infrastructure:** Back the in-memory caches with a JDK LRU map (DEV-8598) ([946b687](https://github.com/dasch-swiss/dsp-api/commit/946b687280b88e212387c0a2da160cec13599ee7))
+
+
+### Bug Fixes
+
+* **admin:** Keep the user, project and group caches coherent with writes (DEV-8508) ([6d32d1f](https://github.com/dasch-swiss/dsp-api/commit/6d32d1ff7aeef3423329caad54580de9180eee97))
+* **admin:** Serve no stale cached user after a user IRI replacement (DEV-8599) ([0b33b90](https://github.com/dasch-swiss/dsp-api/commit/0b33b901d8c5ff71150ca3af43aef2b33d93a444))
+* **deps:** Pin Jackson 3 at 3.2.4, past seven advisories ([0c45365](https://github.com/dasch-swiss/dsp-api/commit/0c453653e824b6b47ff982195722486b97ce292f))
+* **security,ingest:** Keep a logged-out token rejected until it expires (DEV-8595) ([80028a4](https://github.com/dasch-swiss/dsp-api/commit/80028a47a34e26371648f05a27518d77fe567a1d))
+
 ## [41.4.1](https://github.com/dasch-swiss/dsp-api/compare/v41.4.0...v41.4.1) (2026-12-15)
 
 
