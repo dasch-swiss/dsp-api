@@ -131,11 +131,29 @@
         "systemAdministration": "Administration système",
         "logout": "Déconnexion",
         "login": "Connexion",
-        "myAccount": "Mon compte"
+        "myAccount": "Mon compte",
+        "eduIdLogin": "Sign in with edu-ID"
       },
       "editUserDialog": {
         "editMyProfile": "Modifier mon profil",
         "editUser": "Modifier l'utilisateur"
+      },
+      "eduId": {
+        "callback": {
+          "title": "Signing in with edu-ID",
+          "failedTitle": "Sign-in with edu-ID failed",
+          "signingIn": "Signing in...",
+          "errors": {
+            "idp_error": "The edu-ID login did not complete. Please try again.",
+            "invalid_state": "The sign-in request expired or was started in another browser. Please sign in again.",
+            "invalid_token": "DSP could not verify the answer of the edu-ID login. Please sign in again.",
+            "unmapped_user": "No DSP user is assigned to the edu-ID {{publicId}}. Ask DaSCH to assign it to your DSP user.",
+            "inactive_user": "The DSP user assigned to your edu-ID is inactive.",
+            "server_error": "DSP could not complete the sign-in. Please try again later.",
+            "exchange_failed": "The sign-in link has expired or was already used. Please sign in again.",
+            "unknown": "The sign-in with edu-ID failed. Please try again."
+          }
+        }
       }
     },
     "project": {
