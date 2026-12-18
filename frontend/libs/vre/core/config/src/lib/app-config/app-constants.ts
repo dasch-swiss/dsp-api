@@ -36,6 +36,8 @@ export class RouteConstants {
   static readonly resourceDescriptions = 'resource-descriptions';
 
   static readonly myProfile = 'my-profile';
+  static readonly eduId = 'edu-id';
+  static readonly authCallback = 'auth/callback';
   static readonly data = 'data';
   static readonly resource = 'resource';
 
