@@ -22,62 +22,86 @@ class IsOntologyUsedQuerySpec extends ZIOSpecDefault {
   private val propertyIri: SmartIri      = "http://www.knora.org/ontology/0001/anything#hasText".toSmartIri
   private val classIri: SmartIri         = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
 
-  private val graphBlock =
-    """|{ GRAPH ?g {
-       |    { ?ontology a <http://www.w3.org/2002/07/owl#Ontology> .
-       |?s ?pred <IRI> . }
-       |  }
-       |  FILTER ( ?g != <http://www.knora.org/ontology/0001/anything> )
-       |}""".stripMargin
-
-  private def graphBlockFor(iri: String): String = graphBlock.replace("<IRI>", s"<$iri>")
-
   override def spec: Spec[TestEnvironment, Any] = suite("IsOntologyUsedQuery")(
-    test("should produce query with one property and one class") {
+    test("looks for properties and classes in the data and in other ontologies") {
       val actual = IsOntologyUsedQuery.build(ontologyGraphIri, Set(classIri), Set(propertyIri))
       assertTrue(
-        actual ==
-          s"""|SELECT DISTINCT ?s
-              |WHERE {
-              |{ ?s <http://www.knora.org/ontology/0001/anything#hasText> ?o . } UNION
-              |${graphBlockFor("http://www.knora.org/ontology/0001/anything#hasText")} UNION
-              |{ ?s a <http://www.knora.org/ontology/0001/anything#Thing> . } UNION
-              |${graphBlockFor("http://www.knora.org/ontology/0001/anything#Thing")}
-              |}
-              |LIMIT 100""".stripMargin,
+        actual.sparql ==
+          """|PREFIX owl: <http://www.w3.org/2002/07/owl#>
+             |
+             |SELECT DISTINCT ?s
+             |WHERE {
+             |  {
+             |    ?s <http://www.knora.org/ontology/0001/anything#hasText> ?o .
+             |  } UNION {
+             |    GRAPH ?g {
+             |      ?ontology a owl:Ontology .
+             |      ?s ?pred <http://www.knora.org/ontology/0001/anything#hasText> .
+             |    }
+             |    FILTER(?g != <http://www.knora.org/ontology/0001/anything>)
+             |  } UNION {
+             |    ?s a <http://www.knora.org/ontology/0001/anything#Thing> .
+             |  } UNION {
+             |    GRAPH ?g {
+             |      ?ontology a owl:Ontology .
+             |      ?s ?pred <http://www.knora.org/ontology/0001/anything#Thing> .
+             |    }
+             |    FILTER(?g != <http://www.knora.org/ontology/0001/anything>)
+             |  }
+             |}
+             |LIMIT 100""".stripMargin,
       )
     },
-    test("should produce query with only properties") {
+    test("looks only for properties when the ontology has no classes") {
       val actual = IsOntologyUsedQuery.build(ontologyGraphIri, Set.empty, Set(propertyIri))
       assertTrue(
-        actual ==
-          s"""|SELECT DISTINCT ?s
-              |WHERE {
-              |{ ?s <http://www.knora.org/ontology/0001/anything#hasText> ?o . } UNION
-              |${graphBlockFor("http://www.knora.org/ontology/0001/anything#hasText")}
-              |}
-              |LIMIT 100""".stripMargin,
+        actual.sparql ==
+          """|PREFIX owl: <http://www.w3.org/2002/07/owl#>
+             |
+             |SELECT DISTINCT ?s
+             |WHERE {
+             |  {
+             |    ?s <http://www.knora.org/ontology/0001/anything#hasText> ?o .
+             |  } UNION {
+             |    GRAPH ?g {
+             |      ?ontology a owl:Ontology .
+             |      ?s ?pred <http://www.knora.org/ontology/0001/anything#hasText> .
+             |    }
+             |    FILTER(?g != <http://www.knora.org/ontology/0001/anything>)
+             |  }
+             |}
+             |LIMIT 100""".stripMargin,
       )
     },
-    test("should produce query with only classes") {
+    test("looks only for classes when the ontology has no properties") {
       val actual = IsOntologyUsedQuery.build(ontologyGraphIri, Set(classIri), Set.empty)
       assertTrue(
-        actual ==
-          s"""|SELECT DISTINCT ?s
-              |WHERE {
-              |{ ?s a <http://www.knora.org/ontology/0001/anything#Thing> . } UNION
-              |${graphBlockFor("http://www.knora.org/ontology/0001/anything#Thing")}
-              |}
-              |LIMIT 100""".stripMargin,
+        actual.sparql ==
+          """|PREFIX owl: <http://www.w3.org/2002/07/owl#>
+             |
+             |SELECT DISTINCT ?s
+             |WHERE {
+             |  {
+             |    ?s a <http://www.knora.org/ontology/0001/anything#Thing> .
+             |  } UNION {
+             |    GRAPH ?g {
+             |      ?ontology a owl:Ontology .
+             |      ?s ?pred <http://www.knora.org/ontology/0001/anything#Thing> .
+             |    }
+             |    FILTER(?g != <http://www.knora.org/ontology/0001/anything>)
+             |  }
+             |}
+             |LIMIT 100""".stripMargin,
       )
     },
-    test("should produce query with empty sets") {
+    test("has no union branches for an ontology without entities") {
       val actual = IsOntologyUsedQuery.build(ontologyGraphIri, Set.empty, Set.empty)
       assertTrue(
-        actual ==
-          """|SELECT DISTINCT ?s
-             |WHERE {
+        actual.sparql ==
+          """|PREFIX owl: <http://www.w3.org/2002/07/owl#>
              |
+             |SELECT DISTINCT ?s
+             |WHERE {
              |}
              |LIMIT 100""".stripMargin,
       )

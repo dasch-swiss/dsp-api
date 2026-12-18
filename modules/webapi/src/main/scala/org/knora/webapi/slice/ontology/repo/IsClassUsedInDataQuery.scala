@@ -5,38 +5,26 @@
 
 package org.knora.webapi.slice.ontology.repo
 
-import org.eclipse.rdf4j.model.vocabulary.RDFS
-
+import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
-import org.knora.webapi.slice.common.QueryBuilderHelper
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
-object IsClassUsedInDataQuery extends QueryBuilderHelper {
+object IsClassUsedInDataQuery {
 
   def build(classIri: ResourceClassIri): Ask = {
-    val resourceInstance = variable("resourceInstance")
-    val subClass         = variable("subClass")
-    val classIriRdf      = toRdfIri(classIri)
-
-    // Pattern 1: Direct instances of the class
-    val directInstancePattern = resourceInstance.isA(classIriRdf).getQueryString
-
-    // Pattern 2: Instances of subclasses
-    val subClassPattern = subClass
-      .has(zeroOrMore(RDFS.SUBCLASSOF), classIriRdf)
-      .and(resourceInstance.isA(subClass))
-      .getQueryString
-
-    Ask(s"""
-           |ASK
-           |WHERE {
-           |  {
-           |    $directInstancePattern
-           |  }
-           |  UNION {
-           |    $subClassPattern
-           |  }
-           |}
-           |""".stripMargin)
+    val resourceClass = Iri.unsafeFrom(classIri.smartIri.toInternalSchema.toIri)
+    Ask(
+      sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+               |
+               |ASK
+               |WHERE {
+               |  {
+               |    ?resourceInstance a $resourceClass .
+               |  } UNION {
+               |    ?subClass rdfs:subClassOf* $resourceClass .
+               |    ?resourceInstance a ?subClass .
+               |  }
+               |}""".render,
+    )
   }
 }

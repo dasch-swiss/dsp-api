@@ -5,15 +5,12 @@
 
 package org.knora.webapi.slice.admin.repo.service
 
-import org.eclipse.rdf4j.sparqlbuilder.core.SparqlBuilder.`var` as variable
-import org.eclipse.rdf4j.sparqlbuilder.core.query.Queries
-import org.eclipse.rdf4j.sparqlbuilder.core.query.SelectQuery
-import org.eclipse.rdf4j.sparqlbuilder.rdf.Rdf
 import org.junit.runner.RunWith
 import zio.Chunk
 import zio.ZIO
 import zio.test.*
 
+import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.OntologyConstants.KnoraAdmin.KnoraAdminPrefixExpansion
 import org.knora.webapi.messages.StringFormatter
@@ -27,8 +24,8 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.Permission.Administrative.*
 import org.knora.webapi.slice.admin.domain.model.PermissionIri
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.repo.rdf.Vocabulary
 import org.knora.webapi.store.triplestore.api.TriplestoreService
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -89,16 +86,18 @@ class AdministrativePermissionRepoLiveSpec extends ZIOSpecDefault {
           ),
         ),
       )
-      def query(id: PermissionIri): SelectQuery = {
-        val hasPermissionsLiteral = variable("lit")
-        Queries
-          .SELECT()
-          .select(hasPermissionsLiteral)
-          .where(Rdf.iri(id.value).has(Vocabulary.KnoraBase.hasPermissions, hasPermissionsLiteral))
-      }
+      def query(id: PermissionIri): Select =
+        Select(
+          sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+                   |
+                   |SELECT ?lit
+                   |WHERE {
+                   |  ${Iri.unsafeFrom(id.value)} knora-base:hasPermissions ?lit .
+                   |}""".render,
+        )
       for {
         saved <- repo(_.save(expected))
-        res   <- db(_.select(query(saved.id)))
+        res   <- db(_.query(query(saved.id)))
       } yield assertTrue(
         res
           .getFirst("lit")

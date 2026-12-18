@@ -2,9 +2,8 @@
 
 Safe, composable SPARQL query building: whole queries as `sparql"""|..."""` interpolated
 templates with typed holes, dynamic structure composed as `Fragment` values. This is the
-**only** SPARQL generation style for new dsp-api code — see
-[the decision record](../../docs/development/sparql-builder.md) for why, and for
-the RDF4J SparqlBuilder migration plan.
+**only** SPARQL generation style in dsp-api — see
+[the decision record](../../docs/development/sparql-builder.md) for why.
 
 ## Usage
 
@@ -61,7 +60,8 @@ alternative chosen at runtime — and they are written as closures inside the te
 spanning several lines when needed. Never pull static SPARQL into a local `val`/`def` or a shared
 `prefixes` fragment, and write the `PREFIX` declarations literally in every template: one
 whole-query template a reader can follow top to bottom beats a query assembled from named pieces
-or duplicated per runtime shape. See
+or duplicated per runtime shape. The one exception is a part that would otherwise need a
+comment, such as one case of a large type dispatch: it gets a named function. See
 [the convention](../../docs/development/sparql-queries.md#keep-the-query-readable-one-explicit-template-per-query).
 
 `Fragments` also provides `optional`, `union`, `graph`, `filter`, `filterNotExists`,
@@ -79,8 +79,7 @@ between each fragment. Use `Fragment.join` for other separators.
   `Literal` holds only its final escaped rendering.
 - **Escaping:** byte-for-byte identical to RDF4J's, covering the full `ECHAR` set
   (`\ " ' \t \b \n \r \f`) — pinned by `Rdf4jEscapingSpec` (RDF4J is a test-only
-  dependency). Migrations are verified by diffing rendered SPARQL against the old
-  builder's `getQueryString` output.
+  dependency).
 - **Escape hatch:** `Fragment.raw(...)` is the single way to inject raw text, and it is
   auditable: `grep -rn "Fragment.raw" modules/`.
 

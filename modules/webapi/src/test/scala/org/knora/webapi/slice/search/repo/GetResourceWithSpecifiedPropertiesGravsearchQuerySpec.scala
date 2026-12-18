@@ -26,7 +26,7 @@ class GetResourceWithSpecifiedPropertiesGravsearchQuerySpec extends ZIOSpecDefau
   )
 
   override val spec: Spec[Any, Nothing] = suite("GetResourceWithSpecifiedPropertiesGravsearchQuery")(
-    test("build should produce the expected Gravsearch CONSTRUCT query with multiple properties") {
+    test("writes internal property IRIs in the API v2 complex schema, because Gravsearch parses the query") {
       val actual = GetResourceWithSpecifiedPropertiesGravsearchQuery.build(resourceIri, propertyIris)
       assertTrue(
         actual ==
@@ -38,17 +38,14 @@ class GetResourceWithSpecifiedPropertiesGravsearchQuerySpec extends ZIOSpecDefau
              |  ?resource <http://api.knora.org/ontology/knora-api/v2#hasStandoffLinkTo> ?propertyObj1 .
              |} WHERE {
              |  BIND(<http://rdfh.ch/0001/a-thing> AS ?resource)
-             |
              |  ?resource a knora-api:Resource .
-             |
              |  OPTIONAL {
              |    ?resource <http://api.knora.org/ontology/knora-api/v2#hasStillImageFileValue> ?propertyObj0 .
              |  }
              |  OPTIONAL {
              |    ?resource <http://api.knora.org/ontology/knora-api/v2#hasStandoffLinkTo> ?propertyObj1 .
              |  }
-             |}
-             |""".stripMargin,
+             |}""".stripMargin,
       )
     },
     test("build should produce the expected Gravsearch CONSTRUCT query with no properties") {
@@ -59,15 +56,10 @@ class GetResourceWithSpecifiedPropertiesGravsearchQuerySpec extends ZIOSpecDefau
              |
              |CONSTRUCT {
              |  ?resource knora-api:isMainResource true .
-             |
              |} WHERE {
              |  BIND(<http://rdfh.ch/0001/a-thing> AS ?resource)
-             |
              |  ?resource a knora-api:Resource .
-             |
-             |
-             |}
-             |""".stripMargin,
+             |}""".stripMargin,
       )
     },
     test("build should produce the expected Gravsearch CONSTRUCT query with a single property") {
@@ -84,14 +76,11 @@ class GetResourceWithSpecifiedPropertiesGravsearchQuerySpec extends ZIOSpecDefau
              |  ?resource <http://api.knora.org/ontology/knora-api/v2#hasStillImageFileValue> ?propertyObj0 .
              |} WHERE {
              |  BIND(<http://rdfh.ch/0001/a-thing> AS ?resource)
-             |
              |  ?resource a knora-api:Resource .
-             |
              |  OPTIONAL {
              |    ?resource <http://api.knora.org/ontology/knora-api/v2#hasStillImageFileValue> ?propertyObj0 .
              |  }
-             |}
-             |""".stripMargin,
+             |}""".stripMargin,
       )
     },
   )

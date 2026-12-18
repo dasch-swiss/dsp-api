@@ -26,38 +26,41 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
       val actual: Ask = IsEntityUsedQuery.build(testEntityIri)
       assertTrue(
         actual.sparql ==
-          """
-            |ASK
-            |WHERE {
-            |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
-            |}
-            |""".stripMargin,
+          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+             |
+             |ASK
+             |WHERE {
+             |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
+             |}""".stripMargin,
       )
     },
     test("should produce correct ASK query with ignoreKnoraConstraints flag") {
       val actual: Ask = IsEntityUsedQuery.build(testEntityIri, ignoreKnoraConstraints = true)
       assertTrue(
         actual.sparql ==
-          """
-            |ASK
-            |WHERE {
-            |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
-            |  FILTER(!(?p = <http://www.knora.org/ontology/knora-base#subjectClassConstraint> || ?p = <http://www.knora.org/ontology/knora-base#objectClassConstraint>))
-            |}
-            |""".stripMargin,
+          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+             |
+             |ASK
+             |WHERE {
+             |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
+             |  FILTER(!(?p = knora-base:subjectClassConstraint || ?p = knora-base:objectClassConstraint))
+             |}""".stripMargin,
       )
     },
     test("should produce correct ASK query with ignoreRdfSubjectAndObject flag") {
       val actual: Ask = IsEntityUsedQuery.build(testEntityIri, ignoreRdfSubjectAndObject = true)
       assertTrue(
         actual.sparql ==
-          """
-            |ASK
-            |WHERE {
-            |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
-            |  FILTER(!(?p = <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> || ?p = <http://www.w3.org/1999/02/22-rdf-syntax-ns#object>))
-            |}
-            |""".stripMargin,
+          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+             |
+             |ASK
+             |WHERE {
+             |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
+             |  FILTER(!(?p = rdf:subject || ?p = rdf:object))
+             |}""".stripMargin,
       )
     },
     test("should produce correct ASK query with both ignoreKnoraConstraints and ignoreRdfSubjectAndObject flags") {
@@ -66,14 +69,15 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
           .build(testEntityIri, ignoreKnoraConstraints = true, ignoreRdfSubjectAndObject = true)
       assertTrue(
         actual.sparql ==
-          """
-            |ASK
-            |WHERE {
-            |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
-            |  FILTER(!(?p = <http://www.knora.org/ontology/knora-base#subjectClassConstraint> || ?p = <http://www.knora.org/ontology/knora-base#objectClassConstraint>))
-            |  FILTER(!(?p = <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> || ?p = <http://www.w3.org/1999/02/22-rdf-syntax-ns#object>))
-            |}
-            |""".stripMargin,
+          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+             |
+             |ASK
+             |WHERE {
+             |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
+             |  FILTER(!(?p = knora-base:subjectClassConstraint || ?p = knora-base:objectClassConstraint))
+             |  FILTER(!(?p = rdf:subject || ?p = rdf:object))
+             |}""".stripMargin,
       )
     },
     test("should handle internal schema SmartIri") {
@@ -81,12 +85,13 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
       val actual: Ask           = IsEntityUsedQuery.build(internalIri)
       assertTrue(
         actual.sparql ==
-          """
-            |ASK
-            |WHERE {
-            |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
-            |}
-            |""".stripMargin,
+          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+             |
+             |ASK
+             |WHERE {
+             |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
+             |}""".stripMargin,
       )
     },
     test("should handle complex v2 schema SmartIri") {
@@ -94,12 +99,13 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
       val actual: Ask          = IsEntityUsedQuery.build(complexIri)
       assertTrue(
         actual.sparql ==
-          """
-            |ASK
-            |WHERE {
-            |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
-            |}
-            |""".stripMargin,
+          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+             |
+             |ASK
+             |WHERE {
+             |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
+             |}""".stripMargin,
       )
     },
     test("should handle IRI with special characters") {
@@ -107,12 +113,13 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
       val actual: Ask          = IsEntityUsedQuery.build(specialIri)
       assertTrue(
         actual.sparql ==
-          """
-            |ASK
-            |WHERE {
-            |  ?s ?p <http://example.org/ontology/test-class-with-hyphen> .
-            |}
-            |""".stripMargin,
+          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+             |
+             |ASK
+             |WHERE {
+             |  ?s ?p <http://example.org/ontology/test-class-with-hyphen> .
+             |}""".stripMargin,
       )
     },
   )

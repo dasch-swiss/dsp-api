@@ -84,16 +84,14 @@ Scala 3, ZIO 2, Tapir, zio-json, Bazel. Package root: `org.knora.webapi` (new co
 
 ### SPARQL
 
-Never concatenate query strings. **New queries** use the `sparql"..."` interpolator from
+Never concatenate query strings. Queries use the `sparql"..."` interpolator from
 `modules/sparql-builder/` (whole-query templates, typed `Iri`/`Variable`/`Literal` holes,
-`Fragment` composition for dynamic structure). Do not write new queries with rdf4j
-SparqlBuilder; existing files keep it until they are migrated (verify a migration by
-diffing rendered SPARQL against the old `getQueryString` output). See
+`Fragment` composition for dynamic structure). See
 `docs/development/sparql-queries.md`.
 
 - **One explicit template per query.** Prefixes written out in every template, no pulled-out `prefixes` val, no
   fragment-returning local vals/defs; only typed values are prepared outside the template, and dynamic structure is a
-  closure inside its hole (multi-line is fine). See `docs/development/sparql-queries.md`
+  closure inside its hole (multi-line is fine). Exception: a part that would otherwise need a comment (e.g. one case of a large type dispatch) gets a named function. See `docs/development/sparql-queries.md`
   § Keep the query readable: one explicit template per query.
 
 - **Carve-out — the admin SPARQL passthrough.** `POST /admin/sparql/query` forwards a client-supplied query string to the store on purpose: being transparent is its contract, so it must not parse, validate or rewrite the SPARQL it carries, and no builder applies. This is the only such surface; everything else builds queries. See `docs/03-endpoints/api-admin/sparql-passthrough.md`.
@@ -219,7 +217,7 @@ the recent authors of the touched files: `git log origin/main --format='%an' -n 
 - `docs/development/v3-iri-handling.md` — V3 IRI conventions
 - `docs/development/value-types.md` — `StringValue` / `WithFrom` pattern
 - `docs/development/text-value-type-parity.md` — three-write-path parity for text-value-type IRIs and scalar decimals
-- `docs/development/sparql-queries.md` — SPARQL: new code with the `sparql"..."` interpolator, grandfathered rdf4j SparqlBuilder
+- `docs/development/sparql-queries.md` — SPARQL: the `sparql"..."` interpolator
 - `docs/development/shacl-shapes.md` — SHACL shape files, layering, `sh:description`/`sh:not`/`sh:message` conventions, testing
 - `docs/adr/0011-cross-context-access-ports-and-adapters.md` - how contexts may depend on each other (contracts, gateways, graph sovereignty, sagas)
 - `docs/adr/0016-bulk-import-saga.md` - Bulk Import as a context run as a saga
