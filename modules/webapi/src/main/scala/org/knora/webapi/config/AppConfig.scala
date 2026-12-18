@@ -38,6 +38,7 @@ final case class AppConfig(
   filePermissionCache: FilePermissionCacheConfig,
   fair: FairConfig,
   serviceIdentity: ServiceIdentityConfig,
+  oidc: OidcConfig,
 ) {
   val tmpDataDirPath: zio.nio.file.Path = zio.nio.file.Path(this.tmpDatadir)
 }
@@ -85,6 +86,21 @@ final case class FilePermissionCacheConfig(
  * variable can carry it; it is parsed and validated at startup. The built-in value `[]` trusts no key.
  */
 final case class ServiceIdentityConfig(trustedKeys: String)
+
+final case class OidcConfig(
+  issuer: String,
+  authorizationEndpoint: String,
+  tokenEndpoint: String,
+  userinfoEndpoint: String,
+  jwksUri: String,
+  clientId: String,
+  clientSecret: Config.Secret,
+  scopes: String,
+  redirectUri: String,
+  appCallbackUrl: String,
+  prompt: String,
+  userMapping: String,
+)
 
 final case class JwtConfig(secret: String, expiration: Duration, issuer: Option[String]) {
   def issuerAsString(): String = issuer.getOrElse(
@@ -287,6 +303,7 @@ final case class Features(
   allowPlaceholder: Boolean,
   allowProjectDataImport: Boolean,
   serveStoredXml: Boolean,
+  allowEduIdLogin: Boolean,
 )
 
 object AppConfig {
@@ -415,6 +432,7 @@ object AppConfig {
          |* ALLOW_PLACEHOLDER: ${c.features.allowPlaceholder}
          |* ALLOW_PROJECT_DATA_IMPORT: ${c.features.allowProjectDataImport}
          |* SERVE_STORED_XML: ${c.features.serveStoredXml}
+         |* ALLOW_EDU_ID_LOGIN: ${c.features.allowEduIdLogin}
          |""".stripMargin,
     )
 
