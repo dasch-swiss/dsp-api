@@ -356,34 +356,21 @@ export class CreateResourceFormComponent implements OnInit {
       .filter(prop => propertiesTypeMapping.has(prop.propDef.objectType!))
       .forEach(prop => {
         const control = propertiesTypeMapping.get(prop.propDef.objectType!)!.control() as AbstractControl;
-        const startsCollapsed = this._isSingleDescription(prop.propDef.id);
-        if (
-          !startsCollapsed &&
-          (prop.guiDef.cardinality === Cardinality._1 || prop.guiDef.cardinality === Cardinality._1_n)
-        ) {
+        if (prop.guiDef.cardinality === Cardinality._1 || prop.guiDef.cardinality === Cardinality._1_n) {
           control.addValidators(Validators.required);
         }
 
         this.form.controls.properties.addControl(
           prop.propDef.id,
-          this._fb.array(
-            startsCollapsed
-              ? []
-              : [
-                  this._fb.group({
-                    item: control,
-                    comment: null,
-                  }) as unknown as FormValueGroup,
-                ]
-          )
+          this._fb.array([
+            this._fb.group({
+              item: control,
+              comment: null,
+            }) as unknown as FormValueGroup,
+          ])
         );
         this.mapping.set(prop.propDef.id, prop.propDef.objectType!);
       });
-  }
-
-  /** Where the form lets the description be single and optional: see `GenerateProperty.isSingleDescription`. */
-  private _isSingleDescription(propertyIri: string): boolean {
-    return GenerateProperty.isSingleDescription(propertyIri, this.resourceClassIri);
   }
 
   private _getFileRepresentation(onto: ResourceClassAndPropertyDefinitions) {
@@ -476,7 +463,7 @@ export class CreateResourceFormComponent implements OnInit {
 
   /** A whitespace-only description is no description. */
   private _isEmptyItem(iri: string, item: unknown): boolean {
-    if (this._isSingleDescription(iri) && typeof item === 'string') {
+    if (iri === Constants.HasDescription && typeof item === 'string') {
       return item.trim() === '';
     }
     return item === null || item === '';
@@ -495,7 +482,7 @@ export class CreateResourceFormComponent implements OnInit {
     return controls
       .filter(
         group =>
-          group.value.item !== null && !(this._isSingleDescription(iri) && this._isEmptyItem(iri, group.value.item))
+          group.value.item !== null && !(iri === Constants.HasDescription && this._isEmptyItem(iri, group.value.item))
       )
       .map(group => {
         const entity = propertiesTypeMapping

@@ -3,7 +3,7 @@ import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { of } from 'rxjs';
-import { expect, userEvent, waitFor } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 
 import { CreateResourceFormComponent } from './create-resource-form.component';
 
@@ -57,7 +57,7 @@ const meta: Meta<CreateResourceFormComponent> = {
       table: { type: { summary: 'string' }, category: 'State' },
     },
     descriptionsEnabled: {
-      description: 'Whether the project offers resource descriptions, which adds a collapsed description field.',
+      description: 'Whether the project offers resource descriptions, which adds a description field.',
       table: { type: { summary: 'boolean' }, category: 'State' },
     },
     createdResourceIri: {
@@ -104,7 +104,7 @@ const makeDescriptionOntologyStub = (resourceClassIri: string) => ({
       getResourcePropertiesList: () => [
         {
           propertyIndex: Constants.HasDescription,
-          cardinality: Cardinality._0_1,
+          cardinality: Cardinality._0_n,
           propertyDefinition: {
             id: Constants.HasDescription,
             objectType: Constants.TextValue,
@@ -120,8 +120,8 @@ const makeDescriptionOntologyStub = (resourceClassIri: string) => ({
   properties: {},
 });
 
-export const DescriptionCollapsedAndExpanded: Story = {
-  name: 'Offers the description collapsed in a project that switched it on',
+export const DescriptionOpen: Story = {
+  name: 'Offers one open description in a project that switched it on',
   args: { ...DefaultView.args, descriptionsEnabled: true },
   decorators: [
     applicationConfig({
@@ -142,15 +142,8 @@ export const DescriptionCollapsedAndExpanded: Story = {
     }),
   ],
   play: async ({ canvasElement, step }) => {
-    const addButton = () => canvasElement.querySelector<HTMLButtonElement>('[data-cy="add-collapsible-value"]');
-
-    await step('The description is collapsed to an add button', async () => {
-      await waitFor(() => expect(addButton()).not.toBeNull());
-    });
-    await step('Adding opens the editor and leaves no add button', async () => {
-      await userEvent.click(addButton()!);
-      await waitFor(() => expect(addButton()).toBeNull());
-      await waitFor(() => expect(canvasElement.querySelector('app-ck-editor')).not.toBeNull());
+    await step('One description editor is open before anything is added', async () => {
+      await waitFor(() => expect(canvasElement.querySelectorAll('app-ck-editor')).toHaveLength(1));
     });
   },
 };

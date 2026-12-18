@@ -1243,8 +1243,7 @@
         "removeComment": "Remove comment"
       },
       "propertyValuesCreator": {
-        "addNewValue": "Add new value",
-        "addDescription": "Add description"
+        "addNewValue": "Add new value"
       }
     },
     "templateSwitcher": {

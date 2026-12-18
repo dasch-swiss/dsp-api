@@ -137,20 +137,6 @@ describe('GenerateProperty', () => {
     });
   });
 
-  describe('isSingleDescription', () => {
-    it('is true for the description of an ordinary resource', () => {
-      expect(GenerateProperty.isSingleDescription(Constants.HasDescription, `${KNORA}#Thing`)).toBe(true);
-    });
-
-    it('is false on a segment', () => {
-      expect(GenerateProperty.isSingleDescription(Constants.HasDescription, `${KNORA}#AudioSegment`)).toBe(false);
-    });
-
-    it('is false for another property', () => {
-      expect(GenerateProperty.isSingleDescription(TITLE, `${KNORA}#Thing`)).toBe(false);
-    });
-  });
-
   describe('creatableProperties', () => {
     const thing = `${KNORA}#Thing`;
     const row = (id: string, subPropertyOf: string[] = []) =>
