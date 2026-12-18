@@ -13,6 +13,7 @@ import org.knora.webapi.slice.api.v3.ApiV3Module
 import org.knora.webapi.slice.api.v3.ApiV3ServerEndpoints
 import org.knora.webapi.slice.fair.api.FairApiModule
 import org.knora.webapi.slice.ingest.IngestServerEndpoints
+import org.knora.webapi.slice.security.oidc.api.OidcApiModule
 
 object ApiModule {
 
@@ -24,12 +25,13 @@ object ApiModule {
     ApiV3Module.Dependencies &
     FairApiModule.Dependencies &
     IngestServerEndpoints &
-    ManagementServerEndpoints.Dependencies
+    ManagementServerEndpoints.Dependencies &
+    OidcApiModule.Dependencies
     // format: on
 
   type Provided = Endpoints & AdminApiModule.Provided
 
   val layer: URLayer[Dependencies, Provided] =
-    (AdminApiModule.layer ++ ManagementServerEndpoints.layer ++ ApiV2Module.layer ++ ApiV3Module.layer ++ FairApiModule.layer) >+>
+    (AdminApiModule.layer ++ ManagementServerEndpoints.layer ++ ApiV2Module.layer ++ ApiV3Module.layer ++ FairApiModule.layer ++ OidcApiModule.layer) >+>
       Endpoints.layer
 }

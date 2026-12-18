@@ -68,6 +68,7 @@ import org.knora.webapi.slice.resources.service.ValueHasXmlRenderer
 import org.knora.webapi.slice.resources.service.ValueHasXmlRendererLive
 import org.knora.webapi.slice.security.LoggedOutTokensLive
 import org.knora.webapi.slice.security.SecurityModule
+import org.knora.webapi.slice.security.oidc.OidcModule
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.slice.standoff.service.StandoffMappingServiceLive
 import org.knora.webapi.store.iiif.api.SipiService
@@ -173,6 +174,7 @@ object LayersLive { self =>
       LoggedOutTokensLive.layer,
       ObjectAccess.layer,
       ObjectLoader.layer,
+      OidcModule.layer,
       OntologyModule.layer,
       OntologyResponderV2.layer,
       // OntologyTransformer belongs to the ontology slice but depends on StandoffMappingService (standoff slice) and

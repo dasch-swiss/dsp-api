@@ -64,6 +64,13 @@ class OidcSettingsSpec extends ZIOSpecDefault {
         ),
       )
     },
+    test("with the flag off, the layer provides no settings without validating them") {
+      settingsLayerWith(
+        """app.features.allow-edu-id-login = false
+          |app.oidc.client-secret = ""
+          |app.oidc.user-mapping = "not json"""".stripMargin,
+      ).map(settings => assertTrue(settings.isEmpty))
+    },
     test("with the flag on, the layer provides the settings") {
       settingsLayerWith(
         s"""app.features.allow-edu-id-login = true

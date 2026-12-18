@@ -197,6 +197,7 @@ via its environment variable or in `application.conf` under
 | app.features.allow-placeholder                        | ALLOW_PLACEHOLDER                        | true          |
 | app.features.allow-project-data-import                | ALLOW_PROJECT_DATA_IMPORT                | false         |
 | app.features.serve-stored-xml                         | SERVE_STORED_XML                         | false         |
+| app.features.allow-edu-id-login                       | ALLOW_EDU_ID_LOGIN                       | false         |
 
 ### `allow-erase-projects`
 
@@ -284,3 +285,42 @@ and check the standoff link reference counts. See the
 
 Disable the flag to restore the rebuild at once. Data written while it was
 enabled stays valid.
+
+### `allow-edu-id-login`
+
+Switches on the prototype sign-in with SWITCH edu-ID through an OpenID Connect identity provider (see
+[Sign-in with edu-ID](../03-endpoints/api-v2/authentication.md#sign-in-with-edu-id-prototype)). With the flag off the
+`/oidc` routes answer `404 Not Found` and the `app.oidc` settings are not read. With it on, the settings are
+validated at startup, and an invalid value stops the server with a message that names the setting, never the secret.
+
+| key in application.conf         | environment variable                     | default value                                                         |
+|---------------------------------|------------------------------------------|-----------------------------------------------------------------------|
+| app.oidc.issuer                 | KNORA_WEBAPI_OIDC_ISSUER                 | `https://idp-q.unibas.ch:443/auth/oauth2/realms/root/realms/unibasel` |
+| app.oidc.authorization-endpoint | KNORA_WEBAPI_OIDC_AUTHORIZATION_ENDPOINT | the Unibas QA IdP's `/authorize`                                      |
+| app.oidc.token-endpoint         | KNORA_WEBAPI_OIDC_TOKEN_ENDPOINT         | the Unibas QA IdP's `/access_token`                                   |
+| app.oidc.userinfo-endpoint      | KNORA_WEBAPI_OIDC_USERINFO_ENDPOINT      | the Unibas QA IdP's `/userinfo`                                       |
+| app.oidc.jwks-uri               | KNORA_WEBAPI_OIDC_JWKS_URI               | the Unibas QA IdP's `/connect/jwk_uri`                                |
+| app.oidc.client-id              | KNORA_WEBAPI_OIDC_CLIENT_ID              | the QA client ID                                                      |
+| app.oidc.client-secret          | KNORA_WEBAPI_OIDC_CLIENT_SECRET          | empty; required with the flag on                                      |
+| app.oidc.scopes                 | KNORA_WEBAPI_OIDC_SCOPES                 | `openid profile preferred_username public_id all_groups`              |
+| app.oidc.redirect-uri           | KNORA_WEBAPI_OIDC_REDIRECT_URI           | `http://localhost:3333/oidc/callback`                                 |
+| app.oidc.app-callback-url       | KNORA_WEBAPI_OIDC_APP_CALLBACK_URL       | `http://localhost:4200/auth/callback`                                 |
+| app.oidc.prompt                 | KNORA_WEBAPI_OIDC_PROMPT                 | `login`; empty for no `prompt` parameter                              |
+| app.oidc.user-mapping           | KNORA_WEBAPI_OIDC_USER_MAPPING           | `{}`                                                                  |
+
+- The issuer is compared verbatim with the ID token's `iss`, port included.
+- The IdP URLs must use https. The redirect URI and the app callback URL must use https unless their host is
+  `localhost`. The redirect URI must be registered with the IdP exactly as configured.
+- The scopes must contain `openid`.
+- `user-mapping` is a JSON object from a person's `public_id` (1 to 64 ASCII letters or digits) to the IRI of an
+  existing dsp-api user, for example `{"abc123": "http://rdfh.ch/users/root"}`. A sign-in whose `public_id` is not
+  mapped ends with the error `unmapped_user`. No user is created and no account is linked.
+
+**Local run.** Start the API with `ALLOW_EDU_ID_LOGIN=true`, the client secret in
+`KNORA_WEBAPI_OIDC_CLIENT_SECRET` and your mapping in `KNORA_WEBAPI_OIDC_USER_MAPPING`; the other defaults point at
+the Unibas QA IdP and at an app on `http://localhost:4200`. Use `localhost`, not `127.0.0.1`, for both the API and the
+app: the IdP accepts only the registered redirect URI, and the state cookie is bound to the host.
+
+**One instance only.** Login attempts and one-time codes are kept in the memory of the API process. Behind a load
+balancer with several API instances, a callback that reaches another instance than the login ends in
+`invalid_state`.

@@ -44,7 +44,8 @@ class ValueTypeSchemaSpec extends ZIOSpecDefault {
       ZIO.fail(AuthenticatorError.BadCredentials)
     def authenticate(email: Email, password: String): IO[AuthenticatorError, (User, Jwt)] =
       ZIO.fail(AuthenticatorError.BadCredentials)
-    def authenticate(jwtToken: String): IO[AuthenticatorError, User] = ZIO.fail(AuthenticatorError.BadCredentials)
+    def authenticate(jwtToken: String): IO[AuthenticatorError, User]      = ZIO.fail(AuthenticatorError.BadCredentials)
+    def issueToken(userIri: UserIri): IO[AuthenticatorError, (User, Jwt)] = ZIO.fail(AuthenticatorError.BadCredentials)
   }
   private val base = BaseEndpoints(stubAuthenticator, new AuthorizationRestService(null, null))
 
