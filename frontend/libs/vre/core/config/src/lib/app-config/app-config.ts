@@ -46,6 +46,7 @@ export type InstrumentationType = z.infer<typeof Instrumentation>;
 
 const FeatureFlags = z.object({
   allowEraseProjects: z.boolean(),
+  allowEduIdLogin: z.boolean().default(false),
 });
 
 export type FeatureFlagsType = z.infer<typeof FeatureFlags>;

@@ -84,6 +84,7 @@ describe('AppConfigService with dev config', () => {
     expect(service.dspInstrumentationConfig.rollbar.enabled).toEqual(false);
     expect(service.dspInstrumentationConfig.rollbar.accessToken).toBeUndefined();
     expect(service.dspFeatureFlagsConfig.allowEraseProjects).toEqual(true);
+    expect(service.dspFeatureFlagsConfig.allowEduIdLogin).toEqual(false);
   });
 
   it('should turn on the dsp-js retry policy and report resent requests', () => {
@@ -140,6 +141,7 @@ describe('AppConfigService with prod config', () => {
     },
     featureFlags: {
       allowEraseProjects: true,
+      allowEduIdLogin: true,
     },
   };
 
@@ -181,6 +183,7 @@ describe('AppConfigService with prod config', () => {
     expect(service.dspInstrumentationConfig.rollbar.enabled).toEqual(true);
     expect(service.dspInstrumentationConfig.rollbar.accessToken).toEqual('rollbar_token');
     expect(service.dspFeatureFlagsConfig.allowEraseProjects).toEqual(true);
+    expect(service.dspFeatureFlagsConfig.allowEduIdLogin).toEqual(true);
   });
 
   it('should strip a trailing slash from the ingest url', () => {
