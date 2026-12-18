@@ -1,4 +1,4 @@
-load("//frontend/tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "vre_library")
+load("//frontend/tools/angular:defs.bzl", "LIBRARY_EXCLUDES", "TEST_SRCS", "vre_library")
 
 vre_library(
     name = "user",
@@ -9,6 +9,8 @@ vre_library(
     assets = glob(["src/**/*.html"]),
     stylesheets = glob(["src/**/*.scss"]),
     sass_deps = ["//frontend/libs/vre/ui/styles"],
+    test_size = "small",
+    test_srcs = glob(TEST_SRCS),
     # frontend ADR-0004: AllProjectsService, the user dialogs, ProjectImageCoverComponent, MenuItem and
     # existingNamesAsyncValidator move to `scope:shared` libraries (DEV-7555).
     extra_visibility = [

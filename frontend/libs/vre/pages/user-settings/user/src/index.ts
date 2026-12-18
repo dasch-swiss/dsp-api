@@ -9,3 +9,5 @@ export * from './lib/existing-names.validator';
 export * from './lib/project-image-cover.component';
 export * from './lib/project-overview/all-projects.service';
 export * from './lib/edit-password-dialog.component';
+export * from './lib/edu-id/edu-id-callback.component';
+export * from './lib/edu-id/edu-id-claims.component';

@@ -72,6 +72,12 @@ long-lived. The server holds only the public keys; a service token is not a user
 **Scope**.
 _Avoid_: API key, Service account token
 
+**public_id**:
+The SWITCH edu-ID identifier of a person, sent by the identity provider as the `public_id` claim. In the
+edu-ID sign-in prototype the server's configuration maps a `public_id` to the `UserIri` of an existing
+**User**; nothing stores it on the User. In code it is the value type `PublicId`.
+_Avoid_: edu-ID user, Swiss edu-ID number
+
 **Project candidate**:
 An authenticated User who passed the endpoint's Policy but has not yet been checked against a specific
 Project.
@@ -93,6 +99,8 @@ _Avoid_: Administrative permission
   created in a **Project**.
 - **Authentication** depends on **Identity & Access**: an authenticated request carries an effective
   identity and **Permission profile**.
+- An edu-ID sign-in authenticates a **User** only through a configured mapping from a **public_id**; an
+  unmapped **public_id** signs nobody in.
 - A **Service token** authenticates a **Service identity**, never a **User**; only the
   SystemAdminOrExportService **Policy** accepts it, and every other endpoint answers 401.
 - **Resources & Values** evaluates its **Object-access permissions** against a **Permission profile**

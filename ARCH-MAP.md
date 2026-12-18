@@ -1,7 +1,7 @@
 ---
 dune_map: true
 schema_version: 2
-date: 2026-12-16
+date: 2026-12-18
 ---
 
 # dsp-api architecture map
@@ -48,7 +48,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Key entities**: `Main`, `LayersLive`, `DspApiServer`, `RequestGate`, `RequestMetrics`, `Db`, `State`, `AppState`,
     `AppConfig`, `AppConfig.AppConfigurations`, `KnoraApi`, `ShutdownConfig`, `Sipi`, `Triplestore`, `JwtConfig`,
     `DspIngestConfig`, `GraphRoute`, `Resources`, `InstrumentationServerConfig`, `Features`, `FairConfig`,
-    `ServiceIdentityConfig`
+    `ServiceIdentityConfig`, `OidcConfig`
 - **Public interface**: `Main.run`; `LayersLive.bootstrap` / `LayersLive.remainingLayer` (its `otelLayer`,
     `sipiServiceLayer` and `ingestConfigLayer` parameters are the seam testkit's `E2EZSpec` substitutes);
     `DspApiServer.layer` / `DspApiServer.layerWith` / `DspApiServer.startup` (the server built with its
@@ -107,6 +107,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         raw JSON string. It is parsed and validated by `TrustedServiceKeys` in webapi-security, not in the
         `.validate(...)` chain, which would make this component depend on security; a bad value fails startup
         there (ADR-0014) - enforcement: review.
+    - `OidcConfig` (`app.oidc.*`, the edu-ID sign-in's identity provider, client and user mapping; secret env
+        `KNORA_WEBAPI_OIDC_CLIENT_SECRET`, a `zio.Config.Secret`) holds plain, unvalidated fields; it is
+        validated by `OidcSettings.from` in webapi-security, and only when `Features.allowEduIdLogin`
+        (`app.features.allow-edu-id-login`, env `ALLOW_EDU_ID_LOGIN`, default off) is on. `LayersLive` wires
+        `OidcModule.layer` - enforcement: review.
     - `DspApiServer` skips the server's `406` check for endpoints marked `NegotiatesOwnAccept`
         (`negotiatesItsOwnAccept`), the SPARQL passthrough and the fair routes - enforcement: review.
     - `DspApiServer` closes the connection on a rejection that leaves a streamed request body unread; the marker
@@ -140,7 +145,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         It also defines webapi-api's OpenAPI targets `openapi_spec_lib`, `openapi_spec_jars` and the
         `openapi_spec` genrule, which compile against `:webapi`. Both images layer
         `//modules/sipi:runtime_fs_{amd64,arm64}` (Sipi CLI, `ffmpeg`, `ffprobe` for ingest).
-- **Fingerprint**: `62aa3a4c295d`
+- **Fingerprint**: `3ec0bcd02b64`
 
 ### webapi-api
 
@@ -182,7 +187,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-common (`BaseEndpoints`, `AuthorizationRestService`, `KnoraResponseRenderer`,
     `IriConverter`, `KnoraIris`, `dsp.errors.*`), webapi-admin, webapi-ontology, webapi-resources,
     webapi-search, webapi-standoff, webapi-export, webapi-fair (`FairApiModule`, `FairServerEndpoints`),
-    webapi-security (`Authenticator`, `ServiceTokenVerifier`, `ExportCaller`), jwt (`EdDsaJwt.peekHeader`),
+    webapi-security (`Authenticator`, `ServiceTokenVerifier`, `ExportCaller`; `OidcApiModule`,
+    `OidcServerEndpoints`, `OidcService`, `OidcSettings`), jwt (`EdDsaJwt.peekHeader`),
     webapi-infrastructure (`CacheManager`, `CsvService`, `Jwt`, `SanitizedSpan`), webapi-triplestore
     (`TriplestoreService`, `Sparql*` errors), webapi-app (`AppConfig`; `State` and `AppState` in `management/*`;
     the stamped `BuildInfo` from its `//modules/webapi:buildinfo` target), ingest (`IngestServerEndpoints`),
@@ -240,6 +246,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `FairApiModule.layer` is composed in `ApiModule` and `FairServerEndpoints` is listed in `Endpoints`. The
         fair endpoints are public, built on `BaseEndpoints.publicPolicyEndpoint` (`Policy.Public`) with the
         slice's own error output, not the shared `errorOutputs` - enforcement: review.
+    - `OidcApiModule.layer` (webapi-security) is composed in `ApiModule` and `OidcServerEndpoints` is listed in
+        `Endpoints`; its routes exist only with `allow-edu-id-login` on. `OpenApiSpecGenerator` turns the flag on,
+        stubs `OidcService` and provides `Option.empty[OidcSettings]`, so the generated client has the `OIDC` tag
+        - enforcement: static-analysis (`openapi_files_test`), review.
     - An endpoint whose server logic can reject a streamed body without reading it carries the marker
         `ClosesOnUnreadBody` (the SPARQL passthrough has `routeMarker`), so `DspApiServer` closes the connection on
         its rejections - enforcement: static-analysis (E2E: `StreamingBodyMarkerE2ESpec`).
@@ -440,18 +450,28 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     Also verifies the Ed25519 service tokens of trusted export services, which are not users (ADR-0014).
     Hosts the Authentication bounded context; the JWT mechanics live in webapi-infrastructure and jwt. Keeps the
     ids of logged-out tokens in the triplestore until they expire, and publishes them to ingest as a contract.
+    The `oidc` package is the edu-ID sign-in prototype behind the `allow-edu-id-login` flag: an OpenID Connect
+    relying party (Nimbus `oauth2-oidc-sdk`) that validates the identity provider's ID token, maps its
+    `public_id` to an existing user by configuration and issues a normal dsp-api token; `oidc/api` holds its
+    HTTP layer (`/oidc/login`, `/oidc/callback`, `/oidc/token`, `/oidc/claims`).
 - **Key entities**: `Authenticator`, `AuthenticatorLive`, `AuthenticatorError`, `ScopeResolver`,
     `CredentialsIdentifier`, `KnoraCredentialsV2`, `SecurityModule`, `ServiceTokenVerifier`,
     `ServiceTokenRejection`, `ServicePrincipal`, `TrustedServiceKeys`, `TrustedServiceKey`, `ExportCaller`,
-    `LoggedOutTokensLive`, `LoggedOutTokens`, `LoggedOutTokensError`, `LoggedOutTokensInMemory`
+    `LoggedOutTokensLive`, `LoggedOutTokens`, `LoggedOutTokensError`, `LoggedOutTokensInMemory`;
+    in `oidc`: `OidcModule`, `OidcSettings`, `PublicId`, `OidcProvider`, `OidcProviderLive`, `OidcService`,
+    `OidcError`, `OidcLoginError`, `SingleUseStore`, `OidcLoginAttempts`, `OidcHandoffCodes`, `OidcClaimsStore`,
+    `OidcClaims`, `OidcApiModule`, `OidcEndpoints`, `OidcRestService`, `OidcServerEndpoints`
 - **Public interface**: the `Authenticator` trait (`calculateCookieName`, `invalidateToken`, `parseToken`,
-    `authenticate` overloads for `UserIri` / `Username` / `Email` plus password and for a bare JWT string);
+    `authenticate` overloads for `UserIri` / `Username` / `Email` plus password and for a bare JWT string, and
+    `issueToken(userIri)`, which mints a token without a credential check);
     `ScopeResolver.resolve(user): UIO[Scope]`; `ServiceTokenVerifier.verify(token): IO[ServiceTokenRejection,
     ServicePrincipal]`; `TrustedServiceKeys.parse` / `.layer`; the `ExportCaller` enum (`Admin(user)`,
     `Service(principal)`); `SecurityModule.layer` / `.Provided` / `.Dependencies`; the `AuthenticatorError` enum.
     The ADR-0011 contract `security/contract/LoggedOutTokens` (`isLoggedOut(tokenId): IO[LoggedOutTokensError,
     Boolean]`, error `Unavailable` only) with its double `LoggedOutTokensInMemory`; `LoggedOutTokensLive.layer`
     provides it together with `LoggedOutTokensLive`, whose `add` only `Authenticator.invalidateToken` calls.
+    `OidcModule.layer` / `.Provided` (`OidcService & Option[OidcSettings]`) and `OidcApiModule.layer` /
+    `.Provided` (`OidcServerEndpoints`), registered with an empty route list while the flag is off.
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/security/SecurityModule.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/security/Authenticator.scala`
@@ -462,6 +482,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/core/LayersLive.scala`
     - Sufficiency gap: `TrustedServiceKeys.scala` and `ExportCaller.scala` are also needed for a change to the
         service-token path, which takes the kit to 9 files.
+    - For the edu-ID sign-in: `oidc/OidcService.scala`, `oidc/OidcSettings.scala`, `oidc/OidcProviderLive.scala`,
+        `oidc/OidcClaimsStore.scala`, `oidc/api/OidcEndpoints.scala`, `oidc/api/OidcRestService.scala`,
+        `config/AppConfig.scala` (`OidcConfig`), and the spec `oidc/api/OidcEndpointsSpec.scala`.
 - **Depends on**: webapi-infrastructure (`JwtService` and its `TokenId`, `CacheManager.onClearAll`, `Scope` /
     `ScopeValue`), webapi-triplestore (`TriplestoreService`, for the logged-out-tokens graph), sparql-builder
     (`LoggedOutTokensLive`'s queries),
@@ -469,14 +492,20 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     domain models `User`, `UserIri`, `Username`, `Email`, `Permission`, and `PermissionADM` in `ScopeResolver`),
     webapi-app (`AppConfig`, for `knoraApi.externalKnoraApiHostPort` in the cookie name; `KnoraApi`, for the
     service-token audience; `ServiceIdentityConfig`, for the trusted keys), webapi-common (`ServiceName`), jwt
-    (`EdDsaJwt`, `JwtClaim`), build-toolchain.
+    (`EdDsaJwt`, `JwtClaim`), build-toolchain (the Nimbus `oauth2-oidc-sdk` and `nimbus-jose-jwt` pins).
+    `oidc` also uses webapi-app (`OidcConfig`, `Features.allowEduIdLogin`), webapi-admin (`UserIri`, `User`) and,
+    in `oidc/api`, webapi-common (`BaseEndpoints`, `Policy`). External: the identity provider's authorization,
+    token, userinfo and JWKS endpoints (`idp-q`), reached only from `OidcProviderLive`.
 - **Used by**: webapi-common (`BaseEndpoints` builds its policy factories from
     `Authenticator`), webapi-api (`AuthenticationRestService`, `AuthenticationEndpointsV2`, `ApiV2Module`,
     `V3BaseEndpoint`, `ApiV3Module`, `V3ProjectsRestService` and `ExportServiceAudit` for `ExportCaller` /
-    `ServicePrincipal`, `OpenApiSpecGenerator`), webapi-admin (`IngestFetchAssetPermissions` takes
-    `Authenticator`), webapi-app (`LayersLive` wires `LoggedOutTokensLive.layer`), ingest
+    `ServicePrincipal`, `OpenApiSpecGenerator`; `ApiModule` composes `OidcApiModule`, `Endpoints` lists
+    `OidcServerEndpoints`, `OpenApiSpecGenerator` stubs `OidcService` and provides `Option.empty[OidcSettings]`),
+    webapi-admin (`IngestFetchAssetPermissions` takes
+    `Authenticator`), webapi-app (`LayersLive` wires `LoggedOutTokensLive.layer` and `OidcModule.layer`), ingest
     (`IngestModule.endpointsLayer` takes `Authenticator`; the gateway `LoggedOutTokenCheckLive` calls the
-    `LoggedOutTokens` contract), testkit, test-it,
+    `LoggedOutTokens` contract), frontend (dsp-app calls
+    `/oidc/*` through the generated `OIDC` client), testkit, test-it,
     test-e2e, bulk-import (planned, ADR-0016) (its service identity, ADR-0014).
 - **Boundary rules**:
     - Authenticated routes obtain the current user through a `BaseEndpoints` policy factory
@@ -501,11 +530,25 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `ServiceTokenVerifier`; it routes a token by its exact header `alg` (`EdDSA` to the verifier, anything
         else to `Authenticator`), so a service token never reaches the user path. `SecurityModule.Provided` makes
         the verifier injectable anywhere (ADR-0014) - enforcement: review.
-    - webapi-security depends on webapi-common for `ServiceName` while `BaseEndpoints` (webapi-common) builds on
-        `Authenticator` and `ExportCaller`: a known two-way edge; moving `ServiceName` into webapi-security (an
-        ADR-0014 open point) would remove one direction - enforcement: review.
+    - webapi-security depends on webapi-common for `ServiceName`, and `oidc/api` for `BaseEndpoints` and
+        `Policy`, while `BaseEndpoints` (webapi-common) builds on `Authenticator` and `ExportCaller`: a known two-way
+        edge; moving `ServiceName` into webapi-security is an ADR-0014 open point - enforcement: review.
     - webapi-security depends on webapi-admin's `UserService` and `KnoraProjectService` while webapi-admin's
         `IngestFetchAssetPermissions` takes `Authenticator`: a second two-way edge - enforcement: review.
+    - Only `OidcService` calls `Authenticator.issueToken`, the one entry point that mints a token without a
+        credential check; it does so only for a user IRI that the configured mapping names for a validated ID
+        token - enforcement: review.
+    - `OidcSettings.from` is the only validator of `OidcConfig`; it runs only with the flag on, and its messages
+        never contain the client secret. `OidcService` and `OidcProviderLive` take `Option[OidcSettings]`; on `None`
+        `OidcProviderLive` fails with `ServerError` and `OidcService.callback` dies; `OidcServerEndpoints` decides by the flag and never reads the option -
+        enforcement: static-analysis (`OidcSettingsSpec`, `OidcEndpointsSpec`).
+    - `oidc/api` is HTTP-layer code (endpoints, rest service, cookies); the flow logic stays in `OidcService`,
+        which also builds the app callback URI with its `#code=` or `#error=` fragment. The three public routes declare their own error outputs, and
+        `/oidc/claims` uses the shared ones of `authenticatedPolicyEndpoint`; the callback folds every
+        outcome, defects included, into a redirect with a closed set of error codes, and no endpoint accepts the
+        `DspOidcState` cookie as a credential - enforcement: static-analysis (`OidcEndpointsSpec`).
+    - Nimbus types stay inside `OidcProviderLive` (and the prompt check in `OidcSettings`); every Nimbus call
+        runs in `ZIO.attemptBlocking` and its exceptions become `OidcError` - enforcement: review.
     - A rejected service token logs one WARN line with its reason; the token is never logged, and the `kid`
         only once it matched a configured key - enforcement: static-analysis (`ServiceTokenVerifierSpec`).
     - Wiring: shared inventory. `SecurityModule.layer` (`ScopeResolver.layer >+> AuthenticatorLive.layer >+>
@@ -514,6 +557,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `SecurityModule`: ingest's `IngestModule` needs it, and `SecurityModule` needs admin services that need
         `IngestModule`'s `DspIngestClient`.
 - **Durable state**:
+    - The edu-ID sign-in's in-memory stores, process-local and lost on restart (so the flow needs a single API
+        instance): `OidcLoginAttempts` (state to nonce and PKCE verifier, 10 minutes, at most 1000) and
+        `OidcHandoffCodes` (one-time code to dsp-api token, 60 seconds, at most 1000), both a `SingleUseStore`
+        whose `take` removes an entry atomically; `OidcClaimsStore` (user IRI to the claims of the last sign-in,
+        raw tokens never kept; uncapped: bounded by the size of the user mapping). Single writer of all three: `OidcService`.
     - Named graph `http://www.knora.org/data/logged-out-tokens` (`LoggedOutTokensLive.graph`): one
         `<http://rdfh.ch/logged-out-tokens/<jti>> …#expiresAt <xsd:dateTime>` triple per logged-out token. Single
         writer `LoggedOutTokensLive.add`, called only from `Authenticator.invalidateToken`; each write also deletes
@@ -527,8 +575,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - Specs in this slice: `AuthenticatorLiveSpec` (through the `Authenticator` trait, wiring
         `AuthenticatorLive.layer` and `JwtServiceLive.layer`), `LoggedOutTokensLiveSpec`,
         `LoggedOutTokensContractSpec`, `ServiceTokenVerifierSpec`, `TrustedServiceKeysSpec`;
-        `ScopeResolver` has no dedicated spec. `AuthenticationEndpointsV2E2ESpec` lives in test-e2e.
-- **Fingerprint**: `72b7f31014fc`
+        `ScopeResolver` has no dedicated spec. `AuthenticationEndpointsV2E2ESpec` lives in test-e2e. The `oidc`
+        specs: `OidcSettingsSpec`, `OidcProviderLiveSpec`, `OidcStoresSpec` (the single-use stores),
+        `OidcEndpointsSpec` (the routes over a fake `OidcProvider`; it also covers `OidcClaimsStore`).
+- **Fingerprint**: `dc7a9ce94bff`
 
 ### webapi-infrastructure
 
@@ -3097,10 +3147,10 @@ New work is registered in a shared inventory, not discovered from a reserved pat
 - `modules/webapi/src/main/scala/org/knora/webapi/core/LayersLive.scala` for layer assembly.
 - Each slice's `*Module.scala` (`CommonModule`, `AdminModule`, `AdminDomainModule`, `AdminRepoModule`,
     `OntologyModule`, `ResourcesModule`, `SearchResponderV2Module`, `ExportModule`, `ExportApiModule`,
-    `FairApiModule`, `SecurityModule`, `InfrastructureModule`).
+    `FairApiModule`, `SecurityModule`, `InfrastructureModule`, `OidcModule`, `OidcApiModule`).
 - The endpoint aggregators `AdminApiServerEndpoints`, `ApiV2ServerEndpoints`, `ApiV3ServerEndpoints` and
     `ManagementServerEndpoints`, composed by `ApiModule` into `Endpoints`, together with `FairServerEndpoints`
-    from `FairApiModule`.
+    from `FairApiModule` and `OidcServerEndpoints` from `OidcApiModule`.
 - `OpenApiSpecGenerator`'s layer, which mirrors `ApiModule.Dependencies` and ingest's endpoint wiring with real or stub
     layers for the build-time spec.
 - `RepositoryUpdatePlan.pluginsForVersions` for triplestore upgrade plugins (a unique `name` per plugin,

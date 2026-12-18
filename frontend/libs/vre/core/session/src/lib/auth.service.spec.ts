@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { KnoraApiConnection, ReadUser } from '@dasch-swiss/dsp-js';
 import { GrafanaFaroService } from '@dasch-swiss/vre/3rd-party-services/analytics';
+import { EduIdApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { LocalizationService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { createMockLocalizationService } from '@dasch-swiss/vre/shared/app-helper-services/testing';
@@ -64,6 +65,7 @@ describe('AuthService', () => {
   let mockLocalizationService: Partial<LocalizationService>;
   let setLanguageSpy: jest.Mock<void, [string]>;
   let mockGrafanaFaro: jest.Mocked<Partial<GrafanaFaroService>>;
+  let mockEduIdApiService: jest.Mocked<Partial<EduIdApiService>>;
 
   const mockUser = createMockUser();
 
@@ -100,6 +102,11 @@ describe('AuthService', () => {
       removeUser: jest.fn(),
     };
 
+    mockEduIdApiService = {
+      exchangeCode: jest.fn(),
+      loginUrl: jest.fn().mockReturnValue('https://api.example.com/oidc/login'),
+    };
+
     TestBed.configureTestingModule({
       providers: [
         AuthService,
@@ -108,6 +115,7 @@ describe('AuthService', () => {
         { provide: DspApiConnectionToken, useValue: mockDspApiConnection },
         { provide: LocalizationService, useValue: mockLocalizationService },
         { provide: GrafanaFaroService, useValue: mockGrafanaFaro },
+        { provide: EduIdApiService, useValue: mockEduIdApiService },
       ],
     });
     service = TestBed.inject(AuthService);
@@ -115,6 +123,7 @@ describe('AuthService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+    sessionStorage.clear();
   });
 
   describe('initial state', () => {
@@ -284,6 +293,100 @@ describe('AuthService', () => {
       expect(afterLogoutSpy).toHaveBeenCalled();
       expect(reloadMock).toHaveBeenCalled();
       restore();
+    });
+  });
+
+  describe('startEduIdSignIn()', () => {
+    it('should remember the current page and go to the API sign-in route', () => {
+      const navigateSpy = jest.spyOn(service, 'navigateTo').mockImplementation(() => undefined);
+
+      service.startEduIdSignIn();
+
+      expect(sessionStorage.getItem('eduIdReturnPath')).toBe(window.location.pathname + window.location.search);
+      expect(navigateSpy).toHaveBeenCalledWith('https://api.example.com/oidc/login');
+    });
+
+    it('should remember the home page instead of the callback page', () => {
+      jest.spyOn(service, 'navigateTo').mockImplementation(() => undefined);
+      history.replaceState(null, '', '/auth/callback');
+
+      service.startEduIdSignIn();
+
+      expect(sessionStorage.getItem('eduIdReturnPath')).toBe('/');
+      history.replaceState(null, '', '/');
+    });
+  });
+
+  describe('completeEduIdSignIn$()', () => {
+    const EDU_ID_CODE = 'one-time-code';
+    let reloadToSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      reloadToSpy = jest.spyOn(service, 'reloadTo').mockImplementation(() => undefined);
+      mockEduIdApiService.exchangeCode = jest.fn().mockReturnValue(of(TEST_CONSTANTS.JWT_TOKEN));
+      mockAccessTokenService.decodeAccessToken = jest.fn().mockReturnValue({ sub: TEST_CONSTANTS.USER_IRI });
+      mockUserService.loadUser = jest.fn().mockReturnValue(of(mockUser));
+    });
+
+    it('should exchange the code once and log in as the subject of the returned token', async () => {
+      const afterLoginSpy = jest.spyOn(service, 'afterSuccessfulLogin$');
+
+      await firstValueFrom(service.completeEduIdSignIn$(EDU_ID_CODE));
+
+      expect(mockEduIdApiService.exchangeCode).toHaveBeenCalledTimes(1);
+      expect(mockEduIdApiService.exchangeCode).toHaveBeenCalledWith(EDU_ID_CODE);
+      expect(mockAccessTokenService.decodeAccessToken).toHaveBeenCalledWith(TEST_CONSTANTS.JWT_TOKEN);
+      expect(afterLoginSpy).toHaveBeenCalledWith(TEST_CONSTANTS.JWT_TOKEN, TEST_CONSTANTS.USER_IRI, 'iri');
+    });
+
+    it('should return to the stored page and forget it', async () => {
+      sessionStorage.setItem('eduIdReturnPath', '/project/abc?tab=data');
+
+      await firstValueFrom(service.completeEduIdSignIn$(EDU_ID_CODE));
+
+      expect(reloadToSpy).toHaveBeenCalledWith('/project/abc?tab=data');
+      expect(sessionStorage.getItem('eduIdReturnPath')).toBeNull();
+    });
+
+    it('should return to the home page when no page is stored', async () => {
+      await firstValueFrom(service.completeEduIdSignIn$(EDU_ID_CODE));
+
+      expect(reloadToSpy).toHaveBeenCalledWith('/');
+    });
+
+    it.each([
+      '//evil.example.com/x',
+      '/\\evil.example.com/x',
+      '/\t/evil.example.com/x',
+      'https://evil.example.com/x',
+      '///',
+    ])(
+      'should return to the home page instead of the stored value %s, which leaves the app or is no URL',
+      async stored => {
+        sessionStorage.setItem('eduIdReturnPath', stored);
+
+        await firstValueFrom(service.completeEduIdSignIn$(EDU_ID_CODE));
+
+        expect(reloadToSpy).toHaveBeenCalledWith('/');
+      }
+    );
+
+    it('should fail without logging in when the token has no subject', async () => {
+      mockAccessTokenService.decodeAccessToken = jest.fn().mockReturnValue(null);
+
+      await expect(firstValueFrom(service.completeEduIdSignIn$(EDU_ID_CODE))).rejects.toThrow();
+
+      expect(mockAccessTokenService.storeToken).not.toHaveBeenCalled();
+      expect(reloadToSpy).not.toHaveBeenCalled();
+    });
+
+    it('should not reload when the code exchange fails', async () => {
+      mockEduIdApiService.exchangeCode = jest.fn().mockReturnValue(throwError(() => ({ status: 400 })));
+
+      await expect(firstValueFrom(service.completeEduIdSignIn$(EDU_ID_CODE))).rejects.toEqual({ status: 400 });
+
+      expect(mockAccessTokenService.storeToken).not.toHaveBeenCalled();
+      expect(reloadToSpy).not.toHaveBeenCalled();
     });
   });
 });

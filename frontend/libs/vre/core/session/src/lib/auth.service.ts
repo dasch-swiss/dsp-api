@@ -1,11 +1,14 @@
 import { Inject, Injectable } from '@angular/core';
 import { KnoraApiConnection } from '@dasch-swiss/dsp-js';
 import { GrafanaFaroService } from '@dasch-swiss/vre/3rd-party-services/analytics';
-import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
+import { EduIdApiService } from '@dasch-swiss/vre/3rd-party-services/api';
+import { DspApiConnectionToken, RouteConstants } from '@dasch-swiss/vre/core/config';
 import { LocalizationService } from '@dasch-swiss/vre/shared/app-helper-services';
-import { finalize, switchMap, tap } from 'rxjs';
+import { finalize, switchMap, tap, throwError } from 'rxjs';
 import { AccessTokenService } from './access-token.service';
 import { UserService } from './user.service';
+
+const EDU_ID_RETURN_PATH_KEY = 'eduIdReturnPath';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -15,7 +18,8 @@ export class AuthService {
     @Inject(DspApiConnectionToken)
     private readonly _dspApiConnection: KnoraApiConnection,
     private readonly _grafanaFaroService: GrafanaFaroService,
-    private readonly _localizationsService: LocalizationService
+    private readonly _localizationsService: LocalizationService,
+    private readonly _eduIdApiService: EduIdApiService
   ) {}
 
   /**
@@ -57,6 +61,42 @@ export class AuthService {
     );
   }
 
+  startEduIdSignIn(): void {
+    const onCallbackPage = window.location.pathname === `/${RouteConstants.authCallback}`;
+    sessionStorage.setItem(
+      EDU_ID_RETURN_PATH_KEY,
+      onCallbackPage ? '/' : window.location.pathname + window.location.search
+    );
+    this.navigateTo(this._eduIdApiService.loginUrl());
+  }
+
+  completeEduIdSignIn$(code: string) {
+    return this._eduIdApiService.exchangeCode(code).pipe(
+      switchMap(token => {
+        const userIri = this._accessTokenService.decodeAccessToken(token)?.sub;
+        return userIri
+          ? this.afterSuccessfulLogin$(token, userIri, 'iri')
+          : throwError(() => new Error('The edu-ID sign-in returned a token without a subject'));
+      }),
+      tap(() => this.returnFromEduIdSignIn())
+    );
+  }
+
+  returnFromEduIdSignIn(): void {
+    const path = sessionStorage.getItem(EDU_ID_RETURN_PATH_KEY);
+    sessionStorage.removeItem(EDU_ID_RETURN_PATH_KEY);
+    this.reloadTo(path ? AuthService._sameOriginPath(path) : '/');
+  }
+
+  private static _sameOriginPath(path: string): string {
+    try {
+      const url = new URL(path, window.location.origin);
+      return url.origin === window.location.origin ? url.pathname + url.search + url.hash : '/';
+    } catch {
+      return '/';
+    }
+  }
+
   /**
    * Cleanup authentication state with configurable options
    */
@@ -90,5 +130,13 @@ export class AuthService {
    */
   reloadPage(): void {
     window.location.reload();
+  }
+
+  reloadTo(path: string): void {
+    window.location.assign(path);
+  }
+
+  navigateTo(url: string): void {
+    window.location.assign(url);
   }
 }

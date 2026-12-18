@@ -11,6 +11,13 @@
 }
 <mat-menu #loginForm xPosition="before">
   <app-login-form (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()" />
+  @if (allowEduIdLogin) {
+  <div class="edu-id-login" (keydown)="$event.key === 'Escape' || $event.stopPropagation()">
+    <button mat-stroked-button type="button" (click)="signInWithEduId()" data-cy="edu-id-login-button">
+      {{ 'pages.userSettings.userMenu.eduIdLogin' | translate }}
+    </button>
+  </div>
+  }
 </mat-menu>
 
 <mat-menu #userMenu="matMenu" xPosition="before" class="user-menu">
