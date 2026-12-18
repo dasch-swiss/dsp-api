@@ -43,13 +43,14 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Paths**: `apps/dsp-app/**`
     - exclude: `apps/dsp-app/cypress/**`
 - **Purpose**: The application shell and composition root: runtime config loading, bootstrap, the single routing table, interceptors, global providers, and all i18n and image assets. It holds no page components.
-- **Key entities**: `AppComponent`, `appConfig`, `routes`, `AuthGuard`, `SysAdminGuard`, `updateRetryInterceptorFn`, `authInterceptorFn`, `iiifWithCredentialsInterceptorFn`, `I18nFallbackTranslateLoader`, `CookieBannerComponent`, `buildTagFactory`
+- **Key entities**: `AppComponent`, `appConfig`, `routes`, `AuthGuard`, `SysAdminGuard`, `allowEduIdGuard`, `updateRetryInterceptorFn`, `authInterceptorFn`, `iiifWithCredentialsInterceptorFn`, `I18nFallbackTranslateLoader`, `CookieBannerComponent`, `buildTagFactory`
 - **Public interface**: None. Nothing imports `@dsp-app/*`; this is a leaf consumer.
 - **Local-context kit**: `src/main.ts`, `src/app/app.config.ts`, `src/app/main/http-interceptors/http-interceptors.ts`, `src/app/app.routes.ts`, `libs/vre/core/config/src/lib/app-config/app-constants.ts`, `src/assets/i18n/en.json`, `src/assets/i18n/CLAUDE.md`, `BUILD.bazel`
 - **Depends on**: `dsp-js`, `vre/3rd-party-services/analytics`, `vre/3rd-party-services/open-api`, `vre/core/config`, `vre/core/error-handler`, `vre/core/session`, `vre/pages/ontology/list`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/search/advanced-search`, `vre/pages/search/search`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-help-page`, `vre/shared/app-helper-services`, `vre/ui/notification`, `vre/ui/styles`, `vre/ui/ui`
 - **Used by**: none
 - **Boundary rules**:
     - `src/app/app.routes.ts` is the only URL surface. `RouteConstants` in `vre/core/config` supplies the strings, and #3433 and #3437 took it from 74 members to 51 by deleting the dead ones. All 51 are now reachable, but three are referenced only from inside the class: `ontologyRelative` is composed into `ontologyEditorRelative`, and `projectParameter` and `resourceParameter` into `projectResourceRelative`. `app-constants.ts:59` warns about exactly this, so a repo-wide search for `RouteConstants.<member>` returning nothing is not evidence that the member is dead. `docs-only`
+    - The edu-ID routes, `auth/callback` (`EduIdCallbackComponent`) and `my-profile/edu-id` (`EduIdClaimsComponent`), carry `allowEduIdGuard`, which sends the browser to the not-found page unless `featureFlags.allowEduIdLogin` is on; `auth/callback` is the app callback URL dsp-api redirects to, so its path is the value of dsp-api's `app.oidc.app-callback-url` (`../docs/04-publishing-deployment/configuration.md`). `static-analysis` (`allow-edu-id.guard.spec.ts`)
     - `updateRetryInterceptorFn` is the first entry of `httpInterceptors` (`src/app/main/http-interceptors/http-interceptors.ts`, guarded by its spec): each resend calls `next` again, so `authInterceptorFn` runs per attempt and the resent request carries the current token. `static-analysis`
     - Config is fetched at runtime by `src/main.ts` before `bootstrapApplication`, not compiled in. `src/environments/*` only selects which `src/config/config.<name>.json` to fetch. `structure`
     - i18n keys must exist in all four of `en/de/fr/it`. Romansh is bound to English at runtime by `src/app/i18n-fallback-translate-loader.ts` and has no file (DEV-6629). See `src/assets/i18n/CLAUDE.md`. `docs-only`
@@ -84,15 +85,16 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Bazel package**: `//frontend/libs/vre/3rd-party-services/api`
 - **Paths**: `libs/vre/3rd-party-services/api/**`
 - **Purpose**: Hand-written Angular services over DSP-API REST endpoints.
-- **Key entities**: `BaseApi`, `ProjectApiService`, `UserApiService`, `ListApiService`, `LegalInfoApiService`, `ResourceLegalV2ApiService`, `ProjectIdentifier`
-- **Public interface**: Five `export *` from `src/index.ts`, one per service. `BaseApi` is internal.
+- **Key entities**: `BaseApi`, `ProjectApiService`, `UserApiService`, `ListApiService`, `LegalInfoApiService`, `ResourceLegalV2ApiService`, `EduIdApiService`, `ProjectIdentifier`
+- **Public interface**: Seven `export *` from `src/index.ts`, one per service. `BaseApi` is internal. `EduIdApiService` wraps the generated `OIDCApiService`: `loginUrl()` for `/oidc/login`, `exchangeCode()` for `POST /oidc/token`, `claims()` for `GET /oidc/claims` (a 404 becomes `null`).
 - **Local-context kit**: `src/index.ts`, `src/lib/services/base-api.ts`, `src/lib/services/admin/project-api.service.ts`, `src/lib/services/admin/legal-info-api.service.ts`, `src/lib/services/v2/resource-legal-v2-api.service.ts`, the root `CLAUDE.md` (the dual-client rule)
 - **Depends on**: `dsp-js`, `vre/3rd-party-services/open-api`, `vre/core/config`
 - **Used by**: `vre/core/session`, `vre/pages/ontology/list`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/system/system`, `vre/pages/user-settings/user`, `vre/resource-editor/resource-editor`, `vre/shared/app-common-to-move`, `vre/shared/app-help-page`, `vre/shared/app-helper-services`
 - **Boundary rules**:
     - Every service that calls DSP-API over HTTP belongs here, never inline in a component and never in `shared/`. `docs-only`
     - Requests to custom v2 endpoints must set `Content-Type: application/ld+json` explicitly. Angular's `HttpClient` defaults to `application/json`, which dsp-api rejects. Precedent: `ResourceLegalV2ApiService`. `docs-only`
-    - A new service extends `BaseApi` and is added to `src/index.ts` by hand. `docs-only`
+    - A new service extends `BaseApi` or wraps the generated client, and is added to `src/index.ts` by hand. `docs-only`
+    - The library has no spec files, so its Jest target is empty; `EduIdApiService`'s 404 mapping is untested. `docs-only`
     - `ProjectApiService`, `UserApiService` and `ListApiService` call `HttpClient` directly against admin endpoints the generated client already covers, and return dsp-js models. `LegalInfoApiService`, in the same directory, wraps the generated client instead. Both conventions live here with nothing distinguishing them. `docs-only`
 - **Durable state**: none. `BaseApi.baseUri` is computed once per service at construction.
 - **Fingerprint**: `3880efd718c4`
@@ -145,6 +147,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
     - This library holds five unrelated concerns: config parsing, dsp-js DI tokens, `RouteConstants`, an assorted-constants drawer, and build-tag fetching. Its fan-in of 20 is driven mainly by `RouteConstants`, not by config. Splitting the routing vocabulary into its own zero-dependency library is what would actually reduce coupling. `docs-only`
     - `DspApiConnectionToken` is declared here but provided from `vre/pages/user-settings/user`, so the application's root injector cannot boot without loading a page library. `docs-only`
     - `AppConfigService` getters hand out mutable objects. `dspApiConfig` in particular is the live JWT holder. `docs-only`
+    - `featureFlags` (`DspFeatureFlagsConfig`: `allowEraseProjects`, `allowEduIdLogin`) are optional in the zod schema and default to `false`, so a flag that is off needs no key in `config.*.json`. `static-analysis` (`app-config.service.spec.ts`)
     - `dspApiConfig` turns on dsp-js's opt-in retry policy and reports its retries to `UpdateRetryStatusService`; the app's `HttpClient` requests get the same policy from `dsp-app`'s interceptor. `docs-only`
     - The advanced-search URL contract had two sources, five unread `RouteConstants` members and the live literals inside `SearchUrlSyncService`. #3433 deleted the constants (DEV-7252), so `SearchUrlSyncService` is now the single source. `docs-only`
 - **Durable state**: `AppConfigService._dspApiConfig`, the shared dsp-js `KnoraApiConfig`. Five writers across four libraries. See `vre/core/session`.
@@ -163,7 +166,9 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Boundary rules**:
     - Anything touching the token goes through `AccessTokenService`; anything touching the current user goes through `UserService`. One place currently bypasses this: `LocalStorageWatcherService` hardcodes the string `'ACCESS_TOKEN'` instead of `Auth.AccessToken`. `docs-only`
     - Token expiry is checked only at boot. There is no 401 handling anywhere in the application. `docs-only`
+    - The edu-ID sign-in runs through `AuthService`: `startEduIdSignIn()` stores the current path and navigates to dsp-api's `/oidc/login`, `completeEduIdSignIn$(code)` trades the one-time code for a token and logs in as the password login does, `returnFromEduIdSignIn()` goes back to the stored path. Only these methods touch the return-path key. `static-analysis` (`auth.service.spec.ts`)
 - **Durable state**:
+    - `sessionStorage['eduIdReturnPath']`, the page an edu-ID sign-in started from. Single writer `AuthService` (`startEduIdSignIn` sets it, `completeEduIdSignIn$` and `returnFromEduIdSignIn` read and remove it); same-origin paths only. The only sessionStorage key in the application.
     - `localStorage['ACCESS_TOKEN']`. Intended single writer is `AccessTokenService`, called by `AuthService` on login and logout and by `AutoLoginService` when a stored token is expired.
     - The same JWT is mirrored in three places kept in sync by hand: localStorage, `KnoraApiConfig.jsonWebToken`, and `UserService._user$`. Correctness depends on an undocumented shared-object-identity invariant with no test covering it.
     - `AutoLoginService.hasCheckedCredentials$`, a root BehaviorSubject gating all three route guards.
@@ -329,6 +334,7 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
     - It depends on more libraries than depend on it (frontend ADR-0005 counts them), which is backwards for a shared library and is the diagnostic that it is not one. Shared libraries are leaves.
     - No record exists anywhere of an intended destination. The name has been unexplained since the library was created in May 2024 as the residue of an unrelated refactor. Items have left it over time, so the mechanism works; what remains is the app shell, which is hard to move because it requires deciding where the shell lives. `docs-only`
     - Do not add to it. `docs-only`
+    - `UserMenuComponent` reads `AppConfigService.dspFeatureFlagsConfig` to show "Sign in with edu-ID" in the login menu, so every story that renders the header stubs that field. `docs-only`
 - **Durable state**: none of its own, but `src/lib/header/language-switcher.component.ts` writes `LocalizationService.currentLanguage`, which is owned by `vre/shared/app-helper-services`. That value has three writers across three libraries.
 - **Fingerprint**: `8f8abe327094`
 
@@ -543,14 +549,15 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Bazel package**: `//frontend/libs/vre/pages/user-settings/user`
 - **Paths**: `libs/vre/pages/user-settings/user/**`
 - **Purpose**: Nominally the account area. It also owns the public landing page and the application-wide `AllProjectsService`, neither of which is user settings.
-- **Key entities**: `UserComponent`, `ProfileComponent`, `AccountComponent`, `EditUserDialogComponent`, `EditPasswordDialogComponent`, `ProjectOverviewComponent`, `ProjectCardComponent`, `AllProjectsService`, `existingNamesAsyncValidator`
-- **Public interface**: 11 `export *` lines from `src/index.ts`.
+- **Key entities**: `UserComponent`, `ProfileComponent`, `AccountComponent`, `EditUserDialogComponent`, `EditPasswordDialogComponent`, `ProjectOverviewComponent`, `ProjectCardComponent`, `AllProjectsService`, `existingNamesAsyncValidator`, `EduIdCallbackComponent`, `EduIdClaimsComponent`
+- **Public interface**: 13 `export *` lines from `src/index.ts`.
 - **Local-context kit**: `src/lib/user.component.ts`, `src/lib/account/account.component.ts`, `src/lib/profile/profile.component.ts`, `src/lib/project-overview/project-overview.component.ts`, `src/lib/project-overview/all-projects.service.ts`, `src/index.ts`
 - **Depends on**: `dsp-js`, `vre/3rd-party-services/api`, `vre/core/config`, `vre/core/session`, `vre/shared/app-common-to-move`, `vre/shared/app-help-page`, `vre/shared/app-helper-services`, `vre/ui/notification`, `vre/ui/progress-indicator`, `vre/ui/styles`, `vre/ui/ui`
 - **Used by**: `dsp-app`, `vre/pages/ontology/ontology`, `vre/pages/project/project`, `vre/pages/system/system`
 - **Boundary rules**:
     - This library used to hold the sole provider of `DspApiConnectionToken`, so the root injector could not boot without a page library. #3436 moved it to `vre/core/session`, where the `providers` of `appConfig` (`apps/dsp-app/src/app/app.config.ts`) now register it. `docs-only`
-    - This library has no unit tests at all. `docs-only`
+    - The library's Jest target (`test_srcs` in `BUILD.bazel`) runs `edu-id-callback.component.spec.ts` and `user.component.spec.ts`; the other components have no unit tests. `structure`
+    - `src/lib/edu-id/` holds the edu-ID prototype: `EduIdCallbackComponent` is a sign-in page, not a user setting, and sits here only next to the claims tab; `EduIdClaimsComponent` is the user page's flag-gated `edu-id` tab. `docs-only`
 - **Durable state**: none of its own; `AllProjectsService` caches the project list for the session.
 - **Fingerprint**: `94fe69fd3e13`
 
@@ -699,7 +706,7 @@ These are values or mechanisms that span components and would multiply-map if tr
 
 - **`window.__FARO__`.** Written by `GrafanaFaroService` in `vre/3rd-party-services/analytics`, read by `ErrorReportingService` in `vre/core/error-handler`. A cross-library global with no DI token.
 
-- **localStorage keys.** Seven fixed keys plus one per-class family, owned by six different components: `ACCESS_TOKEN` (`vre/core/session`), `dsp_language` (`vre/shared/app-helper-services`), `SHOW_ALL_PROPERTIES` and `SHOW_ALL_COMMENTS` (`vre/resource-editor/resource-editor`), `sortProjectsBy` and `sortUsersBy` (`vre/pages/system/system`), `cookieBanner` (`dsp-app`), and `dsp.dataBrowser.tableLayout.v<N>.<classIri>` (`vre/pages/data-browser`, one key per resource class). There is no shared registry of key names and no sessionStorage anywhere.
+- **localStorage keys.** Seven fixed keys plus one per-class family, owned by six different components: `ACCESS_TOKEN` (`vre/core/session`), `dsp_language` (`vre/shared/app-helper-services`), `SHOW_ALL_PROPERTIES` and `SHOW_ALL_COMMENTS` (`vre/resource-editor/resource-editor`), `sortProjectsBy` and `sortUsersBy` (`vre/pages/system/system`), `cookieBanner` (`dsp-app`), and `dsp.dataBrowser.tableLayout.v<N>.<classIri>` (`vre/pages/data-browser`, one key per resource class). There is no shared registry of key names. The one sessionStorage key, `eduIdReturnPath`, belongs to `vre/core/session`.
 
 - **Per-library READMEs.** Every library except `vre/pages/search/search-filters` and `vre/ui/styles` has a `README.md` titled with its path alias. All but `dsp-js` and `vre/shared/app-helper-services` name the test command as `just test //<package>/...`.
 
