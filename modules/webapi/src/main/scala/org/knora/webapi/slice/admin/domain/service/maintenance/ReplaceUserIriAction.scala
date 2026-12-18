@@ -15,12 +15,13 @@ import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.admin.AdminConstants
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.model.UserIri
+import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
-final case class ReplaceUserIriAction(triplestoreService: TriplestoreService) {
+final case class ReplaceUserIriAction(triplestoreService: TriplestoreService, cacheManager: CacheManager) {
 
   def execute(oldIri: UserIri, newIri: UserIri, requester: User): Task[Unit] =
     for {
@@ -31,7 +32,9 @@ final case class ReplaceUserIriAction(triplestoreService: TriplestoreService) {
       _         <- ZIO.when(newExists)(
              ZIO.fail(ConflictException(s"User IRI ${newIri.value} already exists in admin named graph.")),
            )
-      _ <- triplestoreService.query(replaceUpdate(oldIri, newIri))
+      // The update bypasses the user repository and its cache, so the caches are cleared however it ends: an update
+      // that fails may still have reached the triplestore.
+      _ <- triplestoreService.query(replaceUpdate(oldIri, newIri)).ensuring(cacheManager.clearAll())
       _ <- ZIO.logInfo(s"Replaced user IRI ${oldIri.value} with ${newIri.value} (requested by ${requester.id})")
     } yield ()
 
@@ -59,5 +62,6 @@ final case class ReplaceUserIriAction(triplestoreService: TriplestoreService) {
 }
 
 object ReplaceUserIriAction {
-  val layer: ZLayer[TriplestoreService, Nothing, ReplaceUserIriAction] = ZLayer.derive[ReplaceUserIriAction]
+  val layer: ZLayer[TriplestoreService & CacheManager, Nothing, ReplaceUserIriAction] =
+    ZLayer.derive[ReplaceUserIriAction]
 }

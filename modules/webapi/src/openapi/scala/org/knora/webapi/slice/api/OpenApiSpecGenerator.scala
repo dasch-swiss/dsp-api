@@ -62,7 +62,6 @@ import org.knora.webapi.slice.fair.ports.FairProjects
 import org.knora.webapi.slice.fair.ports.FairResources
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.CsvService
-import org.knora.webapi.slice.infrastructure.InvalidTokenCache
 import org.knora.webapi.slice.infrastructure.JwtService
 import org.knora.webapi.slice.ingest.IngestServerEndpoints
 import org.knora.webapi.slice.ontology.domain.service.CardinalityService
@@ -77,6 +76,7 @@ import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
 import org.knora.webapi.slice.resources.service.ValueHasXmlBackfillService
 import org.knora.webapi.slice.security.Authenticator
 import org.knora.webapi.slice.security.AuthenticatorLive
+import org.knora.webapi.slice.security.LoggedOutTokensLive
 import org.knora.webapi.slice.security.ScopeResolver
 import org.knora.webapi.slice.security.ServiceTokenVerifier
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
@@ -214,7 +214,7 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         stubLayer[State],
         stubLayer[JwtService],
         stubLayer[ScopeResolver],
-        stubLayer[InvalidTokenCache],
+        stubLayer[LoggedOutTokensLive],
       )
 
   def render: Task[String] =

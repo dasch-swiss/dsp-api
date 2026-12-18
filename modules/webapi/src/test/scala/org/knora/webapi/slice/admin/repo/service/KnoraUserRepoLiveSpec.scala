@@ -291,9 +291,10 @@ class KnoraUserRepoLiveSpec extends ZIOSpecDefault {
           } yield assertTrue(exit.isFailure)
         }
       },
-      test("after save should retrieve user from cache") {
+      test("after save and a read should retrieve user from cache") {
         for {
           _        <- KnoraUserRepo(_.save(testUser))
+          _        <- KnoraUserRepo(_.findById(testUser.id))
           _        <- TestTripleStore.setEmptyDataset()
           userById <- KnoraUserRepo(_.findById(testUser.id)).someOrFailException
         } yield assertTrue(userById == testUser)

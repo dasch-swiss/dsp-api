@@ -153,6 +153,21 @@ class JwtServiceLiveSpec extends ZIOSpecDefault {
         _     <- ZIO.serviceWith[JwtService](_.parseToken(token.jwtString))
       } yield assertCompletes
     },
+    test("return the id and expiry of a self issued token") {
+      for {
+        token   <- JwtService(_.createJwt(user.userIri, AuthScope.empty))
+        tokenId <- ZIO.serviceWithZIO[JwtService](_.tokenId(token.jwtString))
+        jti     <- getClaim(token.jwtString, _.jwtId)
+      } yield assertTrue(
+        jti.contains(tokenId.value),
+        tokenId.expiresAt == Instant.ofEpochSecond(token.expiration),
+      )
+    },
+    test("fail to return the id of an invalid token") {
+      for {
+        exit <- ZIO.serviceWithZIO[JwtService](_.tokenId("not a token").exit)
+      } yield assertTrue(exit.isFailure)
+    },
     test("fail to validate an invalid token") {
       def createClaim(
         issuer: Option[String] = Some(dspApiIssuer),
@@ -185,10 +200,8 @@ class JwtServiceLiveSpec extends ZIOSpecDefault {
         } yield assertTrue(exit.isFailure)
       }
     },
-  ) @@ TestAspect.withLiveEnvironment @@ TestAspect.beforeAll(ZIO.serviceWith[CacheManager](_.clearAll())))
+  ) @@ TestAspect.withLiveEnvironment)
     .provide(
-      CacheManager.layer,
-      InvalidTokenCache.layer,
       JwtServiceLive.layer,
       dspIngestConfigLayer,
       jwtConfigLayer,

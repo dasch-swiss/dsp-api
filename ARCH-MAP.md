@@ -1,7 +1,7 @@
 ---
 dune_map: true
 schema_version: 2
-date: 2026-12-10
+date: 2026-12-16
 ---
 
 # dsp-api architecture map
@@ -67,7 +67,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-sipi-client, webapi-admin, webapi-ontology, webapi-resources, webapi-standoff, webapi-search,
     webapi-export, webapi-fair (all in-process ZLayer composition; `RequestGate` reads webapi-triplestore's
     `FusekiAvailability` and runs its probe loop over `TriplestoreService.probeConnection`); ingest (in-process,
-    `LayersLive` wires `IngestModule` and ingest's `Configuration.layer`, and `Main.run` calls
+    `LayersLive` wires `IngestModule` and ingest's `Configuration.layer` (and webapi-security's
+    `LoggedOutTokensLive.layer`, which `IngestModule` needs), and `Main.run` calls
     `IngestModule.deleteLeftoverTempFolders` through `IngestModule.Internals`); sipi (build time, the image
     layers its `runtime_fs`; remote-owned in the `docker-compose.yml` dev stack), fuseki (remote-owned, dev
     stack); frontend (remote-owned, dev stack only: `docker-compose.yml`'s `app` service runs the published
@@ -139,7 +140,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         It also defines webapi-api's OpenAPI targets `openapi_spec_lib`, `openapi_spec_jars` and the
         `openapi_spec` genrule, which compile against `:webapi`. Both images layer
         `//modules/sipi:runtime_fs_{amd64,arm64}` (Sipi CLI, `ffmpeg`, `ffprobe` for ingest).
-- **Fingerprint**: `ccaa9cecbcfa`
+- **Fingerprint**: `62aa3a4c295d`
 
 ### webapi-api
 
@@ -437,15 +438,20 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Purpose**: Authentication decisions and authorization-scope derivation. Verifies credentials, issues and
     invalidates sessions via JWT, and resolves a user's permissions into the `Scope` embedded in their token.
     Also verifies the Ed25519 service tokens of trusted export services, which are not users (ADR-0014).
-    Hosts the Authentication bounded context; the JWT mechanics live in webapi-infrastructure and jwt.
+    Hosts the Authentication bounded context; the JWT mechanics live in webapi-infrastructure and jwt. Keeps the
+    ids of logged-out tokens in the triplestore until they expire, and publishes them to ingest as a contract.
 - **Key entities**: `Authenticator`, `AuthenticatorLive`, `AuthenticatorError`, `ScopeResolver`,
     `CredentialsIdentifier`, `KnoraCredentialsV2`, `SecurityModule`, `ServiceTokenVerifier`,
-    `ServiceTokenRejection`, `ServicePrincipal`, `TrustedServiceKeys`, `TrustedServiceKey`, `ExportCaller`
+    `ServiceTokenRejection`, `ServicePrincipal`, `TrustedServiceKeys`, `TrustedServiceKey`, `ExportCaller`,
+    `LoggedOutTokensLive`, `LoggedOutTokens`, `LoggedOutTokensError`, `LoggedOutTokensInMemory`
 - **Public interface**: the `Authenticator` trait (`calculateCookieName`, `invalidateToken`, `parseToken`,
     `authenticate` overloads for `UserIri` / `Username` / `Email` plus password and for a bare JWT string);
     `ScopeResolver.resolve(user): UIO[Scope]`; `ServiceTokenVerifier.verify(token): IO[ServiceTokenRejection,
     ServicePrincipal]`; `TrustedServiceKeys.parse` / `.layer`; the `ExportCaller` enum (`Admin(user)`,
     `Service(principal)`); `SecurityModule.layer` / `.Provided` / `.Dependencies`; the `AuthenticatorError` enum.
+    The ADR-0011 contract `security/contract/LoggedOutTokens` (`isLoggedOut(tokenId): IO[LoggedOutTokensError,
+    Boolean]`, error `Unavailable` only) with its double `LoggedOutTokensInMemory`; `LoggedOutTokensLive.layer`
+    provides it together with `LoggedOutTokensLive`, whose `add` only `Authenticator.invalidateToken` calls.
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/security/SecurityModule.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/security/Authenticator.scala`
@@ -456,7 +462,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/core/LayersLive.scala`
     - Sufficiency gap: `TrustedServiceKeys.scala` and `ExportCaller.scala` are also needed for a change to the
         service-token path, which takes the kit to 9 files.
-- **Depends on**: webapi-infrastructure (`JwtService`, `InvalidTokenCache`, `Scope` / `ScopeValue`),
+- **Depends on**: webapi-infrastructure (`JwtService` and its `TokenId`, `CacheManager.onClearAll`, `Scope` /
+    `ScopeValue`), webapi-triplestore (`TriplestoreService`, for the logged-out-tokens graph), sparql-builder
+    (`LoggedOutTokensLive`'s queries),
     webapi-admin (`KnoraProjectService`, `PasswordService`, `UserService`, `KnoraUserRepo.builtIn`, the
     domain models `User`, `UserIri`, `Username`, `Email`, `Permission`, and `PermissionADM` in `ScopeResolver`),
     webapi-app (`AppConfig`, for `knoraApi.externalKnoraApiHostPort` in the cookie name; `KnoraApi`, for the
@@ -466,16 +474,22 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `Authenticator`), webapi-api (`AuthenticationRestService`, `AuthenticationEndpointsV2`, `ApiV2Module`,
     `V3BaseEndpoint`, `ApiV3Module`, `V3ProjectsRestService` and `ExportServiceAudit` for `ExportCaller` /
     `ServicePrincipal`, `OpenApiSpecGenerator`), webapi-admin (`IngestFetchAssetPermissions` takes
-    `Authenticator`), webapi-app, ingest (`IngestModule.endpointsLayer` takes `Authenticator`), testkit, test-it,
+    `Authenticator`), webapi-app (`LayersLive` wires `LoggedOutTokensLive.layer`), ingest
+    (`IngestModule.endpointsLayer` takes `Authenticator`; the gateway `LoggedOutTokenCheckLive` calls the
+    `LoggedOutTokens` contract), testkit, test-it,
     test-e2e, bulk-import (planned, ADR-0016) (its service identity, ADR-0014).
 - **Boundary rules**:
     - Authenticated routes obtain the current user through a `BaseEndpoints` policy factory
         (ADR-0013), never by re-deriving credentials from headers or cookies in a rest service -
         enforcement: review.
-    - A logged-out token is checked against `InvalidTokenCache` before being honored;
-        `Authenticator.parseToken` and `authenticate` do this on every call, and a new authentication path
-        skipping the `invalidTokens.contains` check would silently accept revoked tokens - enforcement:
-        docs-only.
+    - A logged-out token is refused wherever a token is honored. `JwtService.parseToken` does not check it:
+        `Authenticator.parseToken` and `authenticate(jwt)` do, through `ensureNotLoggedOut`, and ingest's
+        `AuthServiceLive` asks its `LoggedOutTokenCheck` port. A new token entry point that skips the check
+        accepts logged-out tokens - enforcement: static-analysis (`AuthenticatorLiveSpec`, `IngestModuleSpec`)
+        for the existing entry points, review for new ones.
+    - Other slices reach the logged-out tokens only through the `LoggedOutTokens` contract, never
+        `LoggedOutTokensLive`; the contract suite `LoggedOutTokensContractSpec` runs against both
+        implementations - enforcement: review.
     - `ScopeResolver` is the only place administrative permissions become a `Scope`; JWT-embedded
         authorization originates here - enforcement: docs-only.
     - Consumption goes through `SecurityModule.Provided`, with one documented reach-in:
@@ -496,16 +510,25 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         only once it matched a configured key - enforcement: static-analysis (`ServiceTokenVerifierSpec`).
     - Wiring: shared inventory. `SecurityModule.layer` (`ScopeResolver.layer >+> AuthenticatorLive.layer >+>
         TrustedServiceKeys.layer >+> ServiceTokenVerifier.layer`) is registered once in `core/LayersLive.scala`;
-        there is no reserved-path mechanism.
-- **Durable state**: none owned. It writes through webapi-infrastructure's `InvalidTokenCache` (per-token writer
-    `Authenticator.invalidateToken`; `CacheManager.clearAll()` also wipes it) and only reads user and project
-    state owned by webapi-admin.
+        there is no reserved-path mechanism. `LoggedOutTokensLive.layer` is registered there on its own, outside
+        `SecurityModule`: ingest's `IngestModule` needs it, and `SecurityModule` needs admin services that need
+        `IngestModule`'s `DspIngestClient`.
+- **Durable state**:
+    - Named graph `http://www.knora.org/data/logged-out-tokens` (`LoggedOutTokensLive.graph`): one
+        `<http://rdfh.ch/logged-out-tokens/<jti>> …#expiresAt <xsd:dateTime>` triple per logged-out token. Single
+        writer `LoggedOutTokensLive.add`, called only from `Authenticator.invalidateToken`; each write also deletes
+        the expired triples. A triplestore reset or data import that drops the graph re-admits those tokens.
+    - The in-memory copy of that graph in `LoggedOutTokensLive` (a `Ref.Synchronized`), loaded on first use,
+        extended by `add`, dropped by `CacheManager.clearAll()` through the `onClearAll` hook it registers.
+        Process-local: with several API instances, a logout on one reaches another only after that one reloads.
+    - Reads user and project state owned by webapi-admin.
     - `Authenticator.authenticate(jwtToken)` re-derives the `User` via `getUserByIri` rather than trusting a
         cached principal, so every authenticated request re-reads the user from webapi-admin.
     - Specs in this slice: `AuthenticatorLiveSpec` (through the `Authenticator` trait, wiring
-        `AuthenticatorLive.layer` and `JwtServiceLive.layer`), `ServiceTokenVerifierSpec`, `TrustedServiceKeysSpec`;
+        `AuthenticatorLive.layer` and `JwtServiceLive.layer`), `LoggedOutTokensLiveSpec`,
+        `LoggedOutTokensContractSpec`, `ServiceTokenVerifierSpec`, `TrustedServiceKeysSpec`;
         `ScopeResolver` has no dedicated spec. `AuthenticationEndpointsV2E2ESpec` lives in test-e2e.
-- **Fingerprint**: `bdab3605fe27`
+- **Fingerprint**: `72b7f31014fc`
 
 ### webapi-infrastructure
 
@@ -513,14 +536,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/infrastructure/**`
     - `modules/webapi/src/test/scala/org/knora/webapi/slice/infrastructure/**`
 - **Purpose**: Cross-cutting technical services with no domain knowledge: JWT issuing and parsing, an
-    in-memory Ehcache cache manager and the caches built on it, CSV writing, OpenTelemetry setup and
+    in-memory cache manager and the size-limited LRU caches it creates, CSV writing, OpenTelemetry setup and
     span-sanitization helpers, a traced HTTP client backend, and the metrics and docs HTTP server.
-- **Key entities**: `JwtService`, `JwtServiceLive`, `Jwt`, `InvalidTokenCache`, `CacheManager`, `EhCache`,
+- **Key entities**: `JwtService`, `JwtServiceLive`, `Jwt`, `TokenId`, `CacheManager`, `LruCache`,
     `CsvService`, `CsvRowBuilder`, `ColumnDef`, `Scope`, `ScopeValue`, `MetricsServer`, `DocsServer`,
     `PrometheusRoutes`, `OtelSetup`, `SanitizedSpan`, `TracingHttpClient`, `InfrastructureModule`
-- **Public interface**: `JwtService` (`createJwt`, `createJwtForDspIngest`, `parseToken`,
-    `extractUserIriFromToken`) and `Jwt`; `InvalidTokenCache` (`put` / `contains`); `CacheManager`
-    (`createCache`, `clearAll`) and `EhCache[K,V]`; `Scope` / `ScopeValue`; `CsvService` with `CsvRowBuilder` /
+- **Public interface**: `JwtService` (`createJwt`, `createJwtForDspIngest`, `parseToken`, `tokenId`,
+    `extractUserIriFromToken`), `Jwt` and `TokenId`; `CacheManager` (`createCache`, `onClearAll`, `clearAll`) and
+    `LruCache[K,V]`; `Scope` / `ScopeValue`; `CsvService` with `CsvRowBuilder` /
     `ColumnDef`; the `SanitizedSpan` helpers; `TracingHttpClient.layer` / `.layer(timeout)` / `.http11Layer`;
     `OtelSetup.layer` / `.stdOut` / `.custom`; `MetricsServer.make` / `MetricsServerEnv`;
     `InfrastructureModule.layer` / `.Provided` / `.Dependencies`.
@@ -528,7 +551,6 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/infrastructure/InfrastructureModule.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/infrastructure/JwtService.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/infrastructure/CacheManager.scala`
-    - `modules/webapi/src/main/scala/org/knora/webapi/slice/infrastructure/InvalidTokenCache.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/infrastructure/Scope.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/core/LayersLive.scala`
     - `docs/observability/instrumentation-recipe.md`
@@ -539,7 +561,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-api (inverted: `MetricsServer` and `DocsServer` read `Endpoints.serverEndpoints` and render them with
     `OpenApiDocs.openApi` / `.yaml` for the Swagger UI), jwt, build-toolchain.
 - **Used by**: webapi-security, webapi-admin (`CacheManager` in `AdminModule`, `AdminRepoModule`,
-    `EntityCache`), webapi-api (`CacheManager` in `AdminApiModule` and `StoreRestService`, `CsvService` in
+    `AdminDomainModule`, `EntityCache`, `ReplaceUserIriAction`), webapi-api (`CacheManager` in `AdminApiModule` and `StoreRestService`, `CsvService` in
     `MetadataServerEndpoints` / `MetadataRestService`, `CsvRowBuilder` / `ColumnDef` in `MetadataEndpoints`,
     `Jwt` in `AuthenticationEndpointsV2` / `AuthenticationRestService`, `SanitizedSpan` in
     `SparqlPassthroughRestService`, stubs in `OpenApiSpecGenerator`), webapi-standoff (`CacheManager` in
@@ -547,11 +569,12 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `SearchResponderV2`), webapi-triplestore and webapi-sipi-client and webapi-fair (`TracingHttpClient`),
     webapi-app (`OtelSetup`, `InfrastructureModule`, `MetricsServer`), webapi-resources (test only:
     `CacheManager` in `ReadResourcesServiceLiveSpec`), ingest (test only: `IngestModuleSpec` and
-    `IngestServerEndpointsSpec` wire `JwtServiceLive`, `InvalidTokenCache`, `CacheManager`), observability
+    `IngestServerEndpointsSpec` wire `JwtServiceLive`, `CacheManager`), observability
     (remote-owned: `SanitizedSpan`'s span status and `MetricsServer`'s `/metrics`), testkit, test-it, test-e2e.
 - **Boundary rules**:
-    - New per-slice caches are created via `CacheManager.createCache`, not by instantiating Ehcache directly -
-        enforcement: docs-only.
+    - New per-slice caches are created via `CacheManager.createCache`, so a triplestore reset empties them; the
+        `LruCache` constructor is `private[infrastructure]` - enforcement: structure. In-memory state that is no
+        `LruCache` but must go with the caches registers with `CacheManager.onClearAll` - enforcement: docs-only.
     - `TracingHttpClient` and `OtelSetup` are consumed as bare `ZLayer` values by their callers
         (`TriplestoreServiceLive`, `SipiServiceLive`, `AppShellLive` in webapi-fair, `LayersLive`, testkit's
         `E2EZSpec`, and `OtelSetup.stdOut` in unit specs) rather than through `InfrastructureModule.Provided`.
@@ -566,17 +589,17 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - Wiring: shared inventory. New services are added to `InfrastructureModule.Provided` / `.layer`, which is
         registered once in `core/LayersLive.scala`; `TracingHttpClient` and `OtelSetup` are the exception, and
         `MetricsServer.make` is started from `Main.scala`.
-- **Durable state**: in-memory only, process-local, lost on restart. The underlying `org.ehcache.CacheManager`
-    has a single writer, created and closed by `CacheManager.layer` as a `ZLayer.scoped` acquire and release.
-    `InvalidTokenCache`'s backing `EhCache` has one per-token writer, `Authenticator.invalidateToken` on logout;
-    `contains` is read-only. `CacheManager.clearAll()` is a second, wholesale writer of every cache created
-    through it, `InvalidTokenCache` included: `StoreRestService.resetTriplestoreContent` and testkit's
-    `E2EZSpec` call it, so a triplestore reset also re-admits logged-out tokens.
+- **Durable state**: in-memory only, process-local, lost on restart. `CacheManager`'s registry of named caches
+    has a single writer, `CacheManager.createCache`; each `LruCache` is a lock-guarded access-ordered
+    `java.util.LinkedHashMap` of at most 1,000 entries by default. `CacheManager.clearAll()` is a second,
+    wholesale writer of every cache created through it, and runs every hook registered with `onClearAll`
+    (webapi-security's logged-out-token copy): `StoreRestService.resetTriplestoreContent`, the maintenance action
+    `ReplaceUserIriAction` and testkit's `E2EZSpec` call it.
     - `MetricsServer` also serves the OpenAPI and Swagger docs UI on the same port as `/metrics`.
-    - Specs in this slice: `CacheManagerSpec`, `JwtServiceLiveSpec`, `ScopeSpec`; `SanitizedSpanSpec` lives in
-        test-it. `CsvService`, `InvalidTokenCache` and `TracingHttpClient` have no dedicated spec.
+    - Specs in this slice: `CacheManagerSpec`, `LruCacheSpec`, `JwtServiceLiveSpec`, `ScopeSpec`;
+        `SanitizedSpanSpec` lives in test-it. `CsvService` and `TracingHttpClient` have no dedicated spec.
     - ingest has its own, unrelated `swiss.dasch.domain.CsvService`; grep by package, not by class name.
-- **Fingerprint**: `debf3ce1bdd0`
+- **Fingerprint**: `3ff0e3fc147d`
 
 ### webapi-triplestore
 
@@ -619,7 +642,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Used by**: webapi-resources (47 main-source importers of `store.triplestore` or `messages.store`, the largest
     consumer), webapi-ontology (33), webapi-admin (33), webapi-api (19), webapi-export (14), webapi-common (10;
     `CommonModule`, and `BaseEndpoints`' lost-connection `503` reads `FusekiAvailability.isConnectionLevel`),
-    webapi-search (6; `SlowQuery`), webapi-standoff (4), webapi-app (`core/Db.scala`, `core/LayersLive.scala`,
+    webapi-search (6; `SlowQuery`), webapi-standoff (4), webapi-security (`LoggedOutTokensLive`, its own graph),
+    webapi-app (`core/Db.scala`, `core/LayersLive.scala`,
     `core/RequestGate.scala`, `core/DspApiServer.scala`), observability (remote-owned:
     `fuseki_request_duration_*`), testkit, test-it, test-e2e. Today every webapi domain component is in effect an
     RDF-platform user; ADR-0011 narrows this so each context queries only its own graphs (Search, for one, is to
@@ -886,15 +910,18 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         multi-writer: admin writes via `LegalInfoService`, `TopLeftCorrectionAction`, `ReplaceUserIriInProjectAction`,
         `ReplaceUserIriAction` (whose second update rewrites user references in every graph), `ProjectEraseService`
         and `ListsResponder`, while webapi-resources owns the same graphs.
-    - EhCache instances `knoraProject`, `knoraUser`, `knoraGroup` via `EntityCache` / `CachingEntityRepo`,
-        single writer each. `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory
+    - `LruCache` instances `knoraProject`, `knoraUser`, `knoraGroup` via `EntityCache` / `CachingEntityRepo`,
+        single writer each: `EntityCache`, whose writes evict before and after, and whose reads cache only when
+        no write ran meanwhile; plus the wholesale `CacheManager.clearAll()` that `ReplaceUserIriAction` calls
+        after its update. `ProjectMigrationImportService` writes users in the admin graph without clearing them
+        (DEV-8599). `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory
         zio-cache of the report's count rows, 60-minute TTL), loaded only through `ViewRestrictionsRepo` and
         invalidated only by `ViewRestrictionsService.classSummaries`. Project export TriG and zip files on disk
         (`ProjectExportService`), single writer.
     - `responders/admin` is the legacy migration parking lot: `ListsResponder`, `PermissionsResponder`,
         `AssetPermissionsResponder` and `AssetPermissionsCache` have no slice home and are excluded from
         review scope by `REVIEW.md`'s Skip section.
-- **Fingerprint**: `acf83dd6c900`
+- **Fingerprint**: `38c3c0d3c374`
 
 ### webapi-ontology
 
@@ -1277,7 +1304,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-ontology (`StandoffEntityInfoService`), webapi-resources (reach-in:
     `GetMappingQuery`, `CreateNewMappingQuery`, `MappingElement`, `MappingXMLAttribute`,
     `MappingStandoffDatatypeClass` live under `slice/resources/repo`), webapi-admin (`KnoraProjectService`,
-    `ProjectService` for named-graph resolution), webapi-infrastructure (`CacheManager`, `EhCache`),
+    `ProjectService` for named-graph resolution), webapi-infrastructure (`CacheManager`, `LruCache`),
     webapi-triplestore, webapi-sipi-client (`SipiService.getTextFileRequest`), webapi-common, webapi-app
     (`AppConfig`), sparql-builder (`GetXslTransformationMetadataQuery`), build-toolchain.
 - **Used by**: webapi-resources (`ResourceMessagesV2`, `ValueMessagesV2`, `ReadResourcesServiceLive`,
@@ -1325,7 +1352,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and class IRIs used to tell built-in from user-defined standoff entities during validation.
     - Golden renderer output `StandoffRendererGoldenSpec__renderedXml.txt`, single writer:
         `StandoffRendererGoldenSpec`.
-- **Fingerprint**: `02265abb9482`
+- **Fingerprint**: `6c60d89fac8c`
 
 ### webapi-search
 
@@ -1792,7 +1819,10 @@ status: planned
     `IngestModule.Internals` token; `IngestModule.endpointsLayer` turns `Internals`, `AssetPermissionsCache`
     and `Authenticator` into `IngestServerEndpoints`; `IngestModule.deleteLeftoverTempFolders` (through
     `IngestModule.Internals`, which is in `LayersLive.Environment`) is called once by `Main.run`; ingest's
-    `FetchAssetPermissions` port is implemented in webapi-admin. The backfills `swiss.dasch.MigrateSizes` and
+    `FetchAssetPermissions` port is implemented in webapi-admin, and its `LoggedOutTokenCheck` port by the
+    gateway `slice/ingest/gateways/LoggedOutTokenCheckLive` over webapi-security's `LoggedOutTokens` contract.
+    `AuthServiceLive` refuses a token without `jti` (`TokenIdMissing`) and a logged-out one (`LoggedOut`), after
+    the signature, issuer and audience checks. The backfills `swiss.dasch.MigrateSizes` and
     `MigrateMimeTypes` are main classes on the API image's classpath.
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/ingest/IngestModule.scala`
@@ -1809,10 +1839,11 @@ status: planned
     (`org.knora.jwt.{JwtClaim,JwtCodec}` in `AuthService`), sipi (true-external at runtime: the Sipi CLI from
     the image's `runtime_fs` layer via `CommandExecutorLive`; `docker run` of the knora-sipi image in local-dev
     mode), webapi-admin (`DspIngestClientLive`, `IngestFetchAssetPermissions`, `AssetPermissionsCache`),
-    webapi-security (`IngestModule.endpointsLayer` takes `Authenticator`), webapi-common
+    webapi-security (`IngestModule.endpointsLayer` takes `Authenticator`; `IngestModule.Dependencies` and the
+    gateway `LoggedOutTokenCheckLive` take the `LoggedOutTokens` contract), webapi-common
     (`slice/ingest/IngestServerEndpoints` uses `ClosesOnUnreadBody`, `ClosesOnUnreadBodyRoute` and `Policy`;
     `KnoraSystemInstances` in the specs), webapi-infrastructure (test only: `IngestModuleSpec` and
-    `IngestServerEndpointsSpec` wire `JwtServiceLive`, `InvalidTokenCache`, `CacheManager`), webapi-api (test
+    `IngestServerEndpointsSpec` wire `JwtServiceLive`, `CacheManager`), webapi-api (test
     only: `IngestModuleSpec` uses `SparqlPassthroughTestEnv`), webapi-app (`AppConfig` for the token secret,
     issuer and audience), testkit (test only: every `//modules/ingest:test` spec runs on
     `//modules/test-runner`'s `DspZTestJUnitRunner`), docs (test data: `//modules/ingest:test` reads
@@ -1834,7 +1865,7 @@ status: planned
     - `FetchAssetPermissions` is an existing consumer-defined port with its provider-side adapter in
         webapi-admin and stays under the ratchet of ADR-0011 decision 9; new cross-context access from or to
         ingest goes through a provider `contract` (`slice/<b>/contract`) reached by a consumer gateway
-        (`slice/<a>/gateways`) - enforcement: review.
+        (`slice/<a>/gateways`), as `LoggedOutTokenCheckLive` does - enforcement: review.
     - Ingest reads only `ingest.conf` (`INGEST_*`); webapi's `ConfigFactory.load()` never reads it, so no key or
         variable is read by both - enforcement: static-analysis (`ConfigurationSpec` and `AppConfigSpec`).
     - Ingest routes keep ingest's token check, error bodies and value types and are not rebuilt on webapi's
@@ -2224,7 +2255,7 @@ status: planned
 - **Depends on**: build-toolchain; testkit, test scope only (`//modules/test-runner` in `:test`). No other
     inventory component; zero main-source deps, with RDF4J's `sparqlbuilder` present only as a test-scope
     escaping oracle.
-- **Used by**: 100 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (40: 37 files under
+- **Used by**: 101 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (40: 37 files under
     `slice/resources/repo`, plus `ReorderSlots`, `MetadataService` and `StandoffLink`), webapi-ontology (23
     files under `slice/ontology/repo`), webapi-admin (17: permission and legal-info services,
     `ProjectExportService`, the `ReplaceUserIri*` maintenance actions, the `slice/admin/repo` queries and
@@ -2232,7 +2263,7 @@ status: planned
     (every query builder: `FindResourcesQueries`, `FindResourcesService`, `AdminDataQuery`, `AdminUsersQuery`,
     `PermissionDataQuery`, `ProjectDataGraphExistsQuery`, `ProjectListNodesQuery`, `ReferencedUserIrisQuery`),
     webapi-search (`SearchQueries`, `SearchFulltextQuery`, `SparqlQuery`), webapi-standoff
-    (`GetXslTransformationMetadataQuery`). Test scope: test-it (`StandoffLinkRefCountQuerySemanticsSpec`,
+    (`GetXslTransformationMetadataQuery`), webapi-security (`LoggedOutTokensLive`). Test scope: test-it (`StandoffLinkRefCountQuerySemanticsSpec`,
     `ValueHasXmlBackfillQuerySemanticsSpec`), test-e2e (`ValueHasXmlTestSupport`).
 - **Boundary rules**:
     - New SPARQL query code uses the `sparql"..."` interpolator, not string concatenation or the legacy RDF4J
@@ -2597,14 +2628,14 @@ status: planned
     - Sufficiency gap: `CONVENTIONS.md` carries the build, format and lint conventions agents must follow, and
         `.github/change-filters.yml` decides which CI suites a change runs; both are needed alongside the
         seven above.
-- **Depends on**: none inside the inventory. It consumes the Bazel Central Registry, Maven Central, the
-    NativeLink RBE backend `dasch-remotebuild-prod-01` (remote-owned, provisioned in separate ops
-    repositories), GitHub Actions, release-please, commitlint-rs, and Nix with nixpkgs. The license and lint
-    targets read every Scala module's `license_srcs` filegroup, and `tools/lint` encodes webapi package
-    paths (`slice/api`, the prequery seam in `SearchResponderV2Live`); these are build-time reach-ins, not
+- **Depends on**: none inside the inventory. It consumes the Bazel Central Registry, Maven Central (through Google's
+    mirror first, `bazel/downloader.cfg`), the NativeLink RBE backend `dasch-remotebuild-prod-01` (remote-owned,
+    provisioned in separate ops repositories), GitHub Actions, release-please, commitlint-rs, and Nix with nixpkgs.
+    The license and lint targets read every Scala module's `license_srcs` filegroup, and `tools/lint` encodes webapi
+    package paths (`slice/api`, the prequery seam in `SearchResponderV2Live`); these are build-time reach-ins, not
     recorded as edges. `just test-unit` also runs frontend's `//frontend/tools/openapi:openapi_files_test`, and
-    `MODULE.bazel` loads frontend's Pixeleye browser extension (`//frontend/tools/pixeleye:browser.bzl`), two
-    more such reach-ins.
+    `MODULE.bazel` loads frontend's Pixeleye browser extension (`//frontend/tools/pixeleye:browser.bzl`), two more
+    such reach-ins.
 - **Used by**: every other component, namely webapi-app, webapi-api, webapi-common, webapi-security,
     webapi-infrastructure, webapi-triplestore, webapi-sipi-client, webapi-admin, webapi-ontology,
     webapi-resources, webapi-standoff, webapi-search, webapi-export, webapi-fair, ingest, sipi, fuseki, bagit,
@@ -2679,7 +2710,7 @@ status: planned
         server, the permission lists and hooks, and the conventions, commands and reviewers eng skills
         bind per path. They affect agent behavior, not the build.
     - `.env.example` is the template for the git-ignored `.env` that only `just run-with-dev-db` reads.
-- **Fingerprint**: `05e5ab64ec55`
+- **Fingerprint**: `9a1af1bd8718`
 
 ### docs
 
@@ -3135,4 +3166,4 @@ failure.
 | Hand-editing a generated fixture such as `knoraApiOntologyWithValueObjects.jsonld` | The generator and the fixture diverge silently, and the next regeneration reverts the edit | Regenerate via `OntologyFormatsE2ESpec` and commit the result | review |
 | Asserting insertion order of repeated RDF literals in a test | Repeated datatype triples are unordered, so the test pins an accident of the store and fails on an unrelated change | Compare sorted lists or sets; if order matters in production it is `ORDER BY` in the query | review |
 | Adding `ServeStoredXml` to the schema options of an internal read (a responder, `ReadResourcesService`, `SearchResponderV2`, an export) | A served text value carries no standoff, so a write path that reads it computes empty link targets and corrupts the standoff link reference counts | Pass the options of an internal read unchanged; the client REST read services in `slice/api/v2` get the option from `StoredXmlServing` (webapi-api boundary rules). The link-target accessors of a served value (`TextValueContentV2.isServedFromStore`) fail with an `AssertionException`, and every write path that computes link targets lifts that failure before any update | review |
-| Instantiating Ehcache directly in a slice | A second cache lifecycle escapes `CacheManager.clearAll`, so a store reset leaves stale entries behind | `CacheManager.createCache` from webapi-infrastructure | docs-only |
+| Instantiating `LruCache` directly in a slice | A second cache lifecycle escapes `CacheManager.clearAll`, so a store reset leaves stale entries behind | `CacheManager.createCache` from webapi-infrastructure (the constructor is `private[infrastructure]`) | structure |

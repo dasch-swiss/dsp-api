@@ -18,6 +18,9 @@ import org.knora.webapi.TestDataFactory
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.AdminConstants
 import org.knora.webapi.slice.admin.domain.model.UserIri
+import org.knora.webapi.slice.admin.domain.service.KnoraUserRepo
+import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoLive
+import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.store.triplestore.api.TestTripleStore
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
@@ -63,6 +66,8 @@ class ReplaceUserIriActionSpec extends ZIOSpecDefault {
     )
 
   private def service = ZIO.serviceWithZIO[ReplaceUserIriAction]
+
+  private def userRepo = ZIO.serviceWithZIO[KnoraUserRepo]
 
   private def canonicalAsk(query: String): String = {
     val parsed = QueryFactory.create(query)
@@ -131,6 +136,17 @@ class ReplaceUserIriActionSpec extends ZIOSpecDefault {
                     )
         } yield assertTrue(exists)
       },
+      test("a user read before the replacement is found under the new IRI only") {
+        val user = TestDataFactory.User.testUser.copy(id = oldIri)
+        for {
+          _        <- TestTripleStore.setEmptyDataset()
+          _        <- userRepo(_.save(user))
+          cached   <- userRepo(_.findById(oldIri))
+          _        <- service(_.execute(oldIri, newIri, requester))
+          byOldIri <- userRepo(_.findById(oldIri))
+          byNewIri <- userRepo(_.findById(newIri))
+        } yield assertTrue(cached.contains(user), byOldIri.isEmpty, byNewIri.contains(user.copy(id = newIri)))
+      },
     ),
     suite("execute - validation failures")(
       test("fails with NotFoundException when oldIri is not in admin graph") {
@@ -179,6 +195,8 @@ class ReplaceUserIriActionSpec extends ZIOSpecDefault {
       },
     ),
   ).provide(
+    CacheManager.layer,
+    KnoraUserRepoLive.layer,
     ReplaceUserIriAction.layer,
     TriplestoreServiceInMemory.emptyLayer,
     StringFormatter.test,

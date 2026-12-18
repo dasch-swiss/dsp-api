@@ -55,7 +55,9 @@ remote is configured. `--remote_download_toplevel` also governs local disk-cache
 (http_archive, Maven, npm) are cached via `--repository_cache` (`~/.cache/bazel-repo`) plus an `actions/cache`
 step keyed on every file that pins a download (`MODULE.bazel`, `MODULE.bazel.lock`, `maven_install.json`,
 `frontend/pnpm-lock.yaml`); the key is the same in every workflow, and only the E2E job of
-`build-and-test.yml` saves it, on `main`. The local disk cache (see below) is off on CI: the `bazel-rbe` action appends
+`build-and-test.yml` saves it, on `main`. A download that misses the cache and points at Maven Central goes to
+Google's Maven Central mirror first (`--downloader_config=bazel/downloader.cfg` in `.bazelrc`), because Maven
+Central answers CI runners with 429s. The local disk cache (see below) is off on CI: the `bazel-rbe` action appends
 `build --disk_cache=` to `user.bazelrc`.
 
 Fork PRs (no secrets) get empty flags → a cold local build, unchanged from before.

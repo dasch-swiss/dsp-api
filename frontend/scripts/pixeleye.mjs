@@ -18,6 +18,7 @@
 // The snapshot names, targets and viewports are the ones that CLI used, so baselines still match
 // by identity.
 import { devices } from '@pixeleye/cli-devices';
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -262,7 +263,39 @@ async function upload(run, dirs) {
   }
   // Imported here so that a capture, as a Bazel action, does without it.
   const { createBuild, API } = await import('@pixeleye/cli-api');
-  const api = API({ endpoint, token });
+  let api = API({ endpoint, token });
+
+  // `createBuild` compares a PR against PIXELEYE_PR_BRANCH, read when it runs, or else the PR's base
+  // branch, and throws when that branch has no build, as the base of a stacked PR often has not.
+  const base = process.env['GITHUB_BASE_REF'];
+  if (base && base !== 'main') {
+    const path = `/v1/client/builds?branch=${encodeURIComponent(base)}&limit=1`;
+    const builds = await request(endpoint, token, 'POST', path);
+    if (builds.length === 0) {
+      console.log(`no Pixeleye build for ${base}; comparing against main`);
+      process.env['PIXELEYE_PR_BRANCH'] = 'main';
+    }
+  }
+
+  // Pixeleye carries an approval over from a build's ancestors only, and `createBuild` takes as parents
+  // the latest builds of commits in `git log`. A rebase drops the PR's earlier commits from there, so
+  // the new build would descend from main alone and every approval given on the PR would be lost. The
+  // branch's previous build is then the only parent, as it is after a plain push: a snapshot that is
+  // byte-identical to the one approved there stays approved.
+  const head = process.env['GITHUB_HEAD_REF'];
+  if (head) {
+    const path = `/v1/client/builds?branch=${encodeURIComponent(head)}&limit=1`;
+    const [previous] = await request(endpoint, token, 'POST', path);
+    if (previous && !(await isAncestor(previous.sha))) {
+      console.log(`build ${previous.id} of ${head} is no longer in the history; continuing from it`);
+      const { post } = api;
+      api = {
+        ...api,
+        post: (route, options) =>
+          route === '/v1/client/latestBuilds' ? Promise.resolve([previous]) : post(route, options),
+      };
+    }
+  }
 
   // A build the server has failed cannot take more snapshots, and the only way on is a new build
   // with everything in it again: Pixeleye fails the whole build when processing any batch fails.
@@ -292,6 +325,10 @@ async function upload(run, dirs) {
       process.off('SIGTERM', onSignal);
     }
   }
+}
+
+function isAncestor(sha) {
+  return new Promise(resolve => execFile('git', ['merge-base', '--is-ancestor', sha, 'HEAD'], err => resolve(!err)));
 }
 
 async function uploadBatch(endpoint, token, buildId, entries) {

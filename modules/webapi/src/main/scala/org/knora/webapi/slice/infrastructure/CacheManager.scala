@@ -5,57 +5,39 @@
 
 package org.knora.webapi.slice.infrastructure
 
-import org.ehcache.config.CacheConfiguration
-import org.ehcache.config.builders.CacheConfigurationBuilder
-import org.ehcache.config.builders.CacheManagerBuilder
-import org.ehcache.config.builders.ResourcePoolsBuilder
 import zio.*
 
-import scala.reflect.ClassTag
+/** Creates the named in-memory caches and empties them all on `clearAll`. */
+final case class CacheManager(
+  knownCaches: Ref[Map[String, LruCache[?, ?]]],
+  clearHooks: Ref[List[UIO[Unit]]],
+) {
 
-import org.knora.webapi.slice.infrastructure.CacheManager.defaultCacheConfigBuilder
+  /** Creates an empty cache; dies with an `IllegalArgumentException` if a cache of that name exists. */
+  def createCache[K, V](name: String, maxEntries: Int = CacheManager.defaultMaxEntries): UIO[LruCache[K, V]] =
+    ZIO.suspendSucceed {
+      val cache = LruCache[K, V](maxEntries)
+      knownCaches.modify { caches =>
+        if (caches.contains(name)) (false, caches) else (true, caches + (name -> cache))
+      }.flatMap { created =>
+        if (created) ZIO.succeed(cache)
+        else ZIO.die(new IllegalArgumentException(s"A cache named '$name' already exists"))
+      }
+    }
 
-final case class EhCache[K, V](cache: org.ehcache.Cache[K, V]) {
-  def put(key: K, value: V): Unit       = cache.put(key, value)
-  def get(key: K): Option[V]            = Option(cache.get(key))
-  def remove(key: K, value: V): Boolean = cache.remove(key, value)
-  def clear(): Unit                     = cache.clear()
-}
+  /** For in-memory state that is not an [[LruCache]] but must be dropped with the caches, e.g. on a triplestore reset. */
+  def onClearAll(clear: UIO[Unit]): UIO[Unit] = clearHooks.update(clear :: _)
 
-final case class CacheManager(manager: org.ehcache.CacheManager, knownCaches: Ref[Set[EhCache[?, ?]]]) {
-
-  def createCache[K: ClassTag, V: ClassTag](alias: String): UIO[EhCache[K, V]] =
-    createCache(alias, defaultCacheConfigBuilder[K, V]().build())
-
-  def createCache[K, V](alias: String, config: CacheConfiguration[K, V]): UIO[EhCache[K, V]] = {
-    val cache = EhCache[K, V](manager.createCache(alias, config))
-    knownCaches.update(_ + cache).as(cache)
-  }
-
-  def clearAll(): UIO[Unit] = knownCaches.get.flatMap(ZIO.foreachDiscard(_)(c => ZIO.succeed(c.clear())))
+  def clearAll(): UIO[Unit] =
+    knownCaches.get.flatMap(caches => ZIO.succeed(caches.values.foreach(_.clear()))) *>
+      clearHooks.get.flatMap(ZIO.foreachDiscard(_)(identity))
 }
 
 object CacheManager {
 
-  // a simple config for an in memory cache with 1000 elements
-  def defaultCacheConfigBuilder[K: ClassTag, V: ClassTag](entries: Long = 1_000): CacheConfigurationBuilder[K, V] =
-    CacheConfigurationBuilder.newCacheConfigurationBuilder[K, V](
-      getClassOf[K],
-      getClassOf[V],
-      ResourcePoolsBuilder.heap(entries),
-    )
+  val defaultMaxEntries: Int = 1_000
 
-  private def getClassOf[A: ClassTag]: Class[A] = implicitly[ClassTag[A]].runtimeClass.asInstanceOf[Class[A]]
-
-  val layer: ULayer[CacheManager] = ZLayer.scoped {
-    val acquire = ZIO
-      .succeed(CacheManagerBuilder.newCacheManagerBuilder().build(true))
-      <* ZIO.logInfo("CacheManager created and initialized")
-
-    val release = (mgr: org.ehcache.CacheManager) => ZIO.succeed(mgr.close()) *> ZIO.logInfo("CacheManager closed")
-
-    ZIO
-      .acquireRelease(acquire)(release)
-      .flatMap(mgr => Ref.make(Set.empty[EhCache[?, ?]]).map(CacheManager(mgr, _)))
-  }
+  val layer: ULayer[CacheManager] = ZLayer.fromZIO(
+    Ref.make(Map.empty[String, LruCache[?, ?]]).zipWith(Ref.make(List.empty[UIO[Unit]]))(CacheManager(_, _)),
+  )
 }

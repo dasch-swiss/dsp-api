@@ -9,6 +9,7 @@ shared: &shared
   - 'MODULE.bazel'
   - 'MODULE.bazel.lock'
   - '.bazelrc'
+  - 'bazel/downloader.cfg'
   - '.bazelversion'
   - '.bazelignore'
   - 'flake.nix'

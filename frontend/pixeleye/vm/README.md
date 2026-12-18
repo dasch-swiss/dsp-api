@@ -84,6 +84,9 @@ posts a green status under the same context when the `Pixeleye Snapshots` job wa
 dead VM does not block every merge). For this to satisfy branch protection, the required
 check must accept **any source**, not only the pixeleye app.
 
+A PR is compared against the build of its base branch. When the base has none, as the base
+of a stacked PR often has not, it is compared against `main`.
+
 Never re-run `Pixeleye Snapshots` to refresh the status: re-uploading the same SHA
 creates a new build that is `unreviewed` again and discards the approval. The context
 contains the pixeleye team and project names — renaming either changes it and silently

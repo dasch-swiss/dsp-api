@@ -25,7 +25,7 @@ import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.common.StandoffMappingElementIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.infrastructure.CacheManager
-import org.knora.webapi.slice.infrastructure.EhCache
+import org.knora.webapi.slice.infrastructure.LruCache
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.AtLeastOne
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ExactlyOne
 import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoService
@@ -76,8 +76,8 @@ final class StandoffMappingServiceLive(
   standoffEntityInfoService: StandoffEntityInfoService,
   sipiService: SipiService,
   projectService: KnoraProjectService,
-  xsltCache: EhCache[String, String],
-  mappingCache: EhCache[String, MappingXMLtoStandoff],
+  xsltCache: LruCache[String, String],
+  mappingCache: LruCache[String, MappingXMLtoStandoff],
 ) extends StandoffMappingService {
 
   private val xmlMimeTypes = Set("text/xml", "application/xml", "application/xslt+xml")
@@ -443,7 +443,7 @@ object StandoffMappingService {
 }
 
 object StandoffMappingServiceLive {
-  private val cachesLayer: URLayer[CacheManager, EhCache[String, String] & EhCache[String, MappingXMLtoStandoff]] =
+  private val cachesLayer: URLayer[CacheManager, LruCache[String, String] & LruCache[String, MappingXMLtoStandoff]] =
     ZLayer.fromZIO(ZIO.serviceWithZIO[CacheManager](_.createCache[String, String]("xsltCache"))) ++
       ZLayer.fromZIO(
         ZIO.serviceWithZIO[CacheManager](_.createCache[String, MappingXMLtoStandoff]("mappingCache")),

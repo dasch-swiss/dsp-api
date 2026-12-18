@@ -11,6 +11,7 @@ import zio.*
 import zio.json.*
 
 import java.time.Instant
+import java.util.UUID
 
 import org.knora.jwt.JwtClaim
 import org.knora.jwt.JwtCodec
@@ -30,6 +31,7 @@ object SpecJwtTokens {
     expiration: Option[Instant] = None,
     secret: Option[Array[Byte]] = None,
     scope: Option[String] = None,
+    jwtId: Option[String] = Some(UUID.randomUUID().toString),
   ): URIO[JwtConfig, String] =
     for {
       now       <- Clock.instant
@@ -41,6 +43,7 @@ object SpecJwtTokens {
                 audience = audience.orElse(Some(Set(jwtConfig.audience))),
                 issuedAt = Some(now.getEpochSecond),
                 expiration = expiration.orElse(Some(now.plusSeconds(3600))).map(_.getEpochSecond),
+                jwtId = jwtId,
               )
     } yield JwtCodec.encode(claim, secret.getOrElse(jwtConfig.secret.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
 }

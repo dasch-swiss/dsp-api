@@ -70,6 +70,7 @@ class MaintenanceEndpointsSpec extends ZIOSpecDefault {
     .provide(
       AssetInfoServiceLive.layer,
       AuthServiceLive.layer,
+      LoggedOutTokenCheck.none,
       AuthorizationHandlerLive.layer,
       BaseEndpoints.layer,
       CommandExecutorMock.layer,
