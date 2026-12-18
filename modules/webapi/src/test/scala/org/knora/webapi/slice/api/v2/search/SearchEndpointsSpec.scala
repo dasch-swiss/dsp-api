@@ -34,7 +34,8 @@ class SearchEndpointsSpec extends ZIOSpecDefault {
       ZIO.fail(AuthenticatorError.BadCredentials)
     def authenticate(email: Email, password: String): IO[AuthenticatorError, (User, Jwt)] =
       ZIO.fail(AuthenticatorError.BadCredentials)
-    def authenticate(jwtToken: String): IO[AuthenticatorError, User] = ZIO.fail(AuthenticatorError.BadCredentials)
+    def authenticate(jwtToken: String): IO[AuthenticatorError, User]      = ZIO.fail(AuthenticatorError.BadCredentials)
+    def issueToken(userIri: UserIri): IO[AuthenticatorError, (User, Jwt)] = ZIO.fail(AuthenticatorError.BadCredentials)
   }
 
   // Authorization is likewise never invoked here -- these render endpoint metadata via `.show`, so a bare instance

@@ -49,6 +49,7 @@ trait Authenticator {
   def authenticate(username: Username, password: String): IO[AuthenticatorError, (User, Jwt)]
   def authenticate(email: Email, password: String): IO[AuthenticatorError, (User, Jwt)]
   def authenticate(jwtToken: String): IO[AuthenticatorError, User]
+  def issueToken(userIri: UserIri): IO[AuthenticatorError, (User, Jwt)]
 }
 
 object Authenticator {
@@ -84,6 +85,11 @@ final case class AuthenticatorLive(
   override def authenticate(email: Email, password: String): IO[AuthenticatorError, (User, Jwt)] = for {
     user <- getUserByEmail(email)
     _    <- ensurePasswordMatch(user, password)
+    jwt  <- createToken(user)
+  } yield (user, jwt)
+
+  override def issueToken(userIri: UserIri): IO[AuthenticatorError, (User, Jwt)] = for {
+    user <- getUserByIri(userIri)
     jwt  <- createToken(user)
   } yield (user, jwt)
 

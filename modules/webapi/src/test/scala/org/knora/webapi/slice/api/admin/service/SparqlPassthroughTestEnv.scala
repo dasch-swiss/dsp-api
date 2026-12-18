@@ -78,7 +78,8 @@ object SparqlPassthroughTestEnv {
       ZIO.fail(AuthenticatorError.BadCredentials)
     def authenticate(email: Email, password: String): IO[AuthenticatorError, (User, Jwt)] =
       ZIO.fail(AuthenticatorError.BadCredentials)
-    def authenticate(jwtToken: String): IO[AuthenticatorError, User] = ZIO.fail(AuthenticatorError.BadCredentials)
+    def authenticate(jwtToken: String): IO[AuthenticatorError, User]      = ZIO.fail(AuthenticatorError.BadCredentials)
+    def issueToken(userIri: UserIri): IO[AuthenticatorError, (User, Jwt)] = ZIO.fail(AuthenticatorError.BadCredentials)
   }
 
   def appConfigLayer(overrides: (String, Any)*): ULayer[AppConfig] =
@@ -136,7 +137,8 @@ object SparqlPassthroughTestEnv {
       ZIO.fail(AuthenticatorError.BadCredentials)
     def authenticate(email: Email, password: String): IO[AuthenticatorError, (User, Jwt)] =
       ZIO.fail(AuthenticatorError.BadCredentials)
-    def authenticate(jwtToken: String): IO[AuthenticatorError, User] = answer(jwtToken)
+    def authenticate(jwtToken: String): IO[AuthenticatorError, User]      = answer(jwtToken)
+    def issueToken(userIri: UserIri): IO[AuthenticatorError, (User, Jwt)] = ZIO.fail(AuthenticatorError.BadCredentials)
   }
 
   /** Accepts exactly one bearer token, as one user, and refuses everything else. */
