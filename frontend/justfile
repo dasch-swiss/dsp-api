@@ -436,10 +436,12 @@ docker-publish-app repository=("index.docker.io/" + dsp_app_repo):
     for arch in amd64 arm64; do
       bazel run --stamp $BAZEL_FLAGS "//frontend/apps/dsp-app/image:push_$arch" -- --repository "$repo" --tag "$tag-$arch"
     done
-    crane index append -m "$repo:$tag-amd64" -m "$repo:$tag-arm64" -t "$repo:$tag"
+    manifests=(-m "$repo:$tag-amd64" -m "$repo:$tag-arm64")
+    crane index append "${manifests[@]}" -t "$repo:$tag"
     # Only app-deploy.yml sets it, for main's current app tree and dsp-app-v* tags; a publish from any other branch leaves :latest.
     if [ "${DOCKER_PUBLISH_LATEST:-}" = true ]; then
-      crane tag "$repo:$tag" latest
+      # push :latest directly; reading back a fresh tag races Docker Hub
+      crane index append "${manifests[@]}" -t "$repo:latest"
     else
       echo "Not tagging :latest; only app-deploy.yml sets DOCKER_PUBLISH_LATEST=true." >&2
     fi
