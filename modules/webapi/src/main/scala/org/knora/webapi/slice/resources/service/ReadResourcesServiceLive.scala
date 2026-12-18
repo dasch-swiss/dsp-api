@@ -136,6 +136,7 @@ final case class ReadResourcesServiceLive(
     showDeletedValues: Boolean = false,
     skipRetrievalChecks: Boolean = false,
     standoffTagFilter: Option[SmartIri] = None,
+    augmentPreviews: Boolean = true,
   ): Task[ReadResourcesSequenceV2] =
     if (resourceIris.isEmpty)
       ZIO.succeed(ReadResourcesSequenceV2.Empty)
@@ -179,7 +180,8 @@ final case class ReadResourcesServiceLive(
             requestingUser = requestingUser,
           )
 
-        readSequence <- augmentRegionPreviewValues(baseSequence, targetSchema)
+        readSequence <-
+          if (augmentPreviews) augmentRegionPreviewValues(baseSequence, targetSchema) else ZIO.succeed(baseSequence)
 
         _ <-
           ZIO.foreach(readSequence.checkResourceIris(resourceIris.toSet, readSequence)) { throwable =>
@@ -247,6 +249,10 @@ final case class ReadResourcesServiceLive(
    * value-visible preview always yields its identity + legal metadata regardless of the user's permissions on the
    * region or image. Only a bounded field set is projected onto the content; the full still-image resource is
    * never attached. Sipi enforces the image pixels per request, so no image-tier permission gate is applied here.
+   *
+   * The region and image reads do not augment their own region previews: the computed fields need none of them,
+   * and region previews can form a cycle (an image previewing a region of another image that previews one of its
+   * regions, or an image previewing its own region), on which augmenting reads would recurse without end.
    */
   private def augmentRegionPreviewValues(
     seq: ReadResourcesSequenceV2,
@@ -265,12 +271,14 @@ final case class ReadResourcesServiceLive(
                      regionIris,
                      targetSchema = ts,
                      requestingUser = KnoraSystemInstances.Users.SystemUser,
+                     augmentPreviews = false,
                    )
         imageIris = regions.resources.flatMap(_.isRegionOfValueReferredIri.toList).distinct
         images   <- readResourcesSequence_(
                     imageIris,
                     targetSchema = ts,
                     requestingUser = KnoraSystemInstances.Users.SystemUser,
+                    augmentPreviews = false,
                   )
         computed = regionPreviewComputed(regions, images)
       } yield seq

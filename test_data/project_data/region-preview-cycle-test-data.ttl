@@ -1,0 +1,233 @@
+@prefix xsd:         <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:         <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:        <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix knora-base:  <http://www.knora.org/ontology/knora-base#> .
+@prefix anything:    <http://www.knora.org/ontology/0001/anything#> .
+
+# Self-contained fixture (loaded only by ReadResourcesServiceLiveSpec) with region previews that form cycles:
+# cycle-image-1 previews cycle-region-2 (a region of cycle-image-2), and cycle-image-2 previews cycle-region-1
+# (a region of cycle-image-1). self-image previews self-region, one of its own regions. Reading any of these
+# images must end. Fresh IRIs; does not modify the shared anything data.
+
+# --- Two images whose previews point at each other's regions ---
+
+<http://rdfh.ch/0001/cycle-image-1>
+    rdf:type                          anything:ThingPicture ;
+    rdfs:label                        "cycle image 1" ;
+    knora-base:attachedToUser         <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject      <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions         "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:creationDate           "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted              false ;
+    knora-base:hasStillImageFileValue <http://rdfh.ch/0001/cycle-image-1/values/file> ;
+    anything:hasRegionPreview         <http://rdfh.ch/0001/cycle-image-1/values/preview> .
+
+<http://rdfh.ch/0001/cycle-image-1/values/file>
+    rdf:type                     knora-base:StillImageFileValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "aC02YIHRWJqnBj4kk5Szog"^^xsd:string ;
+    knora-base:valueHasString    "cycleImage1.jp2" ;
+    knora-base:internalFilename  "cycleImage1.jp2" ;
+    knora-base:internalMimeType  "image/jp2" ;
+    knora-base:originalFilename  "cycle-image-1.tiff" ;
+    knora-base:dimX              512 ;
+    knora-base:dimY              256 ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
+
+<http://rdfh.ch/0001/cycle-image-1/values/preview>
+    rdf:type                     knora-base:RegionPreviewValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "0fNnMZjvWPayV-Hxo2AdgQ"^^xsd:string ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/cycle-region-2" ;
+    knora-base:isRegionPreviewOf <http://rdfh.ch/0001/cycle-region-2> ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
+
+<http://rdfh.ch/0001/cycle-region-1>
+    rdf:type                     knora-base:Region ;
+    rdfs:label                   "cycle region 1" ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:creationDate      "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false ;
+    knora-base:hasGeometry       <http://rdfh.ch/0001/cycle-region-1/values/geom> ;
+    knora-base:isRegionOf        <http://rdfh.ch/0001/cycle-image-1> ;
+    knora-base:isRegionOfValue   <http://rdfh.ch/0001/cycle-region-1/values/isRegionOf> .
+
+<http://rdfh.ch/0001/cycle-region-1/values/geom>
+    rdf:type                     knora-base:GeomValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "dmBqIfF0Vw6Ytj1cFWr5hQ"^^xsd:string ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasGeometry  "{\"status\":\"active\",\"lineColor\":\"#ff3333\",\"lineWidth\":2,\"points\":[{\"x\":0.1,\"y\":0.2},{\"x\":0.3,\"y\":0.6}],\"type\":\"rectangle\"}" ;
+    knora-base:valueHasString    "rectangle geometry" ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
+
+<http://rdfh.ch/0001/cycle-region-1/values/isRegionOf>
+    rdf:type                     knora-base:LinkValue ;
+    rdf:subject                  <http://rdfh.ch/0001/cycle-region-1> ;
+    rdf:predicate                knora-base:isRegionOf ;
+    rdf:object                   <http://rdfh.ch/0001/cycle-image-1> ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "aR6QjFtIWz-ri2doyrxHzg"^^xsd:string ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasRefCount  1 ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/cycle-image-1" ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
+
+<http://rdfh.ch/0001/cycle-image-2>
+    rdf:type                          anything:ThingPicture ;
+    rdfs:label                        "cycle image 2" ;
+    knora-base:attachedToUser         <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject      <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions         "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:creationDate           "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted              false ;
+    knora-base:hasStillImageFileValue <http://rdfh.ch/0001/cycle-image-2/values/file> ;
+    anything:hasRegionPreview         <http://rdfh.ch/0001/cycle-image-2/values/preview> .
+
+<http://rdfh.ch/0001/cycle-image-2/values/file>
+    rdf:type                     knora-base:StillImageFileValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "nLYo7nUfXxuDTVxPYX-JVg"^^xsd:string ;
+    knora-base:valueHasString    "cycleImage2.jp2" ;
+    knora-base:internalFilename  "cycleImage2.jp2" ;
+    knora-base:internalMimeType  "image/jp2" ;
+    knora-base:originalFilename  "cycle-image-2.tiff" ;
+    knora-base:dimX              512 ;
+    knora-base:dimY              256 ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
+
+<http://rdfh.ch/0001/cycle-image-2/values/preview>
+    rdf:type                     knora-base:RegionPreviewValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "LVc5kVhzVdyNumCdExL4jQ"^^xsd:string ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/cycle-region-1" ;
+    knora-base:isRegionPreviewOf <http://rdfh.ch/0001/cycle-region-1> ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
+
+<http://rdfh.ch/0001/cycle-region-2>
+    rdf:type                     knora-base:Region ;
+    rdfs:label                   "cycle region 2" ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:creationDate      "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false ;
+    knora-base:hasGeometry       <http://rdfh.ch/0001/cycle-region-2/values/geom> ;
+    knora-base:isRegionOf        <http://rdfh.ch/0001/cycle-image-2> ;
+    knora-base:isRegionOfValue   <http://rdfh.ch/0001/cycle-region-2/values/isRegionOf> .
+
+<http://rdfh.ch/0001/cycle-region-2/values/geom>
+    rdf:type                     knora-base:GeomValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "bToL1QQfWu6GSR9acPIXSQ"^^xsd:string ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasGeometry  "{\"status\":\"active\",\"lineColor\":\"#ff3333\",\"lineWidth\":2,\"points\":[{\"x\":0.1,\"y\":0.2},{\"x\":0.3,\"y\":0.6}],\"type\":\"rectangle\"}" ;
+    knora-base:valueHasString    "rectangle geometry" ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
+
+<http://rdfh.ch/0001/cycle-region-2/values/isRegionOf>
+    rdf:type                     knora-base:LinkValue ;
+    rdf:subject                  <http://rdfh.ch/0001/cycle-region-2> ;
+    rdf:predicate                knora-base:isRegionOf ;
+    rdf:object                   <http://rdfh.ch/0001/cycle-image-2> ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "6C7oMkNHUnSs9fZxFVFXVw"^^xsd:string ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasRefCount  1 ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/cycle-image-2" ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
+
+# --- An image that previews one of its own regions ---
+
+<http://rdfh.ch/0001/self-preview-image>
+    rdf:type                          anything:ThingPicture ;
+    rdfs:label                        "self preview image" ;
+    knora-base:attachedToUser         <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:attachedToProject      <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions         "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:creationDate           "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted              false ;
+    knora-base:hasStillImageFileValue <http://rdfh.ch/0001/self-preview-image/values/file> ;
+    anything:hasRegionPreview         <http://rdfh.ch/0001/self-preview-image/values/preview> .
+
+<http://rdfh.ch/0001/self-preview-image/values/file>
+    rdf:type                     knora-base:StillImageFileValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "_FbVVowUVI2HJzpK7O4USQ"^^xsd:string ;
+    knora-base:valueHasString    "selfPreviewImage.jp2" ;
+    knora-base:internalFilename  "selfPreviewImage.jp2" ;
+    knora-base:internalMimeType  "image/jp2" ;
+    knora-base:originalFilename  "self-preview-image.tiff" ;
+    knora-base:dimX              512 ;
+    knora-base:dimY              256 ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
+
+<http://rdfh.ch/0001/self-preview-image/values/preview>
+    rdf:type                     knora-base:RegionPreviewValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "mYbmbxpNVWmkxL0ZkHWKqA"^^xsd:string ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/self-preview-region" ;
+    knora-base:isRegionPreviewOf <http://rdfh.ch/0001/self-preview-region> ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
+
+<http://rdfh.ch/0001/self-preview-region>
+    rdf:type                     knora-base:Region ;
+    rdfs:label                   "self preview region" ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:creationDate      "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false ;
+    knora-base:hasGeometry       <http://rdfh.ch/0001/self-preview-region/values/geom> ;
+    knora-base:isRegionOf        <http://rdfh.ch/0001/self-preview-image> ;
+    knora-base:isRegionOfValue   <http://rdfh.ch/0001/self-preview-region/values/isRegionOf> .
+
+<http://rdfh.ch/0001/self-preview-region/values/geom>
+    rdf:type                     knora-base:GeomValue ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "WatbuayEUt2tyD4AwARRUA"^^xsd:string ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasGeometry  "{\"status\":\"active\",\"lineColor\":\"#ff3333\",\"lineWidth\":2,\"points\":[{\"x\":0.1,\"y\":0.2},{\"x\":0.3,\"y\":0.6}],\"type\":\"rectangle\"}" ;
+    knora-base:valueHasString    "rectangle geometry" ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
+
+<http://rdfh.ch/0001/self-preview-region/values/isRegionOf>
+    rdf:type                     knora-base:LinkValue ;
+    rdf:subject                  <http://rdfh.ch/0001/self-preview-region> ;
+    rdf:predicate                knora-base:isRegionOf ;
+    rdf:object                   <http://rdfh.ch/0001/self-preview-image> ;
+    knora-base:attachedToUser    <http://rdfh.ch/users/root> ;
+    knora-base:hasPermissions    "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
+    knora-base:valueHasUUID      "V4G17Ol4Uqmjdw9JJROGfA"^^xsd:string ;
+    knora-base:valueHasOrder     0 ;
+    knora-base:valueHasRefCount  1 ;
+    knora-base:valueHasString    "http://rdfh.ch/0001/self-preview-image" ;
+    knora-base:valueCreationDate "2026-12-16T10:00:00.000000Z"^^xsd:dateTime ;
+    knora-base:isDeleted         false .
