@@ -1,5 +1,20 @@
 # Changelog
 
+## [14.6.1](https://github.com/dasch-swiss/dsp-api/compare/dsp-app-v14.6.0...dsp-app-v14.6.1) (2026-12-18)
+
+
+### Maintenances
+
+* **ci:** Compare a stacked PR's snapshots against main when its base has no Pixeleye build (DEV-8605) ([a3e85d3](https://github.com/dasch-swiss/dsp-api/commit/a3e85d338a7576ea314e0cc9a20a43a984bacf56))
+* **ci:** Keep a PR's Pixeleye approvals across a rebase (DEV-8605) ([6133144](https://github.com/dasch-swiss/dsp-api/commit/6133144bb9312c79eba36efa605e89c79fb69dbc))
+* **ci:** Serve PR previews from one host through a preview router (DEV-8582) ([5b9da6b](https://github.com/dasch-swiss/dsp-api/commit/5b9da6be8a439404960ba5a2af73a95ba88bee3d))
+
+
+### Bug Fixes
+
+* **ci:** Push the app's :latest index instead of reading back the fresh tag ([88edfd2](https://github.com/dasch-swiss/dsp-api/commit/88edfd2707819a10bb571015afe5a8af31b4b100))
+* **frontend:** Resolve asset, config and in-app links against the base href (DEV-8582) ([b34f237](https://github.com/dasch-swiss/dsp-api/commit/b34f237e05e37962ba8b6d874882a6ebc11b7267))
+
 ## [14.6.0](https://github.com/dasch-swiss/dsp-api/compare/dsp-app-v14.5.0...dsp-app-v14.6.0) (2026-12-15)
 
 
