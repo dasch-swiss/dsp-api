@@ -6,6 +6,8 @@
 package org.knora.webapi.slice.standoff.service
 
 import zio.*
+import zio.cache.Cache
+import zio.cache.Lookup
 
 import dsp.errors.*
 import org.knora.webapi.*
@@ -25,7 +27,6 @@ import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.common.StandoffMappingElementIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.infrastructure.CacheManager
-import org.knora.webapi.slice.infrastructure.LruCache
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.AtLeastOne
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ExactlyOne
 import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoService
@@ -74,24 +75,19 @@ final class StandoffMappingServiceLive(
   appConfig: AppConfig,
   triplestore: TriplestoreService,
   standoffEntityInfoService: StandoffEntityInfoService,
-  sipiService: SipiService,
   projectService: KnoraProjectService,
-  xsltCache: LruCache[String, String],
-  mappingCache: LruCache[String, MappingXMLtoStandoff],
+  xsltCache: Cache[String, Throwable, String],
+  mappingCache: Cache[StandoffMappingIri, Throwable, MappingXMLtoStandoff],
 ) extends StandoffMappingService {
 
   private val xmlMimeTypes = Set("text/xml", "application/xml", "application/xslt+xml")
 
   override def getMappingV2(mappingIri: StandoffMappingIri): Task[GetMappingResponseV2] = {
     val mapping: Task[GetMappingResponseV2] =
-      mappingCache.get(mappingIri.value) match {
-        case Some(m) => getStandoffEntitiesFromMappingV2(m).map(GetMappingResponseV2(mappingIri, m, _))
-        case None    =>
-          for {
-            m        <- getMappingFromTriplestore(mappingIri)
-            entities <- getStandoffEntitiesFromMappingV2(m)
-          } yield GetMappingResponseV2(mappingIri, m, entities)
-      }
+      for {
+        m        <- mappingCache.get(mappingIri)
+        entities <- getStandoffEntitiesFromMappingV2(m)
+      } yield GetMappingResponseV2(mappingIri, m, entities)
     mapping.mapError { case e: Exception =>
       BadRequestException(s"An error occurred when requesting mapping $mappingIri: ${e.getMessage}")
     }
@@ -146,88 +142,9 @@ final class StandoffMappingServiceLive(
 
     for {
       url  <- xsltUrl
-      xslt <- xsltCache.get(url) match {
-                case Some(cached) => ZIO.succeed(cached)
-                case None         =>
-                  sipiService
-                    .getTextFileRequest(url, this.getClass.getName)
-                    .tap(c => ZIO.succeed(xsltCache.put(url, c)))
-              }
+      xslt <- xsltCache.get(url)
     } yield xslt
   }
-
-  /**
-   * Reads a mapping from the triplestore and parses it into a `MappingXMLtoStandoff`.
-   * Caches the result.
-   */
-  private def getMappingFromTriplestore(mappingIri: StandoffMappingIri): Task[MappingXMLtoStandoff] =
-    for {
-      mappingResponse <- triplestore.query(GetMappingQuery.build(mappingIri.value))
-
-      _ = if (mappingResponse.statements.isEmpty) {
-            throw BadRequestException(s"mapping $mappingIri does not exist in triplestore")
-          }
-
-      (mappingElementStatements, otherStatements) =
-        mappingResponse.statements.partition { case (_: IRI, assertions: Seq[(IRI, String)]) =>
-          assertions.contains((OntologyConstants.Rdf.Type, OntologyConstants.KnoraBase.MappingElement))
-        }
-
-      mappingElements =
-        mappingElementStatements.map { case (subjectIri: IRI, assertions: Seq[(IRI, String)]) =>
-          val assertionsAsMap: Map[IRI, String] = assertions.toMap
-
-          val attributes: Seq[MappingXMLAttribute] = assertions.filter { case (propIri, _) =>
-            propIri == OntologyConstants.KnoraBase.MappingHasXMLAttribute
-          }.map { case (_: IRI, attributeElementIri: String) =>
-            val attributeStatementsAsMap: Map[IRI, String] = otherStatements(attributeElementIri).toMap
-            MappingXMLAttribute(
-              attributeName = attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasXMLAttributename),
-              namespace = attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasXMLNamespace),
-              standoffProperty = attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffProperty),
-              mappingXMLAttributeElementIri = StandoffMappingElementIri.unsafeFrom(attributeElementIri),
-            )
-          }
-
-          val dataTypeOption: Option[IRI] =
-            assertionsAsMap.get(OntologyConstants.KnoraBase.MappingHasStandoffDataTypeClass)
-
-          MappingElement(
-            tagName = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLTagname),
-            namespace = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLNamespace),
-            className = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLClass),
-            standoffClass = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffClass),
-            mappingElementIri = StandoffMappingElementIri.unsafeFrom(subjectIri),
-            standoffDataTypeClass = dataTypeOption match {
-              case Some(dataTypeElementIri: IRI) =>
-                val dataTypeAssertionsAsMap: Map[IRI, String] = otherStatements(dataTypeElementIri).toMap
-                Some(
-                  MappingStandoffDatatypeClass(
-                    datatype = dataTypeAssertionsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffClass),
-                    attributeName = dataTypeAssertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLAttributename),
-                    mappingStandoffDataTypeClassElementIri = StandoffMappingElementIri.unsafeFrom(dataTypeElementIri),
-                  ),
-                )
-              case None => None
-            },
-            attributes = attributes,
-            separatorRequired = assertionsAsMap(OntologyConstants.KnoraBase.MappingElementRequiresSeparator).toBoolean,
-          )
-        }.toSeq
-
-      defaultXSLTransformationOption =
-        otherStatements(mappingIri.value).find { case (pred: IRI, _: String) =>
-          pred == OntologyConstants.KnoraBase.MappingHasDefaultXSLTransformation
-        }.map { case (_: IRI, xslTransformationIri: IRI) => xslTransformationIri }
-
-      mappingXMLToStandoff =
-        StandoffMappingService.transformMappingElementsToMappingXMLtoStandoff(
-          mappingElements,
-          defaultXSLTransformationOption,
-        )
-
-      _ = mappingCache.put(mappingIri.value, mappingXMLToStandoff)
-    } yield mappingXMLToStandoff
 
   override def getStandoffEntitiesFromMappingV2(
     mappingXMLtoStandoff: MappingXMLtoStandoff,
@@ -443,15 +360,116 @@ object StandoffMappingService {
 }
 
 object StandoffMappingServiceLive {
-  private val cachesLayer: URLayer[CacheManager, LruCache[String, String] & LruCache[String, MappingXMLtoStandoff]] =
-    ZLayer.fromZIO(ZIO.serviceWithZIO[CacheManager](_.createCache[String, String]("xsltCache"))) ++
-      ZLayer.fromZIO(
-        ZIO.serviceWithZIO[CacheManager](_.createCache[String, MappingXMLtoStandoff]("mappingCache")),
-      )
 
+  private val CacheCapacity: Int = 1_000
+
+  /**
+   * Keeps a loaded value until [[CacheManager.clearAll]] or eviction at `CacheCapacity`, and retains a failed load
+   * for `Duration.Zero`, so the next request loads again. The load is uninterruptible because concurrent requests for
+   * a key await the first caller's load, and interrupting that caller would fail them all.
+   */
+  private[service] def makeCache[K, V](cacheManager: CacheManager)(load: K => Task[V]): UIO[Cache[K, Throwable, V]] =
+    for {
+      cache <- Cache.makeWith(CacheCapacity, Lookup((key: K) => load(key).uninterruptible)) {
+                 case Exit.Success(_) => Duration.Infinity
+                 case Exit.Failure(_) => Duration.Zero
+               }
+      _ <- cacheManager.onClearAll(cache.invalidateAll)
+    } yield cache
+
+  /** Reads a mapping from the triplestore and parses it into a `MappingXMLtoStandoff`. */
+  private def loadMapping(triplestore: TriplestoreService)(mappingIri: StandoffMappingIri): Task[MappingXMLtoStandoff] =
+    for {
+      mappingResponse <- triplestore.query(GetMappingQuery.build(mappingIri.value))
+
+      _ = if (mappingResponse.statements.isEmpty) {
+            throw BadRequestException(s"mapping $mappingIri does not exist in triplestore")
+          }
+
+      (mappingElementStatements, otherStatements) =
+        mappingResponse.statements.partition { case (_: IRI, assertions: Seq[(IRI, String)]) =>
+          assertions.contains((OntologyConstants.Rdf.Type, OntologyConstants.KnoraBase.MappingElement))
+        }
+
+      mappingElements =
+        mappingElementStatements.map { case (subjectIri: IRI, assertions: Seq[(IRI, String)]) =>
+          val assertionsAsMap: Map[IRI, String] = assertions.toMap
+
+          val attributes: Seq[MappingXMLAttribute] = assertions.filter { case (propIri, _) =>
+            propIri == OntologyConstants.KnoraBase.MappingHasXMLAttribute
+          }.map { case (_: IRI, attributeElementIri: String) =>
+            val attributeStatementsAsMap: Map[IRI, String] = otherStatements(attributeElementIri).toMap
+            MappingXMLAttribute(
+              attributeName = attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasXMLAttributename),
+              namespace = attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasXMLNamespace),
+              standoffProperty = attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffProperty),
+              mappingXMLAttributeElementIri = StandoffMappingElementIri.unsafeFrom(attributeElementIri),
+            )
+          }
+
+          val dataTypeOption: Option[IRI] =
+            assertionsAsMap.get(OntologyConstants.KnoraBase.MappingHasStandoffDataTypeClass)
+
+          MappingElement(
+            tagName = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLTagname),
+            namespace = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLNamespace),
+            className = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLClass),
+            standoffClass = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffClass),
+            mappingElementIri = StandoffMappingElementIri.unsafeFrom(subjectIri),
+            standoffDataTypeClass = dataTypeOption match {
+              case Some(dataTypeElementIri: IRI) =>
+                val dataTypeAssertionsAsMap: Map[IRI, String] = otherStatements(dataTypeElementIri).toMap
+                Some(
+                  MappingStandoffDatatypeClass(
+                    datatype = dataTypeAssertionsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffClass),
+                    attributeName = dataTypeAssertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLAttributename),
+                    mappingStandoffDataTypeClassElementIri = StandoffMappingElementIri.unsafeFrom(dataTypeElementIri),
+                  ),
+                )
+              case None => None
+            },
+            attributes = attributes,
+            separatorRequired = assertionsAsMap(OntologyConstants.KnoraBase.MappingElementRequiresSeparator).toBoolean,
+          )
+        }.toSeq
+
+      defaultXSLTransformationOption =
+        otherStatements(mappingIri.value).find { case (pred: IRI, _: String) =>
+          pred == OntologyConstants.KnoraBase.MappingHasDefaultXSLTransformation
+        }.map { case (_: IRI, xslTransformationIri: IRI) => xslTransformationIri }
+
+      mappingXMLToStandoff =
+        StandoffMappingService.transformMappingElementsToMappingXMLtoStandoff(
+          mappingElements,
+          defaultXSLTransformationOption,
+        )
+    } yield mappingXMLToStandoff
+
+  // Built by hand rather than with `ZLayer.derive`: zio-cache's `Cache` is variant in its key and value, so the two
+  // caches would merge into one type in a `ZEnvironment` and neither could be looked up.
   val layer: URLayer[
     AppConfig & TriplestoreService & StandoffEntityInfoService & SipiService & KnoraProjectService & CacheManager,
     StandoffMappingService,
   ] =
-    cachesLayer >>> ZLayer.derive[StandoffMappingServiceLive]
+    ZLayer.fromZIO {
+      for {
+        appConfig                 <- ZIO.service[AppConfig]
+        triplestore               <- ZIO.service[TriplestoreService]
+        standoffEntityInfoService <- ZIO.service[StandoffEntityInfoService]
+        sipiService               <- ZIO.service[SipiService]
+        projectService            <- ZIO.service[KnoraProjectService]
+        cacheManager              <- ZIO.service[CacheManager]
+        xsltCache                 <- makeCache[String, String](cacheManager)(
+                       sipiService.getTextFileRequest(_, classOf[StandoffMappingServiceLive].getName),
+                     )
+        mappingCache <- makeCache[StandoffMappingIri, MappingXMLtoStandoff](cacheManager)(loadMapping(triplestore))
+      } yield StandoffMappingServiceLive(
+        appConfig,
+        triplestore,
+        standoffEntityInfoService,
+        projectService,
+        xsltCache,
+        mappingCache,
+      )
+    }
 }
