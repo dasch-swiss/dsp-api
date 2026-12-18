@@ -41,6 +41,7 @@ export const HEADER_BASE_PROVIDERS = [
     useValue: {
       dspConfig: { production: false, environment: 'dev', release: '0.0.0', color: 'accent' },
       dspApiConfig: new KnoraApiConfig('https', 'api.example.com'),
+      dspFeatureFlagsConfig: { allowEraseProjects: false, allowEduIdLogin: false },
     },
   },
 ];

@@ -23,6 +23,7 @@ const meta: Meta<GlobalPageComponent> = {
           useValue: {
             dspConfig: { production: false, environment: 'dev', release: '0.0.0', color: 'accent' },
             dspApiConfig: new KnoraApiConfig('https', 'api.example.com'),
+            dspFeatureFlagsConfig: { allowEraseProjects: false, allowEduIdLogin: false },
           },
         },
         { provide: UserService, useValue: { isLoggedIn$: of(false), user$: of(null), isSysAdmin$: of(false) } },
