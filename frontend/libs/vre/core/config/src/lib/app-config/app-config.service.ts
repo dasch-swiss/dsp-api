@@ -93,7 +93,10 @@ export class AppConfigService {
       )
     );
 
-    this._dspFeatureFlagsConfig = new DspFeatureFlagsConfig(c.featureFlags.allowEraseProjects);
+    this._dspFeatureFlagsConfig = new DspFeatureFlagsConfig(
+      c.featureFlags.allowEraseProjects,
+      c.featureFlags.allowEduIdLogin
+    );
   }
 
   get dspConfig(): DspConfig {
