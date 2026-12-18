@@ -468,7 +468,7 @@ final class OntologyTransformer(
 
   /**
    * Re-type the scalar value literals that arrive from the payload with a non-canonical datatype so they satisfy their
-   * `knora-base:objectDatatypeConstraint`, mirroring the v2 create path's `InsertValueQueryBuilder.buildTypeSpecificPatterns`
+   * `knora-base:objectDatatypeConstraint`, mirroring the v2 create path's `InsertValueQueryBuilder.typeSpecificTriples`
    * (which re-emits every scalar from a typed model). `valueHasInteger` becomes `xsd:integer`, `valueHasTimeStamp` a UTC
    * `xsd:dateTime`, `valueHasDecimal` and both interval bounds (`valueHasIntervalStart` / `valueHasIntervalEnd`)
    * `xsd:decimal`, and `valueHasUri` `xsd:anyURI` — each with a canonical lexical form. Jena's `createTypedLiteral`
