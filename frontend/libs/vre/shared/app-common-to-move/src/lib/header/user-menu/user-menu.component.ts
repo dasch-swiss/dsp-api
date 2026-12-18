@@ -4,7 +4,7 @@ import { MatButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
-import { RouteConstants } from '@dasch-swiss/vre/core/config';
+import { AppConfigService, RouteConstants } from '@dasch-swiss/vre/core/config';
 import { AuthService, UserService } from '@dasch-swiss/vre/core/session';
 import { AdminImageDirective } from '@dasch-swiss/vre/ui/ui';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -35,13 +35,19 @@ export class UserMenuComponent {
   readonly systemLink = RouteConstants.system;
   user$ = this._userService.user$;
   isSysAdmin$ = this._userService.isSysAdmin$;
+  readonly allowEduIdLogin = this._appConfigService.dspFeatureFlagsConfig.allowEduIdLogin;
 
   constructor(
     private readonly _authService: AuthService,
-    private readonly _userService: UserService
+    private readonly _userService: UserService,
+    private readonly _appConfigService: AppConfigService
   ) {}
 
   logout() {
     this._authService.logout();
+  }
+
+  signInWithEduId() {
+    this._authService.startEduIdSignIn();
   }
 }
