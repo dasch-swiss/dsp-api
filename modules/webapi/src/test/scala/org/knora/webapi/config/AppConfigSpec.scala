@@ -7,6 +7,7 @@ package org.knora.webapi.config
 
 import com.typesafe.config.ConfigFactory
 import org.junit.runner.RunWith
+import zio.Config
 import zio.ZIO
 import zio.config.*
 import zio.config.typesafe.TypesafeConfigProvider
@@ -100,6 +101,19 @@ class AppConfigSpec extends ZIOSpecDefault {
       // A typo in the env override must fail startup rather than silently resolve either way.
       loadAppConfigWith("app.allow-sparql-passthrough = \"enabled\"").exit
         .map(exit => assertTrue(exit.isFailure))
+    },
+    test("the edu-ID login flag is off in the built-in configuration") {
+      loadAppConfigWith("").orDie.map(config => assertTrue(!config.features.allowEduIdLogin))
+    },
+    test("the OIDC client secret is not shown when the configuration is printed") {
+      val secret = "s3cr3t-value-for-the-test"
+      loadAppConfigWith(s"app.oidc.client-secret = \"$secret\"").orDie.map(config =>
+        assertTrue(
+          config.oidc.clientSecret == Config.Secret(secret),
+          !config.toString.contains(secret),
+          !config.oidc.toString.contains(secret),
+        ),
+      )
     },
     test("reject a sparql passthrough timeout that is not positive") {
       loadAppConfigWith("app.triplestore.sparql-passthrough.timeout = 0 seconds").exit
