@@ -37,6 +37,7 @@ import {
 import {
   AccountComponent,
   EduIdCallbackComponent,
+  EduIdClaimsComponent,
   ProjectOverviewComponent,
   UserComponent,
 } from '@dasch-swiss/vre/pages/user-settings/user';
@@ -181,6 +182,7 @@ export const routes: Routes = [
         children: [
           { path: RouteConstants.userAccount, component: AccountComponent },
           { path: RouteConstants.projects, component: ProjectsComponent, data: { isUsersProjects: true } },
+          { path: RouteConstants.eduId, component: EduIdClaimsComponent, canActivate: [allowEduIdGuard] },
         ],
         canActivate: [AuthGuard],
       },
