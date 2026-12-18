@@ -17,6 +17,7 @@ object OidcModule {
 
   val layer: URLayer[Dependencies, Provided] =
     ZLayer.makeSome[Dependencies, Provided](
+      OidcClaimsStore.layer,
       OidcHandoffCodes.layer,
       OidcLoginAttempts.layer,
       OidcProviderLive.layer,

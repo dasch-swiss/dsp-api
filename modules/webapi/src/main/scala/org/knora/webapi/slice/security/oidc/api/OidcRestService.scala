@@ -11,6 +11,8 @@ import zio.*
 
 import java.time.Instant
 
+import dsp.errors.NotFoundException
+import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.security.oidc.OidcCallback
 import org.knora.webapi.slice.security.oidc.OidcLoginAttempts
 import org.knora.webapi.slice.security.oidc.OidcLoginError
@@ -42,6 +44,12 @@ final class OidcRestService(settings: Option[OidcSettings], service: OidcService
 
   def token(request: OidcTokenRequest): IO[InvalidHandoffCode.type, OidcTokenResponse] =
     service.redeem(request.code, request.verifier).someOrFail(InvalidHandoffCode).map(OidcTokenResponse(_))
+
+  def claims(user: User): IO[NotFoundException, OidcClaimsResponse] =
+    service
+      .claims(user.userIri)
+      .someOrFail(NotFoundException("No edu-ID sign-in is recorded for this user."))
+      .map(c => OidcClaimsResponse(c.idToken, c.accessToken, c.userInfo, c.receivedAt))
 
   private def stateCookie(value: String, maxAgeSeconds: Long): CookieValueWithMeta =
     CookieValueWithMeta.unsafeApply(
