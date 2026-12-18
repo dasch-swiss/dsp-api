@@ -34,10 +34,16 @@ import {
   SystemPageComponent,
   UsersTabComponent,
 } from '@dasch-swiss/vre/pages/system/system';
-import { AccountComponent, ProjectOverviewComponent, UserComponent } from '@dasch-swiss/vre/pages/user-settings/user';
+import {
+  AccountComponent,
+  EduIdCallbackComponent,
+  ProjectOverviewComponent,
+  UserComponent,
+} from '@dasch-swiss/vre/pages/user-settings/user';
 import { SingleResourcePageComponent } from '@dasch-swiss/vre/resource-editor/resource-editor';
 import { HelpPageComponent } from '@dasch-swiss/vre/shared/app-help-page';
 import { NoResultsFoundComponent, NoResultsFoundPageComponent, NotAllowedPageComponent } from '@dasch-swiss/vre/ui/ui';
+import { allowEduIdGuard } from './main/guard/allow-edu-id.guard';
 import { AuthGuard } from './main/guard/auth.guard';
 import { SysAdminGuard } from './main/guard/sys-admin.guard';
 
@@ -201,6 +207,11 @@ export const routes: Routes = [
       {
         path: RouteConstants.projectResourceRelative,
         component: SingleResourcePageComponent,
+      },
+      {
+        path: RouteConstants.authCallback,
+        component: EduIdCallbackComponent,
+        canActivate: [allowEduIdGuard],
       },
       {
         path: RouteConstants.cookiePolicy,
