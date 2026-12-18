@@ -16,6 +16,8 @@
     "com.google.j2objc:j2objc-annotations": 2003271689,
     "com.ibm.icu:icu4j": 1685361909,
     "com.networknt:json-schema-validator": -512772507,
+    "com.nimbusds:nimbus-jose-jwt": -2134349598,
+    "com.nimbusds:oauth2-oidc-sdk": -1478609665,
     "com.softwaremill.sttp.client4:opentelemetry-tracing-zio-backend_3": 1380310439,
     "com.softwaremill.sttp.client4:zio-json_3": -1985812838,
     "com.softwaremill.sttp.client4:zio_3": -2141540027,
@@ -142,6 +144,8 @@
     "com.github.jknack:handlebars:jar:sources": -2060088530,
     "com.github.jsonld-java:jsonld-java": 1678145501,
     "com.github.jsonld-java:jsonld-java:jar:sources": 1120822508,
+    "com.github.stephenc.jcip:jcip-annotations": 2084352561,
+    "com.github.stephenc.jcip:jcip-annotations:jar:sources": 888192437,
     "com.github.tototoshi:scala-csv_3": -1463172423,
     "com.github.tototoshi:scala-csv_3:jar:sources": 99062729,
     "com.google.code.findbugs:jsr305": 870839855,
@@ -163,7 +167,7 @@
     "com.googlecode.libphonenumber:libphonenumber:jar:sources": -612353298,
     "com.ibm.icu:icu4j": -1667183492,
     "com.ibm.icu:icu4j:jar:sources": 1011748514,
-    "com.jayway.jsonpath:json-path": -816079498,
+    "com.jayway.jsonpath:json-path": 1586075261,
     "com.jayway.jsonpath:json-path:jar:sources": -1185551957,
     "com.lihaoyi:unroll-annotation_3": 42736306,
     "com.lihaoyi:unroll-annotation_3:jar:sources": -1102142611,
@@ -171,6 +175,14 @@
     "com.lihaoyi:unroll-plugin_3:jar:sources": -1267756075,
     "com.networknt:json-schema-validator": 536799477,
     "com.networknt:json-schema-validator:jar:sources": 668026887,
+    "com.nimbusds:content-type": 1557314238,
+    "com.nimbusds:content-type:jar:sources": 664332669,
+    "com.nimbusds:lang-tag": -293986304,
+    "com.nimbusds:lang-tag:jar:sources": -950682143,
+    "com.nimbusds:nimbus-jose-jwt": 271897476,
+    "com.nimbusds:nimbus-jose-jwt:jar:sources": 569881627,
+    "com.nimbusds:oauth2-oidc-sdk": 100049407,
+    "com.nimbusds:oauth2-oidc-sdk:jar:sources": -920968488,
     "com.softwaremill.magnolia1_3:magnolia_3": -961307842,
     "com.softwaremill.magnolia1_3:magnolia_3:jar:sources": 1803286344,
     "com.softwaremill.quicklens:quicklens_3": 1918781905,
@@ -415,10 +427,10 @@
     "net.java.dev.jna:jna:jar:sources": -902150228,
     "net.javacrumbs.json-unit:json-unit-core": -564655586,
     "net.javacrumbs.json-unit:json-unit-core:jar:sources": 751685428,
-    "net.minidev:accessors-smart": 464906408,
-    "net.minidev:accessors-smart:jar:sources": 684976902,
-    "net.minidev:json-smart": -1092613425,
-    "net.minidev:json-smart:jar:sources": 217769170,
+    "net.minidev:accessors-smart": 1361271851,
+    "net.minidev:accessors-smart:jar:sources": 972990792,
+    "net.minidev:json-smart": -948840863,
+    "net.minidev:json-smart:jar:sources": 1583258467,
     "net.sf.jopt-simple:jopt-simple": -1677351973,
     "net.sf.jopt-simple:jopt-simple:jar:sources": 1072431863,
     "net.sf.saxon:Saxon-HE": -872814767,
@@ -658,7 +670,7 @@
     "org.typelevel:jawn-parser_3": -810038881,
     "org.typelevel:jawn-parser_3:jar:sources": -945769445,
     "org.webjars:swagger-ui": -690338883,
-    "org.wiremock:wiremock": 1655940922,
+    "org.wiremock:wiremock": 2011521290,
     "org.wiremock:wiremock:jar:sources": 1230375324,
     "org.xmlresolver:xmlresolver": -12887924,
     "org.xmlresolver:xmlresolver:jar:data": -1403738106,
@@ -810,6 +822,13 @@
       },
       "version": "0.13.6"
     },
+    "com.github.stephenc.jcip:jcip-annotations": {
+      "shasums": {
+        "jar": "4fccff8382aafc589962c4edb262f6aa595e34f1e11e61057d1c6a96e8fc7323",
+        "sources": "d60bb3bf4e03a5e405f9b16f4c2625de86089d6ce4f999bcc2548dcac090ae19"
+      },
+      "version": "1.0-1"
+    },
     "com.github.tototoshi:scala-csv_3": {
       "shasums": {
         "jar": "8f8cf4ddc9665ec76ac3b51c641a215d8485830dd15f355369bc14f9ea95ca70",
@@ -913,6 +932,34 @@
         "sources": "0c3110af9a529b7650b0314df1ad3702d3e4047d89bc89f80d072fc8488d0547"
       },
       "version": "1.5.9"
+    },
+    "com.nimbusds:content-type": {
+      "shasums": {
+        "jar": "60349793e006fba96b532cb0c21e10e969fe0db8d87f91c3b9eaf82ba2998895",
+        "sources": "9a154c802659594d8745a0e364bd2e6b418e010268467cd222354445dd77d626"
+      },
+      "version": "2.3"
+    },
+    "com.nimbusds:lang-tag": {
+      "shasums": {
+        "jar": "e8c1c594e2425bdbea2d860de55c69b69fc5d59454452449a0f0913c2a5b8a31",
+        "sources": "8d37da312db366d702bd7254df6bceca0a7814e18da9c32db9cc1d8ca038c468"
+      },
+      "version": "1.7"
+    },
+    "com.nimbusds:nimbus-jose-jwt": {
+      "shasums": {
+        "jar": "ffd6a3d4652ef4bc0bc3b688d63124e97a5e67f9ddd24a64f236e3c98f64d7c4",
+        "sources": "5edec82d5c0dc50d366559cd8065700044f8679db6ca29b327653b39571b0843"
+      },
+      "version": "10.11.1"
+    },
+    "com.nimbusds:oauth2-oidc-sdk": {
+      "shasums": {
+        "jar": "0b82b1d8eb1ea3bb84a8ed8307cef0837dec182fbf135e101830a55549e502a8",
+        "sources": "d5a0bc6184a7d8ef963d290e9d54aea1b7bed608d98234371b3ef8fe90c8e49c"
+      },
+      "version": "11.39.1"
     },
     "com.softwaremill.magnolia1_3:magnolia_3": {
       "shasums": {
@@ -1760,17 +1807,17 @@
     },
     "net.minidev:accessors-smart": {
       "shasums": {
-        "jar": "222c9f547bb20a99fc486403a398352d1306fb671b38abd7ecab6401df170e61",
-        "sources": "10880e44ed732de27ae424a9698a041c398102098b5b1bae3cc597ec62dac43e"
+        "jar": "05d0bbc1ca20163b8ed60a45596d95ed526a71732c47e5cc58e6454d6a5c9694",
+        "sources": "8345391d577afafc3d636d73a01a261cf854a0d7da82c49ddcb5e4173b7b2801"
       },
-      "version": "2.6.0"
+      "version": "2.6.1"
     },
     "net.minidev:json-smart": {
       "shasums": {
-        "jar": "1ae4b561458afb540be8ec5c6dbb4f2e715a319a7ae64854998aaf924770d61b",
-        "sources": "a4af3f3773286fe3f76f94d38d977611fd2493685f589466b76dd25cf70b400c"
+        "jar": "30f83e94e2ed0fe0e090b5d00fcae8bc0c95aa6883d3b9601ea67fc51418237e",
+        "sources": "42132faa57dd4a933ecf7a7d59a81ebd01a21ff0e76b21478178a5b0c524a5dd"
       },
-      "version": "2.6.0"
+      "version": "2.6.1"
     },
     "net.sf.jopt-simple:jopt-simple": {
       "shasums": {
@@ -2734,6 +2781,13 @@
       "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml",
       "org.slf4j:slf4j-api"
     ],
+    "com.nimbusds:oauth2-oidc-sdk": [
+      "com.github.stephenc.jcip:jcip-annotations",
+      "com.nimbusds:content-type",
+      "com.nimbusds:lang-tag",
+      "com.nimbusds:nimbus-jose-jwt",
+      "net.minidev:json-smart"
+    ],
     "com.softwaremill.sttp.apispec:asyncapi-model_3": [
       "com.softwaremill.sttp.apispec:apispec-model_3"
     ],
@@ -3219,6 +3273,9 @@
     ],
     "net.javacrumbs.json-unit:json-unit-core": [
       "org.hamcrest:hamcrest-core"
+    ],
+    "net.minidev:accessors-smart": [
+      "org.ow2.asm:asm"
     ],
     "net.minidev:json-smart": [
       "net.minidev:accessors-smart"
@@ -3926,6 +3983,9 @@
       "com.github.jsonldjava.shaded.com.google.thirdparty.publicsuffix",
       "com.github.jsonldjava.utils"
     ],
+    "com.github.stephenc.jcip:jcip-annotations": [
+      "net.jcip.annotations"
+    ],
     "com.github.tototoshi:scala-csv_3": [
       "com.github.tototoshi.csv"
     ],
@@ -4045,6 +4105,99 @@
       "com.networknt.schema.serialization.node",
       "com.networknt.schema.utils",
       "com.networknt.schema.walk"
+    ],
+    "com.nimbusds:content-type": [
+      "com.nimbusds.common.contenttype"
+    ],
+    "com.nimbusds:lang-tag": [
+      "com.nimbusds.langtag"
+    ],
+    "com.nimbusds:nimbus-jose-jwt": [
+      "com.nimbusds.jose",
+      "com.nimbusds.jose.crypto",
+      "com.nimbusds.jose.crypto.bc",
+      "com.nimbusds.jose.crypto.factories",
+      "com.nimbusds.jose.crypto.impl",
+      "com.nimbusds.jose.crypto.opts",
+      "com.nimbusds.jose.crypto.utils",
+      "com.nimbusds.jose.jca",
+      "com.nimbusds.jose.jwk",
+      "com.nimbusds.jose.jwk.gen",
+      "com.nimbusds.jose.jwk.source",
+      "com.nimbusds.jose.mint",
+      "com.nimbusds.jose.proc",
+      "com.nimbusds.jose.produce",
+      "com.nimbusds.jose.shaded.gson",
+      "com.nimbusds.jose.shaded.gson.annotations",
+      "com.nimbusds.jose.shaded.gson.internal",
+      "com.nimbusds.jose.shaded.gson.internal.bind",
+      "com.nimbusds.jose.shaded.gson.internal.bind.util",
+      "com.nimbusds.jose.shaded.gson.internal.reflect",
+      "com.nimbusds.jose.shaded.gson.internal.sql",
+      "com.nimbusds.jose.shaded.gson.reflect",
+      "com.nimbusds.jose.shaded.gson.stream",
+      "com.nimbusds.jose.shaded.jcip",
+      "com.nimbusds.jose.util",
+      "com.nimbusds.jose.util.cache",
+      "com.nimbusds.jose.util.events",
+      "com.nimbusds.jose.util.health",
+      "com.nimbusds.jwt",
+      "com.nimbusds.jwt.proc",
+      "com.nimbusds.jwt.util"
+    ],
+    "com.nimbusds:oauth2-oidc-sdk": [
+      "com.nimbusds.oauth2.sdk",
+      "com.nimbusds.oauth2.sdk.as",
+      "com.nimbusds.oauth2.sdk.assertions",
+      "com.nimbusds.oauth2.sdk.assertions.jwt",
+      "com.nimbusds.oauth2.sdk.assertions.saml2",
+      "com.nimbusds.oauth2.sdk.auth",
+      "com.nimbusds.oauth2.sdk.auth.verifier",
+      "com.nimbusds.oauth2.sdk.ciba",
+      "com.nimbusds.oauth2.sdk.client",
+      "com.nimbusds.oauth2.sdk.cnf",
+      "com.nimbusds.oauth2.sdk.device",
+      "com.nimbusds.oauth2.sdk.dpop",
+      "com.nimbusds.oauth2.sdk.dpop.verifiers",
+      "com.nimbusds.oauth2.sdk.http",
+      "com.nimbusds.oauth2.sdk.id",
+      "com.nimbusds.oauth2.sdk.jarm",
+      "com.nimbusds.oauth2.sdk.jose",
+      "com.nimbusds.oauth2.sdk.pkce",
+      "com.nimbusds.oauth2.sdk.rar",
+      "com.nimbusds.oauth2.sdk.token",
+      "com.nimbusds.oauth2.sdk.tokenexchange",
+      "com.nimbusds.oauth2.sdk.util",
+      "com.nimbusds.oauth2.sdk.util.date",
+      "com.nimbusds.oauth2.sdk.util.singleuse",
+      "com.nimbusds.oauth2.sdk.util.tls",
+      "com.nimbusds.openid.connect.sdk",
+      "com.nimbusds.openid.connect.sdk.assurance",
+      "com.nimbusds.openid.connect.sdk.assurance.claims",
+      "com.nimbusds.openid.connect.sdk.assurance.evidences",
+      "com.nimbusds.openid.connect.sdk.assurance.evidences.attachment",
+      "com.nimbusds.openid.connect.sdk.assurance.request",
+      "com.nimbusds.openid.connect.sdk.claims",
+      "com.nimbusds.openid.connect.sdk.federation",
+      "com.nimbusds.openid.connect.sdk.federation.api",
+      "com.nimbusds.openid.connect.sdk.federation.config",
+      "com.nimbusds.openid.connect.sdk.federation.entities",
+      "com.nimbusds.openid.connect.sdk.federation.policy",
+      "com.nimbusds.openid.connect.sdk.federation.policy.language",
+      "com.nimbusds.openid.connect.sdk.federation.policy.operations",
+      "com.nimbusds.openid.connect.sdk.federation.registration",
+      "com.nimbusds.openid.connect.sdk.federation.trust",
+      "com.nimbusds.openid.connect.sdk.federation.trust.constraints",
+      "com.nimbusds.openid.connect.sdk.federation.trust.marks",
+      "com.nimbusds.openid.connect.sdk.federation.utils",
+      "com.nimbusds.openid.connect.sdk.id",
+      "com.nimbusds.openid.connect.sdk.nativesso",
+      "com.nimbusds.openid.connect.sdk.op",
+      "com.nimbusds.openid.connect.sdk.rp",
+      "com.nimbusds.openid.connect.sdk.rp.statement",
+      "com.nimbusds.openid.connect.sdk.token",
+      "com.nimbusds.openid.connect.sdk.validators",
+      "com.nimbusds.secevent.sdk.claims"
     ],
     "com.softwaremill.magnolia1_3:magnolia_3": [
       "magnolia1"
@@ -7648,6 +7801,8 @@
       "com.github.jknack:handlebars:jar:sources",
       "com.github.jsonld-java:jsonld-java",
       "com.github.jsonld-java:jsonld-java:jar:sources",
+      "com.github.stephenc.jcip:jcip-annotations",
+      "com.github.stephenc.jcip:jcip-annotations:jar:sources",
       "com.github.tototoshi:scala-csv_3",
       "com.github.tototoshi:scala-csv_3:jar:sources",
       "com.google.code.findbugs:jsr305",
@@ -7677,6 +7832,14 @@
       "com.lihaoyi:unroll-plugin_3:jar:sources",
       "com.networknt:json-schema-validator",
       "com.networknt:json-schema-validator:jar:sources",
+      "com.nimbusds:content-type",
+      "com.nimbusds:content-type:jar:sources",
+      "com.nimbusds:lang-tag",
+      "com.nimbusds:lang-tag:jar:sources",
+      "com.nimbusds:nimbus-jose-jwt",
+      "com.nimbusds:nimbus-jose-jwt:jar:sources",
+      "com.nimbusds:oauth2-oidc-sdk",
+      "com.nimbusds:oauth2-oidc-sdk:jar:sources",
       "com.softwaremill.magnolia1_3:magnolia_3",
       "com.softwaremill.magnolia1_3:magnolia_3:jar:sources",
       "com.softwaremill.quicklens:quicklens_3",

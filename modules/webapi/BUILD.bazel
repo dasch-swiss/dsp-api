@@ -57,6 +57,8 @@ scala_library(
         "@maven//:com_github_tototoshi_scala_csv_3",
         "@maven//:org_gwtproject_gwt_servlet",  # com.google.gwt:gwt-servlet relocates to org.gwtproject
         "@maven//:com_ibm_icu_icu4j",
+        "@maven//:com_nimbusds_nimbus_jose_jwt",
+        "@maven//:com_nimbusds_oauth2_oidc_sdk",
         "@maven//:com_softwaremill_sttp_client4_opentelemetry_tracing_zio_backend_3",
         "@maven//:com_softwaremill_sttp_client4_zio_3",
         "@maven//:com_softwaremill_sttp_client4_zio_json_3",
