@@ -286,6 +286,24 @@ class AuthenticatorLiveSpec extends ZIOSpecDefault {
         exit1 == Exit.fail(AuthenticatorError.UserNotActive),
       )
     },
+    test("issueToken returns a token for an active user without checking a password") {
+      for {
+        user   <- createUser(UserStatus.Active)
+        issued <- authenticator(_.issueToken(user.id))
+        authed <- authenticator(_.authenticate(issued._2.jwtString))
+        sub    <- jwtService(_.extractUserIriFromToken(issued._2.jwtString))
+      } yield assertTrue(issued._1.userIri == user.id, authed.userIri == user.id, sub.contains(user.id.value))
+    },
+    test("issueToken refuses an inactive user and an unknown user") {
+      for {
+        inactive <- createUser(UserStatus.Inactive)
+        exit1    <- authenticator(_.issueToken(inactive.id)).exit
+        exit2    <- authenticator(_.issueToken(UserIri.makeNew)).exit
+      } yield assertTrue(
+        exit1 == Exit.fail(AuthenticatorError.UserNotActive),
+        exit2 == Exit.fail(AuthenticatorError.UserNotFound),
+      )
+    },
     serviceTokenSuite,
   ).provide(
     AdministrativePermissionRepoLive.layer,

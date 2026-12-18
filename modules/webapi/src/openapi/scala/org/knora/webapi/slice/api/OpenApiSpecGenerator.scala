@@ -79,6 +79,8 @@ import org.knora.webapi.slice.security.AuthenticatorLive
 import org.knora.webapi.slice.security.LoggedOutTokensLive
 import org.knora.webapi.slice.security.ScopeResolver
 import org.knora.webapi.slice.security.ServiceTokenVerifier
+import org.knora.webapi.slice.security.oidc.OidcService
+import org.knora.webapi.slice.security.oidc.OidcSettings
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
@@ -101,9 +103,10 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
   private val specVersion: String = "dev"
 
   private val overrides: Map[String, Any] = Map(
-    "app.allow-sparql-passthrough"   -> true,
-    "app.allow-reload-over-http"     -> true,
-    "app.fair.app-external-base-url" -> "http://localhost:4200",
+    "app.allow-sparql-passthrough"    -> true,
+    "app.allow-reload-over-http"      -> true,
+    "app.fair.app-external-base-url"  -> "http://localhost:4200",
+    "app.features.allow-edu-id-login" -> true,
   )
 
   private val appConfig: Task[AppConfig] = ZIO.attempt {
@@ -215,6 +218,8 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         stubLayer[JwtService],
         stubLayer[ScopeResolver],
         stubLayer[LoggedOutTokensLive],
+        stubLayer[OidcService],
+        ZLayer.succeed(Option.empty[OidcSettings]),
       )
 
   def render: Task[String] =

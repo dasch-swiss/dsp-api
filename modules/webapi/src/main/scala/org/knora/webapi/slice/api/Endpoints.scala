@@ -15,6 +15,7 @@ import org.knora.webapi.slice.api.v2.ApiV2ServerEndpoints
 import org.knora.webapi.slice.api.v3.ApiV3ServerEndpoints
 import org.knora.webapi.slice.fair.api.FairServerEndpoints
 import org.knora.webapi.slice.ingest.IngestServerEndpoints
+import org.knora.webapi.slice.security.oidc.api.OidcServerEndpoints
 
 final class Endpoints(
   adminApi: AdminApiServerEndpoints,
@@ -23,6 +24,7 @@ final class Endpoints(
   fair: FairServerEndpoints,
   ingest: IngestServerEndpoints,
   management: ManagementServerEndpoints,
+  oidc: OidcServerEndpoints,
 ) {
   val serverEndpoints: List[ZServerEndpoint[Any, ZioStreams]] =
     adminApi.serverEndpoints ++
@@ -30,7 +32,8 @@ final class Endpoints(
       apiV3.serverEndpoints ++
       fair.serverEndpoints ++
       ingest.serverEndpoints ++
-      management.serverEndpoints
+      management.serverEndpoints ++
+      oidc.serverEndpoints
 }
 
 object Endpoints {
