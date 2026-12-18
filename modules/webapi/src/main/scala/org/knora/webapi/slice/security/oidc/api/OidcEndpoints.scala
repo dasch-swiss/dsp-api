@@ -10,8 +10,12 @@ import sttp.model.StatusCode
 import sttp.tapir.*
 import sttp.tapir.generic.auto.*
 import sttp.tapir.json.zio.jsonBody
+import sttp.tapir.json.zio.schemaForZioJsonObject
 import zio.*
 import zio.json.*
+import zio.json.ast.Json
+
+import java.time.Instant
 
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.Policy
@@ -73,6 +77,17 @@ final class OidcEndpoints(baseEndpoints: BaseEndpoints) {
     .description(
       s"Exchanges the one-time code of an edu-ID sign-in, with the verifier whose hash started it, for a dsp-api token; a code is valid once, for 60 seconds. ${requirement(tokenReason)}",
     )
+
+  val getClaims = baseEndpoints
+    .authenticatedPolicyEndpoint(claimsReason)
+    .get
+    .in(Base / "claims")
+    .out(header(HeaderNames.CacheControl, "no-store"))
+    .out(jsonBody[OidcClaimsResponse].example(OidcClaimsResponse.example))
+    .tag(Tag)
+    .description(
+      s"Returns the claims of the requesting user's last edu-ID sign-in since the server started: those of the ID token, of the access token when it is a JWT, and of userinfo. Answers 404 when there are none. ${Policy.Authenticated(claimsReason).requirement}",
+    )
 }
 
 object OidcEndpoints {
@@ -86,6 +101,7 @@ object OidcEndpoints {
   private val loginReason    = "Anonymous by nature: starts a sign-in."
   private val callbackReason = "Anonymous by nature: the identity provider returns the browser here."
   private val tokenReason    = "Anonymous by nature: the one-time code is the credential."
+  private val claimsReason   = "A user sees only the claims of their own edu-ID sign-in."
 
   private def requirement(reason: String) = Policy.Public(reason).requirement
 
@@ -99,6 +115,23 @@ object OidcEndpoints {
   final case class OidcTokenResponse(token: String)
   object OidcTokenResponse {
     given JsonCodec[OidcTokenResponse] = DeriveJsonCodec.gen[OidcTokenResponse]
+  }
+
+  final case class OidcClaimsResponse(
+    idToken: Json.Obj,
+    accessToken: Option[Json.Obj],
+    userInfo: Json.Obj,
+    receivedAt: Instant,
+  )
+  object OidcClaimsResponse {
+    given JsonCodec[OidcClaimsResponse] = DeriveJsonCodec.gen[OidcClaimsResponse]
+
+    val example: OidcClaimsResponse = OidcClaimsResponse(
+      Json.Obj("sub" -> Json.Str("a1b2c3"), "public_id" -> Json.Str("123456789")),
+      Some(Json.Obj("scope" -> Json.Arr(Json.Str("openid"), Json.Str("public_id")))),
+      Json.Obj("preferred_username" -> Json.Str("jdoe")),
+      Instant.parse("2026-12-18T10:00:00Z"),
+    )
   }
 
   final case class OidcErrorResponse(message: String)

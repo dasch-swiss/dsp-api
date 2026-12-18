@@ -51,3 +51,8 @@ receives a normal dsp-api token for the existing user their `public_id` is mappe
 
 Starting a second sign-in in another tab of the same browser makes the first one end in `invalid_state`.
 Logging out ends only the dsp-api session, not the one at the identity provider.
+
+**GET /oidc/claims** returns, to an authenticated user, the claims of their last edu-ID sign-in:
+`idToken`, `accessToken` (absent when the access token is not a JWT; its signature is not checked), `userInfo`,
+and `receivedAt`. The raw tokens are not kept. The claims are held in memory, so a restart forgets them; logging
+out does not. Without a recorded sign-in the answer is `404`.
