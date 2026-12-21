@@ -1,7 +1,7 @@
 ---
 dune_map: true
 schema_version: 2
-date: 2026-12-16
+date: 2026-12-21
 ---
 
 # dsp-api architecture map
@@ -182,7 +182,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-common (`BaseEndpoints`, `AuthorizationRestService`, `KnoraResponseRenderer`,
     `IriConverter`, `KnoraIris`, `dsp.errors.*`), webapi-admin, webapi-ontology, webapi-resources,
     webapi-search, webapi-standoff, webapi-export, webapi-fair (`FairApiModule`, `FairServerEndpoints`),
-    webapi-security (`Authenticator`, `ServiceTokenVerifier`, `ExportCaller`), jwt (`EdDsaJwt.peekHeader`),
+    webapi-security (`Authenticator`, `ServiceTokenVerifier`, `ExportCaller`; `LoggedOutTokensLive`, stubbed in
+    `OpenApiSpecGenerator`), jwt (`EdDsaJwt.peekHeader`),
     webapi-infrastructure (`CacheManager`, `CsvService`, `Jwt`, `SanitizedSpan`), webapi-triplestore
     (`TriplestoreService`, `Sparql*` errors), webapi-app (`AppConfig`; `State` and `AppState` in `management/*`;
     the stamped `BuildInfo` from its `//modules/webapi:buildinfo` target), ingest (`IngestServerEndpoints`),
@@ -271,7 +272,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and refreshes `OntologyCache`, a second writer of webapi-ontology's graphs and cache from the HTTP layer.
     - `ProjectRestService` (after project erasure, behind a feature flag) and `ManagementRestService` call
         `TriplestoreService.compact()`.
-- **Fingerprint**: `0b42a5ffb21c`
+- **Fingerprint**: `3976003eeabd`
 
 ### webapi-common
 
@@ -421,14 +422,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `StringFormatter.smartIriCache`, single writer `getOrCacheSmartIri`.
     - No Fuseki named graph is owned here; `IriService` only reads, and `FileUtil` writes caller-supplied
         paths.
-    - `OntologyConstants` (1117 lines) mixes generic vocabulary (`Rdf`, `Rdfs`, `Owl`, `Xsd`, `SchemaOrg`)
+    - `OntologyConstants` (1118 lines) mixes generic vocabulary (`Rdf`, `Rdfs`, `Owl`, `Xsd`, `SchemaOrg`)
         with context-owned vocabulary (`KnoraBase`, `KnoraAdmin`, `KnoraApiV2Complex`, `KnoraApiV2Simple`,
         `Standoff`, `NamedGraphs`, `Fuseki`) and duplicates much of `slice/common/repo/rdf/Vocabulary.scala`.
     - `IriConverterLiveSpec` and the shared fixture `IriTestConstants` (used by seven specs) live under
         `slice/resourceinfo` in test.
     - `modules/webapi/BUILD.bazel` builds one `scala_library` covering all of webapi, so no Bazel visibility
         can enforce any rule above until Phase 1 splits targets.
-- **Fingerprint**: `a191301acdb3`
+- **Fingerprint**: `2ac4dcd85cb7`
 
 ### webapi-security
 
@@ -569,7 +570,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `SearchResponderV2`), webapi-triplestore and webapi-sipi-client and webapi-fair (`TracingHttpClient`),
     webapi-app (`OtelSetup`, `InfrastructureModule`, `MetricsServer`), webapi-resources (test only:
     `CacheManager` in `ReadResourcesServiceLiveSpec`), ingest (test only: `IngestModuleSpec` and
-    `IngestServerEndpointsSpec` wire `JwtServiceLive`, `CacheManager`), observability
+    `IngestServerEndpointsSpec` wire `JwtServiceLive`; `IngestModuleSpec` also `CacheManager`), observability
     (remote-owned: `SanitizedSpan`'s span status and `MetricsServer`'s `/metrics`), testkit, test-it, test-e2e.
 - **Boundary rules**:
     - New per-slice caches are created via `CacheManager.createCache`, so a triplestore reset empties them; the
@@ -645,7 +646,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-search (6; `SlowQuery`), webapi-standoff (4), webapi-security (`LoggedOutTokensLive`, its own graph),
     webapi-app (`core/Db.scala`, `core/LayersLive.scala`,
     `core/RequestGate.scala`, `core/DspApiServer.scala`), observability (remote-owned:
-    `fuseki_request_duration_*`), testkit, test-it, test-e2e. Today every webapi domain component is in effect an
+    `fuseki_request_duration_*`), testkit, test-it, test-e2e, ingest (test only: `IngestModuleSpec` wires
+    `TriplestoreServiceInMemory`). Today every webapi domain component is in effect an
     RDF-platform user; ADR-0011 narrows this so each context queries only its own graphs (Search, for one, is to
     reach Resources & Values through a contract instead).
 - **Boundary rules**:
@@ -1059,7 +1061,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         in `OntologyTransformer`, which is conceptually Resources and Values.
     - Lists are split three ways: v2 response messages here, `ListsResponder` in webapi-admin, and the
         list-node SPARQL in `slice/resources/repo/*ListNode*Query.scala` in webapi-resources.
-- **Fingerprint**: `78edddfc2dbe`
+- **Fingerprint**: `59aa109cbff5`
 
 ### webapi-resources
 
@@ -1257,7 +1259,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `GetStandoffTagByUUIDQuery` lives in test source under `modules/test-it` but sits in this component's
         production package namespace. `StandoffLinkAlgebraSpec` and `GeolocationSpec`, the unit tests of
         `StandoffLink` and `Geolocation`, sit under webapi-common's test globs.
-- **Fingerprint**: `107a7aa43647`
+- **Fingerprint**: `4616b8b9b1e6`
 
 ### webapi-standoff
 
@@ -1842,8 +1844,9 @@ status: planned
     webapi-security (`IngestModule.endpointsLayer` takes `Authenticator`; `IngestModule.Dependencies` and the
     gateway `LoggedOutTokenCheckLive` take the `LoggedOutTokens` contract), webapi-common
     (`slice/ingest/IngestServerEndpoints` uses `ClosesOnUnreadBody`, `ClosesOnUnreadBodyRoute` and `Policy`;
-    `KnoraSystemInstances` in the specs), webapi-infrastructure (test only: `IngestModuleSpec` and
-    `IngestServerEndpointsSpec` wire `JwtServiceLive`, `CacheManager`), webapi-api (test
+    `KnoraSystemInstances` and `StringFormatter.test` in the specs), webapi-infrastructure (test only: both specs
+    wire `JwtServiceLive`; `IngestModuleSpec` also `CacheManager`), webapi-triplestore (test only:
+    `IngestModuleSpec` wires `TriplestoreServiceInMemory` under `LoggedOutTokensLive`), webapi-api (test
     only: `IngestModuleSpec` uses `SparqlPassthroughTestEnv`), webapi-app (`AppConfig` for the token secret,
     issuer and audience), testkit (test only: every `//modules/ingest:test` spec runs on
     `//modules/test-runner`'s `DspZTestJUnitRunner`), docs (test data: `//modules/ingest:test` reads
@@ -1918,7 +1921,7 @@ status: planned
         (`MaintenanceActionsLive`).
     - Colocated docs: `modules/ingest/README.md`, `CLAUDE.md`, `CHANGELOG.md`, `mkdocs.yml` and
         `modules/ingest/docs/`.
-- **Fingerprint**: `d848e78b568f`
+- **Fingerprint**: `74122bde4223`
 
 ### sipi
 
@@ -2404,7 +2407,7 @@ status: planned
     `TriplestoreServiceLiveSpec`, `SanitizedSpanSpec`, `StandoffLinkRefCountQuerySemanticsSpec`,
     `ProjectDataGraphExistsSemanticsSpec`, `GetStandoffTagByUUIDQuery`, `SipiIT`
 - **Public interface**: none. This is a leaf test target with no downstream dependents. Each spec is a class
-    annotated `@RunWith(classOf[DspZTestJUnitRunner])`, either `extends E2EZSpec` (39, container-backed) or
+    annotated `@RunWith(classOf[DspZTestJUnitRunner])`, either `extends E2EZSpec` (41, container-backed) or
     `extends ZIOSpecDefault` (27: 26 in-JVM specs, and `SipiIT`, which starts its own Sipi container
     against a WireMock `MockDspApiServer`).
 - **Local-context kit**:
@@ -2466,15 +2469,15 @@ status: planned
     `Update`s directly (`TriplestoreServiceLiveSpec`, `LoadOntologiesSpec`, `ServeStoredXmlParitySpec` and the
     `*SemanticsSpec`s). Also the Sipi and ingest asset volumes under `SharedVolumes.Images` / `Temp`, with
     writers as in testkit's entry. No production datastore is touched.
-    - The 66 golden prequery snapshots under
-        `src/test/resources/org/knora/webapi/messages/util/search/gravsearch/prequery` (57
+    - The 73 golden prequery snapshots under
+        `src/test/resources/org/knora/webapi/messages/util/search/gravsearch/prequery` (64
         `GravsearchToPrequeryTransformerE2ESpec*`, 9 `GravsearchToCountPrequeryTransformerE2ESpec*`) have a
         single writer: `GoldenTest.assertGolden` in rewrite mode. Both specs extend `E2EZSpec`, so the
         `just test-gravsearch-prequery` recipe's "needs no Docker images" note is wrong.
     - `_DATA` in BUILD.bazel double-includes `src/test/resources`, once via the fixtures glob and once via
         the resources jar, because `GoldenTest.assertGolden`'s macro does a raw filesystem check keyed off
         the compiler's source-file path, which a jar-only resource does not satisfy.
-- **Fingerprint**: `e9c679e0e465`
+- **Fingerprint**: `7e6a5b6cee73`
 
 ### test-e2e
 
@@ -2494,7 +2497,7 @@ status: planned
     `ManagementEndpointsE2ESpec`, `RawHeadOnlyPost`, `ValuesEndpointsE2ESpec`,
     `StandoffLinkRefCountScenariosE2ESpec`, `FairEndpointsE2ESpec`, `IngestEndpointsE2ESpec`, `ProjectEraseIT`
 - **Public interface**: none. A leaf test target with no downstream dependents; each spec is a
-    `class extends E2EZSpec` annotated `@RunWith(classOf[DspZTestJUnitRunner])` (81 classes; no spec
+    `class extends E2EZSpec` annotated `@RunWith(classOf[DspZTestJUnitRunner])` (82 classes; no spec
     extends `ZIOSpecDefault`).
 - **Local-context kit**:
     - `modules/test-e2e/BUILD.bazel`
@@ -2564,7 +2567,7 @@ status: planned
         other hooks are overridden. `BulkImportParityE2ESpec` replaces `sipiServiceLayer` with
         `BulkImportParityFakeSipiService`, so it never reaches a real dsp-ingest.
         `MaintenanceCheckStandoffLinkRefCountsE2ESpec` adds a capturing logger via `additionalLoggerLayer`.
-- **Fingerprint**: `f4d83799bb0c`
+- **Fingerprint**: `e57a825cd513`
 
 ### build-toolchain
 
@@ -2601,14 +2604,16 @@ status: planned
     - `CHANGELOG.md`
     - `LICENSE`
 - **Purpose**: Not a bounded context. This is the cross-cutting build, CI and dev-environment substrate the
-    whole monorepo, every Bazel module and all four OCI images, is built, formatted, linted, versioned and
+    whole monorepo, every Bazel module and all five OCI images, is built, formatted, linted, versioned and
     released through. It underpins Application composition operationally without hosting domain logic.
 - **Key entities**: `bazel_dep`, `scala_config`, `scala_deps`, `image_versions`, `FUSEKI_DIST_VERSION`,
     `buildinfo`, `oci_config_label`, `ext_scalafmt`, the wrapped `scala_library` / `scala_binary` macros in
     `tools/scalafmt/defs.bzl`, `spdx_header_check`, `no_relative_imports`, `check_authz`, `api_imports`,
     `gravsearch_prequery_seam`, `require-bazel`, `scalafmt_targets`, `workspace_status.sh`, the `bazel-rbe`
-    composite action, `.github/change-filters.yml` (`api`, `api_docs_input`, `app`, `docs`), the
-    `commit-lint` composite action
+    composite action, `.github/change-filters.yml` (`shared`, `app`, `app_e2e`, `app_docs`, `api`,
+    `api_docs_input`, `docs`, `docker_publish`), the `commit-lint` composite action, `bazel/downloader.cfg`,
+    the `dependency-graph.yml` workflow with `.github/scripts/maven-dependency-snapshot.py`, and the preview
+    router image (`tools/preview-router`, deployed by `preview-router.yml`)
 - **Public interface**: `just <recipe>`, the sole entry point, enumerated by `just --list` (`fmt`, `check`,
     `header-fix`; `test`, `test-unit`, `test-it`, `test-e2e`, `test-ingest`, `test-gravsearch-prequery`,
     `test-scripts`; `commit-lint`; `docker-build*`, `docker-publish*`; the `stack-*` lifecycle; `init-db-*`
@@ -2628,9 +2633,12 @@ status: planned
     - Sufficiency gap: `CONVENTIONS.md` carries the build, format and lint conventions agents must follow, and
         `.github/change-filters.yml` decides which CI suites a change runs; both are needed alongside the
         seven above.
-- **Depends on**: none inside the inventory. It consumes the Bazel Central Registry, Maven Central (through Google's
-    mirror first, `bazel/downloader.cfg`), the NativeLink RBE backend `dasch-remotebuild-prod-01` (remote-owned,
-    provisioned in separate ops repositories), GitHub Actions, release-please, commitlint-rs, and Nix with nixpkgs.
+- **Depends on**: frontend (run time only: the preview router proxies to the `dsp-app-pr-<N>` preview services and
+    relies on the app working under a non-root `<base href>`); nothing else inside the inventory. It consumes the
+    Bazel Central Registry, Maven Central (through Google's mirror first, `bazel/downloader.cfg`), the NativeLink
+    RBE backend `dasch-remotebuild-prod-01` (remote-owned, provisioned in separate ops repositories), GitHub
+    Actions and GitHub's dependency submission API, Google Cloud (Artifact Registry and Cloud Run, for the preview
+    router), release-please, commitlint-rs, and Nix with nixpkgs.
     The license and lint targets read every Scala module's `license_srcs` filegroup, and `tools/lint` encodes webapi
     package paths (`slice/api`, the prequery seam in `SearchResponderV2Live`); these are build-time reach-ins, not
     recorded as edges. `just test-unit` also runs frontend's `//frontend/tools/openapi:openapi_files_test`, and
@@ -2654,10 +2662,10 @@ status: planned
         `!cancelled() && ... && needs.changes.outputs.api != 'false'` (`Docs Test` with `docs`); a required
         check is never scoped by a workflow-level `paths:` filter, because a workflow that never reports
         blocks the PR - enforcement: review.
-    - `.github/change-filters.yml` sets the `changes` jobs' `app`, `api` and `docs` outputs for
-        `build-and-test.yml` and `app-ci.yml`; a path the `api` filter does not exclude counts as an API
-        change, a path is excluded only if no Bazel target, image or gated PR job reads it, and a `docs/`
-        file the root `BUILD.bazel` exports is listed in `api_docs_input` - enforcement: review.
+    - `.github/change-filters.yml` sets the `changes` jobs' outputs for `build-and-test.yml` (`api`,
+        `docs`), `app-ci.yml` (`app`, `app_e2e`, `app_docs`, `api`) and `docker-publish.yml` (`publish`); a
+        path the `api` filter does not exclude counts as an API change, a path is excluded only if no Bazel
+        target, image or gated PR job reads it, and a `docs/` file the root `BUILD.bazel` exports is listed in `api_docs_input` - enforcement: review.
     - No top-level relative Scala imports; identifiers are fully qualified - enforcement: static-analysis
         (`//tools/lint:no_relative_imports`, part of `just check`).
     - Every Scala file carries an Apache-2.0 SPDX header - enforcement: static-analysis
@@ -2695,6 +2703,12 @@ status: planned
         single writer: release-please via the `create-release` workflow on push to `main` (configured in
         `.github/release-please/config.json`). Hand edits are a violation.
     - The CI repository cache, keyed on the `MODULE.bazel.lock` hash, not source-controlled.
+    - GitHub's dependency-graph snapshot of the Maven dependencies, single writer: `dependency-graph.yml`, on a
+        push to `main` that changes `maven_install.json`, `MODULE.bazel` or the workflow and its script, or by
+        hand (`workflow_dispatch`). It is built by
+        `.github/scripts/maven-dependency-snapshot.py` and is what Dependabot alerts on. GitHub keys the
+        snapshot on the workflow name, job id and detector name: renaming any of them leaves the old snapshot
+        alerting.
     - Release flow: the `Commit hygiene` job (`commit-hygiene.yml`, `just commit-lint` locally, rules in
         `.commitlintrc.yml`; it also runs `just test-scripts`) checks every commit of a PR. Rebase merge
         puts each curated commit on `main` as its own `CHANGELOG.md` line; release-please opens or updates
@@ -2710,7 +2724,7 @@ status: planned
         server, the permission lists and hooks, and the conventions, commands and reviewers eng skills
         bind per path. They affect agent behavior, not the build.
     - `.env.example` is the template for the git-ignored `.env` that only `just run-with-dev-db` reads.
-- **Fingerprint**: `9a1af1bd8718`
+- **Fingerprint**: `81c77a4aca13`
 
 ### docs
 
@@ -2789,7 +2803,7 @@ status: planned
     - `MODULARIZATION-PLAN.md` sits at the repo root, not under `docs/`, outside the mkdocs site.
     - `docs/architecture/README.md` documents running Structurizr Lite locally against `workspace.dsl` and
         `users.dsl`; the C4 model has no CI validation.
-- **Fingerprint**: `0398daf74a0c`
+- **Fingerprint**: `8b713dc3f57e`
 
 ### observability
 
@@ -2921,7 +2935,9 @@ status: planned
 - **Used by**: webapi-fair (remote-owned at run time: `AppShellLive` fetches dsp-app's `index.html` from
     `FairConfig.appShellUrl`), webapi-app (dev stack: `docker-compose.yml`'s `app` service runs the published
     `daschswiss/dsp-app` image with `app-config.dev.json`), observability (`dsp-route-usage.json` copies the
-    page routes of `RouteConstants`).
+    page routes of `RouteConstants`), build-toolchain (run time: the preview router, `tools/preview-router/`,
+    deployed by `preview-router.yml`, proxies `/dsp-app-pr-<N>/...` to each PR preview's Cloud Run service and
+    rewrites its `<base href="/">`; `app-cloud-run-pr-preview.yml`'s PR comment links the preview through it).
 - **Boundary rules**:
     - No target outside `//frontend/...` depends on a `//frontend/...` target, and no app code imports API code;
         the root `MODULE.bazel` and `.bazelrc` refer to `//frontend` files only to configure toolchains and
@@ -2947,6 +2963,9 @@ status: planned
         deploys nothing to DEV - enforcement: structure (job-level `if:` in `app-ci.yml`, `build-and-test.yml`
         and `docker-publish.yml`). The path filters themselves are build-toolchain's
         (`.github/change-filters.yml`).
+    - The app resolves every asset, config and in-app URL against its `<base href>` (`assets/...`,
+        `config/...`, `resource/...`, never a leading `/`), because a PR preview behind the preview router is
+        served under `/dsp-app-pr-<N>/`; the image and bundle keep `<base href="/">` - enforcement: review.
     - The app's markdown is linted by its own `just docs-lint` (`Docs Build Test`), not by the root
         `just check`, which excludes `frontend/` - enforcement: structure.
     - Commits under `frontend/` take a `frontend/ARCH-MAP.md` component as scope, or `frontend`
@@ -2959,7 +2978,7 @@ status: planned
     `libs/vre/core/config/src/lib/app-version.ts` (an `extra-files` entry), single writer release-please;
     `frontend/tools/openapi/openapi_files.bzl`, the generated client's file list, single writer
     `just openapi-generate` (`tools/openapi/write_manifest.sh`).
-- **Fingerprint**: `15ea107cde40`
+- **Fingerprint**: `1ce32e255ccd`
 
 ## Cross-cutting concerns
 
