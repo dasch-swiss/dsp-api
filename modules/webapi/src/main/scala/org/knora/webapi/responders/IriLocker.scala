@@ -18,6 +18,7 @@ import org.knora.webapi.IRI
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.slice.common.KnoraIris.KnoraIri
 import org.knora.webapi.slice.common.Value.StringValue
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.util.JavaUtil
 
 /**
@@ -62,7 +63,8 @@ object IriLocker {
   /**
    * Acquires an update lock on an IRI, then runs a task that updates the IRI.
    * The lock implementation is reentrant: if the API request requesting the lock already has it, this will not cause a deadlock.
-   * The lock is released after all tasks that used it for the same API request have either completed or failed.
+   * The lock is released after all tasks that used it for the same API request, and the write they left running,
+   * have ended.
    * If the lock cannot be acquired because another API request has it, this method waits and retries.
    * (The wait duration and maximum number of retries are defined in this class.)
    * If this method still cannot acquire the lock after the maximum number of retries, it fails with a [[ApplicationLockException]].
@@ -74,7 +76,8 @@ object IriLocker {
    */
   def runWithIriLock[A](apiRequestID: UUID, iri: IRI)(task: Task[A]): Task[A] = {
     val acquire: Task[Unit]        = acquireLock(iri, apiRequestID).logError
-    val release: Unit => UIO[Unit] = _ => ZIO.attempt(decrementOrReleaseLock(iri, apiRequestID)).logError.ignore
+    val release: Unit => UIO[Unit] = _ =>
+      RequestWrites.onceWritten(ZIO.attempt(decrementOrReleaseLock(iri, apiRequestID)).logError.ignore)
     ZIO.scoped(ZIO.acquireRelease(acquire)(release) *> task)
   }
 
@@ -135,11 +138,14 @@ object IriLocker {
         ZIO.sleep(LOCK_RETRY_MILLIS.millis) *> acquireOrIncrementLock(iri, apiRequestID, tries - 1)
       } else {
         // We've run out of retries.
-        ZIO.fail(
-          ApplicationLockException(
-            s"Could not acquire update lock on $iri for API request $apiRequestID within $MAX_LOCK_RETRY_MILLIS ms, because API request ${newLock.apiRequestID} is holding it",
-          ),
-        )
+        RequestWrites.anySent.flatMap { requestSentWrite =>
+          ZIO.fail(
+            ApplicationLockException(
+              s"Could not acquire update lock on $iri for API request $apiRequestID within $MAX_LOCK_RETRY_MILLIS ms, because API request ${newLock.apiRequestID} is holding it",
+              requestSentWrite,
+            ),
+          )
+        }
       }
     }
 
@@ -169,6 +175,7 @@ object IriLocker {
               // Another API request has the lock. This shouldn't happen.
               throw ApplicationLockException(
                 s"API request $apiRequestID was supposed to have an update lock on $iri, but API request ${currentLock.apiRequestID} has it",
+                requestSentWrite = true,
               )
             }
 
@@ -176,6 +183,7 @@ object IriLocker {
             // The lock is unused. This shouldn't happen.
             throw ApplicationLockException(
               s"API request $apiRequestID was supposed to have an update lock on $iri, but the lock is unused",
+              requestSentWrite = true,
             )
         },
       ),

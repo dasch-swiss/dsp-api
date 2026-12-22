@@ -1,0 +1,143 @@
+/*
+ * Copyright © 2021 - 2026 Swiss National Data and Service Center for the Humanities and/or DaSCH Service Platform contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package org.knora.webapi.slice.api.admin.service
+
+import org.junit.runner.RunWith
+import zio.*
+import zio.nio.file.Path
+import zio.test.*
+
+import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.TestDataFactory
+import org.knora.webapi.config.AppConfig
+import org.knora.webapi.core.TestAppConfig
+import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.responders.IriService
+import org.knora.webapi.slice.admin.domain.model.AdministrativePermissionRepo
+import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermissionRepo
+import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
+import org.knora.webapi.slice.admin.domain.service.AssetInfoResponse
+import org.knora.webapi.slice.admin.domain.service.DspIngestClient
+import org.knora.webapi.slice.admin.domain.service.IngestAsset
+import org.knora.webapi.slice.admin.domain.service.KnoraGroupService
+import org.knora.webapi.slice.admin.domain.service.KnoraProjectRepo
+import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
+import org.knora.webapi.slice.admin.domain.service.KnoraUserService
+import org.knora.webapi.slice.admin.domain.service.PasswordService
+import org.knora.webapi.slice.admin.domain.service.ProjectEraseService
+import org.knora.webapi.slice.admin.domain.service.ProjectService
+import org.knora.webapi.slice.admin.repo.LicenseRepo
+import org.knora.webapi.slice.admin.repo.service.AdministrativePermissionRepoLive
+import org.knora.webapi.slice.admin.repo.service.DefaultObjectAccessPermissionRepoLive
+import org.knora.webapi.slice.admin.repo.service.KnoraGroupRepoLive
+import org.knora.webapi.slice.admin.repo.service.KnoraProjectRepoLive
+import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoLive
+import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
+import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.api.KnoraResponseRenderer
+import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.infrastructure.CacheManager
+import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
+import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
+import org.knora.webapi.store.triplestore.api.HeldFuseki
+import org.knora.webapi.store.triplestore.api.TriplestoreService
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
+import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
+
+@RunWith(classOf[DspZTestJUnitRunner])
+class ProjectRestServiceSpec extends ZIOSpecDefault {
+
+  private val emptyOntologyCache: ULayer[OntologyCache] = ZLayer.succeed(new OntologyCache {
+    override def refreshCache(): Task[OntologyCacheData]                                          = getCacheData
+    override def getCacheData: UIO[OntologyCacheData]                                             = ZIO.succeed(OntologyCacheData.Empty)
+    override def loadFailureAfter(ontologyIri: OntologyIri, update: Update): Task[Option[String]] = ZIO.none
+  })
+
+  private val unusedIngest: DspIngestClient = {
+    val unused = ZIO.dieMessage("must not be called")
+    new DspIngestClient {
+      override def getAssetInfo(shortcode: Shortcode, assetId: AssetId): Task[AssetInfoResponse] = unused
+      override def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]]                    = unused
+      override def exportProject(shortcode: Shortcode, outputFile: Path): Task[Option[Path]]     = unused
+      override def eraseProject(shortcode: Shortcode): Task[Unit]                                = unused
+      override def importProject(shortcode: Shortcode, fileToImport: Path): Task[Path]           = unused
+    }
+  }
+
+  private val compactingConfig = TestAppConfig.provider(
+    "app.features.allow-erase-projects"                     -> true,
+    "app.features.trigger-compaction-after-project-erasure" -> true,
+  )
+
+  private def erase =
+    for {
+      held        <- ZIO.service[HeldFuseki]
+      triplestore <- ZIO.service[HeldTriplestore].map(_.triplestore)
+      projects    <- ZIO.service[KnoraProjectService]
+      project     <- ZIO.service[ProjectService]
+      renderer    <- ZIO.service[KnoraResponseRenderer]
+      apRepo      <- ZIO.service[AdministrativePermissionRepo]
+      doapRepo    <- ZIO.service[DefaultObjectAccessPermissionRepo]
+      groups      <- ZIO.service[KnoraGroupService]
+      users       <- ZIO.service[KnoraUserService]
+      cache       <- ZIO.service[OntologyCache]
+      eraseService = ProjectEraseService(apRepo, doapRepo, groups, unusedIngest, cache, projects, triplestore, users)
+      service      = new ProjectRestService(renderer, project, projects, null, eraseService, null, null, null, triplestore)
+      _           <- ZIO.serviceWithZIO[KnoraProjectRepo](_.save(TestDataFactory.someProject))
+      _           <- held.answer(HeldFuseki.Answer.Success)
+      _           <-
+        ZIO.withConfigProvider(compactingConfig)(
+          service.eraseProject(TestDataFactory.User.rootUser)(TestDataFactory.someProject.shortcode, keepAssets = true),
+        )
+      _ <- held.awaitReceived(2)
+    } yield held
+
+  val spec: Spec[Any, Any] = suite("ProjectRestService.eraseProject")(
+    test("answers while the compaction it has started still runs") {
+      for {
+        held     <- erase
+        received <- held.receivedWrites
+      } yield assertTrue(received.size == 2, received.last.contains("compact"))
+    },
+    test("logs a compaction that fails") {
+      for {
+        held <- erase
+        _    <- held.answer(HeldFuseki.Answer.Error)
+        logs <- ZTestLogger.logOutput.map(_.map(_.message())).repeatUntil(_.exists(_.contains("after a project erase")))
+      } yield assertTrue(logs.contains("The compaction after a project erase failed"))
+    },
+  ).provide(
+    AdministrativePermissionRepoLive.layer,
+    AppConfig.layer,
+    CacheManager.layer,
+    DefaultObjectAccessPermissionRepoLive.layer,
+    HeldTriplestore.layer,
+    IriConverter.layer,
+    IriService.layer,
+    KnoraGroupRepoLive.layer,
+    KnoraGroupService.layer,
+    KnoraProjectRepoLive.layer,
+    KnoraProjectService.layer,
+    KnoraResponseRenderer.layer,
+    KnoraUserRepoLive.layer,
+    KnoraUserService.layer,
+    LicenseRepo.layer,
+    OntologyRepoLive.layer,
+    PasswordService.layer,
+    ProjectService.layer,
+    StringFormatter.test,
+    TriplestoreServiceInMemory.emptyLayer,
+    emptyOntologyCache,
+  ) @@ TestAspect.timeout(60.seconds)
+}
+
+private final case class HeldTriplestore(triplestore: TriplestoreService)
+
+private object HeldTriplestore {
+  val layer: ULayer[HeldFuseki & HeldTriplestore] =
+    HeldFuseki.layer.map(env => ZEnvironment(env.get[HeldFuseki], HeldTriplestore(env.get[TriplestoreService])))
+}

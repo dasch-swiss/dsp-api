@@ -31,12 +31,14 @@ import org.knora.webapi.slice.resources.domain.BatchEdit
 import org.knora.webapi.slice.resources.domain.BatchEditFailure
 import org.knora.webapi.slice.resources.domain.BatchEditFailure.*
 import org.knora.webapi.slice.resources.domain.BatchEditOutcome
+import org.knora.webapi.slice.resources.service.BatchEditService.Rejected
+import org.knora.webapi.store.triplestore.api.WriteFailure
 
 /**
- * Applies the planned writes of a bulk edit in order, each on its own: a failed edit never stops the others. An edit
- * whose `expected` content no longer matches what is stored is a conflict and is not written. Only plain text values,
- * list values and resource labels are supported: formatted text is refused, since a plain string would drop its
- * markup.
+ * Applies the planned writes of a bulk edit in order, each on its own: only an edit that was not sent, or whose
+ * outcome is unknown, stops the others. An edit whose `expected` content no longer matches what is stored
+ * is a conflict and is not written. Only plain text values, list values and resource labels are supported: formatted
+ * text is refused, since a plain string would drop its markup.
  *
  * Supported value types appear in `comparable`, `newContent` and `newContentForProperty`; a new type goes in all three.
  */
@@ -48,37 +50,13 @@ final class BatchEditService(
   ontologyRepo: OntologyRepo,
 )(implicit sf: StringFormatter) {
 
-  /** A failure of one edit, carrying what to report. */
-  private final case class Rejected(failure: BatchEditFailure, message: String) extends Exception(message)
-
-  private val internalErrorMessage = "Internal error while applying this change."
-
   def apply(user: User, edits: List[BatchEdit]): UIO[List[BatchEditOutcome]] =
-    Ref.make(Set.empty[ValueIri]).flatMap { created =>
-      ZIO.foreach(edits.zipWithIndex) { case (edit, index) =>
-        applyEdit(edit, user, created)
-          .map(BatchEditOutcome.Applied(_))
-          .catchAll(r => ZIO.succeed(BatchEditOutcome.Failed(r.failure, r.message)))
-          .catchAllDefect(t =>
-            ZIO.logErrorCause(s"Batch edit $index failed", Cause.die(t)) *>
-              ZIO.succeed(BatchEditOutcome.Failed(Error, internalErrorMessage)),
-          )
-      }
-    }
+    Ref.make(Set.empty[ValueIri]).flatMap(created => BatchEditService.inOrder(edits)(applyEdit(_, user, created)))
 
-  private def applyEdit(edit: BatchEdit, user: User, created: Ref[Set[ValueIri]]): IO[Rejected, Option[ValueIri]] =
-    (edit match {
+  private def applyEdit(edit: BatchEdit, user: User, created: Ref[Set[ValueIri]]): Task[Option[ValueIri]] =
+    edit match {
       case e: BatchEdit.SetLabel => applyLabel(e, user).as(None)
       case e: BatchEdit.SetValue => applyValue(e, user, created).map(Some(_))
-    }).catchAll {
-      case r: Rejected                 => ZIO.fail(r)
-      case e: ForbiddenException       => ZIO.fail(Rejected(Forbidden, e.getMessage))
-      case e: NotFoundException        => ZIO.fail(Rejected(NotFound, e.getMessage))
-      case e: EditConflictException    => ZIO.fail(Rejected(Conflict, e.getMessage))
-      case e: RequestRejectedException => ZIO.fail(Rejected(Invalid, e.getMessage))
-      // Internal errors may carry query text or store details: logged, never returned.
-      case e: Throwable =>
-        ZIO.logErrorCause("Batch edit failed", Cause.fail(e)) *> ZIO.fail(Rejected(Error, internalErrorMessage))
     }
 
   private val systemUser = KnoraSystemInstances.Users.SystemUser
@@ -232,5 +210,51 @@ final class BatchEditService(
 }
 
 object BatchEditService {
+
+  /** A failure of one edit, carrying what to report. */
+  private final case class Rejected(failure: BatchEditFailure, message: String) extends Exception(message)
+
+  private val internalErrorMessage  = "Internal error while applying this change."
+  private val notSentMessage        = "This change was not saved: DSP-API is still busy with other changes. Try again later."
+  private val outcomeUnknownMessage =
+    "Saving this change took too long to wait for the result. It may or may not have been saved: check before repeating it."
+  private val notTriedMessage = "This change was not saved: an earlier change of the batch could not be completed."
+
+  private[service] def inOrder(edits: List[BatchEdit])(
+    applyEdit: BatchEdit => Task[Option[ValueIri]],
+  ): UIO[List[BatchEditOutcome]] =
+    ZIO
+      .foldLeft(edits.zipWithIndex)((List.empty[BatchEditOutcome], false)) {
+        case ((outcomes, true), _) =>
+          ZIO.succeed((BatchEditOutcome.Failed(Error, notTriedMessage) :: outcomes, true))
+        case ((outcomes, false), (edit, index)) =>
+          applyEdit(edit)
+            .map(iri => (BatchEditOutcome.Applied(iri), false))
+            .catchAll(failed(index, _))
+            .catchAllDefect(t => failed(index, new RuntimeException(t)))
+            .map((outcome, stop) => (outcome :: outcomes, stop))
+      }
+      .map(_._1.reverse)
+
+  private def failed(index: Int, error: Throwable): UIO[(BatchEditOutcome, Boolean)] = {
+    def report(failure: BatchEditFailure, message: String) =
+      ZIO.succeed((BatchEditOutcome.Failed(failure, message), false))
+    WriteFailure.of(error) match {
+      case Some(WriteFailure.NotSent(_))     => ZIO.succeed((BatchEditOutcome.Failed(Error, notSentMessage), true))
+      case Some(WriteFailure.OutcomeUnknown) =>
+        ZIO.succeed((BatchEditOutcome.Failed(Error, outcomeUnknownMessage), true))
+      case None =>
+        error match {
+          case r: Rejected                 => report(r.failure, r.message)
+          case e: ForbiddenException       => report(Forbidden, e.getMessage)
+          case e: NotFoundException        => report(NotFound, e.getMessage)
+          case e: EditConflictException    => report(Conflict, e.getMessage)
+          case e: RequestRejectedException => report(Invalid, e.getMessage)
+          // Internal errors may carry query text or store details: logged, never returned.
+          case e => ZIO.logErrorCause(s"Batch edit $index failed", Cause.fail(e)) *> report(Error, internalErrorMessage)
+        }
+    }
+  }
+
   val layer = ZLayer.derive[BatchEditService]
 }
