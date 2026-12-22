@@ -1,8 +1,9 @@
-# Service Unavailable (503)
+# Service Unavailable (503) and Unknown Outcome (504)
 
 DSP-API answers `503 Service Unavailable` when it cannot serve a request right now, for example while it is being
-restarted during a deployment or while its triplestore is unreachable. Two headers tell a client what it may do with
-such an answer.
+restarted during a deployment, while its triplestore is unreachable or while it is busy with other changes. Two headers
+tell a client what it may do with such an answer. It answers `504 Gateway Timeout` when a change took too long and may
+or may not have been saved; see [When the outcome of a write is unknown](#when-the-outcome-of-a-write-is-unknown).
 
 ## The headers
 
@@ -20,6 +21,7 @@ repeating it unchanged will usually fail the same way. Such answers are document
 - **Writes** (`POST`, `PUT`, `PATCH`, `DELETE`): retry only when the `503` also carries `DSP-Not-Processed: true`.
   Without that header the write may have been applied, and repeating it could, for example, create a resource twice.
   Read the current state back before deciding to repeat the write.
+- **Never** repeat a write after a `504` without checking first.
 
 Add some random jitter to the wait (for example ±30 %), so that clients do not all retry at the same moment, and give up
 after a bounded time.
@@ -82,6 +84,84 @@ Content-Type: application/json
 ```
 
 A read may be repeated after the wait. A write should be checked by reading the current state back first.
+
+## While other changes are being saved
+
+The triplestore saves one change at a time, so DSP-API lines changes up and sends them one after the other. Reads are
+not held up by this. An ordinary change waits up to 20 seconds for its turn (configurable); an import or a maintenance
+operation waits up to an hour. A change also waits up to 15 seconds for a resource, an ontology, the lists or the
+permissions that another request is changing. If its turn does not come in time, the change is not sent, and the
+request is answered with a `503`:
+
+- If the request has saved nothing so far, the answer carries `Retry-After: 5` and `DSP-Not-Processed: true`. It can be
+  repeated as it is.
+- If an earlier step of the same request may already have been saved, the answer carries `Retry-After: 5` but **not**
+  `DSP-Not-Processed`, and the code in the body is `write_outcome_unknown` instead of `service_unavailable`. Check the
+  current state before repeating it.
+
+```http
+HTTP/1.1 503 Service Unavailable
+Retry-After: 5
+DSP-Not-Processed: true
+Content-Type: application/json
+
+{
+  "message": "DSP-API is still busy with other changes and did not process this request. Retry after 5 seconds.",
+  "errors": [
+    {
+      "code": "service_unavailable",
+      "message": "DSP-API is still busy with other changes and did not process this request. Retry after 5 seconds.",
+      "details": {}
+    }
+  ]
+}
+```
+
+Expect this answer for longer than usual while a large import is being loaded or the triplestore is being compacted:
+both can take many minutes, during which no other change is saved.
+
+## When the outcome of a write is unknown
+
+A change that has been sent to the triplestore cannot be taken back. If the triplestore has not answered after
+40 seconds (configurable; longer for maintenance operations), DSP-API stops waiting and answers `504`, without
+`Retry-After` and without `DSP-Not-Processed`:
+
+```http
+HTTP/1.1 504 Gateway Timeout
+Content-Type: application/json
+
+{
+  "message": "Saving took too long to wait for the result. The change may or may not have been saved: check before repeating it.",
+  "errors": [
+    {
+      "code": "write_outcome_unknown",
+      "message": "Saving took too long to wait for the result. The change may or may not have been saved: check before repeating it.",
+      "details": {}
+    }
+  ]
+}
+```
+
+The code `write_outcome_unknown` means the same in every answer that has it, a `504` or a `503`: something may have been
+saved, so check before repeating the request.
+
+The change is usually saved a little later. Until the triplestore is done with it, the resource, the ontology, the lists
+or the permissions the request was changing stay locked: another change to them is refused with the `503` above. Users,
+groups and projects have no such lock: a create that is repeated there too early may make a duplicate.
+
+A program that creates many resources, for example a migration, should send its own resource IRI (`@id`) with each
+create request, see [Creating a Resource](api-v2/editing-resources.md#creating-a-resource). A create that ended with a
+`504` can then simply be repeated: while the first one still runs, the repetition is refused with a `503` and
+`DSP-Not-Processed: true`, and once it has been saved, the repetition is refused because the resource exists. Without an
+own IRI, the repetition can create the resource a second time.
+
+A bulk edit of the V3 API reports these cases per change instead. A change whose outcome is unknown says so in
+its message; a change that was not sent is reported as not saved. The changes after it are not tried and are reported as
+not saved.
+
+An import runs in the background, so it reports this case in its task: the task has the status `failed` and the message
+"The write was sent to the triplestore, which did not answer in time". The data may still arrive. Do not delete the
+task and start again before you have checked whether the data is there.
 
 ## Reading the headers from a browser
 

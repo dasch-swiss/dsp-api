@@ -35,6 +35,7 @@ import org.knora.webapi.slice.resources.repo.model.MappingStandoffDatatypeClass
 import org.knora.webapi.slice.resources.repo.model.MappingXMLAttribute
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.store.triplestore.api.TriplestoreService
+import org.knora.webapi.store.triplestore.api.WriteFailure
 import org.knora.webapi.util.FileUtil
 
 /**
@@ -299,20 +300,21 @@ final class StandoffResponderV2(
 
       // populate the mapping cache by reading it back through the service
       _ <- standoffMappingService.getMappingV2(mappingIri)
-    } yield CreateMappingResponseV2(mappingIri.value, mapping.label, projectIri)).mapError {
-      case validationException: SAXException =>
-        BadRequestException(s"the provided mapping is invalid: ${validationException.getMessage}")
-
-      case _: IOException => NotFoundException(s"The schema could not be found")
-
-      case unknown: Exception =>
-        BadRequestException(s"the provided mapping could not be handled correctly: ${unknown.getMessage}")
-    }
+    } yield CreateMappingResponseV2(mappingIri.value, mapping.label, projectIri))
+      .mapError(StandoffResponderV2.mappingError)
 
     IriLocker.runWithIriLock(uuid, s"${projectIri.value}/mappings")(createMappingAndCheck)
   }
 }
 
 object StandoffResponderV2 {
+
+  private[v2] def mappingError(error: Throwable): Throwable = error match {
+    case e if WriteFailure.of(e).isDefined => e
+    case e: SAXException                   => BadRequestException(s"the provided mapping is invalid: ${e.getMessage}")
+    case _: IOException                    => NotFoundException(s"The schema could not be found")
+    case e                                 => BadRequestException(s"the provided mapping could not be handled correctly: ${e.getMessage}")
+  }
+
   val layer = ZLayer.derive[StandoffResponderV2]
 }

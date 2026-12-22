@@ -24,6 +24,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.RawSpar
 import org.knora.webapi.store.triplestore.errors.TriplestoreConnectionException
 import org.knora.webapi.store.triplestore.errors.TriplestoreTimeoutException
 import org.knora.webapi.store.triplestore.impl.TriplestoreServiceLive
+import org.knora.webapi.store.triplestore.impl.TriplestoreWriteQueue
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class FusekiAvailabilitySpec extends ZIOSpecDefault {
@@ -48,9 +49,9 @@ class FusekiAvailabilitySpec extends ZIOSpecDefault {
 
   /** A triplestore whose every HTTP call throws `error` from the client, as the real one does when Fuseki is gone. */
   private def triplestoreFailingWith(error: Exception, fuseki: FusekiAvailability) =
-    ZIO.serviceWith[Triplestore] { config =>
+    ZIO.service[Triplestore].zipWith(TriplestoreWriteQueue.make) { (config, writeQueue) =>
       val backend = HttpClientZioBackend.stub.whenAnyRequest.thenThrow(error)
-      TriplestoreServiceLive(config, backend, fuseki, TriplestoreServiceLive.ProbeBackend(backend))
+      TriplestoreServiceLive(config, backend, fuseki, TriplestoreServiceLive.ProbeBackend(backend), writeQueue)
     }
 
   private def flipsAfterRequestFailingWith(error: Exception) =

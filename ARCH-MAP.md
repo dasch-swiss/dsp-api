@@ -388,7 +388,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         Phase 1). A provider's `contract` may depend on nothing but this kernel (decision 2); a type only one
         contract uses belongs to that contract, not here - enforcement: review.
     - `slice/common/contract/ContractFailure` (`Refused` | `Unavailable`) is the contract kernel failure type: every
-        contract operation fails with it and nothing else.
+        contract operation fails with it and nothing else. `Unavailable` carries its cause, so that a failed
+        write is answered as what it was (`WriteFailure.of`) after the consumer's translation.
     - Named exception to decision 2: a contract takes the caller as a `User` (`slice.admin.domain.model.User`) on
         every operation, so contracts depend on the kernel plus `User`, until `User` moves into the kernel (the same
         debt as the `slice.admin.domain.model` imports above) - enforcement: review.
@@ -408,9 +409,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - Never add a variant to `BaseEndpoints.errorOutputs`; it is attached to every endpoint and a typed
         variant serializes the exception `message` verbatim on unauthenticated routes. Declare variants on the
         producing endpoint with `errorOutVariantsPrepend` - enforcement: review (`CONVENTIONS.md` and `REVIEW.md`,
-        "Error handling"). One exception exists: the lost-triplestore-connection `503` (matched by
-        `FusekiAvailability.isConnectionLevel`, fixed body, `Retry-After`), which serializes no exception message;
-        `DspApiServer`'s exception handler answers the same for a defect.
+        "Error handling"). One exception exists: the triplestore failures every route can produce, the
+        lost-connection `503` (matched by `FusekiAvailability.isConnectionLevel`) and the `503` and `504` of a write
+        not sent or with an unknown outcome (matched by `WriteFailure.of`), whose fixed bodies serialize no exception
+        message; `DspApiServer`'s exception handler answers the same for a defect.
     - `NegotiatesOwnAccept` marks an endpoint that decides its own answer to any `Accept` header; the server
         then skips its `406` check for it. `RequiresMethod` (with `.head` alongside `.get`) pins an endpoint's
         HTTP method. `StringFormatter.projectArkUrl` builds a project's ARK URL - enforcement: review.
@@ -674,7 +676,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `PluginForKnoraBaseVersion`, `UpgradePlugin`, `GraphsForMigration`, `MigrateAllGraphs`,
     `MigrateSpecificGraphs`, `MigrateOnlyBuiltInGraphs`, `StringLiteralV2`, `RdfDataObject`,
     `SparqlPassthroughException`, `TriplestoreException`, `TriplestoreServiceInMemory`, `FusekiAvailability`,
-    `FusekiAvailability.SlowQuery`
+    `FusekiAvailability.SlowQuery`, `TriplestoreWriteQueue`, `RequestWrites`, `WriteFailure`
 - **Public interface**: the `TriplestoreService` trait (`query(Ask|Select|Construct|Update)`, `queryRdf`,
     `queryRdfModel`, `selectWithTimeout`, `isIriInObjectPosition`, `rawQuery`, `queryToFile`, `downloadGraph`,
     `downloadRepository`, `uploadRepository`, `uploadNQuads`, `resetTripleStoreContent`,
@@ -682,10 +684,12 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `dropDataGraphByGraph`, `compact`); `TriplestoreService.Queries.*` including the `SparqlTimeout` tiers;
     `GraphsForMigration` (part of the `downloadRepository` signature); `RepositoryUpdater.maybeUpgradeRepository`;
     the `TriplestoreMessages` types; `FusekiAvailability` (`isAvailable`, `keepProbing`, and the classifiers
-    `isConnectionLevel` and `SlowQuery`).
+    `isConnectionLevel` and `SlowQuery`); `RequestWrites` (`recorded`, `forkDetached`, `anySent`, `onceWritten`); `WriteFailure.of`.
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/api/TriplestoreService.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/impl/TriplestoreServiceLive.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/impl/TriplestoreWriteQueue.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/api/RequestWrites.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/upgrade/RepositoryUpdatePlan.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/upgrade/RepositoryUpdater.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/common/CommonModule.scala`
@@ -698,11 +702,15 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     fuseki (remote-owned), build-toolchain.
 - **Used by**: webapi-resources (47 main-source importers of `store.triplestore` or `messages.store`, the largest
     consumer), webapi-ontology (33), webapi-admin (33), webapi-api (19), webapi-export (14), webapi-common (10;
-    `CommonModule`, and `BaseEndpoints`' lost-connection `503` reads `FusekiAvailability.isConnectionLevel`),
+    `CommonModule`, `IriLocker` (`RequestWrites`), and `BaseEndpoints`' `503` and `504` read
+    `FusekiAvailability.isConnectionLevel` and `WriteFailure.of`),
     webapi-search (6; `SlowQuery`), webapi-standoff (4), webapi-security (`LoggedOutTokensLive`, its own graph),
     webapi-app (`core/Db.scala`, `core/LayersLive.scala`,
     `core/RequestGate.scala`, `core/DspApiServer.scala`), observability (remote-owned:
-    `fuseki_request_duration_*`), testkit, test-it, test-e2e. Today every webapi domain component is in effect an
+    `fuseki_request_duration_*`), testkit, test-it, test-e2e. `RequestWrites` is used by `RequestGate`, `IriLocker`,
+    `EntityCache`, `ReplaceUserIriAction`, `LoggedOutTokensLive`, `ProjectRestService`,
+    `MaintenanceRestService`, `ImportSlot` and `ValueHasXmlBackfillService`; `WriteFailure` by
+    `BaseEndpoints`, `DspApiServer`, `BatchEditService` and `StandoffResponderV2`. Today every webapi domain component is in effect an
     RDF-platform user; ADR-0011 narrows this so each context queries only its own graphs (Search, for one, is to
     reach Resources & Values through a contract instead).
 - **Boundary rules**:
@@ -738,6 +746,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `mapRawQueryFailure` before it maps the failure to the storeless `SparqlStoreUnavailableException`.
         Failures built from a Fuseki answer cannot be connection failures and skip it. Only the probe
         (`probeConnection`) is not recorded: the probe loop judges its result itself - enforcement: review.
+    - Every write to Fuseki goes through `TriplestoreWriteQueue.submit`, once, where the request is sent; reads never
+        do - enforcement: review. A write not sent and a write with an unknown outcome are told apart only by
+        `WriteFailure.of`, which also covers `ApplicationLockException`; code that turns other failures into its own
+        lets these pass - enforcement: review.
+    - What may only happen once a request's write has ended (lock release, cache eviction) is handed to
+        `RequestWrites.onceWritten`; `RequestGate` alone opens the record of a request, and work that outlives its
+        request starts with `RequestWrites.forkDetached`, which gives it a record of its own - enforcement: tests
+        (`TriplestoreWriteQueueSpec`, `CachingEntityRepoSpec`, `LoggedOutTokensLiveSpec`, `RequestGateSpec`).
     - `store.triplestore.errors` is a leaf: it imports nothing from `store.triplestore.api` - enforcement: review.
     - Wiring: shared inventory. New upgrade plugins are appended to `RepositoryUpdatePlan.pluginsForVersions`
         as a `PluginForKnoraBaseVersion` whose `name` must be unique (an `ensuring` guard); the service itself is
@@ -755,6 +771,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `FusekiAvailability`'s state (available, failed probes, calls that found Fuseki unreachable) and its
         probe-now queue, process-local; writers `recordFailure` (from `TriplestoreServiceLive`) and the probe loop
         `RequestGate.layer` forks.
+    - `TriplestoreWriteQueue`'s single slot, process-local, one per `TriplestoreServiceLive.layer`; it orders the writes
+        of one API instance only.
     - `docs/05-internals/design/principles/store-module.md` is stale: it describes a pre-ZIO `StoreManager`
         actor hierarchy that no longer exists.
     - The test-only `TriplestoreServiceInMemory` lets most unit specs avoid a live Fuseki;
@@ -966,7 +984,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `ReplaceUserIriAction` (whose second update rewrites user references in every graph), `ProjectEraseService`
         and `ListsResponder`, while webapi-resources owns the same graphs.
     - `LruCache` instances `knoraProject`, `knoraUser`, `knoraGroup` via `EntityCache` / `CachingEntityRepo`,
-        single writer each: `EntityCache`, whose writes evict before and after, and whose reads cache only when
+        single writer each: `EntityCache`, whose writes evict before and after (and again when a write that outlived
+        its caller ends), and whose reads cache only when
         no write ran meanwhile; plus the wholesale `CacheManager.clearAll()` that `ReplaceUserIriAction` calls
         after its update. `ProjectMigrationImportService` writes users in the admin graph without clearing them
         (DEV-8599). `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory

@@ -34,6 +34,7 @@ import org.knora.webapi.slice.ontology.domain.model.LiftReport
 import org.knora.webapi.slice.ontology.domain.service.LiftDescriptionPropertyService
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
 import org.knora.webapi.slice.resources.service.ValueHasXmlBackfillService
+import org.knora.webapi.store.triplestore.api.RequestWrites
 
 final case class MaintenanceRestService(
   private val maintenanceService: MaintenanceService,
@@ -68,7 +69,7 @@ final case class MaintenanceRestService(
   private def executeTopLeftAction(topLeftParams: Option[Json]): IO[BadRequestException, Unit] =
     for {
       report <- getParamsAs[ProjectsWithBakfilesReport](topLeftParams, fixTopLeftAction)
-      _      <- maintenanceService.fixTopLeftDimensions(report).logError.forkDaemon
+      _      <- RequestWrites.forkDetached(maintenanceService.fixTopLeftDimensions(report).logError.ignore)
     } yield ()
 
   def replaceUserIri(user: User)(req: ReplaceUserIriRequest): Task[Unit] =

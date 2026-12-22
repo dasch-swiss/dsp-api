@@ -13,6 +13,7 @@ import zio.NonEmptyChunk
 import zio.Promise
 import zio.ZIO
 import zio.ZLayer
+import zio.durationInt
 import zio.test.*
 
 import org.knora.sparqlbuilder.*
@@ -22,8 +23,11 @@ import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.common.repo.rdf.Errors
 import org.knora.webapi.slice.common.repo.rdf.RdfResource
 import org.knora.webapi.slice.infrastructure.CacheManager
+import org.knora.webapi.store.triplestore.api.HeldFuseki
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
+import org.knora.webapi.store.triplestore.errors.TriplestoreWriteOutcomeUnknownException
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class CachingEntityRepoSpec extends ZIOSpecDefault {
@@ -109,6 +113,14 @@ class CachingEntityRepoSpec extends ZIOSpecDefault {
           actual         <- repo(_.findById(entity1.id))
         } yield assertTrue(read.contains(entity1), actualCache.isEmpty, actual.contains(updated))
       },
+      test("a read that overlaps the clearing of all caches does not cache what it read") {
+        for {
+          manager     <- ZIO.service[CacheManager]
+          readAcross   = manager.clearAll().as(Some(entity1))
+          _           <- ZIO.serviceWithZIO[EntityCache[TestId, TestEntity]](_.getOrLoad(entity1.id)(readAcross))
+          actualCache <- cache(_.get(entity1.id))
+        } yield assertTrue(actualCache.isEmpty)
+      },
       test("a write that is interrupted evicts the cached entity, as it may have reached the triplestore") {
         for {
           _       <- repo(_.save(entity1))
@@ -139,6 +151,35 @@ class CachingEntityRepoSpec extends ZIOSpecDefault {
         } yield assertTrue(actualCache.isEmpty)
       },
     ) @@ TestAspect.sequential,
+    test("a save with an unknown outcome is read fresh once it has ended, whatever was cached while it ran") {
+      val updated                    = entity1.copy(name = "updatedName1")
+      def turtle(entity: TestEntity) =
+        s"""<${entity.id.value}> a <${TestRepo.resourceClass}> ; <${TestRepo.property}> "${entity.name}" ."""
+      def stored(committed: Chunk[String]): String = turtle(if (committed.isEmpty) entity1 else updated)
+      (for {
+        held          <- ZIO.service[HeldFuseki]
+        _             <- held.answerReads(stored)
+        saving        <- RequestWrites.recorded(repo(_.save(updated))).fork
+        _             <- held.awaitReceived(1)
+        _             <- TestClock.adjust(40.seconds)
+        unknown       <- saving.join.flip
+        duringWrite   <- repo(_.findById(entity1.id))
+        cachedInWrite <- cache(_.get(entity1.id))
+        _             <- held.answer(HeldFuseki.Answer.Success)
+        _             <- cache(_.get(entity1.id)).repeatUntil(_.isEmpty)
+        afterWrite    <- repo(_.findById(entity1.id))
+      } yield assertTrue(
+        unknown == TriplestoreWriteOutcomeUnknownException(),
+        duringWrite.contains(entity1),
+        cachedInWrite.contains(entity1),
+        afterWrite.contains(updated),
+      )).provide(
+        HeldFuseki.layer,
+        CacheManager.layer,
+        EntityCache.layer[TestId, TestEntity]("heldEntity"),
+        TestRepo.layer,
+      )
+    } @@ TestAspect.timeout(30.seconds),
     suite("findAll resilience")(
       test("empty class extent returns Chunk.empty before any built-in append") {
         for {

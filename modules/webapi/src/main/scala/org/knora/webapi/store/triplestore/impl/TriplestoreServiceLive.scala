@@ -24,6 +24,7 @@ import zio.telemetry.opentelemetry.tracing.Tracing
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.StandardOpenOption.*
+import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import scala.concurrent.duration.FiniteDuration
@@ -50,6 +51,7 @@ import org.knora.webapi.store.triplestore.domain.TriplestoreStatus.Available
 import org.knora.webapi.store.triplestore.domain.TriplestoreStatus.NotInitialized
 import org.knora.webapi.store.triplestore.domain.TriplestoreStatus.Unavailable
 import org.knora.webapi.store.triplestore.errors.*
+import org.knora.webapi.store.triplestore.impl.TriplestoreWriteQueue.Limits
 import org.knora.webapi.store.triplestore.upgrade.GraphsForMigration
 import org.knora.webapi.store.triplestore.upgrade.MigrateAllGraphs
 import org.knora.webapi.store.triplestore.upgrade.MigrateSpecificGraphs
@@ -59,6 +61,7 @@ case class TriplestoreServiceLive(
   backend: StreamBackend[Task, ZioStreams],
   fusekiAvailability: FusekiAvailability,
   probeBackend: TriplestoreServiceLive.ProbeBackend,
+  writeQueue: TriplestoreWriteQueue,
 ) extends TriplestoreService
     with FusekiTriplestore {
 
@@ -266,15 +269,22 @@ case class TriplestoreServiceLive(
    * @return [[Unit]].
    */
   override def query(query: Update): Task[Unit] = {
-    val readTimeout = FiniteDuration(resolveTimeout(query).toSeconds, TimeUnit.SECONDS)
-    val request     = authenticatedRequest
+    val limits = query.timeout match {
+      case SparqlTimeout.Maintenance => Limits(Triplestore.bulkWriteLimit, Some(triplestoreConfig.maintenanceTimeout))
+      case _                         => Limits(triplestoreConfig.writeQueueTimeout, Some(triplestoreConfig.writeTimeout))
+    }
+    val request = authenticatedRequest
       .post(targetHostUri.addPath(paths.update))
       .body(query.sparql)
       .contentType(mimeTypeApplicationSparqlUpdate)
-      .readTimeout(readTimeout)
 
-    trackQueryDuration(query, doHttpRequest(request)).unit
+    submitWrite(limits, request)(r => trackQueryDuration(query, doHttpRequest(r)).unit)
   }
+
+  private val bulkWriteLimits: Limits = Limits(Triplestore.bulkWriteLimit, Some(Triplestore.bulkWriteLimit))
+
+  private def submitWrite[R <: RequestBuilder[R], A](limits: Limits, request: R)(send: R => Task[A]): Task[A] =
+    writeQueue.submit(limits)(send(request.readTimeout(Triplestore.bulkWriteLimit.plus(5.minutes).asFiniteDuration)))
 
   /**
    * Performs a SPARQL ASK query.
@@ -383,7 +393,7 @@ case class TriplestoreServiceLive(
                   .body(rdfContents)
                   .contentType(mimeTypeTextTurtle)
       _ <- ZIO.logDebug(s"INSERT: ${request.uri}")
-      _ <- doHttpRequest(request).map(_.body).flatMap(ensuringBody)
+      _ <- submitWrite(bulkWriteLimits, request)(doHttpRequest(_).map(_.body).flatMap(ensuringBody))
     } yield ()
 
   /**
@@ -421,35 +431,51 @@ case class TriplestoreServiceLive(
       fusekiServer <- ZIO.fromEither(response.body.toOption.getOrElse("").fromJson[FusekiServer]).mapError(Throwable(_))
     } yield fusekiServer.datasets.exists(ds => ds.dsName == s"/${fusekiConfig.repositoryName}" && ds.dsState)
 
-  override def compact(): Task[Boolean] =
+  override def compact(): Task[Boolean] = {
+    val request = authenticatedRequest.post(targetHostUri.addPath(paths.compact).addParam("deleteOld", "true"))
     ZIO
-      .when(fusekiConfig.allowCompaction) {
-        for {
-          _      <- ZIO.logInfo("Starting compaction")
-          request = authenticatedRequest.post(targetHostUri.addPath(paths.compact).addParam("deleteOld", "true"))
-          body   <- doHttpRequest(request)
-          json   <- ZIO.fromEither(body.body.merge.fromJson[Json]).mapError(new RuntimeException(_))
-          cursor  = JsonCursor.field("taskId").isString
-          taskId <- ZIO.fromEither(json.get(cursor)).mapBoth(new RuntimeException(_), _.value)
-          _      <- ZIO.logInfo(s"Awaiting compaction task: $taskId")
-          _      <- awaitOnce(isFinished(taskId)).repeatWhileEquals(false)
-          _      <- ZIO.logInfo("Compaction finished.")
-        } yield ()
-      }
+      .when(fusekiConfig.allowCompaction)(
+        submitWrite(Limits(Triplestore.bulkWriteLimit, None), request)(runCompaction),
+      )
       .map(_.isDefined)
+  }
 
-  private def awaitOnce[A](z: UIO[A]): UIO[Boolean] =
-    z.flatMap {
-      case true  => ZIO.succeed(true)
-      case false => ZIO.sleep(20.seconds).as(false)
+  private def runCompaction(request: Request[Either[String, String]]): Task[Unit] =
+    for {
+      _      <- ZIO.logInfo("Starting compaction")
+      body   <- doHttpRequest(request)
+      json   <- ZIO.fromEither(body.body.merge.fromJson[Json]).mapError(new RuntimeException(_))
+      cursor  = JsonCursor.field("taskId").isString
+      taskId <- ZIO.fromEither(json.get(cursor)).mapBoth(new RuntimeException(_), _.value)
+      _      <- ZIO.logInfo(s"Awaiting compaction task: $taskId")
+      _      <- awaitFinished(taskId, failingSince = None)
+      _      <- ZIO.logInfo("Compaction finished.")
+    } yield ()
+
+  private def awaitFinished(taskId: String, failingSince: Option[Instant]): Task[Unit] =
+    isFinished(taskId).either.zip(Clock.instant).flatMap {
+      case (Right(true), _)                => ZIO.unit
+      case (Right(false), _)               => ZIO.sleep(20.seconds) *> awaitFinished(taskId, failingSince = None)
+      case (Left(_: NotFoundException), _) =>
+        giveUpCompaction(s"The triplestore no longer knows the compaction task $taskId")
+      case (Left(e), now) =>
+        val since = failingSince.getOrElse(now)
+        if (!now.isBefore(since.plus(Triplestore.bulkWriteLimit)))
+          giveUpCompaction(s"The compaction task $taskId could not be checked since $since: ${e.getMessage}")
+        else
+          ZIO.logWarning(s"Could not check compaction task $taskId, trying again: ${e.getMessage}") *>
+            ZIO.sleep(20.seconds) *> awaitFinished(taskId, Some(since))
     }
 
-  private def isFinished(taskId: String): UIO[Boolean] =
-    (for {
+  private def giveUpCompaction(reason: String): Task[Nothing] =
+    ZIO.logError(reason) *> ZIO.fail(TriplestoreResponseException(reason))
+
+  private def isFinished(taskId: String): Task[Boolean] =
+    for {
       _    <- ZIO.logDebug(s"Checking compaction task: $taskId")
       body <- doHttpRequest(authenticatedRequest.get(targetHostUri.addPath(paths.tasks).addPath(taskId)))
       json <- ZIO.fromEither(body.body.merge.fromJson[Json]).mapError(new RuntimeException(_))
-    } yield json.get(JsonCursor.field("finished").isString).isRight).orDie
+    } yield json.get(JsonCursor.field("finished").isString).isRight
 
   /**
    * Requests the contents of a named graph, saving the response in a file.
@@ -515,9 +541,9 @@ case class TriplestoreServiceLive(
 
   private def trackQueryDuration[T](query: SparqlQuery, reqTask: Task[T]): Task[T] = {
     val trackingThreshold = fusekiConfig.queryLoggingThreshold
-    val startTime         = java.lang.System.nanoTime()
     for {
-      result <- reqTask @@ requestTimer
+      startTime <- ZIO.succeed(java.lang.System.nanoTime())
+      result    <- reqTask @@ requestTimer
                   .tagged("type", query.getClass.getSimpleName)
                   .tagged("isGravsearch", s"${query.timeout == SparqlTimeout.Gravsearch}")
                   .tagged("isMaintenance", s"${query.timeout == SparqlTimeout.Maintenance}")
@@ -605,33 +631,31 @@ case class TriplestoreServiceLive(
           .contentType(mimeTypeApplicationNQuads, "UTF-8")
           .body(_),
       )
-      .flatMap(doHttpRequest)
+      .flatMap(submitWrite(bulkWriteLimits, _)(doHttpRequest))
       .unit
 
   override def uploadNQuads(stream: ZStream[Any, Throwable, Byte]): Task[Unit] = {
     val request = authenticatedRequest
       .post(targetHostUri.addPath(paths.data))
       .contentType(mimeTypeApplicationNQuads, "UTF-8")
-      .readTimeout(FiniteDuration(1, TimeUnit.HOURS))
       .streamBody(ZioStreams)(stream)
 
-    request
-      .send(backend)
-      .catchSome {
+    submitWrite(bulkWriteLimits, request)(
+      _.send(backend).catchSome {
         case e: SttpClientException.TimeoutException =>
           val msg = "The triplestore took too long to process the NQuads upload."
           failed(TriplestoreTimeoutException(msg, e), msg)
         case e: Exception =>
           val msg = s"Failed to connect to triplestore during NQuads upload: ${request.uri.toString}"
           failed(TriplestoreConnectionException(msg, Some(e)), msg)
-      }
-      .flatMap { response =>
+      }.flatMap { response =>
         ZIO
           .unless(response.code.isSuccess) {
             ZIO.fail(TriplestoreResponseException(s"Triplestore responded with HTTP code ${response.code}"))
           }
           .unit
-      }
+      },
+    )
   }
 
   /** While Fuseki is known to be down, its connection failures (one per probe and request) are logged at debug. */
@@ -704,6 +728,8 @@ object TriplestoreServiceLive {
   }
 
   val layer: URLayer[Triplestore & Tracing & FusekiAvailability, TriplestoreService] =
-    (TracingHttpClient.layer(FiniteDuration(1, TimeUnit.MINUTES)) ++ ProbeBackend.layer) >>>
+    (TracingHttpClient.layer(
+      FiniteDuration(1, TimeUnit.MINUTES),
+    ) ++ ProbeBackend.layer ++ TriplestoreWriteQueue.layer) >>>
       ZLayer.derive[TriplestoreServiceLive]
 }

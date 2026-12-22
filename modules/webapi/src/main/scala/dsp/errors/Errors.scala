@@ -321,7 +321,7 @@ case class MissingLastModificationDateOntologyException(message: String, cause: 
  *
  * @param message a description of the error.
  */
-case class ApplicationLockException(message: String) extends InternalServerException(message)
+case class ApplicationLockException(message: String, requestSentWrite: Boolean) extends InternalServerException(message)
 
 /**
  * Indicates that an error occurred during the generation of SPARQL query code.

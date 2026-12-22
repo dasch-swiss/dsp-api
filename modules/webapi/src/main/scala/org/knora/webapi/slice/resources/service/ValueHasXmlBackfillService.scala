@@ -11,6 +11,7 @@ import dsp.errors.ConflictException
 import org.knora.webapi.IRI
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.resources.repo.service.ValueHasXmlBackfillRepo
+import org.knora.webapi.store.triplestore.api.RequestWrites
 
 /**
  * Backfills `knora-base:valueHasXml` on the existing formatted text values of a list of projects, one project at a
@@ -30,7 +31,7 @@ final class ValueHasXmlBackfillService private[service] (
   def start(projects: Seq[KnoraProject]): IO[ConflictException, Unit] =
     running.getAndSet(true).flatMap { busy =>
       if (busy) ZIO.fail(ConflictException("A valueHasXml backfill is already running on this instance"))
-      else runAll(projects).ensuring(running.set(false)).forkDaemon.unit
+      else RequestWrites.forkDetached(runAll(projects).ensuring(running.set(false)))
     }
 
   /** Runs the backfill of each project in sequence; a project whose run fails does not stop the next one. */

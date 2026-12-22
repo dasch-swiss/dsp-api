@@ -33,14 +33,21 @@ and how to add new instrumentation.
 
 ## Metrics outside the endpoint metrics
 
-| Metric                    | Type    | Labels                         | Meaning                                                              |
-|---------------------------|---------|--------------------------------|----------------------------------------------------------------------|
-| `dsp_gate_refusals_total` | counter | `reason`: `draining`, `fuseki` | Requests refused with `503` and `DSP-Not-Processed: true`, by reason |
+| Metric                              | Type      | Labels                         | Meaning                                                                   |
+|-------------------------------------|-----------|--------------------------------|---------------------------------------------------------------------------|
+| `dsp_gate_refusals_total`           | counter   | `reason`: `draining`, `fuseki` | Requests refused with `503` and `DSP-Not-Processed: true`, by reason      |
+| `fuseki_write_queue_duration`       | histogram |                                | Milliseconds a write waited for its turn, refused writes included         |
+| `fuseki_write_queue_refusals_total` | counter   |                                | Writes not sent to Fuseki because their turn did not come in time (`503`) |
 
 `reason="draining"` counts refusals while the API stops, `reason="fuseki"` while Fuseki is unreachable. The counter is
 exposed on the [metrics endpoint](../03-endpoints/instrumentation/metrics.md) with the other metrics; a rate above zero
 outside a deployment means the API could not reach Fuseki, for example
 `sum by (reason) (rate(dsp_gate_refusals_total[5m]))`.
+
+Fuseki takes one write at a time, so the API queues them (see
+[How Fuseki Executes Our Queries](../development/fuseki-query-execution.md)). `fuseki_request_duration` starts when a
+write is sent; the time before that is in `fuseki_write_queue_duration`. A write whose outcome stayed unknown logs a
+warning, and another line when it has ended.
 
 ## Where to look
 

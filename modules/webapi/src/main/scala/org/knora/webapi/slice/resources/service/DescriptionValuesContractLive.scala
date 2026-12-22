@@ -23,7 +23,6 @@ import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.contract.ContractFailure
 import org.knora.webapi.slice.common.contract.ContractFailure.Refused
-import org.knora.webapi.slice.common.contract.ContractFailure.Unavailable
 import org.knora.webapi.slice.resources.contract.DescriptionValuesContract
 import org.knora.webapi.slice.resources.contract.DescriptionValuesSurvey
 import org.knora.webapi.slice.resources.contract.PlainTextCounts
@@ -198,7 +197,7 @@ final case class DescriptionValuesContractLive(
     } yield graph
 
   private def unavailable[A](task: Task[A]): IO[ContractFailure, A] =
-    task.mapError(e => Unavailable(Option(e.getMessage).getOrElse(e.getClass.getSimpleName)))
+    task.mapError(ContractFailure.unavailable)
 }
 
 object DescriptionValuesContractLive {
