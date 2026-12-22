@@ -5,9 +5,18 @@
 
 package org.knora.webapi.slice.ontology.repo.service
 
+import org.apache.jena.datatypes.xsd.XSDDatatype
+import org.apache.jena.query.DatasetFactory
+import org.apache.jena.rdf.model.Model
+import org.apache.jena.rdf.model.ModelFactory
+import org.apache.jena.update.UpdateExecutionFactory
+import org.apache.jena.update.UpdateFactory
 import zio.*
 
 import java.time.Instant
+import java.time.OffsetDateTime
+import scala.jdk.CollectionConverters.*
+import scala.util.Try
 
 import dsp.errors.*
 import org.knora.webapi.InternalSchema
@@ -17,8 +26,12 @@ import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.store.triplestoremessages.SparqlExtendedConstructResponse
 import org.knora.webapi.messages.util.ErrorHandlingMap
 import org.knora.webapi.messages.util.OntologyUtil
+import org.knora.webapi.messages.util.rdf.JenaConversions
+import org.knora.webapi.messages.util.rdf.JenaModel
+import org.knora.webapi.messages.util.rdf.RdfModel
 import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
 import org.knora.webapi.responders.v2.ontology.OntologyHelpers
@@ -30,6 +43,7 @@ import org.knora.webapi.slice.ontology.repo.GetAllOntologiesMetadataQuery
 import org.knora.webapi.slice.ontology.repo.GetOntologyGraphQuery
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 import org.knora.webapi.store.triplestore.api.TriplestoreService
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object OntologyCache {
   // The global ontology cache lock. This is needed because every ontology update replaces the whole ontology cache
@@ -421,6 +435,13 @@ trait OntologyCache {
   def refreshCache(): Task[OntologyCacheData]
 
   /**
+   * Why the ontologies would fail to load, as [[refreshCache]] loads them, if `update` were run on the graph of
+   * `ontologyIri`; `None` if they would load. The update runs on an in-memory copy of that graph: neither the
+   * triplestore nor the cache changes.
+   */
+  def loadFailureAfter(ontologyIri: OntologyIri, update: Update): Task[Option[String]]
+
+  /**
    * Gets the ontology data from the cache.
    *
    * @return an [[OntologyCacheData]]
@@ -436,6 +457,17 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
    * Loads and caches all ontology information.
    */
   override def refreshCache(): Task[OntologyCacheData] =
+    readOntologies(None).flatMap((metadata, graphs) => makeOntologyCache(metadata, graphs)).tap(cacheDataRef.set)
+
+  override def loadFailureAfter(ontologyIri: OntologyIri, update: Update): Task[Option[String]] =
+    readOntologies(Some((ontologyIri, update))).flatMap((metadata, graphs) =>
+      makeOntologyCache(metadata, graphs).fold(e => Some(e.getMessage), _ => None),
+    )
+
+  /** The metadata and graphs of all ontologies, with `change` run on an in-memory copy of its ontology's graph. */
+  private def readOntologies(
+    change: Option[(OntologyIri, Update)],
+  ): Task[(Map[SmartIri, OntologyMetadataV2], Iterable[OntologyGraph])] =
     for {
       // Get all ontology metadata.
       _                           <- ZIO.logDebug(s"Loading ontologies into cache")
@@ -486,14 +518,56 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
 
           triplestore
             .query(GetOntologyGraphQuery.build(OntologyIri.unsafeFrom(ontologyIri)))
-            .flatMap(_.asExtended)
+            .flatMap(graph =>
+              change match {
+                case Some((changed, update)) if changed.toInternalSchema == ontologyIri =>
+                  runInMemory(ontologyIri, update, graph.rdfModel)
+                case _ => graph.asExtended
+              },
+            )
             .map(OntologyGraph(ontologyIri, _))
         }
 
       ontologyGraphs <- ZIO.collectAll(ontologyGraphResponseTasks)
+    } yield (allOntologyMetadata, ontologyGraphs)
 
-      cacheData <- makeOntologyCache(allOntologyMetadata, ontologyGraphs)
-    } yield cacheData
+  /** Runs `update` on a copy of `graph`, the content of the named graph `ontologyIri`, and returns the result. */
+  private def runInMemory(
+    ontologyIri: SmartIri,
+    update: Update,
+    graph: RdfModel,
+  ): Task[SparqlExtendedConstructResponse] =
+    ZIO.attempt {
+      val name  = ontologyIri.toString
+      val model = ModelFactory.createDefaultModel().add(JenaConversions.asJenaDataset(graph).getDefaultModel)
+      writeDatesAsInstant(model)
+      val before  = ModelFactory.createDefaultModel().add(model)
+      val dataset = DatasetFactory.create()
+      dataset.addNamedModel(name, model)
+      UpdateExecutionFactory.create(UpdateFactory.create(update.sparql), dataset).execute()
+      val after = dataset.getNamedModel(name)
+      if (after.isIsomorphicWith(before))
+        throw InconsistentRepositoryDataException(
+          s"The update of $ontologyIri changed nothing on an in-memory copy, so whether the ontologies still load after it was not checked.",
+        )
+      JenaModel(DatasetFactory.create(after))
+    }.flatMap(SparqlExtendedConstructResponse.make(_))
+
+  /**
+   * Rewrites each `knora-base:lastModificationDate` in the lexical form of `Instant.toString`, which the update's date
+   * guard uses. Fuseki compares dates by value and returns them in canonical form (`00.12Z` for `00.120Z`); an
+   * in-memory model compares the lexical form, so without this the guard would not match.
+   */
+  private def writeDatesAsInstant(model: Model): Unit = {
+    val predicate  = model.createProperty(OntologyConstants.KnoraBase.LastModificationDate)
+    val statements = model.listStatements(null, predicate, null).toList.asScala.toList
+    statements.foreach { st =>
+      Try(OffsetDateTime.parse(st.getObject.asLiteral.getLexicalForm).toInstant).foreach { instant =>
+        model.remove(st)
+        model.add(st.getSubject, predicate, model.createTypedLiteral(instant.toString, XSDDatatype.XSDdateTime))
+      }
+    }
+  }
 
   /**
    * Given ontology metadata and ontology graphs read from the triplestore, constructs the ontology cache.
@@ -813,9 +887,8 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
     // Check references between ontologies.
     OntologyCache.checkReferencesBetweenOntologies(ontologyCacheData)
 
-    // Update the cache.
     ontologyCacheData
-  }.tap(cacheDataRef.set)
+  }
 
   /**
    * Gets the ontology data from the cache.

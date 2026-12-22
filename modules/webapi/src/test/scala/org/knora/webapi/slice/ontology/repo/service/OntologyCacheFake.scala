@@ -10,7 +10,9 @@ import zio.UIO
 import zio.ZIO
 import zio.ZLayer
 
+import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 case class OntologyCacheFake(ref: Ref[OntologyCacheData]) extends OntologyCache {
 
@@ -23,6 +25,8 @@ case class OntologyCacheFake(ref: Ref[OntologyCacheData]) extends OntologyCache 
    */
   override def refreshCache(): Task[OntologyCacheData] =
     throw new UnsupportedOperationException("Not possible in tests. Provide the respective test data as Ref.")
+
+  override def loadFailureAfter(ontologyIri: OntologyIri, update: Update): Task[Option[String]] = ZIO.none
 }
 
 object OntologyCacheFake {

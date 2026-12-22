@@ -265,7 +265,9 @@ object InsertValueQueryBuilder {
     case _: LinkValueContentV2 | _: DeletedValueContentV2 => Fragment.empty
   }
 
-  private def textTriples(value: Iri, text: TextValueContentV2): Fragment = {
+  // Package-private so the converted-text-value equivalence test can compare this canonical RDF against
+  // ConvertTextValuesQuery.
+  private[webapi] def textTriples(value: Iri, text: TextValueContentV2): Fragment = {
     val textValueType = Iri.unsafeFrom(TextValueType.hasTextValueTypeIri(text.textValueType))
     val markup        = Option.when(text.standoff.nonEmpty)(text)
     Fragments.combine(

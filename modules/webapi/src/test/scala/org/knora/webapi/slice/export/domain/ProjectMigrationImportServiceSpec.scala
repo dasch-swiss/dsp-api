@@ -163,6 +163,10 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
   private def stubOntologyCache(refreshCacheCalled: Ref[Boolean]): OntologyCache = new OntologyCache {
     def refreshCache(): Task[OntologyCacheData] = refreshCacheCalled.set(true).as(OntologyCacheData.Empty)
     def getCacheData: UIO[OntologyCacheData]    = ZIO.succeed(OntologyCacheData.Empty)
+    def loadFailureAfter(
+      ontologyIri: org.knora.webapi.slice.common.KnoraIris.OntologyIri,
+      update: TriplestoreService.Queries.Update,
+    ): Task[Option[String]] = ZIO.none
   }
 
   // TriplestoreService stub that captures uploaded bytes

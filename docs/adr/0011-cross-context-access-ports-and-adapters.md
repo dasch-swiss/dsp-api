@@ -154,6 +154,11 @@ operation under decision 10.
   consequence is the same: no cross-owner queries.
 - **Whole-graph exception.** Decision 10 has no equivalent in the other products. It exists because
   Project Migration's job is moving graphs.
+- **Sagas without step rows, until the saga machinery exists.** A workflow across two contexts may run its steps
+  in order within one request instead of persisting step rows for a worker, when every step is idempotent, the
+  owner's own update comes last, and sending the same request again finishes a run that failed part-way. Lifting a
+  project's description property (Data Model over Resources & Values' `DescriptionValuesContract`) is the first.
+  `LiftDescriptionPropertyService` is its only user.
 - **Enforcement today is mostly `review`.** Bazel visibility needs the per-context targets of the
   modularization plan's Phase 7; until then the rules live in `REVIEW.md` and the architecture map's
   banned-constructs table, and an ArchUnit check inside `//modules/webapi` is the next step.

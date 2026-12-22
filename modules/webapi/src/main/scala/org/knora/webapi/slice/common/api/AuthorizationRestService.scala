@@ -109,6 +109,13 @@ final class AuthorizationRestService(
   ): IO[ForbiddenException, ProjectAdminGrant] =
     ensureSystemAdminOrProjectAdminByShortcode(candidate.user, shortcode).map(ProjectAdminGrant(candidate.user, _))
 
+  /** For a route guarded by the SystemAdmin policy, which hands the handler a [[User]] instead of a candidate. */
+  def authorizeSystemAdminForProjectByShortcode(
+    user: User,
+    shortcode: Shortcode,
+  ): IO[ForbiddenException, ProjectAdminGrant] =
+    ensureSystemAdmin(user) *> ensureProject(shortcode).map(ProjectAdminGrant(user, _))
+
   def authorizeProjectAdminByShortname(
     candidate: ProjectCandidate,
     shortname: Shortname,

@@ -13,9 +13,14 @@ import zio.ZLayer
 import zio.json.*
 import zio.json.ast.*
 
+import java.time.Instant
+
 import org.knora.webapi.slice.admin.domain.model.UserIri
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyRequest
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyResponse
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.ReplaceUserIriRequest
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService
+import org.knora.webapi.slice.api.v2.IriDto
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.Policy
 
@@ -61,6 +66,19 @@ final class MaintenanceEndpoints(baseEndpoints: BaseEndpoints) {
       "Re-attribute all references to a user IRI within a single project's data graph. " +
         s"Both user accounts remain intact. ${Policy.SystemAdmin.requirement} Not idempotent: retrying after success returns 404.",
     )
+
+  val postLiftDescriptionProperty = baseEndpoints.systemAdminPolicyEndpoint.post
+    .in(maintenanceBase / "projects" / AdminPathVariables.projectShortcode / "lift-description-property")
+    .in(jsonBody[LiftDescriptionPropertyRequest].example(MaintenanceEndpoints.liftRequestExample))
+    .out(jsonBody[LiftDescriptionPropertyResponse].example(MaintenanceEndpoints.liftResponseExample))
+    .description(
+      "Lift one description property of a project to `knora-base:hasDescription`. " +
+        "Mode `fold` moves the property's values to `knora-base:hasDescription` and removes the property; " +
+        "mode `reparent` keeps the property and makes it a sub-property of `knora-base:hasDescription`. " +
+        "Plain text values are converted to Richtext. " +
+        s"${Policy.SystemAdmin.requirement} A dry run (`dryRun: true`) changes nothing and only reports what would happen. " +
+        "If a request fails part-way, sending it again finishes the lift.",
+    )
 }
 
 object MaintenanceEndpoints {
@@ -71,4 +89,83 @@ object MaintenanceEndpoints {
     given JsonCodec[ReplaceUserIriRequest] = DeriveJsonCodec.gen
     given Schema[ReplaceUserIriRequest]    = Schema.derived
   }
+
+  enum LiftModeDto(val value: String) {
+    case Fold     extends LiftModeDto("fold")
+    case Reparent extends LiftModeDto("reparent")
+  }
+  object LiftModeDto {
+    given JsonCodec[LiftModeDto] =
+      JsonCodec.string.transformOrFail(
+        str => LiftModeDto.values.find(_.value == str).toRight(s"Unknown mode '$str', expected 'fold' or 'reparent'"),
+        _.value,
+      )
+    given Schema[LiftModeDto] =
+      Schema.string[LiftModeDto].validate(Validator.enumeration(LiftModeDto.values.toList, m => Some(m.value)))
+  }
+
+  final case class LiftDescriptionPropertyRequest(
+    propertyIri: IriDto,
+    mode: LiftModeDto,
+    lastModificationDate: Instant,
+    dryRun: Option[Boolean],
+  )
+  object LiftDescriptionPropertyRequest {
+    given JsonCodec[LiftDescriptionPropertyRequest] = DeriveJsonCodec.gen
+    given Schema[LiftDescriptionPropertyRequest]    = Schema.derived
+  }
+
+  final case class PlainTextValuesDto(current: Int, earlierVersions: Int, deleted: Int)
+  object PlainTextValuesDto {
+    given JsonCodec[PlainTextValuesDto] = DeriveJsonCodec.gen
+    given Schema[PlainTextValuesDto]    = Schema.derived
+  }
+
+  final case class RelaxedCardinalityDto(
+    @jsonField("class") @Schema.annotations.encodedName("class") classIri: String,
+    cardinality: String,
+    guiOrder: Option[Int],
+  )
+  object RelaxedCardinalityDto {
+    given JsonCodec[RelaxedCardinalityDto] = DeriveJsonCodec.gen
+    given Schema[RelaxedCardinalityDto]    = Schema.derived
+  }
+
+  final case class LiftDescriptionPropertyResponse(
+    mode: LiftModeDto,
+    valuesToMove: Int,
+    plainTextToConvert: PlainTextValuesDto,
+    relaxedCardinalities: List[RelaxedCardinalityDto],
+    warnings: List[String],
+    refusals: List[String],
+    converted: Int,
+    moved: Int,
+    ontologyChanged: Boolean,
+  )
+  object LiftDescriptionPropertyResponse {
+    given JsonCodec[LiftDescriptionPropertyResponse] = DeriveJsonCodec.gen
+    given Schema[LiftDescriptionPropertyResponse]    = Schema.derived
+  }
+
+  private val liftRequestExample = LiftDescriptionPropertyRequest(
+    IriDto("http://0.0.0.0:3333/ontology/0001/anything/v2#hasNote"),
+    LiftModeDto.Fold,
+    Instant.parse("2026-12-10T10:00:00Z"),
+    Some(true),
+  )
+
+  private val liftResponseExample = LiftDescriptionPropertyResponse(
+    LiftModeDto.Fold,
+    12,
+    PlainTextValuesDto(10, 1, 1),
+    List(RelaxedCardinalityDto("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing", "0-1", Some(2))),
+    List(
+      "The property http://0.0.0.0:3333/ontology/0001/anything/v2#hasNote will no longer exist after the lift; " +
+        "saved queries and clients that use it stop working.",
+    ),
+    List.empty,
+    0,
+    0,
+    false,
+  )
 }
