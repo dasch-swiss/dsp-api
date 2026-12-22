@@ -172,6 +172,8 @@ object OntologyConstants {
     val CanBeInstantiated: IRI = KnoraBasePrefixExpansion + "canBeInstantiated"
     val IsEditable: IRI        = KnoraBasePrefixExpansion + "isEditable"
 
+    val HasDescription: IRI = KnoraBasePrefixExpansion + "hasDescription"
+
     val Resource: IRI                  = KnoraBasePrefixExpansion + "Resource"
     val DeletedResource: IRI           = KnoraBasePrefixExpansion + "DeletedResource"
     val DeletedValue: IRI              = KnoraBasePrefixExpansion + "DeletedValue"

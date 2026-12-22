@@ -18,7 +18,7 @@ A change under `frontend/` is also reviewed against the app's checklist, [`front
 ### Services & API layering
 
 - [ ] New services are `final class (…)` with `ZLayer.derive` in the companion — **no** new trait + `*Live` split for plain domain services
-- [ ] Trait + `*Live` is acceptable only for repos and explicit test seams; any such new repo ships an in-memory companion at `modules/webapi/src/test/.../service/<Name>InMemory.scala`
+- [ ] Trait + `*Live` is acceptable only for repos and explicit test seams; any such new repo ships an in-memory companion at `modules/webapi/src/test/.../service/<Name>InMemory.scala`; the in-memory companion of a contract lives at `slice/<provider>/contract/<Contract>InMemory.scala` in webapi test scope
 - [ ] Endpoints split across the three tiers: `*Endpoints` (definition) → `*ServerEndpoints` (wiring) → `*RestService` (logic) — and registered in the API's aggregator (`AdminApiServerEndpoints` for admin)
 - [ ] **Endpoint policy (ADR-0013):** a new endpoint uses a policy-declaring factory and is not added to `endpoints-without-policy.txt`, and a commit that removes baseline lines lowers `baselineSize` in `EndpointPolicyE2ESpec` by as many; the declared `Policy` matches what the code enforces (a `ProjectAdmin` handler obtains its grant for the project the write targets); every `Public` and `Authenticated` reason justifies why no stronger rule applies; no slice re-sets `Policy.key` or calls `withInfo` (which replaces all attributes, the policy included; `//tools/lint:check_authz` enforces it); every role-based endpoint has an `AuthorizationMatrixE2ESpec` row or an `exempt` entry
 - [ ] No new entry in `tools/lint/api_imports_allowlist.txt`: domain code takes no DTO, codec or other type from `slice/api`
@@ -67,6 +67,7 @@ A change under `frontend/` is also reviewed against the app's checklist, [`front
 ### Ontology & RDF
 
 - [ ] New overridable project-wide defaults are named `hasDefault*` (payload key `default*`) — see `docs/development/code-conventions.md` § Ontology Conventions
+- [ ] A new write to an ontology graph outside `OntologyResponderV2` and `CardinalityHandler` (a maintenance route, a migration, a mapping write) is refused when the ontologies would no longer load after it: it calls `OntologyCache.loadFailureAfter` with the update before running it, and an e2e test reloads with `OntologyCache.refreshCache()` after the write. A failed refresh keeps the running API on its old cache, so it looks healthy, but startup loads with `.orDie` and would not come up; see the `OntologyCache` rule of webapi-ontology in `ARCH-MAP.md`
 - [ ] Stored values that fail validation on read are skipped **with a logged warning** — not a 500, not a silent drop
 - [ ] Built-in ontology changes follow the version-bump rules (`docs/05-internals/development/updating-repositories.md` § Changing the Built-in Ontologies); no duplicate bump for a change a stacked sibling PR already bumps for; generated ontology fixtures regenerated via `OntologyFormatsE2ESpec`, not hand-edited
 - [ ] Changes to `knora-base:hasTextValueType` go through the shared `TextValueType.hasTextValueTypeIri`, and scalar decimals through `ValuesValidator.canonicalDecimal`, so the three write paths stay in agreement — v2 create, v2 add-value, v3 bulk import. See `docs/development/text-value-type-parity.md`

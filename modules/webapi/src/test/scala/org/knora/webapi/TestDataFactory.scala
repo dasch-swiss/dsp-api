@@ -49,6 +49,14 @@ object TestDataFactory {
         ),
       )
 
+    /** `rootUser` without the system admin group. */
+    val nonAdmin: User = rootUser.copy(
+      id = "http://rdfh.ch/users/non-admin",
+      username = "nonadmin",
+      email = "nonadmin@example.com",
+      permissions = PermissionsDataADM(Map.empty, Map.empty[IRI, Set[PermissionADM]]),
+    )
+
     val testUser: KnoraUser = KnoraUser(
       UserIri.unsafeFrom("http://rdfh.ch/users/exists"),
       Username.unsafeFrom("testuser"),

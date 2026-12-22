@@ -17,11 +17,21 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.maintenance.MaintenanceService
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyRequest
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyResponse
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftModeDto
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.PlainTextValuesDto
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.RelaxedCardinalityDto
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.ReplaceUserIriRequest
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.ProjectsWithBakfilesReport
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.backfillValueHasXmlAction
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.checkStandoffLinkRefCountsAction
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.fixTopLeftAction
+import org.knora.webapi.slice.common.api.AuthorizationRestService
+import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.domain.model.LiftMode
+import org.knora.webapi.slice.ontology.domain.model.LiftReport
+import org.knora.webapi.slice.ontology.domain.service.LiftDescriptionPropertyService
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
 import org.knora.webapi.slice.resources.service.ValueHasXmlBackfillService
 
@@ -30,6 +40,9 @@ final case class MaintenanceRestService(
   private val projectService: KnoraProjectService,
   private val valueHasXmlBackfillService: ValueHasXmlBackfillService,
   private val standoffLinkRefCountService: StandoffLinkRefCountService,
+  private val authorizationRestService: AuthorizationRestService,
+  private val iriConverter: IriConverter,
+  private val liftDescriptionPropertyService: LiftDescriptionPropertyService,
 ) {
 
   def executeMaintenanceAction(user: User)(action: String, jsonMaybe: Option[Json]): Task[Unit] =
@@ -83,6 +96,51 @@ final case class MaintenanceRestService(
       // valid use case. A built-in newIri is rejected downstream by the membership check.
       _ <- maintenanceService.replaceUserIriInProject(shortcode, req.oldIri, req.newIri, user)
     } yield ()
+
+  def liftDescriptionProperty(
+    user: User,
+  )(input: (Shortcode, LiftDescriptionPropertyRequest)): Task[LiftDescriptionPropertyResponse] = {
+    val (shortcode, req) = input
+    for {
+      grant       <- authorizationRestService.authorizeSystemAdminForProjectByShortcode(user, shortcode)
+      propertyIri <- iriConverter
+                       .asPropertyIriApiV2Complex(req.propertyIri.value)
+                       .mapError(BadRequestException(_))
+      mode = req.mode match {
+               case LiftModeDto.Fold     => LiftMode.Fold
+               case LiftModeDto.Reparent => LiftMode.Reparent
+             }
+      report <- liftDescriptionPropertyService.lift(
+                  grant,
+                  propertyIri,
+                  mode,
+                  req.lastModificationDate,
+                  req.dryRun.getOrElse(false),
+                )
+    } yield toResponse(report)
+  }
+
+  private def toResponse(report: LiftReport): LiftDescriptionPropertyResponse =
+    LiftDescriptionPropertyResponse(
+      report.mode match {
+        case LiftMode.Fold     => LiftModeDto.Fold
+        case LiftMode.Reparent => LiftModeDto.Reparent
+      },
+      report.valuesToMove,
+      PlainTextValuesDto(
+        report.plainTextToConvert.current,
+        report.plainTextToConvert.earlierVersions,
+        report.plainTextToConvert.deleted,
+      ),
+      report.relaxedCardinalities
+        .map(c => RelaxedCardinalityDto(c.classIri.toComplexSchema.toString, c.cardinality, c.guiOrder))
+        .toList,
+      report.warnings.toList,
+      report.refusals.toList,
+      report.converted,
+      report.moved,
+      report.ontologyChanged,
+    )
 
   private def backfillValueHasXml: Task[Unit] =
     projectService.findAll().flatMap(valueHasXmlBackfillService.start)

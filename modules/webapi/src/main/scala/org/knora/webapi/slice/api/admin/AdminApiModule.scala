@@ -39,7 +39,9 @@ import org.knora.webapi.slice.api.admin.service.UserRestService
 import org.knora.webapi.slice.api.admin.service.ViewRestrictionsByPropertyRestService
 import org.knora.webapi.slice.api.admin.service.ViewRestrictionsRestService
 import org.knora.webapi.slice.common.api.*
+import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
+import org.knora.webapi.slice.ontology.domain.service.LiftDescriptionPropertyService
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
 import org.knora.webapi.slice.resources.service.ValueHasXmlBackfillService
@@ -61,7 +63,9 @@ object AdminApiModule { self =>
       KnoraResponseRenderer &
       KnoraUserService &
       KnoraUserToUserConverter &
+      IriConverter &
       LegalInfoService &
+      LiftDescriptionPropertyService &
       ListsResponder &
       MaintenanceService &
       OntologyCache &

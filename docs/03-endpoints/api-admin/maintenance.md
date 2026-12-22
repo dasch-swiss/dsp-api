@@ -121,6 +121,137 @@ A project whose check fails does not stop the next project.
 The check logs resource IRIs, counts and error classes. It never logs text, XML or error messages,
 because these can repeat user text.
 
+## Lift a description property
+
+`POST /admin/maintenance/projects/{shortcode}/lift-description-property` lifts one description property of one project
+to `knora-base:hasDescription`. Only a `SystemAdmin` may call it.
+
+The project must have a property that holds a description. The lift makes that property a description in the sense of
+`knora-base:hasDescription`. There are two modes.
+
+| Mode | What it changes |
+| --- | --- |
+| `fold` | Moves the values of the property to `knora-base:hasDescription` on the same resources. Removes the property and its cardinalities from the ontology. |
+| `reparent` | Keeps the property and its values. Makes the property a sub-property of `knora-base:hasDescription` in place of `knora-base:hasValue`. Sub-property relations to external vocabularies and cardinalities stay. |
+
+Both modes convert plain text values to Richtext. The text stays the same. Each line break becomes `<br/>`.
+
+### Request
+
+| Field | Meaning |
+| --- | --- |
+| `propertyIri` | The property to lift, as an IRI in the external complex schema |
+| `mode` | `fold` or `reparent` |
+| `lastModificationDate` | The last modification date of the ontology of the property, as an ISO instant |
+| `dryRun` | Optional, default `false`. If `true`, nothing changes and the response only reports what would happen |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  https://api.example.org/admin/maintenance/projects/0001/lift-description-property \
+  -d '{
+    "propertyIri": "http://api.example.org/ontology/0001/anything/v2#hasNote",
+    "mode": "fold",
+    "lastModificationDate": "2026-12-10T10:00:00Z",
+    "dryRun": true
+  }'
+```
+
+### Refusals
+
+The lift refuses when one of these holds. A real run answers `400` with the reasons and changes nothing. A dry run
+answers `200` and lists every reason in `refusals`.
+
+Both modes refuse when:
+
+- The object class constraint of the property is not `knora-base:TextValue`.
+- A class of another project has a cardinality on the property, its own or an inherited one.
+- A value is not a text value.
+- A value uses a custom standoff mapping.
+- A plain text value cannot be converted to XML, for example because it holds control characters.
+- The ontologies would no longer load after the change. For a `reparent` this happens when a class would have a
+  cardinality on both the property and `knora-base:hasDescription`, directly or inherited, or when the property's
+  cardinality would override a stricter inherited one on `knora-base:hasDescription`. The reason names the class.
+- The property has sub-properties.
+- The property is a direct sub-property of a dsp-api property other than `knora-base:hasValue`, such as a property
+  of a project ontology or `knora-base:hasComment`. A `fold` also accepts `knora-base:hasDescription` here.
+  Sub-properties of vocabularies outside dsp-api, such as `dcterms:description`, are allowed; a `fold` warns that
+  they are lost.
+
+Only `fold` refuses when:
+
+- A class has a cardinality on this property and on another description property.
+- A class in another ontology than the one of the property has a cardinality on it.
+
+Only `reparent` refuses when:
+
+- The property already is a sub-property of `knora-base:hasDescription`, directly or indirectly.
+- A resource of a class with the property already has a direct `knora-base:hasDescription` value.
+
+### Dry run
+
+A dry run reads and reports. It writes nothing. Use it first. The report shows what a real run would move and
+convert, and which classes lose a cardinality.
+
+### Response
+
+The response has status `200` and this body.
+
+| Field | Meaning |
+| --- | --- |
+| `mode` | The requested mode |
+| `valuesToMove` | The number of values that move to `knora-base:hasDescription`. `0` for `reparent` |
+| `plainTextToConvert` | The plain text values that become Richtext, counted as `current`, `earlierVersions` and `deleted` |
+| `relaxedCardinalities` | The classes whose cardinality on the property goes: `class`, `cardinality` and, if set, `guiOrder` |
+| `warnings` | Consequences you should know about |
+| `refusals` | Every reason the lift cannot run |
+| `converted` | The number of values converted. `0` on a dry run |
+| `moved` | The number of values moved. `0` on a dry run |
+| `ontologyChanged` | Whether the ontology changed. `false` on a dry run |
+
+```json
+{
+  "mode": "fold",
+  "valuesToMove": 12,
+  "plainTextToConvert": { "current": 10, "earlierVersions": 1, "deleted": 1 },
+  "relaxedCardinalities": [
+    { "class": "http://api.example.org/ontology/0001/anything/v2#Thing", "cardinality": "0-1", "guiOrder": 2 }
+  ],
+  "warnings": [
+    "The property will no longer exist. Saved queries and clients that use it stop working."
+  ],
+  "refusals": [],
+  "converted": 0,
+  "moved": 0,
+  "ontologyChanged": false
+}
+```
+
+### Status codes
+
+| Situation | Status |
+| --- | --- |
+| The lift ran, or the dry run reported (a dry run also answers `200` with refusals) | `200` |
+| The request is malformed, a real run was refused, or values were written meanwhile | `400` |
+| No token, or an invalid one | `401` |
+| Not a `SystemAdmin`, unknown project, or the ontology of the property belongs to another project | `403` |
+| Unknown ontology or property. A `fold` sent again after success answers `404` | `404` |
+| `lastModificationDate` is stale, or the ontology changed during the lift | `409` |
+| The data store could not answer | `500` |
+
+A `reparent` sent again after success answers `400`, because the property is already a description.
+
+Values are converted and moved outside the ontology lock. Other ontology writes wait only for the ontology change, not
+for the conversion. The ontology change takes the lock, checks the date again and surveys again. If values were
+written meanwhile, it answers `400`. Send the same request again. Value writes do not wait for the ontology lock, so
+a value can still be written between that survey and the change; after the change, the lift converts and moves such
+values too.
+
+### Re-run after a partial failure
+
+Every step of the lift can be repeated. If a request fails part-way, send the same request again. It finishes the
+lift. Send the current `lastModificationDate` of the ontology: if the ontology changed in the first attempt, read the
+new date first.
+
 ## Rollout order
 
 The [`serve-stored-xml`](../../04-publishing-deployment/configuration.md#serve-stored-xml) flag needs the backfill and the
