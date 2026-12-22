@@ -9,6 +9,7 @@ import { declaredMessageOf, reasonFromErrorBody } from './api-error-reason';
 import { ErrorReportingService } from './error-reporting.service';
 import { isUpdateRefusal } from './update-refusal';
 import { UserFeedbackError } from './user-feedback-error';
+import { isWriteOutcomeUnknown } from './write-outcome';
 
 @Injectable({
   providedIn: 'root',
@@ -166,6 +167,8 @@ export class AppErrorHandler implements ErrorHandler {
       // explanation for "contact support" on exactly the path that used to throw.
       const body = (error as AjaxError).response ?? (error as HttpErrorResponse).error;
       message = reasonFromErrorBody(body) ?? this._translateService.instant('core.errorHandler.contactSupport');
+    } else if (isWriteOutcomeUnknown(error)) {
+      message = this._translateService.instant('core.errorHandler.writeOutcomeUnknown');
     } else if (error.status === 504) {
       message = this._translateService.instant('core.errorHandler.timeout', { url });
     } else if (isUpdateRefusal(error)) {
