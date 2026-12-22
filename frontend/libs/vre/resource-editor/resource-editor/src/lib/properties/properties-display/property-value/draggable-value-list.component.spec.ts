@@ -1,5 +1,6 @@
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { CUSTOM_ELEMENTS_SCHEMA, ErrorHandler } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ReadResource, ReadValue, ResourcePropertyDefinition } from '@dasch-swiss/dsp-js';
 import { APIV2ApiService } from '@dasch-swiss/vre/3rd-party-services/open-api';
@@ -15,6 +16,7 @@ describe('DraggableValueListComponent', () => {
   let mockResourceFetcherService: jest.Mocked<Partial<ResourceFetcherService>>;
   let mockApiService: jest.Mocked<Partial<APIV2ApiService>>;
   let mockNotificationService: jest.Mocked<Partial<NotificationService>>;
+  const handleError = jest.fn();
 
   const mockValues = [
     {
@@ -69,6 +71,7 @@ describe('DraggableValueListComponent', () => {
         { provide: ResourceFetcherService, useValue: mockResourceFetcherService },
         { provide: APIV2ApiService, useValue: mockApiService },
         { provide: NotificationService, useValue: mockNotificationService },
+        { provide: ErrorHandler, useValue: { handleError } },
         provideTranslateService(),
       ],
     })
@@ -203,6 +206,25 @@ describe('DraggableValueListComponent', () => {
         'resourceEditor.resourceProperties.actions.reorderFailed',
         'error'
       );
+    });
+
+    it('should keep the new order and leave the message to the ErrorHandler when the outcome is unknown', () => {
+      const error = new HttpErrorResponse({
+        status: 504,
+        error: { errors: [{ code: 'write_outcome_unknown', message: 'Check before repeating it.' }] },
+      });
+      mockApiService.putV2ValuesOrder = jest.fn().mockReturnValue(throwError(() => error));
+      const emittedOrders: string[][] = [];
+      component.valuesChange.subscribe(values => emittedOrders.push(values.map(v => v.id)));
+
+      component.onDrop(mockDropEvent(0, 1));
+
+      const newOrder = ['http://rdfh.ch/0001/value-2', 'http://rdfh.ch/0001/value-1', 'http://rdfh.ch/0001/value-3'];
+      expect(handleError).toHaveBeenCalledWith(error);
+      expect(mockNotificationService.openSnackBar).not.toHaveBeenCalled();
+      expect(component.values.map(v => v.id)).toEqual(newOrder);
+      expect(emittedOrders).toEqual([newOrder]);
+      expect(component.reorderLoading).toBe(false);
     });
   });
 });
