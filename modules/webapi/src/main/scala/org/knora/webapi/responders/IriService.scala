@@ -44,16 +44,14 @@ final case class IriService(
    * Checks whether an entity is used in the triplestore (in data or ontologies).
    *
    * @param iri                 the IRI of the entity.
-   * @param ignoreKnoraConstraints    if `true`, ignores the use of the entity in Knora subject or object constraints.
    * @param ignoreRdfSubjectAndObject if `true`, ignores the use of the entity in `rdf:subject` and `rdf:object`.
    *
    * @return `true` if the entity is used.
    */
   def isEntityUsed(
     iri: SmartIri,
-    ignoreKnoraConstraints: Boolean = false,
     ignoreRdfSubjectAndObject: Boolean = false,
-  ): Task[Boolean] = triplestore.query(IsEntityUsedQuery.build(iri, ignoreKnoraConstraints, ignoreRdfSubjectAndObject))
+  ): Task[Boolean] = triplestore.query(IsEntityUsedQuery.build(iri, ignoreRdfSubjectAndObject))
 
   /**
    * Checks whether an instance of a class (or any of its sub-classes) exists.

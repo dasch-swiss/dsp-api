@@ -93,8 +93,6 @@ object BadRequestException {
   def apply(e: UserServiceError): BadRequestException          = BadRequestException(e.message)
   def invalidQueryParamValue(key: String): BadRequestException =
     BadRequestException(s"Invalid value for query parameter '$key'")
-  def missingQueryParamValue(key: String): BadRequestException =
-    BadRequestException(s"Missing query parameter '$key'")
 
   implicit val codec: JsonCodec[BadRequestException] = DeriveJsonCodec.gen[BadRequestException]
 }

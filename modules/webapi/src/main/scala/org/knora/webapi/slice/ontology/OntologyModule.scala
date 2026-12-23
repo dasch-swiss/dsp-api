@@ -8,7 +8,6 @@ import zio.URLayer
 import zio.ZLayer
 
 import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.domain.service.CardinalityService
 import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
@@ -25,7 +24,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 object OntologyModule { self =>
 
-  type Dependencies = IriConverter & IriService & StringFormatter & TriplestoreService
+  type Dependencies = IriConverter & StringFormatter & TriplestoreService
 
   // This module exposes StandoffEntityInfoService, a lean OntologyCache-only standoff lookup that standoff
   // callers (StandoffMappingService, StandoffTagUtilV2) depend on instead of the full responder.

@@ -1334,10 +1334,14 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
     Row[OntologyFixture](
       "GET /v2/ontologies/canreplacecardinalities/{resourceClassIri}",
       projectAdminOutcomes,
-      prepare = ontologyWithClass,
+      prepare = ontologyWithCardinality,
       send = (onto, user) =>
         TestApiClient
-          .getJsonLd(uri"/v2/ontologies/canreplacecardinalities/${classOf(onto)}", user, identity)
+          .getJsonLd(
+            uri"/v2/ontologies/canreplacecardinalities/${classOf(onto)}?propertyIri=${propertyOf(onto)}&newCardinality=1",
+            user,
+            identity,
+          )
           .map(_.code),
       readBack = None,
     ),
