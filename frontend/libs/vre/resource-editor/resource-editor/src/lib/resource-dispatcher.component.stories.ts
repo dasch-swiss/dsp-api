@@ -159,9 +159,8 @@ const sharedProviders = [
       getAdminProjectsShortcodeProjectshortcodeLegalInfoLicenses: () => of({ licenses: [] }),
     },
   },
-  // The ResourceFetcherService is provided by an ancestor in production. The
-  // dispatcher itself does not inject it, but the subtree (ResourceHeader etc.)
-  // does. A minimal stub keeps observable subscriptions happy without driving
+  // The ResourceFetcherService is provided by an ancestor in production, for the
+  // dispatcher and its subtree (ResourceHeader etc.). A minimal stub keeps observable subscriptions happy without driving
   // any state changes.
   {
     provide: ResourceFetcherService,
@@ -171,6 +170,7 @@ const sharedProviders = [
       attachedUser$: of({ givenName: 'Jane', familyName: 'Doe', username: 'jane.doe' }),
       resource$: NEVER,
       scrollToTop$: NEVER,
+      incomingResourceGone$: NEVER,
       descriptionsEnabled$: of(false),
     },
   },

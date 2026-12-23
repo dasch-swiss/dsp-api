@@ -71,7 +71,7 @@ export class EraseButtonComponent {
       .afterClosed()
       .subscribe(response => {
         if (response) {
-          this._resourceFetcherService.resourceErased(this.resource.id);
+          this._resourceFetcherService.resourceErased(this.resource);
           this.erased.emit();
         }
       });
