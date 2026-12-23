@@ -28,7 +28,7 @@ import { BehaviorSubject, catchError, combineLatest, filter, map, Observable, of
     } @else if (!resources && loading()) {
       <app-progress-indicator />
     } @else if (resources) {
-      @if (resources.length === 0) {
+      @if (resources.length === 0 && !keepsViewer()) {
         <app-centered-box>
           <app-no-results-found [message]="noResultMessage" />
         </app-centered-box>
@@ -38,7 +38,8 @@ import { BehaviorSubject, catchError, combineLatest, filter, map, Observable, of
           [searchKeyword]="query"
           [showProjectShortname]="showProjectShortname"
           [showResourceClass]="true"
-          [loading]="loading()" />
+          [loading]="loading()"
+          (afterResourceDeleted)="onResourceDeleted($event)" />
       }
     }
   `,
@@ -52,6 +53,7 @@ export class SearchResultComponent implements OnChanges {
 
   readonly loading = signal(true);
   readonly failed = signal(false);
+  readonly keepsViewer = signal(false);
   /** dsp-api's own account of the failure, when it gave one fit to show. */
   readonly failureReason = signal<string | undefined>(undefined);
 
@@ -81,8 +83,14 @@ export class SearchResultComponent implements OnChanges {
   ngOnChanges() {
     this.loading.set(true);
     this.failed.set(false);
+    this.keepsViewer.set(false);
 
     this.resources$ = this._retrySubject.pipe(switchMap(() => this._search$()));
+  }
+
+  onResourceDeleted({ viewerIsEmpty }: { viewerIsEmpty: boolean }) {
+    this.keepsViewer.set(!viewerIsEmpty);
+    this._retrySubject.next();
   }
 
   onRetry() {
@@ -139,6 +147,7 @@ export class SearchResultComponent implements OnChanges {
         this.failureReason.set(userFacingReason(error));
         this.loading.set(false);
         this.failed.set(true);
+        this.keepsViewer.set(false);
         // Last, so the failure state is committed before the global handler runs and a throw there
         // cannot bring the eternal spinner back (DEV-6872). It would still error this stream and
         // leave retry dead, which is why `AppErrorHandler.handleError` is written not to throw.

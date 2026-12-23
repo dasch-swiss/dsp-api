@@ -179,4 +179,66 @@ describe('SearchResultComponent — search failure handling (DEV-6866)', () => {
     expect(doFulltextSearch).toHaveBeenCalledTimes(2);
     sub.unsubscribe();
   });
+
+  it('searches again without clearing the list when a resource was deleted', () => {
+    const { component, resourceResult } = renderComponent();
+    const emitted: (ReadResource[] | null)[] = [];
+    const sub = component.resources$.subscribe(value => emitted.push(value));
+    doFulltextSearch.mockReturnValue(of({ resources: [] }));
+    doFulltextSearchCountQuery.mockReturnValue(of({ numberOfResults: 0 }));
+
+    component.onResourceDeleted({ viewerIsEmpty: false });
+
+    expect(emitted).toEqual([[resource], []]);
+    expect(resourceResult.numberOfResults).toBe(0);
+    sub.unsubscribe();
+  });
+
+  it('goes to the last page left when the page on screen no longer exists', () => {
+    doFulltextSearchCountQuery.mockReturnValue(of({ numberOfResults: 26 }));
+    const { component, resourceResult } = renderComponent();
+    const sub = component.resources$.subscribe();
+    resourceResult.updatePageIndex(1);
+    doFulltextSearchCountQuery.mockReturnValue(of({ numberOfResults: 25 }));
+
+    component.onResourceDeleted({ viewerIsEmpty: false });
+
+    expect(doFulltextSearch.mock.calls.at(-1)?.[1]).toBe(0);
+    expect(component.loading()).toBe(false);
+    sub.unsubscribe();
+  });
+
+  describe('when the only result was deleted', () => {
+    const deleteOnlyResult = (viewerIsEmpty: boolean) => {
+      const { component } = renderComponent();
+      const sub = component.resources$.subscribe();
+      doFulltextSearch.mockReturnValue(of({ resources: [] }));
+      doFulltextSearchCountQuery.mockReturnValue(of({ numberOfResults: 0 }));
+      component.onResourceDeleted({ viewerIsEmpty });
+      return { component, sub };
+    };
+
+    it('keeps the viewer with its message on screen', () => {
+      const { component, sub } = deleteOnlyResult(false);
+
+      expect(component.keepsViewer()).toBe(true);
+      sub.unsubscribe();
+    });
+
+    it('says that there are no results when the viewer has nothing left to show', () => {
+      const { component, sub } = deleteOnlyResult(true);
+
+      expect(component.keepsViewer()).toBe(false);
+      sub.unsubscribe();
+    });
+
+    it('says that a new search has no results', () => {
+      const { component, sub } = deleteOnlyResult(false);
+
+      component.ngOnChanges();
+
+      expect(component.keepsViewer()).toBe(false);
+      sub.unsubscribe();
+    });
+  });
 });
