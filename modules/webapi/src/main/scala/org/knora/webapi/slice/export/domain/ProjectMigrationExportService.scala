@@ -68,16 +68,9 @@ final class ProjectMigrationExportService(
       .foldCauseZIO(
         cause =>
           ZIO.logErrorCause(s"${task.id}: Export failed for project ${task.projectIri}", cause) *>
-            exports.fail(task.id, failureMessage(cause)),
+            exports.fail(task.id, TaskFailure.message("export", cause)),
         _ => ZIO.logInfo(s"${task.id}: Export completed for project ${task.projectIri}"),
       )
-
-  private def failureMessage(cause: Cause[Throwable]): String =
-    (cause.failures ++ cause.defects).headOption match {
-      case Some(e) if DiskSpace.isDiskFull(e) => DiskSpace.DiskFullMessage
-      case Some(e)                            => Option(e.getMessage).getOrElse(e.getClass.getSimpleName)
-      case None                               => "The export was interrupted."
-    }
 
   private def doExport(
     project: KnoraProject,
@@ -99,34 +92,23 @@ final class ProjectMigrationExportService(
         _ <- collectOntologyGraphs(taskId, project, rdfPath) <&>
                collectProjectDataGraph(taskId, project, rdfPath) <&>
                collectAdmin.when(includeAdmin)
-        rdfSize     <- Files.list(rdfPath).mapZIO(Files.size).runSum
-        _           <- exports.makeRoom(assetsSize + rdfSize)
-        assetResult <- exportAssets(taskId, project.shortcode, tempPath / "assets" / "assets.zip", skipAssets)
-        zipFile     <- createBagItZip(taskId, rdfPath, assetResult, project.id)
-        size        <- Files.size(zipFile)
+        rdfSize <- Files.list(rdfPath).mapZIO(Files.size).runSum
+        _       <- exports.makeRoom(assetsSize + rdfSize)
+        zipFile <- if (skipAssets) createBagItZip(taskId, rdfPath, BagAssets.Skipped, None, project.id)
+                   else packWithAssets(taskId, project, rdfPath)
+        size <- Files.size(zipFile)
       } yield size
     }
 
-  private def exportAssets(
-    taskId: DataTaskId,
-    shortcode: KnoraProject.Shortcode,
-    targetPath: Path,
-    skipAssets: Boolean,
-  ): Task[Option[Path]] =
-    if (skipAssets) ZIO.none
-    else
-      for {
-        _      <- ZIO.logInfo(s"$taskId: Exporting assets for project '$shortcode' from ingest")
-        _      <- Files.createDirectories(targetPath.parent.get)
-        result <- dspIngestClient.exportProject(shortcode, targetPath)
-        _      <- result match {
-               case Some(_) => ZIO.logInfo(s"$taskId: Assets exported to '$targetPath'")
-               case None    =>
-                 ZIO.logWarning(
-                   s"$taskId: No assets found for project '$shortcode' on ingest, continuing without assets",
-                 )
-             }
-      } yield result
+  private def packWithAssets(taskId: DataTaskId, project: KnoraProject, rdfPath: Path): Task[Path] =
+    dspIngestClient.withAssetFolder(project.shortcode) {
+      case Some(folder) =>
+        val entry = PayloadEntry.Directory("assets", folder, Compression.Store)
+        createBagItZip(taskId, rdfPath, BagAssets.Included, Some(entry), project.id)
+      case None =>
+        ZIO.logWarning(s"$taskId: No assets found for project '${project.shortcode}', continuing without assets") *>
+          createBagItZip(taskId, rdfPath, BagAssets.Absent, None, project.id)
+    }
 
   private def collectOntologyGraphs(taskId: DataTaskId, project: KnoraProject, rdfPath: Path) = for {
     graphs <- projectService.getOntologyGraphsForProject(project)
@@ -216,18 +198,16 @@ final class ProjectMigrationExportService(
   private def createBagItZip(
     taskId: DataTaskId,
     rdfPath: Path,
-    assetZipPath: Option[Path],
+    assets: BagAssets,
+    assetEntry: Option[PayloadEntry],
     projectIri: ProjectIri,
-  ) =
+  ): Task[Path] =
     for {
       zipFile      <- storage.exportBagItZipPath(taskId)
       externalHost <- AppConfig.knoraApi(_.externalHost)
       _            <- ZIO.logInfo(s"$taskId: Writing export $zipFile")
-      // The inner assets.zip is already compressed, so store it (kills the double-deflate); rdf/ N-Quads
-      // are verbose and compress well, so keep them on Deflate.
-      assetEntries = assetZipPath.map(p => PayloadEntry.File("assets/assets.zip", p, Compression.Store)).toList
-      _           <- BagIt.create(
-             PayloadEntry.Directory("rdf", rdfPath, Compression.Deflate) :: assetEntries,
+      _            <- BagIt.create(
+             PayloadEntry.Directory("rdf", rdfPath, Compression.Deflate) :: assetEntry.toList,
              zipFile,
              bagInfo = Some(
                BagInfo(
@@ -238,6 +218,7 @@ final class ProjectMigrationExportService(
                    ("KnoraBase-Version", s"$KnoraBaseVersion"),
                    ("Dsp-Api-Version", BuildInfo.version),
                    ("Source-Server", externalHost),
+                   assets.field,
                  ),
                ),
              ),

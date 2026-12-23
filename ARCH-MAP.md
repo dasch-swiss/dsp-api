@@ -69,7 +69,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `FusekiAvailability` and runs its probe loop over `TriplestoreService.probeConnection`); ingest (in-process,
     `LayersLive` wires `IngestModule` and ingest's settings, `IngestModule.configLayer` (and webapi-security's
     `LoggedOutTokensLive.layer`, which `IngestModule` needs), and `Main.run` calls
-    `IngestModule.deleteLeftoverTempFolders` through `IngestModule.Internals`); sipi (build time, the image
+    `IngestModule.deleteLeftovers` through `IngestModule.Internals`); sipi (build time, the image
     layers its `runtime_fs`; remote-owned in the `docker-compose.yml` dev stack), fuseki (remote-owned, dev
     stack); frontend (remote-owned, dev stack only: `docker-compose.yml`'s `app` service runs the published
     `daschswiss/dsp-app` image with `app-config.dev.json` as its config); testkit (test scope:
@@ -1633,7 +1633,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Key entities**: `ProjectMigrationExportService`, `ProjectMigrationImportService`,
     `ProjectMigrationImportValidator`, `ProjectDataImportService`, `ProjectMigrationStorageService`,
     `ProjectDataImportStorageService`, `DataTaskStorage`, `DataTaskState`, `DataTaskPersistence`,
-    `ExportStore`, `ExportRetention`, `ExportKind`, `DiskSpace`,
+    `ExportStore`, `ExportRetention`, `ExportKind`, `DiskSpace`, `BagAssets`, `TaskFailure`,
     `FilesystemDataTaskPersistence`, `CurrentDataTask`, `DataTaskId`, `DataTaskStatus`, `TaskCreator`,
     `AdminDataQuery`, `AdminUsersQuery`, `PermissionDataQuery`, `ReferencedUserIrisQuery`, `AdminModelScoping`,
     `ProjectDataGraphExistsQuery`, `ProjectListNodesQuery`, `ExportService`, `FindResourcesService`,
@@ -1667,7 +1667,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-common (`ServiceName` for `TaskCreator`), webapi-infrastructure (`CsvService`), webapi-app
     (`AppConfig`), webapi-api (inverted and cyclic), bagit,
     shacl-validator, sparql-builder (`sparql"..."` in every query builder), ingest (in-process for
-    `swiss.dasch.domain.AssetInfoService` and, through `DspIngestClient`, asset export and import),
+    `swiss.dasch.domain.AssetInfoService` and, through `DspIngestClient`, reading and placing a project's asset folder),
     build-toolchain.
 - **Used by**: webapi-api, webapi-app, testkit, test-it, test-e2e.
 - **Boundary rules**:
@@ -1716,6 +1716,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - webapi-export must not import webapi-api - enforcement: docs-only. Currently violated by `ExportService`
         importing `slice.api.v3.export.{FileLink, LegalInfo, MetadataRecord}` and `Models.scala` importing
         `slice.api.admin.Codecs`, while webapi-api imports webapi-export back, forming a cycle.
+    - A migration import places the assets before it uploads the RDF data, and every failure, defects and
+        interruption included, ends the task as failed - enforcement: static-analysis
+        (`ProjectMigrationImportServiceSpec`).
     - Outside callers use `ExportModule.Provided`, not the slice's task-state internals - enforcement:
         docs-only. Currently violated by `V3ProjectsEndpoints`, `V3ProjectsRestService` and `ExportServiceAudit`
         importing `CurrentDataTask`, `DataTaskId`, `DataTaskStatus`, `TaskCreator` and the raw error case classes;
@@ -1753,8 +1756,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `triplestore.uploadNQuads` here plus the webapi-admin repos, webapi-ontology and webapi-resources.
         After a migration import, `ProjectMigrationImportService` triggers `OntologyCache.refreshCache()`, whose
         owner is webapi-ontology; the data-graph import does not refresh it.
-    - The ingest asset store, multi-writer: `DspIngestClient.importProject` here plus ingest's own upload
-        path.
+    - The ingest asset store, reached only through `DspIngestClient`. Reads: `assetsSizeInBytes` and
+        `withAssetFolder` for an export, `assetsBaseFolder` (for the disk check) and `ensureAssetsPlaceable` for an
+        import. Writes: `placeAssets` and `confirmAssets`; ingest owns them. The effect passed to `withAssetFolder`
+        holds one of ingest's permits, so it must not call ingest - enforcement: docs-only.
     - `ProjectExportService` in webapi-admin overlaps functionally, exporting the same four graph families as
         TriG for `/admin/projects/.../export`, but shares no code with `ProjectMigrationExportService`.
     - `ProjectMigrationImportValidator` loads `knora-ontologies/*.ttl` and
@@ -1903,6 +1908,7 @@ status: planned
     it and serves its endpoints under `/ingest/`. It runs in the API process and image and has no server or
     image of its own.
 - **Key entities**: `IngestService`, `BulkIngestService`, `ImportService`, `ProjectService`, `StorageService`,
+    `AssetPlacementService`,
     `StorageServiceLive`, `AssetInfoService`, `AssetInfoServiceLive`, `AssetRef`, `AssetId`,
     `StillImageService`, `MovingImageService`, `SipiClient`, `SipiClientLive`, `CommandExecutorLive`,
     `IngestExecutor`, `ReportService`, `MaintenanceActionsLive`, `CsvService`, `FileChecksumServiceLive`,
@@ -1917,7 +1923,7 @@ status: planned
     declares a webapi `Policy` (`IngestServerEndpoints.policyOf`) and carries `ClosesOnUnreadBody`. In
     process: `IngestModule.layer` provides `AssetInfoService`, webapi-admin's `DspIngestClient` and the opaque
     `IngestModule.Internals` token; `IngestModule.endpointsLayer` turns `Internals`, `AssetPermissionsCache`
-    and `Authenticator` into `IngestServerEndpoints`; `IngestModule.deleteLeftoverTempFolders` (through
+    and `Authenticator` into `IngestServerEndpoints`; `IngestModule.deleteLeftovers` (through
     `IngestModule.Internals`, which is in `LayersLive.Environment`) is called once by `Main.run`; ingest's
     `FetchAssetPermissions` port is implemented in webapi-admin, and its `LoggedOutTokenCheck` port by the
     gateway `slice/ingest/gateways/LoggedOutTokenCheckLive` over webapi-security's `LoggedOutTokens` contract.
@@ -1990,6 +1996,13 @@ status: planned
         `deleteLeftoverTempFolders` deletes the dated folders an earlier process left and nothing else
         (`import/<shortcode>/` bulk-ingest staging outlives a process). It is safe only before routes are installed
         and with one process per temp folder (the deploy stops the old container first) - enforcement: docs-only.
+    - Assets of a migration import: `AssetPlacementService` copies into `.import-<shortcode>` in the asset folder,
+        writes the marker `.imported-<shortcode>` with the project IRI and renames into place. It replaces existing
+        files only if the marker names the same project; a successful import deletes the marker, and
+        the start deletes only `.import-<shortcode>` - enforcement: static-analysis (`AssetPlacementServiceSpec`).
+        A marker can outlive its import, so every erase of a project through the API deletes it before anything else,
+        also when the assets stay, and fails if it cannot. Otherwise a later import would replace the kept assets -
+        enforcement: static-analysis (`ProjectEraseServiceSpec`, `AssetPlacementServiceSpec`).
     - `IngestService` removes a half-ingested asset with `onError`, so an interrupted ingest (a drain) is cleaned
         up too, not only a failed one - enforcement: review (`IngestServiceSpec`).
     - Wiring: shared inventory. New services go in `IngestModule`'s layer list; HTTP-exposed ones also go in the
@@ -1999,8 +2012,9 @@ status: planned
     - Asset bytes and derivatives on disk under `INGEST_STORAGE_ASSET_DIR`, multi-writer through
         `StorageServiceLive`: `IngestService`, `StillImageService` and `MovingImageService` per asset (plus
         `MaintenanceActionsLive.applyTopLeftCorrections` through `StillImageService`, which leaves `<image>.bak`);
-        `ImportServiceLive.importZipFile` deletes and replaces a whole project folder (via `/ingest/.../import`
-        and webapi-admin's `DspIngestClientLive.importProject`); `ProjectService.deleteProject` erases one.
+        `ImportServiceLive.importZipFile` deletes and replaces a whole project folder (via `/ingest/.../import`);
+        `AssetPlacementService` places one for webapi-admin's `DspIngestClientLive.placeAssets`, with the hidden
+        `.import-<shortcode>` and `.imported-<shortcode>` beside it; `ProjectService.deleteProject` erases one.
     - The `<assetId>.info` JSON sidecar per asset, single writer `AssetInfoServiceLive` (`save`,
         `updateAssetInfoForDerivative`, `updateSizes`, `backfillOriginalMimeType`, all through
         `StorageService.saveJsonFile`), called by ingest and `MaintenanceActionsLive.updateAssetMetadata`, and in
@@ -2179,11 +2193,10 @@ status: planned
 - **Key entities**: `BagIt`, `BagItError`, `Bag`, `BagInfo`, `PayloadOxum`, `Manifest`, `ManifestEntry`,
     `PayloadPath`, `PayloadEntry`, `Compression`, `ChecksumAlgorithm`, `ExtractionLimits`, `BagCreator`,
     `BagReader`, `BagValidator`, `PathSecurity`
-- **Public interface**: `BagIt.create`, `BagIt.readAndValidateZip` (it takes no limits parameter, so every
-    external caller gets `ExtractionLimits.default`); the domain types `Bag`, `BagInfo`, `PayloadOxum`,
+- **Public interface**: `BagIt.create`, `BagIt.readAndValidateZip` (`ExtractionLimits.default` unless the
+    caller passes limits), `BagIt.uncompressedSize`; the domain types `Bag`, `BagInfo`, `PayloadOxum`,
     `Manifest`, `ManifestEntry`, `PayloadPath` (opaque, validated via `apply`), `PayloadEntry` and
-    `Compression`; `ChecksumAlgorithm` with `computeDigest` and `fromBagitName`; `ExtractionLimits` (a public
-    type that only `internal/BagReader.readFromZip` accepts); the `BagItError` ADT. Everything under
+    `Compression`; `ChecksumAlgorithm` with `computeDigest` and `fromBagitName`; `ExtractionLimits`; the `BagItError` ADT. Everything under
     `internal/*` is implementation-private.
 - **Local-context kit**:
     - `modules/bagit/BUILD.bazel`
@@ -2199,14 +2212,15 @@ status: planned
     (`ImportService`, `ProjectService`), test-e2e (`ProjectMigrationExportE2ESpec`,
     `ExportServiceIdentityE2ESpec`, `ValueHasXmlOnResourceCreateE2ESpec`).
 - **Boundary rules**:
-    - `internal/*` is reached only through `BagIt.create` and `BagIt.readAndValidateZip`; no cross-module
+    - `internal/*` is reached only through the `BagIt` object; no cross-module
         reach-ins observed - enforcement: docs-only (there is no Bazel visibility restriction on `internal/`).
     - `PayloadPath` values can only be constructed via `PathSecurity.validateEntryName`, blocking zip-slip and
         path-traversal entries - enforcement: structure (opaque type with a restricted constructor path).
-    - Extraction is bounded by `ExtractionLimits` (max total bytes, entry count, single-entry size) to prevent
-        zip-bomb denial of service during `readAndValidateZip`; through the public API the bound is always
-        `ExtractionLimits.default`, not caller-tunable - enforcement: static-analysis (`BagReaderSpec` pins
-        each limit).
+    - Extraction is bounded by `ExtractionLimits` (max total bytes, entry count, single-entry size, size of a
+        payload manifest and of any other tag file) to prevent zip-bomb denial of service during
+        `readAndValidateZip`. Only the migration import passes other limits. Its total is the free disk space less
+        the reserve, because the sizes a zip states can be false - enforcement: static-analysis (`BagReaderSpec`
+        pins each limit, `ProjectMigrationImportServiceSpec` the total); that no other caller raises them: review.
     - Wiring: no shared inventory. This is a leaf Bazel target added once as a `deps` entry in each consumer's
         own `BUILD.bazel`.
 - **Durable state**: the output bag `.zip` written by `BagCreator`, single writer, path supplied by the

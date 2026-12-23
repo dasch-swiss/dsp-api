@@ -155,6 +155,9 @@ object ProjectExportTestSupport {
 
   /** Validates the bag and returns the content of each payload file by its path below `data/`. */
   def readPayload(zipBytes: Array[Byte]): Task[Map[String, String]] =
+    readPayloadBytes(zipBytes).map(_.map { case (path, content) => path -> new String(content.toArray, "UTF-8") })
+
+  def readPayloadBytes(zipBytes: Array[Byte]): Task[Map[String, Chunk[Byte]]] =
     ZIO.scoped {
       for {
         tempDir       <- Files.createTempDirectoryScoped(Some("export-payload"), Seq.empty)
@@ -162,9 +165,7 @@ object ProjectExportTestSupport {
         _             <- Files.writeBytes(zipPath, Chunk.fromArray(zipBytes))
         result        <- BagIt.readAndValidateZip(zipPath, Some(tempDir)).mapError(e => failure(s"Invalid export zip: $e"))
         (bag, bagRoot) = result
-        contents      <- ZIO.foreach(bag.payloadFiles)(p =>
-                      Files.readAllBytes(bagRoot / "data" / p.value).map(b => p.value -> new String(b.toArray, "UTF-8")),
-                    )
+        contents      <- ZIO.foreach(bag.payloadFiles)(p => Files.readAllBytes(bagRoot / "data" / p.value).map(p.value -> _))
       } yield contents.toMap
     }
 }

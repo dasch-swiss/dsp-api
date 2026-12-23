@@ -40,6 +40,11 @@ For more information, see the [project migration documentation](../03-endpoints/
 Operators must set `KNORA_WEBAPI_STORAGE_DIR` to a folder on a mounted volume.
 See [Moving to the storage location](storage-location.md).
 
+### Planned: Project exports with individual asset files
+
+An export of this version must not be imported by an older version: the project would arrive without its assets.
+See [Project Exports with Individual Asset Files](export-format.md).
+
 ### Planned: Removal of `knora-base:isSequenceOf` and `knora-base:hasSequenceBounds`
 
 If you have used `knora-base:isSequenceOf` and `knora-base:hasSequenceBounds` in your data,
