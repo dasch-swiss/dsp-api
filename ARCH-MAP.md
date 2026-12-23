@@ -293,6 +293,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/package.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/StringFormatter.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/OntologyConstants.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/messages/SmartIris.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/ValuesValidator.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/util/*.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/util/rdf/**`
@@ -321,7 +322,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     endpoint base, and the JVM-wide IRI write lock. Nominally Foundation primitives plus RDF platform, in
     practice it also carries Permission policy, HTTP delivery, Identity and Access and parts of Data Model
     and Resources and Values. This is the "false foundation" that MODULARIZATION-PLAN.md Phase 1 dissolves.
-- **Key entities**: `SmartIri`, `StringFormatter`, `OntologyConstants`, `KnoraIris`, `ResourceIri`,
+- **Key entities**: `SmartIri`, `SmartIris`, `StringFormatter`, `OntologyConstants`, `KnoraIris`, `ResourceIri`,
     `ValueIri`, `StandoffMappingIri`, `ArkUrls`, `IriConverter`, `InternalIri`, `Value`, `StringValue`, `WithFrom`,
     `LanguageCode`, `ServiceName`, `BaseEndpoints`, `AuthorizationRestService`, `KnoraResponseRenderer`,
     `PredicateObjectMapper`, `Repository`, `CrudRepository`, `IriLocker`, `IriService`,
@@ -439,10 +440,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `StringFormatter.generalInstance`, a global `private var`, has two writers: `StringFormatter.live` (through
         `init`) and `initForTest`. Both check and set under `synchronized`, so the first caller in a JVM wins and
         a later call keeps that instance, configured or not.
-    - `StringFormatter.smartIriCache`, single writer `getOrCacheSmartIri`.
+    - `StringFormatter.smartIriCache`, single writer `getOrCacheSmartIri`. All instances share it, and a cached
+        `SmartIri` keeps the instance that made it. The instance without a hostname
+        (`getInstanceForConstantOntologies`) therefore converts constants only: `SmartIris` and the two
+        `KnoraBaseToApiV2*TransformationRules`. `SmartIrisSpec` fails if `SmartIris` holds the IRI of a project
+        ontology.
     - No Fuseki named graph is owned here; `IriService` only reads, and `FileUtil` writes caller-supplied
         paths.
-    - `OntologyConstants` (1117 lines) mixes generic vocabulary (`Rdf`, `Rdfs`, `Owl`, `Xsd`, `SchemaOrg`)
+    - `OntologyConstants` (1095 lines) mixes generic vocabulary (`Rdf`, `Rdfs`, `Owl`, `Xsd`, `SchemaOrg`)
         with context-owned vocabulary (`KnoraBase`, `KnoraAdmin`, `KnoraApiV2Complex`, `KnoraApiV2Simple`,
         `Standoff`, `NamedGraphs`, `Fuseki`).
     - `IriConverterLiveSpec` and the shared fixture `IriTestConstants` (used by seven specs) live under

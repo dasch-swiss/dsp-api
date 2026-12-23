@@ -667,7 +667,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       readResources: ReadResourcesService,
       listsResponder: ListsResponder,
       csvService: CsvService,
-      sf: StringFormatter,
       arkUrls: ArkUrls,
       appConfig: AppConfig,
       assetInfoService: AssetInfoService,
@@ -679,7 +678,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
         stubFindResources,
         listsResponder,
         csvService,
-        sf,
         arkUrls,
         appConfig,
         assetInfoService,
@@ -761,7 +759,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sf             <- ZIO.service[StringFormatter]
           arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
@@ -777,7 +774,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               readStub,
               listsResponder,
               csvService,
-              sf,
               arkUrls,
               configured,
               assetInfoSvc,
@@ -797,7 +793,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sf             <- ZIO.service[StringFormatter]
           arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
@@ -812,7 +807,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               readStub,
               listsResponder,
               csvService,
-              sf,
               arkUrls,
               appConfig,
               assetInfoSvc,
@@ -831,7 +825,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sf             <- ZIO.service[StringFormatter]
           arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
@@ -843,7 +836,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               readStub,
               listsResponder,
               csvService,
-              sf,
               arkUrls,
               appConfig,
               assetInfoSvc,
@@ -874,7 +866,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sf             <- ZIO.service[StringFormatter]
           arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
@@ -887,7 +878,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               failingFindResources,
               listsResponder,
               csvService,
-              sf,
               arkUrls,
               appConfig,
               assetInfoSvc,
@@ -939,7 +929,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sfSvc          <- ZIO.service[StringFormatter]
           arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
@@ -961,7 +950,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               legalFindResources,
               listsResponder,
               csvService,
-              sfSvc,
               arkUrls,
               appConfig,
               assetInfoSvc,
@@ -1000,7 +988,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sfSvc          <- ZIO.service[StringFormatter]
           arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
@@ -1028,7 +1015,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               noLegalFindResources,
               listsResponder,
               csvService,
-              sfSvc,
               arkUrls,
               appConfig,
               assetInfoSvc,

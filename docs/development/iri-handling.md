@@ -107,6 +107,25 @@ private val resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing")
 assertTrue(actual.iri == ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"))
 ```
 
+### 7. For a fixed IRI, use `SmartIris`
+
+In main code, never convert a constant with `.toSmartIri`. The object `SmartIris` holds the IRIs of the built-in
+ontologies and the standard vocabularies as ready `SmartIri` values, so the code needs no `StringFormatter` for them.
+A constant that is missing is added there, built from the string in `OntologyConstants` (or, for `salsah-gui`, in
+`dsp.constants.SalsahGui`). It must not belong to a project ontology (`SmartIrisSpec`);
+[Smart IRIs](../05-internals/design/api-v2/smart-iris.md#implementation) explains why.
+
+```scala
+// BAD
+OntologyConstants.KnoraBase.IsDeleted.toSmartIri
+
+// GOOD
+SmartIris.KnoraBase.IsDeleted
+```
+
+The two `KnoraBaseToApiV2…TransformationRules` are the exception: they convert their lists, and the strings they give
+to the builders, themselves, with the same `StringFormatter` as `SmartIris`.
+
 ## Summary by layer
 
 | Layer | Preferred | Error mapping |

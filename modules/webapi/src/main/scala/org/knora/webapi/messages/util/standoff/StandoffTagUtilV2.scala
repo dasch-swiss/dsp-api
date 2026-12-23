@@ -17,6 +17,7 @@ import org.knora.webapi.IRI
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.store.triplestoremessages.LiteralV2
@@ -98,6 +99,8 @@ final class StandoffTagUtilV2Live(standoffEntityInfoService: StandoffEntityInfoS
     requestingUser: User,
   ): Task[Vector[StandoffTagV2]] = {
 
+    val systemProperties: Set[IRI] = StandoffProperties.systemProperties.map(_.toString)
+
     val standoffClassIris: Set[SmartIri] = standoffAssertions.map { case (_, standoffTagAssertions: Map[IRI, String]) =>
       standoffTagAssertions(OntologyConstants.Rdf.Type).toSmartIri
     }.toSet
@@ -134,16 +137,14 @@ final class StandoffTagUtilV2Live(standoffEntityInfoService: StandoffEntityInfoS
 
                        // create a sequence of `StandoffTagAttributeV2` from the given attributes
                        val attributes: Seq[StandoffTagAttributeV2] =
-                         (standoffTagAssertions -- StandoffProperties.systemProperties - OntologyConstants.Rdf.Type).map {
+                         (standoffTagAssertions -- systemProperties - OntologyConstants.Rdf.Type).map {
                            case (propIri: IRI, value) =>
                              val propSmartIri                                   = propIri.toSmartIri
                              val propDef: ReadPropertyInfoV2                    = standoffEntities.standoffPropertyInfoMap(propSmartIri)
                              val propPredicates: Map[SmartIri, PredicateInfoV2] = propDef.entityInfoContent.predicates
 
                              // check if the given property has an object type constraint (linking property) or an object data type constraint
-                             if (
-                               propPredicates.contains(OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri)
-                             ) {
+                             if (propPredicates.contains(SmartIris.KnoraBase.ObjectClassConstraint)) {
 
                                // it is a linking property
                                // check if it refers to a resource or a standoff node
@@ -177,13 +178,11 @@ final class StandoffTagUtilV2Live(standoffEntityInfoService: StandoffEntityInfoS
                                  // it refers to a knora resource
                                  StandoffTagIriAttributeV2(standoffPropertyIri = propSmartIri, value = value)
                                }
-                             } else if (
-                               propPredicates.contains(OntologyConstants.KnoraBase.ObjectDatatypeConstraint.toSmartIri)
-                             ) {
+                             } else if (propPredicates.contains(SmartIris.KnoraBase.ObjectDatatypeConstraint)) {
 
                                // it is a data type property (literal)
                                val propDataType: PredicateInfoV2 =
-                                 propPredicates(OntologyConstants.KnoraBase.ObjectDatatypeConstraint.toSmartIri)
+                                 propPredicates(SmartIris.KnoraBase.ObjectDatatypeConstraint)
 
                                propDataType.objects.headOption match {
                                  case Some(SmartIriLiteralV2(SmartIri(OntologyConstants.Xsd.String))) =>
@@ -365,10 +364,10 @@ object StandoffTagUtilV2 {
             throw BadRequestException(s"no cardinality defined for attr '${attr.key}'")
           }
 
-          if (propPredicates.contains(OntologyConstants.KnoraBase.ObjectDatatypeConstraint.toSmartIri)) {
+          if (propPredicates.contains(SmartIris.KnoraBase.ObjectDatatypeConstraint)) {
             // property is a data type property
 
-            val propDatatypeConstraint = propPredicates(OntologyConstants.KnoraBase.ObjectDatatypeConstraint.toSmartIri)
+            val propDatatypeConstraint = propPredicates(SmartIris.KnoraBase.ObjectDatatypeConstraint)
 
             propDatatypeConstraint.objects.headOption match {
               case Some(SmartIriLiteralV2(SmartIri(OntologyConstants.Xsd.String))) =>
@@ -745,7 +744,7 @@ object StandoffTagUtilV2 {
           getDataTypeAttribute(standoffDefFromMapping, StandoffDataTypeClasses.StandoffLinkTag, standoffNodeFromXML)
 
         val internalLink: StandoffTagAttributeV2 = StandoffTagIriAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.StandoffTagHasLink.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.StandoffTagHasLink,
           value = StandoffStringUtil.validateStandoffLinkResourceReference(
             linkString,
             acceptStandoffLinksToClientIDs,
@@ -754,8 +753,7 @@ object StandoffTagUtilV2 {
         )
 
         val classSpecificProps =
-          cardinalities -- StandoffProperties.systemProperties.map(_.toSmartIri) -- StandoffProperties.linkProperties
-            .map(_.toSmartIri)
+          cardinalities -- StandoffProperties.systemProperties -- StandoffProperties.linkProperties
 
         val attributesV2: Seq[StandoffTagAttributeV2] = createAttributes(
           standoffDefFromMapping,
@@ -787,14 +785,12 @@ object StandoffTagUtilV2 {
           )
 
         val internalReference = StandoffTagInternalReferenceAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.StandoffTagHasInternalReference.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.StandoffTagHasInternalReference,
           value = getTargetIDFromInternalReference(internalReferenceString),
         )
 
-        val classSpecificProps = cardinalities -- StandoffProperties.systemProperties.map(
-          _.toSmartIri,
-        ) -- StandoffProperties.internalReferenceProperties
-          .map(_.toSmartIri)
+        val classSpecificProps =
+          cardinalities -- StandoffProperties.systemProperties -- StandoffProperties.internalReferenceProperties
 
         val attributesV2: Seq[StandoffTagAttributeV2] = createAttributes(
           standoffDefFromMapping,
@@ -822,15 +818,14 @@ object StandoffTagUtilV2 {
           getDataTypeAttribute(standoffDefFromMapping, StandoffDataTypeClasses.StandoffColorTag, standoffNodeFromXML)
 
         val colorValue = StandoffTagStringAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasColor.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.ValueHasColor,
           value = ValuesValidator
             .validateColor(colorString)
             .getOrElse(throw BadRequestException(s"Color invalid: $colorString")),
         )
 
         val classSpecificProps =
-          cardinalities -- StandoffProperties.systemProperties.map(_.toSmartIri) -- StandoffProperties.colorProperties
-            .map(_.toSmartIri)
+          cardinalities -- StandoffProperties.systemProperties -- StandoffProperties.colorProperties
 
         val attributesV2: Seq[StandoffTagAttributeV2] = createAttributes(
           standoffDefFromMapping,
@@ -858,7 +853,7 @@ object StandoffTagUtilV2 {
           getDataTypeAttribute(standoffDefFromMapping, StandoffDataTypeClasses.StandoffUriTag, standoffNodeFromXML)
 
         val uriValue = StandoffTagUriAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasUri.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.ValueHasUri,
           value = StandoffLinkUri
             .validate(uriString)
             .orElse(Option.when(uriString.startsWith("www."))(s"https://$uriString").flatMap(StandoffLinkUri.validate))
@@ -866,8 +861,7 @@ object StandoffTagUtilV2 {
         )
 
         val classSpecificProps =
-          cardinalities -- StandoffProperties.systemProperties.map(_.toSmartIri) -- StandoffProperties.uriProperties
-            .map(_.toSmartIri)
+          cardinalities -- StandoffProperties.systemProperties -- StandoffProperties.uriProperties
 
         val attributesV2: Seq[StandoffTagAttributeV2] = createAttributes(
           standoffDefFromMapping,
@@ -898,16 +892,14 @@ object StandoffTagUtilV2 {
         )
 
         val integerValue = StandoffTagIntegerAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasInteger.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.ValueHasInteger,
           value = ValuesValidator
             .validateInt(integerString)
             .getOrElse(throw BadRequestException(s"Integer value invalid: $integerString")),
         )
 
-        val classSpecificProps = cardinalities -- StandoffProperties.systemProperties.map(
-          _.toSmartIri,
-        ) -- StandoffProperties.integerProperties
-          .map(_.toSmartIri)
+        val classSpecificProps =
+          cardinalities -- StandoffProperties.systemProperties -- StandoffProperties.integerProperties
 
         val attributesV2: Seq[StandoffTagAttributeV2] = createAttributes(
           standoffDefFromMapping,
@@ -938,7 +930,7 @@ object StandoffTagUtilV2 {
         )
 
         val decimalValue = StandoffTagDecimalAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasDecimal.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.ValueHasDecimal,
           value = ValuesValidator
             .validateBigDecimal(decimalString)
             .getOrElse(
@@ -946,10 +938,8 @@ object StandoffTagUtilV2 {
             ),
         )
 
-        val classSpecificProps = cardinalities -- StandoffProperties.systemProperties.map(
-          _.toSmartIri,
-        ) -- StandoffProperties.decimalProperties
-          .map(_.toSmartIri)
+        val classSpecificProps =
+          cardinalities -- StandoffProperties.systemProperties -- StandoffProperties.decimalProperties
 
         val attributesV2: Seq[StandoffTagAttributeV2] = createAttributes(
           standoffDefFromMapping,
@@ -980,7 +970,7 @@ object StandoffTagUtilV2 {
         )
 
         val booleanValue = StandoffTagBooleanAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasBoolean.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.ValueHasBoolean,
           value = ValuesValidator
             .validateBoolean(booleanString)
             .getOrElse(
@@ -988,10 +978,8 @@ object StandoffTagUtilV2 {
             ),
         )
 
-        val classSpecificProps = cardinalities -- StandoffProperties.systemProperties.map(
-          _.toSmartIri,
-        ) -- StandoffProperties.booleanProperties
-          .map(_.toSmartIri)
+        val classSpecificProps =
+          cardinalities -- StandoffProperties.systemProperties -- StandoffProperties.booleanProperties
 
         val attributesV2: Seq[StandoffTagAttributeV2] = createAttributes(
           standoffDefFromMapping,
@@ -1030,7 +1018,7 @@ object StandoffTagUtilV2 {
         }
 
         val intervalStart = StandoffTagDecimalAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasIntervalStart.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.ValueHasIntervalStart,
           value = ValuesValidator
             .validateBigDecimal(interval(0))
             .getOrElse(
@@ -1039,7 +1027,7 @@ object StandoffTagUtilV2 {
         )
 
         val intervalEnd = StandoffTagDecimalAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasIntervalEnd.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.ValueHasIntervalEnd,
           value = ValuesValidator
             .validateBigDecimal(interval(1))
             .getOrElse(
@@ -1047,10 +1035,8 @@ object StandoffTagUtilV2 {
             ),
         )
 
-        val classSpecificProps = cardinalities -- StandoffProperties.systemProperties.map(
-          _.toSmartIri,
-        ) -- StandoffProperties.intervalProperties
-          .map(_.toSmartIri)
+        val classSpecificProps =
+          cardinalities -- StandoffProperties.systemProperties -- StandoffProperties.intervalProperties
 
         val attributesV2: Seq[StandoffTagAttributeV2] = createAttributes(
           standoffDefFromMapping,
@@ -1081,13 +1067,12 @@ object StandoffTagUtilV2 {
             .xsdDateTimeStampToInstant(timeStampString)
             .getOrElse(throw BadRequestException(s"Invalid timestamp: $timeStampString"))
         val timeStampAttr = StandoffTagTimeAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasTimeStamp.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.ValueHasTimeStamp,
           value = timeStamp,
         )
 
         val classSpecificProps =
-          cardinalities -- StandoffProperties.systemProperties.map(_.toSmartIri) -- StandoffProperties.timeProperties
-            .map(_.toSmartIri)
+          cardinalities -- StandoffProperties.systemProperties -- StandoffProperties.timeProperties
 
         val attributesV2: Seq[StandoffTagAttributeV2] = createAttributes(
           standoffDefFromMapping,
@@ -1117,35 +1102,34 @@ object StandoffTagUtilV2 {
         val dateValue = DateUtil.createJDNValueV1FromDateString(dateString)
 
         val dateCalendar = StandoffTagStringAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasCalendar.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.ValueHasCalendar,
           value = dateValue.calendar.toString,
         )
 
         val dateStart = StandoffTagIntegerAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasStartJDN.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.ValueHasStartJDN,
           value = dateValue.dateval1,
         )
 
         val dateEnd = StandoffTagIntegerAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasEndJDN.toSmartIri,
+          standoffPropertyIri = SmartIris.KnoraBase.ValueHasEndJDN,
           value = dateValue.dateval2,
         )
 
         val dateStartPrecision =
           StandoffTagStringAttributeV2(
-            standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasStartPrecision.toSmartIri,
+            standoffPropertyIri = SmartIris.KnoraBase.ValueHasStartPrecision,
             value = dateValue.dateprecision1.toString,
           )
 
         val dateEndPrecision =
           StandoffTagStringAttributeV2(
-            standoffPropertyIri = OntologyConstants.KnoraBase.ValueHasEndPrecision.toSmartIri,
+            standoffPropertyIri = SmartIris.KnoraBase.ValueHasEndPrecision,
             value = dateValue.dateprecision2.toString,
           )
 
         val classSpecificProps =
-          cardinalities -- StandoffProperties.systemProperties.map(_.toSmartIri) -- StandoffProperties.dateProperties
-            .map(_.toSmartIri)
+          cardinalities -- StandoffProperties.systemProperties -- StandoffProperties.dateProperties
 
         val attributesV2: Seq[StandoffTagAttributeV2] = createAttributes(
           standoffDefFromMapping,
@@ -1171,7 +1155,7 @@ object StandoffTagUtilV2 {
       case None =>
         // ignore the system properties since they are provided by StandoffUtil
         val classSpecificProps: Map[SmartIri, KnoraCardinalityInfo] =
-          cardinalities -- StandoffProperties.systemProperties.map(_.toSmartIri)
+          cardinalities -- StandoffProperties.systemProperties
 
         val attributesV2: Seq[StandoffTagAttributeV2] = createAttributes(
           standoffDefFromMapping,
@@ -1342,7 +1326,7 @@ object StandoffTagUtilV2 {
             .stringValue
 
           val conventionalAttributes = standoffTagV2.attributes.filterNot(attr =>
-            StandoffProperties.linkProperties.contains(attr.standoffPropertyIri.toString),
+            StandoffProperties.linkProperties.contains(attr.standoffPropertyIri),
           )
 
           convertStandoffAttributeTags(
@@ -1365,7 +1349,7 @@ object StandoffTagUtilV2 {
             .stringValue
 
           val conventionalAttributes = standoffTagV2.attributes.filterNot(attr =>
-            StandoffProperties.internalReferenceProperties.contains(attr.standoffPropertyIri.toString),
+            StandoffProperties.internalReferenceProperties.contains(attr.standoffPropertyIri),
           )
 
           convertStandoffAttributeTags(
@@ -1392,7 +1376,7 @@ object StandoffTagUtilV2 {
             .stringValue
 
           val conventionalAttributes = standoffTagV2.attributes.filterNot(attr =>
-            StandoffProperties.colorProperties.contains(attr.standoffPropertyIri.toString),
+            StandoffProperties.colorProperties.contains(attr.standoffPropertyIri),
           )
 
           convertStandoffAttributeTags(
@@ -1415,7 +1399,7 @@ object StandoffTagUtilV2 {
             .stringValue
 
           val conventionalAttributes = standoffTagV2.attributes.filterNot(attr =>
-            StandoffProperties.uriProperties.contains(attr.standoffPropertyIri.toString),
+            StandoffProperties.uriProperties.contains(attr.standoffPropertyIri),
           )
 
           convertStandoffAttributeTags(
@@ -1438,7 +1422,7 @@ object StandoffTagUtilV2 {
             .stringValue
 
           val conventionalAttributes = standoffTagV2.attributes.filterNot(attr =>
-            StandoffProperties.integerProperties.contains(attr.standoffPropertyIri.toString),
+            StandoffProperties.integerProperties.contains(attr.standoffPropertyIri),
           )
 
           convertStandoffAttributeTags(
@@ -1461,7 +1445,7 @@ object StandoffTagUtilV2 {
             .stringValue
 
           val conventionalAttributes = standoffTagV2.attributes.filterNot(attr =>
-            StandoffProperties.decimalProperties.contains(attr.standoffPropertyIri.toString),
+            StandoffProperties.decimalProperties.contains(attr.standoffPropertyIri),
           )
 
           convertStandoffAttributeTags(
@@ -1484,7 +1468,7 @@ object StandoffTagUtilV2 {
             .stringValue
 
           val conventionalAttributes = standoffTagV2.attributes.filterNot(attr =>
-            StandoffProperties.booleanProperties.contains(attr.standoffPropertyIri.toString),
+            StandoffProperties.booleanProperties.contains(attr.standoffPropertyIri),
           )
 
           convertStandoffAttributeTags(
@@ -1513,7 +1497,7 @@ object StandoffTagUtilV2 {
           ).mkString(",")
 
           val conventionalAttributes = standoffTagV2.attributes.filterNot(attr =>
-            StandoffProperties.intervalProperties.contains(attr.standoffPropertyIri.toString),
+            StandoffProperties.intervalProperties.contains(attr.standoffPropertyIri),
           )
 
           convertStandoffAttributeTags(
@@ -1536,7 +1520,7 @@ object StandoffTagUtilV2 {
             .stringValue
 
           val conventionalAttributes = standoffTagV2.attributes.filterNot(attr =>
-            StandoffProperties.timeProperties.contains(attr.standoffPropertyIri.toString),
+            StandoffProperties.timeProperties.contains(attr.standoffPropertyIri),
           )
 
           convertStandoffAttributeTags(
@@ -1588,7 +1572,7 @@ object StandoffTagUtilV2 {
           )
 
           val conventionalAttributes = standoffTagV2.attributes.filterNot(attr =>
-            StandoffProperties.dateProperties.contains(attr.standoffPropertyIri.toString),
+            StandoffProperties.dateProperties.contains(attr.standoffPropertyIri),
           )
 
           convertStandoffAttributeTags(

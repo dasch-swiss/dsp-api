@@ -410,9 +410,9 @@ final class OntologyResponderV2(
         // Check that the class's rdf:type is owl:Class.
 
         rdfType <- ZIO
-                     .fromOption(internalClassDef.getIriObject(OntologyConstants.Rdf.Type.toSmartIri))
+                     .fromOption(internalClassDef.getIriObject(SmartIris.Rdf.Type))
                      .orElseFail(BadRequestException(s"No rdf:type specified"))
-        _ <- ZIO.when(rdfType != OntologyConstants.Owl.Class.toSmartIri) {
+        _ <- ZIO.when(rdfType != SmartIris.Owl.Class) {
                ZIO.fail(BadRequestException(s"Invalid rdf:type for property: $rdfType"))
              }
 
@@ -454,7 +454,7 @@ final class OntologyResponderV2(
 
         // Check that the class is a subclass of knora-base:Resource.
         allBaseClassIris: Seq[SmartIri] = internalClassIri +: allBaseClassIrisWithoutSelf.toSeq
-        _                              <- ZIO.when(!allBaseClassIris.contains(OntologyConstants.KnoraBase.Resource.toSmartIri)) {
+        _                              <- ZIO.when(!allBaseClassIris.contains(SmartIris.KnoraBase.Resource)) {
                val msg =
                  s"Class ${createClassRequest.classInfoContent.classIri} would not be a subclass of knora-api:Resource"
                ZIO.fail(BadRequestException(msg))
@@ -515,9 +515,9 @@ final class OntologyResponderV2(
 
         // Check that the class's rdf:type is owl:Class.
         rdfType <- ZIO
-                     .fromOption(internalClassDef.getIriObject(OntologyConstants.Rdf.Type.toSmartIri))
+                     .fromOption(internalClassDef.getIriObject(SmartIris.Rdf.Type))
                      .orElseFail(BadRequestException(s"No rdf:type specified"))
-        _ <- ZIO.when(rdfType != OntologyConstants.Owl.Class.toSmartIri) {
+        _ <- ZIO.when(rdfType != SmartIris.Owl.Class) {
                ZIO.fail(BadRequestException(s"Invalid rdf:type for property: $rdfType"))
              }
 
@@ -639,9 +639,9 @@ final class OntologyResponderV2(
 
       // Check that the class's rdf:type is owl:Class.
       rdfType <- ZIO
-                   .fromOption(internalClassDef.getIriObject(OntologyConstants.Rdf.Type.toSmartIri))
+                   .fromOption(internalClassDef.getIriObject(SmartIris.Rdf.Type))
                    .orElseFail(BadRequestException(s"No rdf:type specified"))
-      _ <- ZIO.when(rdfType != OntologyConstants.Owl.Class.toSmartIri) {
+      _ <- ZIO.when(rdfType != SmartIris.Owl.Class) {
              ZIO.fail(BadRequestException(s"Invalid rdf:type for property: $rdfType"))
            }
 
@@ -851,9 +851,9 @@ final class OntologyResponderV2(
   private def checkRdfTypeOfClassIsClass(classInfo: ClassInfoContentV2): Task[ClassInfoContentV2] =
     for {
       rdfType <- ZIO
-                   .fromOption(classInfo.getIriObject(OntologyConstants.Rdf.Type.toSmartIri))
+                   .fromOption(classInfo.getIriObject(SmartIris.Rdf.Type))
                    .orElseFail(BadRequestException(s"No rdf:type specified"))
-      _ <- ZIO.when(rdfType != OntologyConstants.Owl.Class.toSmartIri) {
+      _ <- ZIO.when(rdfType != SmartIris.Owl.Class) {
              ZIO.fail(BadRequestException(s"Invalid rdf:type of property: $rdfType."))
            }
     } yield classInfo
@@ -1246,9 +1246,9 @@ final class OntologyResponderV2(
 
         // Check that the property's rdf:type is owl:ObjectProperty.
         rdfType <- ZIO
-                     .fromOption(internalPropertyDef.getIriObject(OntologyConstants.Rdf.Type.toSmartIri))
+                     .fromOption(internalPropertyDef.getIriObject(SmartIris.Rdf.Type))
                      .orElseFail(BadRequestException(s"No rdf:type specified"))
-        _ <- ZIO.when(rdfType != OntologyConstants.Owl.ObjectProperty.toSmartIri) {
+        _ <- ZIO.when(rdfType != SmartIris.Owl.ObjectProperty) {
                ZIO.fail(BadRequestException(s"Invalid rdf:type for property: $rdfType"))
              }
 
@@ -1302,10 +1302,10 @@ final class OntologyResponderV2(
 
         allKnoraSuperPropertyIris: Set[SmartIri] = allKnoraSuperPropertyIrisWithoutSelf + internalPropertyIri
 
-        isValueProp     = allKnoraSuperPropertyIris.contains(OntologyConstants.KnoraBase.HasValue.toSmartIri)
-        isLinkProp      = allKnoraSuperPropertyIris.contains(OntologyConstants.KnoraBase.HasLinkTo.toSmartIri)
-        isLinkValueProp = allKnoraSuperPropertyIris.contains(OntologyConstants.KnoraBase.HasLinkToValue.toSmartIri)
-        isFileValueProp = allKnoraSuperPropertyIris.contains(OntologyConstants.KnoraBase.HasFileValue.toSmartIri)
+        isValueProp     = allKnoraSuperPropertyIris.contains(SmartIris.KnoraBase.HasValue)
+        isLinkProp      = allKnoraSuperPropertyIris.contains(SmartIris.KnoraBase.HasLinkTo)
+        isLinkValueProp = allKnoraSuperPropertyIris.contains(SmartIris.KnoraBase.HasLinkToValue)
+        isFileValueProp = allKnoraSuperPropertyIris.contains(SmartIris.KnoraBase.HasFileValue)
 
         _ <- ZIO.when(!isValueProp && !isLinkProp) {
                val msg =
@@ -1344,7 +1344,7 @@ final class OntologyResponderV2(
         maybeSubjectClassConstraint <-
           ZIO.attempt(
             internalPropertyDef.predicates
-              .get(OntologyConstants.KnoraBase.SubjectClassConstraint.toSmartIri)
+              .get(SmartIris.KnoraBase.SubjectClassConstraint)
               .map(_.requireIriObject(throw BadRequestException("Invalid knora-api:subjectType"))),
           )
         _ <- ZIO.foreachDiscard(maybeSubjectClassConstraint) { subjectClassConstraint =>
@@ -1358,7 +1358,7 @@ final class OntologyResponderV2(
 
         objectClassConstraint <-
           ZIO
-            .fromOption(internalPropertyDef.getIriObject(OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri))
+            .fromOption(internalPropertyDef.getIriObject(SmartIris.KnoraBase.ObjectClassConstraint))
             .orElseFail(BadRequestException(s"No knora-api:objectType specified"))
 
         // If this is a value property, ensure its object class constraint is not LinkValue or a file value class.
@@ -1379,7 +1379,7 @@ final class OntologyResponderV2(
                  OntologyCache.checkPropertyConstraint(
                    cacheData = cacheData,
                    internalPropertyIri = internalPropertyIri,
-                   constraintPredicateIri = OntologyConstants.KnoraBase.SubjectClassConstraint.toSmartIri,
+                   constraintPredicateIri = SmartIris.KnoraBase.SubjectClassConstraint,
                    constraintValueToBeChecked = subjectClassConstraint,
                    allSuperPropertyIris = allKnoraSuperPropertyIris,
                    errorSchema = ApiV2Complex,
@@ -1395,7 +1395,7 @@ final class OntologyResponderV2(
                OntologyCache.checkPropertyConstraint(
                  cacheData = cacheData,
                  internalPropertyIri = internalPropertyIri,
-                 constraintPredicateIri = OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri,
+                 constraintPredicateIri = SmartIris.KnoraBase.ObjectClassConstraint,
                  constraintValueToBeChecked = objectClassConstraint,
                  allSuperPropertyIris = allKnoraSuperPropertyIris,
                  errorSchema = ApiV2Complex,
@@ -1630,7 +1630,7 @@ final class OntologyResponderV2(
       propertyToUpdate <- ontologyRepo
                             .findProperty(propertyIri)
                             .someOrFail(NotFoundException(s"Ontology ${ontologyIri.toComplexSchema.toIri} not found"))
-      hasComment = propertyToUpdate.entityInfoContent.predicates.contains(OntologyConstants.Rdfs.Comment.toSmartIri)
+      hasComment = propertyToUpdate.entityInfoContent.predicates.contains(SmartIris.Rdfs.Comment)
       query     <- DeletePropertyCommentsQuery.build(propertyIri, propertyToUpdate.linkValueProperty, lastModificationDate)
       _         <- save(Update(query)).when(hasComment)
       response  <-
@@ -1661,7 +1661,7 @@ final class OntologyResponderV2(
       classToUpdate <- ontologyRepo
                          .findClassBy(classIri)
                          .someOrFail(NotFoundException(s"Class ${classIri.toComplexSchema} not found"))
-      hasComment = classToUpdate.entityInfoContent.predicates.contains(OntologyConstants.Rdfs.Comment.toSmartIri)
+      hasComment = classToUpdate.entityInfoContent.predicates.contains(SmartIris.Rdfs.Comment)
       query     <- DeleteClassCommentsQuery.build(classIri, lastModificationDate)
       _         <- save(Update(query)).when(hasComment)
       response  <- ontologyCacheHelpers.getClassAsReadOntologyV2(classIri, allLanguages = true, grant.user)

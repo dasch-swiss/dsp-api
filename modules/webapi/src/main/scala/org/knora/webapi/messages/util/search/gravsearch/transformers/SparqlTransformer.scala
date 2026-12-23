@@ -8,10 +8,9 @@ package org.knora.webapi.messages.util.search.gravsearch.transformers
 import dsp.errors.AssertionException
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.*
 
 object SparqlTransformer {
@@ -125,18 +124,16 @@ object SparqlTransformer {
    * [[org.knora.webapi.messages.util.search.gravsearch.prequery.AbstractPrequeryGenerator]], so both
    * emit the same AST shape and a change to how deletion is represented lives in one place.
    */
-  def notDeletedFilter(subj: Entity): FilterNotExistsPattern = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
+  def notDeletedFilter(subj: Entity): FilterNotExistsPattern =
     FilterNotExistsPattern(
       Seq(
         StatementPattern(
           subj = subj,
-          pred = IriRef(OntologyConstants.KnoraBase.IsDeleted.toSmartIri),
-          obj = XsdLiteral(value = "true", datatype = OntologyConstants.Xsd.Boolean.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.IsDeleted),
+          obj = XsdLiteral(value = "true", datatype = SmartIris.Xsd.Boolean),
         ),
       ),
     )
-  }
 
   /**
    * Optimises a query by replacing `knora-base:isDeleted false` with a `FILTER NOT EXISTS` pattern

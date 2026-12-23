@@ -6,9 +6,7 @@
 package org.knora.webapi
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.FilterNotExistsPattern
 import org.knora.webapi.messages.util.search.GroupPattern
 import org.knora.webapi.messages.util.search.IriRef
@@ -63,12 +61,10 @@ object StandoffLink {
     else link
   }
 
-  def patterns(standoff: StandoffSelection, value: QueryVariable, node: QueryVariable)(using
-    StringFormatter,
-  ): Seq[QueryPattern] = {
+  def patterns(standoff: StandoffSelection, value: QueryVariable, node: QueryVariable): Seq[QueryPattern] = {
     val link = StatementPattern(
       subj = value,
-      pred = IriRef(OntologyConstants.KnoraBase.ValueHasStandoff.toSmartIri),
+      pred = IriRef(SmartIris.KnoraBase.ValueHasStandoff),
       obj = node,
     )
     if (standoff == StandoffSelection.OnlyWithoutStoredXml)
@@ -80,7 +76,7 @@ object StandoffLink {
               Seq(
                 StatementPattern(
                   subj = value,
-                  pred = IriRef(OntologyConstants.KnoraBase.ValueHasXml.toSmartIri),
+                  pred = IriRef(SmartIris.KnoraBase.ValueHasXml),
                   obj = StoredXml,
                 ),
               ),

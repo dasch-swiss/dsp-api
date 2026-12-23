@@ -15,7 +15,6 @@ import dsp.errors.*
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
 import org.knora.webapi.messages.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.OntologyConstants.KnoraBase.StillImageExternalFileValue
 import org.knora.webapi.messages.OntologyConstants.KnoraBase.StillImageFileValue
@@ -83,7 +82,7 @@ final class ValuesResponderV2(
   valueValidator: ValueContentValidator,
   readResources: ReadResourcesService,
   objectAccess: ObjectAccess,
-)(implicit private val stringFormatter: StringFormatter) {
+) {
 
   /**
    * Creates a new value in an existing resource, inside the object-access gate.
@@ -298,7 +297,7 @@ final class ValuesResponderV2(
                 ZIO.foreach(targets.toVector)(target =>
                   LinkValueWrites.increment(
                     grant,
-                    OntologyConstants.KnoraBase.HasStandoffLinkTo.toSmartIri,
+                    SmartIris.KnoraBase.HasStandoffLinkTo,
                     target,
                     KnoraUserRepo.builtIn.SystemUser.id.value,
                     standoffLinkValuePermissions,
@@ -673,7 +672,7 @@ final class ValuesResponderV2(
               increments     <- ZIO.foreach(addedTargets.toVector)(target =>
                               LinkValueWrites.increment(
                                 grant,
-                                OntologyConstants.KnoraBase.HasStandoffLinkTo.toSmartIri,
+                                SmartIris.KnoraBase.HasStandoffLinkTo,
                                 target,
                                 KnoraUserRepo.builtIn.SystemUser.id.value,
                                 standoffLinkValuePermissions,
@@ -683,7 +682,7 @@ final class ValuesResponderV2(
               decrements <- ZIO.foreach(removedTargets.toVector)(target =>
                               LinkValueWrites.decrement(
                                 grant,
-                                OntologyConstants.KnoraBase.HasStandoffLinkTo.toSmartIri,
+                                SmartIris.KnoraBase.HasStandoffLinkTo,
                                 target,
                                 KnoraUserRepo.builtIn.SystemUser.id.value,
                                 standoffLinkValuePermissions,
@@ -1102,7 +1101,7 @@ final class ValuesResponderV2(
             ZIO.foreach(removedTargets.toVector) { removedTargetResource =>
               LinkValueWrites.decrement(
                 grant,
-                OntologyConstants.KnoraBase.HasStandoffLinkTo.toSmartIri,
+                SmartIris.KnoraBase.HasStandoffLinkTo,
                 removedTargetResource,
                 KnoraUserRepo.builtIn.SystemUser.id.value,
                 standoffLinkValuePermissions,
@@ -1291,7 +1290,7 @@ final class ValuesResponderV2(
       objectClassConstraint <-
         ZIO
           .fromOption(
-            propertyInfo.entityInfoContent.getIriObject(OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri),
+            propertyInfo.entityInfoContent.getIriObject(SmartIris.KnoraBase.ObjectClassConstraint),
           )
           .orElseFail(
             InconsistentRepositoryDataException(s"Property $propertyIri has no knora-base:objectClassConstraint"),
@@ -1351,7 +1350,7 @@ final class ValuesResponderV2(
                                    requestingUser = requestingUser,
                                  )
       resource         <- resourcePreviewResponse.toResource(regionPreview.regionIri)
-      regionClass       = OntologyConstants.KnoraBase.Region.toSmartIri
+      regionClass       = SmartIris.KnoraBase.Region
       subClassResponse <- ontologyResponder.checkSubClassV2(
                             subClassIri = resource.resourceClassIri.toOntologySchema(InternalSchema),
                             superClassIri = regionClass,

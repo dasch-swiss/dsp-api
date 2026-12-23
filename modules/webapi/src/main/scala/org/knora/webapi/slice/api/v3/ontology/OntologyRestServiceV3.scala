@@ -6,10 +6,8 @@
 package org.knora.webapi.slice.api.v3.ontology
 import zio.*
 
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.OntologyConstants.Rdfs
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.slice.api.v3.LanguageStringDto
 import org.knora.webapi.slice.api.v3.NotFound
@@ -19,7 +17,7 @@ import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
-class OntologyRestServiceV3(ontologyRepo: OntologyRepo)(implicit val sf: StringFormatter) {
+class OntologyRestServiceV3(ontologyRepo: OntologyRepo) {
 
   def asOntologyDto(iri: OntologyIri): IO[NotFound, OntologyDto] = for {
     onto <- ontologyRepo.findById(iri).orDie.someOrFail(NotFound(iri))
@@ -29,8 +27,8 @@ class OntologyRestServiceV3(ontologyRepo: OntologyRepo)(implicit val sf: StringF
   def asResourceClassDto(classIri: ResourceClassIri): IO[NotFound, ResourceClassDto] = for {
     readClassInfo  <- ontologyRepo.findClassBy(classIri).orDie.someOrFail(NotFound(classIri))
     representation <- ontologyRepo.findRepresentationClass(classIri).orDie
-    label           = languageString(readClassInfo, Rdfs.Label.toSmartIri)
-    comment         = languageString(readClassInfo, Rdfs.Comment.toSmartIri)
+    label           = languageString(readClassInfo, SmartIris.Rdfs.Label)
+    comment         = languageString(readClassInfo, SmartIris.Rdfs.Comment)
   } yield ResourceClassDto(classIri.toComplexSchema.toIri, representation, label, comment)
 
   private def languageString(classInfo: ReadClassInfoV2, predicateIri: SmartIri): List[LanguageStringDto] =

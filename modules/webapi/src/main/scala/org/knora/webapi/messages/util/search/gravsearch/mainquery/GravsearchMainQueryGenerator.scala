@@ -8,7 +8,7 @@ package org.knora.webapi.messages.util.search.gravsearch.mainquery
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
 import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.ErrorHandlingMap
 import org.knora.webapi.messages.util.rdf.SparqlSelectResult
@@ -246,13 +246,13 @@ object GravsearchMainQueryGenerator {
       ), // a ValuePattern that binds the main resources' IRIs to the main resource variable
       StatementPattern(
         subj = mainResourceVar,
-        pred = IriRef(OntologyConstants.Rdf.Type.toSmartIri),
-        obj = IriRef(OntologyConstants.KnoraBase.Resource.toSmartIri),
+        pred = IriRef(SmartIris.Rdf.Type),
+        obj = IriRef(SmartIris.KnoraBase.Resource),
       ),
       StatementPattern(
         subj = mainResourceVar,
-        pred = IriRef(OntologyConstants.KnoraBase.IsDeleted.toSmartIri),
-        obj = XsdLiteral(value = "false", datatype = OntologyConstants.Xsd.Boolean.toSmartIri),
+        pred = IriRef(SmartIris.KnoraBase.IsDeleted),
+        obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
       ),
     )
 
@@ -260,8 +260,8 @@ object GravsearchMainQueryGenerator {
     val constructPatternsForMainResource = Seq(
       StatementPattern(
         subj = mainResourceVar,
-        pred = IriRef(OntologyConstants.KnoraBase.IsMainResource.toSmartIri),
-        obj = XsdLiteral(value = "true", datatype = OntologyConstants.Xsd.Boolean.toSmartIri),
+        pred = IriRef(SmartIris.KnoraBase.IsMainResource),
+        obj = XsdLiteral(value = "true", datatype = SmartIris.Xsd.Boolean),
       ),
     )
 
@@ -275,13 +275,13 @@ object GravsearchMainQueryGenerator {
       ), // a ValuePattern that binds the main and dependent resources' IRIs to a variable
       StatementPattern(
         subj = mainAndDependentResourceVar,
-        pred = IriRef(OntologyConstants.Rdf.Type.toSmartIri),
-        obj = IriRef(OntologyConstants.KnoraBase.Resource.toSmartIri),
+        pred = IriRef(SmartIris.Rdf.Type),
+        obj = IriRef(SmartIris.KnoraBase.Resource),
       ),
       StatementPattern(
         subj = mainAndDependentResourceVar,
-        pred = IriRef(OntologyConstants.KnoraBase.IsDeleted.toSmartIri),
-        obj = XsdLiteral(value = "false", datatype = OntologyConstants.Xsd.Boolean.toSmartIri),
+        pred = IriRef(SmartIris.KnoraBase.IsDeleted),
+        obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
       ),
       StatementPattern(
         subj = mainAndDependentResourceVar,
@@ -294,8 +294,8 @@ object GravsearchMainQueryGenerator {
     val constructPatternsForMainAndDependentResources = Seq(
       StatementPattern(
         subj = mainAndDependentResourceVar,
-        pred = IriRef(OntologyConstants.Rdf.Type.toSmartIri),
-        obj = IriRef(OntologyConstants.KnoraBase.Resource.toSmartIri),
+        pred = IriRef(SmartIris.Rdf.Type),
+        obj = IriRef(SmartIris.KnoraBase.Resource),
       ),
       StatementPattern(
         subj = mainAndDependentResourceVar,
@@ -316,7 +316,7 @@ object GravsearchMainQueryGenerator {
         mainAndDependentResourcesValueObjectsValuePattern,
         StatementPattern(
           subj = mainAndDependentResourceVar,
-          pred = IriRef(OntologyConstants.KnoraBase.HasValue.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.HasValue),
           obj = mainAndDependentResourceValueObject,
         ),
         StatementPattern(
@@ -326,8 +326,8 @@ object GravsearchMainQueryGenerator {
         ),
         StatementPattern(
           subj = mainAndDependentResourceValueObject,
-          pred = IriRef(OntologyConstants.KnoraBase.IsDeleted.toSmartIri),
-          obj = XsdLiteral(value = "false", datatype = OntologyConstants.Xsd.Boolean.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.IsDeleted),
+          obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
         ),
         StatementPattern(
           subj = mainAndDependentResourceValueObject,
@@ -338,7 +338,7 @@ object GravsearchMainQueryGenerator {
           CompareExpression(
             leftArg = mainAndDependentResourceValueObjectProp,
             operator = CompareExpressionOperator.NOT_EQUALS,
-            rightArg = IriRef(OntologyConstants.KnoraBase.ValueHasStandoff.toSmartIri),
+            rightArg = IriRef(SmartIris.KnoraBase.ValueHasStandoff),
           ),
         ),
       )
@@ -347,7 +347,7 @@ object GravsearchMainQueryGenerator {
       val constructPatternsForMainAndDependentResourcesValues = Seq(
         StatementPattern(
           subj = mainAndDependentResourceVar,
-          pred = IriRef(OntologyConstants.KnoraBase.HasValue.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.HasValue),
           obj = mainAndDependentResourceValueObject,
         ),
         StatementPattern(
@@ -370,19 +370,19 @@ object GravsearchMainQueryGenerator {
           StatementPattern(subj = standoffNodeVar, pred = standoffPropVar, obj = standoffValueVar),
           StatementPattern(
             subj = standoffNodeVar,
-            pred = IriRef(OntologyConstants.KnoraBase.StandoffTagHasStartIndex.toSmartIri),
+            pred = IriRef(SmartIris.KnoraBase.StandoffTagHasStartIndex),
             obj = standoffStartIndexVar,
           ),
           OptionalPattern(
             Seq(
               StatementPattern(
                 subj = standoffNodeVar,
-                pred = IriRef(OntologyConstants.KnoraBase.StandoffTagHasInternalReference.toSmartIri),
+                pred = IriRef(SmartIris.KnoraBase.StandoffTagHasInternalReference),
                 obj = targetStandoffTagVar,
               ),
               StatementPattern(
                 subj = targetStandoffTagVar,
-                pred = IriRef(OntologyConstants.KnoraBase.StandoffTagHasOriginalXMLID.toSmartIri),
+                pred = IriRef(SmartIris.KnoraBase.StandoffTagHasOriginalXMLID),
                 obj = targetOriginalXMLIDVar,
               ),
             ),
@@ -391,7 +391,7 @@ object GravsearchMainQueryGenerator {
             CompareExpression(
               leftArg = standoffStartIndexVar,
               operator = CompareExpressionOperator.GREATER_THAN_OR_EQUAL_TO,
-              rightArg = XsdLiteral(value = "0", datatype = OntologyConstants.Xsd.Integer.toSmartIri),
+              rightArg = XsdLiteral(value = "0", datatype = SmartIris.Xsd.Integer),
             ),
           ),
         )
@@ -404,13 +404,13 @@ object GravsearchMainQueryGenerator {
         Seq(
           StatementPattern(
             subj = mainAndDependentResourceValueObject,
-            pred = IriRef(OntologyConstants.KnoraBase.ValueHasStandoff.toSmartIri),
+            pred = IriRef(SmartIris.KnoraBase.ValueHasStandoff),
             obj = standoffNodeVar,
           ),
           StatementPattern(subj = standoffNodeVar, pred = standoffPropVar, obj = standoffValueVar),
           StatementPattern(
             subj = standoffNodeVar,
-            pred = IriRef(OntologyConstants.KnoraBase.TargetHasOriginalXMLID.toSmartIri),
+            pred = IriRef(SmartIris.KnoraBase.TargetHasOriginalXMLID),
             obj = targetOriginalXMLIDVar,
           ),
         )

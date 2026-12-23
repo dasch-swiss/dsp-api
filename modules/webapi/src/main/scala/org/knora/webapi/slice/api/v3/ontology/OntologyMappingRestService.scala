@@ -7,9 +7,7 @@ package org.knora.webapi.slice.api.v3.ontology
 
 import zio.*
 
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.OntologyConstants.Rdfs
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadOntologyV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
@@ -37,12 +35,12 @@ final class OntologyMappingRestService(
   ontologyRepo: OntologyRepo,
   ontologyCache: OntologyCache,
   triplestore: TriplestoreService,
-)(implicit val sf: StringFormatter) {
+) {
 
   private val MaxMappingsPerRequest = 100
 
-  private val rdfsLabel   = Rdfs.Label.toSmartIri
-  private val rdfsComment = Rdfs.Comment.toSmartIri
+  private val rdfsLabel   = SmartIris.Rdfs.Label
+  private val rdfsComment = SmartIris.Rdfs.Comment
 
   /** PUT class mapping */
   def putClassMapping(

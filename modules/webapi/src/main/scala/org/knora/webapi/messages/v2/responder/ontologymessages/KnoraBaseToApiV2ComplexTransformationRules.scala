@@ -15,6 +15,7 @@ import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2Builder.makeOwlAnnotationProperty
@@ -34,7 +35,7 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
   private implicit val sf: StringFormatter = StringFormatter.getInstanceForConstantOntologies
 
   override val ontologyMetadata: OntologyMetadataV2 = OntologyMetadataV2(
-    ontologyIri = KA.KnoraApiOntologyIri.toSmartIri,
+    ontologyIri = SmartIris.KnoraApiV2Complex.KnoraApiOntologyIri,
     projectIri = Some(KnoraProjectRepo.builtIn.SystemProject.id),
     label = Some("The knora-api ontology in the complex schema"),
   )

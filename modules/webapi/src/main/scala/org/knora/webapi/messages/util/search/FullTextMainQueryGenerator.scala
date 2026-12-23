@@ -7,7 +7,7 @@ package org.knora.webapi.messages.util.search
 
 import org.knora.webapi.*
 import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 
 object FullTextMainQueryGenerator {
@@ -81,13 +81,13 @@ object FullTextMainQueryGenerator {
       ), // a ValuePattern that binds the resource IRIs to the resource variable
       StatementPattern(
         subj = resourceVar,
-        pred = IriRef(OntologyConstants.Rdf.Type.toSmartIri),
-        obj = IriRef(OntologyConstants.KnoraBase.Resource.toSmartIri),
+        pred = IriRef(SmartIris.Rdf.Type),
+        obj = IriRef(SmartIris.KnoraBase.Resource),
       ),
       StatementPattern(
         subj = resourceVar,
-        pred = IriRef(OntologyConstants.KnoraBase.IsDeleted.toSmartIri),
-        obj = XsdLiteral(value = "false", datatype = OntologyConstants.Xsd.Boolean.toSmartIri),
+        pred = IriRef(SmartIris.KnoraBase.IsDeleted),
+        obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
       ),
       StatementPattern(subj = resourceVar, pred = resourcePropVar, obj = resourceObjectVar),
     )
@@ -96,13 +96,13 @@ object FullTextMainQueryGenerator {
     val constructPatternsForResources = Seq(
       StatementPattern(
         subj = resourceVar,
-        pred = IriRef(OntologyConstants.KnoraBase.IsMainResource.toSmartIri),
-        obj = XsdLiteral(value = "true", datatype = OntologyConstants.Xsd.Boolean.toSmartIri),
+        pred = IriRef(SmartIris.KnoraBase.IsMainResource),
+        obj = XsdLiteral(value = "true", datatype = SmartIris.Xsd.Boolean),
       ),
       StatementPattern(
         subj = resourceVar,
-        pred = IriRef(OntologyConstants.Rdf.Type.toSmartIri),
-        obj = IriRef(OntologyConstants.KnoraBase.Resource.toSmartIri),
+        pred = IriRef(SmartIris.Rdf.Type),
+        obj = IriRef(SmartIris.KnoraBase.Resource),
       ),
       StatementPattern(subj = resourceVar, pred = resourcePropVar, obj = resourceObjectVar),
     )
@@ -115,14 +115,14 @@ object FullTextMainQueryGenerator {
         ValuesPattern(resourceValueObject, valueObjectIris.map(iri => IriRef(iri.toSmartIri))),
         StatementPattern(
           subj = resourceVar,
-          pred = IriRef(OntologyConstants.KnoraBase.HasValue.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.HasValue),
           obj = resourceValueObject,
         ),
         StatementPattern(subj = resourceVar, pred = resourceValueProp, obj = resourceValueObject),
         StatementPattern(
           subj = resourceValueObject,
-          pred = IriRef(OntologyConstants.KnoraBase.IsDeleted.toSmartIri),
-          obj = XsdLiteral(value = "false", datatype = OntologyConstants.Xsd.Boolean.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.IsDeleted),
+          obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
         ),
         StatementPattern(
           subj = resourceValueObject,
@@ -135,7 +135,7 @@ object FullTextMainQueryGenerator {
       val constructPatternsForValueObjects = Seq(
         StatementPattern(
           subj = resourceVar,
-          pred = IriRef(OntologyConstants.KnoraBase.HasValue.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.HasValue),
           obj = resourceValueObject,
         ),
         StatementPattern(subj = resourceVar, pred = resourceValueProp, obj = resourceValueObject),
@@ -150,14 +150,14 @@ object FullTextMainQueryGenerator {
           StatementPattern(subj = standoffNodeVar, pred = standoffPropVar, obj = standoffValueVar),
           StatementPattern(
             subj = standoffNodeVar,
-            pred = IriRef(OntologyConstants.KnoraBase.StandoffTagHasStartIndex.toSmartIri),
+            pred = IriRef(SmartIris.KnoraBase.StandoffTagHasStartIndex),
             obj = standoffStartIndexVar,
           ),
           FilterPattern(
             CompareExpression(
               leftArg = standoffStartIndexVar,
               operator = CompareExpressionOperator.GREATER_THAN_OR_EQUAL_TO,
-              rightArg = XsdLiteral(value = "0", datatype = OntologyConstants.Xsd.Integer.toSmartIri),
+              rightArg = XsdLiteral(value = "0", datatype = SmartIris.Xsd.Integer),
             ),
           ),
         )
@@ -170,7 +170,7 @@ object FullTextMainQueryGenerator {
         Seq(
           StatementPattern(
             subj = resourceValueObject,
-            pred = IriRef(OntologyConstants.KnoraBase.ValueHasStandoff.toSmartIri),
+            pred = IriRef(SmartIris.KnoraBase.ValueHasStandoff),
             obj = standoffNodeVar,
           ),
           StatementPattern(subj = standoffNodeVar, pred = standoffPropVar, obj = standoffValueVar),

@@ -23,8 +23,8 @@ import dsp.constants.SalsahGui
 import dsp.valueobjects.Schema.GuiObject
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
-import org.knora.webapi.messages.OntologyConstants.KnoraBase as KB
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.store.triplestoremessages.BooleanLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.LanguageTaggedStringLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.OntologyLiteralV2
@@ -347,22 +347,15 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
   }
 
   private def sanityCheckCreate(propertyInfo: PropertyInfoContentV2): ZIO[Scope, String, Unit] = for {
-    _                      <- ZIO.fail("No predicates found").when(propertyInfo.predicates.isEmpty)
-    subjectType            <- iriConverter.asSmartIri(KA.SubjectType).orDie
-    objectType             <- iriConverter.asSmartIri(KA.ObjectType).orDie
-    subjectClassConstraint <- iriConverter.asSmartIri(KB.SubjectClassConstraint).orDie
-    rdfsLabel              <- iriConverter.asSmartIri(RDFS.label.toString).orDie
-    rdfsComment            <- iriConverter.asSmartIri(RDFS.comment.toString).orDie
-    guiElementProp         <- iriConverter.asSmartIri(SalsahGui.External.GuiElementProp).orDie
-    guiAttribute           <- iriConverter.asSmartIri(SalsahGui.External.GuiAttribute).orDie
+    _ <- ZIO.fail("No predicates found").when(propertyInfo.predicates.isEmpty)
 
     isPropertyIri    = Validation.fromEither(PropertyIri.from(propertyInfo.propertyIri))
     validSubjectType =
-      propertyInfo.getIriObject(subjectType) match
+      propertyInfo.getIriObject(SmartIris.KnoraApiV2Complex.SubjectType) match
         case None    => Validation.succeed(None)
         case Some(t) => isApiV2ComplexEntityIri(t, "Invalid knora-api:subjectType").map(Some(_))
     hasObjectType =
-      propertyInfo.getIriObject(objectType) match
+      propertyInfo.getIriObject(SmartIris.KnoraApiV2Complex.ObjectType) match
         case None    => Validation.fail("Missing knora-api:objectType")
         case Some(t) => isApiV2ComplexEntityIri(t, "Invalid knora-api:objectType")
     subPropertyOfNotEmpty =
@@ -370,18 +363,18 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
         case set if set.isEmpty => Validation.fail("SuperProperties cannot be empty")
         case _                  => Validation.succeed(())
     subjectClassConstraintIsIri =
-      propertyInfo.predicates.get(subjectClassConstraint) match
+      propertyInfo.predicates.get(SmartIris.KnoraBase.SubjectClassConstraint) match
         case None             => Validation.succeed(())
         case Some(predicates) => ensureSingleIri(predicates.objects, "knora-base:subjectClassConstraint")
     labelsAreValid =
-      propertyInfo.predicates.get(rdfsLabel) match
+      propertyInfo.predicates.get(SmartIris.Rdfs.Label) match
         case None       => Validation.fail("Missing rdfs:label")
         case Some(info) => ensureOnlyStringLiteralsWithLanguage(info.objects, "rdfs:label")
     commentIsValid =
-      propertyInfo.predicates.get(rdfsComment) match
+      propertyInfo.predicates.get(SmartIris.Rdfs.Comment) match
         case None       => Validation.succeed(())
         case Some(info) => ensureOnlyStringLiteralsWithLanguage(info.objects, "rdfs:comment")
-    guiObjectValid = ensureValidGuiObject(propertyInfo.predicates, guiElementProp, guiAttribute)
+    guiObjectValid = ensureValidGuiObject(propertyInfo.predicates)
 
     _ <- Validation
            .validate(
@@ -430,10 +423,8 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
 
   private def ensureValidGuiObject(
     predicates: Map[SmartIri, PredicateInfoV2],
-    guiElementProp: SmartIri,
-    guiAttribute: SmartIri,
   ): Validation[String, GuiObject] = {
-    val guiElement    = predicates.get(guiElementProp)
+    val guiElement    = predicates.get(SmartIris.SalsahGui.External.GuiElementProp)
     val guiElementVal = guiElement match
       case None       => Validation.succeed(())
       case Some(info) =>
@@ -441,7 +432,7 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
           case _: SmartIriLiteralV2 => Validation.succeed(())
           case other                => Validation.fail(s"Unexpected object for salsah-gui:guiElement: $other")
 
-    val guiAttributes   = predicates.get(guiAttribute).map(_.objects).getOrElse(Seq.empty)
+    val guiAttributes   = predicates.get(SmartIris.SalsahGui.External.GuiAttribute).map(_.objects).getOrElse(Seq.empty)
     val guiAttributeVal = ensureOnlyStringLiterals(guiAttributes, "salsah-gui:guiAttribute")
 
     val guiAttrStr    = guiAttributes.collect { case sl: StringLiteralV2 => sl.value }.toSet
@@ -461,9 +452,7 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
       propertyInfo <- extractPropertyInfo(ds, meta)
       propertyIri  <- ZIO.fromEither(PropertyIri.from(propertyInfo.propertyIri))
 
-      guiElementProp      <- iriConverter.asSmartIri(SalsahGui.External.GuiElementProp).orDie
-      guiAttribute        <- iriConverter.asSmartIri(SalsahGui.External.GuiAttribute).orDie
-      guiElement          <- ensureValidGuiObject(propertyInfo.predicates, guiElementProp, guiAttribute).toZIO
+      guiElement          <- ensureValidGuiObject(propertyInfo.predicates).toZIO
       lastModificationDate = meta.lastModificationDate
     } yield ChangePropertyGuiElementRequest(propertyIri, guiElement, lastModificationDate, apiRequestId)
   }
@@ -477,9 +466,7 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
       meta                        <- extractOntologyMetadata(ds.defaultModel)
       propertyInfo                <- extractPropertyInfo(ds, meta)
       propertyIri                 <- ZIO.fromEither(PropertyIri.from(propertyInfo.propertyIri))
-      rdfsLabel                   <- iriConverter.asSmartIri(RDFS.label.toString).orDie
-      rdfsComment                 <- iriConverter.asSmartIri(RDFS.comment.toString).orDie
-      what                        <- labelOrComment(propertyInfo.predicates, rdfsLabel, rdfsComment).toZIO
+      what                        <- labelOrComment(propertyInfo.predicates).toZIO
       (labelOrComment, newObjects) = what
       newValues                   <- ensureOnlyLanguageTaggedStringLiterals(newObjects).toZIO
     } yield ChangePropertyLabelsOrCommentsRequestV2(
@@ -493,10 +480,8 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
 
   private def labelOrComment(
     predicates: Map[SmartIri, PredicateInfoV2],
-    rdfsLabel: SmartIri,
-    rdfComment: SmartIri,
   ): Validation[String, (LabelOrComment, Seq[StringLiteralV2])] =
-    (predicates.get(rdfsLabel), predicates.get(rdfComment)) match {
+    (predicates.get(SmartIris.Rdfs.Label), predicates.get(SmartIris.Rdfs.Comment)) match {
       case (Some(label), None) =>
         ensureOnlyStringLiteralsWithLanguage(label.objects, "rdfs:label").map((LabelOrComment.Label, _))
       case (None, Some(comment)) =>

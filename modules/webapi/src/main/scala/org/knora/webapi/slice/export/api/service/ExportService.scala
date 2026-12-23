@@ -24,10 +24,8 @@ import scala.util.chaining.scalaUtilChainingOps
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.StandoffSelection
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.admin.responder.listsmessages.ListRootNodeInfoADM
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
@@ -75,14 +73,12 @@ final case class ExportService(
   private val findResources: FindResourcesService,
   private val listsResponder: ListsResponder,
   private val csvService: CsvService,
-  private val sf: StringFormatter,
   private val arkUrls: ArkUrls,
   private val appConfig: AppConfig,
   private val assetInfoService: AssetInfoService,
 ) {
-  private given StringFormatter                = sf
-  private val footnoteTagIri: SmartIri         = OntologyConstants.Standoff.StandoffFootnoteTag.toSmartIri
-  private val footnoteContentPropIri: SmartIri = OntologyConstants.Standoff.StandoffFootnoteTagHasContent.toSmartIri
+  private val footnoteTagIri: SmartIri         = SmartIris.Standoff.StandoffFootnoteTag
+  private val footnoteContentPropIri: SmartIri = SmartIris.Standoff.StandoffFootnoteTagHasContent
 
   // Column headers, single-sourced so the header row and the per-row ListMap keys can never drift apart.
   private val ArkUrlHeader      = "ARK URL"
@@ -232,9 +228,8 @@ final case class ExportService(
         // here and fall back to "" in valueColumns, same as before.
         linkLabels        = orderedWithLabels.toMap
         propertyIriInfos <- propertyIriInfos(selectedProperties)
-        labelSmartIri    <- iriConverter.asSmartIri(OntologyConstants.Rdfs.Label)
         propsWithInfos    = selectedProperties.map(p => (p, propertyIriInfos.get(p)))
-        headers           = rowHeaders(propsWithInfos, labelSmartIri, language, includeIris, includeArkUrls)
+        headers           = rowHeaders(propsWithInfos, language, includeIris, includeArkUrls)
         rowBuilder        = makeRowBuilder(headers)
         rootVocabularies <- listsResponder.getLists(Some(Left(project.id)))
         vocabularies     <- ZIO.foreach(rootVocabularies.lists)(rootVocabularyLabels(_, language)).map(_.foldK)
@@ -317,13 +312,12 @@ final case class ExportService(
 
   private def rowHeaders(
     propsWithInfo: List[(PropertyIri, Option[ReadPropertyInfoV2])],
-    labelSmartIri: SmartIri,
     language: LanguageCode,
     includeIris: Boolean,
     includeArkUrls: Boolean,
   ): List[String] =
     propsWithInfo.map { (propertyIri: PropertyIri, info: Option[ReadPropertyInfoV2]) =>
-      val labelsMap = info.map(_.entityInfoContent.getPredicateObjectsWithLangs(labelSmartIri)).foldK
+      val labelsMap = info.map(_.entityInfoContent.getPredicateObjectsWithLangs(SmartIris.Rdfs.Label)).foldK
 
       val name = labelsMap
         .get(language.value)
@@ -456,8 +450,8 @@ final case class ExportService(
   private def isIriBearingProp(info: ReadPropertyInfoV2): Boolean =
     info.isLinkValueProp ||
       info.entityInfoContent
-        .getPredicateIriObject(OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri)
-        .contains(OntologyConstants.KnoraBase.RegionPreviewValue.toSmartIri)
+        .getPredicateIriObject(SmartIris.KnoraBase.ObjectClassConstraint)
+        .contains(SmartIris.KnoraBase.RegionPreviewValue)
 
   private def stringFormat(s: String): String =
     s.replaceAll("<[^>]+>", "").replaceAll("\u001e", " ")

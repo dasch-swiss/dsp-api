@@ -10,8 +10,6 @@ import zio.*
 import dsp.errors.*
 import org.knora.webapi.*
 import org.knora.webapi.messages.*
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants.KnoraBase as Constants
 import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
@@ -39,8 +37,6 @@ object CheckObjectClassConstraints {
     clientResourceIDs: Map[IRI, String],
     resourceIdForErrorMsg: IRI,
     ontologyRepo: OntologyRepo,
-  )(implicit
-    stringFormatter: StringFormatter,
   ): Task[Unit] =
     for {
       propertyInfo      <- ZIO.succeed(entityInfo.propertyInfoMap(propertyIri))
@@ -88,7 +84,7 @@ object CheckObjectClassConstraints {
                 ZIO.when(!objectConstraints.contains(rpvc.valueType)) {
                   propertyRequiresValue(resourceIdForErrorMsg, propertyIri, objectConstraints)
                 }
-              regionClass     = Constants.Region.toSmartIri
+              regionClass     = SmartIris.KnoraBase.Region
               targetClass     = linkTargetClasses(rpvc.regionIri.value)
               targetClassInfo = entityInfo.classInfoMap(targetClass)
               _              <-
@@ -114,8 +110,6 @@ object CheckObjectClassConstraints {
     entityInfo: EntityInfoGetResponseV2,
     propertyInfo: ReadPropertyInfoV2,
     ontologyRepo: OntologyRepo,
-  )(implicit
-    stringFormatter: StringFormatter,
   ): Task[List[SmartIri]] = {
     // * Represents an OWL property definition as returned in an API response.
     // Get the property's object class constraint. If this is a link value property, we want the object
@@ -130,7 +124,7 @@ object CheckObjectClassConstraints {
       objectConstraint <-
         ZIO
           .fromOption(
-            propertyInfoLinked.entityInfoContent.getIriObject(Constants.ObjectClassConstraint.toSmartIri),
+            propertyInfoLinked.entityInfoContent.getIriObject(SmartIris.KnoraBase.ObjectClassConstraint),
           )
           .orElseFail(objectTypeMissing(propertyInfoLinked.entityInfoContent.propertyIri))
 

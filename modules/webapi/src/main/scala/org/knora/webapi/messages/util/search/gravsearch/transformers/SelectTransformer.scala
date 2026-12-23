@@ -7,9 +7,8 @@ package org.knora.webapi.messages.util.search.gravsearch.transformers
 
 import zio.*
 
-import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.transformers.SparqlTransformer.*
 
@@ -17,7 +16,6 @@ class SelectTransformer(
   simulateInference: Boolean,
   inferencer: OntologyInferencer,
   mainRes: QueryVariable,
-  implicit val stringFormatter: StringFormatter,
 ) extends WhereTransformer {
 
   override def enteringUnionBlock(): Task[Unit] = ZIO.unit
@@ -42,7 +40,7 @@ class SelectTransformer(
 
   def limitToProjectPattern(projectIri: SmartIri) = StatementPattern(
     subj = mainRes,
-    pred = IriRef(stringFormatter.toSmartIri(OntologyConstants.KnoraBase.AttachedToProject)),
+    pred = IriRef(SmartIris.KnoraBase.AttachedToProject),
     obj = IriRef(projectIri),
   )
 }

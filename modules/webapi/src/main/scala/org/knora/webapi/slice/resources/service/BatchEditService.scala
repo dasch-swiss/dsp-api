@@ -12,9 +12,8 @@ import java.util.UUID
 import dsp.errors.*
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.UpdateResourceMetadataRequestV2
@@ -48,7 +47,7 @@ final class BatchEditService(
   readResources: ReadResourcesService,
   resourceUtil: ResourceUtilV2,
   ontologyRepo: OntologyRepo,
-)(implicit sf: StringFormatter) {
+) {
 
   def apply(user: User, edits: List[BatchEdit]): UIO[List[BatchEditOutcome]] =
     Ref.make(Set.empty[ValueIri]).flatMap(created => BatchEditService.inOrder(edits)(applyEdit(_, user, created)))
@@ -185,7 +184,7 @@ final class BatchEditService(
                 .findProperty(property)
                 .someOrFail(NotFoundException(s"The property ${property.smartIri} was not found."))
       objectType = info.entityInfoContent
-                     .getIriObject(OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri)
+                     .getIriObject(SmartIris.KnoraBase.ObjectClassConstraint)
                      .map(_.toOntologySchema(InternalSchema).toString)
       content <- objectType match {
                    case Some(OntologyConstants.KnoraBase.TextValue) => ZIO.succeed(textContent(newValue, None))

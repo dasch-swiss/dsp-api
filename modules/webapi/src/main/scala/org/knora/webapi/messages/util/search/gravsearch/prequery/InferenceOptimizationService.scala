@@ -9,8 +9,8 @@ import zio.*
 
 import dsp.errors.ValidationException
 import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.search.BindPattern
 import org.knora.webapi.messages.util.search.Entity
@@ -114,9 +114,9 @@ final case class InferenceOptimizationService(
         relevantOntologiesSet match {
           case ontologies =>
             // if only knora-base was found, then None should be returned too
-            if (ontologies == Set(stringFormatter.toSmartIri(OntologyConstants.KnoraBase.KnoraBaseOntologyIri))) None
+            if (ontologies == Set(SmartIris.KnoraBase.KnoraBaseOntologyIri)) None
             // in all other cases, it should be made sure that knora-base is contained in the result
-            else Some(ontologies + stringFormatter.toSmartIri(OntologyConstants.KnoraBase.KnoraBaseOntologyIri))
+            else Some(ontologies + SmartIris.KnoraBase.KnoraBaseOntologyIri)
         }
     } yield relevantOntologiesMaybe
   }

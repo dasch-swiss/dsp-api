@@ -11,10 +11,9 @@ import dsp.errors.BadRequestException
 import dsp.errors.InconsistentRepositoryDataException
 import dsp.errors.NotFoundException
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
@@ -34,7 +33,7 @@ final class ObjectLoader(
   readResources: ReadResourcesService,
   searchResponder: SearchResponderV2,
   triplestore: TriplestoreService,
-)(implicit sf: StringFormatter) {
+) {
 
   /**
    * The resource's metadata and its values for one property; `None` for a missing resource. Excludes deleted resources
@@ -119,7 +118,7 @@ final class ObjectLoader(
       objectClassConstraint <-
         ZIO
           .fromOption(
-            propertyInfo.entityInfoContent.getIriObject(OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri),
+            propertyInfo.entityInfoContent.getIriObject(SmartIris.KnoraBase.ObjectClassConstraint),
           )
           .orElseFail(
             InconsistentRepositoryDataException(
@@ -128,7 +127,7 @@ final class ObjectLoader(
           )
       maybeStandoffLinkToPropertyIri =
         Option.when(objectClassConstraint.toString == OntologyConstants.KnoraBase.TextValue)(
-          OntologyConstants.KnoraBase.HasStandoffLinkTo.toSmartIri,
+          SmartIris.KnoraBase.HasStandoffLinkTo,
         )
       propertyIris <-
         ZIO.foreach(Seq(propertyInfo.entityInfoContent.propertyIri) ++ maybeStandoffLinkToPropertyIri)(iri =>

@@ -7,7 +7,7 @@ package org.knora.webapi.slice.ontology.domain.service
 
 import zio.*
 
-import org.knora.webapi.messages.OntologyConstants
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.fair.ports.FairClass
@@ -24,12 +24,16 @@ final case class FairClassesLive(ontologyRepo: OntologyRepo, iriConverter: IriCo
     iriConverter.asResourceClassIriApiV2Complex(classIri).option.flatMap {
       case None           => ZIO.succeed(empty)
       case Some(classIri) =>
-        for {
-          labelIri <- iriConverter.asSmartIri(OntologyConstants.Rdfs.Label)
-          info     <- ontologyRepo.findClassBy(classIri)
-        } yield info.fold(empty)(i =>
-          FairClass(i.entityInfoContent.getPredicateObjectsWithLangs(labelIri), FairClassesLive.requiresFile(i)),
-        )
+        ontologyRepo
+          .findClassBy(classIri)
+          .map(
+            _.fold(empty)(i =>
+              FairClass(
+                i.entityInfoContent.getPredicateObjectsWithLangs(SmartIris.Rdfs.Label),
+                FairClassesLive.requiresFile(i),
+              ),
+            ),
+          )
     }
 }
 
