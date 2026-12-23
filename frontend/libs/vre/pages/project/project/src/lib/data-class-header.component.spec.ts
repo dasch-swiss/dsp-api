@@ -1,4 +1,4 @@
-import { CUSTOM_ELEMENTS_SCHEMA, ViewContainerRef } from '@angular/core';
+import { EventEmitter, CUSTOM_ELEMENTS_SCHEMA, ViewContainerRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { ResourceClassDefinitionWithAllLanguages } from '@dasch-swiss/dsp-js';
@@ -9,7 +9,7 @@ import { LocalizationService } from '@dasch-swiss/vre/shared/app-helper-services
 import { createMockLocalizationService } from '@dasch-swiss/vre/shared/app-helper-services/testing';
 import { StringifyStringLiteralPipe } from '@dasch-swiss/vre/ui/string-literal';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { DataBrowserPageService } from './data-browser-page.service';
 import { DataClassHeaderComponent } from './data-class-header.component';
 import { DataClassUrlStateService } from './data-class-url-state.service';
@@ -27,6 +27,7 @@ describe('DataClassHeaderComponent', () => {
   let mockStringifyPipe: jest.Mocked<StringifyStringLiteralPipe>;
   let mockDataBrowserPageService: jest.Mocked<DataBrowserPageService>;
   let mockLocalizationService: Partial<LocalizationService>;
+  let navigationReload: BehaviorSubject<null>;
 
   // Mock data
   const mockResClass = {
@@ -102,8 +103,10 @@ describe('DataClassHeaderComponent', () => {
       transform: jest.fn().mockReturnValue('Transformed Label'),
     } as any;
 
+    navigationReload = new BehaviorSubject(null);
     mockDataBrowserPageService = {
       reloadNavigation: jest.fn(),
+      onNavigationReload$: navigationReload,
     } as any;
 
     mockLocalizationService = createMockLocalizationService('en').service;
@@ -225,6 +228,17 @@ describe('DataClassHeaderComponent', () => {
     });
   });
 
+  it('counts the resources of the class again when the navigation is reloaded', () => {
+    const counts: (number | null)[] = [];
+    mockResClassCountApi.getResourceClassCount.mockReturnValueOnce(of(26)).mockReturnValueOnce(of(25));
+    const sub = component.classCount$.subscribe(count => counts.push(count));
+
+    navigationReload.next(null);
+
+    expect(counts).toEqual([null, 26, 25]);
+    sub.unsubscribe();
+  });
+
   describe('goToAddClassInstance', () => {
     it('should open create resource dialog', done => {
       component.goToAddClassInstance();
@@ -265,6 +279,28 @@ describe('DataClassHeaderComponent', () => {
         expect(config.width).toBe('70vw');
         done();
       }, 100);
+    });
+
+    it('loads the list and the class counts again when the new resource is deleted in its dialog', async () => {
+      const afterResourceDeleted = new EventEmitter<void>();
+      const reloadProject = jest.fn();
+      (mockProjectPageService as any).reloadProject = reloadProject;
+      let shown!: () => void;
+      const resourceShown = new Promise<void>(resolve => (shown = resolve));
+      mockDialog.open
+        .mockReturnValueOnce({ afterClosed: () => of('http://rdfh.ch/0001/new') } as any)
+        .mockImplementationOnce(() => {
+          setTimeout(shown);
+          return { componentInstance: { afterResourceDeleted } } as any;
+        });
+      component.goToAddClassInstance();
+      await resourceShown;
+      mockDataBrowserPageService.reloadNavigation.mockClear();
+
+      afterResourceDeleted.emit();
+
+      expect(reloadProject).toHaveBeenCalledTimes(1);
+      expect(mockDataBrowserPageService.reloadNavigation).toHaveBeenCalledTimes(1);
     });
 
     it('should use viewContainerRef from constructor', done => {

@@ -58,4 +58,38 @@ describe('ResourceFetcherService', () => {
       expect.objectContaining({ id: 'http://rdfh.ch/0854/page', type: Constants.DeletedResource })
     );
   });
+
+  it('passes a resource on that was erased in a dialog', () => {
+    const { service, getResource, incomingGone } = setup();
+    const linked = resource('http://rdfh.ch/0854/linked');
+
+    service.linkedResourceDeleted(linked);
+
+    expect(incomingGone).toHaveBeenCalledTimes(1);
+    expect(incomingGone).toHaveBeenCalledWith(linked);
+    expect(getResource).toHaveBeenCalledWith(shown, undefined);
+  });
+
+  describe('when the shown resource itself was removed in a dialog opened from it', () => {
+    const removeInDialog = (type: string) => {
+      const result = setup();
+      result.service.linkedResourceDeleted({ id: shown, type } as ReadResource);
+      expect(result.incomingGone).not.toHaveBeenCalled();
+      return result;
+    };
+
+    it('announces that it is gone when it was erased', () => {
+      const { getResource, erased } = removeInDialog('http://example.org/Thing');
+
+      expect(erased).toHaveBeenCalledTimes(1);
+      expect(getResource).not.toHaveBeenCalled();
+    });
+
+    it('reads it again when it was deleted', () => {
+      const { getResource, erased } = removeInDialog(Constants.DeletedResource);
+
+      expect(getResource).toHaveBeenCalledWith(shown, undefined);
+      expect(erased).not.toHaveBeenCalled();
+    });
+  });
 });

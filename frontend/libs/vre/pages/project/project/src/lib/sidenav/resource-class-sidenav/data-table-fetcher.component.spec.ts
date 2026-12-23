@@ -98,6 +98,7 @@ describe('DataTableFetcherComponent', () => {
     selectMode: boolean;
     addResources: jest.Mock;
     removeResources: jest.Mock;
+    removeFromSelection: jest.Mock;
     notifyResourceChanged: jest.Mock;
   };
   let urlState: { setSort: jest.Mock };
@@ -107,6 +108,7 @@ describe('DataTableFetcherComponent', () => {
   let report: jest.Mock;
   let resourceResult: ResourceResultService;
   let descriptionsEnabled: BehaviorSubject<boolean>;
+  let reloadProject: jest.Mock;
 
   const RIGHTS = {
     licenseLabel: 'CC BY 4.0',
@@ -119,6 +121,7 @@ describe('DataTableFetcherComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     descriptionsEnabled = new BehaviorSubject(false);
+    reloadProject = jest.fn();
     querySubject = new BehaviorSubject(QUERY);
     filtersSubject = new BehaviorSubject<{ predicateIri: string; parentIndex?: number | null }[]>([]);
     sortPredicateSubject = new BehaviorSubject(RDFS_LABEL);
@@ -145,6 +148,7 @@ describe('DataTableFetcherComponent', () => {
       selectMode: false,
       addResources: jest.fn(),
       removeResources: jest.fn(),
+      removeFromSelection: jest.fn(),
       notifyResourceChanged: jest.fn(),
     };
     urlState = { setSort: jest.fn() };
@@ -180,6 +184,7 @@ describe('DataTableFetcherComponent', () => {
         {
           provide: ProjectPageService,
           useValue: {
+            reloadProject,
             currentProject$: descriptionsEnabled.pipe(
               map(
                 enabled =>
@@ -332,6 +337,52 @@ describe('DataTableFetcherComponent', () => {
       const lastQuery = api.v2.search.doExtendedSearch.mock.calls.at(-1)[0] as string;
       expect(lastQuery).toContain('regex(?t, "OFFSET")');
       expect(lastQuery.endsWith('OFFSET 3')).toBe(true);
+      sub.unsubscribe();
+    });
+
+    it('LoadsTheTableAndTheClassCountsAgainWhenARowIsDeletedInItsDialog', () => {
+      create();
+      const reloadNavigation = jest.spyOn(TestBed.inject(DataBrowserPageService), 'reloadNavigation');
+      const deleted = resource('a');
+
+      component.onResourceDeleted(deleted);
+
+      expect(multipleViewer.removeFromSelection).toHaveBeenCalledWith(deleted.id);
+      expect(reloadProject).toHaveBeenCalledTimes(1);
+      expect(reloadNavigation).toHaveBeenCalledTimes(1);
+    });
+
+    it('KeepsTheTableOnScreenWhenTheProjectIsReadAgainForTheSameClass', () => {
+      create();
+      const loaded = component.data$;
+
+      component.resClass = resClass(false);
+      component.ngOnChanges();
+
+      expect(component.data$).toBe(loaded);
+    });
+
+    it('LoadsAnotherClassFromScratch', () => {
+      create();
+      const loaded = component.data$;
+
+      component.resClass = Object.assign(resClass(false), { id: 'http://example.org/OtherThing' });
+      component.ngOnChanges();
+
+      expect(component.data$).not.toBe(loaded);
+    });
+
+    it('LoadsAFailedTableAgainWhenAResourceWasAddedOrRemoved', () => {
+      api.v2.search.doExtendedSearch
+        .mockReturnValueOnce(throwError(() => new Error('transient')))
+        .mockReturnValue(of({ resources: [resource('a')] }));
+      create();
+      const { emitted, sub } = collect();
+
+      TestBed.inject(DataBrowserPageService).reloadNavigation();
+
+      expect(component.failed()).toBe(false);
+      expect(ids(emitted.at(-1))).toEqual(['a']);
       sub.unsubscribe();
     });
 

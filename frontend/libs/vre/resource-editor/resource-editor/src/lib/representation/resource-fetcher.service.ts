@@ -98,6 +98,14 @@ export class ResourceFetcherService {
     this._scrollToTop.next();
   }
 
+  linkedResourceDeleted(resource: ReadResource) {
+    if (resource.type === Constants.DeletedResource) {
+      this.resourceDeleted(resource);
+    } else {
+      this.resourceErased(resource);
+    }
+  }
+
   private _incomingResourceGone(resource: ReadResource) {
     this._incomingResourceGoneSubject.next(resource);
     this.reload();
