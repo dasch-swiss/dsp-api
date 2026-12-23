@@ -1,9 +1,10 @@
 import { AsyncPipe } from '@angular/common';
-import { Component, DestroyRef, Input, OnInit } from '@angular/core';
+import { Component, DestroyRef, ErrorHandler, Input, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { ResourceLegalV2ApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { RouteConstants } from '@dasch-swiss/vre/core/config';
+import { isWriteOutcomeUnknown } from '@dasch-swiss/vre/core/error-handler';
 import { UserService } from '@dasch-swiss/vre/core/session';
 import { DspResource, UserPermissions } from '@dasch-swiss/vre/shared/app-common';
 import {
@@ -59,6 +60,7 @@ export class ResourceRightsStatementContainerComponent implements OnInit {
   constructor(
     private readonly _dataRights: ProjectDataRightsService,
     private readonly _destroyRef: DestroyRef,
+    private readonly _errorHandler: ErrorHandler,
     private readonly _notification: NotificationService,
     private readonly _resourceFetcher: ResourceFetcherService,
     private readonly _resourceLegal: ResourceLegalV2ApiService,
@@ -112,7 +114,13 @@ export class ResourceRightsStatementContainerComponent implements OnInit {
           this._resourceFetcher.reload();
           this._notification.openSnackBar(this._translate.instant('legal.dataSide.settings.saved'));
         },
-        error: () => this._notification.openSnackBar(this._translate.instant('legal.dataSide.settings.saveError')),
+        error: error => {
+          if (isWriteOutcomeUnknown(error)) {
+            this._errorHandler.handleError(error);
+            return;
+          }
+          this._notification.openSnackBar(this._translate.instant('legal.dataSide.settings.saveError'));
+        },
       });
   }
 

@@ -179,16 +179,18 @@ Load this file on demand for blast-radius and boundary questions. It is not mean
 - **Bazel package**: `//frontend/libs/vre/core/error-handler`
 - **Paths**: `libs/vre/core/error-handler/**`
 - **Purpose**: The global Angular `ErrorHandler`. Turns dsp-api, dsp-js and HTTP failures into user-facing snackbars and, separately, into Sentry and Faro telemetry.
-- **Key entities**: `AppErrorHandler`, `provideAppErrorHandler`, `ErrorReportingService`, `reasonFromErrorBody`, `declaredMessageOf`, `AppError`, `UserFeedbackError`, `DEDUP_WINDOW_MS`
-- **Public interface**: The eight symbols above, from `src/index.ts`.
-- **Local-context kit**: `src/lib/app-error-handler.ts`, `src/lib/api-error-reason.ts`, `src/lib/error-reporting.service.ts`, `src/lib/update-refusal.ts`, `src/lib/app-error-handler.providers.ts`, `src/lib/app-error-handler.spec.ts`, `apps/dsp-app/src/assets/i18n/en.json`, `libs/vre/3rd-party-services/analytics/src/lib/grafana-faro.service.ts`
+- **Key entities**: `AppErrorHandler`, `provideAppErrorHandler`, `ErrorReportingService`, `reasonFromErrorBody`, `declaredMessageOf`, `AppError`, `UserFeedbackError`, `isWriteOutcomeUnknown`, `DEDUP_WINDOW_MS`
+- **Public interface**: The nine symbols above, from `src/index.ts`.
+- **Local-context kit**: `src/lib/app-error-handler.ts`, `src/lib/api-error-reason.ts`, `src/lib/error-reporting.service.ts`, `src/lib/update-refusal.ts`, `src/lib/write-outcome.ts`, `src/lib/app-error-handler.providers.ts`, `src/lib/app-error-handler.spec.ts`, `apps/dsp-app/src/assets/i18n/en.json`, `libs/vre/3rd-party-services/analytics/src/lib/grafana-faro.service.ts`
 - **Depends on**: `dsp-js`, `vre/core/config`, `vre/ui/notification`
 - **Used by**: `dsp-app`, `vre/core/session`, `vre/pages/project/project`, `vre/pages/search/advanced-search`, `vre/pages/search/search`, `vre/pages/system/system`, `vre/resource-editor/resource-editor`
 - **Boundary rules**:
     - `provideAppErrorHandler` uses `useExisting` with no `deps` array deliberately. A hand-written `deps` list once passed `undefined` and silently disabled every snackbar in the application (DEV-6872). The docblock is the record; do not "fix" it. `docs-only`
     - Branch ordering in `handleGenericError` is load-bearing: specific cases must precede generic ones, and the `status === 0` comment explains why. `docs-only`
     - The dense inline docblocks citing DEV ticket numbers are the documentation of record for this library. `docs-only`
-    - `isUpdateRefusal` (a 503 with `Retry-After`) is the app's test for a deploy refusal; `decideRetry` in `dsp-js` resends on that contract and on nothing else (never on status 0, no response), so the "being updated" banner and this text follow the same responses, and a change to the contract changes both: `AppErrorHandler` shows the "being updated" text for it instead of "contact support", and `ErrorReportingService.report` drops it, so a deploy sends nothing to Sentry or Faro. `docs-only`
+    - `isUpdateRefusal` (a 503 with `Retry-After`, unless `isWriteOutcomeUnknown` holds) is the app's test for a deploy refusal; `decideRetry` in `dsp-js` resends on that contract and on nothing else (never on status 0, no response), so the "being updated" banner and this text follow the same responses, and a change to the contract changes both: `AppErrorHandler` shows the "being updated" text for it instead of "contact support", and `ErrorReportingService.report` drops it, so a deploy sends nothing to Sentry or Faro. `docs-only`
+    - A 504 or 503 whose body has the code `write_outcome_unknown` in `errors` (`isWriteOutcomeUnknown`; dsp-api defines the code in `BaseEndpoints.WriteFailureAnswer`) means that a write of the request may have been saved, a 503 that a later one was not sent. `ErrorReportingService` reports it, and no write is resent on it: `AppErrorHandler` asks the user to reload and check, never to try again. Any other 504 keeps the timeout text. `static-analysis` (`app-error-handler.spec.ts`)
+    - A component that catches the error of a write and shows its own text tests `isWriteOutcomeUnknown` first and leaves such an error to the `ErrorHandler`; no text of its own may say that the write failed. `review`
 - **Durable state**: `ErrorReportingService._reportedAt`, a per-tab fingerprint-to-timestamp map implementing a 60 second dedup window. Single writer, never evicted, so it grows unbounded over a long session.
 - **Fingerprint**: `fbe42fb9d18c`
 

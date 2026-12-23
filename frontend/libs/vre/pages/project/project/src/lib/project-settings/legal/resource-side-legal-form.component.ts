@@ -1,5 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import { Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output } from '@angular/core';
+import { Component, DestroyRef, ErrorHandler, EventEmitter, inject, Input, OnInit, Output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton, MatIconButton } from '@angular/material/button';
@@ -10,6 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ReadProject } from '@dasch-swiss/dsp-js';
 import { LegalInfoApiService } from '@dasch-swiss/vre/3rd-party-services/api';
+import { isWriteOutcomeUnknown } from '@dasch-swiss/vre/core/error-handler';
 import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { AuthorshipChipEditorComponent } from '@dasch-swiss/vre/ui/ui';
@@ -142,6 +143,7 @@ export class ResourceSideLegalFormComponent implements OnInit {
 
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _dataRights = inject(ProjectDataRightsService);
+  private readonly _errorHandler = inject(ErrorHandler);
   private readonly _legalInfoApi = inject(LegalInfoApiService);
   private readonly _notification = inject(NotificationService);
   private readonly _translate = inject(TranslateService);
@@ -223,8 +225,12 @@ export class ResourceSideLegalFormComponent implements OnInit {
           this._notification.openSnackBar(this._translate.instant('legal.dataSide.settings.saved'));
           this.saved.emit();
         },
-        error: () => {
+        error: error => {
           this.saving = false;
+          if (isWriteOutcomeUnknown(error)) {
+            this._errorHandler.handleError(error);
+            return;
+          }
           this._notification.openSnackBar(this._translate.instant('legal.dataSide.settings.saveError'));
         },
       });

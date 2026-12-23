@@ -292,7 +292,7 @@ final case class CardinalityHandler(
                       currentTime = currentTime,
                     )
 
-      _ <- triplestoreService.query(updateQuery) *> ontologyCache.refreshCache()
+      _ <- ontologyCache.refreshAfter(triplestoreService.query(updateQuery))
 
       // Read the data back from the cache.
       response <- ontologyCacheHelpers.getClassDefinitionsFromOntologyV2(

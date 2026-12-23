@@ -1,9 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ErrorHandler } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LegalInfoApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { ResourceSideLegalFormComponent } from './resource-side-legal-form.component';
 
 const CC_BY_40 = 'http://rdfh.ch/licenses/cc-by-4.0';
@@ -90,5 +92,54 @@ describe('ResourceSideLegalFormComponent - license dropdown seeding (DEV-6763)',
     component.ccLicenses$.subscribe(value => emissions.push(value));
 
     expect(emissions).toEqual([[]]);
+  });
+});
+
+describe('ResourceSideLegalFormComponent - failed save', () => {
+  const handleError = jest.fn();
+  const openSnackBar = jest.fn();
+  const updateResourceSideLegalInfo = jest.fn();
+  let component: ResourceSideLegalFormComponent;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ResourceSideLegalFormComponent],
+      providers: [
+        { provide: LegalInfoApiService, useValue: { getLicenses: () => of([]) } },
+        { provide: ProjectDataRightsService, useValue: { updateResourceSideLegalInfo } },
+        { provide: NotificationService, useValue: { openSnackBar } },
+        { provide: TranslateService, useValue: { instant: (key: string) => key } },
+        { provide: ErrorHandler, useValue: { handleError } },
+      ],
+    });
+    component = TestBed.createComponent(ResourceSideLegalFormComponent).componentInstance;
+    component.project = { shortcode: '0001' } as any;
+    component.ngOnInit();
+  });
+
+  afterEach(() => jest.clearAllMocks());
+
+  it('leaves the message to the ErrorHandler when the outcome is unknown', () => {
+    const error = new HttpErrorResponse({
+      status: 504,
+      error: { errors: [{ code: 'write_outcome_unknown', message: 'Check before repeating it.' }] },
+    });
+    updateResourceSideLegalInfo.mockReturnValue(throwError(() => error));
+
+    component.save();
+
+    expect(handleError).toHaveBeenCalledWith(error);
+    expect(openSnackBar).not.toHaveBeenCalled();
+    expect(component.saving).toBe(false);
+  });
+
+  it('shows its own message for any other error', () => {
+    updateResourceSideLegalInfo.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    component.save();
+
+    expect(openSnackBar).toHaveBeenCalledWith('legal.dataSide.settings.saveError');
+    expect(handleError).not.toHaveBeenCalled();
+    expect(component.saving).toBe(false);
   });
 });

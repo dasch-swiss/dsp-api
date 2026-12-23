@@ -15,6 +15,7 @@ import zio.*
 
 import java.time.Instant
 import java.time.OffsetDateTime
+import java.util.concurrent.TimeoutException
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
@@ -42,6 +43,7 @@ import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.ontology.repo.GetAllOntologiesMetadataQuery
 import org.knora.webapi.slice.ontology.repo.GetOntologyGraphQuery
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -50,6 +52,8 @@ object OntologyCache {
   // (because definitions in one ontology can refer to definitions in another ontology). Without a global lock,
   // concurrent updates (even to different ontologies) could overwrite each other.
   val ONTOLOGY_CACHE_LOCK_IRI = "http://rdfh.ch/ontologies"
+
+  private val lateRefreshLimit: Duration = 2.minutes
 
   /**
    * Checks a class definition to ensure that it doesn't refer to any non-shared ontologies in other projects.
@@ -433,6 +437,24 @@ trait OntologyCache {
    * Loads and caches all ontology information.
    */
   def refreshCache(): Task[OntologyCacheData]
+
+  final def refreshAfter(write: Task[Unit]): Task[OntologyCacheData] =
+    ZIO.uninterruptibleMask { restore =>
+      restore(write).onError(_ => refreshOnceWritten.whenZIO(RequestWrites.anySent)) *>
+        restore(refreshCache()).onInterrupt(refreshOnceWritten)
+    }
+
+  private def refreshOnceWritten: UIO[Unit] =
+    RequestWrites.onceWritten(
+      ZIO
+        .interruptible(
+          refreshCache().disconnect.timeoutFail(TimeoutException("No answer in time"))(OntologyCache.lateRefreshLimit),
+        )
+        .catchAllCause(ZIO.logErrorCause("The ontology cache could not be refreshed", _))
+        .forkDaemon
+        .flatMap(_.join)
+        .unit,
+    )
 
   /**
    * Why the ontologies would fail to load, as [[refreshCache]] loads them, if `update` were run on the graph of

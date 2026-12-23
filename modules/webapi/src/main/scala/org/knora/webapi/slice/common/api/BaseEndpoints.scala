@@ -5,6 +5,7 @@
 
 package org.knora.webapi.slice.common.api
 
+import sttp.model.Header
 import sttp.model.HeaderNames
 import sttp.model.StatusCode
 import sttp.model.headers.WWWAuthenticateChallenge
@@ -27,6 +28,7 @@ import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.security.Authenticator
 import org.knora.webapi.slice.security.ExportCaller
 import org.knora.webapi.store.triplestore.api.FusekiAvailability
+import org.knora.webapi.store.triplestore.api.WriteFailure
 
 final case class BaseEndpoints(authenticator: Authenticator, authorization: AuthorizationRestService) {
 
@@ -48,6 +50,9 @@ final case class BaseEndpoints(authenticator: Authenticator, authorization: Auth
       // security
       oneOfVariant[BadCredentialsException](statusCode(StatusCode.Unauthorized).and(jsonBody[BadCredentialsException])),
       oneOfVariant[ForbiddenException](statusCode(StatusCode.Forbidden).and(jsonBody[ForbiddenException])),
+      writeFailureVariant(WriteFailure.NotSent(requestSentWrite = false)),
+      writeFailureVariant(WriteFailure.NotSent(requestSentWrite = true)),
+      writeFailureVariant(WriteFailure.OutcomeUnknown),
       // The body is fixed: the exception's message names the triplestore's address.
       oneOfVariantValueMatcher(
         statusCode(StatusCode.ServiceUnavailable)
@@ -68,6 +73,15 @@ final case class BaseEndpoints(authenticator: Authenticator, authorization: Auth
         ),
       ),
     )
+
+  private def writeFailureVariant(failure: WriteFailure): EndpointOutput.OneOfVariant[Throwable] = {
+    val answer = BaseEndpoints.WriteFailureAnswer.of(failure)
+    oneOfVariantValueMatcher(
+      answer.headers
+        .foldLeft[EndpointOutput[Unit]](statusCode(answer.status))((output, h) => output.and(header(h)))
+        .and(jsonBody[BaseEndpoints.ErrorResponse].map[Throwable](er => new Exception(er.message))(_ => answer.body)),
+    ) { case e: Throwable => WriteFailure.of(e).contains(failure) }
+  }
 
   private type SecurityIn = (Option[String], Option[UsernamePassword])
   private val endpointWithBearerBasicAuthOptional = endpoint
@@ -468,6 +482,11 @@ object BaseEndpoints {
   /** The `Retry-After` of every retryable `503` (client contract: `docs/03-endpoints/service-unavailable.md`). */
   val retryAfterSeconds: Int = 5
 
+  val notProcessedHeader: String = "DSP-Not-Processed"
+
+  private[webapi] val serviceUnavailableCode: String = "service_unavailable"
+  private val writeOutcomeUnknownCode: String        = "write_outcome_unknown"
+
   /**
    * The answer to a request whose triplestore call lost its connection, a defect or a typed failure alike. Without
    * `DSP-Not-Processed`: the request may have changed data before the connection broke.
@@ -498,8 +517,52 @@ object BaseEndpoints {
     case Defect(user: Option[User])
   }
 
-  private[api] final case class ErrorResponse(message: String)
-  private[api] object ErrorResponse {
+  private[webapi] final case class WriteFailureAnswer(status: StatusCode, headers: List[Header], body: ErrorResponse)
+  private[webapi] object WriteFailureAnswer {
+    private val retryAfter   = Header(HeaderNames.RetryAfter, retryAfterSeconds.toString)
+    private val notProcessed = Header(notProcessedHeader, "true")
+
+    def of(failure: WriteFailure): WriteFailureAnswer = failure match {
+      case WriteFailure.NotSent(false) =>
+        WriteFailureAnswer(
+          StatusCode.ServiceUnavailable,
+          List(retryAfter, notProcessed),
+          ErrorResponse.coded(
+            serviceUnavailableCode,
+            s"DSP-API is still busy with other changes and did not process this request. Retry after $retryAfterSeconds seconds.",
+          ),
+        )
+      case WriteFailure.NotSent(true) =>
+        WriteFailureAnswer(
+          StatusCode.ServiceUnavailable,
+          List(retryAfter),
+          ErrorResponse.coded(
+            writeOutcomeUnknownCode,
+            "DSP-API is still busy with other changes and could not finish this request. A part of it may have been saved: check before repeating it.",
+          ),
+        )
+      case WriteFailure.OutcomeUnknown =>
+        WriteFailureAnswer(
+          StatusCode.GatewayTimeout,
+          Nil,
+          ErrorResponse.coded(
+            writeOutcomeUnknownCode,
+            "Saving took too long to wait for the result. The change may or may not have been saved: check before repeating it.",
+          ),
+        )
+    }
+  }
+
+  private[webapi] final case class CodedError(code: String, message: String, details: Map[String, String])
+  private[webapi] object CodedError {
+    given JsonCodec[CodedError] = DeriveJsonCodec.gen[CodedError]
+  }
+
+  private[webapi] final case class ErrorResponse(message: String, errors: Option[List[CodedError]] = None)
+  private[webapi] object ErrorResponse {
     implicit val codec: JsonCodec[ErrorResponse] = DeriveJsonCodec.gen[ErrorResponse]
+
+    def coded(code: String, message: String): ErrorResponse =
+      ErrorResponse(message, Some(List(CodedError(code, message, Map.empty))))
   }
 }

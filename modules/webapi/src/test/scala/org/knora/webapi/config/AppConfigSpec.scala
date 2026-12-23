@@ -36,6 +36,8 @@ class AppConfigSpec extends ZIOSpecDefault {
           appConfig.knoraApi.shutdown.drainBudget == Duration.ofSeconds(10),
           appConfig.knoraApi.shutdown.gracefulShutdownTimeout == Duration.ofSeconds(5),
           appConfig.triplestore.queryTimeout == Duration.ofSeconds(20),
+          appConfig.triplestore.writeQueueTimeout == Duration.ofSeconds(20),
+          appConfig.triplestore.writeTimeout == Duration.ofSeconds(40),
           appConfig.triplestore.gravsearchTimeout == Duration.ofSeconds(120),
           appConfig.triplestore.searchTimeout == Duration.ofSeconds(60),
           appConfig.triplestore.viewRestrictionsTimeout == Duration.ofSeconds(40),
@@ -69,6 +71,25 @@ class AppConfigSpec extends ZIOSpecDefault {
         )
       }
     }.provideLayer(AppConfig.layer),
+    test("reject a maintenance-timeout that is not positive or would outlast the read timeout of a write") {
+      ZIO
+        .foreach(List("0 seconds", "61 minutes"))(value =>
+          loadAppConfigWith(s"app.triplestore.maintenance-timeout = $value").exit,
+        )
+        .map(exits => assertTrue(exits.forall(_.isFailure)))
+    },
+    test("reject a write-queue-timeout that is not positive") {
+      loadAppConfigWith("app.triplestore.write-queue-timeout = 0 seconds").exit
+        .map(exit => assertTrue(exit.isFailure))
+    },
+    test("reject a write-timeout that is not positive") {
+      loadAppConfigWith("app.triplestore.write-timeout = 0 seconds").exit
+        .map(exit => assertTrue(exit.isFailure))
+    },
+    test("reject a write-timeout that would outlast the read timeout of a write") {
+      loadAppConfigWith("app.triplestore.write-timeout = 61 minutes").exit
+        .map(exit => assertTrue(exit.isFailure))
+    },
     test("reject a view-restrictions count timeout that is not positive") {
       loadAppConfigWith("app.triplestore.view-restrictions-count-timeout = 0 seconds").exit
         .map(exit => assertTrue(exit.isFailure))

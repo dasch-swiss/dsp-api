@@ -35,6 +35,7 @@ import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.api.ProjectCandidate
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 final class ProjectRestService(
@@ -124,7 +125,11 @@ final class ProjectRestService(
       _        <- ZIO.logInfo(s"${user.userIri} erases project $shortcode")
       _        <- projectEraseService.eraseProject(project, keepAssets)
       external <- format.toExternal(ProjectOperationResponseADM(internal))
-      _        <- ZIO.whenZIO(AppConfig.features(_.triggerCompactionAfterProjectErasure))(triplestore.compact())
+      _        <- ZIO.whenZIO(AppConfig.features(_.triggerCompactionAfterProjectErasure))(
+             RequestWrites.forkDetached(
+               triplestore.compact().catchAllCause(ZIO.logErrorCause("The compaction after a project erase failed", _)),
+             ),
+           )
     } yield external
 
   /**

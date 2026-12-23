@@ -51,6 +51,8 @@ A number of core settings is additionally configurable through system environmen
 | app.triplestore.fuseki.repository-name                    | KNORA_WEBAPI_TRIPLESTORE_FUSEKI_REPOSITORY_NAME        | dsp-repo                                          |
 | app.triplestore.fuseki.username                           | KNORA_WEBAPI_TRIPLESTORE_FUSEKI_USERNAME               | admin                                             |
 | app.triplestore.fuseki.password                           | KNORA_WEBAPI_TRIPLESTORE_FUSEKI_PASSWORD               | test                                              |
+| app.triplestore.write-queue-timeout                       | KNORA_WEBAPI_TRIPLESTORE_WRITE_QUEUE_TIMEOUT           | 20 seconds                                        |
+| app.triplestore.write-timeout                             | KNORA_WEBAPI_TRIPLESTORE_WRITE_TIMEOUT                 | 40 seconds                                        |
 | app.service-identity.trusted-keys                         | KNORA_WEBAPI_SERVICE_IDENTITY_TRUSTED_KEYS             | `[]` (a JSON array, see below)                    |
 
 On `SIGTERM` the API stops in two steps. For up to `drain-budget` it answers every new request with `503`
