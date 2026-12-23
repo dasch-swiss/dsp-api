@@ -4,7 +4,7 @@ import { CanDoResponse } from '@dasch-swiss/dsp-js';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { UserService } from '@dasch-swiss/vre/core/session';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, Observable, of } from 'rxjs';
 import { ResourceFetcherService } from '../../representation/resource-fetcher.service';
 import { DeleteMenuItemsComponent } from './delete-menu-items.component';
 
@@ -107,7 +107,7 @@ describe('DeleteMenuItemsComponent', () => {
 
   describe('permission checks', () => {
     it('should return canDo true when resource can be deleted', async () => {
-      component.ngOnInit();
+      component.ngOnChanges();
 
       const response = await firstValueFrom(component.resourceCanBeDeleted$);
 
@@ -117,7 +117,7 @@ describe('DeleteMenuItemsComponent', () => {
 
     it('should return canDo false when resource cannot be deleted', async () => {
       mockCanDeleteResource.mockReturnValue(of(createCanDoResponse(false, 'Resource has dependencies')));
-      component.ngOnInit();
+      component.ngOnChanges();
 
       const response = await firstValueFrom(component.resourceCanBeDeleted$);
 
@@ -126,7 +126,7 @@ describe('DeleteMenuItemsComponent', () => {
     });
 
     it('should call canDeleteResource with correct parameters', async () => {
-      component.ngOnInit();
+      component.ngOnChanges();
 
       await firstValueFrom(component.resourceCanBeDeleted$);
 
@@ -140,11 +140,52 @@ describe('DeleteMenuItemsComponent', () => {
     });
   });
 
+  describe('when the resource changes', () => {
+    const show = (resource: object) => {
+      fixture.componentRef.setInput('resource', resource);
+      fixture.detectChanges();
+      return firstValueFrom(component.resourceCanBeDeleted$);
+    };
+
+    it('asks again when the same resource was read again', async () => {
+      mockCanDeleteResource.mockReturnValue(of(createCanDoResponse(false)));
+      expect((await show({ ...mockResource })).canDo).toBe(false);
+
+      mockCanDeleteResource.mockReturnValue(of(createCanDoResponse(true)));
+
+      expect((await show({ ...mockResource })).canDo).toBe(true);
+    });
+
+    it('asks for the resource shown now', async () => {
+      await show(mockResource);
+
+      await show({ ...mockResource, id: 'next-page' });
+
+      expect(mockCanDeleteResource).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'next-page' }));
+    });
+  });
+
+  it('asks once for both menu items', () => {
+    const subscribed = jest.fn();
+    mockCanDeleteResource.mockReturnValue(
+      new Observable(subscriber => {
+        subscribed();
+        subscriber.next(createCanDoResponse(true));
+      })
+    );
+    component.ngOnChanges();
+
+    component.resourceCanBeDeleted$.subscribe();
+    component.resourceCanBeDeleted$.subscribe();
+
+    expect(subscribed).toHaveBeenCalledTimes(1);
+  });
+
   describe('component initialization', () => {
-    it('should initialize resourceCanBeDeleted$ on ngOnInit', () => {
+    it('should initialize resourceCanBeDeleted$ on ngOnChanges', () => {
       expect(component.resourceCanBeDeleted$).toBeUndefined();
 
-      component.ngOnInit();
+      component.ngOnChanges();
 
       expect(component.resourceCanBeDeleted$).toBeDefined();
     });
