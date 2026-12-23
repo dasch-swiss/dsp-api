@@ -49,6 +49,14 @@ The response names the resource class and the property by their external IRIs,
 e.g. `http://api.dasch.swiss/ontology/0803/incunabula/v2#book`,
 where the removed routes returned the internal ones.
 
+#### Retrieving List Information
+
+The route `GET /admin/lists/infos/{listIri}` has been removed.
+
+Instead, use `GET /admin/lists/{listIri}/info`
+as described [in the lists api documentation](../03-endpoints/api-admin/lists.md#get-list-info).
+The response is the same.
+
 ### v54 to v55: Removal of the project Active/Inactive concept
 
 The project `status` field and the soft-delete endpoint `DELETE /admin/projects/iri/{iri}` are removed.
@@ -152,10 +160,10 @@ For administrative permissions, both routes stay.
 Instead, use `PUT /admin/permissions/doap/{permissionIri}`
 as described [in the permission documentation](../03-endpoints/api-admin/permissions.md#updating-an-existing-default-object-access-permission).
 
-### Retrieving List Information
+### Retrieving List Node Information
 
-For retrieving list infos, the routes `/admin/lists/infos/{listIri}` and `/admin/lists/nodes/{listIri}`
-are deprecated and will be removed in a future version.  
+For retrieving list or node infos, the route `/admin/lists/nodes/{listIri}`
+is deprecated and will be removed in a future version.  
 Instead, use `/admin/lists/{listIri}/info` 
 as described [in the lists api documentation](../03-endpoints/api-admin/lists.md#get-list-info). 
 

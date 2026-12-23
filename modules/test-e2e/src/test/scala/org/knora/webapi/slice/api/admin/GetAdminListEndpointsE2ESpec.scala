@@ -49,12 +49,6 @@ class GetAdminListEndpointsE2ESpec extends E2EZSpec {
     },
     test("return basic list information (w/o children)") {
       TestApiClient
-        .getJson[RootNodeInfoGetResponseADM](uri"/admin/lists/infos/$treeListIri", rootUser)
-        .flatMap(_.assert200)
-        .map(info => assertTrue(info.listinfo.sorted == SharedListsTestDataADM.treeListInfo.sorted))
-    },
-    test("return basic list information (w/o children) for new merged GET route") {
-      TestApiClient
         .getJson[RootNodeInfoGetResponseADM](uri"/admin/lists/$treeListIri/info", rootUser)
         .flatMap(_.assert200)
         .map(info => assertTrue(info.listinfo.sorted == SharedListsTestDataADM.treeListInfo.sorted))

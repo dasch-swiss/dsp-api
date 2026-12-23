@@ -63,15 +63,7 @@ final class AdminListsEndpoints(baseEndpoints: BaseEndpoints) {
     .description(getListInfoDesc)
 
   private val getListInfoDeprecation = "*Deprecated*. Use GET admin/lists/<listIri>/info instead. "
-  val getListsInfosByIri             = baseEndpoints
-    .publicPolicyEndpoint(readReason)
-    .get
-    .in(base / "infos" / listIriPathVar)
-    .out(jsonBody[NodeInfoGetResponseADM])
-    .description(getListInfoDeprecation + getListInfoDesc)
-    .deprecated()
-
-  val getListsNodesByIri = baseEndpoints
+  val getListsNodesByIri             = baseEndpoints
     .publicPolicyEndpoint(readReason)
     .get
     .in(base / "nodes" / listIriPathVar)
