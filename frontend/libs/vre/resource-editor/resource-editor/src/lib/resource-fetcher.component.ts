@@ -170,6 +170,14 @@ export class ResourceFetcherComponent implements OnInit, OnChanges, OnDestroy {
         },
       });
 
+    this._resourceFetcherService.erased$.pipe(takeUntil(this._destroy$)).subscribe(() => {
+      const erased = this.resource?.res;
+      this.hideStatus = 'NotFound';
+      this.resource = undefined;
+      this.outdatedVersion = undefined;
+      this.afterResourceDeleted.emit(erased);
+    });
+
     this._resourceFetcherService.scrollToTop$.pipe(takeUntil(this._destroy$)).subscribe(() => {
       this.scrollTarget?.nativeElement.scrollIntoView({
         behavior: 'smooth',
