@@ -127,7 +127,7 @@
               </div>
             } @else if (expandedProperty(property.id); as ep) {
               @if (ep.page.pagination.totalPages > 1) {
-                <!-- Kept mounted while paging: app-pager holds its index privately. -->
+                <!-- Kept mounted while paging: app-pager gets no currentPageIndex here. -->
                 <div class="pager" [class.is-paging]="isPageLoading(property.id)">
                   <app-pager
                     [numberOfAllResults]="ep.page.pagination.totalItems"

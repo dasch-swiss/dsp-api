@@ -90,7 +90,7 @@ describe('EraseButtonComponent', () => {
 
       setTimeout(() => {
         expect(component.erased.emit).toHaveBeenCalled();
-        expect(resourceErased).toHaveBeenCalledWith(mockResource.id);
+        expect(resourceErased).toHaveBeenCalledWith(mockResource);
         done();
       }, 10);
     });

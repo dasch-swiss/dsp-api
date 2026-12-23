@@ -178,6 +178,10 @@ export class ResourceFetcherComponent implements OnInit, OnChanges, OnDestroy {
       this.afterResourceDeleted.emit(erased);
     });
 
+    this._resourceFetcherService.incomingResourceGone$
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(resource => this.afterResourceDeleted.emit(resource));
+
     this._resourceFetcherService.scrollToTop$.pipe(takeUntil(this._destroy$)).subscribe(() => {
       this.scrollTarget?.nativeElement.scrollIntoView({
         behavior: 'smooth',

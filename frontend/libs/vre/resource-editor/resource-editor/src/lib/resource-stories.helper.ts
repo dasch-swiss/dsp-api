@@ -27,6 +27,7 @@ export const resourceFetcherServiceStub = (shortcode = '0001') => ({
   descriptionsEnabled$: of(false),
   attachedUser$: of(null),
   scrollToTop$: NEVER,
+  incomingResourceGone$: NEVER,
   scrollToTop: () => {},
   reload: () => {},
 });

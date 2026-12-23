@@ -31,7 +31,19 @@ import { AppProgressIndicatorComponent } from '@dasch-swiss/vre/ui/progress-indi
 import { StringifyStringLiteralPipe } from '@dasch-swiss/vre/ui/string-literal';
 import { CenteredBoxComponent, CenteredMessageComponent, SearchFailedComponent } from '@dasch-swiss/vre/ui/ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, catchError, combineLatest, first, map, Observable, of, skip, switchMap, tap } from 'rxjs';
+import {
+  BehaviorSubject,
+  catchError,
+  combineLatest,
+  filter,
+  first,
+  map,
+  Observable,
+  of,
+  skip,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { DataBrowserPageService } from '../../data-browser-page.service';
 import { DataClassQueryService } from '../../data-class-query.service';
 import { DataClassUrlStateService } from '../../data-class-url-state.service';
@@ -79,7 +91,8 @@ import { ProjectPageService } from '../../project-page.service';
             (sortToggled)="onSortToggled($event)"
             (filterRequested)="onFilterRequested($event)"
             (columnPinToggled)="onColumnPinToggled($event)"
-            (resourceReloaded)="onResourceReloaded($event)" />
+            (resourceReloaded)="onResourceReloaded($event)"
+            (resourceDeleted)="onResourceDeleted($event)" />
         } @else if (filtersAreActive) {
           <app-centered-message
             [message]="'pages.dataBrowser.resourcesListFetcher.noResourcesMatchFilters' | translate" />
@@ -191,6 +204,8 @@ export class DataTableFetcherComponent implements OnChanges {
 
   data$!: Observable<{ resources: ReadResource[] } | null>;
 
+  private _loadedClassIri?: string;
+
   constructor(
     @Inject(DspApiConnectionToken) private readonly _dspApiConnection: KnoraApiConnection,
     private readonly _multipleViewerService: MultipleViewerService,
@@ -222,9 +237,10 @@ export class DataTableFetcherComponent implements OnChanges {
     this._translate.onLangChange.pipe(takeUntilDestroyed()).subscribe(() => this._rebuildColumns());
 
     // `skip(1)` drops the BehaviorSubject's replayed value, which would run the initial load twice.
-    this._dataBrowserPageService.onNavigationReload$
-      .pipe(skip(1), takeUntilDestroyed())
-      .subscribe(() => this._retrySubject.next());
+    this._dataBrowserPageService.onNavigationReload$.pipe(skip(1), takeUntilDestroyed()).subscribe(() => {
+      this.failed.set(false);
+      this._retrySubject.next();
+    });
 
     // The service is provided above both views, so the selection survives a list/table switch.
     this._multipleViewerService.selectedResources$
@@ -252,10 +268,14 @@ export class DataTableFetcherComponent implements OnChanges {
   }
 
   ngOnChanges() {
+    this._rebuildColumns();
+    if (this.resClass.id === this._loadedClassIri) {
+      return;
+    }
+
+    this._loadedClassIri = this.resClass.id;
     this.failed.set(false);
     this.failureReason.set(undefined);
-
-    this._rebuildColumns();
     this._resourceResult.resetLoading();
     this.data$ = this._retrySubject.pipe(switchMap(() => this._data$()));
   }
@@ -269,6 +289,12 @@ export class DataTableFetcherComponent implements OnChanges {
   /** A cell was saved: announce the IRI so the viewer re-reads the resource. */
   onResourceReloaded(resource: ReadResource) {
     this._multipleViewerService.notifyResourceChanged(resource.id);
+  }
+
+  onResourceDeleted(resource: ReadResource) {
+    this._multipleViewerService.removeFromSelection(resource.id);
+    this.projectPageService.reloadProject();
+    this._dataBrowserPageService.reloadNavigation();
   }
 
   /** Maps the row checkbox onto the calls `ResourceListItemComponent` makes; the viewer enforces the cap. */
@@ -402,6 +428,9 @@ export class DataTableFetcherComponent implements OnChanges {
             return combineLatest([this._pagedResources$(query, project.id), this._countQuery$(query, project.id)]);
           })
         )
+      ),
+      filter(
+        ([{ pageIndex }, numberOfResults]) => !this._resourceResult.leavePagePastTheEnd(pageIndex, numberOfResults)
       ),
       map(([{ resources, pageIndex }, numberOfResults]) => this._applyCount(resources, pageIndex, numberOfResults)),
       tap(() => this._resourceResult.markLoaded())

@@ -3,8 +3,9 @@ import { MatDialog } from '@angular/material/dialog';
 import { RouterModule } from '@angular/router';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { expect } from 'storybook/test';
+import { ResourceFetcherService } from '../../representation/resource-fetcher.service';
 
 import { IncomingLinksPropertyComponent } from './incoming-links-property.component';
 import { PropertiesDisplayService } from './property-value/properties-display.service';
@@ -31,6 +32,7 @@ const meta: Meta<IncomingLinksPropertyComponent> = {
           provide: DspApiConnectionToken,
           useValue: { v2: { search: { doSearchIncomingLinks: () => of(makeEmptySequence()) } } },
         },
+        { provide: ResourceFetcherService, useValue: { incomingResourceGone$: NEVER } },
         { provide: PropertiesDisplayService, useValue: { showAllProperties$: of(true), showComments$: of(false) } },
       ],
     }),

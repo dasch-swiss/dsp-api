@@ -7,7 +7,7 @@ import { DspResource, generateDspResource, ResourceService } from '@dasch-swiss/
 import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { of, Subject } from 'rxjs';
+import { NEVER, of, Subject } from 'rxjs';
 import { expect } from 'storybook/test';
 
 import { RegionService } from '../representation/region.service';
@@ -117,6 +117,7 @@ const sharedProviders = [
       userCanEdit$: of(false),
       userCanDelete$: of(false),
       descriptionsEnabled$: of(false),
+      incomingResourceGone$: NEVER,
     },
   },
   {

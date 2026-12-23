@@ -5,7 +5,6 @@ import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { ResourceFetcherComponent } from '@dasch-swiss/vre/resource-editor/resource-editor';
 import { AngularSplitModule } from 'angular-split';
-import { first } from 'rxjs';
 import { MultipleViewerService } from './multiple-viewer.service';
 
 @Component({
@@ -44,7 +43,7 @@ import { MultipleViewerService } from './multiple-viewer.service';
             </button>
           </div>
         }
-        <app-resource-fetcher [resourceIri]="res" (afterResourceDeleted)="onResourceDeleted(res)" />
+        <app-resource-fetcher [resourceIri]="res" (afterResourceDeleted)="onResourceDeleted($event.id)" />
       </div>
     </ng-template>`,
   imports: [NgTemplateOutlet, MatIconButton, MatIcon, AngularSplitModule, ResourceFetcherComponent],
@@ -97,11 +96,6 @@ export class ComparisonComponent implements OnChanges {
   }
 
   close(resourceIri: string) {
-    this.multipleViewerService.selectedResources$.pipe(first()).subscribe(resources => {
-      const resource = resources.find(r => r.id === resourceIri);
-      if (resource) {
-        this.multipleViewerService.removeResources([resource]);
-      }
-    });
+    this.multipleViewerService.removeFromSelection(resourceIri);
   }
 }
