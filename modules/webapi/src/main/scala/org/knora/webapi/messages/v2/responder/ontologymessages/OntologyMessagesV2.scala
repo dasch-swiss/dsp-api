@@ -8,10 +8,6 @@ package org.knora.webapi.messages.v2.responder.ontologymessages
 import eu.timepit.refined.types.string.NonEmptyString
 import org.apache.commons.lang3.builder.HashCodeBuilder
 import org.eclipse.rdf4j.model.IRI as Rdf4jIRI
-import org.eclipse.rdf4j.model.vocabulary.OWL
-import org.eclipse.rdf4j.model.vocabulary.RDF
-import org.eclipse.rdf4j.model.vocabulary.RDFS
-import org.eclipse.rdf4j.model.vocabulary.XSD
 import zio.prelude.Validation
 
 import java.time.Instant
@@ -27,9 +23,9 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex
-import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Simple
 import org.knora.webapi.messages.OntologyConstants.Rdfs
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.rdf.*
@@ -92,8 +88,6 @@ case class ReadOntologyV2(
   userLang: Option[String] = None,
 ) extends KnoraJsonLDResponseV2
     with KnoraReadV2[ReadOntologyV2] {
-  private implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
   def projectIri: Option[ProjectIri]            = ontologyMetadata.projectIri
   def ontologyIri: OntologyIri                  = OntologyIri.unsafeFrom(ontologyMetadata.ontologyIri)
   def resourceClassIris: List[ResourceClassIri] =
@@ -219,10 +213,10 @@ case class ReadOntologyV2(
 
     val knoraOntologiesFromProperties: Set[SmartIri] = properties.values.flatMap { property =>
       val entityIris = property.entityInfoContent.subPropertyOf ++
-        property.entityInfoContent.getPredicateIriObjects(OntologyConstants.KnoraApiV2Simple.SubjectType.toSmartIri) ++
-        property.entityInfoContent.getPredicateIriObjects(OntologyConstants.KnoraApiV2Simple.ObjectType.toSmartIri) ++
-        property.entityInfoContent.getPredicateIriObjects(KnoraApiV2Complex.SubjectType.toSmartIri) ++
-        property.entityInfoContent.getPredicateIriObjects(KnoraApiV2Complex.ObjectType.toSmartIri)
+        property.entityInfoContent.getPredicateIriObjects(SmartIris.KnoraApiV2Simple.SubjectType) ++
+        property.entityInfoContent.getPredicateIriObjects(SmartIris.KnoraApiV2Simple.ObjectType) ++
+        property.entityInfoContent.getPredicateIriObjects(SmartIris.KnoraApiV2Complex.SubjectType) ++
+        property.entityInfoContent.getPredicateIriObjects(SmartIris.KnoraApiV2Complex.ObjectType)
 
       entityIris.flatMap { entityIri =>
         if (entityIri.isKnoraEntityIri) {
@@ -523,29 +517,26 @@ final case class PredicateInfoV2Builder private (
   def build(): PredicateInfoV2 = PredicateInfoV2(self.predicateIri, self.objects)
 }
 object PredicateInfoV2Builder {
-  def make(predicateIri: Rdf4jIRI)(implicit sf: StringFormatter): PredicateInfoV2Builder =
-    make(sf.toSmartIri(predicateIri.toString))
   def make(predicateIri: String)(implicit sf: StringFormatter): PredicateInfoV2Builder =
     make(sf.toSmartIri(predicateIri))
   def make(predicateIri: SmartIri): PredicateInfoV2Builder =
     PredicateInfoV2Builder(predicateIri)
 
-  def makeRdfType(typeIri: SmartIri)(implicit sf: StringFormatter): PredicateInfoV2Builder =
-    makeRdfType().withObject(SmartIriLiteralV2(typeIri))
-  private def makeRdfType()(implicit sf: StringFormatter): PredicateInfoV2Builder = make(RDF.TYPE)
+  def makeRdfType(typeIri: SmartIri): PredicateInfoV2Builder =
+    make(SmartIris.Rdf.Type).withObject(SmartIriLiteralV2(typeIri))
 
-  def makeRdfsLabel(literals: Map[LanguageCode, String])(implicit sf: StringFormatter): PredicateInfoV2Builder =
+  def makeRdfsLabel(literals: Map[LanguageCode, String]): PredicateInfoV2Builder =
     makeRdfsLabel().withStringLiterals(literals)
-  def makeRdfsLabelEn(value: String)(implicit sf: StringFormatter): PredicateInfoV2Builder                           = makeRdfsLabel(EN, value)
-  private def makeRdfsLabel(lang: LanguageCode, value: String)(implicit sf: StringFormatter): PredicateInfoV2Builder =
+  def makeRdfsLabelEn(value: String): PredicateInfoV2Builder                           = makeRdfsLabel(EN, value)
+  private def makeRdfsLabel(lang: LanguageCode, value: String): PredicateInfoV2Builder =
     makeRdfsLabel().withStringLiteral(lang, value)
-  private def makeRdfsLabel()(implicit sf: StringFormatter): PredicateInfoV2Builder = make(RDFS.LABEL)
+  private def makeRdfsLabel(): PredicateInfoV2Builder = make(SmartIris.Rdfs.Label)
 
-  def makeRdfsCommentEn(value: String)(implicit sf: StringFormatter): PredicateInfoV2Builder =
+  def makeRdfsCommentEn(value: String): PredicateInfoV2Builder =
     makeRdfsComment(EN, value)
-  private def makeRdfsComment(lang: LanguageCode, value: String)(implicit sf: StringFormatter): PredicateInfoV2Builder =
+  private def makeRdfsComment(lang: LanguageCode, value: String): PredicateInfoV2Builder =
     makeRdfsComment().withStringLiteral(lang, value)
-  private def makeRdfsComment()(implicit sf: StringFormatter): PredicateInfoV2Builder = make(RDFS.COMMENT)
+  private def makeRdfsComment(): PredicateInfoV2Builder = make(SmartIris.Rdfs.Comment)
 }
 
 /**
@@ -644,8 +635,6 @@ sealed trait EntityInfoContentV2 {
    * The predicates of the entity, and their objects.
    */
   val predicates: Map[SmartIri, PredicateInfoV2]
-
-  protected implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
 
   /**
    * Checks that a predicate is present in this [[EntityInfoContentV2]] and that it has a single IRI object, and
@@ -833,8 +822,8 @@ object EntityInfoContentV2 {
     val entityType: SmartIri =
       jsonLDObject.requireStringWithValidation(JsonLDKeywords.TYPE, stringFormatter.toSmartIriWithErr)
 
-    val rdfType: (SmartIri, PredicateInfoV2) = OntologyConstants.Rdf.Type.toSmartIri -> PredicateInfoV2(
-      predicateIri = OntologyConstants.Rdf.Type.toSmartIri,
+    val rdfType: (SmartIri, PredicateInfoV2) = SmartIris.Rdf.Type -> PredicateInfoV2(
+      predicateIri = SmartIris.Rdf.Type,
       objects = Seq(SmartIriLiteralV2(entityType)),
     )
 
@@ -938,8 +927,6 @@ sealed trait ReadEntityInfoV2 {
    */
   val entityInfoContent: EntityInfoContentV2
 
-  protected implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
   /**
    * Returns the contents of a JSON-LD object containing non-language-specific information about the entity.
    *
@@ -961,13 +948,13 @@ sealed trait ReadEntityInfoV2 {
     appConfig: AppConfig,
   ): JsonLDObject = {
     val label: Option[(IRI, JsonLDString)] = entityInfoContent
-      .getPredicateAndStringLiteralObjectWithLang(Rdfs.Label.toSmartIri, appConfig, userLang)
+      .getPredicateAndStringLiteralObjectWithLang(SmartIris.Rdfs.Label, appConfig, userLang)
       .map { case (k: SmartIri, v: String) =>
         (k.toString, JsonLDString(v))
       }
 
     val comment: Option[(IRI, JsonLDString)] = entityInfoContent
-      .getPredicateAndStringLiteralObjectWithLang(Rdfs.Comment.toSmartIri, appConfig, userLang)
+      .getPredicateAndStringLiteralObjectWithLang(SmartIris.Rdfs.Comment, appConfig, userLang)
       .map { case (k: SmartIri, v: String) =>
         (k.toString, JsonLDString(v))
       }
@@ -984,7 +971,7 @@ sealed trait ReadEntityInfoV2 {
    */
   def toJsonLDWithAllLanguages(targetSchema: ApiV2Schema): JsonLDObject = {
     val labelObjs: Map[String, String] =
-      entityInfoContent.getPredicateObjectsWithLangs(Rdfs.Label.toSmartIri)
+      entityInfoContent.getPredicateObjectsWithLangs(SmartIris.Rdfs.Label)
 
     val labels: Option[(IRI, JsonLDArray)] = if (labelObjs.nonEmpty) {
       Some(Rdfs.Label -> JsonLDUtil.objectsWithLangsToJsonLDArray(labelObjs))
@@ -993,7 +980,7 @@ sealed trait ReadEntityInfoV2 {
     }
 
     val commentObjs: Map[String, String] =
-      entityInfoContent.getPredicateObjectsWithLangs(Rdfs.Comment.toSmartIri)
+      entityInfoContent.getPredicateObjectsWithLangs(SmartIris.Rdfs.Comment)
 
     val comments: Option[(IRI, JsonLDArray)] = if (commentObjs.nonEmpty) {
       Some(Rdfs.Comment -> JsonLDUtil.objectsWithLangsToJsonLDArray(commentObjs))
@@ -1192,14 +1179,13 @@ case class ReadClassInfoV2(
     }
 
     val resourceIconPred = targetSchema match {
-      case ApiV2Simple  => OntologyConstants.KnoraApiV2Simple.ResourceIcon
-      case ApiV2Complex => KnoraApiV2Complex.ResourceIcon
+      case ApiV2Simple  => SmartIris.KnoraApiV2Simple.ResourceIcon
+      case ApiV2Complex => SmartIris.KnoraApiV2Complex.ResourceIcon
     }
 
     val resourceIconStatement: Option[(IRI, JsonLDString)] =
-      entityInfoContent.getPredicateStringLiteralObjectsWithoutLang(resourceIconPred.toSmartIri).headOption.map {
-        resIcon =>
-          resourceIconPred -> JsonLDString(resIcon)
+      entityInfoContent.getPredicateStringLiteralObjectsWithoutLang(resourceIconPred).headOption.map { resIcon =>
+        resourceIconPred.toString -> JsonLDString(resIcon)
       }
 
     val jsonRestriction: Map[IRI, JsonLDValue] = entityInfoContent.datatypeInfo match {
@@ -1271,19 +1257,16 @@ final case class ReadClassInfoV2Builder(
   def withApiV2SimpleSchema: ReadClassInfoV2Builder =
     copy(ontologySchema = ApiV2Simple)
 
-  def withRdfType(classIri: Rdf4jIRI)(implicit sf: StringFormatter): ReadClassInfoV2Builder = {
-    val rdfType =
-      PredicateInfoV2Builder.make(RDF.TYPE).withObject(SmartIriLiteralV2(sf.toSmartIri(classIri.toString))).build()
-    copy(predicates = rdfType :: self.predicates)
-  }
+  def withRdfType(classIri: SmartIri): ReadClassInfoV2Builder =
+    self.withPredicate(PredicateInfoV2Builder.makeRdfType(classIri))
 
   def withBaseClass(classIri: SmartIri): ReadClassInfoV2Builder =
     copy(allBaseClasses = classIri :: self.allBaseClasses)
 
-  def withRdfsLabelEn(label: String)(implicit sf: StringFormatter): ReadClassInfoV2Builder =
+  def withRdfsLabelEn(label: String): ReadClassInfoV2Builder =
     self.withPredicate(PredicateInfoV2Builder.makeRdfsLabelEn(label))
 
-  def withRdfsCommentEn(comment: String)(implicit sf: StringFormatter): ReadClassInfoV2Builder =
+  def withRdfsCommentEn(comment: String): ReadClassInfoV2Builder =
     self.withPredicate(PredicateInfoV2Builder.makeRdfsCommentEn(comment))
 
   def withPredicate(builder: PredicateInfoV2Builder): ReadClassInfoV2Builder =
@@ -1305,18 +1288,16 @@ object ReadClassInfoV2Builder {
   def makeStringDatatypeClassWithPattern(classIri: String, pattern: String)(implicit
     sf: StringFormatter,
   ): ReadClassInfoV2Builder =
-    makeDatatypeClass(sf.toSmartIri(classIri), DatatypeInfoV2(sf.toSmartIri(XSD.STRING.toString), Some(pattern)))
+    makeDatatypeClass(sf.toSmartIri(classIri), DatatypeInfoV2(SmartIris.Xsd.String, Some(pattern)))
 
   def makeStringDatatypeClass(classIri: String)(implicit sf: StringFormatter): ReadClassInfoV2Builder =
-    makeDatatypeClass(sf.toSmartIri(classIri), DatatypeInfoV2(sf.toSmartIri(XSD.STRING.toString), None))
+    makeDatatypeClass(sf.toSmartIri(classIri), DatatypeInfoV2(SmartIris.Xsd.String, None))
 
   def makeUriDatatypeClass(classIri: String)(implicit sf: StringFormatter): ReadClassInfoV2Builder =
-    makeDatatypeClass(sf.toSmartIri(classIri), DatatypeInfoV2(sf.toSmartIri(XSD.ANYURI.toString), None))
+    makeDatatypeClass(sf.toSmartIri(classIri), DatatypeInfoV2(SmartIris.Xsd.Uri, None))
 
-  def makeDatatypeClass(classIri: SmartIri, datatypeInfo: DatatypeInfoV2)(implicit
-    sf: StringFormatter,
-  ): ReadClassInfoV2Builder =
-    ReadClassInfoV2Builder(classIri, Some(datatypeInfo)).withRdfType(RDFS.DATATYPE).withBaseClass(classIri)
+  def makeDatatypeClass(classIri: SmartIri, datatypeInfo: DatatypeInfoV2): ReadClassInfoV2Builder =
+    ReadClassInfoV2Builder(classIri, Some(datatypeInfo)).withRdfType(SmartIris.Rdfs.Datatype).withBaseClass(classIri)
 }
 
 /**
@@ -1376,14 +1357,14 @@ case class ReadPropertyInfoV2(
 
         case ApiV2Simple =>
           (
-            entityInfoContent.getPredicateIriObject(OntologyConstants.KnoraApiV2Simple.SubjectType.toSmartIri),
-            entityInfoContent.getPredicateIriObject(OntologyConstants.KnoraApiV2Simple.ObjectType.toSmartIri),
+            entityInfoContent.getPredicateIriObject(SmartIris.KnoraApiV2Simple.SubjectType),
+            entityInfoContent.getPredicateIriObject(SmartIris.KnoraApiV2Simple.ObjectType),
           )
 
         case ApiV2Complex =>
           (
-            entityInfoContent.getPredicateIriObject(KnoraApiV2Complex.SubjectType.toSmartIri),
-            entityInfoContent.getPredicateIriObject(KnoraApiV2Complex.ObjectType.toSmartIri),
+            entityInfoContent.getPredicateIriObject(SmartIris.KnoraApiV2Complex.SubjectType),
+            entityInfoContent.getPredicateIriObject(SmartIris.KnoraApiV2Complex.ObjectType),
           )
       }
 
@@ -1430,7 +1411,7 @@ case class ReadPropertyInfoV2(
 
     val guiElementStatement: Option[(IRI, JsonLDObject)] = if (targetSchema == ApiV2Complex) {
       entityInfoContent
-        .getPredicateIriObject(SalsahGui.External.GuiElementProp.toSmartIri)
+        .getPredicateIriObject(SmartIris.SalsahGui.External.GuiElementProp)
         .map { obj =>
           SalsahGui.External.GuiElementProp -> JsonLDUtil.iriToJsonLDObject(obj.toString)
         }
@@ -1440,7 +1421,7 @@ case class ReadPropertyInfoV2(
 
     val guiAttributeStatement = if (targetSchema == ApiV2Complex) {
       entityInfoContent.getPredicateStringLiteralObjectsWithoutLang(
-        SalsahGui.External.GuiAttribute.toSmartIri,
+        SmartIris.SalsahGui.External.GuiAttribute,
       ) match {
         case objs if objs.nonEmpty =>
           Some(
@@ -1483,7 +1464,7 @@ final case class ReadPropertyInfoV2Builder private (
   private def withPredicate(v: PredicateInfoV2): ReadPropertyInfoV2Builder =
     copy(predicates = self.predicates + (v.predicateIri -> v))
 
-  private def withRdfType(propertyType: SmartIri)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
+  private def withRdfType(propertyType: SmartIri): ReadPropertyInfoV2Builder =
     withPredicate(PredicateInfoV2Builder.makeRdfType(propertyType).build())
 
   def withSubjectType(subjectType: Rdf4jIRI)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
@@ -1501,22 +1482,22 @@ final case class ReadPropertyInfoV2Builder private (
   def withIsResourceProp(): ReadPropertyInfoV2Builder  = self.copy(isResourceProp = true)
   def withIsLinkValueProp(): ReadPropertyInfoV2Builder = self.copy(isLinkValueProp = true)
 
-  def withRdfLabelEn(label: String)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
+  def withRdfLabelEn(label: String): ReadPropertyInfoV2Builder =
     withPredicate(PredicateInfoV2Builder.makeRdfsLabelEn(label).build())
-  def withRdfLabel(label: Map[LanguageCode, String])(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
+  def withRdfLabel(label: Map[LanguageCode, String]): ReadPropertyInfoV2Builder =
     withPredicate(PredicateInfoV2Builder.makeRdfsLabel(label).build())
 
-  def withRdfCommentEn(comment: String)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
+  def withRdfCommentEn(comment: String): ReadPropertyInfoV2Builder =
     withPredicate(PredicateInfoV2Builder.makeRdfsCommentEn(comment).build())
 
   def withApiV2SimpleSchema: ReadPropertyInfoV2Builder = self.copy(ontologySchema = ApiV2Simple)
 
-  def build()(implicit sf: StringFormatter): ReadPropertyInfoV2 = {
+  def build(): ReadPropertyInfoV2 = {
     def mk(predIri: SmartIri, iriLit: SmartIri) =
       PredicateInfoV2Builder.make(predIri).withObject(SmartIriLiteralV2(iriLit)).build()
     val (objectTypePropIri, subjectTypePropIri) = ontologySchema match {
-      case ApiV2Simple  => (sf.toSmartIri(KnoraApiV2Simple.ObjectType), sf.toSmartIri(KnoraApiV2Simple.SubjectType))
-      case ApiV2Complex => (sf.toSmartIri(KnoraApiV2Complex.ObjectType), sf.toSmartIri(KnoraApiV2Complex.SubjectType))
+      case ApiV2Simple  => (SmartIris.KnoraApiV2Simple.ObjectType, SmartIris.KnoraApiV2Simple.SubjectType)
+      case ApiV2Complex => (SmartIris.KnoraApiV2Complex.ObjectType, SmartIris.KnoraApiV2Complex.SubjectType)
       case _            => throw IllegalArgumentException(s"Only V2 is supported, this is unsupported $ontologySchema")
     }
     val predicates = self.predicates ++
@@ -1544,9 +1525,8 @@ object ReadPropertyInfoV2Builder {
     sf: StringFormatter,
   ): ReadPropertyInfoV2Builder = makeOwlAnnotationProperty(sf.toSmartIri(iri), sf.toSmartIri(objectType))
 
-  def makeOwlAnnotationProperty(iri: SmartIri, objectType: SmartIri)(implicit
-    sf: StringFormatter,
-  ): ReadPropertyInfoV2Builder = make(iri, OWL.ANNOTATIONPROPERTY).withObjectType(objectType)
+  def makeOwlAnnotationProperty(iri: SmartIri, objectType: SmartIri): ReadPropertyInfoV2Builder =
+    make(iri, SmartIris.Owl.AnnotationProperty).withObjectType(objectType)
 
   def makeOwlDatatypeProperty(iri: String, objectType: Rdf4jIRI)(implicit
     sf: StringFormatter,
@@ -1560,9 +1540,8 @@ object ReadPropertyInfoV2Builder {
     sf: StringFormatter,
   ): ReadPropertyInfoV2Builder = makeOwlDatatypeProperty(sf.toSmartIri(iri), sf.toSmartIri(objectType))
 
-  def makeOwlDatatypeProperty(iri: SmartIri, objectType: SmartIri)(implicit
-    sf: StringFormatter,
-  ): ReadPropertyInfoV2Builder = makeOwlDatatypeProperty(iri).withObjectType(objectType)
+  def makeOwlDatatypeProperty(iri: SmartIri, objectType: SmartIri): ReadPropertyInfoV2Builder =
+    makeOwlDatatypeProperty(iri).withObjectType(objectType)
 
   def makeOwlDatatypeProperty(iri: Rdf4jIRI)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
     makeOwlDatatypeProperty(sf.toSmartIri(iri.toString))
@@ -1570,8 +1549,8 @@ object ReadPropertyInfoV2Builder {
   def makeOwlDatatypeProperty(iri: String)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
     makeOwlDatatypeProperty(sf.toSmartIri(iri))
 
-  def makeOwlDatatypeProperty(iri: SmartIri)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
-    make(iri, OWL.DATATYPEPROPERTY)
+  def makeOwlDatatypeProperty(iri: SmartIri): ReadPropertyInfoV2Builder =
+    make(iri, SmartIris.Owl.DatatypeProperty)
 
   def makeOwlObjectProperty(iri: String, objectType: Rdf4jIRI)(implicit
     sf: StringFormatter,
@@ -1586,20 +1565,14 @@ object ReadPropertyInfoV2Builder {
   def makeOwlObjectProperty(iri: String)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
     makeOwlObjectProperty(sf.toSmartIri(iri))
 
-  def makeOwlObjectProperty(iri: SmartIri)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
-    make(iri, OWL.OBJECTPROPERTY)
+  def makeOwlObjectProperty(iri: SmartIri): ReadPropertyInfoV2Builder =
+    make(iri, SmartIris.Owl.ObjectProperty)
 
   def makeRdfProperty(iri: String)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
-    make(iri, RDF.PROPERTY)
+    make(sf.toSmartIri(iri), SmartIris.Rdf.Property)
 
-  def make(iri: SmartIri, rdfType: SmartIri)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
+  def make(iri: SmartIri, rdfType: SmartIri): ReadPropertyInfoV2Builder =
     ReadPropertyInfoV2Builder(iri).withRdfType(rdfType)
-
-  def make(iri: SmartIri, rdfType: Rdf4jIRI)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
-    make(iri, sf.toSmartIri(rdfType.toString))
-
-  def make(iri: String, rdfType: Rdf4jIRI)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
-    make(sf.toSmartIri(iri), sf.toSmartIri(rdfType.toString))
 
   def make(iri: Rdf4jIRI, rdfType: Rdf4jIRI)(implicit sf: StringFormatter): ReadPropertyInfoV2Builder =
     make(sf.toSmartIri(iri.toString), sf.toSmartIri(rdfType.toString))
@@ -1754,7 +1727,7 @@ case class ClassInfoContentV2(
 
   override def getRdfTypes: Seq[SmartIri] =
     requireIriObjects(
-      OntologyConstants.Rdf.Type.toSmartIri,
+      SmartIris.Rdf.Type,
       throw InconsistentRepositoryDataException(s"The rdf:type of $classIri is missing or invalid"),
     ).toVector.sorted
 
@@ -1792,14 +1765,14 @@ case class PropertyInfoContentV2(
     val predicatesWithAdjustedRdfType: Map[SmartIri, PredicateInfoV2] =
       if (ontologySchema == InternalSchema && targetSchema == ApiV2Simple) {
         // Yes. Is this an object property?
-        val rdfTypeIri                   = OntologyConstants.Rdf.Type.toSmartIri
+        val rdfTypeIri                   = SmartIris.Rdf.Type
         val sourcePropertyType: SmartIri = getPredicateIriObject(rdfTypeIri).getOrElse(
           throw InconsistentRepositoryDataException(s"Property $propertyIri has no rdf:type"),
         )
 
         if (sourcePropertyType.toString == OntologyConstants.Owl.ObjectProperty) {
           // Yes. See if we need to change it to a datatype property. Does it have a knora-base:objectClassConstraint?
-          val objectClassConstraintIri          = OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri
+          val objectClassConstraintIri          = SmartIris.KnoraBase.ObjectClassConstraint
           val maybeObjectType: Option[SmartIri] = getPredicateIriObject(objectClassConstraintIri)
 
           maybeObjectType match {
@@ -1814,7 +1787,7 @@ case class PropertyInfoContentV2(
                 (predicates - rdfTypeIri) +
                   (rdfTypeIri -> PredicateInfoV2(
                     predicateIri = rdfTypeIri,
-                    objects = Seq(SmartIriLiteralV2(OntologyConstants.Owl.DatatypeProperty.toSmartIri)),
+                    objects = Seq(SmartIriLiteralV2(SmartIris.Owl.DatatypeProperty)),
                   ))
               } else {
                 predicates
@@ -1873,7 +1846,7 @@ case class PropertyInfoContentV2(
 
   override def getRdfTypes: Seq[SmartIri] =
     requireIriObjects(
-      OntologyConstants.Rdf.Type.toSmartIri,
+      SmartIris.Rdf.Type,
       throw InconsistentRepositoryDataException(s"The rdf:type of $propertyIri is missing or invalid"),
     ).toVector.sorted
 
@@ -1904,7 +1877,7 @@ case class IndividualInfoContentV2(
     with KnoraContentV2[IndividualInfoContentV2] {
   override def getRdfType: SmartIri = {
     val rdfTypePred = predicates.getOrElse(
-      OntologyConstants.Rdf.Type.toSmartIri,
+      SmartIris.Rdf.Type,
       throw InconsistentRepositoryDataException(s"OWL named individual $individualIri has no rdf:type"),
     )
 
@@ -1922,7 +1895,7 @@ case class IndividualInfoContentV2(
 
   override def getRdfTypes: Seq[SmartIri] =
     requireIriObjects(
-      OntologyConstants.Rdf.Type.toSmartIri,
+      SmartIris.Rdf.Type,
       throw InconsistentRepositoryDataException(s"The rdf:type of $individualIri is missing or invalid"),
     ).toVector.sorted
 
@@ -1979,10 +1952,8 @@ case class OntologyMetadataV2(
   lastModificationDate: Option[Instant] = None,
   ontologyVersion: Option[String] = None,
 ) extends KnoraContentV2[OntologyMetadataV2] {
-  implicit private val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
   override def toOntologySchema(targetSchema: OntologySchema): OntologyMetadataV2 =
-    if (ontologyIri == OntologyConstants.KnoraBase.KnoraBaseOntologyIri.toSmartIri) {
+    if (ontologyIri == SmartIris.KnoraBase.KnoraBaseOntologyIri) {
       targetSchema match {
         case InternalSchema           => this
         case apiV2Schema: ApiV2Schema =>
@@ -2046,7 +2017,7 @@ case class OntologyMetadataV2(
       lastModificationDate.map { lastModDate =>
         KnoraApiV2Complex.LastModificationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
           value = lastModDate.toString,
-          datatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+          datatype = OntologyConstants.Xsd.DateTimeStamp,
         )
       }
     } else {

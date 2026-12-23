@@ -24,7 +24,18 @@ it to a `SmartIri` like this:
 
 ```scala
 val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
-````
+```
+
+For a fixed IRI of a built-in ontology or of a standard vocabulary, use the ready `SmartIri` in
+`SmartIris`, which needs no `StringFormatter`:
+
+```scala
+import org.knora.webapi.messages.SmartIris
+val isDeleted: SmartIri = SmartIris.KnoraBase.IsDeleted
+```
+
+If the constant is missing there, add it, built from the string in `OntologyConstants` (or, for
+`salsah-gui`, in `dsp.constants.SalsahGui`).
 
 If the IRI came from a request, use this method to throw a specific
 exception if the IRI is invalid:
@@ -73,9 +84,12 @@ There are in fact two instances of `StringFormatter`:
   IRIs containing that hostname). This instance is used throughout the
   DSP-API server.
 - one returned by `StringFormatter.getInstanceForConstantOntologies`,
-  which is available before Akka has started, and is used only by the
-  hard-coded constant `knora-api` ontologies (see
+  which is available as soon as the JVM has started, and is used only for constants:
+  the ready IRIs in `SmartIris` and the hard-coded `knora-api` ontologies (see
   [Generation of Ontologies in External Schemas](ontology-schemas.md#generation-of-ontologies-in-external-schemas)).
+  It must never convert the IRI of a project ontology. The two instances share one cache, and a cached
+  `SmartIri` keeps the instance that made it, so every later conversion of that IRI to an API schema
+  would lack the hostname. `SmartIrisSpec` checks this for the constants in `SmartIris`.
 
 This is the reason for the existence of the `SmartIri` trait, which is a
 top-level definition and has its own `equals` and `hashCode` methods.

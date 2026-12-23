@@ -19,7 +19,7 @@ import java.io.StringWriter
 import dsp.constants.SalsahGui
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
@@ -41,9 +41,6 @@ object ProjectOntologyShapes {
   private val HListAttribute = "^hlist=<(.+)>$".r
 
   private val Kb = OntologyConstants.KnoraBase.KnoraBasePrefixExpansion
-
-  private lazy val ObjectClassConstraintIri: SmartIri =
-    StringFormatter.getGeneralInstance.toSmartIri(OntologyConstants.KnoraBase.ObjectClassConstraint)
 
   /** IRI of the shape that restricts the class of every node attached to the project. */
   val ResourceClassShapeIri: String = Kb + "ImportResourceClass_GeneratedShape"
@@ -209,7 +206,7 @@ object ProjectOntologyShapes {
   }
 
   private def objectClassConstraint(prop: ReadPropertyInfoV2): Option[String] =
-    prop.entityInfoContent.getPredicateIriObject(ObjectClassConstraintIri).map(_.toString)
+    prop.entityInfoContent.getPredicateIriObject(SmartIris.KnoraBase.ObjectClassConstraint).map(_.toString)
 
   private def serialize(model: Model): String = {
     val out = new StringWriter()

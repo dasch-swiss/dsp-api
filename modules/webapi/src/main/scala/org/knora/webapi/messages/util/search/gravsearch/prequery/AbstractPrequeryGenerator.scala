@@ -12,10 +12,9 @@ import scala.collection.mutable
 
 import dsp.errors.*
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.GravsearchQueryChecker
@@ -85,8 +84,6 @@ abstract class AbstractPrequeryGenerator(
    * @return the OFFSET.
    */
   def getOffset(inputQueryOffset: Long, limit: Int): Task[Long]
-
-  protected implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
 
   // a Set containing all `TypeableEntity` (keys of `typeInspectionResult`) that have already been processed
   // in order to prevent duplicates
@@ -281,8 +278,8 @@ abstract class AbstractPrequeryGenerator(
       Seq(
         StatementPattern(
           subj = inputEntity,
-          pred = IriRef(OntologyConstants.KnoraBase.IsDeleted.toSmartIri),
-          obj = XsdLiteral(value = "false", datatype = OntologyConstants.Xsd.Boolean.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.IsDeleted),
+          obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
         ),
       )
     } else {
@@ -342,17 +339,17 @@ abstract class AbstractPrequeryGenerator(
       StatementPattern(subj = linkSource, pred = linkValueProp, obj = linkValueObjVar),
       StatementPattern(
         subj = linkValueObjVar,
-        pred = IriRef(OntologyConstants.Rdf.Type.toSmartIri),
-        obj = IriRef(OntologyConstants.KnoraBase.LinkValue.toSmartIri),
+        pred = IriRef(SmartIris.Rdf.Type),
+        obj = IriRef(SmartIris.KnoraBase.LinkValue),
       ),
       StatementPattern(
         subj = linkValueObjVar,
-        pred = IriRef(OntologyConstants.KnoraBase.IsDeleted.toSmartIri),
-        obj = XsdLiteral(value = "false", datatype = OntologyConstants.Xsd.Boolean.toSmartIri),
+        pred = IriRef(SmartIris.KnoraBase.IsDeleted),
+        obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
       ),
       StatementPattern(
         subj = linkValueObjVar,
-        pred = IriRef(OntologyConstants.Rdf.Object.toSmartIri),
+        pred = IriRef(SmartIris.Rdf.Object),
         obj = linkTarget,
       ),
     )
@@ -409,7 +406,7 @@ abstract class AbstractPrequeryGenerator(
         statementPatternToInternalSchema(statementPattern, typeInspectionResult).copy(obj = listNodeVar),
         StatementPattern(
           subj = listNode,
-          pred = IriRef(iri = OntologyConstants.KnoraBase.HasSubListNode.toSmartIri, propertyPathOperator = Some('*')),
+          pred = IriRef(iri = SmartIris.KnoraBase.HasSubListNode, propertyPathOperator = Some('*')),
           obj = listNodeVar,
         ),
       )
@@ -450,7 +447,7 @@ abstract class AbstractPrequeryGenerator(
         // The subject is a resource, but the object isn't, so this isn't a link property.
         // Is the property a resource metadata property?
         statementPattern.pred match {
-          case iriRef: IriRef if OntologyConstants.ResourceMetadataPropertyAxioms.contains(iriRef.iri.toString) =>
+          case iriRef: IriRef if GravsearchTypeInspectionUtil.ResourceMetadataPropertyAxioms.contains(iriRef.iri) =>
             // Yes. Store the variable if provided.
             val maybeObjectVar: Option[QueryVariable] = statementPattern.obj match {
               case queryVar: QueryVariable =>
@@ -491,8 +488,8 @@ abstract class AbstractPrequeryGenerator(
               // Convert the statement to the internal schema, and add a statement to check that the value object is not marked as deleted.
               val valueObjectIsNotDeleted = StatementPattern(
                 subj = statementPattern.obj,
-                pred = IriRef(OntologyConstants.KnoraBase.IsDeleted.toSmartIri),
-                obj = XsdLiteral(value = "false", datatype = OntologyConstants.Xsd.Boolean.toSmartIri),
+                pred = IriRef(SmartIris.KnoraBase.IsDeleted),
+                obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
               )
 
               // check if the object var is used as a sort criterion
@@ -510,7 +507,6 @@ abstract class AbstractPrequeryGenerator(
                         nonPropertyTypeInfo.typeIri.toString,
                         throw GravsearchException(s"${criterion.queryVariable.toSparql} cannot be used in ORDER BY"),
                       )
-                      .toSmartIri
 
                   case Some(_) =>
                     throw GravsearchException(
@@ -754,24 +750,24 @@ abstract class AbstractPrequeryGenerator(
   // A Map of knora-api value types (both complex and simple) to the corresponding knora-base value predicates
   // that point to literals. This is used only for generating additional statements for ORDER BY clauses, so it only needs to include
   // types that have a meaningful order.
-  private val valueTypesToValuePredsForOrderBy: Map[IRI, IRI] = Map(
-    OntologyConstants.KnoraApiV2Complex.BooleanValue -> OntologyConstants.KnoraBase.ValueHasBoolean,
-    OntologyConstants.KnoraApiV2Complex.ColorValue   -> OntologyConstants.KnoraBase.ValueHasColor,
-    OntologyConstants.KnoraApiV2Complex.DateValue    -> OntologyConstants.KnoraBase.ValueHasStartJDN,
-    OntologyConstants.KnoraApiV2Complex.DecimalValue -> OntologyConstants.KnoraBase.ValueHasDecimal,
-    OntologyConstants.KnoraApiV2Complex.GeonameValue -> OntologyConstants.KnoraBase.ValueHasGeonameCode,
-    OntologyConstants.KnoraApiV2Complex.IntValue     -> OntologyConstants.KnoraBase.ValueHasInteger,
-    OntologyConstants.KnoraApiV2Complex.TextValue    -> OntologyConstants.KnoraBase.ValueHasString,
-    OntologyConstants.KnoraApiV2Complex.TimeValue    -> OntologyConstants.KnoraBase.ValueHasTimeStamp,
-    OntologyConstants.KnoraApiV2Complex.UriValue     -> OntologyConstants.KnoraBase.ValueHasUri,
-    OntologyConstants.KnoraApiV2Simple.Color         -> OntologyConstants.KnoraBase.ValueHasColor,
-    OntologyConstants.KnoraApiV2Simple.Date          -> OntologyConstants.KnoraBase.ValueHasStartJDN,
-    OntologyConstants.KnoraApiV2Simple.Geoname       -> OntologyConstants.KnoraBase.ValueHasGeonameCode,
-    OntologyConstants.Xsd.Boolean                    -> OntologyConstants.KnoraBase.ValueHasBoolean,
-    OntologyConstants.Xsd.Decimal                    -> OntologyConstants.KnoraBase.ValueHasDecimal,
-    OntologyConstants.Xsd.Integer                    -> OntologyConstants.KnoraBase.ValueHasInteger,
-    OntologyConstants.Xsd.String                     -> OntologyConstants.KnoraBase.ValueHasString,
-    OntologyConstants.Xsd.Uri                        -> OntologyConstants.KnoraBase.ValueHasUri,
+  private val valueTypesToValuePredsForOrderBy: Map[IRI, SmartIri] = Map(
+    OntologyConstants.KnoraApiV2Complex.BooleanValue -> SmartIris.KnoraBase.ValueHasBoolean,
+    OntologyConstants.KnoraApiV2Complex.ColorValue   -> SmartIris.KnoraBase.ValueHasColor,
+    OntologyConstants.KnoraApiV2Complex.DateValue    -> SmartIris.KnoraBase.ValueHasStartJDN,
+    OntologyConstants.KnoraApiV2Complex.DecimalValue -> SmartIris.KnoraBase.ValueHasDecimal,
+    OntologyConstants.KnoraApiV2Complex.GeonameValue -> SmartIris.KnoraBase.ValueHasGeonameCode,
+    OntologyConstants.KnoraApiV2Complex.IntValue     -> SmartIris.KnoraBase.ValueHasInteger,
+    OntologyConstants.KnoraApiV2Complex.TextValue    -> SmartIris.KnoraBase.ValueHasString,
+    OntologyConstants.KnoraApiV2Complex.TimeValue    -> SmartIris.KnoraBase.ValueHasTimeStamp,
+    OntologyConstants.KnoraApiV2Complex.UriValue     -> SmartIris.KnoraBase.ValueHasUri,
+    OntologyConstants.KnoraApiV2Simple.Color         -> SmartIris.KnoraBase.ValueHasColor,
+    OntologyConstants.KnoraApiV2Simple.Date          -> SmartIris.KnoraBase.ValueHasStartJDN,
+    OntologyConstants.KnoraApiV2Simple.Geoname       -> SmartIris.KnoraBase.ValueHasGeonameCode,
+    OntologyConstants.Xsd.Boolean                    -> SmartIris.KnoraBase.ValueHasBoolean,
+    OntologyConstants.Xsd.Decimal                    -> SmartIris.KnoraBase.ValueHasDecimal,
+    OntologyConstants.Xsd.Integer                    -> SmartIris.KnoraBase.ValueHasInteger,
+    OntologyConstants.Xsd.String                     -> SmartIris.KnoraBase.ValueHasString,
+    OntologyConstants.Xsd.Uri                        -> SmartIris.KnoraBase.ValueHasUri,
   )
 
   /**
@@ -897,19 +893,19 @@ abstract class AbstractPrequeryGenerator(
         CompareExpression(
           StrFunction(listNodeLabel),
           comparisonOperator,
-          XsdLiteral(nodeLabel, OntologyConstants.Xsd.String.toSmartIri),
+          XsdLiteral(nodeLabel, SmartIris.Xsd.String),
         ),
       ), // compares the provided literal to the value object's literal value
       Seq(
         // connects the query variable with the list node label
         StatementPattern(
           subj = queryVar,
-          pred = IriRef(OntologyConstants.KnoraBase.ValueHasListNode.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.ValueHasListNode),
           listNodeVar,
         ),
         StatementPattern(
           subj = listNodeVar,
-          pred = IriRef(OntologyConstants.Rdfs.Label.toSmartIri),
+          pred = IriRef(SmartIris.Rdfs.Label),
           obj = listNodeLabel,
         ),
       ),
@@ -932,7 +928,7 @@ abstract class AbstractPrequeryGenerator(
     comparisonOperator: CompareExpressionOperator.Value,
     literalValueExpression: Expression,
     xsdType: Set[IRI],
-    valueHasProperty: IRI,
+    valueHasProperty: SmartIri,
     validComparisonOperators: Set[CompareExpressionOperator.Value] = Set.empty[CompareExpressionOperator.Value],
   ): TransformedFilterPattern = {
 
@@ -942,7 +938,7 @@ abstract class AbstractPrequeryGenerator(
 
       case other =>
         throw GravsearchException(
-          s"Invalid right argument ${other.toSparql} in comparison (allowed types in this context are ${xsdType.map(_.toSmartIri.toSparql).mkString(", ")})",
+          s"Invalid right argument ${other.toSparql} in comparison (allowed types in this context are ${xsdType.map(iri => s"<$iri>").mkString(", ")})",
         )
     }
 
@@ -966,7 +962,7 @@ abstract class AbstractPrequeryGenerator(
       // Generate a variable name representing the literal attached to the value object.
       val valueObjectLiteralVar: QueryVariable = SparqlTransformer.createUniqueVariableNameFromEntityAndProperty(
         base = queryVar,
-        propertyIri = valueHasProperty,
+        propertyIri = valueHasProperty.toString,
       )
 
       // Add a statement to assign the literal to a variable, which we'll use in the transformed FILTER expression,
@@ -978,7 +974,7 @@ abstract class AbstractPrequeryGenerator(
             // connects the query variable with the value object (internal structure: values are represented as objects)
             StatementPattern(
               subj = queryVar,
-              pred = IriRef(valueHasProperty.toSmartIri),
+              pred = IriRef(valueHasProperty),
               valueObjectLiteralVar,
             ),
           )
@@ -1049,7 +1045,7 @@ abstract class AbstractPrequeryGenerator(
       Some(
         StatementPattern(
           subj = queryVar,
-          pred = IriRef(OntologyConstants.KnoraBase.ValueHasStartJDN.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.ValueHasStartJDN),
           obj = dateValueHasStartVar,
         ),
       )
@@ -1060,7 +1056,7 @@ abstract class AbstractPrequeryGenerator(
     // connects the value object with the periods end variable
     val dateValEndStatement = StatementPattern(
       subj = queryVar,
-      pred = IriRef(OntologyConstants.KnoraBase.ValueHasEndJDN.toSmartIri),
+      pred = IriRef(SmartIris.KnoraBase.ValueHasEndJDN),
       obj = dateValueHasEndVar,
     )
 
@@ -1070,13 +1066,13 @@ abstract class AbstractPrequeryGenerator(
       case CompareExpressionOperator.EQUALS =>
         // any overlap in considered as equality
         val leftArgFilter = CompareExpression(
-          XsdLiteral(dateValueContent.valueHasStartJDN.toString, OntologyConstants.Xsd.Integer.toSmartIri),
+          XsdLiteral(dateValueContent.valueHasStartJDN.toString, SmartIris.Xsd.Integer),
           CompareExpressionOperator.LESS_THAN_OR_EQUAL_TO,
           dateValueHasEndVar,
         )
 
         val rightArgFilter = CompareExpression(
-          XsdLiteral(dateValueContent.valueHasEndJDN.toString, OntologyConstants.Xsd.Integer.toSmartIri),
+          XsdLiteral(dateValueContent.valueHasEndJDN.toString, SmartIris.Xsd.Integer),
           CompareExpressionOperator.GREATER_THAN_OR_EQUAL_TO,
           dateValueHasStartVar,
         )
@@ -1096,13 +1092,13 @@ abstract class AbstractPrequeryGenerator(
       case CompareExpressionOperator.NOT_EQUALS =>
         // no overlap in considered as inequality (negation of equality)
         val leftArgFilter = CompareExpression(
-          XsdLiteral(dateValueContent.valueHasStartJDN.toString, OntologyConstants.Xsd.Integer.toSmartIri),
+          XsdLiteral(dateValueContent.valueHasStartJDN.toString, SmartIris.Xsd.Integer),
           CompareExpressionOperator.GREATER_THAN,
           dateValueHasEndVar,
         )
 
         val rightArgFilter = CompareExpression(
-          XsdLiteral(dateValueContent.valueHasEndJDN.toString, OntologyConstants.Xsd.Integer.toSmartIri),
+          XsdLiteral(dateValueContent.valueHasEndJDN.toString, SmartIris.Xsd.Integer),
           CompareExpressionOperator.LESS_THAN,
           dateValueHasStartVar,
         )
@@ -1124,7 +1120,7 @@ abstract class AbstractPrequeryGenerator(
         val filter = CompareExpression(
           dateValueHasEndVar,
           CompareExpressionOperator.LESS_THAN,
-          XsdLiteral(dateValueContent.valueHasStartJDN.toString, OntologyConstants.Xsd.Integer.toSmartIri),
+          XsdLiteral(dateValueContent.valueHasStartJDN.toString, SmartIris.Xsd.Integer),
         )
 
         val statementsToAdd = (dateValStartStatementOption.toSeq :+ dateValEndStatement).filterNot(statement =>
@@ -1142,7 +1138,7 @@ abstract class AbstractPrequeryGenerator(
         val filter = CompareExpression(
           dateValueHasStartVar,
           CompareExpressionOperator.LESS_THAN_OR_EQUAL_TO,
-          XsdLiteral(dateValueContent.valueHasEndJDN.toString, OntologyConstants.Xsd.Integer.toSmartIri),
+          XsdLiteral(dateValueContent.valueHasEndJDN.toString, SmartIris.Xsd.Integer),
         )
 
         val statementToAdd =
@@ -1165,7 +1161,7 @@ abstract class AbstractPrequeryGenerator(
         val filter = CompareExpression(
           dateValueHasStartVar,
           CompareExpressionOperator.GREATER_THAN,
-          XsdLiteral(dateValueContent.valueHasEndJDN.toString, OntologyConstants.Xsd.Integer.toSmartIri),
+          XsdLiteral(dateValueContent.valueHasEndJDN.toString, SmartIris.Xsd.Integer),
         )
 
         val statementToAdd =
@@ -1188,7 +1184,7 @@ abstract class AbstractPrequeryGenerator(
         val filter = CompareExpression(
           dateValueHasEndVar,
           CompareExpressionOperator.GREATER_THAN_OR_EQUAL_TO,
-          XsdLiteral(dateValueContent.valueHasStartJDN.toString, OntologyConstants.Xsd.Integer.toSmartIri),
+          XsdLiteral(dateValueContent.valueHasStartJDN.toString, SmartIris.Xsd.Integer),
         )
 
         val statementsToAdd = (dateValStartStatementOption.toSeq :+ dateValEndStatement).filterNot(statement =>
@@ -1265,7 +1261,7 @@ abstract class AbstractPrequeryGenerator(
                     comparisonOperator = compareExpression.operator,
                     literalValueExpression = compareExpression.rightArg,
                     xsdType = Set(OntologyConstants.Xsd.Integer),
-                    valueHasProperty = OntologyConstants.KnoraBase.ValueHasInteger,
+                    valueHasProperty = SmartIris.KnoraBase.ValueHasInteger,
                   )
 
                 case OntologyConstants.Xsd.Decimal =>
@@ -1277,7 +1273,7 @@ abstract class AbstractPrequeryGenerator(
                       OntologyConstants.Xsd.Decimal,
                       OntologyConstants.Xsd.Integer,
                     ), // an integer literal is also valid
-                    valueHasProperty = OntologyConstants.KnoraBase.ValueHasDecimal,
+                    valueHasProperty = SmartIris.KnoraBase.ValueHasDecimal,
                   )
 
                 case OntologyConstants.Xsd.DateTimeStamp =>
@@ -1286,7 +1282,7 @@ abstract class AbstractPrequeryGenerator(
                     comparisonOperator = compareExpression.operator,
                     literalValueExpression = compareExpression.rightArg,
                     xsdType = Set(OntologyConstants.Xsd.DateTimeStamp),
-                    valueHasProperty = OntologyConstants.KnoraBase.ValueHasTimeStamp,
+                    valueHasProperty = SmartIris.KnoraBase.ValueHasTimeStamp,
                   )
 
                 case OntologyConstants.Xsd.Boolean =>
@@ -1295,7 +1291,7 @@ abstract class AbstractPrequeryGenerator(
                     comparisonOperator = compareExpression.operator,
                     literalValueExpression = compareExpression.rightArg,
                     xsdType = Set(OntologyConstants.Xsd.Boolean),
-                    valueHasProperty = OntologyConstants.KnoraBase.ValueHasBoolean,
+                    valueHasProperty = SmartIris.KnoraBase.ValueHasBoolean,
                     validComparisonOperators =
                       Set(CompareExpressionOperator.EQUALS, CompareExpressionOperator.NOT_EQUALS),
                   )
@@ -1306,7 +1302,7 @@ abstract class AbstractPrequeryGenerator(
                     comparisonOperator = compareExpression.operator,
                     literalValueExpression = compareExpression.rightArg,
                     xsdType = Set(OntologyConstants.Xsd.String),
-                    valueHasProperty = OntologyConstants.KnoraBase.ValueHasString,
+                    valueHasProperty = SmartIris.KnoraBase.ValueHasString,
                     validComparisonOperators =
                       Set(CompareExpressionOperator.EQUALS, CompareExpressionOperator.NOT_EQUALS),
                   )
@@ -1317,7 +1313,7 @@ abstract class AbstractPrequeryGenerator(
                     comparisonOperator = compareExpression.operator,
                     literalValueExpression = compareExpression.rightArg,
                     xsdType = Set(OntologyConstants.Xsd.Uri),
-                    valueHasProperty = OntologyConstants.KnoraBase.ValueHasUri,
+                    valueHasProperty = SmartIris.KnoraBase.ValueHasUri,
                     validComparisonOperators =
                       Set(CompareExpressionOperator.EQUALS, CompareExpressionOperator.NOT_EQUALS),
                   )
@@ -1396,7 +1392,7 @@ abstract class AbstractPrequeryGenerator(
       throw GravsearchException(s"Comparison operator must be '=' or '!=' for use with a 'lang' function call")
 
     val langLiteral: XsdLiteral = compareExpression.rightArg match {
-      case strLiteral: XsdLiteral if strLiteral.datatype == OntologyConstants.Xsd.String.toSmartIri => strLiteral
+      case strLiteral: XsdLiteral if strLiteral.datatype == SmartIris.Xsd.String => strLiteral
 
       case _ =>
         throw GravsearchException(
@@ -1424,7 +1420,7 @@ abstract class AbstractPrequeryGenerator(
           // connects the value object with the value language code
           StatementPattern(
             subj = langFunctionCall.textValueVar,
-            pred = IriRef(OntologyConstants.KnoraBase.ValueHasLanguage.toSmartIri),
+            pred = IriRef(SmartIris.KnoraBase.ValueHasLanguage),
             textValHasLanguage,
           ),
         )
@@ -1505,7 +1501,7 @@ abstract class AbstractPrequeryGenerator(
               // connects the value object with the value literal
               StatementPattern(
                 subj = regexQueryVar,
-                pred = IriRef(OntologyConstants.KnoraBase.ValueHasString.toSmartIri),
+                pred = IriRef(SmartIris.KnoraBase.ValueHasString),
                 textValHasString,
               ),
             )
@@ -1538,7 +1534,7 @@ abstract class AbstractPrequeryGenerator(
 
     if (querySchema == ApiV2Complex) {
       throw GravsearchException(
-        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the complex schema; use ${OntologyConstants.KnoraApiV2Complex.MatchTextFunction.toSmartIri.toSparql} instead",
+        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the complex schema; use <${OntologyConstants.KnoraApiV2Complex.MatchTextFunction}> instead",
       )
     }
 
@@ -1569,7 +1565,7 @@ abstract class AbstractPrequeryGenerator(
     }
 
     val searchTerm: XsdLiteral =
-      functionCallExpression.getArgAsLiteral(1, xsdDatatype = OntologyConstants.Xsd.String.toSmartIri)
+      functionCallExpression.getArgAsLiteral(1, xsdDatatype = SmartIris.Xsd.String)
 
     // Replace the filter with a Lucene statement.
     TransformedFilterPattern(
@@ -1595,7 +1591,7 @@ abstract class AbstractPrequeryGenerator(
 
     if (querySchema == ApiV2Simple) {
       throw GravsearchException(
-        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the simple schema; use ${OntologyConstants.KnoraApiV2Simple.MatchTextFunction.toSmartIri.toSparql} instead",
+        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the simple schema; use <${OntologyConstants.KnoraApiV2Simple.MatchTextFunction}> instead",
       )
     }
 
@@ -1626,7 +1622,7 @@ abstract class AbstractPrequeryGenerator(
     }
 
     val searchTerm: XsdLiteral =
-      functionCallExpression.getArgAsLiteral(1, xsdDatatype = OntologyConstants.Xsd.String.toSmartIri)
+      functionCallExpression.getArgAsLiteral(1, xsdDatatype = SmartIris.Xsd.String)
 
     // Replace the filter with a Lucene statement.
     TransformedFilterPattern(
@@ -1693,7 +1689,7 @@ abstract class AbstractPrequeryGenerator(
       Some(
         StatementPattern(
           subj = textValueVar,
-          pred = IriRef(OntologyConstants.KnoraBase.ValueHasString.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.ValueHasString),
           textValHasString,
         ),
       )
@@ -1703,7 +1699,7 @@ abstract class AbstractPrequeryGenerator(
 
     // A string literal representing the search terms.
     val searchTermStr: XsdLiteral =
-      functionCallExpression.getArgAsLiteral(pos = 2, xsdDatatype = OntologyConstants.Xsd.String.toSmartIri)
+      functionCallExpression.getArgAsLiteral(pos = 2, xsdDatatype = SmartIris.Xsd.String)
 
     val searchTerms: LuceneQueryString = LuceneQueryString(searchTermStr.value)
 
@@ -1730,13 +1726,13 @@ abstract class AbstractPrequeryGenerator(
         // ?standoffTag knora-base:standoffTagHasStart ?standoffTag__start .
         StatementPattern(
           standoffTagVar,
-          IriRef(OntologyConstants.KnoraBase.StandoffTagHasStart.toSmartIri),
+          IriRef(SmartIris.KnoraBase.StandoffTagHasStart),
           startVariable,
         ),
         // ?standoffTag knora-base:standoffTagHasEnd ?standoffTag__end .
         StatementPattern(
           standoffTagVar,
-          IriRef(OntologyConstants.KnoraBase.StandoffTagHasEnd.toSmartIri),
+          IriRef(SmartIris.KnoraBase.StandoffTagHasEnd),
           endVariable,
         ),
       )
@@ -1793,7 +1789,7 @@ abstract class AbstractPrequeryGenerator(
 
     if (querySchema == ApiV2Complex) {
       throw GravsearchException(
-        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the complex schema; use ${OntologyConstants.KnoraApiV2Complex.MatchLabelFunction.toSmartIri.toSparql} instead",
+        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the complex schema; use <${OntologyConstants.KnoraApiV2Complex.MatchLabelFunction}> instead",
       )
     }
 
@@ -1821,7 +1817,7 @@ abstract class AbstractPrequeryGenerator(
 
     if (querySchema == ApiV2Simple) {
       throw GravsearchException(
-        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the simple schema; use ${OntologyConstants.KnoraApiV2Simple.MatchLabelFunction.toSmartIri.toSparql} instead",
+        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the simple schema; use <${OntologyConstants.KnoraApiV2Simple.MatchLabelFunction}> instead",
       )
     }
 
@@ -1871,7 +1867,7 @@ abstract class AbstractPrequeryGenerator(
     // if that statement hasn't been added already.
 
     val searchTerm: XsdLiteral =
-      functionCallExpression.getArgAsLiteral(1, xsdDatatype = OntologyConstants.Xsd.String.toSmartIri)
+      functionCallExpression.getArgAsLiteral(1, xsdDatatype = SmartIris.Xsd.String)
 
     // Replace the filter with a Lucene search statement.
     TransformedFilterPattern(
@@ -1888,7 +1884,7 @@ abstract class AbstractPrequeryGenerator(
   ): Seq[QueryPattern] = {
     val lookup = StatementPattern(
       subj = subj, // In Fuseki, an index entry is associated with an entity that has a literal.
-      pred = IriRef(OntologyConstants.Fuseki.luceneQueryPredicate.toSmartIri),
+      pred = IriRef(SmartIris.Fuseki.luceneQueryPredicate),
       obj = LuceneQueryArgs(queryString, OntologyConstants.Fuseki.luceneHitLimit),
     )
     Seq(GraphPattern.scoped(lookup, dataGraphs))
@@ -1945,7 +1941,7 @@ abstract class AbstractPrequeryGenerator(
 
     if (querySchema == ApiV2Complex) {
       throw GravsearchException(
-        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the complex schema; use ${OntologyConstants.KnoraApiV2Complex.MatchFulltextFunction.toSmartIri.toSparql} instead",
+        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the complex schema; use <${OntologyConstants.KnoraApiV2Complex.MatchFulltextFunction}> instead",
       )
     }
 
@@ -1973,7 +1969,7 @@ abstract class AbstractPrequeryGenerator(
 
     if (querySchema == ApiV2Simple) {
       throw GravsearchException(
-        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the simple schema; use ${OntologyConstants.KnoraApiV2Simple.MatchFulltextFunction.toSmartIri.toSparql} instead",
+        s"Function ${functionIri.toSparql} cannot be used in a Gravsearch query written in the simple schema; use <${OntologyConstants.KnoraApiV2Simple.MatchFulltextFunction}> instead",
       )
     }
 
@@ -2028,7 +2024,7 @@ abstract class AbstractPrequeryGenerator(
     }
 
     val searchTerm: String =
-      functionCallExpression.getArgAsLiteral(1, xsdDatatype = OntologyConstants.Xsd.String.toSmartIri).value
+      functionCallExpression.getArgAsLiteral(1, xsdDatatype = SmartIris.Xsd.String).value
 
     // Mirrors the fulltext endpoint's own search-string validation (SearchResponderV2.validateSearchString).
     if (searchTerm.isEmpty || searchTerm.contains("\r")) {
@@ -2120,7 +2116,7 @@ abstract class AbstractPrequeryGenerator(
   ): SubSelectPattern = {
     val lookup = StatementPattern(
       subj = matchVar,
-      pred = IriRef(OntologyConstants.Fuseki.luceneQueryPredicate.toSmartIri),
+      pred = IriRef(SmartIris.Fuseki.luceneQueryPredicate),
       obj = LuceneQueryArgs(searchTerm, OntologyConstants.Fuseki.luceneHitLimit),
     )
     SubSelectPattern(matchVar, Seq(GraphPattern.scoped(lookup, dataGraphs)))
@@ -2128,19 +2124,19 @@ abstract class AbstractPrequeryGenerator(
 
   /** A text value or value comment containing the match, and the resource that owns it. */
   private def matchFulltextValueBranch(matchVar: QueryVariable, containingResVar: QueryVariable): OptionalPattern = {
-    def notOfDirectType(typeIri: String) = FilterNotExistsPattern(
-      Seq(StatementPattern(matchVar, IriRef(OntologyConstants.Rdf.Type.toSmartIri), IriRef(typeIri.toSmartIri))),
+    def notOfDirectType(typeIri: SmartIri) = FilterNotExistsPattern(
+      Seq(StatementPattern(matchVar, IriRef(SmartIris.Rdf.Type), IriRef(typeIri))),
     )
 
     OptionalPattern(
       Seq(
         StatementPattern(
           subj = matchVar,
-          pred = IriRef(OntologyConstants.KnoraBase.ValueCreationDate.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.ValueCreationDate),
           obj = matchFulltextVar("valueCreationDate"),
         ),
-        notOfDirectType(OntologyConstants.KnoraBase.LinkValue),
-        notOfDirectType(OntologyConstants.KnoraBase.ListValue),
+        notOfDirectType(SmartIris.KnoraBase.LinkValue),
+        notOfDirectType(SmartIris.KnoraBase.ListValue),
         // No `?prop rdfs:subPropertyOf* knora-base:hasValue`: the subjects it excluded (previousValue links,
         // standoff references) have no creationDate, so matchFulltextIsResource already drops them.
         StatementPattern(subj = containingResVar, pred = matchFulltextVar("prop"), obj = matchVar),
@@ -2159,17 +2155,17 @@ abstract class AbstractPrequeryGenerator(
       Seq(
         StatementPattern(
           subj = matchVar,
-          pred = IriRef(OntologyConstants.Rdf.Type.toSmartIri),
-          obj = IriRef(OntologyConstants.KnoraBase.ListNode.toSmartIri),
+          pred = IriRef(SmartIris.Rdf.Type),
+          obj = IriRef(SmartIris.KnoraBase.ListNode),
         ),
         StatementPattern(
           subj = matchVar,
-          pred = IriRef(OntologyConstants.KnoraBase.HasSubListNode.toSmartIri, propertyPathOperator = Some('*')),
+          pred = IriRef(SmartIris.KnoraBase.HasSubListNode, propertyPathOperator = Some('*')),
           obj = subNodeVar,
         ),
         StatementPattern(
           subj = listValVar,
-          pred = IriRef(OntologyConstants.KnoraBase.ValueHasListNode.toSmartIri),
+          pred = IriRef(SmartIris.KnoraBase.ValueHasListNode),
           obj = subNodeVar,
         ),
         StatementPattern(subj = resWithListValVar, pred = predVar, obj = listValVar),
@@ -2182,7 +2178,7 @@ abstract class AbstractPrequeryGenerator(
   private def matchFulltextIsResource(resourceVar: QueryVariable): StatementPattern =
     StatementPattern(
       subj = resourceVar,
-      pred = IriRef(OntologyConstants.KnoraBase.CreationDate.toSmartIri),
+      pred = IriRef(SmartIris.KnoraBase.CreationDate),
       obj = matchFulltextVar("resourceCreationDate"),
     )
 
@@ -2259,14 +2255,14 @@ abstract class AbstractPrequeryGenerator(
         throw GravsearchException(s"The third argument of ${functionIri.toSparql} must represent a knora-api:Resource")
     }
 
-    val hasStandoffLinkToIriRef = IriRef(OntologyConstants.KnoraBase.HasStandoffLinkTo.toSmartIri)
+    val hasStandoffLinkToIriRef = IriRef(SmartIris.KnoraBase.HasStandoffLinkTo)
 
     // Generate statements linking the source resource and the standoff tag to the target resource.
     val linkStatements = Seq(
       StatementPattern(subj = linkSourceEntity, pred = hasStandoffLinkToIriRef, obj = linkTargetEntity),
       StatementPattern(
         subj = standoffTagVar,
-        pred = IriRef(OntologyConstants.KnoraBase.StandoffTagHasLink.toSmartIri),
+        pred = IriRef(SmartIris.KnoraBase.StandoffTagHasLink),
         obj = linkTargetEntity,
       ),
     )

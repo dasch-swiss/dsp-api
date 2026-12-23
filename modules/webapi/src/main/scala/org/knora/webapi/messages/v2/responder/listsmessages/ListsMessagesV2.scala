@@ -7,9 +7,8 @@ package org.knora.webapi.messages.v2.responder.listsmessages
 
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.admin.responder.listsmessages.*
 import org.knora.webapi.messages.store.triplestoremessages.LanguageTaggedStringLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralSequenceV2
@@ -22,17 +21,16 @@ import org.knora.webapi.messages.v2.responder.KnoraJsonLDResponseV2
  * conversions and the context object are constructed once per JVM.
  */
 private[listsmessages] object ListV2Iris {
-  private implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
 
-  val listNodeType: IRI     = OntologyConstants.KnoraBase.ListNode.toSmartIri.toOntologySchema(ApiV2Complex).toString
+  val listNodeType: IRI     = SmartIris.KnoraBase.ListNode.toOntologySchema(ApiV2Complex).toString
   val listNodePosition: IRI =
-    OntologyConstants.KnoraBase.ListNodePosition.toSmartIri.toOntologySchema(ApiV2Complex).toString
+    SmartIris.KnoraBase.ListNodePosition.toOntologySchema(ApiV2Complex).toString
   val hasSubListNode: IRI =
-    OntologyConstants.KnoraBase.HasSubListNode.toSmartIri.toOntologySchema(ApiV2Complex).toString
-  val hasRootNode: IRI       = OntologyConstants.KnoraBase.HasRootNode.toSmartIri.toOntologySchema(ApiV2Complex).toString
+    SmartIris.KnoraBase.HasSubListNode.toOntologySchema(ApiV2Complex).toString
+  val hasRootNode: IRI       = SmartIris.KnoraBase.HasRootNode.toOntologySchema(ApiV2Complex).toString
   val attachedToProject: IRI =
-    OntologyConstants.KnoraBase.AttachedToProject.toSmartIri.toOntologySchema(ApiV2Complex).toString
-  val isRootNode: IRI = OntologyConstants.KnoraBase.IsRootNode.toSmartIri.toOntologySchema(ApiV2Complex).toString
+    SmartIris.KnoraBase.AttachedToProject.toOntologySchema(ApiV2Complex).toString
+  val isRootNode: IRI = SmartIris.KnoraBase.IsRootNode.toOntologySchema(ApiV2Complex).toString
 
   val sharedContext: JsonLDObject = JsonLDObject(
     Map(
