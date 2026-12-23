@@ -13,6 +13,7 @@ import org.knora.webapi.slice.security.ServicePrincipal
 
 /** An export endpoint, as named in a service call's audit line and span. */
 enum ExportAction(val value: String) {
+  case List     extends ExportAction("export.list")
   case Create   extends ExportAction("export.create")
   case Status   extends ExportAction("export.status")
   case Download extends ExportAction("export.download")
@@ -32,23 +33,23 @@ enum ExportOutcome(val value: String) {
 /**
  * The single audit line of one export call by a trusted service. Every field is present, an unknown one as `-`.
  * `projectIri` is the export's project when the export was found, else the requested one; `requestedProjectIri` is
- * always the path value, so a refused call names both. `exportId` is the export's, else the requested one, and
- * absent only on a trigger that created none. `jti` is the only value the caller chose freely, so it is the
+ * always the path value, so a refused call names both. `jti` is the only value the caller chose freely, so it is the
  * last field and is quoted.
  */
 final case class ExportServiceAudit(
   principal: ServicePrincipal,
   action: ExportAction,
   outcome: ExportOutcome,
-  projectIri: ProjectIri,
-  requestedProjectIri: ProjectIri,
+  projectIri: Option[ProjectIri],
+  requestedProjectIri: Option[ProjectIri],
   exportId: Option[DataTaskId],
 ) {
 
   def render: String =
     "Export service call: " +
       s"action=${action.value} outcome=${outcome.value} service=${principal.name.value} kid=${principal.kid} " +
-      s"project_iri=${projectIri.value} requested_project_iri=${requestedProjectIri.value} " +
+      s"project_iri=${projectIri.fold("-")(_.value)} " +
+      s"requested_project_iri=${requestedProjectIri.fold("-")(_.value)} " +
       s"export_id=${exportId.fold("-")(_.value)} jti=${ExportServiceAudit.quoted(principal.jti)}"
 
   def log: UIO[Unit] = ZIO.logInfo(render)

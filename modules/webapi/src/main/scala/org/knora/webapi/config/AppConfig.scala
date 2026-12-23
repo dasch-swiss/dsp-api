@@ -42,7 +42,7 @@ final case class AppConfig(
   oidc: OidcConfig,
 )
 
-final case class StorageConfig(dir: String) {
+final case class StorageConfig(dir: String, exportBudget: ExportBudget) {
   private val root: Path    = Path(dir)
   val migrationPath: Path   = root / "migration"
   val dataImportsPath: Path = root / "data-imports"

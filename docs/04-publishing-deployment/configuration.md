@@ -52,6 +52,7 @@ A number of core settings is additionally configurable through system environmen
 | app.triplestore.fuseki.username                           | KNORA_WEBAPI_TRIPLESTORE_FUSEKI_USERNAME               | admin                                             |
 | app.triplestore.fuseki.password                           | KNORA_WEBAPI_TRIPLESTORE_FUSEKI_PASSWORD               | test                                              |
 | app.storage.dir                                           | KNORA_WEBAPI_STORAGE_DIR                               | /tmp/webapi_tmp                                   |
+| app.storage.export-budget                                 | KNORA_WEBAPI_STORAGE_EXPORT_BUDGET                     | 200 GB                                            |
 | app.service-identity.trusted-keys                         | KNORA_WEBAPI_SERVICE_IDENTITY_TRUSTED_KEYS             | `[]` (a JSON array, see below)                    |
 
 On `SIGTERM` the API stops in two steps. For up to `drain-budget` it answers every new request with `503`
@@ -83,12 +84,30 @@ The API creates the folder and everything in it:
 - **Mount it.** In a deployment, set it to a folder on a volume that is mounted read-write into the API container.
   The default lies inside the container, so exports and files waiting for ingest are lost when the container is
   recreated.
-- **Size it.** It needs room for the exports kept on the server, uploaded imports and files waiting for ingest, and
-  during a repository upgrade for two copies of the graphs being upgraded.
+- **Size it.** It needs room for the exports kept on the server (see [Export budget](#export-budget)), uploaded
+  imports and files waiting for ingest, and during a repository upgrade for two copies of the graphs being upgraded.
 - **Protect it.** Exports and imports can hold personal data.
-- **One API per storage location.** A starting API deletes `temp/`, so another one still using it would lose its files.
+- **One API per storage location.** A starting API deletes `temp/`, marks running exports and imports as failed and
+  deletes their files, so another one still using the folder would lose its work.
 
 `/tmp` needs no mount.
+
+### Export budget
+
+`app.storage.export-budget` (`KNORA_WEBAPI_STORAGE_EXPORT_BUDGET`) is the disk space that completed project exports may
+take together. When they take more, the API deletes the oldest. It also deletes every export after 30 days; the
+[exceptions](../03-endpoints/api-v3/project-migration.md#how-long-an-export-is-kept) can keep the total above the
+budget for a while. The budget never refuses an export, and it does not reserve space. An export that does not fit on
+the disk [deletes older ones](../03-endpoints/api-v3/project-migration.md#when-the-disk-is-full), whatever the budget.
+
+- **Format.** A number and a unit, for example `200 GB` or `1.5 TiB`. `GB` counts in powers of ten, `GiB` and `G` in
+  powers of two. A blank value means the default. A negative size, another number without a unit or anything that is not a
+  size stops the server at startup with a message that names the value.
+- **Zero.** `0`, with or without a unit, keeps only what the exceptions spare, such as the newest completed export.
+- **Changing it.** The setting is read at startup. After a restart with a smaller budget the API deletes the oldest
+  exports at once.
+- **Choosing it.** The volume must hold the budget, plus the largest export twice while it is being generated, plus
+  everything else in the storage location.
 
 ## Service identity
 

@@ -115,6 +115,20 @@ class DspIngestClientLiveSpec extends ZIOSpecDefault {
         client(_.listAssets(shortcode)).map(assets => assertTrue(assets.isEmpty))
       },
     ).provide(ingestLayer(allowEraseProjects = false)),
+    suite("assetsSizeInBytes")(
+      test("counts every file an export packs, hidden and nested ones included") {
+        for {
+          folder <- projectFolder
+          _      <- Files.createDirectories(folder / "4s" / "Af")
+          _      <- Files.writeBytes(folder / "4s" / "Af" / "asset.jpx", Chunk.fill(100)(1.toByte))
+          _      <- Files.writeBytes(folder / ".hidden", Chunk.fill(7)(1.toByte))
+          size   <- client(_.assetsSizeInBytes(shortcode))
+        } yield assertTrue(size == 107L)
+      },
+      test("is 0 without a project folder") {
+        client(_.assetsSizeInBytes(shortcode)).map(size => assertTrue(size == 0L))
+      },
+    ).provide(ingestLayer(allowEraseProjects = false)),
     suite("exportProject")(
       test("writes the project's BagIt zip to the output file") {
         for {

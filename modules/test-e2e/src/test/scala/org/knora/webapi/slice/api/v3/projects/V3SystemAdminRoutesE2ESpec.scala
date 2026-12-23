@@ -46,6 +46,7 @@ class V3SystemAdminRoutesE2ESpec extends E2EZSpec {
   }
 
   private val routes: List[(String, Uri)] = List(
+    "GET"    -> uri"/v3/projects/exports",
     "POST"   -> uri"/v3/projects/$projectIri/exports",
     "GET"    -> uri"/v3/projects/$projectIri/exports/$taskId",
     "DELETE" -> uri"/v3/projects/$projectIri/exports/$taskId",

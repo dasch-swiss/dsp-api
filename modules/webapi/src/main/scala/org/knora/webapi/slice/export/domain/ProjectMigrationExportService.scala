@@ -31,7 +31,6 @@ import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
-// This error is used to indicate that an export exists
 final case class ExportExistsError(t: CurrentDataTask)
 
 // This error is used to indicate that an export is still in progress
@@ -41,8 +40,8 @@ final case class ExportInProgressError(t: CurrentDataTask)
 final case class ExportFailedError(t: CurrentDataTask)
 
 final class ProjectMigrationExportService(
-  currentExp: DataTaskState,
   dspIngestClient: DspIngestClient,
+  exports: ExportStore,
   projectService: KnoraProjectService,
   storage: ProjectMigrationStorageService,
   triplestore: TriplestoreService,
@@ -53,42 +52,60 @@ final class ProjectMigrationExportService(
     createdBy: TaskCreator,
     skipAssets: Boolean = false,
     includeAdmin: Boolean = false,
-  ): IO[ExportExistsError, CurrentDataTask] = for {
-    curExp <- currentExp.makeNew(project.id, createdBy, includesAdmin = Some(includeAdmin)).mapError {
-                case StatesExistError(t) => ExportExistsError(t)
-              }
-    _ <- ZIO.logInfo(s"$curExp: Created export task for project '${project.id}' by '${createdBy.value}'")
-    _ <- doExport(project, curExp, skipAssets, includeAdmin).forkDaemon
-  } yield curExp
+  ): IO[ExportExistsError, CurrentDataTask] =
+    ZIO.uninterruptibleMask { restore =>
+      exports
+        .start(project.id, createdBy, includesAssets = !skipAssets, includesAdmin = includeAdmin)
+        .tap(task => ZIO.logInfo(s"$task: Created export task for project '${project.id}' by '${createdBy.value}'"))
+        .tap(task =>
+          restore(doExport(project, task.id, skipAssets, includeAdmin)).exit.flatMap(end(task, _)).forkDaemon,
+        )
+    }
+
+  private def end(task: CurrentDataTask, exit: Exit[Throwable, Long]): UIO[Unit] =
+    exit
+      .flatMap(exports.complete(task.id, _))
+      .foldCauseZIO(
+        cause =>
+          ZIO.logErrorCause(s"${task.id}: Export failed for project ${task.projectIri}", cause) *>
+            exports.fail(task.id, failureMessage(cause)),
+        _ => ZIO.logInfo(s"${task.id}: Export completed for project ${task.projectIri}"),
+      )
+
+  private def failureMessage(cause: Cause[Throwable]): String =
+    (cause.failures ++ cause.defects).headOption match {
+      case Some(e) if DiskSpace.isDiskFull(e) => DiskSpace.DiskFullMessage
+      case Some(e)                            => Option(e.getMessage).getOrElse(e.getClass.getSimpleName)
+      case None                               => "The export was interrupted."
+    }
 
   private def doExport(
     project: KnoraProject,
-    task: CurrentDataTask,
+    taskId: DataTaskId,
     skipAssets: Boolean,
     includeAdmin: Boolean,
-  ): UIO[Unit] =
+  ): Task[Long] =
     ZIO.scoped {
       for {
-        tempExport            <- storage.tempExportScoped(task.id)
+        tempExport            <- storage.tempExportScoped(taskId)
         (tempPath, exportPath) = tempExport
-        _                     <- ZIO.logInfo(s"${task.id}: Exporting data for project '${project.id}' to '$exportPath'")
+        _                     <- ZIO.logInfo(s"$taskId: Exporting data for project '${project.id}' to '$exportPath'")
+        assetsSize            <- if (skipAssets) ZIO.succeed(0L) else dspIngestClient.assetsSizeInBytes(project.shortcode)
+        _                     <- exports.makeRoom(assetsSize)
         rdfPath                = tempPath / "rdf"
         _                     <- Files.createDirectories(rdfPath)
-        assetZipPath           = tempPath / "assets" / "assets.zip"
-        collectAdmin           = collectAdminGraphData(task.id, project, rdfPath) <&>
-                         collectPermissionsGraphData(task.id, project, rdfPath)
-        collectRdf = collectOntologyGraphs(task.id, project, rdfPath) <&>
-                       collectProjectDataGraph(task.id, project, rdfPath) <&>
-                       collectAdmin.when(includeAdmin)
-        assetResult <- collectRdf.zipParRight(exportAssets(task.id, project.shortcode, assetZipPath, skipAssets))
-        _           <- createBagItZip(task.id, rdfPath, assetResult, project.id)
-        _           <- currentExp.complete(task.id).ignore
-        _           <- ZIO.logInfo(s"${task.id}: Export completed for project ${project.id} to $exportPath")
-      } yield ()
-    }.logError.catchAll(e =>
-      ZIO.logError(s"${task.id}: Export failed for project ${project.id} with error: ${e.getMessage}") *>
-        currentExp.fail(task.id, Option(e.getMessage).getOrElse(e.getClass.getSimpleName)).ignore,
-    )
+        collectAdmin           = collectAdminGraphData(taskId, project, rdfPath) <&>
+                         collectPermissionsGraphData(taskId, project, rdfPath)
+        _ <- collectOntologyGraphs(taskId, project, rdfPath) <&>
+               collectProjectDataGraph(taskId, project, rdfPath) <&>
+               collectAdmin.when(includeAdmin)
+        rdfSize     <- Files.list(rdfPath).mapZIO(Files.size).runSum
+        _           <- exports.makeRoom(assetsSize + rdfSize)
+        assetResult <- exportAssets(taskId, project.shortcode, tempPath / "assets" / "assets.zip", skipAssets)
+        zipFile     <- createBagItZip(taskId, rdfPath, assetResult, project.id)
+        size        <- Files.size(zipFile)
+      } yield size
+    }
 
   private def exportAssets(
     taskId: DataTaskId,
@@ -225,7 +242,7 @@ final class ProjectMigrationExportService(
                ),
              ),
            )
-    } yield ()
+    } yield zipFile
 
   /**
    * Delete the export task with the given id if it exists and is not in progress.
@@ -237,19 +254,13 @@ final class ProjectMigrationExportService(
    *         An IO that fails with ExportInProgressError if the export task is found but is still in progress.
    *         An IO that succeeds with Unit if the export task was successfully deleted.
    */
-  def deleteExport(exportId: DataTaskId): IO[Option[ExportInProgressError], Unit] = for {
-    _ <- currentExp
-           .deleteIfNotInProgress(exportId)
-           .mapError {
-             case Some(StateInProgressError(s)) => Some(ExportInProgressError(s))
-             case None                          => None
-           }
-    dir <- storage.exportDir(exportId).tap(Files.deleteRecursive(_).logError.orDie)
-    _   <- ZIO.logInfo(s"$exportId: Cleaned export dir $dir")
-  } yield ()
+  def deleteExport(exportId: DataTaskId): IO[Option[ExportInProgressError], Unit] =
+    exports.delete(exportId) *> ZIO.logInfo(s"$exportId: Deleted the export")
 
   /** Checks no ownership: a caller acting for an export service must go through `V3ProjectsRestService.findExport`. */
-  def getExportStatus(exportId: DataTaskId): IO[Option[Nothing], CurrentDataTask] = currentExp.find(exportId)
+  def getExportStatus(exportId: DataTaskId): IO[Option[Nothing], CurrentDataTask] = exports.find(exportId)
+
+  def listExports: UIO[List[CurrentDataTask]] = exports.listNewestFirst
 
   /**
    * Download the export file for the given export task id if it exists and is completed.
@@ -264,29 +275,12 @@ final class ProjectMigrationExportService(
   def downloadExport(
     exportId: DataTaskId,
   ): IO[Option[ExportInProgressError | ExportFailedError], (String, ZStream[Any, Throwable, Byte])] =
-    for {
-      exp     <- canDownloadExport(exportId)
-      zipFile <- storage.exportBagItZipPath(exportId)
-      _       <- Files
-             .exists(zipFile)
-             .filterOrDie(_ == true)(new RuntimeException(s"Export file not found for export id $exportId"))
-      fileName = s"migration-export-${exp.id}.zip"
-      content  = ZStream.fromFile(zipFile.toFile)
-    } yield (fileName, content)
-
-  private def canDownloadExport(
-    exportId: DataTaskId,
-  ): IO[Option[ExportInProgressError | ExportFailedError], CurrentDataTask] =
-    currentExp.find(exportId).flatMap {
-      case exp if exp.isInProgress => ZIO.fail(Some(ExportInProgressError(exp)))
-      case exp if exp.isFailed     => ZIO.fail(Some(ExportFailedError(exp)))
-      case exp                     => ZIO.succeed(exp)
-    }
+    exports.download(exportId).map((s"migration-export-$exportId.zip", _))
 }
 
 object ProjectMigrationExportService {
   val layer: URLayer[
     DspIngestClient & KnoraProjectService & ProjectMigrationStorageService & TriplestoreService,
     ProjectMigrationExportService,
-  ] = FilesystemDataTaskPersistence.exportLayer >>> ZLayer.derive[ProjectMigrationExportService]
+  ] = DiskSpace.layer >>> ExportStore.layer >>> ZLayer.derive[ProjectMigrationExportService]
 }

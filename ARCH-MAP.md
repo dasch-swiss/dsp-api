@@ -126,8 +126,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         CORS headers, which mirror `DspApiServer.serverOptions`' CORS policy; `OPTIONS` and the paths in
         `RequestGate.exemptPaths` (`/health`, `/version`, `/ingest/{health,info,metrics}`) always pass - enforcement:
         review (mutual "change both together" comments). Client contract: `docs/03-endpoints/service-unavailable.md`.
-    - `StorageConfig` (`app.storage.dir`, env `KNORA_WEBAPI_STORAGE_DIR`) is the one place that names the folders
-        below the storage location (`migration/`, `data-imports/`, `ingest/`, `temp/`) - enforcement: review.
+    - `StorageConfig` (`app.storage.dir`, env `KNORA_WEBAPI_STORAGE_DIR`; it also holds `export-budget`) is the one
+        place that names the folders below the storage location (`migration/`, `data-imports/`, `ingest/`, `temp/`)
+        - enforcement: review.
     - `Main.run` empties `<storage>/temp` (`StorageTemp.deleteAll`) before `Db.init`, whose repository upgrade
         writes there - enforcement: docs-only (call order).
     - `Main.run` deletes ingest's leftover temp folders before `DspApiServer.startup` installs routes, because a
@@ -205,15 +206,15 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-common (inverted), webapi-sipi-client (inverted), ingest (test only: `IngestModuleSpec` uses
     `SparqlPassthroughTestEnv`), testkit, test-it, test-e2e.
 - **Boundary rules**:
-    - The four project export handlers on `systemAdminOrExportServicePolicy` receive an `ExportCaller` and run
+    - The five project export handlers on `systemAdminOrExportServicePolicy` receive an `ExportCaller` and run
         inside `exportCall` (one `ExportServiceAudit` line and the bounded `dsp.service.*` span attributes per
         service call). `mayAccess` is the one ownership predicate: status, download and delete look the export up
-        through `findExport` (ownership before any state check; another caller's export is the shared
-        `404 export_not_found`); the trigger does not use it and answers `export_exists` for any export in the
-        slot, whoever created it. The trigger refuses a service that asks for admin data before anything else
-        (`ensureMayIncludeAdmin`). `ExportCaller` is matched exhaustively. A fifth handler on
-        the policy compiles without any of this (ADR-0014) - enforcement: review; `V3ProjectsRestServiceSpec`
-        tests the four handlers' behaviour and does not detect a fifth.
+        through `findExport` (ownership before any state check; another caller's export is the shared `404
+        export_not_found`); the list filters with it; the trigger does not use it and answers `export_exists` while
+        any export is being generated, whoever created it. The trigger refuses a service that asks for admin data
+        before anything else (`ensureMayIncludeAdmin`). `ExportCaller` is matched exhaustively. A sixth handler on
+        the policy compiles without any of this (ADR-0014) - enforcement: review; `V3ProjectsRestServiceSpec` tests
+        the five handlers' behaviour and does not detect a sixth.
     - The v2 resource and value write endpoints are built with `authenticatedObjectAccessPolicyEndpoint`, whose
         `enforcedIn` names `ObjectAccess` and whose description names the levels the gate can require
         (resource erase stays on `projectAdminPolicyEndpoint`, value erase on `systemAdminPolicyEndpoint`); their
@@ -1632,6 +1633,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Key entities**: `ProjectMigrationExportService`, `ProjectMigrationImportService`,
     `ProjectMigrationImportValidator`, `ProjectDataImportService`, `ProjectMigrationStorageService`,
     `ProjectDataImportStorageService`, `DataTaskStorage`, `DataTaskState`, `DataTaskPersistence`,
+    `ExportStore`, `ExportRetention`, `ExportKind`, `DiskSpace`,
     `FilesystemDataTaskPersistence`, `CurrentDataTask`, `DataTaskId`, `DataTaskStatus`, `TaskCreator`,
     `AdminDataQuery`, `AdminUsersQuery`, `PermissionDataQuery`, `ReferencedUserIrisQuery`, `AdminModelScoping`,
     `ProjectDataGraphExistsQuery`, `ProjectListNodesQuery`, `ExportService`, `FindResourcesService`,
@@ -1648,6 +1650,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/api/ExportApiModule.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/ProjectMigrationImportService.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/DataTaskState.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/ExportStore.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/ExportRetention.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/ImportSlot.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/api/v3/projects/V3ProjectsRestService.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/core/LayersLive.scala`
@@ -1667,13 +1671,22 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     build-toolchain.
 - **Used by**: webapi-api, webapi-app, testkit, test-it, test-e2e.
 - **Boundary rules**:
+    - Every change of an export's state, `task.json` included, and every deletion of its files while the server runs
+        go through `ExportStore` and its one lock. Which finished exports are replaced, expired or over the budget is decided by
+        the pure `ExportRetention.toDelete`, and which ones make room for an export that does not fit on the disk by
+        `ExportRetention.toMakeRoom`; the files of a failed export, those left at the end of a download and the
+        clean-up at the start (`FilesystemDataTaskPersistence.restoreAtStart`, `ExportStore.layer`) do not go through
+        them. `ProjectMigrationExportService` writes `temp/` and `bagit.zip` of the one export in progress, and deletes
+        `temp/`, outside the lock
+        ([ADR-0017](docs/adr/0017-project-exports-on-disk.md)) - enforcement: static-analysis (`ExportRetentionSpec`,
+        `ExportStoreSpec`); that nothing else writes there: review.
     - `ProjectMigrationExportService.getExportStatus`, `downloadExport` and `deleteExport` take a bare export id
-        and check no ownership. A trusted export service may act only on the exports it created; that check lives
-        one component away, in webapi-api's `V3ProjectsRestService.findExport` / `mayAccess` (ADR-0014). Any new
-        caller of these methods on behalf of a service must go through it. `TaskCreator` is persisted as one
-        string, a user IRI or `urn:dsp:service:<name>`, which older task files and the API's `createdBy` share -
-        enforcement: review and `V3ProjectsRestServiceSpec`; a structural guard (an ownership proof the methods
-        require) is not built.
+        and `listExports` returns every export; they check no ownership. A trusted export service may act only on
+        the exports it created; that check lives one component away, in webapi-api's `V3ProjectsRestService`
+        (`findExport`, `mayAccess`) (ADR-0014). Any new caller of these methods on behalf of a service must go
+        through it. `TaskCreator` is persisted as one string, a user IRI or `urn:dsp:service:<name>`, which older
+        task files and the API's `createdBy` share - enforcement: review and `V3ProjectsRestServiceSpec`; a
+        structural guard (an ownership proof the methods require) is not built.
     - Reads of admin and permission data go through the providers' `contract`s (Projects, Identity & Access),
         called under the caller's identity from gateways in `slice/export/gateways`
         ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) worked example 3), not through raw
@@ -1707,7 +1720,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         docs-only. Currently violated by `V3ProjectsEndpoints`, `V3ProjectsRestService` and `ExportServiceAudit`
         importing `CurrentDataTask`, `DataTaskId`, `DataTaskStatus`, `TaskCreator` and the raw error case classes;
         by `slice/api/v3/projects/domain/DataTaskStateSpec` and `V3ProjectsRestServiceSpec` driving
-        `DataTaskState`, `DataTaskPersistence` and `ProjectMigrationStorageService` directly; and by test-e2e
+        `DataTaskState`, `ExportStore` and `ProjectMigrationStorageService` directly; and by test-e2e
         (`RawHeadOnlyPost` and the v3 project E2E specs) importing `slice.export.domain` types.
     - Bulk N-Quads upload into project, ontology, admin and permission graphs is confined to this component -
         enforcement: docs-only. This is the whole-graph movement ADR-0011 decision 10 permits through the RDF
@@ -1724,17 +1737,18 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - Wiring: shared inventory. A new service is registered in `ExportModule.scala` or
         `ExportApiModule.scala`, surfaced through `core/LayersLive.scala` and consumed via `ApiV3Module.scala`.
 - **Durable state**:
-    - `<storage>/migration/exports/<taskId>/{bagit.zip,task.json,temp/}`, single writer
-        `ProjectMigrationExportService` with `FilesystemDataTaskPersistence.exportLayer`.
+    - `<storage>/migration/exports/<taskId>/{bagit.zip,task.json,temp/}`, written by
+        `ExportStore` (`task.json`, deletions) and, for the one export in progress, `ProjectMigrationExportService`
+        (`temp/`, `bagit.zip`).
     - `<storage>/migration/imports/<taskId>/{bagit.zip,task.json,temp/}`, single writer
         `ProjectMigrationImportService` with `FilesystemDataTaskPersistence.importLayer`.
     - `<storage>/data-imports/<taskId>/{data.jsonld,task.json,temp/}`, single writer
         `ProjectDataImportService` with `FilesystemDataTaskPersistence.dataImportLayer`.
-    - An in-memory `Ref[Option[CurrentDataTask]]` per `DataTaskState`, three instances, single writer each.
-        It caps concurrency at one task per kind per JVM only, so two API replicas sharing a storage location would
-        each run a task and `FilesystemDataTaskPersistence.restore` logs "Multiple task.json files found"
-        rather than failing. ADR-0016 plans to replace the import side of this (and `ImportSlot`) with Bulk
-        Import's SQLite job and step table.
+    - The exports and running downloads in memory in `ExportStore`, and an in-memory `Ref[Option[CurrentDataTask]]`
+        per `DataTaskState`, two instances (one per import kind), single writer each. They hold for one JVM only,
+        and `FilesystemDataTaskPersistence.restoreAtStart` fails unfinished tasks and deletes leftovers at start,
+        so two API replicas must not share a storage location. ADR-0016 plans to replace the import side of this
+        (and `ImportSlot`) with Bulk Import's SQLite job and step table.
     - Fuseki named graphs (project data, ontology, admin, permissions), multi-writer:
         `triplestore.uploadNQuads` here plus the webapi-admin repos, webapi-ontology and webapi-resources.
         After a migration import, `ProjectMigrationImportService` triggers `OntologyCache.refreshCache()`, whose

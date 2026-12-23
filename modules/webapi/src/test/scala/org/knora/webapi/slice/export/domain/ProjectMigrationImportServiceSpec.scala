@@ -278,6 +278,8 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
       ZIO.die(new UnsupportedOperationException("not used in import tests"))
     override def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]] =
       ZIO.die(new UnsupportedOperationException("not used in import tests"))
+    override def assetsSizeInBytes(shortcode: Shortcode): Task[Long] =
+      ZIO.die(new UnsupportedOperationException("not used in import tests"))
     override def exportProject(shortcode: Shortcode, outputFile: Path): Task[Option[Path]] =
       ZIO.die(new UnsupportedOperationException("not used in import tests"))
     override def eraseProject(shortcode: Shortcode): Task[Unit] =

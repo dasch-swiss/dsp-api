@@ -1513,6 +1513,7 @@ object AuthorizationMatrixE2ESpec {
    */
   val exempt: Map[String, String] = Map(
     "POST /start-compaction"                                                        -> "ManagementEndpointsE2ESpec",
+    "GET /v3/projects/exports"                                                      -> "V3SystemAdminRoutesE2ESpec",
     "POST /v3/projects/{projectIri}/exports"                                        -> "V3SystemAdminRoutesE2ESpec",
     "GET /v3/projects/{projectIri}/exports/{exportId}"                              -> "V3SystemAdminRoutesE2ESpec",
     "DELETE /v3/projects/{projectIri}/exports/{exportId}"                           -> "V3SystemAdminRoutesE2ESpec",

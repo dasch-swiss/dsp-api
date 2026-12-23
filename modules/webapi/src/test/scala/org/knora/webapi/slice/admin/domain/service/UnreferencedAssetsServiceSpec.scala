@@ -38,6 +38,7 @@ class UnreferencedAssetsServiceSpec extends ZIOSpecDefault {
     def getAssetInfo(shortcode: Shortcode, assetId: AssetId): Task[AssetInfoResponse] = ZIO.dieMessage("not used")
     def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]]                    =
       ZIO.succeed(Chunk(orphan, deletedOnly, liveImage, liveVideo, oldVersion, both))
+    def assetsSizeInBytes(shortcode: Shortcode): Task[Long]                       = ZIO.dieMessage("not used")
     def exportProject(shortcode: Shortcode, outputFile: Path): Task[Option[Path]] = ZIO.dieMessage("not used")
     def eraseProject(shortcode: Shortcode): Task[Unit]                            = ZIO.dieMessage("not used")
     def importProject(shortcode: Shortcode, fileToImport: Path): Task[Path]       = ZIO.dieMessage("not used")

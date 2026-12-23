@@ -12,6 +12,7 @@ import org.knora.webapi.slice.api.v3.V3BaseEndpoint.EndpointT
 final class V3ProjectsServerEndpoints(endpoints: V3ProjectsEndpoints, restService: V3ProjectsRestService) {
 
   val serverEndpoints: List[EndpointT] = List(
+    endpoints.getExports.serverLogic(caller => _ => restService.listExports(caller)),
     endpoints.postProjectIriExports.serverLogic(restService.triggerProjectExportCreate),
     endpoints.getProjectIriExportsExportId.serverLogic(restService.getProjectExportStatus),
     endpoints.deleteProjectIriExportsExportId.serverLogic(restService.deleteProjectExport),

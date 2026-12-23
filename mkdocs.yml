@@ -82,6 +82,7 @@ nav:
       - 0014 Service identity for exports: adr/0014-service-identity-for-exports.md
       - 0015 Move dsp-app into dsp-api under frontend/: adr/0015-move-dsp-app-into-frontend.md
       - 0016 Bulk Import as its own context, run as a saga: adr/0016-bulk-import-saga.md
+      - 0017 Project exports on disk: adr/0017-project-exports-on-disk.md
   - DSP Internals:
       - Design:
           - DSP-API Design Principles:
