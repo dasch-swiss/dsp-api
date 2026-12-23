@@ -409,7 +409,7 @@ Any divergence must be deliberate and stated at the serialization boundary, not 
 
 ### Changing the built-in ontologies
 
-Changes to `knora-base.ttl` / `knora-admin.ttl` follow the version-bump and upgrade-plugin
+Changes to `knora-base.ttl` / `knora-admin.ttl` follow the version-bump
 rules in `docs/05-internals/development/updating-repositories.md` (§ Changing the Built-in
 Ontologies) — including when a bump is *not* needed and how test fixtures are regenerated.
 

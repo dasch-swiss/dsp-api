@@ -55,7 +55,7 @@ import org.knora.webapi.slice.standoff.service.StandoffMappingServiceFake
 import org.knora.webapi.store.triplestore.TestDatasetBuilder.emptyDataset
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
-import org.knora.webapi.store.triplestore.upgrade.RepositoryUpdatePlan.builtInNamedGraphs
+import org.knora.webapi.store.triplestore.defaults.BuiltInGraphs
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ReadResourcesServiceLiveSpec extends ZIOSpecDefault {
@@ -64,7 +64,7 @@ class ReadResourcesServiceLiveSpec extends ZIOSpecDefault {
 
   private val resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/0C-0L1kORryKzJAJxxRyRQ")
 
-  private val dataSets: Set[RdfDataObject] = builtInNamedGraphs ++ List(
+  private val dataSets: Set[RdfDataObject] = BuiltInGraphs.versionGraphLast.toSet ++ List(
     RdfDataObject(
       path = "test_data/project_ontologies/anything-onto.ttl",
       name = "http://www.knora.org/ontology/0001/anything",

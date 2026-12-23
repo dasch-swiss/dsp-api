@@ -27,7 +27,7 @@ import org.knora.webapi.store.iiif.impl.SipiServiceMock
 import org.knora.webapi.store.triplestore.TestDatasetBuilder.emptyDataset
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
-import org.knora.webapi.store.triplestore.upgrade.RepositoryUpdatePlan.builtInNamedGraphs
+import org.knora.webapi.store.triplestore.defaults.BuiltInGraphs
 
 /** Unit spec for the caches of [[StandoffMappingServiceLive]]; counting loaders stand in for the triplestore and Sipi. */
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -111,7 +111,7 @@ class StandoffMappingServiceLiveSpec extends ZIOSpecDefault {
     test("serves a mapping from its cache until CacheManager.clearAll") {
       for {
         triplestore <- ZIO.service[TriplestoreService]
-        _           <- triplestore.insertDataIntoTriplestore(builtInNamedGraphs.toList, prependDefaults = false)
+        _           <- triplestore.insertDataIntoTriplestore(BuiltInGraphs.versionGraphLast, prependDefaults = false)
         _           <- ZIO.serviceWithZIO[OntologyCache](_.refreshCache())
         loaded      <- getStandardMapping
         _           <- triplestore.dropDataGraphByGraph()

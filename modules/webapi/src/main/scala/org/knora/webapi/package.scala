@@ -10,11 +10,14 @@ package object webapi {
   private val versionPrefix                                    = "knora-base v"
   def knoraBaseVersionFrom(versionString: String): Option[Int] = versionString.replace(versionPrefix, "").toIntOption
 
+  private val versionAndIssue: (Int, String) = (60, "DEV-7299")
+
   /**
    * The version of `knora-base` and of the other built-in ontologies that this version of Knora requires.
    * Must be the same as the object of `knora-base:ontologyVersion` in the `knora-base` ontology being used.
    */
-  val KnoraBaseVersion: Int          = 60
+  val KnoraBaseVersion: Int          = versionAndIssue._1
+  val KnoraBaseVersionIssue: String  = versionAndIssue._2
   val KnoraBaseVersionString: String = s"$versionPrefix$KnoraBaseVersion"
 
   /**

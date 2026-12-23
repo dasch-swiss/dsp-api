@@ -13,6 +13,7 @@ import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.messages.store.triplestoremessages.*
+import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
@@ -120,6 +121,22 @@ class TriplestoreServiceLiveSpec extends E2EZSpec { self =>
   private var afterLoadCount: Int   = -1
   private var afterChangeCount: Int = -1
 
+  private val replacedGraph    = InternalIri("http://ex.org/replaced-graph")
+  private val replacedGraphIri = Iri.unsafeFrom(replacedGraph.value)
+
+  private val objectsInReplacedGraph =
+    triplestore(_.query(Select(sparql"SELECT ?o WHERE { GRAPH $replacedGraphIri { ?s ?p ?o . } }".render)))
+      .map(_.getCol("o"))
+
+  private val countOutsideReplacedGraph =
+    triplestore(
+      _.query(
+        Select(
+          sparql"SELECT (COUNT(*) AS ?no) WHERE { GRAPH ?g { ?s ?p ?o . } FILTER (?g != $replacedGraphIri) }".render,
+        ),
+      ),
+    ).map(_.getFirstOrThrow("no").toInt)
+
   override val e2eSpec = suite("TriplestoreServiceLive")(
     test("reset the data after receiving a 'ResetTriplestoreContent' request") {
       triplestore(_.resetTripleStoreContent(rdfDataObjects))
@@ -179,6 +196,23 @@ class TriplestoreServiceLiveSpec extends E2EZSpec { self =>
 
       triplestore(t => t.query(insert) *> t.query(select))
         .map(actual => assertTrue(actual.getCol("comment") == Seq("")))
+    },
+    test("replaceGraph replaces the whole content of a graph, and of that graph only") {
+      for {
+        _         <- triplestore(_.replaceGraph(replacedGraph, """<http://ex.org/old> <http://ex.org/p> "old" ."""))
+        others    <- countOutsideReplacedGraph
+        _         <- triplestore(_.replaceGraph(replacedGraph, """<http://ex.org/new> <http://ex.org/p> "néw" ."""))
+        actual    <- objectsInReplacedGraph
+        othersNow <- countOutsideReplacedGraph
+      } yield assertTrue(actual == Seq("néw"), othersNow == others)
+    },
+    test("replaceGraph keeps the old content when the new content cannot be loaded") {
+      for {
+        _    <- triplestore(_.replaceGraph(replacedGraph, """<http://ex.org/old> <http://ex.org/p> "old" ."""))
+        exit <-
+          triplestore(_.replaceGraph(replacedGraph, """<http://ex.org/new> <http://ex.org/p> "new" . broken""")).exit
+        actual <- objectsInReplacedGraph
+      } yield assertTrue(exit.isFailure, actual == Seq("old"))
     },
   )
 }
