@@ -309,7 +309,22 @@ describe('ResourcesListFetcherComponent', () => {
       sub.unsubscribe();
     });
 
+    it('goes to the last page left when the page on screen no longer exists', () => {
+      const count = mockDspApiConnection.v2.search.doExtendedSearchCountQuery;
+      count.mockReturnValue(of({ numberOfResults: 26 }));
+      const sub = start();
+      const resourceResult = fixture.debugElement.injector.get(ResourceResultService);
+      resourceResult.updatePageIndex(1);
+      count.mockReturnValue(of({ numberOfResults: 25 }));
+
+      dataBrowserPageService.reloadNavigation();
+
+      expect(lastQuery()).toContain('OFFSET 0');
+      sub.unsubscribe();
+    });
+
     it('keeps the page index across a retry', () => {
+      mockDspApiConnection.v2.search.doExtendedSearchCountQuery.mockReturnValue(of({ numberOfResults: 60 }));
       const sub = start();
       const resourceResult = fixture.debugElement.injector.get(ResourceResultService);
       resourceResult.updatePageIndex(2);

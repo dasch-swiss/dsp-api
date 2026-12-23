@@ -21,7 +21,7 @@ import { ResourceResultService } from '@dasch-swiss/vre/shared/app-helper-servic
 import { AppProgressIndicatorComponent } from '@dasch-swiss/vre/ui/progress-indicator';
 import { CenteredBoxComponent, NoResultsFoundComponent, SearchFailedComponent } from '@dasch-swiss/vre/ui/ui';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
+import { BehaviorSubject, catchError, combineLatest, filter, map, of, startWith, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-advanced-search-results',
@@ -89,18 +89,24 @@ export class AdvancedSearchResultsComponent implements OnChanges {
       this.failureReason.set(undefined);
       return combineLatest([
         this._resourceResultService.pageIndex$.pipe(
-          switchMap(pageNumber => this._performGravSearch$(query, pageNumber))
+          switchMap(pageNumber =>
+            this._performGravSearch$(query, pageNumber).pipe(map(response => ({ response, pageNumber })))
+          )
         ),
         this._numberOfAllResults$(query),
       ]).pipe(
-        map(([resourceResponse, countResponse]) => {
+        filter(
+          ([{ pageNumber }, countResponse]) =>
+            !this._resourceResultService.leavePagePastTheEnd(pageNumber, countResponse?.numberOfResults ?? null)
+        ),
+        map(([{ response }, countResponse]) => {
           // A failed count is reported as unknown, never substituted with this page's length: that
           // would assert a wrong total to the user and silently drop the paginator.
           const total = countResponse?.numberOfResults ?? null;
           this.queryIsExecuting.set(false);
-          this._logger.searchSuccess(resourceResponse.resources.length, total);
+          this._logger.searchSuccess(response.resources.length, total);
           this._resourceResultService.numberOfResults = total;
-          return resourceResponse.resources;
+          return response.resources;
         }),
         // Returning `of([])` here used to render the "no results found" empty state, telling the user
         // their search legitimately matched nothing when in fact it never completed (DEV-6866).

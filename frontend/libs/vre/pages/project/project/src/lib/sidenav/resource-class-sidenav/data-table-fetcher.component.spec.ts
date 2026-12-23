@@ -322,6 +322,7 @@ describe('DataTableFetcherComponent', () => {
     });
 
     it('SplicesThePageOffsetAtTheLastOffsetInTheQuery', () => {
+      api.v2.search.doExtendedSearchCountQuery.mockReturnValue(of({ numberOfResults: 100 }));
       querySubject.next(`${QUERY.replace('OFFSET 0', '')} FILTER(regex(?t, "OFFSET"))\nOFFSET 0`);
       create();
       const { sub } = collect();
@@ -334,7 +335,22 @@ describe('DataTableFetcherComponent', () => {
       sub.unsubscribe();
     });
 
+    it('GoesToTheLastPageLeftWhenThePageOnScreenNoLongerExists', () => {
+      api.v2.search.doExtendedSearchCountQuery.mockReturnValue(of({ numberOfResults: 26 }));
+      create();
+      const { sub } = collect();
+      resourceResult.updatePageIndex(1);
+      api.v2.search.doExtendedSearchCountQuery.mockReturnValue(of({ numberOfResults: 25 }));
+
+      component.onRetry();
+
+      const lastQuery = api.v2.search.doExtendedSearch.mock.calls.at(-1)[0] as string;
+      expect(lastQuery.endsWith('OFFSET 0')).toBe(true);
+      sub.unsubscribe();
+    });
+
     it('ReturnsToTheFirstPageWhenTheQueryChanges', () => {
+      api.v2.search.doExtendedSearchCountQuery.mockReturnValue(of({ numberOfResults: 100 }));
       create();
       const { sub } = collect();
       resourceResult.updatePageIndex(3);
@@ -409,6 +425,7 @@ describe('DataTableFetcherComponent', () => {
     });
 
     it('MarksAPageChangeAsARefreshUntilTheNewRowsArrive', () => {
+      api.v2.search.doExtendedSearchCountQuery.mockReturnValue(of({ numberOfResults: 100 }));
       create();
       const { sub } = collect();
       const pending = new Subject<{ resources: ReadResource[] }>();
