@@ -1,5 +1,41 @@
 # Changelog
 
+## [14.7.0](https://github.com/dasch-swiss/dsp-api/compare/dsp-app-v14.6.0...dsp-app-v14.7.0) (2026-12-23)
+
+
+### Maintenances
+
+* **ci:** Compare a stacked PR's snapshots against main when its base has no Pixeleye build (DEV-8605) ([a3e85d3](https://github.com/dasch-swiss/dsp-api/commit/a3e85d338a7576ea314e0cc9a20a43a984bacf56))
+* **ci:** Keep a PR's Pixeleye approvals across a rebase (DEV-8605) ([6133144](https://github.com/dasch-swiss/dsp-api/commit/6133144bb9312c79eba36efa605e89c79fb69dbc))
+* **ci:** Serve PR previews from one host through a preview router (DEV-8582) ([5b9da6b](https://github.com/dasch-swiss/dsp-api/commit/5b9da6be8a439404960ba5a2af73a95ba88bee3d))
+
+
+### Documentation
+
+* **frontend:** Map the edu-ID sign-in in frontend/ARCH-MAP.md (DEV-8626) ([556adcd](https://github.com/dasch-swiss/dsp-api/commit/556adcd218544871fcefebb08aa79534982e29ff))
+
+
+### Enhancements
+
+* **app-common-to-move:** Offer "Sign in with edu-ID" in the login menu behind allowEduIdLogin (DEV-8626) ([38d4e1b](https://github.com/dasch-swiss/dsp-api/commit/38d4e1b586351075a6cd59646e9899d480182f50))
+* **config:** Add the allowEduIdLogin feature flag, off by default (DEV-8626) ([f1b244c](https://github.com/dasch-swiss/dsp-api/commit/f1b244c2818f0cab73cb6fa68061f8b362fb88b1))
+* **dsp-app:** Route auth/callback to the edu-ID callback page behind allowEduIdLogin (DEV-8626) ([0a376db](https://github.com/dasch-swiss/dsp-api/commit/0a376dbbb69b297c62df608dd9b5d565f74a4440))
+* **frontend:** Add EduIdApiService for the edu-ID handoff code exchange (DEV-8626) ([909c859](https://github.com/dasch-swiss/dsp-api/commit/909c85959df7dff84037c865040d53ce44c7d9a2))
+* **frontend:** Fetch the edu-ID claims in EduIdApiService (DEV-8626) ([4f63ce3](https://github.com/dasch-swiss/dsp-api/commit/4f63ce3a7fb3fbd41f401ee6b01948f7057639ea))
+* **ontology:** System admins lift a project's description property to knora-base:hasDescription (DEV-7437) ([49007c3](https://github.com/dasch-swiss/dsp-api/commit/49007c39715842c8918a5d78e7457c4a381bbf8a))
+* **resource-editor:** Allow several resource descriptions, with one open when creating a resource (DEV-8163) ([320f4fa](https://github.com/dasch-swiss/dsp-api/commit/320f4fa6d6affbd686dd0a5b29b36f82812a1c68))
+* **security:** Show a user the claims of their last edu-ID sign-in (DEV-8626) ([9b18eb2](https://github.com/dasch-swiss/dsp-api/commit/9b18eb2759357c37e834c74db219e49072fcf345))
+* **security:** Sign in with edu-ID through the /oidc routes (DEV-8626) ([811267e](https://github.com/dasch-swiss/dsp-api/commit/811267e52fb63e125fa97b0f6c113548fee558bd))
+* **session:** Sign in with an edu-ID handoff code (DEV-8626) ([e64d1a1](https://github.com/dasch-swiss/dsp-api/commit/e64d1a12460a086d8d290c64388e580b6ae767a5))
+* **user:** Add the edu-ID callback page (DEV-8626) ([af44a1c](https://github.com/dasch-swiss/dsp-api/commit/af44a1c53e07763fa6efc33e64ce5d751f3eb26a))
+* **user:** Show the edu-ID claims on the user page behind allowEduIdLogin (DEV-8626) ([8c43feb](https://github.com/dasch-swiss/dsp-api/commit/8c43febbcc3024d1f84b1bb084b27471394895fc))
+
+
+### Bug Fixes
+
+* **ci:** Push the app's :latest index instead of reading back the fresh tag ([88edfd2](https://github.com/dasch-swiss/dsp-api/commit/88edfd2707819a10bb571015afe5a8af31b4b100))
+* **frontend:** Resolve asset, config and in-app links against the base href (DEV-8582) ([b34f237](https://github.com/dasch-swiss/dsp-api/commit/b34f237e05e37962ba8b6d874882a6ebc11b7267))
+
 ## [14.6.0](https://github.com/dasch-swiss/dsp-api/compare/dsp-app-v14.5.0...dsp-app-v14.6.0) (2026-12-15)
 
 
