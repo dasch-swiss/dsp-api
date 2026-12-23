@@ -12,7 +12,6 @@ import dsp.errors.AssertionException
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.transformers.SparqlTransformer
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionResult
@@ -194,7 +193,7 @@ class GravsearchToPrequeryTransformer(
         val groupConcats: Set[GroupConcat] = valueVariables.map { (valueObjVar: QueryVariable) =>
           GroupConcat(
             inputVariable = valueObjVar,
-            separator = StringFormatter.INFORMATION_SEPARATOR_ONE,
+            separator = GroupConcat.Separator,
             outputVariableName = valueObjVar.variableName + groupConcatVariableSuffix,
           )
         }
@@ -229,7 +228,7 @@ class GravsearchToPrequeryTransformer(
     (dependentResVar: QueryVariable) =>
       GroupConcat(
         inputVariable = dependentResVar,
-        separator = StringFormatter.INFORMATION_SEPARATOR_ONE,
+        separator = GroupConcat.Separator,
         outputVariableName = dependentResVar.variableName + groupConcatVariableSuffix,
       )
   }

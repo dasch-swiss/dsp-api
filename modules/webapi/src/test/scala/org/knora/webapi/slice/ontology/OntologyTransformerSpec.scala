@@ -36,6 +36,7 @@ import org.knora.webapi.messages.OntologyConstants.Rdf
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
+import org.knora.webapi.messages.util.standoff.XMLToStandoffUtil
 import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
@@ -1317,7 +1318,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
              |
              | <$valueIri>
              |     a                                        knora-base:TextValue ;
-             |     knora-base:valueHasString                "text bold${StringFormatter.INFORMATION_SEPARATOR_TWO}" ;
+             |     knora-base:valueHasString                "text bold${XMLToStandoffUtil.INFORMATION_SEPARATOR_TWO}" ;
              |     knora-base:valueHasXml                   "<?xml version=\\"1.0\\" encoding=\\"UTF-8\\"?>\\n<text><p>text <strong>bold</strong></p></text>" ;
              |     knora-base:valueHasMapping               <http://rdfh.ch/standoff/mappings/StandardMapping> ;
              |     knora-base:hasTextValueType              knora-base:FormattedText ;

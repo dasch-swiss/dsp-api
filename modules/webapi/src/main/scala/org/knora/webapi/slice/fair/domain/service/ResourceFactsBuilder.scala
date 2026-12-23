@@ -8,10 +8,10 @@ package org.knora.webapi.slice.fair.domain.service
 import zio.*
 
 import org.knora.webapi.config.FairConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.fair.domain.FactsInputs
 import org.knora.webapi.slice.fair.domain.LicenceLookup
 import org.knora.webapi.slice.fair.domain.ResourceFacts
@@ -23,7 +23,7 @@ final class ResourceFactsBuilder(
   classes: FairClasses,
   assets: FairAssets,
   config: FairConfig,
-  sf: StringFormatter,
+  arkUrls: ArkUrls,
 ) {
 
   /**
@@ -68,8 +68,8 @@ final class ResourceFactsBuilder(
       projectLicence = projectLicence,
       fairClass = fairClass,
       sidecar = sidecar,
-      ark = sf.resourceIriToArkUrl(iri),
-      projectArk = sf.projectArkUrl(iri.shortcode),
+      ark = arkUrls.forResource(iri),
+      projectArk = arkUrls.forProject(iri.shortcode),
       appExternalBaseUrl = appExternalBaseUrl,
     )
 
@@ -93,7 +93,7 @@ final class ResourceFactsBuilder(
 
 object ResourceFactsBuilder {
   val layer: URLayer[
-    FairResources & FairProjects & FairClasses & FairAssets & FairConfig & StringFormatter,
+    FairResources & FairProjects & FairClasses & FairAssets & FairConfig & ArkUrls,
     ResourceFactsBuilder,
   ] = ZLayer.derive[ResourceFactsBuilder]
 }
