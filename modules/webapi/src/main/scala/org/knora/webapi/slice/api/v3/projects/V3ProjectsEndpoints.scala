@@ -42,6 +42,8 @@ final case class DataTaskStatusResponse(
   // The project user imported data is attributed to. Set for data-graph imports; absent for exports/migration imports.
   onBehalfOf: Option[UserIri] = None,
   includesAdmin: Option[Boolean] = None,
+  includesAssets: Option[Boolean] = None,
+  sizeInBytes: Option[Long] = None,
 )
 final case class UnreferencedAssetResponse(
   assetId: String,
@@ -69,6 +71,8 @@ object DataTaskStatusResponse {
       state.errorMessage,
       state.onBehalfOf,
       state.includesAdmin,
+      state.includesAssets,
+      state.sizeInBytes,
     )
 }
 
@@ -95,6 +99,18 @@ class V3ProjectsEndpoints(base: V3BaseEndpoint) extends EndpointHelper { self =>
   private case object JsonLdCodecFormat extends CodecFormat {
     override val mediaType: MediaType = MediaType("application", "ld+json")
   }
+
+  val getExports = self.base
+    .systemAdminOrExportServicePolicy()
+    .get
+    .in(ApiV3.basePath / "projects" / "exports")
+    .out(statusCode(StatusCode.Ok))
+    .out(jsonBody[List[DataTaskStatusResponse]])
+    .description(
+      "Lists the exports of all projects on this server, newest first, in every state. " +
+        "A trusted export service gets only the exports it created." +
+        s" ${Policy.SystemAdminOrExportService.requirement}",
+    )
 
   // trigger an export
   val postProjectIriExports = self.base
@@ -125,7 +141,10 @@ class V3ProjectsEndpoints(base: V3BaseEndpoint) extends EndpointHelper { self =>
     .description(
       "Initiates an export of the project. " +
         "The export will be performed asynchronously, and the response will contain an export ID that can be used to check the status of the export. " +
-        "An export can only be triggered when no other export exists. " +
+        "Only one export is generated at a time on this server: while one is in progress, a trigger gets 409 `export_exists`. " +
+        "Exports of different projects or with different options coexist. Once completed, an export replaces the earlier ones of the same project, " +
+        "options and owner (all users together, or one trusted service). " +
+        "Completed exports beyond the server's disk budget are deleted automatically, oldest first. " +
         "By default the export holds the project's data, ontologies and assets, but no admin and permission data. " +
         "A trusted export service that sets `includeAdmin=true` gets 403 Forbidden and no export is created." +
         s" ${Policy.SystemAdminOrExportService.requirement}",
@@ -159,6 +178,7 @@ class V3ProjectsEndpoints(base: V3BaseEndpoint) extends EndpointHelper { self =>
     .description(
       "Deletes an export irrevocably. " +
         "Only exports in state failed or completed can be deleted. " +
+        "A running download does not prevent the deletion and still runs to its end. " +
         "The `projectIri` in the path is not validated: the export is resolved by its id alone and need not belong to a project that still exists." +
         s" ${Policy.SystemAdminOrExportService.requirement}",
     )

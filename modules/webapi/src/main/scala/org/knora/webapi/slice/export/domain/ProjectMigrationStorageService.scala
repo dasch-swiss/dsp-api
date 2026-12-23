@@ -24,7 +24,7 @@ final class ProjectMigrationStorageService() { self =>
   def importDir(taskId: DataTaskId): UIO[Path] =
     self.importsDir.map(_ / taskId.value).tap(DataTaskStorage.ensureDirExists(_, taskId))
 
-  def exportBagItZipPath(taskId: DataTaskId): UIO[Path] = exportDir(taskId).map(_ / "bagit.zip")
+  def exportBagItZipPath(taskId: DataTaskId): UIO[Path] = exportsDir.map(_ / taskId.value / "bagit.zip")
   def importBagItZipPath(taskId: DataTaskId): UIO[Path] = importDir(taskId).map(_ / "bagit.zip")
 
   /**

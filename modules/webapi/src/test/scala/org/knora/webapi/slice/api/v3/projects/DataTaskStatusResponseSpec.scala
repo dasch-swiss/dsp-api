@@ -17,6 +17,8 @@ import zio.json.*
 import zio.json.ast.Json
 import zio.test.*
 
+import java.time.Instant
+
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.slice.`export`.domain.CurrentDataTask
@@ -54,6 +56,26 @@ class DataTaskStatusResponseSpec extends ZIOSpecDefault {
                    DataTaskStatusResponse.from(_).toJsonAST.toOption.flatMap(_.asObject).flatMap(_.get("includesAdmin")),
                  )
       } yield assertTrue(fields == List(Some(Json.Bool(true)), Some(Json.Bool(false)), None))
+    },
+    test("includesAssets is there from the trigger on, sizeInBytes once the export has completed") {
+      for {
+        task <- CurrentDataTask.makeNew(
+                  TestDataFactory.someProject.id,
+                  TaskCreator.ByUser(TestDataFactory.User.rootUser.userIri),
+                  includesAssets = Some(false),
+                )
+        completed <- ZIO.fromEither(task.complete(Instant.EPOCH, Some(42)))
+        fields     = List(task, completed).map(t =>
+                   DataTaskStatusResponse
+                     .from(t)
+                     .toJsonAST
+                     .toOption
+                     .flatMap(_.asObject)
+                     .map(o => (o.get("includesAssets"), o.get("sizeInBytes"))),
+                 )
+      } yield assertTrue(
+        fields == List(Some((Some(Json.Bool(false)), None)), Some((Some(Json.Bool(false)), Some(Json.Num(42))))),
+      )
     },
   )
 }

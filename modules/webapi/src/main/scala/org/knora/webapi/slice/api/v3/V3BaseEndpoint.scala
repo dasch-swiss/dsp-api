@@ -97,6 +97,14 @@ final case class V3BaseEndpoint(
   ): RequiresMethod[ZPartialServerEndpoint[Any, String, ExportCaller, Unit, V3ErrorInfo, Unit, Any]] =
     policies.bearerSystemAdminOrServicePolicyEndpoint(withAuthErrors(errorOut), authenticateExportCaller)
 
+  def systemAdminOrExportServicePolicy(): RequiresMethod[
+    ZPartialServerEndpoint[Any, String, ExportCaller, Unit, V3ErrorInfo, Unit, Any],
+  ] =
+    policies.bearerSystemAdminOrServicePolicyEndpoint(
+      endpoint.errorOut(oneOf[V3ErrorInfo](unauthorizedVariant, forbiddenVariant)),
+      authenticateExportCaller,
+    )
+
   private def authenticateExportCaller(jwt: String): IO[V3ErrorInfo, ExportCaller] =
     if (EdDsaJwt.peekHeader(jwt).toOption.flatMap(_.alg).contains(EdDsaJwt.Algorithm))
       serviceTokenVerifier.verify(jwt).mapBoth(_ => Unauthorized("Invalid token."), ExportCaller.Service(_))

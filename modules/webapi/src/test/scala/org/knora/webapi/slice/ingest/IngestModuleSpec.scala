@@ -22,7 +22,6 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.DspIngestConfig
 import org.knora.webapi.config.JwtConfig
-import org.knora.webapi.config.StorageConfig as AppStorageConfig
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.responders.admin.AssetPermissionsCache
@@ -90,7 +89,7 @@ class IngestModuleSpec extends ZIOSpecDefault {
       ZIO.scoped {
         for {
           storage <- Files.createTempDirectoryScoped(None, List.empty).map(_ / "storage")
-          config  <- ZIO.serviceWith[AppConfig](_.copy(storage = AppStorageConfig(storage.toString)))
+          config  <- ZIO.serviceWith[AppConfig](c => c.copy(storage = c.storage.copy(dir = storage.toString)))
           ingest  <- (ZLayer.succeed(config) >>> IngestModule.configLayer).build.map(_.get[StorageConfig])
           exists  <- Files.isDirectory(ingest.tempPath)
         } yield assertTrue(ingest.tempPath == storage / "ingest", exists)

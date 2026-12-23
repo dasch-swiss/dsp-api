@@ -43,11 +43,11 @@ Scala 3, ZIO 2, Tapir, zio-json, Bazel. Package root: `org.knora.webapi` (new co
   enforces it). Every role-based endpoint has an `AuthorizationMatrixE2ESpec` row or an `exempt` entry. See
   `docs/development/code-conventions.md#endpoint-authorization-policy`.
 - `bearerSystemAdminOrServicePolicyEndpoint` (v3: `systemAdminOrExportServicePolicy`) admits a SystemAdmin or a
-  trusted export service, which is not a user (ADR-0014); only the four project export endpoints use it. A handler on
+  trusted export service, which is not a user (ADR-0014); only the five project export endpoints use it. A handler on
   it runs inside `exportCall`, which writes the service's audit line, checks ownership with `mayAccess` (by-id
-  handlers through `findExport`; the trigger answers `export_exists` for any export in the slot) and matches
-  `ExportCaller` exhaustively, never with `case _`. Enforced by review only: the tests cover today's four handlers
-  and do not detect a fifth.
+  handlers through `findExport`; the list filters with it; the trigger answers `export_exists` whoever owns the
+  running export) and matches `ExportCaller` exhaustively, never with `case _`. Enforced by review only: the tests
+  cover today's five handlers and do not detect a sixth.
 - **v2 resource and value writes go through the object-access gate** (ADR-0013 Addendum 1): the endpoint uses
   `authenticatedObjectAccessPolicyEndpoint` with `enforcedIn` naming `ObjectAccess` and its levels in the
   description; the write runs inside `ObjectAccess.within(caller, apiRequestId, request)(write)` (resource erase:

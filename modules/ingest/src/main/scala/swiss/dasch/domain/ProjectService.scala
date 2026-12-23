@@ -16,6 +16,7 @@ import zio.prelude.ForEachOps
 import zio.stream.ZStream
 
 import java.io.IOException
+import java.nio.file.NoSuchFileException
 import scala.language.implicitConversions
 
 import org.knora.bagit.BagIt
@@ -67,6 +68,19 @@ final case class ProjectService(
     ZStream
       .fromZIOOption(findProject(shortcode).some)
       .flatMap(assetInfos.findAllInPath(_, shortcode))
+
+  def sizeInBytes(shortcode: ProjectShortcode): IO[IOException, Long] =
+    findProject(shortcode)
+      .flatMap(
+        ZIO.foreach(_)(folder =>
+          Files
+            .walk(folder.path)
+            .filterZIO(Files.isRegularFile(_))
+            .mapZIO(Files.size(_).catchSome { case _: NoSuchFileException => ZIO.succeed(0L) })
+            .runSum,
+        ),
+      )
+      .map(_.getOrElse(0L))
 
   def zipProject(shortcode: ProjectShortcode): Task[Option[Path]] =
     ZIO.logInfo(s"Exporting project $shortcode as BagIt") *>

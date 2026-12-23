@@ -26,7 +26,6 @@ import org.knora.webapi.testservices.TestApiClient
 
 /**
  * Helpers for E2E specs that drive the project export endpoints (`/v3/projects/{iri}/exports`) as root.
- * The export slot is server-wide: [[triggerExport]] deletes a stale export left by an earlier run before it retries.
  */
 object ProjectExportTestSupport {
 
@@ -43,7 +42,6 @@ object ProjectExportTestSupport {
   def deleteExport(projectIri: String, id: DataTaskId): URIO[TestApiClient, Unit] =
     deleteExportResponse(projectIri, id).ignore
 
-  /** Triggers an export of `projectIri`; an export already holding the slot is deleted and the trigger repeated once. */
   def triggerExport(
     projectIri: String,
     skipAssets: Boolean = false,
@@ -59,10 +57,10 @@ object ProjectExportTestSupport {
           first    <- json.errors.headOption
           id       <- first.details.get("id")
         } yield id
-        ZIO.foreachDiscard(existingId)(id => deleteExport(projectIri, DataTaskId.unsafeFrom(id))) *>
+        ZIO.foreachDiscard(existingId)(id => awaitAndDeleteExport(projectIri, DataTaskId.unsafeFrom(id))) *>
           trigger.flatMap { retried =>
             if (retried.code == StatusCode.Conflict)
-              ZIO.fail(failure(s"Export of $projectIri still conflicts after deleting the existing export"))
+              ZIO.fail(failure(s"Export of $projectIri still conflicts after the running export has ended"))
             else ZIO.fromEither(retried.body).mapError(failure)
           }
       } else ZIO.fromEither(response.body).mapError(failure)
@@ -120,6 +118,11 @@ object ProjectExportTestSupport {
       )
       .retry(pollSchedule)
       .ignore *> deleteExport(projectIri, id)
+
+  def listExports: RIO[TestApiClient, List[DataTaskStatusResponse]] =
+    TestApiClient
+      .getJson[List[DataTaskStatusResponse]](uri"/v3/projects/exports", rootUser)
+      .flatMap(r => ZIO.fromEither(r.body).mapError(failure))
 
   /** Downloads the export zip of `id`, requested through the path of `projectIri`. */
   def downloadExport(projectIri: String, id: DataTaskId): RIO[AppConfig & ScopeResolver & JwtService, Array[Byte]] =

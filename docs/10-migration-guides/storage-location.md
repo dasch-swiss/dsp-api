@@ -40,6 +40,7 @@ The folder mounted at `/tmp` then holds the exports made since in `webapi_tmp/mi
 imports in `webapi_tmp/data-imports`.
 To keep them, move both folders to `<storage>/` between steps 3 and 5; neither may exist there yet.
 `webapi_tmp/migration/exports` can also hold exports from before this version, with personal data: delete those first.
+The server deletes every export 30 days after it finished, moved ones included.
 
 ## Local Development Stack
 

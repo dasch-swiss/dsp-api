@@ -94,7 +94,7 @@ final class V3ProjectsRestService(
   private def exportCall[A](
     caller: ExportCaller,
     action: ExportAction,
-    projectIri: ProjectIri,
+    projectIri: Option[ProjectIri],
     exportId: Option[DataTaskId],
   )(
     handler: Ref[ExportCallFacts] => IO[V3ErrorInfo, A],
@@ -110,7 +110,7 @@ final class V3ProjectsRestService(
                   principal,
                   action,
                   outcomeOf(exit, f),
-                  f.task.fold(projectIri)(_.projectIri),
+                  f.task.map(_.projectIri).orElse(projectIri),
                   projectIri,
                   f.task.map(_.id).orElse(exportId),
                 ).log,
@@ -138,10 +138,15 @@ final class V3ProjectsRestService(
         .orElseSucceed(None)
         .flatMap(ZIO.foreachDiscard(_)(project => serviceShortcode(caller, project.shortcode)))
 
+  def listExports(caller: ExportCaller): IO[V3ErrorInfo, List[DataTaskStatusResponse]] =
+    exportCall(caller, ExportAction.List, None, None) { _ =>
+      exportService.listExports.map(_.filter(mayAccess(caller, _)).map(DataTaskStatusResponse.from))
+    }
+
   def triggerProjectExportCreate(
     caller: ExportCaller,
   )(projectIri: ProjectIri, skipAssets: Boolean, includeAdmin: Boolean): IO[V3ErrorInfo, DataTaskStatusResponse] =
-    exportCall(caller, ExportAction.Create, projectIri, None) { facts =>
+    exportCall(caller, ExportAction.Create, Some(projectIri), None) { facts =>
       for {
         _       <- ensureMayIncludeAdmin(caller, includeAdmin)
         project <- ensureProjectExists(projectIri)
@@ -156,12 +161,6 @@ final class V3ProjectsRestService(
       } yield DataTaskStatusResponse.from(state)
     }
 
-  // The three handlers below - status, delete and download - resolve the export by id alone from the server-wide
-  // task slot. Their `projectIri` is unvalidated path input, echoed into the error payload and never checked
-  // against the export, so it must stay unresolved here: re-adding an existence gate reproduces DEV-6766, where
-  // an erased project's export becomes unreachable and wedges the one global slot for every project.
-  // Each checks ownership in `findExport` before any state check or deletion, so a service cannot read, download
-  // or delete another caller's export, nor learn its state, not even that it is in progress.
   private def findExport(
     caller: ExportCaller,
     exportId: DataTaskId,
@@ -182,14 +181,12 @@ final class V3ProjectsRestService(
   def getProjectExportStatus(
     caller: ExportCaller,
   )(projectIri: ProjectIri, exportId: DataTaskId): IO[V3ErrorInfo, DataTaskStatusResponse] =
-    exportCall(caller, ExportAction.Status, projectIri, Some(exportId)) { facts =>
+    exportCall(caller, ExportAction.Status, Some(projectIri), Some(exportId)) { facts =>
       findExport(caller, exportId, facts).mapBoth(exportNotFound(projectIri, exportId), DataTaskStatusResponse.from)
     }
 
-  // `projectIri` is unvalidated path input here - see findExport above. The `None` below is not dead: the slot can
-  // change between `findExport` and the deletion, and the deletion then finds no export with this id.
   def deleteProjectExport(caller: ExportCaller)(projectIri: ProjectIri, exportId: DataTaskId): IO[V3ErrorInfo, Unit] =
-    exportCall(caller, ExportAction.Delete, projectIri, Some(exportId)) { facts =>
+    exportCall(caller, ExportAction.Delete, Some(projectIri), Some(exportId)) { facts =>
       for {
         _ <- findExport(caller, exportId, facts).mapError(exportNotFound(projectIri, exportId))
         _ <- exportService
@@ -202,11 +199,10 @@ final class V3ProjectsRestService(
     }
 
   // Download the export as a zip stream. Annotated to match the tapir endpoint (stream + media type + filename).
-  // `projectIri` is unvalidated path input here - see findExport above.
   def downloadProjectExport(
     caller: ExportCaller,
   )(projectIri: ProjectIri, exportId: DataTaskId): IO[V3ErrorInfo, (String, ZioStreams.BinaryStream)] =
-    exportCall(caller, ExportAction.Download, projectIri, Some(exportId)) { facts =>
+    exportCall(caller, ExportAction.Download, Some(projectIri), Some(exportId)) { facts =>
       for {
         _                 <- findExport(caller, exportId, facts).mapError(exportNotFound(projectIri, exportId))
         filenameAndStream <- exportService.downloadExport(exportId).mapError {

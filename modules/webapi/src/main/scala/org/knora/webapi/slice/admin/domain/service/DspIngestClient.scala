@@ -51,6 +51,8 @@ trait DspIngestClient {
 
   /** Every asset in the project's folder; empty when the project has no folder. */
   def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]]
+
+  def assetsSizeInBytes(shortcode: Shortcode): Task[Long]
   def exportProject(shortcode: Shortcode, outputFile: Path): Task[Option[Path]]
   def eraseProject(shortcode: Shortcode): Task[Unit]
   def importProject(shortcode: Shortcode, fileToImport: Path): Task[Path]
@@ -58,7 +60,7 @@ trait DspIngestClient {
 
 /**
  * Calls ingest in-process. A failed import is logged, not raised; erasing is gated by ingest's allow-erase-projects.
- * Listing, export, import and erase run on the ingest executor.
+ * Listing, measuring, export, import and erase run on the ingest executor.
  */
 final class DspIngestClientLive(
   assetInfos: AssetInfoService,
@@ -101,6 +103,10 @@ final class DspIngestClientLive(
         .map(info => IngestAsset(info.assetRef.id.value, info.derivative.filename.value, info.originalFilename.value))
         .runCollect,
     )
+  }
+
+  def assetsSizeInBytes(shortcode: Shortcode): Task[Long] = executor.run {
+    ingestShortcode(shortcode).flatMap(projects.sizeInBytes)
   }
 
   def exportProject(shortcode: Shortcode, outputFile: Path): Task[Option[Path]] = executor.run {
