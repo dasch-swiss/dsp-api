@@ -60,8 +60,6 @@ OPENAPI_FILES = [
     "model/change-doap-request.ts",
     "model/change-permission-group-api-request-adm.ts",
     "model/change-permission-has-permissions-api-request-adm.ts",
-    "model/change-permission-property-api-request-adm.ts",
-    "model/change-permission-resource-class-api-request-adm.ts",
     "model/check-response.ts",
     "model/child-node-delete-response-adm.ts",
     "model/child-node-info-get-response-adm.ts",

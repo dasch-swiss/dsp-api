@@ -33,6 +33,22 @@ whereas previously `knora-base:isSequenceOf` could be added to any `knora-base:R
 This means that you will have to change the type of the resources that you have been using
 to be of type `knora-base:AudioSegment` or `knora-base:VideoSegment`.
 
+### v41 to v42: Removal of deprecated routes
+
+#### Updating a Default Object Access Permission
+
+The following routes have been removed:
+
+- `PUT /admin/permissions/{permissionIri}/resourceClass`
+- `PUT /admin/permissions/{permissionIri}/property`
+
+Instead, use `PUT /admin/permissions/doap/{permissionIri}`
+as described [in the permission documentation](../03-endpoints/api-admin/permissions.md#updating-an-existing-default-object-access-permission).
+The request body stays the same.
+The response names the resource class and the property by their external IRIs,
+e.g. `http://api.dasch.swiss/ontology/0803/incunabula/v2#book`,
+where the removed routes returned the internal ones.
+
 ### v54 to v55: Removal of the project Active/Inactive concept
 
 The project `status` field and the soft-delete endpoint `DELETE /admin/projects/iri/{iri}` are removed.
@@ -127,10 +143,13 @@ More information on Segments can be found [in the knora-base ontology documentat
 
 ### Updating DOAPs
 
-For updating DOAPs, using the general-purpose route `/admin/permissions/{permissionIri}/group|hasPermissions`
-is deprecated and will be removed in a future version.
+For updating default object access permissions (DOAPs),
+the general-purpose routes `PUT /admin/permissions/{permissionIri}/group`
+and `PUT /admin/permissions/{permissionIri}/hasPermissions`
+are deprecated and will no longer accept DOAPs in a future version.
+For administrative permissions, both routes stay.
 
-Insteads use `/admin/permissions/doap/{permissionIri}`
+Instead, use `PUT /admin/permissions/doap/{permissionIri}`
 as described [in the permission documentation](../03-endpoints/api-admin/permissions.md#updating-an-existing-default-object-access-permission).
 
 ### Retrieving List Information
