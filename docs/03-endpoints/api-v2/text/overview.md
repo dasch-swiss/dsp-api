@@ -57,6 +57,7 @@ More details can be found [the standard standoff documentation](standard-standof
 It is possible to create custom XML-to-Schema mappings,
 which allows for creating project specific custom markup for text values. 
 Details can be found [in the custom standoff documentation](custom-standoff.md).
+Creating new mappings is deprecated and will no longer be possible from 1 March 2027 on; existing ones keep working.
 
 !!! info
     Custom markup is not supported by DSP-TOOLS and is view-only in DSP-APP.  
@@ -77,5 +78,6 @@ However, it does not allow for searching within the file content.
 
 All text values in DSP-API using standoff markup can be converted to TEI XML as described [in the tei xml documentation](tei-xml.md).
 
-!!! info
-    Improved support for TEI XML is in planning.
+!!! warning
+    The TEI/XML route is deprecated and will be removed on **1 March 2027**.
+    See [the migration guide](../../../10-migration-guides/index.md#teixml).
