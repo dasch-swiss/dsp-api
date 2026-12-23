@@ -10,6 +10,10 @@ export class MultipleViewerService {
 
   selectMode = false;
 
+  get hasSelection() {
+    return this._selectedResourcesSubject.getValue().length > 0;
+  }
+
   searchKeyword?: string;
 
   private _resourceChangedSubject = new Subject<string>();
