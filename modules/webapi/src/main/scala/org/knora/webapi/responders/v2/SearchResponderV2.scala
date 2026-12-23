@@ -747,7 +747,7 @@ final class SearchResponderV2Live(
                         limitToResourceClass = limitToResourceClass,
                         limitToStandoffClass = limitToStandoffClass,
                         returnFiles = returnFiles,
-                        separator = Some(StringFormatter.INFORMATION_SEPARATOR_ONE),
+                        separator = Some(GroupConcat.Separator),
                         limit = appConfig.v2.resourcesSequence.resultsPerPage,
                         offset = offset * appConfig.v2.resourcesSequence.resultsPerPage, // determine the actual offset
                         countQuery = false,
@@ -783,7 +783,7 @@ final class SearchResponderV2Live(
                   case Some(valObjIris) =>
                     // Filter out empty IRIs (which we could get if a variable used in GROUP_CONCAT is unbound)
                     acc + (mainResIri -> valObjIris
-                      .split(StringFormatter.INFORMATION_SEPARATOR_ONE)
+                      .split(GroupConcat.Separator)
                       .toSet
                       .filterNot(_.isEmpty))
 
@@ -1514,7 +1514,7 @@ final class SearchResponderV2Live(
         } else {
           // No. This must be a column resulting from GROUP_CONCAT, so use the GROUP_CONCAT
           // separator to concatenate the column values.
-          columnValues.mkString(StringFormatter.INFORMATION_SEPARATOR_ONE.toString)
+          columnValues.mkString(GroupConcat.Separator.toString)
         }
 
         columnName -> mergedColumnValue

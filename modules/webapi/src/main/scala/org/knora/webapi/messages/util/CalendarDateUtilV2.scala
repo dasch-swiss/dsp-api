@@ -12,7 +12,6 @@ import scala.util.Try
 
 import dsp.errors.AssertionException
 import dsp.errors.BadRequestException
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.ValuesValidator
 
 /**
@@ -21,6 +20,10 @@ import org.knora.webapi.messages.ValuesValidator
 sealed trait DateEraV2
 
 object DateEraV2 {
+  val BC: String  = "BC"
+  val BCE: String = "BCE"
+  val AD: String  = "AD"
+  val CE: String  = "CE"
 
   /**
    * Parses a calendar era.
@@ -34,9 +37,9 @@ object DateEraV2 {
 
   def fromString(eraStr: String): Either[String, DateEraV2] =
     eraStr match {
-      case StringFormatter.Era_AD | StringFormatter.Era_CE  => Right(DateEraCE)
-      case StringFormatter.Era_BC | StringFormatter.Era_BCE => Right(DateEraBCE)
-      case _                                                => Left(s"Invalid era: $eraStr")
+      case AD | CE  => Right(DateEraCE)
+      case BC | BCE => Right(DateEraBCE)
+      case _        => Left(s"Invalid era: $eraStr")
     }
 }
 
@@ -44,14 +47,14 @@ object DateEraV2 {
  * Represents the era BCE in a Gregorian or Julian calendar date.
  */
 case object DateEraBCE extends DateEraV2 {
-  override def toString: String = StringFormatter.Era_BCE
+  override def toString: String = DateEraV2.BCE
 }
 
 /**
  * Represents the era CE in a Gregorian or Julian calendar date.
  */
 case object DateEraCE extends DateEraV2 {
-  override def toString: String = StringFormatter.Era_CE
+  override def toString: String = DateEraV2.CE
 }
 
 /**
@@ -60,6 +63,9 @@ case object DateEraCE extends DateEraV2 {
 sealed trait DatePrecisionV2
 
 object DatePrecisionV2 {
+  private[util] val Day: String   = "DAY"
+  private[util] val Month: String = "MONTH"
+  private[util] val Year: String  = "YEAR"
 
   /**
    * Parses the name of a date precision.
@@ -70,10 +76,10 @@ object DatePrecisionV2 {
    */
   def parse(precisionStr: String, errorFun: => Nothing): DatePrecisionV2 =
     precisionStr match {
-      case StringFormatter.PrecisionDay   => DatePrecisionDay
-      case StringFormatter.PrecisionMonth => DatePrecisionMonth
-      case StringFormatter.PrecisionYear  => DatePrecisionYear
-      case _                              => errorFun
+      case Day   => DatePrecisionDay
+      case Month => DatePrecisionMonth
+      case Year  => DatePrecisionYear
+      case _     => errorFun
     }
 }
 
@@ -81,21 +87,21 @@ object DatePrecisionV2 {
  * Indicates that a date has year precision.
  */
 case object DatePrecisionYear extends DatePrecisionV2 {
-  override def toString: String = StringFormatter.PrecisionYear
+  override def toString: String = DatePrecisionV2.Year
 }
 
 /**
  * Indicates that a date has month precision.
  */
 case object DatePrecisionMonth extends DatePrecisionV2 {
-  override def toString: String = StringFormatter.PrecisionMonth
+  override def toString: String = DatePrecisionV2.Month
 }
 
 /**
  * Indicates that a date has day precision.
  */
 case object DatePrecisionDay extends DatePrecisionV2 {
-  override def toString: String = StringFormatter.PrecisionDay
+  override def toString: String = DatePrecisionV2.Day
 }
 
 /**
@@ -104,6 +110,9 @@ case object DatePrecisionDay extends DatePrecisionV2 {
 sealed trait CalendarNameV2
 
 object CalendarNameV2 {
+  private[util] val Gregorian: String = "GREGORIAN"
+  private[util] val Julian: String    = "JULIAN"
+  private[util] val Islamic: String   = "ISLAMIC"
 
   /**
    * Parses the name of a calendar.
@@ -118,10 +127,10 @@ object CalendarNameV2 {
 
   def fromString(calendarNameStr: String): Either[String, CalendarNameV2] =
     calendarNameStr match {
-      case StringFormatter.CalendarGregorian => Right(CalendarNameGregorian)
-      case StringFormatter.CalendarJulian    => Right(CalendarNameJulian)
-      case StringFormatter.CalendarIslamic   => Right(CalendarNameIslamic)
-      case _                                 => Left(s"Invalid calendar name: $calendarNameStr")
+      case Gregorian => Right(CalendarNameGregorian)
+      case Julian    => Right(CalendarNameJulian)
+      case Islamic   => Right(CalendarNameIslamic)
+      case _         => Left(s"Invalid calendar name: $calendarNameStr")
     }
 }
 
@@ -139,21 +148,21 @@ sealed trait CalendarNameIslamicCivil extends CalendarNameV2
  * Represents the name of the Gregorian calendar.
  */
 case object CalendarNameGregorian extends CalendarNameGregorianOrJulian {
-  override def toString: String = StringFormatter.CalendarGregorian
+  override def toString: String = CalendarNameV2.Gregorian
 }
 
 /**
  * Represents the name of the Julian calendar.
  */
 case object CalendarNameJulian extends CalendarNameGregorianOrJulian {
-  override def toString: String = StringFormatter.CalendarJulian
+  override def toString: String = CalendarNameV2.Julian
 }
 
 /**
  * Represents the name of the Islamic calendar.
  */
 case object CalendarNameIslamic extends CalendarNameIslamicCivil {
-  override def toString: String = StringFormatter.CalendarIslamic
+  override def toString: String = CalendarNameV2.Islamic
 }
 
 /**
@@ -202,18 +211,18 @@ case class CalendarDateV2(
    */
   override def toString: String = {
     val eraString = maybeEra match {
-      case Some(era) => s"${StringFormatter.EraSeparator}$era"
+      case Some(era) => s"${CalendarDateV2.EraSeparator}$era"
       case None      => ""
     }
 
     (maybeMonth, maybeDay) match {
       case (Some(month), Some(day)) =>
         // Day precision: include the year, the month, and the day.
-        f"$year%04d${StringFormatter.PrecisionSeparator}$month%02d${StringFormatter.PrecisionSeparator}$day%02d$eraString"
+        f"$year%04d${CalendarDateV2.PrecisionSeparator}$month%02d${CalendarDateV2.PrecisionSeparator}$day%02d$eraString"
 
       case (Some(month), None) =>
         // Month precision: include the year and the month.
-        f"$year%04d${StringFormatter.PrecisionSeparator}$month%02d$eraString"
+        f"$year%04d${CalendarDateV2.PrecisionSeparator}$month%02d$eraString"
 
       case (None, None) =>
         // Year precision: just include the year.
@@ -319,6 +328,8 @@ case class CalendarDateV2(
 }
 
 object CalendarDateV2 {
+  val EraSeparator: String       = " "
+  val PrecisionSeparator: String = "-"
 
   /**
    * Converts a Julian Day Number to a [[CalendarDateV2]].
@@ -399,7 +410,7 @@ object CalendarDateV2 {
   def parse(dateStr: String, calendarName: CalendarNameV2): CalendarDateV2 = {
     // Get the era, if provided.
 
-    val dateStringSplitByEra: Array[String] = dateStr.split(StringFormatter.EraSeparator)
+    val dateStringSplitByEra: Array[String] = dateStr.split(EraSeparator)
 
     val maybeEra: Option[DateEraV2] = dateStringSplitByEra.length match {
       case 1 =>
@@ -419,7 +430,7 @@ object CalendarDateV2 {
 
     // Get the year, month, and day.
 
-    val dateSegments = dateStringSplitByEra(0).split(StringFormatter.PrecisionSeparator)
+    val dateSegments = dateStringSplitByEra(0).split(PrecisionSeparator)
 
     try {
       dateSegments.length match {
@@ -477,13 +488,13 @@ case class CalendarDateRangeV2(startCalendarDate: CalendarDateV2, endCalendarDat
   override def toString: String = {
     // Concatenate the calendar name and the start date.
     val strBuilder =
-      new StringBuilder(startCalendarDate.calendarName.toString).append(StringFormatter.CalendarSeparator)
+      new StringBuilder(startCalendarDate.calendarName.toString).append(CalendarDateRangeV2.CalendarSeparator)
     strBuilder.append(startCalendarDate.toString)
 
     // Can we represent the start and end dates as a single date?
     if (startCalendarDate != endCalendarDate) {
       // No. Include the end date.
-      val _ = strBuilder.append(StringFormatter.CalendarSeparator).append(endCalendarDate.toString)
+      val _ = strBuilder.append(CalendarDateRangeV2.CalendarSeparator).append(endCalendarDate.toString)
     }
 
     strBuilder.toString
@@ -513,6 +524,7 @@ case class CalendarDateRangeV2(startCalendarDate: CalendarDateV2, endCalendarDat
 }
 
 object CalendarDateRangeV2 {
+  val CalendarSeparator: String = ":"
 
   /**
    * Parses a string representing a date range with a calendar. If the end date is not provided, it is assumed to be
@@ -528,7 +540,7 @@ object CalendarDateRangeV2 {
       ValuesValidator.validateDate(dateStr).getOrElse(throw BadRequestException(s"Invalid date: $dateStr"))
 
     // Get the calendar name.
-    val parsedDate              = validDateStr.split(StringFormatter.CalendarSeparator)
+    val parsedDate              = validDateStr.split(CalendarSeparator)
     val calendarNameStr: String = parsedDate(0)
     val calendarName            =
       CalendarNameV2.parse(calendarNameStr, throw BadRequestException(s"Invalid calendar: $calendarNameStr"))

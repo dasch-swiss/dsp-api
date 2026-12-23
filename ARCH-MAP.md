@@ -322,7 +322,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     practice it also carries Permission policy, HTTP delivery, Identity and Access and parts of Data Model
     and Resources and Values. This is the "false foundation" that MODULARIZATION-PLAN.md Phase 1 dissolves.
 - **Key entities**: `SmartIri`, `StringFormatter`, `OntologyConstants`, `KnoraIris`, `ResourceIri`,
-    `ValueIri`, `StandoffMappingIri`, `IriConverter`, `InternalIri`, `Value`, `StringValue`, `WithFrom`,
+    `ValueIri`, `StandoffMappingIri`, `ArkUrls`, `IriConverter`, `InternalIri`, `Value`, `StringValue`, `WithFrom`,
     `LanguageCode`, `ServiceName`, `BaseEndpoints`, `AuthorizationRestService`, `KnoraResponseRenderer`,
     `PredicateObjectMapper`, `Repository`, `CrudRepository`, `IriLocker`, `IriService`,
     `KnoraSystemInstances`, `PermissionUtilADM`, `NegotiatesOwnAccept`, `ClosesOnUnreadBody`,
@@ -330,7 +330,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `ModelOps`, `ResourceOps`, `StatementOps`, `ConstructResponseUtilV2`, `ApiComplexV2JsonLdRequestParser`,
     `UuidUtil`, `BadRequestException`, `NotFoundException`,
     `ForbiddenException`
-- **Public interface**: `CommonModule.layer` (provides `IriConverter & StringFormatter & FusekiAvailability &
+- **Public interface**: `CommonModule.layer` (provides `ArkUrls & IriConverter & StringFormatter & FusekiAvailability &
     TriplestoreService`); `BaseEndpoints.retryAfterSeconds` and `triplestoreConnectionLostBody`, the shared
     `503` wire values;
     `StringFormatter.live`; `IriConverter`; the `BaseEndpoints` policy factories (`*PolicyEndpoint`, ADR-0013;
@@ -354,7 +354,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `slice/common/ValueTypes.scala` defines the `Value[A]` / `WithFrom` shape every new value type follows.
 - **Depends on**: webapi-admin (upward), webapi-ontology (upward), webapi-resources (upward),
     webapi-standoff (upward), webapi-security (upward), webapi-triplestore (upward), webapi-sipi-client
-    (upward), webapi-api (inverted), webapi-app (`config.AppConfig`, `config.Sipi`, `config.Triplestore`),
+    (upward), webapi-api (inverted), webapi-app (`config.AppConfig`, `config.Ark`, `config.Sipi`, `config.Triplestore`),
     build-toolchain.
 - **Used by**: webapi-app, webapi-api, webapi-admin, webapi-ontology, webapi-resources, webapi-standoff,
     webapi-search, webapi-export, webapi-fair, webapi-infrastructure, webapi-triplestore, webapi-security
@@ -370,9 +370,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `KnoraProject.ProjectIri` and `KnoraProject.Shortcode` from `slice.admin.domain.model`
         plus `KnoraUserService.Errors.UserServiceError`; also `messages/OntologyConstants.scala`
         (`KnoraProject.ProjectIri`), `messages/StringFormatter.scala` (`config.AppConfig`,
-        `messages.store.triplestoremessages.*`, `messages.v2.responder.KnoraContentV2`,
+        `messages.v2.responder.KnoraContentV2`,
         `slice.ontology.domain.model.OntologyName`, `KnoraProject.Shortcode`), `slice/common/KnoraIris.scala`
-        and `slice/common/Iris.scala`, the four files under `slice/common/api` (`BaseEndpoints`,
+        and `slice/common/Iris.scala`, `slice/common/service/ArkUrls.scala` (`config.AppConfig`, `config.Ark`,
+        `KnoraProject.Shortcode`), the four files under `slice/common/api` (`BaseEndpoints`,
         `AuthorizationRestService`, `KnoraResponseRenderer`, `ProjectAdminGrant`),
         `slice/common/CommonModule.scala` (`store.triplestore.impl.TriplestoreServiceLive`,
         `store.triplestore.api.FusekiAvailability`),
@@ -413,7 +414,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `DspApiServer`'s exception handler answers the same for a defect.
     - `NegotiatesOwnAccept` marks an endpoint that decides its own answer to any `Accept` header; the server
         then skips its `406` check for it. `RequiresMethod` (with `.head` alongside `.get`) pins an endpoint's
-        HTTP method. `StringFormatter.projectArkUrl` builds a project's ARK URL - enforcement: review.
+        HTTP method - enforcement: review.
+    - `slice/common/service/ArkUrls` is the only place that builds ARK URLs, of projects, resources and values -
+        enforcement: review.
     - Never call `unsafeFrom` in responders or RestServices, and never `.die` on an IRI conversion failure -
         enforcement: review (`docs/development/iri-handling.md`).
     - New value types extend `Value[A]` with a `WithFrom` or `StringValueCompanion` companion rather than a
@@ -1756,7 +1759,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `WriterFacts`, `ScriptSafeJson`, `Html`, `AppShell`, `AppShellLive`, and the ports `FairResources`,
     `FairProjects`, `FairClasses`, `FairAssets` (test doubles `<Port>InMemory` under `slice/fair/ports` in test)
 - **Public interface**: `FairApiModule.layer`, requiring `FairApiModule.Dependencies` (the four ports,
-    `BaseEndpoints`, `FairConfig`, `KnoraApi`, `StringFormatter`, `Tracing`) and providing `FairServerEndpoints`,
+    `ArkUrls`, `BaseEndpoints`, `FairConfig`, `KnoraApi`, `Tracing`) and providing `FairServerEndpoints`,
     whose `serverEndpoints` list `Endpoints` composes; the four port traits with their value types
     (`FairResource`, `FairFileValue`, `FairProject`, `FairLicence`, `FairClass`, `FairAsset`), which the
     providers implement.
@@ -1770,7 +1773,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `docs/adr/0011-cross-context-access-ports-and-adapters.md`
     - Sufficiency gap: `domain/Negotiation.scala`, `domain/Signposting.scala` and `domain/writers/*` are
         needed for any change to a response header or a representation field.
-- **Depends on**: webapi-common (`ResourceIri`, `StringFormatter`, `BaseEndpoints`, `Policy`,
+- **Depends on**: webapi-common (`ResourceIri`, `ArkUrls`, `BaseEndpoints`, `Policy`,
     `NegotiatesOwnAccept`, `OwnAcceptNegotiation`), webapi-admin (the `Shortcode` and `Permission.ObjectAccess`
     types only, from `slice.admin.domain.model`), webapi-app (`FairConfig`, `KnoraApi`), webapi-infrastructure
     (`TracingHttpClient`), frontend (remote-owned, at runtime: `AppShellLive` fetches dsp-app's `index.html`
@@ -3081,7 +3084,7 @@ These have no `Paths` of their own; their files belong to the component named in
     `slice/`. It is the one edge from nearly every slice back into application composition that the target
     rule tolerates.
 - **`StringFormatter` and `SmartIri`** (webapi-common): 184 and 195 importing files. `StringFormatter` mixes
-    formatting, validation, identifiers and schema-aware `SmartIri` behavior and holds a two-writer global
+    validation, identifiers and schema-aware `SmartIri` behavior and holds a two-writer global
     `var`. `SmartIri` is explicitly a temporary compatibility implementation per `CONTEXT.md`.
 - **`OntologyConstants`** (webapi-common): 144 importing files, mixing generic RDF vocabulary with
     Data Model, Resources and administration vocabulary.

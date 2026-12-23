@@ -20,7 +20,6 @@ import scala.xml.*
 import dsp.errors.*
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.ErrorHandlingMap
 
 /**
@@ -187,6 +186,10 @@ case class XMLTagSeparatorRequired(maybeNamespace: Option[String], tagname: Stri
  * Standoff-related constants.
  */
 object XMLToStandoffUtil {
+  val INFORMATION_SEPARATOR_TWO: Char = '\u001E'
+
+  private val PARAGRAPH_SEPARATOR: Char = '\u2029'
+
   // The header written at the start of every XML document.
   private val XmlHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
 
@@ -343,7 +346,7 @@ class XMLToStandoffUtil(
     // replace PARAGRAPH SEPARATOR with INFORMATION SEPARATOR TWO.
 
     // check that the original XML does not already contain PARAGRAPH SEPARATOR.
-    if (xmlStr.contains(StringFormatter.PARAGRAPH_SEPARATOR))
+    if (xmlStr.contains(PARAGRAPH_SEPARATOR))
       throw BadRequestException("XML contains special separator character PARAGRAPH_SEPARATOR '\\u2029'")
 
     val xmlStrWithSeparator = if (tagsWithSeparator.nonEmpty) {
@@ -351,7 +354,7 @@ class XMLToStandoffUtil(
       val xPAthExpression: String =
         tagsWithSeparator.map(_.toXPath).mkString("|") // build a union of the collected elements' expressions
 
-      val XSLT = insertSeparatorsXSLT(xPAthExpression, StringFormatter.PARAGRAPH_SEPARATOR)
+      val XSLT = insertSeparatorsXSLT(xPAthExpression, PARAGRAPH_SEPARATOR)
 
       // apply XSLT to XML
       // preprocess XML to separate structures
@@ -411,7 +414,7 @@ class XMLToStandoffUtil(
 
     // Replace PARAGRAPH SEPARATOR with INFORMATION SEPARATOR TWO.
     val textWithInformationSeparatorTwo = nodes.text
-      .replace(StringFormatter.PARAGRAPH_SEPARATOR.toString, StringFormatter.INFORMATION_SEPARATOR_TWO.toString)
+      .replace(PARAGRAPH_SEPARATOR.toString, INFORMATION_SEPARATOR_TWO.toString)
 
     TextWithStandoff(
       text = textWithInformationSeparatorTwo,
@@ -475,8 +478,8 @@ class XMLToStandoffUtil(
       case Some(children) if children.size == 1 =>
         standoffTags2XmlString(
           text = textWithStandoff.text.replace(
-            StringFormatter.INFORMATION_SEPARATOR_TWO.toString,
-            StringFormatter.PARAGRAPH_SEPARATOR.toString,
+            INFORMATION_SEPARATOR_TWO.toString,
+            PARAGRAPH_SEPARATOR.toString,
           ), // replace information separator (which is an invalid XML character) with paragraph separator
           groupedTags = groupedTags,
           posBeforeSiblings = 0,
@@ -495,7 +498,7 @@ class XMLToStandoffUtil(
     }
 
     // get rid of separator in XML before sending the XML back
-    val xmlStr: String = stringBuilder.toString.replace(StringFormatter.PARAGRAPH_SEPARATOR.toString, "")
+    val xmlStr: String = stringBuilder.toString.replace(PARAGRAPH_SEPARATOR.toString, "")
 
     // make sure that the XML is well formed
     val saxParser = saxParserFactory.newSAXParser()

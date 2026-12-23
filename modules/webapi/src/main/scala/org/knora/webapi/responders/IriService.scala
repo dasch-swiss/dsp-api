@@ -12,7 +12,6 @@ import dsp.valueobjects.UuidUtil
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.StringFormatter.MAX_IRI_ATTEMPTS
 import org.knora.webapi.slice.admin.domain.model.GroupIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.UserIri
@@ -119,14 +118,16 @@ final case class IriService(
                     ZIO.succeed(newIri)
                   } else if (attempts == 0) {
                     ZIO.fail(
-                      UpdateNotPerformedException(s"Could not make an unused new IRI after $MAX_IRI_ATTEMPTS attempts"),
+                      UpdateNotPerformedException(
+                        s"Could not make an unused new IRI after ${IriService.MaxIriAttempts} attempts",
+                      ),
                     )
                   } else {
                     makeUnusedIriRec(attempts - 1)
                   }
       } yield result
     }
-    makeUnusedIriRec(attempts = MAX_IRI_ATTEMPTS)
+    makeUnusedIriRec(attempts = IriService.MaxIriAttempts)
   }
 
   def checkIriExists(iri: IRI): Task[Boolean]         = triplestore.query(CheckIriExistsQuery.build(iri))
@@ -136,5 +137,7 @@ final case class IriService(
 }
 
 object IriService {
+  private val MaxIriAttempts: Int = 5
+
   val layer = ZLayer.derive[IriService]
 }

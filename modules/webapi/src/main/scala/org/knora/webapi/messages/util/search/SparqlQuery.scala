@@ -59,6 +59,10 @@ case class GroupConcat(inputVariable: QueryVariable, separator: Char, outputVari
   override def getVariables: Set[QueryVariable] = Set(inputVariable)
 }
 
+object GroupConcat {
+  val Separator: Char = '\u001F'
+}
+
 /**
  * Represents a COUNT statement that counts how many instances/rows are returned for [[inputVariable]].
  *

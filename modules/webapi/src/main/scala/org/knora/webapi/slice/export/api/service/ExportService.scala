@@ -53,6 +53,7 @@ import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.domain.LanguageCode
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CsvRowBuilder
 import org.knora.webapi.slice.infrastructure.CsvService
@@ -75,6 +76,7 @@ final case class ExportService(
   private val listsResponder: ListsResponder,
   private val csvService: CsvService,
   private val sf: StringFormatter,
+  private val arkUrls: ArkUrls,
   private val appConfig: AppConfig,
   private val assetInfoService: AssetInfoService,
 ) {
@@ -118,7 +120,7 @@ final case class ExportService(
                    fileLinkOf(project, r).map { file =>
                      MetadataRecord(
                        id = r.resourceIri.toString,
-                       pid = sf.resourceIriToArkUrl(r.resourceIri),
+                       pid = arkUrls.forResource(r.resourceIri),
                        label = Map("en" -> r.label),
                        accessRights = "Full Open Access",
                        legalInfo = LegalInfo.publicDomain,
@@ -349,7 +351,7 @@ final case class ExportService(
     val arkEntryTask: Task[ListMap[String, String]] =
       if includeArkUrls then
         ZIO
-          .attempt(sf.resourceIriToArkUrl(resource.resourceIri))
+          .attempt(arkUrls.forResource(resource.resourceIri))
           .orDie
           .map(url => ListMap(ArkUrlHeader -> url))
       else ZIO.succeed(ListMap.empty)

@@ -15,16 +15,12 @@ import zio.test.ZIOSpecDefault
 import zio.test.assert
 import zio.test.assertTrue
 
-import java.time.Instant
-
 import dsp.errors.AssertionException
 import dsp.valueobjects.Iri
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
-import org.knora.webapi.slice.common.ResourceIri
 
 /**
  * Tests [[StringFormatter]].
@@ -321,7 +317,8 @@ class StringFormatterSpec extends ZIOSpecDefault {
         internalEntityIri.isKnoraBuiltInDefinitionIri,
         internalEntityIri.getProjectCode.isEmpty,
         externalEntityIri.toString == "http://www.w3.org/2001/XMLSchema#string",
-        !externalEntityIri.isKnoraIri,
+        !externalEntityIri.isKnoraDefinitionIri,
+        !externalEntityIri.isKnoraDataIri,
       )
     },
     /////////////////////////////////////////////////////////////
@@ -621,7 +618,8 @@ class StringFormatterSpec extends ZIOSpecDefault {
       val externalEntityIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri
       val internalEntityIri = externalEntityIri.toOntologySchema(InternalSchema)
       assertTrue(
-        !externalEntityIri.isKnoraIri,
+        !externalEntityIri.isKnoraDefinitionIri,
+        !externalEntityIri.isKnoraDataIri,
         internalEntityIri.toString == externalEntityIri.toString,
       )
     },
@@ -720,34 +718,6 @@ class StringFormatterSpec extends ZIOSpecDefault {
       val resourceIri: IRI = "http://www.knora.org/ontology/0001/anything#hasOtherThingValue"
       val asLinkProp       = resourceIri.toSmartIri.fromLinkValuePropToLinkProp
       assertTrue(asLinkProp == "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri)
-    },
-    test("generate an ARK URL for a resource IRI without a timestamp") {
-      val resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/cmfk1DMHRBiR4-_6HXpEFA")
-      val arkUrl      = stringFormatter.resourceIriToArkUrl(resourceIri)
-      assertTrue(arkUrl == "http://0.0.0.0:3336/ark:/72163/1/0001/cmfk1DMHRBiR4=_6HXpEFAn")
-    },
-    test("generate an ARK URL for a project") {
-      assertTrue(
-        stringFormatter.projectArkUrl(Shortcode.unsafeFrom("081c")) == "http://0.0.0.0:3336/ark:/72163/1/081C",
-      )
-    },
-    test("generate an ARK URL for a resource IRI with a timestamp with a fractional part") {
-      val resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/cmfk1DMHRBiR4-_6HXpEFA")
-      val timestamp   = Instant.parse("2018-06-04T08:56:22.9876543Z")
-      val arkUrl      = stringFormatter.resourceIriToArkUrl(resourceIri, maybeTimestamp = Some(timestamp))
-      assertTrue(arkUrl == "http://0.0.0.0:3336/ark:/72163/1/0001/cmfk1DMHRBiR4=_6HXpEFAn.20180604T0856229876543Z")
-    },
-    test("generate an ARK URL for a resource IRI with a timestamp with a leading zero") {
-      val resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/cmfk1DMHRBiR4-_6HXpEFA")
-      val timestamp   = Instant.parse("2018-06-04T08:56:22.098Z")
-      val arkUrl      = stringFormatter.resourceIriToArkUrl(resourceIri, maybeTimestamp = Some(timestamp))
-      assertTrue(arkUrl == "http://0.0.0.0:3336/ark:/72163/1/0001/cmfk1DMHRBiR4=_6HXpEFAn.20180604T085622098Z")
-    },
-    test("generate an ARK URL for a resource IRI with a timestamp without a fractional part") {
-      val resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/cmfk1DMHRBiR4-_6HXpEFA")
-      val timestamp   = Instant.parse("2018-06-04T08:56:22Z")
-      val arkUrl      = stringFormatter.resourceIriToArkUrl(resourceIri, maybeTimestamp = Some(timestamp))
-      assertTrue(arkUrl == "http://0.0.0.0:3336/ark:/72163/1/0001/cmfk1DMHRBiR4=_6HXpEFAn.20180604T085622Z")
     },
   )
 }
