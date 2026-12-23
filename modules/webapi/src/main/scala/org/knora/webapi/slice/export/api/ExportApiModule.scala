@@ -9,7 +9,6 @@ import swiss.dasch.domain.AssetInfoService
 import zio.URLayer
 
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
 import org.knora.webapi.responders.admin.ListsResponder
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
@@ -35,7 +34,6 @@ object ExportApiModule { self =>
     ListsResponder &
     OntologyRepo &
     ReadResourcesService &
-    StringFormatter &
     TriplestoreService
     // format: on
 

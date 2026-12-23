@@ -11,10 +11,8 @@ import java.time.Instant
 
 import dsp.errors.BadRequestException
 import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.v2.responder.CanDoResponseV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.slice.admin.domain.model.User
@@ -39,7 +37,7 @@ final case class CardinalityHandler(
   triplestoreService: TriplestoreService,
   ontologyCacheHelpers: OntologyCacheHelpers,
   ontologyTriplestoreHelpers: OntologyTriplestoreHelpers,
-)(implicit val stringFormatter: StringFormatter) {
+) {
 
   /**
    * @param deleteCardinalitiesFromClassRequest the requested cardinalities to be deleted.
@@ -159,12 +157,12 @@ final case class CardinalityHandler(
   private def getRdfTypeAndEnsureSingleCardinality(classInfo: ClassInfoContentV2): Task[SmartIri] =
     for {
       rdfType <- ZIO
-                   .fromOption(classInfo.getIriObject(OntologyConstants.Rdf.Type.toSmartIri))
+                   .fromOption(classInfo.getIriObject(SmartIris.Rdf.Type))
                    .orElseFail(BadRequestException(s"No rdf:type specified"))
       // Check that the class's rdf:type is owl:Class.
       _ <- ZIO
              .fail(BadRequestException(s"Invalid rdf:type for property: $rdfType"))
-             .when(rdfType != OntologyConstants.Owl.Class.toSmartIri)
+             .when(rdfType != SmartIris.Owl.Class)
       // Check that cardinalities were submitted.
       _ <- ZIO
              .fail(BadRequestException("No cardinalities specified"))

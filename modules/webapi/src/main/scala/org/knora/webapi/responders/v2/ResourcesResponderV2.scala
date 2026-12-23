@@ -452,7 +452,7 @@ final class ResourcesResponderV2(
            }
 
       valueAndContent <-
-        resource.values.get(OntologyConstants.KnoraBase.HasTextFileValue.toSmartIri) match {
+        resource.values.get(SmartIris.KnoraBase.HasTextFileValue) match {
           case Some(singleValue :: Nil) =>
             singleValue match {
               case value: ReadValueV2 =>
@@ -1132,7 +1132,7 @@ final class ResourcesResponderV2(
                         )
 
       resource     <- searchResponse.toResource(resourceIri)
-      incomingLinks = resource.values.getOrElse(OntologyConstants.KnoraBase.HasIncomingLinkValue.toSmartIri, Seq.empty)
+      incomingLinks = resource.values.getOrElse(SmartIris.KnoraBase.HasIncomingLinkValue, Seq.empty)
 
       representations: Seq[ReadResourceV2] = incomingLinks.collect { case readLinkValueV2: ReadLinkValueV2 =>
                                                readLinkValueV2.valueContent.nestedResource
@@ -1162,7 +1162,7 @@ final class ResourcesResponderV2(
             ZIO
               .fromOption(
                 representation.values
-                  .get(OntologyConstants.KnoraBase.HasStillImageFileValue.toSmartIri)
+                  .get(SmartIris.KnoraBase.HasStillImageFileValue)
                   .flatMap(_.headOption),
               )
               .orElseFail {

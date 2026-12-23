@@ -50,7 +50,7 @@ object StringFormatter {
   /**
    * The instance of [[StringFormatter]] that can be used as soon as the JVM starts, but
    * can't parse project-specific API v2 ontology IRIs. This instance is used
-   * only to initialise the hard-coded API v2 ontologies [[org.knora.webapi.messages.v2.responder.ontologymessages.KnoraBaseToApiV2SimpleTransformationRules]]
+   * only for constants: the ready IRIs in [[SmartIris]] and the hard-coded API v2 ontologies [[org.knora.webapi.messages.v2.responder.ontologymessages.KnoraBaseToApiV2SimpleTransformationRules]]
    * and [[org.knora.webapi.messages.v2.responder.ontologymessages.KnoraBaseToApiV2ComplexTransformationRules]].
    */
   private val instanceForConstantOntologies = new StringFormatter(None)

@@ -13,6 +13,7 @@ import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Simple
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2Builder.*
@@ -30,7 +31,7 @@ object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationR
   private implicit val stringFormatter: StringFormatter = StringFormatter.getInstanceForConstantOntologies
 
   override val ontologyMetadata: OntologyMetadataV2 = OntologyMetadataV2(
-    ontologyIri = OntologyConstants.KnoraApiV2Simple.KnoraApiOntologyIri.toSmartIri,
+    ontologyIri = SmartIris.KnoraApiV2Simple.KnoraApiOntologyIri,
     projectIri = Some(KnoraProjectRepo.builtIn.SystemProject.id),
     label = Some("The knora-api ontology in the simple schema"),
   )

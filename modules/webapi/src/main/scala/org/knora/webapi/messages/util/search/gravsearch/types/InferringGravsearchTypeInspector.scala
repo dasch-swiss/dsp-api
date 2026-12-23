@@ -15,10 +15,9 @@ import scala.util.matching.Regex
 import dsp.errors.AssertionException
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.v2.responder.KnoraReadV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.EntityInfoGetResponseV2
@@ -33,7 +32,7 @@ import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
 final class InferringGravsearchTypeInspector(
   ontologyCacheHelpers: OntologyCacheHelpers,
   queryTraverser: QueryTraverser,
-)(private implicit val sf: StringFormatter) {
+) {
 
   // The maximum number of type inference iterations.
   private val MAX_ITERATIONS = 50
@@ -628,8 +627,8 @@ final class InferringGravsearchTypeInspector(
      */
     def getResourceTypeIriForSchema(querySchema: ApiV2Schema): SmartIri =
       querySchema match {
-        case ApiV2Simple  => OntologyConstants.KnoraApiV2Simple.Resource.toSmartIri
-        case ApiV2Complex => OntologyConstants.KnoraApiV2Complex.Resource.toSmartIri
+        case ApiV2Simple  => SmartIris.KnoraApiV2Simple.Resource
+        case ApiV2Complex => SmartIris.KnoraApiV2Complex.Resource
       }
 
     /**
@@ -639,8 +638,8 @@ final class InferringGravsearchTypeInspector(
      */
     private def getFileTypeForSchema(querySchema: ApiV2Schema): SmartIri =
       querySchema match {
-        case ApiV2Simple  => OntologyConstants.KnoraApiV2Simple.File.toSmartIri
-        case ApiV2Complex => OntologyConstants.KnoraApiV2Complex.FileValue.toSmartIri
+        case ApiV2Simple  => SmartIris.KnoraApiV2Simple.File
+        case ApiV2Complex => SmartIris.KnoraApiV2Complex.FileValue
       }
 
     /**
@@ -657,10 +656,10 @@ final class InferringGravsearchTypeInspector(
     ): Option[PropertyTypeInfo] =
       // Get the knora-api:subjectType that the ontology responder provided.
       readPropertyInfo.entityInfoContent
-        .getPredicateIriObject(OntologyConstants.KnoraApiV2Simple.SubjectType.toSmartIri)
+        .getPredicateIriObject(SmartIris.KnoraApiV2Simple.SubjectType)
         .orElse(
           readPropertyInfo.entityInfoContent
-            .getPredicateIriObject(OntologyConstants.KnoraApiV2Complex.SubjectType.toSmartIri),
+            .getPredicateIriObject(SmartIris.KnoraApiV2Complex.SubjectType),
         ) match {
         case Some(subjectType: SmartIri) =>
           val subjectTypeStr = subjectType.toString
@@ -726,10 +725,10 @@ final class InferringGravsearchTypeInspector(
       } else {
         // It's not a link property. Get the knora-api:objectType that the ontology responder provided.
         readPropertyInfo.entityInfoContent
-          .getPredicateIriObject(OntologyConstants.KnoraApiV2Simple.ObjectType.toSmartIri)
+          .getPredicateIriObject(SmartIris.KnoraApiV2Simple.ObjectType)
           .orElse(
             readPropertyInfo.entityInfoContent
-              .getPredicateIriObject(OntologyConstants.KnoraApiV2Complex.ObjectType.toSmartIri),
+              .getPredicateIriObject(SmartIris.KnoraApiV2Complex.ObjectType),
           ) match {
           case Some(objectType: SmartIri) =>
             val objectTypeStr = objectType.toString
@@ -907,9 +906,7 @@ final class InferringGravsearchTypeInspector(
 
                                                val maybeSubjectType: Option[SmartIri] =
                                                  propertyDef.entityInfoContent.getPredicateIriObject(
-                                                   OntologyConstants.KnoraApi
-                                                     .getSubjectTypePredicate(propertyIriSchema)
-                                                     .toSmartIri,
+                                                   SmartIris.KnoraApi.getSubjectTypePredicate(propertyIriSchema),
                                                  ) match {
                                                    case Some(subjectType) if subjectType.isKnoraEntityIri =>
                                                      Some(subjectType)
@@ -918,9 +915,7 @@ final class InferringGravsearchTypeInspector(
 
                                                val maybeObjectType: Option[SmartIri] =
                                                  propertyDef.entityInfoContent.getPredicateIriObject(
-                                                   OntologyConstants.KnoraApi
-                                                     .getObjectTypePredicate(propertyIriSchema)
-                                                     .toSmartIri,
+                                                   SmartIris.KnoraApi.getObjectTypePredicate(propertyIriSchema),
                                                  ) match {
                                                    case Some(objectType) if objectType.isKnoraEntityIri =>
                                                      Some(objectType)
@@ -1115,7 +1110,7 @@ final class InferringGravsearchTypeInspector(
         // No, they're NonPropertyTypeInfo representing standoff tag classes.
         // Yes. Remove inconsistent types and replace with a common base class.
         val commonBaseClassIri: SmartIri =
-          findCommonBaseClass(typesToBeChecked, OntologyConstants.KnoraApiV2Complex.StandoffTag.toSmartIri)
+          findCommonBaseClass(typesToBeChecked, SmartIris.KnoraApiV2Complex.StandoffTag)
         val newStandoffTagType = NonPropertyTypeInfo(commonBaseClassIri, isStandoffTagType = true)
         replaceInconsistentTypes(
           acc = acc,
@@ -1150,7 +1145,7 @@ final class InferringGravsearchTypeInspector(
         // No, they're PropertyTypeInfo types with object types representing standoff tag classes.
         // Remove inconsistent types and replace with a common base class.
         val commonBaseClassIri: SmartIri =
-          findCommonBaseClass(typesToBeChecked, OntologyConstants.KnoraApiV2Complex.StandoffTag.toSmartIri)
+          findCommonBaseClass(typesToBeChecked, SmartIris.KnoraApiV2Complex.StandoffTag)
         val newObjectType = PropertyTypeInfo(commonBaseClassIri, objectIsStandoffTagType = true)
         replaceInconsistentTypes(
           acc = acc,
@@ -1506,7 +1501,7 @@ final class InferringGravsearchTypeInspector(
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (textVar -> (currentTextVarTypesFromFilters + OntologyConstants.Xsd.String.toSmartIri)),
+              (textVar -> (currentTextVarTypesFromFilters + SmartIris.Xsd.String)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.MatchTextFunction =>
@@ -1517,7 +1512,7 @@ final class InferringGravsearchTypeInspector(
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (textVar -> (currentTextVarTypesFromFilters + OntologyConstants.KnoraApiV2Complex.TextValue.toSmartIri)),
+              (textVar -> (currentTextVarTypesFromFilters + SmartIris.KnoraApiV2Complex.TextValue)),
           )
 
         case OntologyConstants.KnoraApiV2Simple.MatchLabelFunction =>
@@ -1528,7 +1523,7 @@ final class InferringGravsearchTypeInspector(
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (resourceVar -> (currentResourceVarTypesFromFilters + OntologyConstants.KnoraApiV2Simple.Resource.toSmartIri)),
+              (resourceVar -> (currentResourceVarTypesFromFilters + SmartIris.KnoraApiV2Simple.Resource)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.MatchLabelFunction =>
@@ -1539,7 +1534,7 @@ final class InferringGravsearchTypeInspector(
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (resourceVar -> (currentResourceVarTypesFromFilters + OntologyConstants.KnoraApiV2Complex.Resource.toSmartIri)),
+              (resourceVar -> (currentResourceVarTypesFromFilters + SmartIris.KnoraApiV2Complex.Resource)),
           )
 
         case OntologyConstants.KnoraApiV2Simple.MatchFulltextFunction =>
@@ -1549,7 +1544,7 @@ final class InferringGravsearchTypeInspector(
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (resourceVar -> (currentResourceVarTypesFromFilters + OntologyConstants.KnoraApiV2Simple.Resource.toSmartIri)),
+              (resourceVar -> (currentResourceVarTypesFromFilters + SmartIris.KnoraApiV2Simple.Resource)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.MatchFulltextFunction =>
@@ -1559,7 +1554,7 @@ final class InferringGravsearchTypeInspector(
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (resourceVar -> (currentResourceVarTypesFromFilters + OntologyConstants.KnoraApiV2Complex.Resource.toSmartIri)),
+              (resourceVar -> (currentResourceVarTypesFromFilters + SmartIris.KnoraApiV2Complex.Resource)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.MatchTextInStandoffFunction =>
@@ -1575,8 +1570,8 @@ final class InferringGravsearchTypeInspector(
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (textVar        -> (currentTextVarTypesFromFilters + OntologyConstants.KnoraApiV2Complex.TextValue.toSmartIri)) +
-              (standoffTagVar -> (currentStandoffVarTypesFromFilters + OntologyConstants.KnoraApiV2Complex.StandoffTag.toSmartIri)),
+              (textVar        -> (currentTextVarTypesFromFilters + SmartIris.KnoraApiV2Complex.TextValue)) +
+              (standoffTagVar -> (currentStandoffVarTypesFromFilters + SmartIris.KnoraApiV2Complex.StandoffTag)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.StandoffLinkFunction =>
@@ -1592,7 +1587,7 @@ final class InferringGravsearchTypeInspector(
             }.map { typeableEntity =>
               val currentVarTypesFromFilters: Set[SmartIri] =
                 usageIndex.typedEntitiesInFilters.getOrElse(typeableEntity, Set.empty)
-              typeableEntity -> (currentVarTypesFromFilters + OntologyConstants.KnoraApiV2Complex.Resource.toSmartIri)
+              typeableEntity -> (currentVarTypesFromFilters + SmartIris.KnoraApiV2Complex.Resource)
             }
 
           // The second argument is a variable representing a standoff tag.
@@ -1602,7 +1597,7 @@ final class InferringGravsearchTypeInspector(
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters ++ resourceEntitiesAndTypes +
-              (standoffTagVar -> (currentStandoffVarTypesFromFilters + OntologyConstants.KnoraApiV2Complex.StandoffTag.toSmartIri)),
+              (standoffTagVar -> (currentStandoffVarTypesFromFilters + SmartIris.KnoraApiV2Complex.StandoffTag)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.ToSimpleDateFunction =>

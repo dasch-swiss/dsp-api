@@ -135,13 +135,6 @@ object OntologyConstants {
   }
 
   /**
-   * The object types of resource metadata properties.
-   */
-  val ResourceMetadataPropertyAxioms: Map[IRI, IRI] = Map(
-    OntologyConstants.Rdfs.Label -> OntologyConstants.Xsd.String,
-  )
-
-  /**
    * Ontology labels that are used only in the internal schema.
    */
   val InternalOntologyLabels: Set[String] = Set(
@@ -585,24 +578,6 @@ object OntologyConstants {
       OntologyConstants.KnoraApiV2Simple.UseInference,
       OntologyConstants.KnoraApiV2Complex.UseInference,
     )
-
-    /**
-     * Returns the IRI of `knora-api:subjectType` in the specified schema.
-     */
-    def getSubjectTypePredicate(apiV2Schema: ApiV2Schema): IRI =
-      apiV2Schema match {
-        case ApiV2Simple  => KnoraApiV2Simple.SubjectType
-        case ApiV2Complex => KnoraApiV2Complex.SubjectType
-      }
-
-    /**
-     * Returns the IRI of `knora-api:objectType` in the specified schema.
-     */
-    def getObjectTypePredicate(apiV2Schema: ApiV2Schema): IRI =
-      apiV2Schema match {
-        case ApiV2Simple  => KnoraApiV2Simple.ObjectType
-        case ApiV2Complex => KnoraApiV2Complex.ObjectType
-      }
   }
 
   object KnoraApiV2Complex {

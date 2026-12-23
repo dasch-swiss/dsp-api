@@ -10,8 +10,6 @@ import zio.*
 import dsp.errors.ForbiddenException
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.PermissionUtilADM
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
@@ -97,23 +95,22 @@ final case class ResourceUtilV2(triplestore: TriplestoreService, sipiService: Si
    * @param nodeIri the IRI of the list node.
    * @return [[Task]] of Either None for nonexistent, true for root and false for child node.
    */
-  def checkListNodeExistsAndIsRootNode(nodeIri: IRI): Task[Either[Option[Nothing], Boolean]] = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
+  def checkListNodeExistsAndIsRootNode(nodeIri: IRI): Task[Either[Option[Nothing], Boolean]] =
     for {
       statements <-
-        triplestore.query(GetListNodeQuery.build(ListIri.unsafeFrom(nodeIri))).flatMap(_.asExtended).map(_.statements)
+        triplestore.query(GetListNodeQuery.build(ListIri.unsafeFrom(nodeIri))).map(_.statements)
       maybeList =
         if (statements.nonEmpty) {
-          val propToCheck: SmartIri = stringFormatter.toSmartIri(OntologyConstants.KnoraBase.IsRootNode)
-          val isRootNode: Boolean   = statements.map(_._2.contains(propToCheck)).head
+          val isRootNode: Boolean =
+            statements.map { case (_, predicates) =>
+              predicates.exists { case (predicate, _) => predicate == OntologyConstants.KnoraBase.IsRootNode }
+            }.head
           Right(isRootNode)
         } else {
           Left(None)
         }
 
     } yield maybeList
-  }
 }
 
 object ResourceUtilV2 {

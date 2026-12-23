@@ -19,6 +19,7 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.ConstructResponseRdfData
@@ -892,7 +893,6 @@ final class SearchResponderV2Live(
                                 simulateInference = gravsearchToCountTransformer.useInference,
                                 sparqlTransformerLive,
                                 gravsearchToCountTransformer.mainResourceVariable,
-                                stringFormatter,
                               )
                             ontologiesForInferenceMaybe <-
                               limitToProject.fold(
@@ -988,7 +988,6 @@ final class SearchResponderV2Live(
                                    simulateInference = gravsearchToPrequeryTransformer.useInference,
                                    sparqlTransformerLive,
                                    mainResourceVar,
-                                   stringFormatter,
                                  )
                                transformedPrequery <-
                                  queryTraverser
@@ -1212,7 +1211,7 @@ final class SearchResponderV2Live(
                                           val orderByValueType: SmartIri =
                                             internalOrderByPropertyDef.entityInfoContent
                                               .requireIriObject(
-                                                OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri,
+                                                SmartIris.KnoraBase.ObjectClassConstraint,
                                                 throw InconsistentRepositoryDataException(
                                                   s"Property <$internalOrderByPropertyIri> has no knora-base:objectClassConstraint",
                                                 ),
@@ -1222,25 +1221,25 @@ final class SearchResponderV2Live(
                                           val orderByValuePredicate =
                                             orderByValueType.toString match {
                                               case OntologyConstants.KnoraBase.IntValue =>
-                                                OntologyConstants.KnoraBase.ValueHasInteger
+                                                SmartIris.KnoraBase.ValueHasInteger
                                               case OntologyConstants.KnoraBase.DecimalValue =>
-                                                OntologyConstants.KnoraBase.ValueHasDecimal
+                                                SmartIris.KnoraBase.ValueHasDecimal
                                               case OntologyConstants.KnoraBase.BooleanValue =>
-                                                OntologyConstants.KnoraBase.ValueHasBoolean
+                                                SmartIris.KnoraBase.ValueHasBoolean
                                               case OntologyConstants.KnoraBase.DateValue =>
-                                                OntologyConstants.KnoraBase.ValueHasStartJDN
+                                                SmartIris.KnoraBase.ValueHasStartJDN
                                               case OntologyConstants.KnoraBase.ColorValue =>
-                                                OntologyConstants.KnoraBase.ValueHasColor
+                                                SmartIris.KnoraBase.ValueHasColor
                                               case OntologyConstants.KnoraBase.GeonameValue =>
-                                                OntologyConstants.KnoraBase.ValueHasGeonameCode
+                                                SmartIris.KnoraBase.ValueHasGeonameCode
                                               case OntologyConstants.KnoraBase.IntervalValue =>
-                                                OntologyConstants.KnoraBase.ValueHasIntervalStart
+                                                SmartIris.KnoraBase.ValueHasIntervalStart
                                               case OntologyConstants.KnoraBase.UriValue =>
-                                                OntologyConstants.KnoraBase.ValueHasUri
-                                              case _ => OntologyConstants.KnoraBase.ValueHasString
+                                                SmartIris.KnoraBase.ValueHasUri
+                                              case _ => SmartIris.KnoraBase.ValueHasString
                                             }
 
-                                          Some(orderByValuePredicate.toSmartIri)
+                                          Some(orderByValuePredicate)
 
                                         case None => None
                                       }
@@ -1441,7 +1440,7 @@ final class SearchResponderV2Live(
                                 val subjectIsMainResource: Boolean =
                                   assertions
                                     .getOrElse(
-                                      OntologyConstants.KnoraBase.IsMainResource.toSmartIri,
+                                      SmartIris.KnoraBase.IsMainResource,
                                       Seq.empty,
                                     )
                                     .headOption match {
@@ -1554,7 +1553,7 @@ final class SearchResponderV2Live(
     ontologyRepo.findByProject(projectIri).map { ontologies =>
       val ontologyIris = ontologies.map(_.ontologyMetadata.ontologyIri)
       Option.when(ontologyIris.nonEmpty)(
-        ontologyIris.toSet + stringFormatter.toSmartIri(OntologyConstants.KnoraBase.KnoraBaseOntologyIri),
+        ontologyIris.toSet + SmartIris.KnoraBase.KnoraBaseOntologyIri,
       )
     }
 }

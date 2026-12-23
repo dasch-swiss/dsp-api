@@ -159,7 +159,7 @@ final class StandoffMappingServiceLive(
     }
 
     val systemOrDatatypePropsAsAttr: Set[IRI] = standoffPropertyIrisFromMapping.intersect(
-      StandoffProperties.systemProperties ++ StandoffProperties.dataTypeProperties,
+      (StandoffProperties.systemProperties ++ StandoffProperties.dataTypeProperties).map(_.toString),
     )
     for {
       _ <-
@@ -230,9 +230,7 @@ final class StandoffMappingServiceLive(
                  .filter { case (_: SmartIri, card: KnoraCardinalityInfo) =>
                    card.cardinality == ExactlyOne || card.cardinality == AtLeastOne
                  }
-                 .keySet -- StandoffProperties.systemProperties.map(
-                 _.toSmartIri,
-               ) -- StandoffProperties.dataTypeProperties.map(_.toSmartIri)
+                 .keySet -- StandoffProperties.systemProperties -- StandoffProperties.dataTypeProperties
 
                if (standoffPropertiesForStandoffClass.intersect(requiredPropsForClass) != requiredPropsForClass) {
                  throw NotFoundException(

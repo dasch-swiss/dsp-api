@@ -26,11 +26,10 @@ import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.Geolocation
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.*
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.util.*
 import org.knora.webapi.messages.util.rdf.*
@@ -92,8 +91,6 @@ case class CreateValueResponseV2(
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDDocument = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
     if (targetSchema != ApiV2Complex) {
       throw AssertionException(s"CreateValueResponseV2 can only be returned in the complex schema")
     }
@@ -106,7 +103,7 @@ case class CreateValueResponseV2(
           ValueHasUUID        -> JsonLDString(UuidUtil.base64Encode(valueUUID)),
           ValueCreationDate   -> JsonLDUtil.datatypeValueToJsonLDObject(
             value = valueCreationDate.toString,
-            datatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+            datatype = OntologyConstants.Xsd.DateTimeStamp,
           ),
         ),
       ),
@@ -315,8 +312,7 @@ sealed trait ReadValueV2 {
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDValue = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    val arkUrls                                   = ArkUrls(appConfig.ark)
+    val arkUrls = ArkUrls(appConfig.ark)
 
     val valueContentAsJsonLD = valueContent.toJsonLDValue(
       targetSchema = targetSchema,
@@ -341,16 +337,16 @@ sealed trait ReadValueV2 {
               UserHasPermission   -> JsonLDString(userPermission.toString),
               ValueCreationDate   -> JsonLDUtil.datatypeValueToJsonLDObject(
                 value = valueCreationDate.toString,
-                datatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                datatype = OntologyConstants.Xsd.DateTimeStamp,
               ),
               ValueHasUUID -> JsonLDString(UuidUtil.base64Encode(valueHasUUID)),
               ArkUrl       -> JsonLDUtil.datatypeValueToJsonLDObject(
                 value = arkUrls.forValue(valueIri, valueHasUUID),
-                datatype = OntologyConstants.Xsd.Uri.toSmartIri,
+                datatype = OntologyConstants.Xsd.Uri,
               ),
               VersionArkUrl -> JsonLDUtil.datatypeValueToJsonLDObject(
                 value = arkUrls.forValue(valueIri, valueHasUUID, Some(valueCreationDate)),
-                datatype = OntologyConstants.Xsd.Uri.toSmartIri,
+                datatype = OntologyConstants.Xsd.Uri,
               ),
             )
 
@@ -642,7 +638,6 @@ case class UnverifiedValueV2(
  * The content of the value of a Knora property.
  */
 sealed trait ValueContentV2 extends KnoraContentV2[ValueContentV2] with WithAsIs[ValueContentV2] {
-  protected implicit def stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
 
   /**
    * The IRI of the value type.
@@ -772,10 +767,8 @@ case class DateValueContentV2(
   valueHasCalendar: CalendarNameV2,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.DateValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.DateValue.toOntologySchema(ontologySchema)
 
   private lazy val asCalendarDateRange: CalendarDateRangeV2 = {
     val startCalendarDate = CalendarDateV2.fromJulianDayNumber(
@@ -812,7 +805,7 @@ case class DateValueContentV2(
       case ApiV2Simple =>
         JsonLDUtil.datatypeValueToJsonLDObject(
           value = valueHasString,
-          datatype = OntologyConstants.KnoraApiV2Simple.Date.toSmartIri,
+          datatype = OntologyConstants.KnoraApiV2Simple.Date,
         )
 
       case ApiV2Complex =>
@@ -977,10 +970,8 @@ case class TextValueContentV2(
   storedXml: Option[String] = None,
 ) extends ValueContentV2 { self =>
 
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.TextValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.TextValue.toOntologySchema(ontologySchema)
 
   /**
    * True for a value served from its stored XML: `storedXml` is set and `standoff` is empty (see the class Scaladoc).
@@ -1353,10 +1344,8 @@ object TextValueContentV2 {
  */
 case class IntegerValueContentV2(ontologySchema: OntologySchema, valueHasInteger: Int, comment: Option[String] = None)
     extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.IntValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.IntValue.toOntologySchema(ontologySchema)
 
   override lazy val valueHasString: String = valueHasInteger.toString
 
@@ -1404,10 +1393,8 @@ case class DecimalValueContentV2(
   valueHasDecimal: BigDecimal,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.DecimalValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.DecimalValue.toOntologySchema(ontologySchema)
 
   override lazy val valueHasString: String = ValuesValidator.canonicalDecimal(valueHasDecimal)
 
@@ -1422,7 +1409,7 @@ case class DecimalValueContentV2(
   ): JsonLDValue = {
     val decimalValueAsJsonLDObject = JsonLDUtil.datatypeValueToJsonLDObject(
       value = valueHasDecimal.toString,
-      datatype = OntologyConstants.Xsd.Decimal.toSmartIri,
+      datatype = OntologyConstants.Xsd.Decimal,
     )
 
     targetSchema match {
@@ -1459,10 +1446,8 @@ case class BooleanValueContentV2(
   valueHasBoolean: Boolean,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.BooleanValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.BooleanValue.toOntologySchema(ontologySchema)
 
   override lazy val valueHasString: String = valueHasBoolean.toString
 
@@ -1504,10 +1489,8 @@ object BooleanValueContentV2 {
  */
 case class GeomValueContentV2(ontologySchema: OntologySchema, valueHasGeometry: String, comment: Option[String] = None)
     extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.GeomValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.GeomValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = valueHasGeometry
 
@@ -1523,7 +1506,7 @@ case class GeomValueContentV2(ontologySchema: OntologySchema, valueHasGeometry: 
       case ApiV2Simple =>
         JsonLDUtil.datatypeValueToJsonLDObject(
           value = valueHasGeometry,
-          datatype = OntologyConstants.KnoraApiV2Simple.Geom.toSmartIri,
+          datatype = OntologyConstants.KnoraApiV2Simple.Geom,
         )
 
       case ApiV2Complex =>
@@ -1588,10 +1571,8 @@ case class IntervalValueContentV2(
   valueHasIntervalEnd: BigDecimal,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.IntervalValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.IntervalValue.toOntologySchema(ontologySchema)
 
   override lazy val valueHasString: String =
     s"${ValuesValidator.canonicalDecimal(valueHasIntervalStart)} - ${ValuesValidator.canonicalDecimal(valueHasIntervalEnd)}"
@@ -1609,7 +1590,7 @@ case class IntervalValueContentV2(
       case ApiV2Simple =>
         JsonLDUtil.datatypeValueToJsonLDObject(
           value = valueHasString,
-          datatype = OntologyConstants.KnoraApiV2Simple.Interval.toSmartIri,
+          datatype = OntologyConstants.KnoraApiV2Simple.Interval,
         )
 
       case ApiV2Complex =>
@@ -1618,12 +1599,12 @@ case class IntervalValueContentV2(
             IntervalValueHasStart ->
               JsonLDUtil.datatypeValueToJsonLDObject(
                 value = valueHasIntervalStart.toString,
-                datatype = OntologyConstants.Xsd.Decimal.toSmartIri,
+                datatype = OntologyConstants.Xsd.Decimal,
               ),
             IntervalValueHasEnd ->
               JsonLDUtil.datatypeValueToJsonLDObject(
                 value = valueHasIntervalEnd.toString,
-                datatype = OntologyConstants.Xsd.Decimal.toSmartIri,
+                datatype = OntologyConstants.Xsd.Decimal,
               ),
           ),
         )
@@ -1656,10 +1637,8 @@ case class TimeValueContentV2(
   valueHasTimeStamp: Instant,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.TimeValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.TimeValue.toOntologySchema(ontologySchema)
 
   override lazy val valueHasString: String = s"$valueHasTimeStamp"
 
@@ -1675,7 +1654,7 @@ case class TimeValueContentV2(
       case ApiV2Simple =>
         JsonLDUtil.datatypeValueToJsonLDObject(
           value = valueHasTimeStamp.toString,
-          datatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+          datatype = OntologyConstants.Xsd.DateTimeStamp,
         )
 
       case ApiV2Complex =>
@@ -1684,7 +1663,7 @@ case class TimeValueContentV2(
             TimeValueAsTimeStamp ->
               JsonLDUtil.datatypeValueToJsonLDObject(
                 value = valueHasTimeStamp.toString,
-                datatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                datatype = OntologyConstants.Xsd.DateTimeStamp,
               ),
           ),
         )
@@ -1717,10 +1696,8 @@ case class HierarchicalListValueContentV2(
   listNodeLabel: Option[String],
   comment: Option[String],
 ) extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.ListValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.ListValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = valueHasListNode
 
@@ -1739,7 +1716,7 @@ case class HierarchicalListValueContentV2(
           case Some(labelStr) =>
             JsonLDUtil.datatypeValueToJsonLDObject(
               value = labelStr,
-              datatype = OntologyConstants.KnoraApiV2Simple.ListNode.toSmartIri,
+              datatype = OntologyConstants.KnoraApiV2Simple.ListNode,
             )
           case None =>
             throw AssertionException("Can't convert list value to simple schema because it has no list node label")
@@ -1782,10 +1759,8 @@ object HierarchicalListValueContentV2 {
  */
 case class ColorValueContentV2(ontologySchema: OntologySchema, valueHasColor: String, comment: Option[String] = None)
     extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.ColorValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.ColorValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = valueHasColor
 
@@ -1801,7 +1776,7 @@ case class ColorValueContentV2(ontologySchema: OntologySchema, valueHasColor: St
       case ApiV2Simple =>
         JsonLDUtil.datatypeValueToJsonLDObject(
           value = valueHasColor,
-          datatype = OntologyConstants.KnoraApiV2Simple.Color.toSmartIri,
+          datatype = OntologyConstants.KnoraApiV2Simple.Color,
         )
 
       case ApiV2Complex =>
@@ -1834,10 +1809,8 @@ object ColorValueContentV2 {
  */
 case class UriValueContentV2(ontologySchema: OntologySchema, valueHasUri: String, comment: Option[String] = None)
     extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.UriValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.UriValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = valueHasUri
 
@@ -1851,7 +1824,7 @@ case class UriValueContentV2(ontologySchema: OntologySchema, valueHasUri: String
   ): JsonLDValue = {
     val uriAsJsonLDObject = JsonLDUtil.datatypeValueToJsonLDObject(
       value = valueHasUri,
-      datatype = OntologyConstants.Xsd.Uri.toSmartIri,
+      datatype = OntologyConstants.Xsd.Uri,
     )
 
     targetSchema match {
@@ -1891,10 +1864,8 @@ case class GeonameValueContentV2(
   valueHasGeonameCode: String,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.GeonameValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.GeonameValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = valueHasGeonameCode
 
@@ -1911,7 +1882,7 @@ case class GeonameValueContentV2(
       case ApiV2Simple =>
         JsonLDUtil.datatypeValueToJsonLDObject(
           value = valueHasGeonameCode,
-          datatype = OntologyConstants.KnoraApiV2Simple.Geoname.toSmartIri,
+          datatype = OntologyConstants.KnoraApiV2Simple.Geoname,
         )
 
       case ApiV2Complex =>
@@ -1954,10 +1925,8 @@ case class GeolocationValueContentV2(
   valueHasGeolocation: String,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.GeolocationValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.GeolocationValue.toOntologySchema(ontologySchema)
 
   /**
    * The bare space-separated coordinates, without the CRS prefix or the geometry wrapper. The Fuseki
@@ -1979,7 +1948,7 @@ case class GeolocationValueContentV2(
       case ApiV2Simple =>
         JsonLDUtil.datatypeValueToJsonLDObject(
           value = valueHasGeolocation,
-          datatype = OntologyConstants.KnoraApiV2Simple.Geolocation.toSmartIri,
+          datatype = OntologyConstants.KnoraApiV2Simple.Geolocation,
         )
 
       case ApiV2Complex =>
@@ -2096,14 +2065,11 @@ sealed trait FileValueContentV2 extends ValueContentV2 {
   protected def fileUrlOrPlaceholder(makeUrl: => String): String =
     if (hasPlaceholderAsset) PlaceholderIri.instance.value else makeUrl
 
-  def toJsonLDValueInSimpleSchema(fileUrl: String): JsonLDObject = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
+  def toJsonLDValueInSimpleSchema(fileUrl: String): JsonLDObject =
     JsonLDUtil.datatypeValueToJsonLDObject(
       value = fileUrl,
-      datatype = OntologyConstants.KnoraApiV2Simple.File.toSmartIri,
+      datatype = OntologyConstants.KnoraApiV2Simple.File,
     )
-  }
 
   def toJsonLDObjectMapInComplexSchema(fileUrl: String): Map[IRI, JsonLDValue] = {
     def mkJsonLdString: StringValue => JsonLDString           = sv => JsonLDString(sv.value)
@@ -2113,7 +2079,7 @@ sealed trait FileValueContentV2 extends ValueContentV2 {
       FileValueHasFilename -> JsonLDString(fileValue.internalFilename),
       FileValueAsUrl       -> JsonLDUtil.datatypeValueToJsonLDObject(
         value = fileUrl,
-        datatype = OntologyConstants.Xsd.Uri.toSmartIri,
+        datatype = OntologyConstants.Xsd.Uri,
       ),
     )
 
@@ -2139,10 +2105,8 @@ case class StillImageFileValueContentV2(
   dimY: Int,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.StillImageFileValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.StillImageFileValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = fileValue.internalFilename
 
@@ -2171,7 +2135,7 @@ case class StillImageFileValueContentV2(
             StillImageFileValueHasIIIFBaseUrl -> JsonLDUtil
               .datatypeValueToJsonLDObject(
                 value = s"${appConfig.sipi.externalBaseUrl}/${projectADM.shortcode}",
-                datatype = OntologyConstants.Xsd.Uri.toSmartIri,
+                datatype = OntologyConstants.Xsd.Uri,
               ),
           ),
         )
@@ -2211,10 +2175,8 @@ case class StillImageExternalFileValueContentV2(
   externalUrl: IiifImageRequestUrl,
   comment: Option[IRI] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.StillImageExternalFileValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.StillImageExternalFileValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = fileValue.internalFilename
 
@@ -2287,10 +2249,8 @@ case class StillImageVectorFileValueContentV2(
   fileValue: FileValueV2,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.StillImageVectorFileValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.StillImageVectorFileValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = fileValue.internalFilename
 
@@ -2346,10 +2306,8 @@ case class DocumentFileValueContentV2(
   dimY: Option[Int],
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.DocumentFileValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.DocumentFileValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = fileValue.internalFilename
 
@@ -2393,10 +2351,8 @@ case class ArchiveFileValueContentV2(
   fileValue: FileValueV2,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.ArchiveFileValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.ArchiveFileValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = fileValue.internalFilename
 
@@ -2460,10 +2416,8 @@ case class TextFileValueContentV2(
   fileValue: FileValueV2,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.TextFileValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.TextFileValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = fileValue.internalFilename
 
@@ -2513,10 +2467,8 @@ case class AudioFileValueContentV2(
   fileValue: FileValueV2,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.AudioFileValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.AudioFileValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = fileValue.internalFilename
 
@@ -2566,10 +2518,8 @@ case class MovingImageFileValueContentV2(
   fileValue: FileValueV2,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.MovingImageFileValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.MovingImageFileValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = fileValue.internalFilename
 
@@ -2629,10 +2579,8 @@ case class LinkValueContentV2(
   nestedResource: Option[ReadResourceV2] = None,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.LinkValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.LinkValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = referredResourceIri.value
 
@@ -2770,10 +2718,8 @@ case class RegionPreviewValueContentV2(
   fullImage: Option[FullImageIdentity] = None,
   legalInfo: Option[LegalInfo] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.RegionPreviewValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.RegionPreviewValue.toOntologySchema(ontologySchema)
 
   override def valueHasString: String = regionIri.value
 
@@ -2786,9 +2732,8 @@ case class RegionPreviewValueContentV2(
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDValue = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    val xsdAnyURI                                 = OntologyConstants.Xsd.Uri.toSmartIri
-    val xsdDecimal                                = OntologyConstants.Xsd.Decimal.toSmartIri
+    val xsdAnyURI  = OntologyConstants.Xsd.Uri
+    val xsdDecimal = OntologyConstants.Xsd.Decimal
 
     def mkString(sv: StringValue): JsonLDString           = JsonLDString(sv.value)
     def mkStringArray(vs: List[StringValue]): JsonLDArray = JsonLDArray(vs.map(mkString))
@@ -2884,10 +2829,8 @@ object RegionPreviewValueContentV2 {
  */
 case class DeletedValueContentV2(ontologySchema: OntologySchema, comment: Option[String] = None)
     extends ValueContentV2 {
-  override def valueType: SmartIri = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    OntologyConstants.KnoraBase.DeletedValue.toSmartIri.toOntologySchema(ontologySchema)
-  }
+  override def valueType: SmartIri =
+    SmartIris.KnoraBase.DeletedValue.toOntologySchema(ontologySchema)
 
   override def toOntologySchema(targetSchema: OntologySchema): DeletedValueContentV2 =
     copy(ontologySchema = targetSchema)
