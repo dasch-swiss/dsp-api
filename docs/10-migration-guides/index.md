@@ -21,6 +21,20 @@ For the following list, I propose the structure `vXX to vYY: Title`
 or if the version is not yet known: `Planned: Title`
 --->
 
+### Planned: Project exports without admin data by default
+
+`POST /v3/projects/{projectIri}/exports` leaves the admin and permission data out of the export
+(`admin.nq` and `permission.nq`) unless a system administrator sends `includeAdmin=true`.
+An export without them cannot be imported.
+
+- To migrate a project with dsp-tools, use a version whose `migration` command sends `includeAdmin=true`.
+- To import a dump made with dsp-cli (`dsp vre project dump`), make it with `--include-admin`.
+- A script that exports a project in order to import it elsewhere must send `includeAdmin=true`.
+- After the upgrade, delete an export that is still on the server.
+  It holds email addresses and password hashes, and whoever created it can download it, a trusted export service included.
+
+For more information, see the [project migration documentation](../03-endpoints/api-v3/project-migration.md#export-options).
+
 ### Planned: Removal of `knora-base:isSequenceOf` and `knora-base:hasSequenceBounds`
 
 If you have used `knora-base:isSequenceOf` and `knora-base:hasSequenceBounds` in your data,

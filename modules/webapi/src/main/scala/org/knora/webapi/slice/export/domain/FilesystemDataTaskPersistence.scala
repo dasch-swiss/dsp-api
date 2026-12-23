@@ -27,6 +27,7 @@ final case class PersistedDataTask(
   errorMessage: Option[String] = None,
   // Optional so a task file written before this field still deserializes (decodes to `None`).
   onBehalfOf: Option[UserIri] = None,
+  includesAdmin: Option[Boolean] = None,
 )
 
 object PersistedDataTask {
@@ -41,6 +42,7 @@ object PersistedDataTask {
       createdAt = task.createdAt,
       errorMessage = task.errorMessage,
       onBehalfOf = task.onBehalfOf,
+      includesAdmin = task.includesAdmin,
     )
 
   def toCurrentDataTask(persisted: PersistedDataTask): CurrentDataTask =
@@ -52,6 +54,7 @@ object PersistedDataTask {
       persisted.createdAt,
       persisted.errorMessage,
       persisted.onBehalfOf,
+      persisted.includesAdmin,
     )
 }
 
@@ -114,17 +117,20 @@ final class FilesystemDataTaskPersistence(basePath: Path) extends DataTaskPersis
 
 object FilesystemDataTaskPersistence {
   def exportLayer: URLayer[ProjectMigrationStorageService, DataTaskState] =
-    ZLayer(ZIO.serviceWithZIO[ProjectMigrationStorageService](_.exportsDir)) >>> layer >>> ZLayer(restore)
+    ZLayer(ZIO.serviceWithZIO[ProjectMigrationStorageService](_.exportsDir)) >>> layer >>>
+      ZLayer(restore(_.withAdminDataUnlessRecorded))
   def importLayer: URLayer[ProjectMigrationStorageService, DataTaskState] =
-    ZLayer(ZIO.serviceWithZIO[ProjectMigrationStorageService](_.importsDir)) >>> layer >>> ZLayer(restore)
+    ZLayer(ZIO.serviceWithZIO[ProjectMigrationStorageService](_.importsDir)) >>> layer >>> ZLayer(restore(identity))
   def dataImportLayer: URLayer[ProjectDataImportStorageService, DataTaskState] =
-    ZLayer(ZIO.serviceWithZIO[ProjectDataImportStorageService](_.dataImportsDir)) >>> layer >>> ZLayer(restore)
+    ZLayer(ZIO.serviceWithZIO[ProjectDataImportStorageService](_.dataImportsDir)) >>> layer >>> ZLayer(
+      restore(identity),
+    )
 
-  private def restore = for {
+  private def restore(complete: CurrentDataTask => CurrentDataTask) = for {
     // Restore the current task from the filesystem if it exists,
     // and mark it as failed if it was in progress
     fsPersistence <- ZIO.service[FilesystemDataTaskPersistence]
-    restored      <- fsPersistence.restore()
+    restored      <- fsPersistence.restore().map(_.map(complete))
     wasInProgress  = restored.exists(_.isInProgress)
     corrected      = restored.map { task =>
                   if (task.isInProgress)
