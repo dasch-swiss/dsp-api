@@ -65,6 +65,54 @@ These items should be removed, once the feature has been removed from the codeba
 Then, only the migration guides should be kept.
 --->
 
+### Routes to be removed on 1 March 2027
+
+The routes in this section are deprecated and will be removed on **1 March 2027**.
+If you use one of them, please contact us via the [DaSCH Help Center](https://www.dasch.swiss/help-center).
+
+#### History Events
+
+The routes `GET /v2/resources/resourceHistoryEvents/{resourceIri}`
+and `GET /v2/resources/projectHistoryEvents/{projectIri}` will be removed.
+
+There is no replacement that returns events, but other routes give the dates of the changes:
+
+- For a single resource, `GET /v2/resources/history/{resourceIri}` lists the versions of the resource with their dates
+  and authors, as described
+  [in the version history documentation](../03-endpoints/api-v2/reading-and-searching-resources.md#get-the-version-history-of-a-resource).
+- For a project, `GET /v2/resources/info` with the project's IRI in the header `X-Knora-Accept-Project` lists the
+  resources of the project with their dates and can be polled for changes, as described
+  [in the resource listing documentation](../03-endpoints/api-v2/reading-and-searching-resources.md#listing-the-resources-of-a-project-with-their-dates).
+
+#### IIIF Manifests
+
+The route `GET /v2/resources/iiifmanifest/{resourceIri}` will be removed.
+There is no replacement.
+
+#### TEI/XML
+
+The route `GET /v2/tei/{resourceIri}` will be removed.
+There is no replacement.
+A text with standoff markup can still be requested as XML, as described
+[in the text markup documentation](../03-endpoints/api-v2/reading-and-searching-resources.md#requesting-text-markup-as-xml),
+and be converted to TEI/XML outside of DSP-API.
+
+#### Custom Standoff Mappings
+
+The route `POST /v2/mapping` will be removed, so that no new custom mappings can be created.
+There is no replacement.
+
+Existing custom mappings keep working:
+texts that use them can still be read, created and edited.
+For new projects, use the [standard mapping](../03-endpoints/api-v2/text/standard-standoff.md).
+
+#### Graph of Resources
+
+The route `GET /v2/graph/{resourceIri}` will be removed.
+There is no direct replacement.
+To find the resources that a resource links to, or that link to it,
+use [Gravsearch](../03-endpoints/api-v2/query-language.md).
+
 ### `isSequenceOf` and `hasSequenceBounds`
 
 With the introduction of the new `Segment` concept in DSP-API v30.11.0,

@@ -1,5 +1,10 @@
 # XML to Standoff Mapping in API v2
 
+!!! warning
+    Creating custom mappings with `POST /v2/mapping` is deprecated and will be removed on **1 March 2027**.
+    Existing custom mappings keep working.
+    See [the migration guide](../../../10-migration-guides/index.md#custom-standoff-mappings).
+
 ## Creating a custom Mapping
 
 The DSP-API's standard standoff mapping only supports a few HTML tags. In order to
