@@ -1,5 +1,5 @@
 {
   ".": "41.4.1",
   "frontend": "14.6.0",
-  "frontend/libs/dsp-js": "12.0.1"
+  "frontend/libs/dsp-js": "13.0.0"
 }
