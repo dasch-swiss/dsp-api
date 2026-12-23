@@ -2,7 +2,9 @@
 
 The project migration API allows exporting a complete project from one DSP instance and importing it into another instance where the project does not yet exist. This is used for migrating projects between servers (e.g. from a testserver to production).
 
-A complete project includes the project record, its ontologies, all resources and values, permissions, group definitions, and referenced users. Binary assets (files stored by [ingest](../ingest.md)) can optionally be included. The export is self-contained — cross-project references (memberships in other projects, groups from other projects) are stripped so the import does not depend on external state.
+By default, an export holds the project's ontologies, all resources and values, and the binary assets (files stored by [ingest](../ingest.md)). It holds no user accounts, only the IRIs of the users who created the data, and cannot be imported.
+
+A complete export, requested with `includeAdmin=true`, also includes the project record, permissions, group definitions, and referenced users with their email addresses and password hashes. An import needs a complete export. It is self-contained — cross-project references (memberships in other projects, groups from other projects) are stripped so the import does not depend on external state.
 
 ## Endpoints
 
@@ -30,6 +32,7 @@ Requests from non-SystemAdmin users (e.g. project admins) are rejected with `403
 | Endpoint | SystemAdmin | Trusted export service |
 | --- | --- | --- |
 | Trigger an export | yes | yes |
+| Trigger an export with `includeAdmin=true` | yes | no (`403`) |
 | Export status, download, delete | every export | only exports it created; any other export answers `404 export_not_found` |
 | Imports (trigger, status, delete) | yes | no (`401`) |
 
@@ -42,6 +45,9 @@ keys configured in
 and trusts none by default. A service identity is not a user: its token is accepted by the four export endpoints
 only and gets `401` on every other endpoint, imports included. There is no per-project restriction: a trusted
 service may export any project.
+
+A service identity cannot request admin data: a trigger with `includeAdmin=true` gets `403` with a message that names
+the reason, before an export is created and whether or not one exists. `includeAdmin=false` is accepted.
 
 ### Token contract
 
@@ -107,7 +113,8 @@ Export service call: action=<action> outcome=<outcome> service=<name> kid=<kid> 
 ```
 
 - `action` is `export.create`, `export.status`, `export.download` or `export.delete`.
-- `outcome` is `ok`, `not_owner`, `not_found`, `conflict` or `error`. `not_owner` and `not_found` give the client
+- `outcome` is `ok`, `not_owner`, `not_found`, `conflict`, `forbidden` or `error`. `forbidden` is a trigger with
+  `includeAdmin=true`. `not_owner` and `not_found` give the client
   the same `404`; only the log tells them apart. A download is `ok` once its response stream has started, even if
   the transfer is cut off later.
 - `project_iri` is the export's project when the export was found, otherwise the requested one;
@@ -121,7 +128,7 @@ writes no line. SystemAdmin calls are logged as before.
 
 The same calls set these attributes on the request's trace span: `dsp.service.name`, `dsp.service.kid`,
 `dsp.service.action`, and `dsp.project.shortcode` when the project is known (the resolved project on trigger, the
-project of the service's own export otherwise; never on a refused lookup). IRIs, export ids and `jti` are never span attributes.
+project of the service's own export otherwise; never on a refused call). IRIs, export ids and `jti` are never span attributes.
 
 Every rejected service token writes one WARN line, never the token itself:
 
@@ -151,6 +158,21 @@ When disabled, import endpoints return `404 Not Found`.
 
 Export endpoints are always available and not gated by a feature flag.
 
+## Export Options
+
+Both options are query parameters of the trigger, `POST /v3/projects/{projectIri}/exports`, and default to `false`.
+
+| Option | When `true` |
+| --- | --- |
+| `skipAssets` | The binary assets are left out. |
+| `includeAdmin` | The export also holds `admin.nq` and `permission.nq`. Only a system administrator may set it. |
+
+The status of an export, in the response of the trigger and of the status endpoint, says in the boolean
+`includesAdmin` whether the export holds the admin and permission data. The value survives a restart of the server.
+An export whose stored task does not record it counts as holding them. The status of an import has no such field.
+
+`data.nq` names the users who created resources and values by their IRI, in every export.
+
 ## Export Format
 
 Exports are packaged as [BagIt](https://www.rfc-editor.org/rfc/rfc8493) zip archives containing:
@@ -158,17 +180,17 @@ Exports are packaged as [BagIt](https://www.rfc-editor.org/rfc/rfc8493) zip arch
 ```
 bagit.txt
 bag-info.txt
-manifest-sha256.txt
-tagmanifest-sha256.txt
+manifest-sha512.txt
+tagmanifest-sha512.txt
 data/
   rdf/
     ontology-1.nq      # Project ontologies (one file per ontology)
     ontology-2.nq
     data.nq             # Project data graph (resources, values, links)
-    admin.nq            # Admin data (project record, groups, users)
-    permission.nq       # Permission data
+    admin.nq            # Admin data (project record, groups, users); only with includeAdmin=true
+    permission.nq       # Permission data; only with includeAdmin=true
   assets/
-    assets.zip          # Binary assets (optional)
+    assets.zip          # Binary assets; not with skipAssets=true
 ```
 
 All RDF data is serialized as N-Quads and uses the internal knora-base schema.
@@ -208,8 +230,6 @@ The import endpoint requires the `{projectIri}` in the URL to match the `Externa
 
 An import `POST` that gets a non-2xx response and declares a `Content-Length` above 1 MiB closes the connection (`Connection: close`), because the unread body is still on the wire. Open a new connection for the next request.
 
-Exports can optionally exclude assets via `?skipAssets=true`.
-
 Downloads are only available for completed exports. Attempting to download an in-progress or failed export returns `409 Conflict`.
 
 The RDF data upload to Fuseki is **atomic** — all NQ files are streamed as a single POST request. If the upload fails, no partial data is written to the triplestore.
@@ -221,6 +241,12 @@ The import performs several layers of validation before writing any data to the 
 ### BagIt Integrity
 
 The BagIt package is validated against its manifest checksums. Corrupt or incomplete archives are rejected.
+
+### Admin Data
+
+The bag must contain `admin.nq`. An export made without `includeAdmin=true` lacks it, and its import **fails** with a
+message that says how to get a complete one: a system administrator creates the export on the source server with
+`includeAdmin=true`, as the `migration` command of dsp-tools does.
 
 ### Version Compatibility
 
@@ -292,11 +318,11 @@ A typical migration workflow using `curl`:
 ### 1. Export from Source Server
 
 ```bash
-# Trigger export
+# Trigger export; includeAdmin=true because the import needs the admin data
 curl -s --request POST \
-  --url 'https://source-server/v3/projects/http%3A%2F%2Frdfh.ch%2Fprojects%2F0001/exports' \
+  --url 'https://source-server/v3/projects/http%3A%2F%2Frdfh.ch%2Fprojects%2F0001/exports?includeAdmin=true' \
   --header 'Authorization: Bearer <source-jwt>'
-# Response: {"id": "<exportId>", "status": "in_progress", ...}
+# Response: {"id": "<exportId>", "status": "in_progress", "includesAdmin": true, ...}
 
 # Poll status until completed
 curl -s --request GET \
@@ -342,6 +368,8 @@ curl --request DELETE \
   --url 'https://target-server/v3/projects/http%3A%2F%2Frdfh.ch%2Fprojects%2F0001/imports/<importId>' \
   --header 'Authorization: Bearer <target-jwt>'
 ```
+
+The downloaded zip holds email addresses and password hashes. Keep it private and delete it after the import.
 
 ## Limitations
 

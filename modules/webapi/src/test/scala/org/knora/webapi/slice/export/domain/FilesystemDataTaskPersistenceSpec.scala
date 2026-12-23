@@ -13,6 +13,7 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
+import org.knora.webapi.core.TestAppConfig
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.common.domain.ServiceName
@@ -221,6 +222,48 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
         }
       },
     ),
+    suite("includesAdmin field")(
+      test("an export task keeps its value across a restart") {
+        ZIO
+          .foreach(List(true, false)) { includesAdmin =>
+            withTempDir { tmpDir =>
+              for {
+                id  <- DataTaskId.makeNew
+                now <- Clock.instant
+                task = CurrentDataTask.restore(
+                         id,
+                         projectIri,
+                         DataTaskStatus.Completed,
+                         creator,
+                         now,
+                         includesAdmin = Some(includesAdmin),
+                       )
+                _        <- makePersistence(tmpDir / "migration" / "exports").onChanged(task)
+                restored <- restartedTask(tmpDir, id, FilesystemDataTaskPersistence.exportLayer)
+              } yield assertTrue(restored == task)
+            }
+          }
+          .map(TestResult.allSuccesses(_))
+      },
+      test("an export task stored without the field counts as holding admin data") {
+        withTempDir { tmpDir =>
+          for {
+            id       <- DataTaskId.makeNew
+            _        <- writeTaskFile(tmpDir / "migration" / "exports", id, s""""createdBy":"${user.userIri.value}"""")
+            restored <- restartedTask(tmpDir, id, FilesystemDataTaskPersistence.exportLayer)
+          } yield assertTrue(restored.includesAdmin.contains(true))
+        }
+      },
+      test("an import task stored without the field has none") {
+        withTempDir { tmpDir =>
+          for {
+            id       <- DataTaskId.makeNew
+            _        <- writeTaskFile(tmpDir / "migration" / "imports", id, s""""createdBy":"${user.userIri.value}"""")
+            restored <- restartedTask(tmpDir, id, FilesystemDataTaskPersistence.importLayer)
+          } yield assertTrue(restored.includesAdmin.isEmpty)
+        }
+      },
+    ),
     suite("createdBy field")(
       test("restores a task file whose createdBy is a bare user IRI") {
         withTempDir { tmpDir =>
@@ -279,6 +322,18 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
       },
     ),
   )
+
+  private def restartedTask(
+    dataDir: Path,
+    id: DataTaskId,
+    layer: URLayer[ProjectMigrationStorageService, DataTaskState],
+  ): Task[CurrentDataTask] =
+    ZIO
+      .serviceWithZIO[DataTaskState](_.find(id))
+      .orElseFail(new RuntimeException(s"Task $id was not restored"))
+      .provide(
+        TestAppConfig.layer("app.tmp-datadir" -> dataDir.toString) >>> ProjectMigrationStorageService.layer >>> layer,
+      )
 
   /** Writes a completed task's `task.json` by hand, with `createdBy` (and any further fields) given as raw JSON. */
   private def writeTaskFile(baseDir: Path, id: DataTaskId, createdByFields: String): Task[Unit] =

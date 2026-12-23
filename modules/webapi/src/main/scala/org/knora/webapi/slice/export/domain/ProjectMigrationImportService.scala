@@ -477,9 +477,16 @@ final class ProjectMigrationImportService(
     val dataNq  = rdfDir / "data.nq"
     for {
       // Check admin.nq exists
-      _ <- ZIO.unlessZIO(Files.exists(adminNq))(
-             ZIO.fail(new RuntimeException("Required file 'data/rdf/admin.nq' is missing from the BagIt payload")),
-           )
+      _ <-
+        ZIO.unlessZIO(Files.exists(adminNq))(
+          ZIO.fail(
+            new RuntimeException(
+              "Required file 'data/rdf/admin.nq' is missing from the BagIt payload: the export was made without " +
+                "admin data. To get a complete export, a system administrator creates it on the source server with " +
+                "'includeAdmin=true', as the 'migration' command of dsp-tools does.",
+            ),
+          ),
+        )
       // Check data.nq exists
       _ <- ZIO.unlessZIO(Files.exists(dataNq))(
              ZIO.fail(new RuntimeException("Required file 'data/rdf/data.nq' is missing from the BagIt payload")),

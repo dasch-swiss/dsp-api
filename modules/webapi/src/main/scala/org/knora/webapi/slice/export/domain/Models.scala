@@ -70,7 +70,11 @@ final case class CurrentDataTask private (
   // The project user imported data is attributed to. Distinct from `createdBy` (who triggered the task, for audit).
   // Only set for data-graph imports; `None` for exports and migration imports.
   onBehalfOf: Option[UserIri],
+  includesAdmin: Option[Boolean],
 ) { self =>
+  def withAdminDataUnlessRecorded: CurrentDataTask =
+    self.copy(includesAdmin = self.includesAdmin.orElse(Some(true)))
+
   def complete(): Either[StateFailedError, CurrentDataTask] = self.status match
     case DataTaskStatus.Completed  => Right(self)
     case DataTaskStatus.Failed     => Left(StateFailedError(self))
@@ -91,11 +95,20 @@ object CurrentDataTask {
     projectIri: ProjectIri,
     createdBy: TaskCreator,
     onBehalfOf: Option[UserIri] = None,
+    includesAdmin: Option[Boolean] = None,
   ): UIO[CurrentDataTask] =
     for {
       id  <- DataTaskId.makeNew
       now <- Clock.instant
-    } yield CurrentDataTask(id, projectIri, DataTaskStatus.InProgress, createdBy, now, onBehalfOf = onBehalfOf)
+    } yield CurrentDataTask(
+      id,
+      projectIri,
+      DataTaskStatus.InProgress,
+      createdBy,
+      now,
+      onBehalfOf = onBehalfOf,
+      includesAdmin = includesAdmin,
+    )
 
   def restore(
     id: DataTaskId,
@@ -105,5 +118,7 @@ object CurrentDataTask {
     createdAt: Instant,
     errorMessage: Option[String] = None,
     onBehalfOf: Option[UserIri] = None,
-  ): CurrentDataTask = CurrentDataTask(id, projectIri, status, createdBy, createdAt, errorMessage, onBehalfOf)
+    includesAdmin: Option[Boolean] = None,
+  ): CurrentDataTask =
+    CurrentDataTask(id, projectIri, status, createdBy, createdAt, errorMessage, onBehalfOf, includesAdmin)
 }

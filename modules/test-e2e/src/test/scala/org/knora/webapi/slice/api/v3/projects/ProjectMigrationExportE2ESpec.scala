@@ -34,6 +34,9 @@ class ProjectMigrationExportE2ESpec extends E2EZSpec {
 
   private val projectIri = incunabulaProjectIri.value
 
+  private val emailDomain        = "@example.com"
+  private val passwordHashPrefix = "$2a$"
+
   override val e2eSpec: Spec[env, Any] = suite("Project Migration Export E2E")(
     test("return Forbidden for project admin user") {
       for {
@@ -51,10 +54,39 @@ class ProjectMigrationExportE2ESpec extends E2EZSpec {
         deleteResponse.code == StatusCode.Forbidden,
       )
     },
+    test("an export holds no admin and permission data, no email address and no password hash by default") {
+      for {
+        triggered <- triggerExport(projectIri)
+        exportId   = triggered.id
+        completed <- awaitCompleted(projectIri, exportId)
+        payload   <- downloadExport(projectIri, exportId).flatMap(readPayload)
+        _         <- deleteExport(projectIri, exportId)
+      } yield assertTrue(
+        triggered.includesAdmin.contains(false),
+        completed.includesAdmin.contains(false),
+        payload.keySet.filter(_.startsWith("rdf/")) == Set("rdf/data.nq", "rdf/ontology-1.nq"),
+        payload.values.forall(content => !content.contains(emailDomain) && !content.contains(passwordHashPrefix)),
+      )
+    },
+    test("an export with includeAdmin=true holds the users' email addresses and password hashes") {
+      for {
+        triggered <- triggerExport(projectIri, skipAssets = true, includeAdmin = true)
+        exportId   = triggered.id
+        completed <- awaitCompleted(projectIri, exportId)
+        payload   <- downloadExport(projectIri, exportId).flatMap(readPayload)
+        _         <- deleteExport(projectIri, exportId)
+      } yield assertTrue(
+        triggered.includesAdmin.contains(true),
+        completed.includesAdmin.contains(true),
+        payload.keySet == Set("rdf/admin.nq", "rdf/data.nq", "rdf/ontology-1.nq", "rdf/permission.nq"),
+        payload("rdf/admin.nq").contains(emailDomain),
+        payload("rdf/admin.nq").contains(passwordHashPrefix),
+      )
+    },
     test("trigger export, poll until completed, download and validate BagIt zip") {
       for {
         // Trigger export (cleaning up any existing export from a previous run, since state is now persistent)
-        taskStatus <- triggerExport(projectIri)
+        taskStatus <- triggerExport(projectIri, includeAdmin = true)
         exportId    = taskStatus.id
 
         // Poll status until completed (max 30 seconds)

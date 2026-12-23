@@ -33,6 +33,7 @@ import org.knora.webapi.slice.admin.domain.repo.KnoraProjectRepoInMemory
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.repo.LicenseRepo
 import org.knora.webapi.slice.api.v3.ErrorDetail
+import org.knora.webapi.slice.api.v3.Forbidden
 import org.knora.webapi.slice.api.v3.V3ErrorCode
 import org.knora.webapi.slice.api.v3.V3ErrorInfo
 import org.knora.webapi.slice.common.domain.ServiceName
@@ -74,10 +75,11 @@ class V3ProjectsRestServiceSpec extends ZIOSpecDefault {
    * null on purpose: the export handlers never call them (every trigger here skips assets). A handler that starts
    * calling one needs a real fake here, not a null.
    */
-  private def envWith(existing: Option[CurrentDataTask]): URIO[Deps, Env] =
+  private def envWith(existing: Option[CurrentDataTask]): URIO[Deps, Env] = Ref.make(existing).flatMap(envWith)
+
+  private def envWith(ref: Ref[Option[CurrentDataTask]]): URIO[Deps, Env] =
     for {
       _           <- ZIO.serviceWithZIO[KnoraProjectRepoInMemory](_.save(project)).orDie
-      ref         <- Ref.make(existing)
       slot         = new DataTaskState(ref, noPersistence)
       projects    <- ZIO.service[KnoraProjectService]
       triplestore <- ZIO.service[TriplestoreService]
@@ -196,16 +198,27 @@ class V3ProjectsRestServiceSpec extends ZIOSpecDefault {
     test("a trigger is audited with the new export's id, a slot collision as conflict") {
       for {
         env       <- envWith(None)
-        triggered <- env.rest.triggerProjectExportCreate(service(dspRepository))(project.id, skipAssets = true)
-        _         <- env.rest.triggerProjectExportCreate(service(dspRepository))(project.id, skipAssets = true).flip
-        _         <- cleanUp(env, triggered.id)
-        lines     <- auditLines
+        triggered <-
+          env.rest
+            .triggerProjectExportCreate(service(dspRepository))(project.id, skipAssets = true, includeAdmin = false)
+        _ <- env.rest
+               .triggerProjectExportCreate(service(dspRepository))(project.id, skipAssets = true, includeAdmin = false)
+               .flip
+        _     <- cleanUp(env, triggered.id)
+        lines <- auditLines
       } yield assertTrue(
         lines == Chunk(
           auditLine("export.create", "ok", triggered.id.value),
           auditLine("export.create", "conflict", triggered.id.value),
         ),
       )
+    },
+    test("a refused request for admin data is audited as forbidden, without an export id") {
+      for {
+        env   <- envWith(None)
+        _     <- env.rest.triggerProjectExportCreate(service(dspRepository))(project.id, true, includeAdmin = true).flip
+        lines <- auditLines
+      } yield assertTrue(lines == Chunk(auditLine("export.create", "forbidden", "-")))
     },
     test("a service call sets exactly the service name, kid, action and project shortcode on the span") {
       for {
@@ -232,7 +245,7 @@ class V3ProjectsRestServiceSpec extends ZIOSpecDefault {
       val caller = service(dspRepository)
       // The download of a completed export whose file is missing dies, which exercises the defect path.
       val calls = List[(String, String, (Env, DataTaskId) => IO[Any, Any])](
-        ("export.create", "conflict", (env, _) => env.rest.triggerProjectExportCreate(caller)(project.id, true)),
+        ("export.create", "conflict", (env, _) => env.rest.triggerProjectExportCreate(caller)(project.id, true, false)),
         ("export.status", "ok", (env, id) => env.rest.getProjectExportStatus(caller)(project.id, id)),
         ("export.download", "error", (env, id) => env.rest.downloadProjectExport(caller)(project.id, id)),
         ("export.delete", "ok", (env, id) => env.rest.deleteProjectExport(caller)(project.id, id)),
@@ -311,8 +324,11 @@ class V3ProjectsRestServiceSpec extends ZIOSpecDefault {
       for {
         task  <- taskBy(byAdmin, DataTaskStatus.Completed)
         env   <- envWith(Some(task))
-        error <- env.rest.triggerProjectExportCreate(service(dspRepository))(project.id, skipAssets = true).flip
-        slot  <- env.slot.find(task.id).option
+        error <-
+          env.rest
+            .triggerProjectExportCreate(service(dspRepository))(project.id, skipAssets = true, includeAdmin = false)
+            .flip
+        slot <- env.slot.find(task.id).option
       } yield assertTrue(
         error == V3ProjectsRestService.conflict(V3ErrorCode.export_exists, task.projectIri, task.id),
         slot.contains(task),
@@ -322,7 +338,10 @@ class V3ProjectsRestServiceSpec extends ZIOSpecDefault {
       for {
         task  <- taskBy(byOtherService, DataTaskStatus.InProgress)
         env   <- envWith(Some(task))
-        error <- env.rest.triggerProjectExportCreate(service(dspRepository))(project.id, skipAssets = true).flip
+        error <-
+          env.rest
+            .triggerProjectExportCreate(service(dspRepository))(project.id, skipAssets = true, includeAdmin = false)
+            .flip
       } yield assertTrue(
         codes(error) == Chunk(V3ErrorCode.export_exists),
         error.errors.head.details.get("id").contains(task.id.value),
@@ -333,9 +352,9 @@ class V3ProjectsRestServiceSpec extends ZIOSpecDefault {
       for {
         task      <- taskBy(byDspRepository, DataTaskStatus.Completed)
         env       <- envWith(Some(task))
-        error     <- env.rest.triggerProjectExportCreate(caller)(project.id, skipAssets = true).flip
+        error     <- env.rest.triggerProjectExportCreate(caller)(project.id, skipAssets = true, includeAdmin = false).flip
         _         <- env.rest.deleteProjectExport(caller)(project.id, task.id)
-        triggered <- env.rest.triggerProjectExportCreate(caller)(project.id, skipAssets = true)
+        triggered <- env.rest.triggerProjectExportCreate(caller)(project.id, skipAssets = true, includeAdmin = false)
         _         <- cleanUp(env, triggered.id)
       } yield assertTrue(
         codes(error) == Chunk(V3ErrorCode.export_exists),
@@ -379,16 +398,50 @@ class V3ProjectsRestServiceSpec extends ZIOSpecDefault {
       for {
         task  <- taskBy(byDspRepository, DataTaskStatus.InProgress)
         env   <- envWith(Some(task))
-        error <- env.rest.triggerProjectExportCreate(admin)(project.id, skipAssets = true).flip
+        error <- env.rest.triggerProjectExportCreate(admin)(project.id, skipAssets = true, includeAdmin = false).flip
       } yield assertTrue(
         codes(error) == Chunk(V3ErrorCode.export_exists),
         error.errors.head.details.get("id").contains(task.id.value),
       )
     },
+    test("a service that asks for admin data gets 403 with the reason, whether or not an export exists") {
+      ZIO
+        .foreach(List(None, Some(DataTaskStatus.InProgress), Some(DataTaskStatus.Completed))) { status =>
+          for {
+            existing <- ZIO.foreach(status)(taskBy(byDspRepository, _))
+            slot     <- Ref.make(existing)
+            env      <- envWith(slot)
+            error    <-
+              env.rest.triggerProjectExportCreate(service(dspRepository))(project.id, true, includeAdmin = true).flip
+            after <- slot.get
+          } yield assertTrue(
+            error.isInstanceOf[Forbidden],
+            error.message.contains("includeAdmin=true"),
+            error.message.contains("only a system administrator may request it"),
+            after == existing,
+          )
+        }
+        .map(TestResult.allSuccesses(_))
+    },
+    test("the create and status responses say whether the export holds admin data") {
+      ZIO
+        .foreach(List((admin, true), (admin, false), (service(dspRepository), false))) { case (caller, includeAdmin) =>
+          for {
+            env       <- envWith(None)
+            triggered <- env.rest.triggerProjectExportCreate(caller)(project.id, skipAssets = true, includeAdmin)
+            status    <- env.rest.getProjectExportStatus(caller)(project.id, triggered.id)
+            _         <- cleanUp(env, triggered.id)
+          } yield assertTrue(
+            triggered.includesAdmin.contains(includeAdmin),
+            status.includesAdmin.contains(includeAdmin),
+          )
+        }
+        .map(TestResult.allSuccesses(_))
+    },
     test("a SystemAdmin's trigger records the admin as creator") {
       for {
         env       <- envWith(None)
-        triggered <- env.rest.triggerProjectExportCreate(admin)(project.id, skipAssets = true)
+        triggered <- env.rest.triggerProjectExportCreate(admin)(project.id, skipAssets = true, includeAdmin = false)
         _         <- cleanUp(env, triggered.id)
       } yield assertTrue(triggered.createdBy == byAdmin)
     },
