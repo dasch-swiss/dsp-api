@@ -84,7 +84,7 @@ Against a stub Fuseki whose write answers can be held back:
 ## Approach
 
 `TriplestoreServiceLive` gets a write queue: one FIFO permit, taken by every operation that writes to the dataset:
-SPARQL updates, `uploadNQuads`, `uploadRepository`, inserting data files, and compaction from start to finished.
+SPARQL updates, `uploadNQuads`, `replaceGraph`, inserting data files, and compaction from start to finished.
 It is taken once, where the request is sent: `dropGraph` and the reset go through these and must not take it again.
 
 A write waits for the permit up to its queue limit. It is then sent on a fiber of its own that holds the permit until

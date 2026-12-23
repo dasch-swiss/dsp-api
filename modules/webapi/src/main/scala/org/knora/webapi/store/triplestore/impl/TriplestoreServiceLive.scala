@@ -16,12 +16,9 @@ import zio.json.*
 import zio.json.ast.Json
 import zio.json.ast.JsonCursor
 import zio.metrics.Metric
-import zio.nio.file.Path as NioPath
-import zio.stream.ZSink
 import zio.stream.ZStream
 import zio.telemetry.opentelemetry.tracing.Tracing
 
-import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.StandardOpenOption.*
 import java.time.Instant
@@ -52,9 +49,6 @@ import org.knora.webapi.store.triplestore.domain.TriplestoreStatus.NotInitialize
 import org.knora.webapi.store.triplestore.domain.TriplestoreStatus.Unavailable
 import org.knora.webapi.store.triplestore.errors.*
 import org.knora.webapi.store.triplestore.impl.TriplestoreWriteQueue.Limits
-import org.knora.webapi.store.triplestore.upgrade.GraphsForMigration
-import org.knora.webapi.store.triplestore.upgrade.MigrateAllGraphs
-import org.knora.webapi.store.triplestore.upgrade.MigrateSpecificGraphs
 
 case class TriplestoreServiceLive(
   triplestoreConfig: Triplestore,
@@ -565,27 +559,6 @@ case class TriplestoreServiceLive(
     } yield result
   }
 
-  /**
-   * Dumps the whole repository or only specific graphs in N-Quads format, saving the response in a file.
-   *
-   * @param outputFile  The path to the output file.
-   * @param graphs      Specify which graphs are to be dumped.
-   * @return [[Unit]]   Or fails if the export was not successful.
-   */
-  override def downloadRepository(outputFile: Path, graphs: GraphsForMigration): Task[Unit] =
-    graphs match {
-      case MigrateAllGraphs =>
-        val request = authenticatedRequest
-          .get(targetHostUri.addPath(paths.repository))
-          .readTimeout(FiniteDuration(1, TimeUnit.HOURS))
-          .header("Accept", mimeTypeApplicationNQuads)
-          .response(asStream(ZioStreams)(_.run(ZSink.fromFile(outputFile.toFile))))
-
-        sendStreamingRequest(request, "Triplestore repository download failed")
-      case MigrateSpecificGraphs(graphIris) =>
-        ZIO.foreach(graphIris)(downloadGraph(_, NioPath.fromJava(outputFile), NQuads)).unit
-    }
-
   private def sendStreamingRequest[T](
     request: StreamRequest[Either[String, T], ZioStreams & Effect[Task]],
     context: String,
@@ -617,22 +590,14 @@ case class TriplestoreServiceLive(
       .fromOption(body.toOption)
       .orElseFail(TriplestoreResponseException("Triplestore returned no content for for repository dump"))
 
-  /**
-   * Uploads repository content from an N-Quads file.
-   *
-   * @param inputFile an N-Quads file containing the content to be uploaded to the repository.
-   */
-  override def uploadRepository(inputFile: Path): Task[Unit] =
-    ZIO
-      .readFile(inputFile)
-      .map(
-        authenticatedRequest
-          .post(targetHostUri.addPath(paths.repository))
-          .contentType(mimeTypeApplicationNQuads, "UTF-8")
-          .body(_),
-      )
-      .flatMap(submitWrite(bulkWriteLimits, _)(doHttpRequest))
-      .unit
+  override def replaceGraph(graphIri: InternalIri, turtle: String): Task[Unit] =
+    submitWrite(
+      bulkWriteLimits,
+      authenticatedRequest
+        .put(targetHostUri.addPath(paths.data).addParam("graph", graphIri.value))
+        .contentType(mimeTypeTextTurtle, "UTF-8")
+        .body(turtle),
+    )(doHttpRequest).unit
 
   override def uploadNQuads(stream: ZStream[Any, Throwable, Byte]): Task[Unit] = {
     val request = authenticatedRequest

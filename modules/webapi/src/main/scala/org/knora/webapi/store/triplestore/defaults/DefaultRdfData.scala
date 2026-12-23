@@ -9,7 +9,6 @@ import zio.Chunk
 import zio.NonEmptyChunk
 
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
-import org.knora.webapi.store.triplestore.upgrade.RepositoryUpdatePlan
 
 object DefaultRdfData {
 
@@ -65,5 +64,5 @@ object DefaultRdfData {
       path = "test_data/project_ontologies/webern-onto.ttl",
       name = "http://www.knora.org/ontology/0806/webern",
     ),
-  ) ++ Chunk(RepositoryUpdatePlan.builtInNamedGraphs.toSeq*)
+  ) ++ Chunk.from(BuiltInGraphs.versionGraphLast)
 }

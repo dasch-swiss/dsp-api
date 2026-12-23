@@ -157,8 +157,7 @@ java_library(
 
 # One test target for the whole module → one shared JVM. suffixes restricts
 # discovery to *Spec/*IT/*Test, so the ~20 non-spec helper files (fakes,
-# TestDataFactory, the ApplyUpgradePluginToTestData ZIOAppDefault utility) are
-# compiled but not run.
+# TestDataFactory) are compiled but not run.
 scala_junit_test(
     name = "test",
     srcs = glob(["src/test/scala/**/*.scala"]),

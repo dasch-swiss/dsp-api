@@ -17,6 +17,7 @@ import dsp.errors.DuplicateValueException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.responders.IriLocker
+import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.store.triplestore.api.HeldFuseki
 import org.knora.webapi.store.triplestore.api.HeldFuseki.Answer
 import org.knora.webapi.store.triplestore.api.RequestWrites
@@ -43,7 +44,7 @@ class TriplestoreWriteQueueSpec extends ZIOSpecDefault {
     List(
       "maintenance update" -> slowWrite("maintenance"),
       "uploadNQuads"       -> store(_.uploadNQuads(ZStream.empty)),
-      "uploadRepository"   -> emptyFile.flatMap(file => store(_.uploadRepository(file))),
+      "replaceGraph"       -> store(_.replaceGraph(InternalIri("http://example.com/graph"), "")),
       "insert"             -> emptyFile.flatMap { file =>
         store(_.insertDataIntoTriplestore(List(RdfDataObject(file.toString, "http://example.com/graph")), false))
       },

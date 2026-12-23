@@ -1291,6 +1291,6 @@ public discussion on proposed entities to be shared. Once a consensus was reache
 ## Knora Ontology Versions
 
 The Knora base ontology has the property `kb:ontologyVersion`, whose object is a string that indicates the deployed
-version of all the DSP-API built-in ontologies. This allows the
-repository update program to determine which repository updates are needed
-when DSP-API is upgraded.
+version of all the DSP-API built-in ontologies. At startup, DSP-API compares it with the version that it requires,
+and replaces the built-in ontologies if they are outdated.
+See [Updating Repositories](../05-internals/development/updating-repositories.md).

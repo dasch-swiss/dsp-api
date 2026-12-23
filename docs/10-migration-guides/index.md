@@ -1,8 +1,8 @@
 # Overview
 
 Generally, DSP-API is designed to be backward compatible.
-Whenever a new major version of DSP-API is released,
-the existing data is migrated to the new version automatically.
+When a new version of DSP-API needs new versions of the built-in ontologies,
+it replaces them at startup.
 The public Rest API is also stable and should remain backward compatible.
 
 However, when a feature appears not to be used,
@@ -67,6 +67,27 @@ a request that lacks one of them is answered with `400 Bad Request`.
 Use `GET /v2/ontologies/canreplacecardinalities/{classIri}?propertyIri={propertyIri}&newCardinality=[0-1|1|1-n|0-n]`
 as described [in the ontology documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
 
+### v41 to v42: Repositories older than knora-base v60
+
+DSP-API no longer changes existing data at startup.
+It only replaces the built-in ontologies, and it does so for repositories from `knora-base v60` on.
+The v41 releases bring older repositories to `knora-base v60`.
+
+If your repository is older, or if it has data but no version, DSP-API refuses to start and changes nothing.
+Start the latest v41 release on it first, and wait until it is running.
+Then upgrade to v42 or later.
+
+To see the version of a repository, run this query on the triplestore:
+
+```sparql
+SELECT ?version WHERE {
+  <http://www.knora.org/ontology/knora-base>
+    <http://www.knora.org/ontology/knora-base#ontologyVersion> ?version .
+}
+```
+
+The answer has the form `knora-base v60`. No result means that the repository has no version.
+
 ### v54 to v55: Removal of the project Active/Inactive concept
 
 The project `status` field and the soft-delete endpoint `DELETE /admin/projects/iri/{iri}` are removed.
@@ -76,7 +97,8 @@ The `status` field no longer appears in the project create and update requests,
 nor in the `Project`, `ProjectsGetResponse`, and `ProjectGetResponse` responses.
 Remove `status` from any request payload that still sends it.
 
-A startup migration deletes the orphaned `knora-admin:status` triples from existing projects.
+The v41 releases delete the orphaned `knora-admin:status` triples from existing projects
+when they bring a repository to `knora-base v55` or later.
 User and group status are not affected.
 To erase a project, use the separate erase endpoint.
 

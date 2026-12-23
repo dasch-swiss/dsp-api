@@ -9,7 +9,6 @@ import sttp.model.StatusCode
 import zio.*
 import zio.stream.ZStream
 
-import java.nio.file.Path
 import java.util.Arrays
 
 import org.knora.sparqlbuilder.Iri
@@ -29,7 +28,6 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 import org.knora.webapi.store.triplestore.domain.TriplestoreStatus
 import org.knora.webapi.store.triplestore.errors.SparqlPassthroughException
 import org.knora.webapi.store.triplestore.errors.TriplestoreResponseException
-import org.knora.webapi.store.triplestore.upgrade.GraphsForMigration
 
 trait TriplestoreService {
 
@@ -159,19 +157,7 @@ trait TriplestoreService {
    */
   def probeConnection(): Task[Unit]
 
-  /**
-   * Dumps the whole repository in N-Quads format, saving the response in a file.
-   *
-   * @param outputFile the output file.
-   */
-  def downloadRepository(outputFile: Path, graphs: GraphsForMigration): Task[Unit]
-
-  /**
-   * Uploads repository content from an N-Quads file.
-   *
-   * @param inputFile an N-Quads file containing the content to be uploaded to the repository.
-   */
-  def uploadRepository(inputFile: Path): Task[Unit]
+  def replaceGraph(graphIri: InternalIri, turtle: String): Task[Unit]
 
   /**
    * Additively uploads N-Quads data to the triplestore via the GSP endpoint.
