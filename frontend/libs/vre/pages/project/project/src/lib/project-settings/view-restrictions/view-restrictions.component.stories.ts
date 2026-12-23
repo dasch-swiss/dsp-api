@@ -761,7 +761,7 @@ export const PagesThroughAffectedResources: Story = {
       await expect(canvas.queryByText('Thing on page 1')).not.toBeInTheDocument();
     });
     await step('The pager survives the page change, so the view does not snap back to page 1', async () => {
-      // app-pager holds its index privately with no input to set it: unmounting it resets to 0.
+      // app-pager gets no currentPageIndex here: unmounting it resets to 0.
       await expect(canvasElement.querySelector('app-pager')).not.toBeNull();
     });
   },

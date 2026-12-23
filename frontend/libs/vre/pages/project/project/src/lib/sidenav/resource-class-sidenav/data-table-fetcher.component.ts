@@ -31,7 +31,19 @@ import { AppProgressIndicatorComponent } from '@dasch-swiss/vre/ui/progress-indi
 import { StringifyStringLiteralPipe } from '@dasch-swiss/vre/ui/string-literal';
 import { CenteredBoxComponent, CenteredMessageComponent, SearchFailedComponent } from '@dasch-swiss/vre/ui/ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, catchError, combineLatest, first, map, Observable, of, skip, switchMap, tap } from 'rxjs';
+import {
+  BehaviorSubject,
+  catchError,
+  combineLatest,
+  filter,
+  first,
+  map,
+  Observable,
+  of,
+  skip,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { DataBrowserPageService } from '../../data-browser-page.service';
 import { DataClassQueryService } from '../../data-class-query.service';
 import { DataClassUrlStateService } from '../../data-class-url-state.service';
@@ -402,6 +414,9 @@ export class DataTableFetcherComponent implements OnChanges {
             return combineLatest([this._pagedResources$(query, project.id), this._countQuery$(query, project.id)]);
           })
         )
+      ),
+      filter(
+        ([{ pageIndex }, numberOfResults]) => !this._resourceResult.leavePagePastTheEnd(pageIndex, numberOfResults)
       ),
       map(([{ resources, pageIndex }, numberOfResults]) => this._applyCount(resources, pageIndex, numberOfResults)),
       tap(() => this._resourceResult.markLoaded())

@@ -7,7 +7,7 @@ import { ResourceBrowserComponent } from '@dasch-swiss/vre/pages/data-browser';
 import { ResourceResultService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { AppProgressIndicatorComponent } from '@dasch-swiss/vre/ui/progress-indicator';
 import { CenteredBoxComponent, NoResultsFoundComponent, SearchFailedComponent } from '@dasch-swiss/vre/ui/ui';
-import { BehaviorSubject, catchError, combineLatest, map, Observable, of, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, catchError, combineLatest, filter, map, Observable, of, switchMap, tap } from 'rxjs';
 
 @Component({
   selector: 'app-search-result',
@@ -110,18 +110,24 @@ export class SearchResultComponent implements OnChanges {
           this.failureReason.set(undefined);
         }),
         switchMap(pageNumber =>
-          this._dspApiConnection.v2.search.doFulltextSearch(this.query, pageNumber, this.searchInProjectParam)
+          this._dspApiConnection.v2.search
+            .doFulltextSearch(this.query, pageNumber, this.searchInProjectParam)
+            .pipe(map(response => ({ response, pageNumber })))
         )
       ),
       this._numberOfAllResults$(this.query),
     ]).pipe(
-      map(([resourceResponse, countResponse]) => {
+      filter(
+        ([{ pageNumber }, countResponse]) =>
+          !this._resourceResultService.leavePagePastTheEnd(pageNumber, countResponse?.numberOfResults ?? null)
+      ),
+      map(([{ response }, countResponse]) => {
         // A failed count is reported as unknown, never substituted with this page's length: that would
         // assert "25 results" over a 10,000-hit search and, landing exactly on the page-size boundary,
         // would also silently drop the paginator.
         this._resourceResultService.numberOfResults = countResponse?.numberOfResults ?? null;
         this.loading.set(false);
-        return resourceResponse.resources;
+        return response.resources;
       }),
       catchError((error: unknown) => {
         // Drop any previously known total: after a failed page change the old count describes results

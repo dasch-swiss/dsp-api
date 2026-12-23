@@ -151,7 +151,7 @@ export class ViewRestrictionsByPropertyTableComponent {
   /**
    * Keeps the current page — and so the pager — mounted while the next one loads.
    *
-   * `app-pager` holds its page index privately with no input to restore it, so unmounting it resets the
+   * `app-pager` gets no `currentPageIndex` here and keeps its index to itself, so unmounting it resets the
    * view to page 1 while the data is page 2. The class table hit exactly this.
    */
   loadPage(propertyIri: string, page: number): void {
