@@ -1,5 +1,50 @@
 # Changelog
 
+## [41.5.0](https://github.com/dasch-swiss/dsp-api/compare/v41.4.1...v41.5.0) (2026-12-23)
+
+
+### Maintenances
+
+* **admin:** Write the top-left correction queries as sparql templates (DEV-7309) ([9fe06c7](https://github.com/dasch-swiss/dsp-api/commit/9fe06c7c5f49ca9ecc95c09abdac5a56db6f5326))
+* **build-toolchain:** Fetch Maven artifacts from a Maven Central mirror first (DEV-8604) ([2ecb3a4](https://github.com/dasch-swiss/dsp-api/commit/2ecb3a496bcf440f3f9e006c24b19398a52ce669))
+* **ci:** Serve PR previews from one host through a preview router (DEV-8582) ([5b9da6b](https://github.com/dasch-swiss/dsp-api/commit/5b9da6be8a439404960ba5a2af73a95ba88bee3d))
+* **ci:** Submit Bazel's Maven dependencies to the dependency graph ([0097703](https://github.com/dasch-swiss/dsp-api/commit/0097703382f0b49e11baa8f7ab397308ba5a085c))
+* **common:** Drop RDF4J SparqlBuilder from webapi (DEV-7309) ([ac49792](https://github.com/dasch-swiss/dsp-api/commit/ac497923e3e019c05bfb2bda43b55e15af686734))
+* **deps:** Add the Nimbus OAuth 2.0 / OpenID Connect SDK (DEV-8626) ([1231de4](https://github.com/dasch-swiss/dsp-api/commit/1231de4599d6e38e563326c195f44487b557b849))
+* **deps:** Remove ehcache (DEV-8598) ([00fe3fb](https://github.com/dasch-swiss/dsp-api/commit/00fe3fbf7240744f398a11bdcd12e43671c6cedb))
+* **infrastructure:** Back the in-memory caches with a JDK LRU map (DEV-8598) ([946b687](https://github.com/dasch-swiss/dsp-api/commit/946b687280b88e212387c0a2da160cec13599ee7))
+* **ontology:** Write the usage check queries as sparql templates (DEV-7309) ([1ef1a3b](https://github.com/dasch-swiss/dsp-api/commit/1ef1a3b283878fc3f8f6c3b865a9f6a029e66efd))
+* **resources:** Write the list usage queries as sparql templates (DEV-7309) ([eaa8a5c](https://github.com/dasch-swiss/dsp-api/commit/eaa8a5ce2fb752653328f48d3dc6a0625b4f7afc))
+* **resources:** Write the resource insert query as a sparql template (DEV-7308) ([699c452](https://github.com/dasch-swiss/dsp-api/commit/699c452c255e570f238bc428338cf25e7fba12f0))
+* **resources:** Write the value insert query as a sparql template (DEV-7308) ([5ad0cde](https://github.com/dasch-swiss/dsp-api/commit/5ad0cdec9266e31bda3a8e79d1bad79d0d29c234))
+* **search:** Write the built-in Gravsearch queries as sparql templates (DEV-7309) ([4ad4f05](https://github.com/dasch-swiss/dsp-api/commit/4ad4f0570a740c80e2cdbc09b2d2dae644412179))
+* **standoff:** Keep the XSLT and mapping caches in zio-cache (DEV-8598) ([253422d](https://github.com/dasch-swiss/dsp-api/commit/253422db4cf2d1a2ef6d651018a9f9cd7f8c0c87))
+* **triplestore:** Accept only rendered queries in TriplestoreService (DEV-7309) ([6fc46ff](https://github.com/dasch-swiss/dsp-api/commit/6fc46ff3619a97f16a42773d6494cdca70fc4055))
+
+
+### Documentation
+
+* **security:** Map the edu-ID sign-in in ARCH-MAP.md and name public_id (DEV-8626) ([fc9de24](https://github.com/dasch-swiss/dsp-api/commit/fc9de242f402fb2a1b4161ed93c114ca3e7a811e))
+* **sparql-builder:** Describe the sparql interpolator as the only query style (DEV-7309) ([b16b7c2](https://github.com/dasch-swiss/dsp-api/commit/b16b7c2407fdb7e862d6b69d19ebf012f62ee664))
+
+
+### Enhancements
+
+* **ontology:** System admins lift a project's description property to knora-base:hasDescription (DEV-7437) ([49007c3](https://github.com/dasch-swiss/dsp-api/commit/49007c39715842c8918a5d78e7457c4a381bbf8a))
+* **security:** Add the edu-ID OIDC client behind the allow-edu-id-login flag (DEV-8626) ([543a1e7](https://github.com/dasch-swiss/dsp-api/commit/543a1e7fcdf7a411807e7d72f297e4e527b728ed))
+* **security:** Show a user the claims of their last edu-ID sign-in (DEV-8626) ([9b18eb2](https://github.com/dasch-swiss/dsp-api/commit/9b18eb2759357c37e834c74db219e49072fcf345))
+* **security:** Sign in with edu-ID through the /oidc routes (DEV-8626) ([811267e](https://github.com/dasch-swiss/dsp-api/commit/811267e52fb63e125fa97b0f6c113548fee558bd))
+
+
+### Bug Fixes
+
+* **admin:** Keep the user, project and group caches coherent with writes (DEV-8508) ([6d32d1f](https://github.com/dasch-swiss/dsp-api/commit/6d32d1ff7aeef3423329caad54580de9180eee97))
+* **admin:** Serve no stale cached user after a user IRI replacement (DEV-8599) ([0b33b90](https://github.com/dasch-swiss/dsp-api/commit/0b33b901d8c5ff71150ca3af43aef2b33d93a444))
+* **deps:** Pin Jackson 3 at 3.2.4, past seven advisories ([0c45365](https://github.com/dasch-swiss/dsp-api/commit/0c453653e824b6b47ff982195722486b97ce292f))
+* **resources:** End the read of a resource whose region previews form a cycle (DEV-8585) ([65e7857](https://github.com/dasch-swiss/dsp-api/commit/65e7857cc2428aa5e99382fc643639444a81db91))
+* **security,ingest:** Keep a logged-out token rejected until it expires (DEV-8595) ([80028a4](https://github.com/dasch-swiss/dsp-api/commit/80028a47a34e26371648f05a27518d77fe567a1d))
+* **standoff:** Answer 400, not 500, for client errors in standoff mappings (DEV-8606) ([9932111](https://github.com/dasch-swiss/dsp-api/commit/993211188600f8835c54846f75176ac661e4a422))
+
 ## [41.4.1](https://github.com/dasch-swiss/dsp-api/compare/v41.4.0...v41.4.1) (2026-12-15)
 
 
