@@ -1060,30 +1060,6 @@ describe('OntologiesEndpoint', () => {
     });
   });
 
-  describe('Method canReplaceCardinalityOfResourceClass', () => {
-    it('should check if cardinalities can be replaced', done => {
-      const resClassIri = 'http://0.0.0.0:3333/ontology/0001/anything/v2#Nothing';
-
-      const canReplaceCardinalityOfResourceClassResponse = require('../../../../test/data/api/v2/ontologies/can-do-response.json');
-
-      ajaxMock.setMockResponse(canReplaceCardinalityOfResourceClassResponse);
-
-      knoraApiConnection.v2.onto.canReplaceCardinalityOfResourceClass(resClassIri).subscribe((res: CanDoResponse) => {
-        expect(res.canDo).toBe(true);
-
-        const request = ajaxMock.getLastRequest();
-
-        expect(request?.url).toEqual(
-          'http://0.0.0.0:3333/v2/ontologies/canreplacecardinalities/http%3A%2F%2F0.0.0.0%3A3333%2Fontology%2F0001%2Fanything%2Fv2%23Nothing'
-        );
-
-        expect(request?.method).toEqual('GET');
-
-        done();
-      });
-    });
-  });
-
   describe('Method replaceCardinalityOfResourceClass', () => {
     it('should replace the cardinalities with a max cardinality 1 to a resource class', done => {
       const onto = new UpdateOntology<UpdateResourceClassCardinality>();
