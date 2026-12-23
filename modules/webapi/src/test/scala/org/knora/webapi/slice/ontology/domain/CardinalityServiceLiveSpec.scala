@@ -14,7 +14,6 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.common.KnoraIris.*
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.service.IriConverter
@@ -173,7 +172,6 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
   private val commonLayers = ZLayer.makeSome[Ref[Dataset], CardinalityService & OntologyCacheFake](
     CardinalityService.layer,
     IriConverter.layer,
-    IriService.layer,
     OntologyCacheFake.emptyCache,
     OntologyRepoLive.layer,
     PredicateRepositoryLive.layer,

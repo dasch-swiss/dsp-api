@@ -7,6 +7,7 @@ package org.knora.webapi.e2e.v2
 
 import org.junit.runner.RunWith
 import sttp.client4.UriContext
+import sttp.model.StatusCode
 import zio.*
 import zio.json.*
 import zio.test.*
@@ -1582,10 +1583,14 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         newLastModDate.isAfter(oldLastModDate),
       )
     },
-    test("determine that a class's cardinalities can be changed") {
-      val classIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Nothing"
+    test("determine that the cardinality of a property on an unused class can be changed") {
+      val classIri    = "http://0.0.0.0:3333/ontology/0001/anything/v2#Nothing"
+      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasNothingness"
       TestApiClient
-        .getJsonLdDocument(uri"/v2/ontologies/canreplacecardinalities/$classIri", anythingAdminUser)
+        .getJsonLdDocument(
+          uri"/v2/ontologies/canreplacecardinalities/$classIri?propertyIri=$propertyIri&newCardinality=1",
+          anythingAdminUser,
+        )
         .flatMap(_.assert200)
         .map(jsonLd => assertTrue(jsonLd.body.value(KA.CanDo).asInstanceOf[JsonLDBoolean].value))
     },
@@ -2452,12 +2457,26 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         .flatMap(_.assert200)
         .map(jsonLd => assertTrue(!jsonLd.body.value(KA.CanDo).asInstanceOf[JsonLDBoolean].value))
     },
-    test("verify that a class's cardinalities cannot be changed") {
-      val classIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing"
+    test("verify that a cardinality that existing resources violate cannot be set") {
+      val classIri    = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing"
+      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
       TestApiClient
-        .getJsonLdDocument(uri"/v2/ontologies/canreplacecardinalities/$classIri", anythingAdminUser)
+        .getJsonLdDocument(
+          uri"/v2/ontologies/canreplacecardinalities/$classIri?propertyIri=$propertyIri&newCardinality=1",
+          anythingAdminUser,
+        )
         .flatMap(_.assert200)
         .map(jsonLd => assertTrue(!jsonLd.body.value(KA.CanDo).asInstanceOf[JsonLDBoolean].value))
+    },
+    test("refuse to check a cardinality without a property or without the new cardinality") {
+      val classIri    = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing"
+      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
+      val check       = uri"/v2/ontologies/canreplacecardinalities/$classIri"
+      ZIO
+        .foreach(List(check, check.addParam("propertyIri", propertyIri), check.addParam("newCardinality", "1")))(
+          TestApiClient.getJsonLdDocument(_, anythingAdminUser).map(_.code),
+        )
+        .map(codes => assertTrue(codes.forall(_ == StatusCode.BadRequest)))
     },
     test("determine that a class cannot be deleted") {
       val thingIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing"

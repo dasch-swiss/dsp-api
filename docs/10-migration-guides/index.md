@@ -57,6 +57,16 @@ Instead, use `GET /admin/lists/{listIri}/info`
 as described [in the lists api documentation](../03-endpoints/api-admin/lists.md#get-list-info).
 The response is the same.
 
+#### Cardinality Replacement Check
+
+The route `GET /v2/ontologies/canreplacecardinalities/{classIri}`
+requires the query parameters `propertyIri` and `newCardinality`.
+The check without them, which only told whether the class is in use, has been removed:
+a request that lacks one of them is answered with `400 Bad Request`.
+
+Use `GET /v2/ontologies/canreplacecardinalities/{classIri}?propertyIri={propertyIri}&newCardinality=[0-1|1|1-n|0-n]`
+as described [in the ontology documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
+
 ### v54 to v55: Removal of the project Active/Inactive concept
 
 The project `status` field and the soft-delete endpoint `DELETE /admin/projects/iri/{iri}` are removed.
@@ -173,14 +183,6 @@ All authentication methods other than the bearer token are deprecated.
 This includes DSP-API and Sipi.
 For more information, see the [Authentication](../03-endpoints/api-v2/authentication.md) page
 and the [SIPI documentation](../06-sipi/sipi-and-dsp-api.md#authentication-of-users-with-sipi).
-
-### Cardinality Replacement Check
-
-The unparametrised check if it is possible to replace a cardinality of a property on a resource class is deprecated.
-Instead of `/v2/ontologies/canreplacecardinalities/{classIRI}`,
-use `/v2/ontologies/canreplacecardinalities/{classIRI}?propertyIri={propertyIRI}&newCardinality=[0-1|1|1-n|0-n]`.
-
-For more information, see [the api documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
 
 ### `fileValueHasExternalUrl`
 

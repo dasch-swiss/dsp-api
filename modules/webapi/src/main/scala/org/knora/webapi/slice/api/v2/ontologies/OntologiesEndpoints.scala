@@ -170,24 +170,20 @@ final class OntologiesEndpoints(baseEndpoints: BaseEndpoints) {
     .projectAdminPolicyEndpoint(adminProjectFrom)
     .get
     .in(base / "canreplacecardinalities" / resourceClassIriPath)
-    .in(query[Option[IriDto]]("propertyIri"))
+    .in(query[IriDto]("propertyIri").description("The property whose cardinality is to be set."))
     .in(
-      query[Option[String]]("newCardinality")
+      query[String]("newCardinality")
         .description(
-          "The new cardinality to be set for the property, must be provided when propertyIri is given. " +
+          "The new cardinality to be set for the property. " +
             "Valid values are: " + Cardinality.allCardinalities.mkString(", "),
         )
-        .example(Some(Cardinality.AtLeastOne.toString)),
+        .example(Cardinality.AtLeastOne.toString),
     )
     .in(ApiV2.Inputs.formatOptions)
     .out(ApiV2.Outputs.stringBodyFormatted)
     .out(ApiV2.Outputs.contentTypeHeader)
     .description(
-      "If only a class IRI is provided, this endpoint checks if any cardinality of any of the class properties can " +
-        "be replaced. " +
-        "If a property IRI and a new cardinality are provided, it checks if the cardinality can be set for the property " +
-        "on the specific class. " +
-        "Fails if not both a property IRI and a new cardinality is provided. " +
+      "Checks if the new cardinality can be set for the property on the class. " +
         "Fails if the user does not have write access to the ontology of the class. " + adminRequirement,
     )
 

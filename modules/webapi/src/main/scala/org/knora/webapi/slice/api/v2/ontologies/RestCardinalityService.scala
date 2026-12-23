@@ -11,7 +11,6 @@ import zio.ZIO
 import zio.ZLayer
 
 import dsp.errors.BadRequestException.invalidQueryParamValue
-import dsp.errors.BadRequestException.missingQueryParamValue
 import dsp.errors.NotFoundException
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.KnoraApiV2PrefixExpansion
 import org.knora.webapi.messages.util.rdf.JsonLDArray
@@ -30,8 +29,6 @@ import org.knora.webapi.slice.common.api.ProjectCandidate
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 import org.knora.webapi.slice.ontology.domain.service.CardinalityService
-import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanReplaceCardinalityCheckResult
-import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanReplaceCardinalityCheckResult.CanReplaceCardinalityCheckResult
 import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanSetCardinalityCheckResult
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
@@ -43,32 +40,6 @@ final class RestCardinalityService(
 ) {
 
   private val canSetResponsePrefix: String = s"${KnoraApiV2PrefixExpansion}canSetCardinality"
-
-  def canChangeCardinality(
-    classIri: String,
-    candidate: ProjectCandidate,
-    propertyIri: Option[String],
-    newCardinality: Option[String],
-  ): Task[CanDoResponseV2] =
-    (propertyIri, newCardinality) match {
-      case (None, Some(_))                           => ZIO.fail(missingQueryParamValue(propertyIriKey))
-      case (Some(_), None)                           => ZIO.fail(missingQueryParamValue(newCardinalityKey))
-      case (None, None)                              => canReplaceCardinality(classIri, candidate)
-      case (Some(propertyIri), Some(newCardinality)) =>
-        canSetCardinality(classIri, propertyIri, newCardinality, candidate)
-    }
-
-  def canReplaceCardinality(classIri: String, candidate: ProjectCandidate): Task[CanDoResponseV2] =
-    for {
-      classIri <- iriConverter.asResourceClassIri(classIri).orElseFail(invalidQueryParamValue(classIriKey))
-      _        <- authorizeForClass(candidate, classIri)
-      result   <- cardinalityService.canReplaceCardinality(classIri.smartIri)
-    } yield toCanDoResponseV2(result)
-
-  private def toCanDoResponseV2(result: CanReplaceCardinalityCheckResult): CanDoResponseV2 = result match {
-    case CanReplaceCardinalityCheckResult.Success          => CanDoResponseV2.yes
-    case failure: CanReplaceCardinalityCheckResult.Failure => CanDoResponseV2.no(failure.reason)
-  }
 
   private def authorizeForClass(candidate: ProjectCandidate, classIri: ResourceClassIri): Task[ProjectAdminGrant] =
     for {

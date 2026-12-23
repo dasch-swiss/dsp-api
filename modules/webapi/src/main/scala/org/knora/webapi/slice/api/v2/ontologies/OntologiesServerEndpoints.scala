@@ -18,7 +18,7 @@ final class OntologiesServerEndpoints(endpoints: OntologiesEndpoints, restServic
     endpoints.getOntologiesMetadataProjects.zServerLogic(restService.getOntologyMetadataByProjects),
     endpoints.getOntologyPathSegments.serverLogic(restService.dereferenceOntologyIri),
     endpoints.getOntologiesAllentities.serverLogic(restService.getOntologyEntities),
-    endpoints.getOntologiesCanreplacecardinalities.serverLogic(restService.canChangeCardinality),
+    endpoints.getOntologiesCanreplacecardinalities.serverLogic(restService.canSetCardinality),
     endpoints.getOntologiesClassesIris.serverLogic(restService.findClassByIri),
     endpoints.getOntologiesCandeleteclass.serverLogic(restService.canDeleteClass),
     endpoints.getOntologiesProperties.serverLogic(restService.findPropertyByIri),
