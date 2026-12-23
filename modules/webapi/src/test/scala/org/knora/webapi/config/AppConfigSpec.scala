@@ -12,6 +12,7 @@ import zio.ZIO
 import zio.config.*
 import zio.config.typesafe.TypesafeConfigProvider
 import zio.test.Spec
+import zio.test.TestResult
 import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
 
@@ -23,7 +24,7 @@ import org.knora.webapi.slice.admin.domain.model.PasswordStrength
 @RunWith(classOf[DspZTestJUnitRunner])
 class AppConfigSpec extends ZIOSpecDefault {
 
-  def spec: Spec[Any, Nothing] = suite("ApplicationConfigSpec")(
+  def spec: Spec[Any, Any] = suite("ApplicationConfigSpec")(
     test("successfully provide the application configuration") {
       for {
         appConfig       <- ZIO.service[AppConfig]
@@ -32,6 +33,8 @@ class AppConfigSpec extends ZIOSpecDefault {
         serviceIdentity <- ZIO.service[ServiceIdentityConfig]
       } yield {
         assertTrue(
+          appConfig.storage.dir == "/tmp/webapi_tmp",
+          appConfig.storage.exportBudget.bytes == 200_000_000_000L,
           appConfig.sipi.timeout == Duration.ofSeconds(120),
           appConfig.knoraApi.shutdown.drainBudget == Duration.ofSeconds(10),
           appConfig.knoraApi.shutdown.gracefulShutdownTimeout == Duration.ofSeconds(5),
@@ -69,6 +72,30 @@ class AppConfigSpec extends ZIOSpecDefault {
         )
       }
     }.provideLayer(AppConfig.layer),
+    test("reject a storage location that is blank or relative") {
+      for {
+        blank    <- loadAppConfigWith("app.storage.dir = \"\"").exit
+        relative <- loadAppConfigWith("app.storage.dir = \"storage\"").exit
+      } yield assertTrue(blank.isFailure, relative.isFailure)
+    },
+    test("take a blank export budget for the default, and accept zero") {
+      for {
+        default <- loadAppConfigWith("")
+        blank   <- ZIO.foreach(List("", "  "))(value => loadAppConfigWith(s"app.storage.export-budget = \"$value\""))
+        zero    <- loadAppConfigWith("app.storage.export-budget = 0")
+      } yield assertTrue(
+        blank.forall(_.storage.exportBudget == default.storage.exportBudget),
+        zero.storage.exportBudget.bytes == 0L,
+      )
+    },
+    test("reject an export budget that is not a size, with a message that says what is expected") {
+      ZIO
+        .foreach(List("-1 GB", "200", "plenty"))(value =>
+          loadAppConfigWith(s"app.storage.export-budget = \"$value\"").flip
+            .map(e => assertTrue(e.toString.contains(s"'$value' is not a size with a unit"))),
+        )
+        .map(TestResult.allSuccesses(_))
+    },
     test("reject a view-restrictions count timeout that is not positive") {
       loadAppConfigWith("app.triplestore.view-restrictions-count-timeout = 0 seconds").exit
         .map(exit => assertTrue(exit.isFailure))

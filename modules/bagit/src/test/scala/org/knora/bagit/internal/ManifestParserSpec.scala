@@ -6,6 +6,7 @@
 package org.knora.bagit.internal
 
 import org.junit.runner.RunWith
+import zio.*
 import zio.test.*
 
 import org.knora.bagit.domain.PayloadPath
@@ -38,6 +39,22 @@ class ManifestParserSpec extends ZIOSpecDefault {
       val lines  = List("abcdef1234567890  data/file.txt", "", "  ", "1234567890abcdef  data/other.txt")
       val result = ManifestParser.parseAll(lines)
       assertTrue(result.toOption.map(_.length).contains(2))
+    },
+    test("parseAll parses 200,000 lines in seconds and keeps their order") {
+      val lines  = (1 to 200_000).map(i => s"abcdef1234567890  data/assets/$i.jpx").toList
+      val result = ZIO.attemptBlockingInterrupt(ManifestParser.parseAll(lines))
+      result.map { r =>
+        val entries = r.toOption.get
+        assertTrue(
+          entries.size == 200_000,
+          PayloadPath.value(entries.head.path) == "data/assets/1.jpx",
+          PayloadPath.value(entries.last.path) == "data/assets/200000.jpx",
+        )
+      }
+    } @@ TestAspect.withLiveClock @@ TestAspect.timeout(20.seconds),
+    test("parseAll reports the first invalid line") {
+      val result = ManifestParser.parseAll(List("abcdef  data/a.txt", "first", "second"))
+      assertTrue(result.left.toOption.exists(_.message.contains("'first'")))
     },
     test("lowercase normalizes checksums") {
       val result = ManifestParser.parseLine("ABCDEF1234567890  data/file.txt")

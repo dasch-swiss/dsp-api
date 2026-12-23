@@ -85,6 +85,16 @@ class IngestModuleSpec extends ZIOSpecDefault {
         status <- getProjects(token)
       } yield assertTrue(status == Status.Unauthorized)
     },
+    test("puts ingest's temp folder into an empty storage location and creates it") {
+      ZIO.scoped {
+        for {
+          storage <- Files.createTempDirectoryScoped(None, List.empty).map(_ / "storage")
+          config  <- ZIO.serviceWith[AppConfig](c => c.copy(storage = c.storage.copy(dir = storage.toString)))
+          ingest  <- (ZLayer.succeed(config) >>> IngestModule.configLayer).build.map(_.get[StorageConfig])
+          exists  <- Files.isDirectory(ingest.tempPath)
+        } yield assertTrue(ingest.tempPath == storage / "ingest", exists)
+      }
+    },
   ).provide(layer, JwtServiceLive.layer) @@ TestAspect.withLiveClock
 }
 

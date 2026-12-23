@@ -31,6 +31,7 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
+import org.knora.webapi.util.StorageTemp
 import org.knora.webapi.util.ZScopedJavaIoStreams
 
 trait ProjectExportService {
@@ -110,14 +111,14 @@ final class ProjectExportServiceLive(
   private def trigExportFilePath(project: KnoraProject, tempDir: Path) = tempDir / s"${project.shortcode}.trig"
 
   override def exportProjectTriples(project: KnoraProject): Task[Path] =
-    Files
-      .createTempDirectory(Some(project.shortname.value), fileAttributes = Nil)
+    StorageTemp
+      .directory(project.shortname.value)
       .map(trigExportFilePath(project, _))
       .flatMap(exportProjectTriples(project, _))
 
   private def exportProjectTriples(project: KnoraProject, targetFile: Path): Task[Path] = ZIO.scoped {
     for {
-      tempDir         <- Files.createTempDirectoryScoped(Some(project.shortname.value), fileAttributes = Nil)
+      tempDir         <- StorageTemp.directoryScoped(project.shortname.value)
       ontologyAndData <- downloadOntologyAndData(project, tempDir)
       adminData       <- downloadProjectAdminData(project.id, tempDir)
       permissionData  <- downloadPermissionData(project, tempDir)

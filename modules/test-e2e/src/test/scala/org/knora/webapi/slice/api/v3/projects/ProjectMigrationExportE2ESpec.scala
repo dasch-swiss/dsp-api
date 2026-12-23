@@ -85,7 +85,6 @@ class ProjectMigrationExportE2ESpec extends E2EZSpec {
     },
     test("trigger export, poll until completed, download and validate BagIt zip") {
       for {
-        // Trigger export (cleaning up any existing export from a previous run, since state is now persistent)
         taskStatus <- triggerExport(projectIri, includeAdmin = true)
         exportId    = taskStatus.id
 
@@ -117,6 +116,8 @@ class ProjectMigrationExportE2ESpec extends E2EZSpec {
       } yield assertTrue(
         // status
         completed.status == DataTaskStatus.Completed,
+        completed.includesAssets.contains(true),
+        completed.sizeInBytes.contains(zipBytes.length.toLong),
         // payload files
         payloadPaths.exists(p => p.startsWith("rdf/ontology") && p.endsWith(".nq")),
         payloadPaths.contains("rdf/data.nq"),
@@ -131,11 +132,20 @@ class ProjectMigrationExportE2ESpec extends E2EZSpec {
         additional("Source-Server") == apiConfig.externalHost,
       )
     },
+    test("a finished export stays beside one with other options and goes once one with the same options has completed") {
+      withCompletedExport(projectIri, skipAssets = true) { first =>
+        withCompletedExport(projectIri, skipAssets = true, includeAdmin = true) { other =>
+          for {
+            before <- listExports
+            after  <- withCompletedExport(projectIri, skipAssets = true)(second => listExports.map((second, _)))
+          } yield assertTrue(
+            before.map(_.id).filter(Set(first, other)) == List(other, first),
+            after._2.map(_.id).filter(Set(first, other, after._1)) == List(after._1, other),
+          )
+        }
+      }
+    },
     test("serve and delete an export through a project IRI that does not resolve (DEV-6766)") {
-      // The export slot is server-wide and status/delete/download resolve the task by its id alone, so an
-      // unresolvable project IRI in the path must not block them. Gating them on project existence made the export
-      // of an erased project unreachable, wedging the slot for every project. A never-existing IRI reproduces the
-      // erased-project condition without mutating the shared incunabula fixture.
       val ghostProjectIri = "http://rdfh.ch/projects/0000000000000000000000"
       for {
         taskStatus <- triggerExport(projectIri)
@@ -149,7 +159,6 @@ class ProjectMigrationExportE2ESpec extends E2EZSpec {
         downloadedBytes <- downloadExport(ghostProjectIri, exportId)
         deleteResponse  <- deleteExportResponse(ghostProjectIri, exportId)
 
-        // The slot is empty again: the deleted task is gone, and a new export can be created.
         statusAfterDelete <- TestApiClient.getJson[Json](
                                uri"/v3/projects/$ghostProjectIri/exports/${exportId.value}",
                                rootUser,

@@ -33,7 +33,6 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -72,6 +71,7 @@ import org.knora.webapi.slice.common.jena.RdfDataMgr
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.store.iiif.api.FileMetadataSipiResponse
 import org.knora.webapi.store.iiif.api.SipiService
+import org.knora.webapi.util.StorageTemp
 
 final case class TransformerError(message: String)
 
@@ -111,7 +111,7 @@ final class OntologyTransformer(
    */
   private[ontology] def toInternalSchema(rdf: Path): ZIO[Scope, TransformerError, Path] =
     (for {
-      nq <- tempFile("onto-transformer-", ".nq")
+      nq <- StorageTemp.fileScoped("onto-transformer-", ".nq")
       _  <- ZIO.attemptBlocking {
              val in = new BufferedInputStream(new FileInputStream(rdf.toFile))
              try {
@@ -152,7 +152,7 @@ final class OntologyTransformer(
       // pass derives valueHasString. It is a real effect (it fetches file metadata from dsp-ingest).
       _    <- convertFileValues(model, ctx)
       _    <- ZIO.attempt(addValueHasString(model))
-      kb   <- tempFile("onto-transformer-kb-", ".nq")
+      kb   <- StorageTemp.fileScoped("onto-transformer-kb-", ".nq")
       graph = ProjectService.projectDataNamedGraphV2(ctx.attachedToProject)
       _    <- writeNQuads(model, graph.value, kb)
     } yield kb)
@@ -169,19 +169,6 @@ final class OntologyTransformer(
         finally os.close()
       } finally dataset.close()
     }
-
-  /**
-   * A temp file under the configured `tmpDatadir`, scoped to the surrounding `Scope`: created on acquire, deleted on
-   * release.
-   */
-  private def tempFile(prefix: String, suffix: String): ZIO[Scope, Throwable, Path] =
-    for {
-      dir  <- AppConfig.config(_.tmpDatadir).map(Path.of(_))
-      _    <- ZIO.attemptBlocking(Files.createDirectories(dir))
-      file <- ZIO.acquireRelease(ZIO.attemptBlocking(Files.createTempFile(dir, prefix, suffix)))(p =>
-                ZIO.attemptBlocking(Files.deleteIfExists(p)).ignore,
-              )
-    } yield file
 
   /**
    * Synthesise the cardinality-1 `knora-base` metadata on every resource. Resources are identified by IRI

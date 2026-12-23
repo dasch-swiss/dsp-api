@@ -302,7 +302,7 @@ class BagReaderSpec extends ZIOSpecDefault {
         } yield assertTrue(bag.version == "1.0", bag.manifests.nonEmpty)
       }
     },
-    test("rejects bag with manifest file larger than maxTagFileSize") {
+    test("rejects bag with manifest file larger than maxPayloadManifestBytes") {
       ZIO.scoped {
         for {
           tempDir <- Files.createTempDirectoryScoped(Some("bagit-large-manifest-test"), Seq.empty)
@@ -319,11 +319,11 @@ class BagReaderSpec extends ZIOSpecDefault {
                          "data/file1.txt"      -> "content",
                        ),
                      )
-          result <- BagReader.readFromZip(zipPath, maxTagFileSize = 100).either
+          result <- BagReader.readFromZip(zipPath, ExtractionLimits(maxPayloadManifestBytes = 100)).either
         } yield assertTrue(result.isLeft, result.left.exists(_.isInstanceOf[BagItError.FileTooLarge]))
       }
     },
-    test("rejects bag with bag-info.txt larger than maxTagFileSize") {
+    test("rejects bag with bag-info.txt larger than maxTagFileBytes") {
       ZIO.scoped {
         for {
           tempDir <- Files.createTempDirectoryScoped(Some("bagit-large-baginfo-test"), Seq.empty)
@@ -338,7 +338,7 @@ class BagReaderSpec extends ZIOSpecDefault {
                          "data/file.txt"       -> "content",
                        ),
                      )
-          result <- BagReader.readFromZip(zipPath, maxTagFileSize = 100).either
+          result <- BagReader.readFromZip(zipPath, ExtractionLimits(maxTagFileBytes = 100)).either
         } yield assertTrue(result.isLeft, result.left.exists(_.isInstanceOf[BagItError.FileTooLarge]))
       }
     },

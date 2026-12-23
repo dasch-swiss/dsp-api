@@ -10,7 +10,6 @@ import zio.UIO
 import zio.ZIO
 import zio.ZLayer
 
-import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -25,10 +24,9 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.upgrade.RepositoryUpdatePlan.PluginForKnoraBaseVersion
 import org.knora.webapi.store.triplestore.upgrade.plugins.MigrateOnlyBuiltInGraphs
 import org.knora.webapi.util.FileUtil
+import org.knora.webapi.util.StorageTemp
 
 final case class RepositoryUpdater(triplestoreService: TriplestoreService) {
-
-  private val tmpDirNamePrefix: String = "knora"
 
   /**
    * Updates the repository, if necessary, to work with the current version of DSP-API.
@@ -50,7 +48,6 @@ final case class RepositoryUpdater(triplestoreService: TriplestoreService) {
                } getOrElse {
                  s"Repository not up to date. Found: None, Required: $KnoraBaseVersion"
                })
-          _            <- deleteTmpDirectories()
           updatePlugins = selectPluginsForNeededUpdates(versionMaybe)
           _            <-
             ZIO.logInfo(
@@ -59,17 +56,6 @@ final case class RepositoryUpdater(triplestoreService: TriplestoreService) {
           result <- updateRepositoryWithSelectedPlugins(updatePlugins)
         } yield result
     }
-
-  /**
-   * Deletes directories inside tmp directory starting with `tmpDirNamePrefix`.
-   */
-  private def deleteTmpDirectories(): UIO[Unit] = {
-    val rootDir        = new File("/tmp/")
-    val getTmpToDelete = rootDir.listFiles.filter(_.getName.startsWith(tmpDirNamePrefix))
-    ZIO.foreach(getTmpToDelete) { dir =>
-      zio.nio.file.Files.deleteRecursive(zio.nio.file.Path(dir.getPath))
-    }
-  }.unit.orDie
 
   /**
    * Retrieves the `knora-base:ontologyVersion` version from the repository.
@@ -126,7 +112,7 @@ final case class RepositoryUpdater(triplestoreService: TriplestoreService) {
     }
     (for {
       // The file to save the repository in.
-      dir                             <- ZIO.attempt(Files.createTempDirectory(tmpDirNamePrefix))
+      dir                             <- StorageTemp.directory("repository-upgrade").map(_.toFile.toPath)
       graphsBeforeMigrationFile       <- createEmptyFile("downloaded-repository.nq", dir)
       graphsWithAppliedMigrationsFile <- createEmptyFile("transformed-repository.nq", dir)
 

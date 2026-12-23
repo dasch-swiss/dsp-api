@@ -26,7 +26,6 @@ import org.knora.webapi.testservices.TestApiClient
 
 /**
  * Helpers for E2E specs that drive the project export endpoints (`/v3/projects/{iri}/exports`) as root.
- * The export slot is server-wide: [[triggerExport]] deletes a stale export left by an earlier run before it retries.
  */
 object ProjectExportTestSupport {
 
@@ -43,7 +42,6 @@ object ProjectExportTestSupport {
   def deleteExport(projectIri: String, id: DataTaskId): URIO[TestApiClient, Unit] =
     deleteExportResponse(projectIri, id).ignore
 
-  /** Triggers an export of `projectIri`; an export already holding the slot is deleted and the trigger repeated once. */
   def triggerExport(
     projectIri: String,
     skipAssets: Boolean = false,
@@ -59,10 +57,10 @@ object ProjectExportTestSupport {
           first    <- json.errors.headOption
           id       <- first.details.get("id")
         } yield id
-        ZIO.foreachDiscard(existingId)(id => deleteExport(projectIri, DataTaskId.unsafeFrom(id))) *>
+        ZIO.foreachDiscard(existingId)(id => awaitAndDeleteExport(projectIri, DataTaskId.unsafeFrom(id))) *>
           trigger.flatMap { retried =>
             if (retried.code == StatusCode.Conflict)
-              ZIO.fail(failure(s"Export of $projectIri still conflicts after deleting the existing export"))
+              ZIO.fail(failure(s"Export of $projectIri still conflicts after the running export has ended"))
             else ZIO.fromEither(retried.body).mapError(failure)
           }
       } else ZIO.fromEither(response.body).mapError(failure)
@@ -121,6 +119,11 @@ object ProjectExportTestSupport {
       .retry(pollSchedule)
       .ignore *> deleteExport(projectIri, id)
 
+  def listExports: RIO[TestApiClient, List[DataTaskStatusResponse]] =
+    TestApiClient
+      .getJson[List[DataTaskStatusResponse]](uri"/v3/projects/exports", rootUser)
+      .flatMap(r => ZIO.fromEither(r.body).mapError(failure))
+
   /** Downloads the export zip of `id`, requested through the path of `projectIri`. */
   def downloadExport(projectIri: String, id: DataTaskId): RIO[AppConfig & ScopeResolver & JwtService, Array[Byte]] =
     ZIO.scoped {
@@ -152,6 +155,9 @@ object ProjectExportTestSupport {
 
   /** Validates the bag and returns the content of each payload file by its path below `data/`. */
   def readPayload(zipBytes: Array[Byte]): Task[Map[String, String]] =
+    readPayloadBytes(zipBytes).map(_.map { case (path, content) => path -> new String(content.toArray, "UTF-8") })
+
+  def readPayloadBytes(zipBytes: Array[Byte]): Task[Map[String, Chunk[Byte]]] =
     ZIO.scoped {
       for {
         tempDir       <- Files.createTempDirectoryScoped(Some("export-payload"), Seq.empty)
@@ -159,9 +165,7 @@ object ProjectExportTestSupport {
         _             <- Files.writeBytes(zipPath, Chunk.fromArray(zipBytes))
         result        <- BagIt.readAndValidateZip(zipPath, Some(tempDir)).mapError(e => failure(s"Invalid export zip: $e"))
         (bag, bagRoot) = result
-        contents      <- ZIO.foreach(bag.payloadFiles)(p =>
-                      Files.readAllBytes(bagRoot / "data" / p.value).map(b => p.value -> new String(b.toArray, "UTF-8")),
-                    )
+        contents      <- ZIO.foreach(bag.payloadFiles)(p => Files.readAllBytes(bagRoot / "data" / p.value).map(p.value -> _))
       } yield contents.toMap
     }
 }

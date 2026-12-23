@@ -46,28 +46,56 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
   private case class TestEnv(
     service: ProjectMigrationExportService,
     storage: ProjectMigrationStorageService,
-    exportProjectCalled: Ref[Boolean],
+    ingestCalled: Ref[Boolean],
     selectResultRef: Ref[SparqlSelectResult],
     constructRdfRef: Ref[String],
     capturedConstructQueryRef: Ref[Option[String]],
+    hasAssets: Ref[Boolean],
+    whilePacking: Ref[Task[Unit]],
+    usableBytes: Ref[List[Long]],
   )
 
   private val configLayer: ULayer[Unit] = TestAppConfig.layer()
 
-  private def stubDspIngestClient(exportProjectCalled: Ref[Boolean]): DspIngestClient = new DspIngestClient {
-    override def getAssetInfo(shortcode: Shortcode, assetId: AssetId): Task[AssetInfoResponse] =
-      ZIO.die(new UnsupportedOperationException("not used in export tests"))
-    override def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]] =
-      ZIO.die(new UnsupportedOperationException("not used in export tests"))
-    override def exportProject(shortcode: Shortcode, outputFile: Path): Task[Option[Path]] =
-      // A sizeable, highly-compressible stand-in for the inner assets.zip (1 MB of zeros). This makes the
-      // outer-bag compression-policy assertions non-vacuous: were it re-compressed, its size would collapse.
-      exportProjectCalled.set(true) *> Files.createDirectories(outputFile.parent.get) *>
-        Files.writeBytes(outputFile, Chunk.fromArray(new Array[Byte](1024 * 1024))).as(Some(outputFile))
-    override def eraseProject(shortcode: Shortcode): Task[Unit] =
-      ZIO.die(new UnsupportedOperationException("not used in export tests"))
-    override def importProject(shortcode: Shortcode, fileToImport: Path): Task[Path] =
-      ZIO.die(new UnsupportedOperationException("not used in export tests"))
+  private val assetsSize = 1024L * 1024L
+
+  private val rdf = Chunk.fromArray("<http://s> <http://p> <http://o> <http://g> .\n".getBytes)
+
+  private val assetFiles: Map[String, Chunk[Byte]] = Map(
+    "aa/bb/image.jpx" -> Chunk.fromArray(new Array[Byte](assetsSize.toInt)),
+    "aa/bb/.hidden"   -> Chunk[Byte](1, 2, 3),
+  )
+
+  private def stubDspIngestClient(
+    ingestCalled: Ref[Boolean],
+    hasAssets: Ref[Boolean],
+    whilePacking: Ref[Task[Unit]],
+  ): DspIngestClient = new DspIngestClient {
+    private def unused = ZIO.die(new UnsupportedOperationException("not used in export tests"))
+
+    override def getAssetInfo(shortcode: Shortcode, assetId: AssetId): Task[AssetInfoResponse]   = unused
+    override def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]]                      = unused
+    override def assetsSizeInBytes(shortcode: Shortcode): Task[Long]                             = ZIO.succeed(assetsSize)
+    override def withAssetFolder[A](shortcode: Shortcode)(use: Option[Path] => Task[A]): Task[A] =
+      ZIO.scoped {
+        for {
+          _      <- ingestCalled.set(true)
+          folder <- Files.createTempDirectoryScoped(Some("assets"), Seq.empty)
+          _      <- ZIO.foreachDiscard(assetFiles) { case (name, content) =>
+                 Files.createDirectories((folder / name).parent.get) *> Files.writeBytes(folder / name, content)
+               }
+          has    <- hasAssets.get
+          result <- use(Option.when(has)(folder))
+          _      <- whilePacking.get.flatten
+        } yield result
+      }
+    override def eraseProject(shortcode: Shortcode): Task[Unit]                                                   = unused
+    override def assetsBaseFolder: UIO[Path]                                                                      = unused
+    override def ensureAssetsPlaceable(shortcode: Shortcode, projectIri: KnoraProject.ProjectIri): Task[Unit]     = unused
+    override def placeAssets(shortcode: Shortcode, projectIri: KnoraProject.ProjectIri, source: Path): Task[Unit] =
+      unused
+    override def confirmAssets(shortcode: Shortcode, projectIri: KnoraProject.ProjectIri): Task[Unit] = unused
+    override def clearImportMarker(shortcode: Shortcode): Task[Unit]                                  = unused
   }
 
   private def stubTriplestoreService(
@@ -96,8 +124,9 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
       graphIri: InternalIri,
       outputFile: Path,
       outputFormat: QuadFormat,
-    ): Task[Unit]                                                                                                   = ZIO.unit
-    override def downloadGraph(graphIri: InternalIri, outputFile: Path, outputFormat: QuadFormat): Task[Unit]       = ZIO.unit
+    ): Task[Unit]                                                                                             = ZIO.unit
+    override def downloadGraph(graphIri: InternalIri, outputFile: Path, outputFormat: QuadFormat): Task[Unit] =
+      Files.writeBytes(outputFile, rdf)
     override def resetTripleStoreContent(rdfDataObjects: List[RdfDataObject], prependDefaults: Boolean): Task[Unit] =
       ZIO.unit
     override def dropDataGraphByGraph(): Task[Unit]                                                                   = ZIO.unit
@@ -144,15 +173,25 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
     SparqlSelectResult(SparqlSelectResultHeader(Seq.empty), SparqlSelectResultBody(Seq.empty))
 
   private val makeTestEnv: ZIO[Any, Nothing, TestEnv] = for {
-    exportProjectCalled       <- Ref.make[Boolean](false)
+    ingestCalled              <- Ref.make[Boolean](false)
     selectResultRef           <- Ref.make[SparqlSelectResult](emptySelectResult)
     constructRdfRef           <- Ref.make[String]("")
     capturedConstructQueryRef <- Ref.make[Option[String]](None)
-    dspIngestClient            = stubDspIngestClient(exportProjectCalled)
-    triplestore                = stubTriplestoreService(selectResultRef, constructRdfRef, capturedConstructQueryRef)
-    ontologyRepo               = stubOntologyRepo
-    projectRepo               <- Ref.make[KnoraProject.ProjectIri => Task[Option[KnoraProject]]](_ => ZIO.none)
-    projectRepoStub            = new KnoraProjectRepo {
+    hasAssets                 <- Ref.make(true)
+    whilePacking              <- Ref.make[Task[Unit]](ZIO.unit)
+    usableBytesRef            <- Ref.make(List(Long.MaxValue))
+    diskSpace                  = new DiskSpace {
+                  def usableBytes(path: Path): IO[IOException, Long] = usableBytesRef.modify {
+                    case head :: Nil  => (head, List(head))
+                    case head :: tail => (head, tail)
+                    case Nil          => (0L, Nil)
+                  }
+                }
+    dspIngestClient = stubDspIngestClient(ingestCalled, hasAssets, whilePacking)
+    triplestore     = stubTriplestoreService(selectResultRef, constructRdfRef, capturedConstructQueryRef)
+    ontologyRepo    = stubOntologyRepo
+    projectRepo    <- Ref.make[KnoraProject.ProjectIri => Task[Option[KnoraProject]]](_ => ZIO.none)
+    projectRepoStub = new KnoraProjectRepo {
                         override def findById(id: KnoraProject.ProjectIri): Task[Option[KnoraProject]] =
                           projectRepo.get.flatMap(_(id))
                         override def findByShortcode(
@@ -167,14 +206,25 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
                       }
     projectService = KnoraProjectService(projectRepoStub, null, ontologyRepo)
     storage        = new ProjectMigrationStorageService()
-    persistence    = new DataTaskPersistence {
-                    def onChanged(task: CurrentDataTask): UIO[Unit] = ZIO.unit
-                    def onDeleted(taskId: DataTaskId): UIO[Unit]    = ZIO.unit
-                  }
-    taskStateRef <- Ref.make[Option[CurrentDataTask]](None)
-    taskState     = new DataTaskState(taskStateRef, persistence)
-    service       = new ProjectMigrationExportService(taskState, dspIngestClient, projectService, storage, triplestore)
-  } yield TestEnv(service, storage, exportProjectCalled, selectResultRef, constructRdfRef, capturedConstructQueryRef)
+    exports       <- ExportStore.make(Nil, storage, diskSpace, Long.MaxValue)
+    service        = new ProjectMigrationExportService(
+                dspIngestClient,
+                exports,
+                projectService,
+                storage,
+                triplestore,
+              )
+  } yield TestEnv(
+    service,
+    storage,
+    ingestCalled,
+    selectResultRef,
+    constructRdfRef,
+    capturedConstructQueryRef,
+    hasAssets,
+    whilePacking,
+    usableBytesRef,
+  )
 
   private def pollUntilDone(
     service: ProjectMigrationExportService,
@@ -190,6 +240,151 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
         }
       }
       .retry(Schedule.spaced(100.millis) && Schedule.recurs(100))
+
+  private def exportThenAnother(env: TestEnv): Task[(CurrentDataTask, Set[String], CurrentDataTask)] =
+    (for {
+      task      <- env.service.createExport(testProject, testCreator).mapError(Some(_))
+      result    <- pollUntilDone(env.service, task.id)
+      zipFile   <- env.storage.exportBagItZipPath(task.id)
+      files     <- Files.list(zipFile.parent.get).map(_.filename.toString).runCollect.asSomeError
+      _         <- env.usableBytes.set(List(Long.MaxValue))
+      next      <- env.service.createExport(testProject, testCreator, skipAssets = true).mapError(Some(_))
+      nextEnded <- pollUntilDone(env.service, next.id)
+      _         <- ZIO.foreachDiscard(List(task.id, next.id))(env.service.deleteExport(_).ignore)
+    } yield (result, files.toSet, nextEnded)).mapError(e => new RuntimeException(s"Unexpected failure: $e"))
+
+  private def failsWith(prepare: TestEnv => UIO[Unit])(message: String => Boolean): Task[TestResult] =
+    for {
+      env                  <- makeTestEnv
+      _                    <- prepare(env)
+      outcome              <- exportThenAnother(env)
+      (result, files, next) = outcome
+    } yield assertTrue(
+      result.isFailed,
+      result.errorMessage.exists(message),
+      files == Set("task.json"),
+      next.isCompleted,
+    )
+
+  private def whilePacking(effect: Task[Unit])(env: TestEnv): UIO[Unit] = env.whilePacking.set(effect)
+
+  private val gib = 1024L * 1024L * 1024L
+
+  private val failureSuite =
+    suite("an export that does not succeed ends as failed, without files, and lets the next one run")(
+      test("on a typed failure") {
+        failsWith(whilePacking(ZIO.fail(new RuntimeException("boom"))))(_ == "boom")
+      },
+      test("on a defect") {
+        failsWith(whilePacking(ZIO.die(new IllegalStateException("a bug"))))(_ == "a bug")
+      },
+      test("on an interruption") {
+        failsWith(whilePacking(ZIO.interrupt))(_ == "The export was interrupted.")
+      },
+      test("when the disk runs full while writing, also as a defect") {
+        val full = new RuntimeException("wrapped", new IOException("No space left on device"))
+        ZIO
+          .foreach(List[Task[Unit]](ZIO.fail(full), ZIO.die(full)))(end =>
+            failsWith(whilePacking(end))(_.startsWith("The disk ran full")),
+          )
+          .map(TestResult.allSuccesses(_))
+      },
+      test("when its completion cannot be recorded, and the previous export of its kind stays") {
+        for {
+          env        <- makeTestEnv
+          previous   <- env.service.createExport(testProject, testCreator).orDieWith(e => new RuntimeException(s"$e"))
+          _          <- pollUntilDone(env.service, previous.id)
+          exportsDir <- env.storage.exportsDir
+          started    <- Promise.make[Nothing, DataTaskId]
+          blockWrite  = started.await.flatMap(id => Files.createDirectories(exportsDir / id.value / "task.json.tmp"))
+          _          <- whilePacking(blockWrite)(env)
+          task       <- env.service.createExport(testProject, testCreator).orDieWith(e => new RuntimeException(s"$e"))
+          _          <- started.succeed(task.id)
+          result     <- pollUntilDone(env.service, task.id)
+          files      <- Files.list(exportsDir / task.id.value).map(_.filename.toString).runCollect
+          kept       <- env.service.getExportStatus(previous.id).option
+          keptZip    <- env.storage.exportBagItZipPath(previous.id).flatMap(Files.exists(_))
+          _          <- ZIO.foreachDiscard(List(task.id, previous.id))(env.service.deleteExport(_).ignore)
+        } yield assertTrue(
+          result.isFailed,
+          result.errorMessage.isDefined,
+          files == Chunk("task.json"),
+          kept.exists(_.isCompleted),
+          keptZip,
+        )
+      },
+      test("when the assets do not fit, before anything is collected") {
+        for {
+          called <- Ref.make(false)
+          result <- failsWith(env =>
+                      env.usableBytes.set(List(gib + assetsSize - 1)) *> env.whilePacking.set(called.set(true)),
+                    )(m => m.contains("1.0 MiB") && m.contains("1.0 GiB are free"))
+          reached <- called.get
+        } yield result && assertTrue(!reached)
+      },
+      test("when the assets fit but not with the RDF, before the assets are exported") {
+        for {
+          called <- Ref.make(false)
+          result <- failsWith(env =>
+                      env.usableBytes.set(List(gib + assetsSize, gib + assetsSize + rdf.size - 1)) *> env.whilePacking
+                        .set(called.set(true)),
+                    )(_.startsWith("Not enough disk space"))
+          reached <- called.get
+        } yield result && assertTrue(!reached)
+      },
+    )
+
+  private val sizeSuite = suite("size and disk space")(
+    test("an export that just fits runs, and records its size and whether it holds assets") {
+      for {
+        env    <- makeTestEnv
+        _      <- env.usableBytes.set(List(gib + assetsSize, gib + assetsSize + rdf.size))
+        task   <- env.service.createExport(testProject, testCreator)
+        result <- pollUntilDone(env.service, task.id)
+        size   <- env.storage.exportBagItZipPath(task.id).flatMap(Files.size)
+        _      <- env.service.deleteExport(task.id).ignore
+      } yield assertTrue(
+        result.isCompleted,
+        result.sizeInBytes.contains(size),
+        task.includesAssets.contains(true),
+        result.includesAssets.contains(true),
+      )
+    },
+    test("when it does not fit, the oldest export makes room, before anything is collected and before packing") {
+      val fitsAssets                            = gib + assetsSize
+      def makesRoom(usable: Long => List[Long]) =
+        for {
+          env   <- makeTestEnv
+          old   <- env.service.createExport(testProject, testCreator, skipAssets = true)
+          _     <- pollUntilDone(env.service, old.id)
+          bytes <- env.storage.exportBagItZipPath(old.id).flatMap(Files.size)
+          _     <- env.usableBytes.set(usable(bytes) :+ Long.MaxValue)
+          task  <- env.service.createExport(testProject, testCreator)
+          ended <- pollUntilDone(env.service, task.id)
+          gone  <- env.service.getExportStatus(old.id).isFailure
+          _     <- env.service.deleteExport(task.id).ignore
+        } yield assertTrue(ended.isCompleted, gone)
+      for {
+        first  <- makesRoom(bytes => List(fitsAssets - bytes))
+        second <- makesRoom(bytes => List(fitsAssets, fitsAssets, fitsAssets + rdf.size - bytes))
+      } yield first && second
+    },
+    test("with skipAssets=true the assets need no space") {
+      for {
+        env    <- makeTestEnv
+        _      <- env.usableBytes.set(List(gib, gib + rdf.size))
+        task   <- env.service.createExport(testProject, testCreator, skipAssets = true)
+        result <- pollUntilDone(env.service, task.id)
+        _      <- env.service.deleteExport(task.id).ignore
+      } yield assertTrue(result.isCompleted, result.includesAssets.contains(false))
+    },
+    test("the usable space of a real folder is read") {
+      ZIO
+        .serviceWithZIO[DiskSpace](_.usableBytes(Path(java.lang.System.getProperty("java.io.tmpdir"))))
+        .provide(DiskSpace.layer)
+        .map(usable => assertTrue(usable > 0L))
+    },
+  )
 
   /** Reads a file from inside a BagIt zip and returns its contents as a UTF-8 string. */
   private def readBagFile(zipFile: Path, relPath: String): ZIO[Any, IOException | BagItError, String] =
@@ -212,6 +407,25 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
                       Files.readAllBytes(bagRoot / "data" / p.value).map(b => p.value -> new String(b.toArray, "UTF-8")),
                     )
       } yield contents.toMap
+    }
+
+  private def exportedAssets(
+    hasAssets: Boolean,
+    skipAssets: Boolean,
+  ): ZIO[Any, Any, (Map[String, Chunk[Byte]], List[String])] =
+    ZIO.scoped {
+      for {
+        env           <- makeTestEnv
+        _             <- env.hasAssets.set(hasAssets)
+        task          <- env.service.createExport(testProject, testCreator, skipAssets = skipAssets)
+        _             <- pollUntilDone(env.service, task.id)
+        result        <- env.storage.exportBagItZipPath(task.id).flatMap(BagIt.readAndValidateZip(_))
+        (bag, bagRoot) = result
+        assets         = bag.payloadFiles.map(_.value).filter(_.startsWith("assets/"))
+        files         <-
+          ZIO.foreach(assets)(name => Files.readAllBytes(bagRoot / "data" / name).map(name.stripPrefix("assets/") -> _))
+        _ <- env.service.deleteExport(task.id).ignore
+      } yield (files.toMap, bag.bagInfo.toList.flatMap(_.additionalFields).collect { case ("Assets", v) => v })
     }
 
   private val secretEmail = "secret.user@example.com"
@@ -258,75 +472,49 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
   }
 
   override def spec: Spec[Any, Any] = suite("ProjectMigrationExportService")(
-    test("export with skipAssets=false calls ingest exportProject") {
+    failureSuite,
+    sizeSuite,
+    test("export with skipAssets=false calls ingest for the assets") {
       for {
         env    <- makeTestEnv
         task   <- env.service.createExport(testProject, testCreator, skipAssets = false)
         result <- pollUntilDone(env.service, task.id)
-        called <- env.exportProjectCalled.get
+        called <- env.ingestCalled.get
         _      <- env.service.deleteExport(task.id).catchAllCause(_ => ZIO.unit)
       } yield assertTrue(
         result.status == DataTaskStatus.Completed,
         called,
       )
     },
-    test("export with skipAssets=true does not call ingest exportProject") {
+    test("export with skipAssets=true does not call ingest for the assets") {
       for {
         env    <- makeTestEnv
         task   <- env.service.createExport(testProject, testCreator, skipAssets = true)
         result <- pollUntilDone(env.service, task.id)
-        called <- env.exportProjectCalled.get
+        called <- env.ingestCalled.get
         _      <- env.service.deleteExport(task.id).catchAllCause(_ => ZIO.unit)
       } yield assertTrue(
         result.status == DataTaskStatus.Completed,
         !called,
       )
     },
-    test("export with skipAssets=true produces BagIt without assets directory") {
-      for {
-        env     <- makeTestEnv
-        task    <- env.service.createExport(testProject, testCreator, skipAssets = true)
-        result  <- pollUntilDone(env.service, task.id)
-        zipFile <- env.storage.exportBagItZipPath(task.id)
-        // Read the BagIt zip and check its payload
-        bagResult <- ZIO.scoped {
-                       Files.createTempDirectoryScoped(Some("verify-export"), Seq.empty).flatMap { tempDir =>
-                         BagIt.readAndValidateZip(zipFile, Some(tempDir)).map { case (_, bagRoot) =>
-                           val assetsDir = (bagRoot / "data" / "assets").toFile.exists()
-                           val rdfDir    = (bagRoot / "data" / "rdf").toFile.exists()
-                           (assetsDir, rdfDir)
-                         }
-                       }
-                     }
-        _ <- env.service.deleteExport(task.id).catchAllCause(_ => ZIO.unit)
-      } yield assertTrue(
-        result.status == DataTaskStatus.Completed,
-        !bagResult._1, // no assets directory
-        bagResult._2,  // rdf directory exists
-      )
-    },
-    test("export with skipAssets=false produces BagIt with assets directory") {
-      for {
-        env       <- makeTestEnv
-        task      <- env.service.createExport(testProject, testCreator, skipAssets = false)
-        result    <- pollUntilDone(env.service, task.id)
-        zipFile   <- env.storage.exportBagItZipPath(task.id)
-        bagResult <- ZIO.scoped {
-                       Files.createTempDirectoryScoped(Some("verify-export"), Seq.empty).flatMap { tempDir =>
-                         BagIt.readAndValidateZip(zipFile, Some(tempDir)).map { case (_, bagRoot) =>
-                           val assetsZip = (bagRoot / "data" / "assets" / "assets.zip").toFile.exists()
-                           val rdfDir    = (bagRoot / "data" / "rdf").toFile.exists()
-                           (assetsZip, rdfDir)
-                         }
-                       }
-                     }
-        _ <- env.service.deleteExport(task.id).catchAllCause(_ => ZIO.unit)
-      } yield assertTrue(
-        result.status == DataTaskStatus.Completed,
-        bagResult._1, // assets/assets.zip exists
-        bagResult._2, // rdf directory exists
-      )
-    },
+    suite("the assets in the bag")(
+      test("are individual files below data/assets/, and bag-info.txt says 'included'") {
+        exportedAssets(hasAssets = true, skipAssets = false).map { case (files, field) =>
+          assertTrue(files == assetFiles, field == List("included"))
+        }
+      },
+      test("are missing with skipAssets=true, and bag-info.txt says 'skipped'") {
+        exportedAssets(hasAssets = true, skipAssets = true).map { case (files, field) =>
+          assertTrue(files.isEmpty, field == List("skipped"))
+        }
+      },
+      test("are missing if ingest has none, and bag-info.txt says 'none'") {
+        exportedAssets(hasAssets = false, skipAssets = false).map { case (files, field) =>
+          assertTrue(files.isEmpty, field == List("none"))
+        }
+      },
+    ),
     test("an export holds no admin and permission files by default, in a valid bag, and queries no admin data") {
       for {
         env     <- makeTestEnv
@@ -364,7 +552,7 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
         payload("rdf/admin.nq").contains(secretHash),
       )
     },
-    test("export with skipAssets=false stores assets.zip and compresses rdf in the outer bag") {
+    test("export with skipAssets=false stores the assets and compresses rdf") {
       val ka         = "http://www.knora.org/ontology/knora-admin#"
       val projectIri = testProject.id.value
       // A sizeable, highly-compressible admin graph so the rdf compression assertion is non-vacuous.
@@ -388,11 +576,10 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
         zipFile                 <- env.storage.exportBagItZipPath(task.id)
         sizes                   <- zipEntrySizes(zipFile)
         _                       <- env.service.deleteExport(task.id).catchAllCause(_ => ZIO.unit)
-        (assetsSize, assetsComp) = sizes("data/assets/assets.zip")
+        (assetsSize, assetsComp) = sizes("data/assets/aa/bb/image.jpx")
         (rdfSize, rdfComp)       = sizes("data/rdf/admin.nq")
       } yield assertTrue(
         result.status == DataTaskStatus.Completed,
-        // assets/assets.zip is stored (DEFLATE level 0): compressed size ~= uncompressed size
         assetsComp >= assetsSize,
         assetsComp < assetsSize * 101 / 100,
         // rdf/admin.nq stays compressed: N-Quads shrink well under DEFLATE

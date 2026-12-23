@@ -331,13 +331,6 @@ case class ApplicationLockException(message: String) extends InternalServerExcep
 case class SparqlGenerationException(message: String) extends InternalServerException(message)
 
 /**
- * Indicates that an error occurred when trying to write a file to the disk.
- *
- * @param message a description of the error.
- */
-case class FileWriteException(message: String) extends InternalServerException(message)
-
-/**
  * Indicates that a request attempted to use a feature that has not yet been implemented.
  *
  * @param message a description of the error.
