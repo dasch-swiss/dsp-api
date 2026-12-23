@@ -45,6 +45,13 @@ export class MultipleViewerService {
     this.selectMode = remaining.length > 0;
   }
 
+  removeFromSelection(resourceIri: string) {
+    const selected = this._selectedResourcesSubject.getValue().filter(resource => resource.id === resourceIri);
+    if (selected.length > 0) {
+      this.removeResources(selected);
+    }
+  }
+
   selectOneResource(resource: ReadResource) {
     this._selectedResourcesSubject.next([resource]);
     this.selectMode = false;
