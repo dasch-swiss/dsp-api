@@ -1976,30 +1976,9 @@ Success:
 }
 ```
 
-!!! note
-    The following check is still available but deprecated - use the more detailed check above.  
-    This request is only checking if the class is in use. 
+Both query parameters are required; a request without one of them gets _400 Bad Request_.
 
-To check whether all class's cardinalities can be replaced:
-
-```text
-HTTP GET to http://host/v2/ontologies/canreplacecardinalities/CLASS_IRI
-```
-
-The response will look like this:
-
-```json
-{
-    "knora-api:canDo": false,
-    "@context": {
-        "knora-api": "http://api.knora.org/ontology/knora-api/v2#"
-    }
-}
-```
-
-The `ontologies/canreplacecardinalities/CLASS_IRI` request is only checking if the class is in use.
-
-Both checks require a system or project administrator of the class's project: anonymous callers get _401 Unauthorized_, and a class in a built-in ontology gets _400 Bad Request_.
+The check requires a system or project administrator of the class's project: anonymous callers get _401 Unauthorized_, and a class in a built-in ontology gets _400 Bad Request_.
 
 
 ### Delete a single cardinality from a class

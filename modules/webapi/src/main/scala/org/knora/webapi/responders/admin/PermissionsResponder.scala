@@ -543,32 +543,6 @@ final class PermissionsResponder(
               }
   } yield result)
 
-  /**
-   * Update a doap permission's resource class.
-   *
-   * @param permission                    the IRI of the permission.
-   * @param changeRequest                 the request to change hasPermissions.
-   * @param apiRequestID                  the API request ID.
-   * @return [[DefaultObjectAccessPermissionGetResponseADM]].
-   */
-  def updatePermissionResourceClass(
-    permission: PermissionIri,
-    changeRequest: ChangePermissionResourceClassApiRequestADM,
-    apiRequestID: UUID,
-  ): Task[DefaultObjectAccessPermissionGetResponseADM] = IriLocker.runWithIriLock(apiRequestID, permission.value)(
-    updateDoapInternal(permission, ChangeDoapRequest(forResourceClass = Some(changeRequest.forResourceClass)))
-      .map(DefaultObjectAccessPermissionGetResponseADM.apply),
-  )
-
-  def updatePermissionProperty(
-    permission: PermissionIri,
-    changeRequest: ChangePermissionPropertyApiRequestADM,
-    apiRequestID: UUID,
-  ): Task[DefaultObjectAccessPermissionGetResponseADM] = IriLocker.runWithIriLock(apiRequestID, permission)(
-    updateDoapInternal(permission, ChangeDoapRequest(forProperty = Some(changeRequest.forProperty)))
-      .map(DefaultObjectAccessPermissionGetResponseADM.apply),
-  )
-
   def deletePermission(
     permissionIri: PermissionIri,
     apiRequestID: UUID,

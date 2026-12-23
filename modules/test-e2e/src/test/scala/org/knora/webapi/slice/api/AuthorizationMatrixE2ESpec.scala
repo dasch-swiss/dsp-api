@@ -33,8 +33,6 @@ import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.util.rdf.JsonLDDocument
 import org.knora.webapi.responders.IriService
-import org.knora.webapi.sharedtestdata.SharedOntologyTestDataADM.ANYTHING_HasDate_PROPERTY_LocalHost
-import org.knora.webapi.sharedtestdata.SharedOntologyTestDataADM.ANYTHING_THING_RESOURCE_CLASS_LocalHost
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
@@ -1199,18 +1197,6 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
         ChangePermissionHasPermissionsApiRequestADM(Set(PermissionADM.from(Permission.Administrative.ProjectAdminAll))),
       ),
     ),
-    permissionRow("PUT /admin/permissions/{permissionIri}/property", freshDoap)(fixture =>
-      put(
-        anythingPermissions.addPath(fixture.iri.value, "property"),
-        ChangePermissionPropertyApiRequestADM(ANYTHING_HasDate_PROPERTY_LocalHost),
-      ),
-    ),
-    permissionRow("PUT /admin/permissions/{permissionIri}/resourceClass", freshDoap)(fixture =>
-      put(
-        anythingPermissions.addPath(fixture.iri.value, "resourceClass"),
-        ChangePermissionResourceClassApiRequestADM(ANYTHING_THING_RESOURCE_CLASS_LocalHost),
-      ),
-    ),
     Row[String](
       "PUT /admin/projects/shortcode/{projectShortcode}/legal-info/copyright-holders",
       systemAdminOutcomes,
@@ -1348,10 +1334,14 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
     Row[OntologyFixture](
       "GET /v2/ontologies/canreplacecardinalities/{resourceClassIri}",
       projectAdminOutcomes,
-      prepare = ontologyWithClass,
+      prepare = ontologyWithCardinality,
       send = (onto, user) =>
         TestApiClient
-          .getJsonLd(uri"/v2/ontologies/canreplacecardinalities/${classOf(onto)}", user, identity)
+          .getJsonLd(
+            uri"/v2/ontologies/canreplacecardinalities/${classOf(onto)}?propertyIri=${propertyOf(onto)}&newCardinality=1",
+            user,
+            identity,
+          )
           .map(_.code),
       readBack = None,
     ),

@@ -7,7 +7,6 @@
 - `GET: /admin/lists[?projectIri=<projectIri>]` : return all lists optionally filtered by project
 - `GET: /admin/lists/<listItemIri>` : return complete list with all children if IRI of the list (i.e. root node) is given.
   If IRI of the child node is given, return the node with its immediate children
-- `GET: /admin/lists/infos/<listIri>` : **deprecated**, use `/admin/lists/<listIri>/info` instead
 - `GET: /admin/lists/nodes/<nodeIri>` : **deprecated**, use `/admin/lists/<listIri>/info` instead
 - `GET: /admin/lists/<listIri>/info` : return list basic information (without children)
 - `GET: /admin/lists/candelete/<listItemIri>` : check if list or its node is unused and can be deleted

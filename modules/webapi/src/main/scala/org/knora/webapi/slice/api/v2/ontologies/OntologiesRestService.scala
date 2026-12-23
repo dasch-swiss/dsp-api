@@ -171,16 +171,15 @@ final class OntologiesRestService(
     response  <- renderer.render(result, formatOptions)
   } yield response
 
-  def canChangeCardinality(
+  def canSetCardinality(
     candidate: ProjectCandidate,
   )(
     classIri: IriDto,
-    propertyIri: Option[IriDto],
-    newCardinality: Option[String],
+    propertyIri: IriDto,
+    newCardinality: String,
     formatOptions: FormatOptions,
   ): Task[(RenderedResponse, MediaType)] = for {
-    result <-
-      restCardinalityService.canChangeCardinality(classIri.value, candidate, propertyIri.map(_.value), newCardinality)
+    result   <- restCardinalityService.canSetCardinality(classIri.value, propertyIri.value, newCardinality, candidate)
     response <- renderer.render(result, formatOptions)
   } yield response
 

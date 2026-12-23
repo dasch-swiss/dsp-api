@@ -19,6 +19,7 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM2
 import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo.builtIn.ProjectMember
+import org.knora.webapi.slice.api.admin.PermissionEndpointsRequests.ChangeDoapRequest
 import org.knora.webapi.testservices.ResponseOps.*
 import org.knora.webapi.testservices.TestAdminApiClient
 
@@ -222,15 +223,17 @@ class PermissionEndpointsE2ESpec extends E2EZSpec {
         val permissionIri = PermissionIri.unsafeFrom("http://rdfh.ch/permissions/00FF/Q3OMWyFqStGYK8EXmC7KhQ")
         for {
           response <- TestAdminApiClient
-                        .updateDefaultObjectAccessPermissionsResourceClass(
+                        .updateDefaultObjectAccessPermission(
                           permissionIri,
-                          SharedOntologyTestDataADM.IMAGES_BILD_RESOURCE_CLASS,
+                          ChangeDoapRequest(forResourceClass =
+                            Some(SharedOntologyTestDataADM.IMAGES_BILD_RESOURCE_CLASS_LocalHost),
+                          ),
                           rootUser,
                         )
                         .flatMap(_.assert200)
         } yield assertTrue(
           response.defaultObjectAccessPermission.forResourceClass.contains(
-            SharedOntologyTestDataADM.IMAGES_BILD_RESOURCE_CLASS,
+            SharedOntologyTestDataADM.IMAGES_BILD_RESOURCE_CLASS_LocalHost,
           ),
         )
       },
@@ -239,15 +242,15 @@ class PermissionEndpointsE2ESpec extends E2EZSpec {
         for {
           response <-
             TestAdminApiClient
-              .updateDefaultObjectAccessPermissionsProperty(
+              .updateDefaultObjectAccessPermission(
                 permissionIri,
-                SharedOntologyTestDataADM.IMAGES_TITEL_PROPERTY,
+                ChangeDoapRequest(forProperty = Some(SharedOntologyTestDataADM.IMAGES_TITEL_PROPERTY_LocalHost)),
                 rootUser,
               )
               .flatMap(_.assert200)
         } yield assertTrue(
           response.defaultObjectAccessPermission.forProperty.contains(
-            SharedOntologyTestDataADM.IMAGES_TITEL_PROPERTY,
+            SharedOntologyTestDataADM.IMAGES_TITEL_PROPERTY_LocalHost,
           ),
         )
       },

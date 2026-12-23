@@ -59,10 +59,6 @@ export class ListApiService extends BaseApi {
     return this._http.get<ListsResponse>(`${this.baseUri}?projectIri=${encodeURIComponent(projectIri)}`);
   }
 
-  getInfo(iri: string) {
-    return this._http.get<ListInfoResponse>(`${this.baseUri}/infos/${encodeURIComponent(iri)}`);
-  }
-
   getNodeInfo(iri: string) {
     return this._http.get<ListInfoResponse | ListNodeInfoResponse>(`${this._listRoute(iri)}/info`);
   }

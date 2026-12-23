@@ -153,24 +153,6 @@ final class PermissionsEndpoints(base: BaseEndpoints) {
     .description("Update a permission's set of hasPermissions. Requires SystemAdmin permissions.")
     .in(jsonBody[ChangePermissionHasPermissionsApiRequestADM])
     .out(jsonBody[PermissionGetResponseADM])
-
-  val putPermissionsResourceClass = base.systemAdminPolicyEndpoint.put
-    .in(permissionsBase / permissionIri / "resourceClass")
-    .description(
-      "Update a DOAP's resource class. Use `PUT /admin/permissions/doap/{permissionIri}` instead. Requires SystemAdmin permissions.",
-    )
-    .in(jsonBody[ChangePermissionResourceClassApiRequestADM])
-    .out(jsonBody[DefaultObjectAccessPermissionGetResponseADM])
-    .deprecated()
-
-  val putPermissionsProperty = base.systemAdminPolicyEndpoint.put
-    .in(permissionsBase / permissionIri / "property")
-    .description(
-      "Update a DAOP's property. Use `PUT /admin/permissions/doap/{permissionIri}` instead. Requires SystemAdmin permissions.",
-    )
-    .in(jsonBody[ChangePermissionPropertyApiRequestADM])
-    .out(jsonBody[DefaultObjectAccessPermissionGetResponseADM])
-    .deprecated()
 }
 
 object PermissionsEndpoints {
