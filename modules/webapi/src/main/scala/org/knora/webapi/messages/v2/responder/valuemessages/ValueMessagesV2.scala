@@ -36,6 +36,7 @@ import org.knora.webapi.messages.util.*
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.messages.util.standoff.StandoffStringUtil
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
+import org.knora.webapi.messages.util.standoff.XMLToStandoffUtil
 import org.knora.webapi.messages.util.standoff.XMLUtil
 import org.knora.webapi.messages.v2.responder.*
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
@@ -59,6 +60,7 @@ import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.jena.JenaConversions.given
 import org.knora.webapi.slice.common.jena.ResourceOps.*
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
@@ -314,6 +316,7 @@ sealed trait ReadValueV2 {
     schemaOptions: Set[Rendering],
   ): JsonLDValue = {
     implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
+    val arkUrls                                   = ArkUrls(appConfig.ark)
 
     val valueContentAsJsonLD = valueContent.toJsonLDValue(
       targetSchema = targetSchema,
@@ -342,12 +345,11 @@ sealed trait ReadValueV2 {
               ),
               ValueHasUUID -> JsonLDString(UuidUtil.base64Encode(valueHasUUID)),
               ArkUrl       -> JsonLDUtil.datatypeValueToJsonLDObject(
-                value = stringFormatter.valueIriToArkUrl(valueIri, valueUUID = valueHasUUID),
+                value = arkUrls.forValue(valueIri, valueHasUUID),
                 datatype = OntologyConstants.Xsd.Uri.toSmartIri,
               ),
               VersionArkUrl -> JsonLDUtil.datatypeValueToJsonLDObject(
-                value = stringFormatter
-                  .valueIriToArkUrl(valueIri, valueUUID = valueHasUUID, maybeTimestamp = Some(valueCreationDate)),
+                value = arkUrls.forValue(valueIri, valueHasUUID, Some(valueCreationDate)),
                 datatype = OntologyConstants.Xsd.Uri.toSmartIri,
               ),
             )
@@ -1029,7 +1031,7 @@ case class TextValueContentV2(
    * INFORMATION SEPARATOR TWO, which is used only internally.
    */
   private lazy val valueHasStringWithoutStandoff: String =
-    valueHasString.replace(StringFormatter.INFORMATION_SEPARATOR_TWO.toString, "")
+    valueHasString.replace(XMLToStandoffUtil.INFORMATION_SEPARATOR_TWO.toString, "")
 
   /**
    * The maximum start index in the standoff attached to this [[TextValueContentV2]]. This is used

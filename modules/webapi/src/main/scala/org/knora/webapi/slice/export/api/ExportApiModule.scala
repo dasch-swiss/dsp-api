@@ -15,6 +15,7 @@ import org.knora.webapi.responders.admin.ListsResponder
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.api.v3.export_.ExportService
 import org.knora.webapi.slice.api.v3.export_.FindResourcesService
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CsvService
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
@@ -25,6 +26,7 @@ object ExportApiModule { self =>
   type Dependencies =
     // format: off
     AppConfig &
+    ArkUrls &
     AssetInfoService &
     ConstructResponseUtilV2 &
     CsvService &

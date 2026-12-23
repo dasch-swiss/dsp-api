@@ -94,7 +94,7 @@ class PredicateRepositoryLiveSpec extends ZIOSpecDefault {
                 toResourceClassIri(Biblio.Class.Publication),
               ),
             )
-        } yield assertTrue(result == List(("http://aPublication".toResourceClassIri, 1)))
+        } yield assertTrue(result == List((toResourceClassIri(InternalIri("http://aPublication")), 1)))
       },
     ).provide(commonLayers, datasetLayerFromTurtle(usedOnce)),
     suite("getCountForPropertyUseNumberOfTimesWithClass given used twice")(
@@ -110,9 +110,9 @@ class PredicateRepositoryLiveSpec extends ZIOSpecDefault {
         } yield assert(result)(
           hasSameElements(
             List(
-              ("http://aPublicationWithZero".toResourceClassIri, 0),
-              ("http://aPublicationWithOne".toResourceClassIri, 1),
-              ("http://aPublicationWithTwo".toResourceClassIri, 2),
+              (toResourceClassIri(InternalIri("http://aPublicationWithZero")), 0),
+              (toResourceClassIri(InternalIri("http://aPublicationWithOne")), 1),
+              (toResourceClassIri(InternalIri("http://aPublicationWithTwo")), 2),
             ),
           ),
         )

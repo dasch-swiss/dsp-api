@@ -23,7 +23,6 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionDay
@@ -49,7 +48,7 @@ object InsertValueQueryBuilderTestSupport {
   object TestDataFactory {
     val testDataGraph   = InternalIri("http://0.0.0.0:3333/data/0001/thing")
     val testResourceIri = InternalIri("http://0.0.0.0:3333/0001/thing/resource")
-    val testPropertyIri = SmartIri("http://www.knora.org/ontology/0001/anything#hasText")
+    val testPropertyIri = sf.toSmartIri("http://www.knora.org/ontology/0001/anything#hasText")
     val testValueIri    = InternalIri("http://rdfh.ch/0001/thing/values/value")
     val testValueUUID   = UUID.fromString("12345678-90ab-cdef-1234-567890abcdef")
     val testUserIri     = InternalIri("http://0.0.0.0:3333/users/9XBCrDV3SRa7kS1WwynB4Q")

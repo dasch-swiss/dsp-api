@@ -55,6 +55,7 @@ import org.knora.webapi.slice.common.ApiComplexV2JsonLdRequestParser
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.fair.ports.FairAssets
 import org.knora.webapi.slice.fair.ports.FairClasses
@@ -199,6 +200,7 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         stubLayer[OntologyRepo],
         stubLayer[OntologyResponderV2],
         StringFormatter.live,
+        ArkUrls.layer,
         stubLayer[StandoffResponderV2],
         stubLayer[StandoffMappingService],
         stubLayer[ValuesResponderV2],

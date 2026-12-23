@@ -16,7 +16,6 @@ import scala.util.matching.Regex
 import dsp.valueobjects.Iri.isIri
 import dsp.valueobjects.IriErrorMessages
 import dsp.valueobjects.UuidUtil
-import org.knora.webapi.messages.StringFormatter.IriDomain
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
 import org.knora.webapi.slice.admin.repo.service.EntityWithId
@@ -93,7 +92,7 @@ object KnoraProject {
 
     def makeNew: ProjectIri = {
       val uuid = UuidUtil.makeRandomBase64EncodedUuid
-      unsafeFrom(s"http://$IriDomain/projects/$uuid")
+      unsafeFrom(s"http://rdfh.ch/projects/$uuid")
     }
   }
 

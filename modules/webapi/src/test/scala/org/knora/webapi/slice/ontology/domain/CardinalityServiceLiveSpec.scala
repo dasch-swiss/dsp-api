@@ -34,6 +34,12 @@ import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 class CardinalityServiceLiveSpec extends ZIOSpecDefault {
   private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
 
+  extension (iri: String) {
+    private def toOntologyIri: OntologyIri           = OntologyIri.unsafeFrom(iri.toSmartIri)
+    private def toResourceClassIri: ResourceClassIri = ResourceClassIri.unsafeFrom(iri.toSmartIri)
+    private def toPropertyIri: PropertyIri           = PropertyIri.unsafeFrom(iri.toSmartIri)
+  }
+
   private object CanSetCardinalityTestData {
     object Gens {
       case class TestIris(

@@ -9,6 +9,7 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.ApiV2Simple
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
@@ -31,7 +32,7 @@ class CheckIriExistsQuerySpec extends ZIOSpecDefault {
       assertTrue(actual.sparql == """ASK { <http://www.knora.org/ontology/0001/anything#Thing> ?p ?o . }""")
     },
     test("should produce correct ASK query with simple v2 SmartIri input") {
-      val actual: Ask = CheckIriExistsQuery.build(testSmartIri.toSimpleSchema())
+      val actual: Ask = CheckIriExistsQuery.build(testSmartIri.toOntologySchema(ApiV2Simple))
       assertTrue(actual.sparql == """ASK { <http://www.knora.org/ontology/0001/anything#Thing> ?p ?o . }""")
     },
     test("should produce correct ASK query with String IRI input") {

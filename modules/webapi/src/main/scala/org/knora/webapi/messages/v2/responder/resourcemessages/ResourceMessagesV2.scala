@@ -34,6 +34,7 @@ import org.knora.webapi.slice.api.v2.VersionDate
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.service.ArkUrls
 
 /**
  * Represents a IIIF manifest for the images that are `knora-base:isPartOf` the specified
@@ -379,6 +380,8 @@ case class ReadResourceV2(
       Map.empty[IRI, JsonLDValue]
     }
 
+    val arkUrls = ArkUrls(appConfig.ark)
+
     // Make an ARK URL without a version timestamp.
 
     val arkUrlProp: IRI = targetSchema match {
@@ -388,7 +391,7 @@ case class ReadResourceV2(
 
     val arkUrlAsJsonLD: (IRI, JsonLDObject) =
       arkUrlProp -> JsonLDUtil.datatypeValueToJsonLDObject(
-        value = stringFormatter.resourceIriToArkUrl(resourceIri),
+        value = arkUrls.forResource(resourceIri),
         datatype = Xsd.Uri.toSmartIri,
       )
 
@@ -403,7 +406,7 @@ case class ReadResourceV2(
 
     val versionArkUrlAsJsonLD: (IRI, JsonLDObject) =
       versionArkUrlProp -> JsonLDUtil.datatypeValueToJsonLDObject(
-        value = stringFormatter.resourceIriToArkUrl(resourceIri, maybeTimestamp = Some(arkTimestamp)),
+        value = arkUrls.forResource(resourceIri, Some(arkTimestamp)),
         datatype = Xsd.Uri.toSmartIri,
       )
 
