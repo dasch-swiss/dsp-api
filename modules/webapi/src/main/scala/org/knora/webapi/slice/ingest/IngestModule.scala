@@ -6,9 +6,11 @@
 package org.knora.webapi.slice.ingest
 
 import swiss.dasch.api.*
+import swiss.dasch.config.Configuration
 import swiss.dasch.config.Configuration.ExecutorConfig
 import swiss.dasch.config.Configuration.Features
 import swiss.dasch.config.Configuration.IngestConfig
+import swiss.dasch.config.Configuration.IngestConfigs
 import swiss.dasch.config.Configuration.JwtConfig
 import swiss.dasch.config.Configuration.SipiConfig
 import swiss.dasch.config.Configuration.StorageConfig
@@ -16,6 +18,7 @@ import swiss.dasch.domain.*
 import swiss.dasch.infrastructure.*
 import zio.*
 import zio.metrics.connectors.prometheus.PrometheusPublisher
+import zio.nio.file.Files
 
 import java.time.Instant
 
@@ -71,6 +74,15 @@ object IngestModule {
 
   def deleteLeftoverTempFolders(startedAt: Instant): URIO[Internals, Unit] =
     ZIO.serviceWithZIO[Internals](_.deleteLeftoverTempFolders(startedAt))
+
+  val configLayer: URLayer[AppConfig, IngestConfigs] =
+    ZLayer.service[AppConfig].flatMap { config =>
+      val ingestPath = config.get.storage.ingestPath
+      Configuration
+        .layer(defaultTempDir = ingestPath.toString)
+        .tap(c => Files.createDirectories(ingestPath).when(c.get[StorageConfig].tempPath == ingestPath))
+        .orDie
+    }
 
   private val jwtConfig: URLayer[AppConfig, JwtConfig] =
     ZLayer.fromFunction((c: AppConfig) => JwtConfig(c.jwt.secret, c.dspIngest.audience, c.jwt.issuerAsString()))

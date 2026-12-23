@@ -35,6 +35,11 @@ An export without them cannot be imported.
 
 For more information, see the [project migration documentation](../03-endpoints/api-v3/project-migration.md#export-options).
 
+### Planned: One storage location for exports, imports and ingest
+
+Operators must set `KNORA_WEBAPI_STORAGE_DIR` to a folder on a mounted volume.
+See [Moving to the storage location](storage-location.md).
+
 ### Planned: Removal of `knora-base:isSequenceOf` and `knora-base:hasSequenceBounds`
 
 If you have used `knora-base:isSequenceOf` and `knora-base:hasSequenceBounds` in your data,

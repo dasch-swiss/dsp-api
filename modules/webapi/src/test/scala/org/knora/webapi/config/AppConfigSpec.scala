@@ -32,6 +32,7 @@ class AppConfigSpec extends ZIOSpecDefault {
         serviceIdentity <- ZIO.service[ServiceIdentityConfig]
       } yield {
         assertTrue(
+          appConfig.storage.dir == "/tmp/webapi_tmp",
           appConfig.sipi.timeout == Duration.ofSeconds(120),
           appConfig.knoraApi.shutdown.drainBudget == Duration.ofSeconds(10),
           appConfig.knoraApi.shutdown.gracefulShutdownTimeout == Duration.ofSeconds(5),
@@ -89,6 +90,12 @@ class AppConfigSpec extends ZIOSpecDefault {
     test("reject a write-timeout that would outlast the read timeout of a write") {
       loadAppConfigWith("app.triplestore.write-timeout = 61 minutes").exit
         .map(exit => assertTrue(exit.isFailure))
+    },
+    test("reject a storage location that is blank or relative") {
+      for {
+        blank    <- loadAppConfigWith("app.storage.dir = \"\"").exit
+        relative <- loadAppConfigWith("app.storage.dir = \"storage\"").exit
+      } yield assertTrue(blank.isFailure, relative.isFailure)
     },
     test("reject a view-restrictions count timeout that is not positive") {
       loadAppConfigWith("app.triplestore.view-restrictions-count-timeout = 0 seconds").exit

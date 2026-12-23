@@ -332,7 +332,7 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
       .serviceWithZIO[DataTaskState](_.find(id))
       .orElseFail(new RuntimeException(s"Task $id was not restored"))
       .provide(
-        TestAppConfig.layer("app.tmp-datadir" -> dataDir.toString) >>> ProjectMigrationStorageService.layer >>> layer,
+        TestAppConfig.layer("app.storage.dir" -> dataDir.toString) >>> ProjectMigrationStorageService.layer >>> layer,
       )
 
   /** Writes a completed task's `task.json` by hand, with `createdBy` (and any further fields) given as raw JSON. */

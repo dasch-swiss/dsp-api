@@ -22,6 +22,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.DspIngestConfig
 import org.knora.webapi.config.JwtConfig
+import org.knora.webapi.config.StorageConfig as AppStorageConfig
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.responders.admin.AssetPermissionsCache
@@ -84,6 +85,16 @@ class IngestModuleSpec extends ZIOSpecDefault {
         token  <- foreignToken((jwt, ingest) => (jwt.copy(issuer = Some("https://elsewhere")), ingest))
         status <- getProjects(token)
       } yield assertTrue(status == Status.Unauthorized)
+    },
+    test("puts ingest's temp folder into an empty storage location and creates it") {
+      ZIO.scoped {
+        for {
+          storage <- Files.createTempDirectoryScoped(None, List.empty).map(_ / "storage")
+          config  <- ZIO.serviceWith[AppConfig](_.copy(storage = AppStorageConfig(storage.toString)))
+          ingest  <- (ZLayer.succeed(config) >>> IngestModule.configLayer).build.map(_.get[StorageConfig])
+          exists  <- Files.isDirectory(ingest.tempPath)
+        } yield assertTrue(ingest.tempPath == storage / "ingest", exists)
+      }
     },
   ).provide(layer, JwtServiceLive.layer) @@ TestAspect.withLiveClock
 }

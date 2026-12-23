@@ -10,6 +10,7 @@ import zio.*
 import zio.config.*
 import zio.config.magnolia.*
 import zio.config.typesafe.*
+import zio.nio.file.Path
 
 import java.net.URI
 import java.time.Duration
@@ -27,7 +28,7 @@ final case class AppConfig(
   knoraApi: KnoraApi,
   sipi: Sipi,
   ark: Ark,
-  tmpDatadir: String,
+  storage: StorageConfig,
   v2: V2,
   triplestore: Triplestore,
   instrumentationServerConfig: InstrumentationServerConfig,
@@ -39,8 +40,14 @@ final case class AppConfig(
   fair: FairConfig,
   serviceIdentity: ServiceIdentityConfig,
   oidc: OidcConfig,
-) {
-  val tmpDataDirPath: zio.nio.file.Path = zio.nio.file.Path(this.tmpDatadir)
+)
+
+final case class StorageConfig(dir: String) {
+  private val root: Path    = Path(dir)
+  val migrationPath: Path   = root / "migration"
+  val dataImportsPath: Path = root / "data-imports"
+  val ingestPath: Path      = root / "ingest"
+  val tempPath: Path        = root / "temp"
 }
 
 /**
@@ -414,6 +421,7 @@ object AppConfig {
     .validate("app.v2.fulltext-search.probe.failure-ttl must not exceed cache-ttl")(c =>
       c.v2.fulltextSearch.probe.failureTtl.compareTo(c.v2.fulltextSearch.probe.cacheTtl) <= 0,
     )
+    .validate("app.storage.dir must be an absolute path")(c => Path(c.storage.dir).isAbsolute)
     .validate("app.fair.app-external-base-url must be an absolute http(s) URL when set")(c =>
       c.fair.appExternalBaseUrl.forall(isAbsoluteHttpUrl),
     )

@@ -9,8 +9,6 @@ import zio.*
 import zio.nio.file.Files
 import zio.nio.file.Path
 
-import java.nio.file.Path as JPath
-
 import org.knora.webapi.config.AppConfig
 
 /**
@@ -19,7 +17,7 @@ import org.knora.webapi.config.AppConfig
 final class ProjectDataImportStorageService() { self =>
 
   val dataImportsDir: UIO[Path] =
-    AppConfig.config(_.tmpDatadir).map(dir => Path.fromJava(JPath.of(dir)) / "data-imports")
+    AppConfig.config(_.storage.dataImportsPath)
 
   def dataImportDir(taskId: DataTaskId): UIO[Path] =
     self.dataImportsDir.map(_ / taskId.value).tap(DataTaskStorage.ensureDirExists(_, taskId))

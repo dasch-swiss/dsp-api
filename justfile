@@ -265,6 +265,7 @@ stack-destroy:
     @echo "\nPruning Volumes"
     docker volume rm dsp-api_db-home -f
     docker volume rm dsp-api_db-import -f
+    docker volume rm dsp-api_storage -f
     @echo "Stack destroyed"
 
 # Initialize the db with a set of test data

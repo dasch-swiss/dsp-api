@@ -9,13 +9,11 @@ import zio.*
 import zio.nio.file.Files
 import zio.nio.file.Path
 
-import java.nio.file.Path as JPath
-
 import org.knora.webapi.config.AppConfig
 
 final class ProjectMigrationStorageService() { self =>
   private val basePath: UIO[Path] =
-    AppConfig.config(_.tmpDatadir).map(dir => Path.fromJava(JPath.of(dir)) / "migration")
+    AppConfig.config(_.storage.migrationPath)
 
   val exportsDir: UIO[Path] = basePath.map(_ / "exports")
   val importsDir: UIO[Path] = basePath.map(_ / "imports")
