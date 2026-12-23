@@ -44,6 +44,7 @@ import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
 import org.knora.webapi.store.triplestore.api.HeldFuseki
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
@@ -51,11 +52,16 @@ import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 @RunWith(classOf[DspZTestJUnitRunner])
 class ProjectRestServiceSpec extends ZIOSpecDefault {
 
-  private val emptyOntologyCache: ULayer[OntologyCache] = ZLayer.succeed(new OntologyCache {
-    override def refreshCache(): Task[OntologyCacheData]                                          = getCacheData
-    override def getCacheData: UIO[OntologyCacheData]                                             = ZIO.succeed(OntologyCacheData.Empty)
-    override def loadFailureAfter(ontologyIri: OntologyIri, update: Update): Task[Option[String]] = ZIO.none
-  })
+  private val emptyOntologyCache: ULayer[OntologyCache & Ref[Int]] = ZLayer.fromZIOEnvironment(
+    Ref.make(0).map { refreshes =>
+      val cache = new OntologyCache {
+        override def refreshCache(): Task[OntologyCacheData]                                          = refreshes.update(_ + 1) *> getCacheData
+        override def getCacheData: UIO[OntologyCacheData]                                             = ZIO.succeed(OntologyCacheData.Empty)
+        override def loadFailureAfter(ontologyIri: OntologyIri, update: Update): Task[Option[String]] = ZIO.none
+      }
+      ZEnvironment[OntologyCache, Ref[Int]](cache, refreshes)
+    },
+  )
 
   private val unusedIngest: DspIngestClient = {
     val unused = ZIO.dieMessage("must not be called")
@@ -73,9 +79,15 @@ class ProjectRestServiceSpec extends ZIOSpecDefault {
     "app.features.trigger-compaction-after-project-erasure" -> true,
   )
 
-  private def erase =
+  private def erase = for {
+    held <- ZIO.service[HeldFuseki]
+    _    <- held.answer(HeldFuseki.Answer.Success)
+    _    <- startErase
+    _    <- held.awaitReceived(2)
+  } yield held
+
+  private def startErase =
     for {
-      held        <- ZIO.service[HeldFuseki]
       triplestore <- ZIO.service[HeldTriplestore].map(_.triplestore)
       projects    <- ZIO.service[KnoraProjectService]
       project     <- ZIO.service[ProjectService]
@@ -88,13 +100,11 @@ class ProjectRestServiceSpec extends ZIOSpecDefault {
       eraseService = ProjectEraseService(apRepo, doapRepo, groups, unusedIngest, cache, projects, triplestore, users)
       service      = new ProjectRestService(renderer, project, projects, null, eraseService, null, null, null, triplestore)
       _           <- ZIO.serviceWithZIO[KnoraProjectRepo](_.save(TestDataFactory.someProject))
-      _           <- held.answer(HeldFuseki.Answer.Success)
       _           <-
         ZIO.withConfigProvider(compactingConfig)(
           service.eraseProject(TestDataFactory.User.rootUser)(TestDataFactory.someProject.shortcode, keepAssets = true),
         )
-      _ <- held.awaitReceived(2)
-    } yield held
+    } yield ()
 
   val spec: Spec[Any, Any] = suite("ProjectRestService.eraseProject")(
     test("answers while the compaction it has started still runs") {
@@ -102,6 +112,19 @@ class ProjectRestServiceSpec extends ZIOSpecDefault {
         held     <- erase
         received <- held.receivedWrites
       } yield assertTrue(received.size == 2, received.last.contains("compact"))
+    },
+    test("refreshes the ontology cache once the removal of a graph with an unknown outcome is done") {
+      for {
+        held      <- ZIO.service[HeldFuseki]
+        refreshes <- ZIO.service[Ref[Int]]
+        running   <- RequestWrites.recorded(startErase).fork
+        _         <- held.awaitReceived(1)
+        _         <- TestClock.adjust(120.seconds)
+        unknown   <- running.await
+        before    <- refreshes.get
+        _         <- held.answer(HeldFuseki.Answer.Success)
+        _         <- refreshes.get.repeatUntil(_ == 1)
+      } yield assertTrue(unknown.isFailure, before == 0)
     },
     test("logs a compaction that fails") {
       for {

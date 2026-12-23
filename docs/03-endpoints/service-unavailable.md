@@ -146,8 +146,9 @@ The code `write_outcome_unknown` means the same in every answer that has it, a `
 saved, so check before repeating the request.
 
 The change is usually saved a little later. Until the triplestore is done with it, the resource, the ontology, the lists
-or the permissions the request was changing stay locked: another change to them is refused with the `503` above. Users,
-groups and projects have no such lock: a create that is repeated there too early may make a duplicate.
+or the permissions the request was changing stay locked: another change to them is refused with the `503` above. A
+changed ontology is read in its old state until then, and normally in its new state afterwards. Users, groups and
+projects have no such lock: a create that is repeated there too early may make a duplicate.
 
 A program that creates many resources, for example a migration, should send its own resource IRI (`@id`) with each
 create request, see [Creating a Resource](api-v2/editing-resources.md#creating-a-resource). A create that ended with a

@@ -92,8 +92,7 @@ final case class ProjectEraseService(
   private def removeOntologyAndDataGraphs(project: KnoraProject) = for {
     graphsToDelete <- projectService.getNamedGraphsForProject(project)
     _              <- ZIO.logInfo(s"${logPrefix(project)} Removing graphs ${graphsToDelete.map(_.value)}")
-    _              <- ZIO.foreachDiscard(graphsToDelete)(triplestore.dropGraphByIri)
-    _              <- ontologyCache.refreshCache()
+    _              <- ontologyCache.refreshAfter(ZIO.foreachDiscard(graphsToDelete)(triplestore.dropGraphByIri))
   } yield ()
 }
 

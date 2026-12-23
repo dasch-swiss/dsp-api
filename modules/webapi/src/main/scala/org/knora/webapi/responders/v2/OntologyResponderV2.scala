@@ -282,7 +282,7 @@ final class OntologyResponderV2(
     } yield taskResult
   }
 
-  private def save(sparql: Update) = triplestoreService.query(sparql) *> ontologyCache.refreshCache()
+  private def save(sparql: Update) = ontologyCache.refreshAfter(triplestoreService.query(sparql))
 
   /**
    * Changes ontology metadata.
