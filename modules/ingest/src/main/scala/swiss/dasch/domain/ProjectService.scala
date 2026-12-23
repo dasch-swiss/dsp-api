@@ -16,6 +16,7 @@ import zio.prelude.ForEachOps
 import zio.stream.ZStream
 
 import java.io.IOException
+import java.nio.file.FileVisitOption
 import java.nio.file.NoSuchFileException
 import scala.language.implicitConversions
 
@@ -69,13 +70,21 @@ final case class ProjectService(
       .fromZIOOption(findProject(shortcode).some)
       .flatMap(assetInfos.findAllInPath(_, shortcode))
 
+  private def exportedFiles(folder: ProjectFolder): ZStream[Any, IOException, Path] =
+    Files
+      .walk(folder.path, visitOptions = Set(FileVisitOption.FOLLOW_LINKS))
+      .filterZIO(Files.isDirectory(_).negate)
+
+  def findProjectWithFiles(shortcode: ProjectShortcode): IO[IOException, Option[ProjectFolder]] =
+    findProject(shortcode)
+      .flatMap(ZIO.foreach(_)(folder => exportedFiles(folder).runHead.map(_.map(_ => folder))))
+      .map(_.flatten)
+
   def sizeInBytes(shortcode: ProjectShortcode): IO[IOException, Long] =
     findProject(shortcode)
       .flatMap(
         ZIO.foreach(_)(folder =>
-          Files
-            .walk(folder.path)
-            .filterZIO(Files.isRegularFile(_))
+          exportedFiles(folder)
             .mapZIO(Files.size(_).catchSome { case _: NoSuchFileException => ZIO.succeed(0L) })
             .runSum,
         ),
@@ -104,7 +113,8 @@ final case class ProjectService(
     } yield Some(resultPath)
 
   def deleteProject(shortcode: ProjectShortcode): IO[IOException, Unit] =
-    findProject(shortcode).tapSome { case Some(folder) => Files.deleteRecursive(folder) }.unit
+    storage.getAssetsBaseFolder().map(AssetPlacementService.markerPath(_, shortcode)).flatMap(Files.deleteIfExists) *>
+      findProject(shortcode).tapSome { case Some(folder) => Files.deleteRecursive(folder) }.unit
 }
 
 object ProjectService {

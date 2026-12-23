@@ -13,28 +13,35 @@ import java.nio.file.Files
 
 trait DiskSpace {
   def usableBytes(path: Path): IO[IOException, Long]
+
+  def onSameDevice(a: Path, b: Path): IO[IOException, Boolean] = {
+    def device(path: Path) = Files.getAttribute(path.toFile.toPath, "unix:dev")
+    ZIO.attemptBlockingIO(device(a) == device(b))
+  }
 }
 
 object DiskSpace {
 
   val ReserveInBytes: Long = 1024L * 1024L * 1024L
 
-  final case class NotEnoughDiskSpace(needed: Long, usable: Long)
+  final case class NotEnoughDiskSpace(operation: String, needed: Long, usable: Long)
       extends IOException(
-        s"Not enough disk space: the export needs up to ${humanSize(needed)}, but only ${humanSize(usable)} are free, " +
+        s"Not enough disk space: the $operation needs up to ${humanSize(needed)}, but only ${humanSize(usable)} are free, " +
           s"of which ${humanSize(ReserveInBytes)} must stay free.",
       )
 
-  val DiskFullMessage: String =
-    "The disk ran full while the export was written. Make room, for example by deleting other exports, and try again."
+  def diskFullMessage(operation: String): String =
+    s"The disk ran full during the $operation. Make room, for example by deleting exports, and try again."
 
   extension (diskSpace: DiskSpace) {
     def missingBytes(neededBytes: Long, path: Path): IO[IOException, Long] =
       diskSpace.usableBytes(path).map(usable => neededBytes - (usable - ReserveInBytes))
 
-    def require(neededBytes: Long, path: Path): IO[IOException, Unit] =
+    def require(operation: String, neededBytes: Long, path: Path): IO[IOException, Long] =
       diskSpace.usableBytes(path).flatMap { usable =>
-        ZIO.fail(NotEnoughDiskSpace(neededBytes, usable)).when(neededBytes > usable - ReserveInBytes).unit
+        val available = usable - ReserveInBytes
+        if (neededBytes > available) ZIO.fail(NotEnoughDiskSpace(operation, neededBytes, usable))
+        else ZIO.succeed(available)
       }
   }
 

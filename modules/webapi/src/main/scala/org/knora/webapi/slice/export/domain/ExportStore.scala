@@ -84,7 +84,7 @@ final class ExportStore private (
                         after   <- deleted(s, toDelete, "to make room for a new one")
                       } yield (toDelete.nonEmpty, after)
                     }
-      fits = diskSpace.require(neededBytes, exportsDir)
+      fits = diskSpace.require("export", neededBytes, exportsDir)
       _   <- if (hasDeleted) fits.retry(Schedule.spaced(1.second).upTo(TimeToFree)) else fits
     } yield ()
 

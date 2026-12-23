@@ -34,7 +34,7 @@ object Main extends ZIOApp {
    */
   override def run: ZIO[Environment & ZIOAppArgs & Scope, Any, Any] =
     (StorageTemp.deleteAll *> Clock.instant.flatMap(
-      IngestModule.deleteLeftoverTempFolders,
+      IngestModule.deleteLeftovers,
     ) *> Db.init *> DspApiServer.startup *>
       MetricsServer.make).provideSomeAuto(DspApiServer.layer)
 

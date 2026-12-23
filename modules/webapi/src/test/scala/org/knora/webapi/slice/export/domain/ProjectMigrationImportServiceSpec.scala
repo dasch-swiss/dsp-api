@@ -12,9 +12,18 @@ import zio.nio.file.Path
 import zio.stream.ZStream
 import zio.test.*
 
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.charset.StandardCharsets
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 import org.knora.bagit.BagIt
+import org.knora.bagit.ExtractionLimits
 import org.knora.bagit.domain.BagInfo
 import org.knora.bagit.domain.Compression
 import org.knora.bagit.domain.PayloadEntry
@@ -170,7 +179,10 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
   }
 
   // TriplestoreService stub that captures uploaded bytes
-  private def stubTriplestoreService(uploadedRef: Ref[Chunk[Byte]]): TriplestoreService =
+  private def stubTriplestoreService(
+    uploadedRef: Ref[Chunk[Byte]],
+    beforeUpload: Ref[Task[Unit]],
+  ): TriplestoreService =
     new TriplestoreService {
       import org.knora.webapi.messages.store.triplestoremessages.*
       import org.knora.webapi.messages.util.rdf.QuadFormat
@@ -186,7 +198,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
         ZIO.die(new UnsupportedOperationException("not used in import tests"))
 
       override def uploadNQuads(stream: ZStream[Any, Throwable, Byte]): Task[Unit] =
-        stream.runCollect.flatMap(bytes => uploadedRef.set(bytes))
+        beforeUpload.get.flatten *> stream.runCollect.flatMap(bytes => uploadedRef.set(bytes))
 
       override def query(sparql: Ask): Task[Boolean]                       = ZIO.succeed(false)
       override def query(sparql: Construct): Task[SparqlConstructResponse] =
@@ -259,28 +271,28 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
     groupFindByNameRef: Ref[GroupName => Task[Option[KnoraGroup]]],
     uploadedBytesRef: Ref[Chunk[Byte]],
     refreshCacheCalled: Ref[Boolean],
-    ingestImportCalls: Ref[Option[(Shortcode, Path)]],
+    beforeUpload: Ref[Task[Unit]],
+    usableBytes: Ref[Map[Path, Long]],
+    isOneDevice: Ref[Boolean],
     slot: ImportSlot,
     taskStateRef: Ref[Option[CurrentDataTask]],
   )
 
   private val configLayer: ULayer[Unit] = TestAppConfig.layer()
 
-  private def stubDspIngestClient(
-    ingestImportCalls: Ref[Option[(Shortcode, Path)]],
-  ): DspIngestClient = new DspIngestClient {
-    override def getAssetInfo(shortcode: Shortcode, assetId: AssetId): Task[AssetInfoResponse] =
-      ZIO.die(new UnsupportedOperationException("not used in import tests"))
-    override def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]] =
-      ZIO.die(new UnsupportedOperationException("not used in import tests"))
-    override def assetsSizeInBytes(shortcode: Shortcode): Task[Long] =
-      ZIO.die(new UnsupportedOperationException("not used in import tests"))
-    override def exportProject(shortcode: Shortcode, outputFile: Path): Task[Option[Path]] =
-      ZIO.die(new UnsupportedOperationException("not used in import tests"))
-    override def eraseProject(shortcode: Shortcode): Task[Unit] =
-      ZIO.die(new UnsupportedOperationException("not used in import tests"))
-    override def importProject(shortcode: Shortcode, fileToImport: Path): Task[Path] =
-      ingestImportCalls.set(Some((shortcode, fileToImport))).as(fileToImport)
+  private val ingestWithoutAssets: DspIngestClient = new DspIngestClient {
+    private def unused = ZIO.die(new UnsupportedOperationException("not used without assets"))
+
+    override def getAssetInfo(shortcode: Shortcode, assetId: AssetId): Task[AssetInfoResponse]       = unused
+    override def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]]                          = unused
+    override def assetsSizeInBytes(shortcode: Shortcode): Task[Long]                                 = unused
+    override def withAssetFolder[A](shortcode: Shortcode)(use: Option[Path] => Task[A]): Task[A]     = unused
+    override def eraseProject(shortcode: Shortcode): Task[Unit]                                      = unused
+    override def assetsBaseFolder: UIO[Path]                                                         = unused
+    override def ensureAssetsPlaceable(shortcode: Shortcode, projectIri: ProjectIri): Task[Unit]     = unused
+    override def placeAssets(shortcode: Shortcode, projectIri: ProjectIri, source: Path): Task[Unit] = unused
+    override def confirmAssets(shortcode: Shortcode, projectIri: ProjectIri): Task[Unit]             = ZIO.unit
+    override def clearImportMarker(shortcode: Shortcode): Task[Unit]                                 = unused
   }
 
   private val noopPersistence = new DataTaskPersistence {
@@ -304,7 +316,10 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
 
   private val makeTestEnv: ZIO[Any, Nothing, TestEnv] = makeTestEnvWith(noopPersistence)
 
-  private def makeTestEnvWith(persistence: DataTaskPersistence): ZIO[Any, Nothing, TestEnv] = for {
+  private def makeTestEnvWith(
+    persistence: DataTaskPersistence,
+    dspIngestClient: DspIngestClient = ingestWithoutAssets,
+  ): ZIO[Any, Nothing, TestEnv] = for {
     projectFindByIdRef        <- Ref.make[ProjectIri => Task[Option[KnoraProject]]](_ => ZIO.none)
     projectFindByShortcodeRef <- Ref.make[Shortcode => Task[Option[KnoraProject]]](_ => ZIO.none)
     userFindByIdRef           <- Ref.make[UserIri => Task[Option[KnoraUser]]](_ => ZIO.none)
@@ -314,14 +329,22 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
     groupFindByNameRef        <- Ref.make[GroupName => Task[Option[KnoraGroup]]](_ => ZIO.none)
     uploadedBytesRef          <- Ref.make[Chunk[Byte]](Chunk.empty)
     refreshCacheCalled        <- Ref.make[Boolean](false)
-    ingestImportCalls         <- Ref.make[Option[(Shortcode, Path)]](None)
+    beforeUpload              <- Ref.make[Task[Unit]](ZIO.unit)
+    usableBytesRef            <- Ref.make(Map.empty[Path, Long])
+    isOneDevice               <- Ref.make(false)
 
-    projectRepo     = stubProjectRepo(projectFindByIdRef, projectFindByShortcodeRef)
-    userRepo        = stubUserRepo(userFindByIdRef, userFindByEmailRef, userFindByUsernameRef)
-    groupRepo       = stubGroupRepo(groupFindByIdRef, groupFindByNameRef)
-    triplestore     = stubTriplestoreService(uploadedBytesRef)
-    ontologyCache   = stubOntologyCache(refreshCacheCalled)
-    dspIngestClient = stubDspIngestClient(ingestImportCalls)
+    projectRepo   = stubProjectRepo(projectFindByIdRef, projectFindByShortcodeRef)
+    userRepo      = stubUserRepo(userFindByIdRef, userFindByEmailRef, userFindByUsernameRef)
+    groupRepo     = stubGroupRepo(groupFindByIdRef, groupFindByNameRef)
+    triplestore   = stubTriplestoreService(uploadedBytesRef, beforeUpload)
+    ontologyCache = stubOntologyCache(refreshCacheCalled)
+    diskSpace     = new DiskSpace {
+                  def usableBytes(path: Path): IO[IOException, Long] =
+                    usableBytesRef.get.map(_.collectFirst {
+                      case (p, free) if path.startsWith(p) => free
+                    }.getOrElse(Long.MaxValue))
+                  override def onSameDevice(a: Path, b: Path): IO[IOException, Boolean] = isOneDevice.get
+                }
 
     // Construct services with mock repos; null for unused dependencies
     projectService = KnoraProjectService(projectRepo, null, null)
@@ -337,6 +360,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
     service        =
       new ProjectMigrationImportService(
         taskState,
+        diskSpace,
         dspIngestClient,
         groupService,
         projectService,
@@ -359,10 +383,315 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
     groupFindByNameRef,
     uploadedBytesRef,
     refreshCacheCalled,
-    ingestImportCalls,
+    beforeUpload,
+    usableBytesRef,
+    isOneDevice,
     slot,
     taskStateRef,
   )
+
+  private val includedField = "Assets" -> "included"
+
+  private def bagWith(
+    field: Option[(String, String)],
+    assets: Map[String, Array[Byte]] = Map.empty,
+  ): ZIO[Scope, Throwable, ZStream[Any, Throwable, Byte]] =
+    buildBagItZip(
+      bagInfoFields =
+        List("KnoraBase-Version" -> KnoraBaseVersion.toString, "Dsp-Api-Version" -> BuildInfo.version) ++ field,
+      binaryPayloadFiles = assets.map { case (name, content) => s"assets/$name" -> content },
+    )
+
+  private def understatingSize(zip: Array[Byte], entry: String): Array[Byte] = {
+    val buffer        = ByteBuffer.wrap(zip.clone()).order(ByteOrder.LITTLE_ENDIAN)
+    val name          = entry.getBytes(StandardCharsets.UTF_8)
+    val centralHeader = (0 to zip.length - 46 - name.length)
+      .find(i => buffer.getInt(i) == 0x02014b50 && zip.slice(i + 46, i + 46 + name.length).sameElements(name))
+      .get
+    buffer.putInt(centralHeader + 24, 0).array()
+  }
+
+  private def withManifestAboveDefaultLimit(zip: Array[Byte]): Task[Array[Byte]] = ZIO.attemptBlocking {
+    val in     = new ZipInputStream(new ByteArrayInputStream(zip))
+    val result = new ByteArrayOutputStream()
+    val out    = new ZipOutputStream(result)
+    Iterator.continually(in.getNextEntry).takeWhile(_ != null).filterNot(_.getName.startsWith("tagmanifest-")).foreach {
+      entry =>
+        out.putNextEntry(new ZipEntry(entry.getName))
+        out.write(in.readAllBytes())
+        if (entry.getName.startsWith("manifest-"))
+          out.write(Array.fill(ExtractionLimits.default.maxTagFileBytes.toInt)('\n'.toByte))
+        out.closeEntry()
+    }
+    out.close()
+    result.toByteArray
+  }
+
+  private def bytesOf(stream: ZStream[Any, Throwable, Byte]): Task[Array[Byte]] = stream.runCollect.map(_.toArray)
+
+  private def oldAssetsZip(
+    files: Map[String, String],
+    filler: Int = 0,
+    compression: Compression = Compression.Store,
+  ): ZIO[Scope, Throwable, Array[Byte]] =
+    for {
+      dir <- Files.createTempDirectoryScoped(Some("old-assets"), Seq.empty)
+      _   <- Files.createDirectories(dir / "0001")
+      _   <- ZIO.foreachDiscard(files) { case (name, content) =>
+             val file = dir / "0001" / name
+             Files.createDirectories(file.parent.get) *> Files.writeBytes(file, Chunk.fromArray(content.getBytes))
+           }
+      info = BagInfo(
+               sourceOrganization = Some("DaSCH Service Platform"),
+               externalIdentifier = Some("9999"),
+               additionalFields = List("Ingest-Export-Version" -> "1", "Filler" -> "x" * filler),
+             )
+      _ <- BagIt.create(
+             List(PayloadEntry.Directory("", dir / "0001", compression)),
+             dir / "0001.zip",
+             bagInfo = Some(info),
+           )
+      bytes <- Files.readAllBytes(dir / "0001.zip")
+    } yield bytes.toArray
+
+  private val makeAssetsEnv = ZIO.serviceWithZIO[DspIngestClient](makeTestEnvWith(noopPersistence, _))
+
+  private val assetsBase = ZIO.serviceWithZIO[DspIngestClient](_.assetsBaseFolder)
+
+  private val storedAssets =
+    assetsBase.flatMap(base =>
+      Files
+        .walk(base)
+        .filterZIO(Files.isRegularFile(_))
+        .mapZIO(f => Files.readAllBytes(f).map(b => base.relativize(f).toString -> new String(b.toArray)))
+        .runCollect
+        .map(_.toMap),
+    )
+
+  private def store(name: String, content: String) =
+    assetsBase.flatMap { base =>
+      Files.createDirectories((base / name).parent.get) *>
+        Files.writeBytes(base / name, Chunk.fromArray(content.getBytes))
+    }
+
+  private def runImport(env: TestEnv, stream: ZStream[Any, Throwable, Byte]) =
+    (for {
+      _      <- env.uploadedBytesRef.set(Chunk.empty)
+      task   <- env.service.importDataExport(testProjectIri, testUser, stream).mapError(Some(_))
+      result <- pollUntilDone(env.service, task.id)
+      _      <- ImportSlotTestSupport.awaitFree(env.slot)
+      _      <- cleanupImport(env, task.id)
+      bytes  <- env.uploadedBytesRef.get
+    } yield (result, bytes.nonEmpty)).mapError(e => new RuntimeException(s"Unexpected failure: $e"))
+
+  private val marker = ".imported-9999"
+
+  private val twoAssets = Map("aa/bb/a.jpx" -> "a".getBytes, "aa/.hidden" -> "h".getBytes)
+
+  private val twoAssetsStored = Map("9999/aa/bb/a.jpx" -> "a", "9999/aa/.hidden" -> "h")
+
+  private def logged(text: String, level: LogLevel) =
+    ZTestLogger.logOutput.map(_.exists(entry => entry.logLevel == level && entry.message().contains(text)))
+
+  private val assetsSuite = suite("assets")(
+    test("'included' with files: they are imported, and no marker is left") {
+      for {
+        env               <- makeAssetsEnv
+        result            <- bagWith(Some(includedField), twoAssets).flatMap(runImport(env, _))
+        (task, isUploaded) = result
+        stored            <- storedAssets
+      } yield assertTrue(task.isCompleted, isUploaded, stored == twoAssetsStored)
+    },
+    test("'included' without files: the import fails") {
+      for {
+        env               <- makeAssetsEnv
+        result            <- bagWith(Some(includedField)).flatMap(runImport(env, _))
+        (task, isUploaded) = result
+      } yield assertTrue(task.isFailed, task.errorMessage.exists(_.contains("no files in 'data/assets/'")), !isUploaded)
+    },
+    test("'skipped' and 'none': the import runs without assets and logs it") {
+      ZIO
+        .foreach(List("skipped", "none"))(value =>
+          for {
+            env               <- makeAssetsEnv
+            result            <- bagWith(Some("Assets" -> value)).flatMap(runImport(env, _))
+            (task, isUploaded) = result
+            stored            <- storedAssets
+            isLogged          <- logged(s"no assets ($value)", LogLevel.Info)
+          } yield assertTrue(task.isCompleted, isUploaded, stored.isEmpty, isLogged),
+        )
+        .map(TestResult.allSuccesses(_))
+    },
+    test("an unknown value fails the import") {
+      for {
+        env    <- makeAssetsEnv
+        result <- bagWith(Some("Assets" -> "some"), twoAssets).flatMap(runImport(env, _))
+      } yield assertTrue(result._1.isFailed, result._1.errorMessage.exists(_.contains("Unknown value 'some'")))
+    },
+    test("no field, with assets.zip: the files of the inner zip are imported") {
+      for {
+        env               <- makeAssetsEnv
+        zip               <- oldAssetsZip(Map("aa/bb/a.jpx" -> "a", "aa/.hidden" -> "h"))
+        result            <- bagWith(None, Map("assets.zip" -> zip)).flatMap(runImport(env, _))
+        (task, isUploaded) = result
+        stored            <- storedAssets
+      } yield assertTrue(task.isCompleted, isUploaded, stored == twoAssetsStored)
+    },
+    test("no field, with an assets.zip that is no valid bag: the import fails") {
+      for {
+        env               <- makeAssetsEnv
+        result            <- bagWith(None, Map("assets.zip" -> "not a zip".getBytes)).flatMap(runImport(env, _))
+        (task, isUploaded) = result
+        stored            <- storedAssets
+      } yield assertTrue(task.isFailed, !isUploaded, stored.isEmpty)
+    },
+    test("no field, with an assets.zip made from an empty project folder: the import runs without assets") {
+      for {
+        env      <- makeAssetsEnv
+        zip      <- oldAssetsZip(Map.empty)
+        result   <- bagWith(None, Map("assets.zip" -> zip)).flatMap(runImport(env, _))
+        stored   <- storedAssets
+        isLogged <- logged("'assets.zip' has no files", LogLevel.Warning)
+      } yield assertTrue(result._1.isCompleted, stored.isEmpty, isLogged)
+    },
+    test("no field, without assets.zip: the import runs without assets and warns") {
+      for {
+        env      <- makeAssetsEnv
+        result   <- bagWith(None).flatMap(runImport(env, _))
+        stored   <- storedAssets
+        isLogged <- logged("does not say why", LogLevel.Warning)
+      } yield assertTrue(result._1.isCompleted, stored.isEmpty, isLogged)
+    },
+    test("a manifest above the default limit of the bag reader is accepted, in the bag and in an assets.zip") {
+      for {
+        env   <- makeAssetsEnv
+        bag   <- bagWith(Some("Assets" -> "none")).flatMap(bytesOf).flatMap(withManifestAboveDefaultLimit)
+        outer <- runImport(env, ZStream.fromIterable(bag))
+        zip   <- oldAssetsZip(Map("a.jpx" -> "a")).flatMap(withManifestAboveDefaultLimit)
+        inner <- bagWith(None, Map("assets.zip" -> zip)).flatMap(runImport(env, _))
+      } yield assertTrue(outer._1.isCompleted, inner._1.isCompleted)
+    },
+    test("a bag-info.txt above the default limit of the bag reader fails, in the bag and in an assets.zip") {
+      val filler = ExtractionLimits.default.maxTagFileBytes.toInt
+      for {
+        env   <- makeAssetsEnv
+        outer <- bagWith(Some("Filler" -> "x" * filler)).flatMap(runImport(env, _))
+        zip   <- oldAssetsZip(Map("a.jpx" -> "a"), filler)
+        inner <- bagWith(None, Map("assets.zip" -> zip)).flatMap(runImport(env, _))
+      } yield assertTrue(
+        List(outer, inner).forall(_._1.errorMessage.exists(_.startsWith("File too large: bag-info.txt"))),
+      )
+    },
+    test("a zip that states too small a size is unpacked only as far as the disk has room, also an assets.zip") {
+      val size = 1024 * 1024
+      for {
+        env       <- makeAssetsEnv
+        importDir <- env.storage.importsDir
+        _         <- env.usableBytes.set(Map(importDir -> (DiskSpace.ReserveInBytes + size / 2)))
+        honest    <- bagWith(Some(includedField), Map("big.jpx" -> new Array[Byte](size))).flatMap(bytesOf)
+        outer     <- runImport(env, ZStream.fromIterable(understatingSize(honest, "data/assets/big.jpx")))
+        zip       <- oldAssetsZip(Map("big.jpx" -> "x" * size), compression = Compression.Deflate)
+        inner     <- bagWith(None, Map("assets.zip" -> understatingSize(zip, "data/big.jpx"))).flatMap(runImport(env, _))
+        stored    <- storedAssets
+      } yield assertTrue(
+        List(outer, inner).forall { case (task, isUploaded) =>
+          !isUploaded && task.errorMessage.exists(_.contains("Total extracted size exceeds"))
+        },
+        stored.isEmpty,
+      )
+    },
+    test("placing assets needs space for the largest one on the same device, and for all of them on another") {
+      val largest = 5
+      val assets  = Map("large.jpx" -> new Array[Byte](largest), "small.jpx" -> new Array[Byte](3))
+
+      def completes(isOneDevice: Boolean, spareBytes: Int) =
+        for {
+          env    <- makeAssetsEnv
+          base   <- assetsBase
+          _      <- env.isOneDevice.set(isOneDevice)
+          _      <- env.usableBytes.set(Map(base -> (DiskSpace.ReserveInBytes + spareBytes)))
+          result <- bagWith(Some(includedField), assets).flatMap(runImport(env, _))
+          _      <- assetsBase.flatMap(base => Files.deleteRecursive(base / "9999")).when(result._1.isCompleted)
+        } yield result._1.isCompleted
+      for {
+        sameDevice    <- ZIO.foreach(List(largest, largest - 1))(completes(isOneDevice = true, _))
+        anotherDevice <- ZIO.foreach(List(largest + 3, largest + 2))(completes(isOneDevice = false, _))
+      } yield assertTrue(sameDevice == List(true, false), anotherDevice == List(true, false))
+    },
+    test("assets that cannot be stored fail the import before the RDF data is uploaded") {
+      for {
+        env               <- makeAssetsEnv
+        base              <- assetsBase
+        _                 <- Files.deleteRecursive(base) *> Files.createFile(base)
+        result            <- bagWith(Some(includedField), twoAssets).flatMap(runImport(env, _))
+        (task, isUploaded) = result
+      } yield assertTrue(task.isFailed, !isUploaded)
+    },
+    test("after a failed upload the assets and the marker stay, and the next import replaces them") {
+      for {
+        env          <- makeAssetsEnv
+        _            <- env.beforeUpload.set(ZIO.fail(new RuntimeException("the store is down")))
+        first        <- bagWith(Some(includedField), twoAssets).flatMap(runImport(env, _))
+        afterFailure <- storedAssets
+        _            <- env.beforeUpload.set(ZIO.unit)
+        second       <- bagWith(Some(includedField), Map("b.jpx" -> "b".getBytes)).flatMap(runImport(env, _))
+        afterSuccess <- storedAssets
+      } yield assertTrue(
+        first._1.errorMessage.contains("the store is down"),
+        afterFailure == twoAssetsStored + (marker -> testProjectIri.value),
+        second._1.isCompleted,
+        afterSuccess == Map("9999/b.jpx" -> "b"),
+      )
+    },
+    test("assets without a marker, or with the marker of another project, fail the import and stay as they are") {
+      for {
+        env      <- makeAssetsEnv
+        _        <- store("9999/aa/theirs.jpx", "theirs")
+        unmarked <- bagWith(Some(includedField), twoAssets).flatMap(runImport(env, _))
+        _        <- store(marker, "http://rdfh.ch/projects/0001")
+        marked   <- bagWith(Some(includedField), twoAssets).flatMap(runImport(env, _))
+        stored   <- storedAssets
+      } yield assertTrue(
+        List(unmarked, marked).forall { case (task, isUploaded) =>
+          !isUploaded && task.isFailed && task.errorMessage.exists(_.contains("already assets for the shortcode 9999"))
+        },
+        stored == Map("9999/aa/theirs.jpx" -> "theirs", marker -> "http://rdfh.ch/projects/0001"),
+      )
+    },
+    test("a bag that does not fit into the storage location, or whose assets do not fit into the asset folder, fails") {
+      for {
+        env       <- makeAssetsEnv
+        base      <- assetsBase
+        importDir <- env.storage.importsDir
+        attempts  <- ZIO.foreach(List(importDir, base))(full =>
+                      env.usableBytes.set(Map(full -> DiskSpace.ReserveInBytes)) *>
+                        bagWith(Some(includedField), twoAssets).flatMap(runImport(env, _)),
+                    )
+        stored <- storedAssets
+      } yield assertTrue(
+        attempts.forall { case (task, isUploaded) =>
+          !isUploaded && task.errorMessage.exists(_.startsWith("Not enough disk space: the import needs"))
+        },
+        stored.isEmpty,
+      )
+    },
+    test("a defect and a full disk end the import as failed, and the next one runs") {
+      for {
+        env      <- makeAssetsEnv
+        attempts <-
+          ZIO.foreach(List(new IllegalStateException("a bug"), new IOException("No space left on device")))(e =>
+            env.beforeUpload.set(ZIO.die(e)) *> bagWith(Some("Assets" -> "none")).flatMap(runImport(env, _)),
+          )
+        _    <- env.beforeUpload.set(ZIO.unit)
+        next <- bagWith(Some("Assets" -> "none")).flatMap(runImport(env, _))
+      } yield assertTrue(
+        attempts.map(_._1.isFailed) == List(true, true),
+        attempts.head._1.errorMessage.contains("a bug"),
+        attempts.last._1.errorMessage.exists(_.startsWith("The disk ran full during the import")),
+        next._1.isCompleted,
+      )
+    },
+  ).provide(DspIngestClientLiveSpec.ingestLayer(allowEraseProjects = false), Scope.default)
 
   override def spec: Spec[Any, Any] = suite("ProjectMigrationImportService")(
     test("an import that fails frees the slot and, once deleted, a next import is accepted") {
@@ -956,31 +1285,32 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
         )
       }
     },
-    test("temp directory is cleaned up on success") {
+    test(
+      "temp directory is deleted before the task counts as completed, so a DELETE right after it finds no moving files",
+    ) {
       ZIO.scoped {
         for {
-          env     <- makeTestEnv
-          stream  <- buildBagItZip()
-          task    <- env.service.importDataExport(testProjectIri, testUser, stream)
-          result  <- pollUntilDone(env.service, task.id)
-          zipPath <- env.storage.importBagItZipPath(task.id)
-          tempDir  = zipPath.parent.get / "temp"
-          // Scope finalizer deletes temp dir after task is marked Completed, so poll for deletion
-          _ <- Files
-                 .exists(tempDir)
-                 .flatMap(exists => ZIO.fail(()).when(exists))
-                 .retry(
-                   Schedule.spaced(100.millis) && Schedule.recurs(50),
-                 )
-                 .ignore
-          zipExists  <- Files.exists(zipPath)
-          tempExists <- Files.exists(tempDir)
-          _          <- cleanupImport(env, task.id)
-        } yield assertTrue(
-          result.status == DataTaskStatus.Completed,
-          zipExists,
-          !tempExists,
-        )
+          tempAtCompletion <- Ref.make(Option.empty[Boolean])
+          storage           = new ProjectMigrationStorageService()
+          observing         = new DataTaskPersistence {
+                        def onChanged(task: CurrentDataTask): UIO[Unit] =
+                          storage
+                            .importBagItZipPath(task.id)
+                            .flatMap(zip => Files.exists(zip.parent.get / "temp"))
+                            .flatMap(exists => tempAtCompletion.set(Some(exists)))
+                            .when(task.isCompleted)
+                            .unit
+                        def onDeleted(taskId: DataTaskId): UIO[Unit] = ZIO.unit
+                      }
+          env       <- makeTestEnvWith(observing)
+          stream    <- buildBagItZip()
+          task      <- env.service.importDataExport(testProjectIri, testUser, stream)
+          result    <- pollUntilDone(env.service, task.id)
+          _         <- ImportSlotTestSupport.awaitFree(env.slot)
+          zipExists <- env.storage.importBagItZipPath(task.id).flatMap(Files.exists(_))
+          temp      <- tempAtCompletion.get
+          _         <- cleanupImport(env, task.id)
+        } yield assertTrue(result.status == DataTaskStatus.Completed, zipExists, temp.contains(false))
       }
     },
     test("temp directory is cleaned up on failure") {
@@ -1008,41 +1338,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
         )
       }
     },
-    test("import without assets/assets.zip does not call ingest") {
-      ZIO.scoped {
-        for {
-          env    <- makeTestEnv
-          stream <- buildBagItZip()
-          task   <- env.service.importDataExport(testProjectIri, testUser, stream)
-          result <- pollUntilDone(env.service, task.id)
-          calls  <- env.ingestImportCalls.get
-          _      <- cleanupImport(env, task.id)
-        } yield assertTrue(
-          result.status == DataTaskStatus.Completed,
-          calls.isEmpty,
-        )
-      }
-    },
-    test("import with assets/assets.zip calls ingest importProject with correct shortcode") {
-      ZIO.scoped {
-        for {
-          env    <- makeTestEnv
-          stream <- buildBagItZip(
-                      binaryPayloadFiles = Map(
-                        "assets/assets.zip" -> "fake-asset-zip-content".getBytes(StandardCharsets.UTF_8),
-                      ),
-                    )
-          task   <- env.service.importDataExport(testProjectIri, testUser, stream)
-          result <- pollUntilDone(env.service, task.id)
-          calls  <- env.ingestImportCalls.get
-          _      <- cleanupImport(env, task.id)
-        } yield assertTrue(
-          result.status == DataTaskStatus.Completed,
-          calls.isDefined,
-          calls.get._1 == Shortcode.unsafeFrom("9999"),
-        )
-      }
-    },
+    assetsSuite,
     suite("idempotent user handling")(
       test("import with built-in SystemUser in admin.nq strips their triples and succeeds") {
         val adminWithBuiltIn =

@@ -195,15 +195,15 @@ data/
     data.nq             # Project data graph (resources, values, links)
     admin.nq            # Admin data (project record, groups, users); only with includeAdmin=true
     permission.nq       # Permission data; only with includeAdmin=true
-  assets/
-    assets.zip          # Binary assets; not with skipAssets=true
+  assets/               # Binary assets; not with skipAssets=true, nor if the project has none
+    ab/cd/<asset id>.*  # The files of ingest's folder for the project, in the same subfolders
 ```
 
 All RDF data is serialized as N-Quads and uses the internal knora-base schema.
 
-Within the archive, the `data/rdf/` N-Quads are DEFLATE-compressed, while `data/assets/assets.zip` is stored
-without effective compression: its contents are already-compressed media, so re-compressing them only wastes
-CPU. This is why `assets.zip` does not shrink relative to its source.
+Within the archive, the `data/rdf/` N-Quads are DEFLATE-compressed, while the files in `data/assets/` are stored
+without effective compression: they are already-compressed media, so re-compressing them only wastes CPU.
+The manifest lists every asset file with its checksum.
 
 The `bag-info.txt` file includes metadata fields:
 
@@ -215,6 +215,16 @@ The `bag-info.txt` file includes metadata fields:
 | `KnoraBase-Version`    | The knora-base ontology version (integer)       |
 | `Dsp-Api-Version`      | The dsp-api version that created the export     |
 | `Source-Server`        | The hostname of the source server               |
+| `Assets`               | `included`, `skipped` or `none`, see below      |
+
+`Assets` says why an export has files in `data/assets/` or not:
+
+- `included`: it holds all files that ingest has for the project.
+- `skipped`: it was requested with `skipAssets=true`.
+- `none`: ingest has no file for the project.
+
+An export without the field `Assets` is in the old format, which has the assets in an inner zip,
+`data/assets/assets.zip`. It can still be imported.
 
 ## Key Behaviors
 
@@ -295,7 +305,21 @@ for it. The exports deleted to make room are not restored if the new one fails l
 
 If this happens repeatedly, lower the export budget or enlarge the volume. An import never deletes exports to make room.
 
-The RDF data upload to Fuseki is **atomic** — all NQ files are streamed as a single POST request. If the upload fails, no partial data is written to the triplestore.
+An import needs space as well: the unpacked bag must fit into the storage location with 1 GiB to spare. Unpacking stops
+at that size, even if the zip states smaller sizes for its files. The assets are then moved into the asset folder one by
+one. If it is on the same disk, only the largest asset must fit there in addition, because a move between two mounts
+of one disk copies the file before it deletes the source. If it is on another disk, all assets must fit there. Both
+need 1 GiB to spare as well. Otherwise the import ends as `failed`.
+
+### What an import writes, and repeating it
+
+An import validates everything first, then stores the assets and uploads the RDF data last. The RDF data upload to Fuseki
+is **atomic**: all NQ files are streamed as a single POST request. If the upload fails, no partial data is written to
+the triplestore.
+
+A failed or interrupted import can be repeated once its task is deleted. If assets were already stored, they stay, because
+after a timeout or a crash the server cannot know whether the RDF data arrived. The next import of the same project
+replaces them. If the project did arrive, the next import fails because the project exists, and changes nothing.
 
 ## Import Validation
 
@@ -310,6 +334,23 @@ The BagIt package is validated against its manifest checksums. Corrupt or incomp
 The bag must contain `admin.nq`. An export made without `includeAdmin=true` lacks it, and its import **fails** with a
 message that says how to get a complete one: a system administrator creates the export on the source server with
 `includeAdmin=true`, as the `migration` command of dsp-tools does.
+
+### Assets
+
+| Bag | Import |
+| --- | --- |
+| `Assets: included`, with files in `data/assets/` | imports them |
+| `Assets: included`, without files | fails |
+| `Assets: skipped` or `Assets: none` | imports without assets and logs it |
+| no field `Assets`, with `data/assets/assets.zip` | imports the files of the inner zip |
+| no field `Assets`, without `assets.zip` | imports without assets and logs a warning, because the bag does not say why |
+
+The import also fails, before it changes anything, if ingest already has files for the project's shortcode, unless a
+failed import of the same project left them. Someone then has to erase or move them first. If the assets cannot be
+stored, the import fails and uploads no RDF data.
+
+A bag may have at most one million files. A payload manifest (`manifest-*.txt`) may have at most 512 MiB,
+any other tag file at most 10 MiB.
 
 ### Version Compatibility
 
@@ -441,6 +482,8 @@ The downloaded zip holds email addresses and password hashes. Keep it private an
 - **One export at a time**: Only one export is generated at a time, server-wide.
 - **One import task at a time**: Only one import task of each kind can exist server-wide. Delete the previous task before triggering a new one.
 - **One import at a time**: An import is rejected with `import_running` while another import, of either kind, runs on this server. See [Project Data Import](project-data-import.md#key-behaviors).
-- **No payload size limit**: The migration import accepts a bag of any size. A very large bag can exhaust the API heap during validation, because the data files load into the validation model.
+- **No payload size limit**: The migration import accepts a bag of any size that fits on the disk, with up to one million files. A very large bag can exhaust the API heap during validation, because the data files load into the validation model.
 - **Root user references**: Projects where resources or values reference the root user cannot be imported directly. The references must be reassigned before export.
-- **Assets**: Assets are exported and imported by ingest, which runs inside DSP-API. If ingest has no assets for the project, the export continues without them.
+- **Assets**: If ingest has no assets for the project, the export continues without them and says so in `bag-info.txt`.
+- **No import into an older version**: A DSP-API version that does not know the field `Assets` imports an export that has the field
+  without its assets, and reports success. See the [migration guide](../../10-migration-guides/export-format.md).

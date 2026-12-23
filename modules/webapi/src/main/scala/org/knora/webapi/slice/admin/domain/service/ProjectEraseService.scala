@@ -35,6 +35,7 @@ final case class ProjectEraseService(
 
   def eraseProject(project: KnoraProject, keepAssets: Boolean): Task[Unit] = for {
     _              <- ZIO.logInfo(s"${logPrefix(project)} Erasing project")
+    _              <- ingestClient.clearImportMarker(project.shortcode)
     groupsToDelete <- groupService.findByProject(project)
     _              <- cleanUpUsersAndGroups(project, groupsToDelete)
     _              <- cleanUpPermissions(project)

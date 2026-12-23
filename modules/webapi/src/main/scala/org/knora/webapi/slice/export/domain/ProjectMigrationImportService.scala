@@ -22,10 +22,12 @@ import scala.language.implicitConversions
 
 import org.knora.bagit.BagIt
 import org.knora.bagit.BagItError
+import org.knora.bagit.ExtractionLimits
 import org.knora.bagit.domain.Bag
 import org.knora.webapi.KnoraBaseVersion
 import org.knora.webapi.http.version.BuildInfo
 import org.knora.webapi.messages.OntologyConstants.KnoraAdmin
+import org.knora.webapi.slice.`export`.domain.ProjectMigrationImportService.*
 import org.knora.webapi.slice.`export`.domain.ProjectMigrationImportValidator.ImportMode
 import org.knora.webapi.slice.admin.AdminConstants.adminDataNamedGraph
 import org.knora.webapi.slice.admin.domain.model.Email
@@ -55,6 +57,7 @@ final case class ImportInProgressError(t: CurrentDataTask)
 
 final class ProjectMigrationImportService(
   state: DataTaskState,
+  diskSpace: DiskSpace,
   dspIngestClient: DspIngestClient,
   groupService: KnoraGroupService,
   projectService: KnoraProjectService,
@@ -79,10 +82,14 @@ final class ProjectMigrationImportService(
       ) { case (importTask, _) =>
         doImport(importTask.id, projectIri)
           .whenZIO(state.isInProgress(importTask.id))
-          .unit
-          .onError(state.failWith(importTask.id, _))
+          .onError(fail(importTask, _))
+          .ignore
       }
       .map(_._1)
+
+  private def fail(task: CurrentDataTask, cause: Cause[Throwable]): UIO[Unit] =
+    ZIO.logErrorCause(s"${task.id}: Import failed for project '${task.projectIri}'", cause) *>
+      state.fail(task.id, TaskFailure.message("import", cause)).ignore
 
   private def saveZipStream(taskId: DataTaskId, stream: ZStream[Any, Throwable, Byte]): Task[Unit] =
     for {
@@ -91,22 +98,21 @@ final class ProjectMigrationImportService(
       _         <- stream.run(ZSink.fromFile(bagItPath.toFile)).onError(_ => Files.deleteIfExists(bagItPath).ignore)
     } yield ()
 
-  private def doImport(taskId: DataTaskId, projectIri: ProjectIri): UIO[Unit] =
+  private def doImport(taskId: DataTaskId, projectIri: ProjectIri): Task[Unit] =
     ZIO.scoped {
       for {
         tempZip           <- storage.tempImportScoped(taskId)
         (tempDir, zipFile) = tempZip
         _                 <- ZIO.logInfo(s"$taskId: Starting import for project '$projectIri'")
 
-        result <- BagIt.readAndValidateZip(zipFile, Some(tempDir)).mapError {
-                    case ex: IOException => ex: Throwable
-                    case err: BagItError => new RuntimeException(err.message)
-                  }
+        result        <- readBag(zipFile, tempDir / "bag").mapError(toThrowable)
         (bag, bagRoot) = result
         _             <- ZIO.logInfo(s"$taskId: BagIt validation passed for project '$projectIri'")
 
         _ <- validateVersionCompatibility(bag, taskId)
         _ <- ZIO.logInfo(s"$taskId: Version compatibility validated for project '$projectIri'")
+
+        assets <- findAssets(taskId, bag, bagRoot)
 
         payloadFiles              <- validateRdfPayloadFiles(bagRoot)
         (ontologyFiles, dataFiles) = payloadFiles
@@ -133,6 +139,7 @@ final class ProjectMigrationImportService(
                        } yield shortcode
                      }
         _ <- ZIO.logInfo(s"$taskId: Admin data validation passed for project '$projectIri'")
+        _ <- dspIngestClient.ensureAssetsPlaceable(shortcode, projectIri).when(assets.isDefined)
 
         _ <- ZIO.logInfo(s"$taskId: Starting SHACL validation for project '$projectIri'")
         _ <- projectImportValidator.validate(ontologyFiles, dataFiles, projectIri, ImportMode.Migration)
@@ -163,26 +170,92 @@ final class ProjectMigrationImportService(
         rewrittenDataFiles = dataFiles.map(p => if (p == adminNqPath) rewrittenAdminNq else p)
         rewrittenNqFiles   = ontologyFiles ++ rewrittenDataFiles
 
-        // import assets from ingest if present
-        assetZipPath = bagRoot / "data" / "assets" / "assets.zip"
-        _           <- ZIO.ifZIO(Files.exists(assetZipPath))(
-               ZIO.logInfo(s"$taskId: Importing assets for project '$projectIri'") *>
-                 dspIngestClient.importProject(shortcode, assetZipPath) *>
-                 ZIO.logInfo(s"$taskId: Assets imported for project '$projectIri'"),
-               ZIO.logInfo(s"$taskId: No assets/assets.zip found, skipping asset import for project '$projectIri'"),
-             )
+        _ <- ZIO.foreachDiscard(assets)(placeAssets(taskId, projectIri, shortcode, _, tempDir))
 
-        // upload data (using rewritten admin.nq)
         _ <- ZIO.logInfo(s"$taskId: Uploading RDF data to triplestore for project '$projectIri'")
         _ <- uploadRdfDataToTriplestore(rewrittenNqFiles)
         _ <- ZIO.logInfo(s"$taskId: RDF data uploaded to triplestore for project '$projectIri'")
-        _ <- state.complete(taskId).ignore
-        _ <- ZIO.logInfo(s"$taskId: Import completed for project '$projectIri'")
+        _ <- dspIngestClient
+               .confirmAssets(shortcode, projectIri)
+               .catchAll(e => ZIO.logErrorCause(s"$taskId: Could not delete the marker of the assets", Cause.fail(e)))
       } yield ()
-    }.logError.catchAll(e =>
-      ZIO.logError(s"$taskId: Import failed for project '$projectIri' with error: ${e.getMessage}") *>
-        state.fail(taskId, Option(e.getMessage).getOrElse(e.getClass.getSimpleName)).ignore,
-    )
+    } *> state.complete(taskId).ignore *> ZIO.logInfo(s"$taskId: Import completed for project '$projectIri'")
+
+  private def readBag(zip: Path, target: Path): ZIO[Scope, IOException | BagItError, (Bag, Path)] =
+    for {
+      size      <- BagIt.uncompressedSize(zip)
+      available <- diskSpace.require("import", size, zip)
+      _         <- Files.createDirectories(target)
+      result    <- BagIt.readAndValidateZip(zip, Some(target), limits(available))
+    } yield result
+
+  private def toThrowable(e: IOException | BagItError): Throwable = e match {
+    case ex: IOException => ex
+    case err: BagItError => new RuntimeException(err.message)
+  }
+
+  private def findAssets(taskId: DataTaskId, bag: Bag, bagRoot: Path): Task[Option[AssetSource]] = {
+    val folder   = bagRoot / "data" / "assets"
+    val innerZip = folder / "assets.zip"
+    ZIO
+      .fromEither(bag.bagInfo.fold(Right(None))(BagAssets.from))
+      .mapError(new RuntimeException(_))
+      .flatMap {
+        case Some(BagAssets.Included) =>
+          ZIO
+            .some(AssetSource.Folder(folder))
+            .filterOrFail(_ => bag.payloadFiles.exists(_.value.startsWith("assets/")))(
+              new RuntimeException("The export says that it includes assets, but has no files in 'data/assets/'"),
+            )
+        case Some(stated) =>
+          ZIO.logInfo(s"$taskId: The export has no assets (${stated.value}), importing without assets").as(None)
+        case None =>
+          ZIO.ifZIO(Files.exists(innerZip))(
+            ZIO.some(AssetSource.InnerZip(innerZip)),
+            ZIO
+              .logWarning(s"$taskId: The export has no assets and does not say why, importing without assets")
+              .as(None),
+          )
+      }
+  }
+
+  private def placeAssets(
+    taskId: DataTaskId,
+    projectIri: ProjectIri,
+    shortcode: Shortcode,
+    source: AssetSource,
+    tempDir: Path,
+  ): ZIO[Scope, Throwable, Unit] =
+    for {
+      _      <- ZIO.logInfo(s"$taskId: Importing assets for project '$projectIri'")
+      folder <- source match {
+                  case AssetSource.Folder(path)  => ZIO.some(path)
+                  case AssetSource.InnerZip(zip) => unpackInnerZip(taskId, zip, tempDir / "assets-bag")
+                }
+      _ <- ZIO.foreachDiscard(folder) { path =>
+             for {
+               base <- dspIngestClient.assetsBaseFolder
+               _    <- requireSpaceToPlace(path, base)
+               _    <- dspIngestClient.placeAssets(shortcode, projectIri, path)
+               _    <- ZIO.logInfo(s"$taskId: Assets imported for project '$projectIri'")
+             } yield ()
+           }
+    } yield ()
+
+  private def requireSpaceToPlace(source: Path, target: Path): IO[IOException, Long] =
+    for {
+      isOneDevice <- diskSpace.onSameDevice(source, target)
+      sizes        = Files.walk(source).filterZIO(Files.isRegularFile(_)).mapZIO(Files.size)
+      largestFile  = sizes.runFold(0L)(_ max _)
+      needed      <- if (isOneDevice) largestFile else sizes.runSum
+      available   <- diskSpace.require("import", needed, target)
+    } yield available
+
+  private def unpackInnerZip(taskId: DataTaskId, zip: Path, target: Path): ZIO[Scope, Throwable, Option[Path]] =
+    readBag(zip, target).map { case (_, root) => Some(root / "data") }.catchSome {
+      case BagItError.MissingPayloadDirectory =>
+        ZIO.logWarning(s"$taskId: The export's 'assets.zip' has no files, importing without assets").as(None)
+    }.mapError(toThrowable)
 
   private def validateVersionCompatibility(bag: Bag, taskId: DataTaskId): Task[Unit] = {
     val fields = bag.bagInfo.fold(List.empty[(String, String)])(_.additionalFields)
@@ -537,9 +610,22 @@ final class ProjectMigrationImportService(
 }
 
 object ProjectMigrationImportService {
+
+  private enum AssetSource {
+    case Folder(path: Path)
+    case InnerZip(path: Path)
+  }
+
+  private def limits(availableBytes: Long): ExtractionLimits = ExtractionLimits(
+    maxTotalBytes = availableBytes,
+    maxEntryCount = 1_000_000,
+    maxSingleEntryBytes = Long.MaxValue,
+    maxPayloadManifestBytes = 512L * 1024 * 1024,
+  )
+
   val layer: URLayer[
     DspIngestClient & KnoraGroupService & KnoraProjectService & ProjectMigrationImportValidator &
       ProjectMigrationStorageService & TriplestoreService & OntologyCache & KnoraUserService & ImportSlot,
     ProjectMigrationImportService,
-  ] = FilesystemDataTaskPersistence.importLayer >>> ZLayer.derive[ProjectMigrationImportService]
+  ] = (FilesystemDataTaskPersistence.importLayer ++ DiskSpace.layer) >>> ZLayer.derive[ProjectMigrationImportService]
 }

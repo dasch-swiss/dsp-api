@@ -54,7 +54,8 @@ volume that also holds imports and files waiting for ingest.
    every endpoint at once, the open download reads its file to the end, and the files are removed again when it ends, for
    file systems such as NFS that keep a file while it is open.
 
-6. **An export that does not fit on the disk deletes the oldest.** Before generating, the size of the assets, and before packing, assets plus RDF, must
+6. **An export that does not fit on the disk deletes the oldest.** Assets are packed straight from ingest's folder, so an
+   export needs its own size once. Before generating, the size of the assets, and before packing, assets plus RDF, must
    fit into the usable space with 1 GiB to spare. Where they do not, completed exports go, oldest first,
    until they do. Only those being downloaded are spared, because an export is quickly made again and one simple rule is
    worth more than keeping it. If it would not fit without any of them, none is deleted and the export fails with a

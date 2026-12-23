@@ -61,6 +61,7 @@ object TestContainerLayers { self =>
             sipi   <- ZIO.service[SipiTestContainer]
           } yield loaded
             .add(loaded.get[IngestConfiguration.StorageConfig].copy(assetDir = images.hostPath))
+            .add(IngestConfiguration.Features(allowEraseProjects = true))
             .add(IngestConfiguration.SipiConfig(useLocalDev = true, localDevImage = sipi.getDockerImageName)),
         )
     }

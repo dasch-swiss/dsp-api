@@ -22,8 +22,10 @@ import org.knora.webapi.slice.`export`.domain.DataTaskId
 import org.knora.webapi.slice.`export`.domain.DataTaskStatus
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.api.v3.Conflict
+import org.knora.webapi.testservices.ResponseOps.*
 import org.knora.webapi.testservices.TestAdminApiClient
 import org.knora.webapi.testservices.TestApiClient
+import org.knora.webapi.testservices.TestDspIngestClient
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ProjectMigrationImportE2ESpec extends E2EZSpec {
@@ -249,6 +251,24 @@ class ProjectMigrationImportE2ESpec extends E2EZSpec {
         lines(after("rdf/data.nq")) == lines(before("rdf/data.nq")),
         lines(after("rdf/admin.nq")) == lines(before("rdf/admin.nq")),
         lines(after("rdf/permission.nq")) == lines(before("rdf/permission.nq")),
+      )
+    },
+    test("export, erase, import and export again give the same asset files, byte by byte") {
+      val exported =
+        withCompletedExport(erasedProjectIri, includeAdmin = true)(downloadExport(erasedProjectIri, _))
+      def assets(zipBytes: Array[Byte]) = readPayloadBytes(zipBytes).map(_.filter(_._1.startsWith("assets/")))
+      for {
+        uploaded <- ZIO.collectAll(List.fill(2)(TestDspIngestClient.createImageAsset(erasedProjectShortcode)))
+        zipBytes <- exported
+        before   <- assets(zipBytes)
+        _        <- TestAdminApiClient.eraseProject(erasedProjectShortcode, rootUser).flatMap(_.assert200)
+        imported <- importAndDelete(zipBytes, erasedProjectIri)
+        after    <- exported.flatMap(assets)
+      } yield assertTrue(
+        uploaded.forall(asset => before.keys.exists(_.endsWith(asset.internalFilename))),
+        imported.status == DataTaskStatus.Completed,
+        imported.errorMessage.isEmpty,
+        after == before,
       )
     },
   )

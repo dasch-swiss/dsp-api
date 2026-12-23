@@ -87,7 +87,7 @@ The API creates the folder and everything in it:
   The default lies inside the container, so exports and files waiting for ingest are lost when the container is
   recreated.
 - **Size it.** It needs room for the exports kept on the server (see [Export budget](#export-budget)), uploaded
-  imports and files waiting for ingest.
+  imports (each needs its unpacked size on top while it runs) and files waiting for ingest.
 - **Protect it.** Exports and imports can hold personal data.
 - **One API per storage location.** A starting API deletes `temp/`, marks running exports and imports as failed and
   deletes their files, so another one still using the folder would lose its work.
@@ -108,7 +108,7 @@ the disk [deletes older ones](../03-endpoints/api-v3/project-migration.md#when-t
 - **Zero.** `0`, with or without a unit, keeps only what the exceptions spare, such as the newest completed export.
 - **Changing it.** The setting is read at startup. After a restart with a smaller budget the API deletes the oldest
   exports at once.
-- **Choosing it.** The volume must hold the budget, plus the largest export twice while it is being generated, plus
+- **Choosing it.** The volume must hold the budget, plus the largest export while it is being generated, plus
   everything else in the storage location.
 
 ## Service identity
@@ -185,7 +185,10 @@ variable is read by both the API's `application.conf` and `ingest.conf`. Ingest 
 | ingest.features.allow-erase-projects | INGEST_ALLOW_ERASE_PROJECTS  | false                        |
 | ingest.executor.cpu-share            | INGEST_EXECUTOR_CPU_SHARE    | 0.5                          |
 
-- `asset-dir` must be mounted read-write into the API container; ingest writes the asset files there.
+- `asset-dir` must be mounted read-write into the API container; ingest writes the asset files there. A project import
+  also uses the hidden names `.import-<shortcode>` (assets being copied; removed at the end of the import or at the next
+  start) and `.imported-<shortcode>` (marks assets of an import that has not succeeded; an erase of
+  the project deletes it; do not delete it by hand).
 - `temp-dir` is the folder `ingest` in the [storage location](#storage-location), which the API creates. Set
   `INGEST_STORAGE_TEMP_DIR` only to keep it elsewhere; that folder must exist. A blank value counts as not set.
 - `/ingest/health` answers `503` when either directory is missing.

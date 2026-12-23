@@ -438,7 +438,9 @@ final case class TriplestoreServiceInMemory(datasetRef: Ref[Dataset])(implicit v
     notImplemented
 
   override def dropGraph(graphName: IRI): Task[Unit] =
-    notImplemented
+    withTx(ReadWrite.WRITE) { ds =>
+      val _ = ds.removeNamedModel(graphName)
+    }
 
   override def compact(): Task[Boolean] = ZIO.succeed(false)
 }
