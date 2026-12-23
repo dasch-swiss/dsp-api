@@ -139,7 +139,7 @@ object LayersLive { self =>
   def remainingLayer(
     otelLayer: ULayer[api.OpenTelemetry & Tracing & ContextStorage] = OtelSetup.layer,
     sipiServiceLayer: URLayer[Tracing & DspIngestClient, SipiService] = SipiServiceLive.layer,
-    ingestConfigLayer: ULayer[IngestConfiguration.IngestConfigs] = IngestConfiguration.layer.orDie,
+    ingestConfigLayer: URLayer[AppConfig, IngestConfiguration.IngestConfigs] = IngestModule.configLayer,
   ): URLayer[AppConfigurations, Environment] =
     ZLayer.makeSome[
       AppConfig & DspIngestConfig & FairConfig & KnoraApi & Sipi & Triplestore & GraphRoute & Resources & JwtConfig &

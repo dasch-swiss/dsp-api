@@ -6,7 +6,7 @@ Every [asset](index.md#assets) belongs to a project.
 
 ### Preparation
 
-The assets must be in [`INGEST_STORAGE_TEMP_DIR/import/{shortcode}`](service-configuration.md#storage), a folder named after the Project Shortcode.
+The assets must be in [`{temp_directory}/import/{shortcode}`](service-configuration.md#storage), a folder named after the Project Shortcode.
 The assets may be organized in sub-folders inside the `import/{shortcode}` folder.
 For example:
 
@@ -30,7 +30,7 @@ It will extract the metadata from the file and store it with the asset.
 Once a file was successfully ingested, it will be deleted from the `import/{shortcode}/` folder.
 Files that are not valid or could not be ingested will be ignored and remain in the `import/{shortcode}/` folder unchanged.
 
-Additionally, the _Bulk Ingest_ will create a `mapping-{shortcode}.csv` [CSV](https://www.rfc-editor.org/rfc/rfc4180) file in the [`{INGEST_STORAGE_TEMP_DIR}/import`](service-configuration.md#storage) folder. 
+Additionally, the _Bulk Ingest_ will create a `mapping-{shortcode}.csv` [CSV](https://www.rfc-editor.org/rfc/rfc4180) file in the [`{temp_directory}/import`](service-configuration.md#storage) folder. 
 This file contains a mapping of the original filenames to the `internal_filename` of the assets.
 
 ```csv

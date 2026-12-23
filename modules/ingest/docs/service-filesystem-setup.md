@@ -30,7 +30,7 @@ Here is a description of the folders:
   is the project's shortcode
 * `{asset_segment_1}`: the first 2 characters of the `internal_filename` of an asset
 * `{asset_segment_2}`: the next 2 characters of the `internal_filename` of an asset
-* `{temp_directory}`: the folder where temporary files are stored
+* `{temp_directory}`: the folder where temporary files are stored, see [Storage](service-configuration.md#storage)
 * `{temp_directory}/export`: the folder where exported files are temporarily stored
 * `{temp_directory}/import`: the folder where imported files are temporarily stored
 

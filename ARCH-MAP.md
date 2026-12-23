@@ -67,7 +67,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-sipi-client, webapi-admin, webapi-ontology, webapi-resources, webapi-standoff, webapi-search,
     webapi-export, webapi-fair (all in-process ZLayer composition; `RequestGate` reads webapi-triplestore's
     `FusekiAvailability` and runs its probe loop over `TriplestoreService.probeConnection`); ingest (in-process,
-    `LayersLive` wires `IngestModule` and ingest's `Configuration.layer` (and webapi-security's
+    `LayersLive` wires `IngestModule` and ingest's settings, `IngestModule.configLayer` (and webapi-security's
     `LoggedOutTokensLive.layer`, which `IngestModule` needs), and `Main.run` calls
     `IngestModule.deleteLeftoverTempFolders` through `IngestModule.Internals`); sipi (build time, the image
     layers its `runtime_fs`; remote-owned in the `docker-compose.yml` dev stack), fuseki (remote-owned, dev
@@ -126,6 +126,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         CORS headers, which mirror `DspApiServer.serverOptions`' CORS policy; `OPTIONS` and the paths in
         `RequestGate.exemptPaths` (`/health`, `/version`, `/ingest/{health,info,metrics}`) always pass - enforcement:
         review (mutual "change both together" comments). Client contract: `docs/03-endpoints/service-unavailable.md`.
+    - `StorageConfig` (`app.storage.dir`, env `KNORA_WEBAPI_STORAGE_DIR`) is the one place that names the folders
+        below the storage location (`migration/`, `data-imports/`, `ingest/`, `temp/`) - enforcement: review.
+    - `Main.run` empties `<storage>/temp` (`StorageTemp.deleteAll`) before `Db.init`, whose repository upgrade
+        writes there - enforcement: docs-only (call order).
     - `Main.run` deletes ingest's leftover temp folders before `DspApiServer.startup` installs routes, because a
         request's own folder would match the cutoff too - enforcement: docs-only (call order and doc comments).
     - `shutdown.drain-budget` + `shutdown.graceful-shutdown-timeout` + the ~2 s event-loop stop
@@ -304,6 +308,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/util/FileUtil.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/util/JavaUtil.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/util/Logger.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/util/StorageTemp.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/util/WithAsIs.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/util/ZScopedJavaIoStreams.scala`
     - `modules/webapi/src/test/scala/dsp/**`
@@ -316,6 +321,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/test/scala/org/knora/webapi/responders/IriLockerSpec.scala`
     - `modules/webapi/src/test/scala/org/knora/webapi/util/Base64UrlCheckDigitZSpec.scala`
     - `modules/webapi/src/test/scala/org/knora/webapi/util/JsonHelper.scala`
+    - `modules/webapi/src/test/scala/org/knora/webapi/util/StorageTempSpec.scala`
     - `modules/webapi/src/test/scala/org/knora/webapi/util/StringLiteralSequenceV2Spec.scala`
 - **Purpose**: The shared kernel every other webapi component imports: IRI parsing and schema conversion
     (`SmartIri`), the exception hierarchy, RDF vocabulary constants, JSON-LD and Jena plumbing, the Tapir
@@ -436,6 +442,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `init`) and `initForTest`. Both check and set under `synchronized`, so the first caller in a JVM wins and
         a later call keeps that instance, configured or not.
     - `StringFormatter.smartIriCache`, single writer `getOrCacheSmartIri`.
+    - `<storage>/temp`, short-lived files that can be large, created only through `StorageTemp`: the repository
+        upgrade (webapi-triplestore), the TriG project export (webapi-admin) and `OntologyTransformer`
+        (webapi-ontology). Every start empties it, so nothing that must survive a restart belongs there.
     - No Fuseki named graph is owned here; `IriService` only reads, and `FileUtil` writes caller-supplied
         paths.
     - `OntologyConstants` (1117 lines) mixes generic vocabulary (`Rdf`, `Rdfs`, `Owl`, `Xsd`, `SchemaOrg`)
@@ -1715,14 +1724,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - Wiring: shared inventory. A new service is registered in `ExportModule.scala` or
         `ExportApiModule.scala`, surfaced through `core/LayersLive.scala` and consumed via `ApiV3Module.scala`.
 - **Durable state**:
-    - `<tmpDatadir>/migration/exports/<taskId>/{bagit.zip,task.json,temp/}`, single writer
+    - `<storage>/migration/exports/<taskId>/{bagit.zip,task.json,temp/}`, single writer
         `ProjectMigrationExportService` with `FilesystemDataTaskPersistence.exportLayer`.
-    - `<tmpDatadir>/migration/imports/<taskId>/{bagit.zip,task.json,temp/}`, single writer
+    - `<storage>/migration/imports/<taskId>/{bagit.zip,task.json,temp/}`, single writer
         `ProjectMigrationImportService` with `FilesystemDataTaskPersistence.importLayer`.
-    - `<tmpDatadir>/data-imports/<taskId>/{data.jsonld,task.json,temp/}`, single writer
+    - `<storage>/data-imports/<taskId>/{data.jsonld,task.json,temp/}`, single writer
         `ProjectDataImportService` with `FilesystemDataTaskPersistence.dataImportLayer`.
     - An in-memory `Ref[Option[CurrentDataTask]]` per `DataTaskState`, three instances, single writer each.
-        It caps concurrency at one task per kind per JVM only, so two API replicas sharing `tmpDatadir` would
+        It caps concurrency at one task per kind per JVM only, so two API replicas sharing a storage location would
         each run a task and `FilesystemDataTaskPersistence.restore` logs "Multiple task.json files found"
         rather than failing. ADR-0016 plans to replace the import side of this (and `ImportSlot`) with Bulk
         Import's SQLite job and step table.
@@ -1984,10 +1993,11 @@ status: planned
         bulk by the one-off `AssetSizeMigrationService` and `AssetMimeTypeMigrationService`, which are
         in-component and not concurrent with normal ingest. `ImportServiceLive` also copies sidecars in with a
         project.
-    - Request temp folders under `INGEST_STORAGE_TEMP_DIR`, single writer `StorageServiceLive`
+    - Request temp folders under the temp folder (`<storage>/ingest`, handed in by `IngestModule.configLayer`, or
+        `INGEST_STORAGE_TEMP_DIR`), single writer `StorageServiceLive`
         (`createTempDirectoryScoped`); two deleters: scope release and the startup cleanup.
     - Bulk-ingest run state, single writer `BulkIngestService`: uploads under
-        `<INGEST_STORAGE_TEMP_DIR>/import/<shortcode>/`, `mapping-<shortcode>.csv` and `failed-<shortcode>.csv`
+        `<temp folder>/import/<shortcode>/`, `mapping-<shortcode>.csv` and `failed-<shortcode>.csv`
         beside it, and an in-memory per-project `TMap[ProjectShortcode, TSemaphore]` lock. A restart mid-run
         loses the run. Planned, not yet in code (ADR-0016): the bulk-import context ingests assets before its
         pivot with durable per-asset state and stops relying on this in-memory and CSV state for imports.
@@ -2056,9 +2066,9 @@ status: planned
         each `config/*.lua` registers them by hand in its `routes` table.
 - **Durable state**: none owned. Sipi writes processed and cached derivatives under NFS-mounted asset volumes
     that are runtime data, not repo-tracked config; the single writer is the Sipi process per deployment.
-    - In the local-dev stack, `modules/sipi/images/` (and `modules/sipi/tmp-dsp-ingest/`) are bind-mounted into
-        both the sipi container (`/sipi/images`) and the API container (`/opt/images`, `/opt/temp`), so ingest
-        writes the assets Sipi serves into this component's directory; the tracked files there are fixtures.
+    - In the local-dev stack, `modules/sipi/images/` is bind-mounted into both the sipi container
+        (`/sipi/images`) and the API container (`/opt/images`), so ingest writes the assets
+        Sipi serves into this component's directory; the tracked files there are fixtures.
     - Two auth configs exist in parallel: `sipi.init.lua` (JWT plus the dsp-api permission check) and
         `sipi.init-no-auth.lua` (an always-allow test stub). Selection is by which `config/*.lua` is passed
         with `--config` at container start, not by build-time branching.
@@ -2451,10 +2461,12 @@ status: planned
         and in-process ingest (`TestContainerLayers.ingestConfig` points its `StorageConfig` here). The
         memoized copy is built in `Scope.global`, so `createTempDirectoryScoped` never deletes it. Ryuk reaps
         only the containers at JVM exit, not the directory.
-    - `SharedVolumes.Temp` is the raw `java.io.tmpdir`, which `DspZTestJUnitRunner` creates and repoints to
+    - `SharedVolumes.Storage` is the storage location, `webapi_tmp` in `java.io.tmpdir`, which
+        `DspZTestJUnitRunner` creates and repoints to
         the stable `~/.cache/dsp-api-test-tmp` (from `-Ddsp.test.tmpdir.in-home`). It is shared by every
-        container-backed target and every run. Writers: in-process ingest, and testcontainers' classpath
-        resource extraction. That sharing is why test-it and test-e2e carry the `exclusive` tag.
+        container-backed target and every run. Writers: in-process dsp-api and ingest; testcontainers' classpath
+        resource extraction writes to the tmpdir itself. That sharing is
+        why test-it and test-e2e carry the `exclusive` tag.
     - Golden files are written only by `GoldenTest.assertGolden` in rewrite mode (`rewrite`, `rewriteAll` or
         `GOLDEN_REWRITE`), into the calling module's `src/test/resources`; test-it and test-e2e own them.
     - `SipiTestContainer` reads `imageVersion` (`SIPI_VERSION`, or `BuildInfo.version` on CI) but runs the

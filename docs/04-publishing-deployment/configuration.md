@@ -51,6 +51,7 @@ A number of core settings is additionally configurable through system environmen
 | app.triplestore.fuseki.repository-name                    | KNORA_WEBAPI_TRIPLESTORE_FUSEKI_REPOSITORY_NAME        | dsp-repo                                          |
 | app.triplestore.fuseki.username                           | KNORA_WEBAPI_TRIPLESTORE_FUSEKI_USERNAME               | admin                                             |
 | app.triplestore.fuseki.password                           | KNORA_WEBAPI_TRIPLESTORE_FUSEKI_PASSWORD               | test                                              |
+| app.storage.dir                                           | KNORA_WEBAPI_STORAGE_DIR                               | /tmp/webapi_tmp                                   |
 | app.service-identity.trusted-keys                         | KNORA_WEBAPI_SERVICE_IDENTITY_TRUSTED_KEYS             | `[]` (a JSON array, see below)                    |
 
 On `SIGTERM` the API stops in two steps. For up to `drain-budget` it answers every new request with `503`
@@ -64,6 +65,30 @@ with the defaults that is 17 seconds, so a grace period of at least 20 seconds.
 it is an identifier, not an address the API calls.
 It is the only `app.dsp-ingest` setting; `KNORA_WEBAPI_DSP_INGEST_BASE_URL`, `KNORA_WEBAPI_DSP_INGEST_EXTERNAL_BASE_URL`
 and `KNORA_WEBAPI_DSP_INGEST_ASSET_DIR` are no longer read.
+
+## Storage location
+
+`app.storage.dir` (`KNORA_WEBAPI_STORAGE_DIR`) names the folder in which the API keeps project exports, uploaded imports
+and files waiting for ingest. It must be an absolute path; anything else stops the server at startup.
+The API creates the folder and everything in it:
+
+```text
+<storage>/migration/exports/   project exports
+<storage>/migration/imports/   project migration imports
+<storage>/data-imports/        project data imports
+<storage>/ingest/              ingest's temp folder; bulk ingest reads from ingest/import/<shortcode>/
+<storage>/temp/                short-lived files, deleted at every start
+```
+
+- **Mount it.** In a deployment, set it to a folder on a volume that is mounted read-write into the API container.
+  The default lies inside the container, so exports and files waiting for ingest are lost when the container is
+  recreated.
+- **Size it.** It needs room for the exports kept on the server, uploaded imports and files waiting for ingest, and
+  during a repository upgrade for two copies of the graphs being upgraded.
+- **Protect it.** Exports and imports can hold personal data.
+- **One API per storage location.** A starting API deletes `temp/`, so another one still using it would lose its files.
+
+`/tmp` needs no mount.
 
 ## Service identity
 
@@ -131,7 +156,7 @@ variable is read by both the API's `application.conf` and `ingest.conf`. Ingest 
 | key in ingest.conf                   | environment variable         | default value                |
 |--------------------------------------|------------------------------|------------------------------|
 | ingest.storage.asset-dir             | INGEST_STORAGE_ASSET_DIR     | /opt/images                  |
-| ingest.storage.temp-dir              | INGEST_STORAGE_TEMP_DIR      | /opt/temp                    |
+| ingest.storage.temp-dir              | INGEST_STORAGE_TEMP_DIR      | `<storage>/ingest`           |
 | ingest.sipi.use-local-dev            | INGEST_SIPI_USE_LOCAL_DEV    | false                        |
 | ingest.sipi.local-dev-image          | INGEST_SIPI_LOCAL_DEV_IMAGE  | daschswiss/knora-sipi:latest |
 | ingest.sipi.max-image-pixels         | INGEST_SIPI_MAX_IMAGE_PIXELS | unset (no limit)             |
@@ -139,8 +164,10 @@ variable is read by both the API's `application.conf` and `ingest.conf`. Ingest 
 | ingest.features.allow-erase-projects | INGEST_ALLOW_ERASE_PROJECTS  | false                        |
 | ingest.executor.cpu-share            | INGEST_EXECUTOR_CPU_SHARE    | 0.5                          |
 
-- `asset-dir` and `temp-dir` must be mounted read-write into the API container; ingest writes the asset files there.
-  `/ingest/health` answers `503` when either directory is missing.
+- `asset-dir` must be mounted read-write into the API container; ingest writes the asset files there.
+- `temp-dir` is the folder `ingest` in the [storage location](#storage-location), which the API creates. Set
+  `INGEST_STORAGE_TEMP_DIR` only to keep it elsewhere; that folder must exist. A blank value counts as not set.
+- `/ingest/health` answers `503` when either directory is missing.
 - `use-local-dev` must stay `false` in a container: ingest then runs the Sipi CLI, `ffmpeg` and `ffprobe` shipped in
   the API image. `true` runs Sipi through `docker run` of `local-dev-image`, for a local API outside a container.
 - `max-image-pixels` caps width x height of a TIFF, BigTIFF, PNG, JPEG, JP2 or JPX upload, read from the file header

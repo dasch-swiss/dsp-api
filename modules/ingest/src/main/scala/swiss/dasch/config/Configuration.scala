@@ -14,12 +14,14 @@ import zio.nio.file.Path
 
 object Configuration {
   final private case class IngestConf(
-    storage: StorageConfig,
+    storage: StorageConf,
     sipi: SipiConfig,
     bulkMaxParallel: Int,
     features: Features,
     executor: ExecutorConfig,
   )
+
+  final private case class StorageConf(assetDir: String, tempDir: Option[String])
 
   /** Not loaded from `ingest.conf`: the embedding application provides it from its own token settings. */
   final case class JwtConfig(
@@ -50,11 +52,12 @@ object Configuration {
   type IngestConfigs = StorageConfig & SipiConfig & IngestConfig & Features & ExecutorConfig
 
   /** Reads `ingest.conf` only, so no key is shared with the embedding application's `application.conf`. */
-  val layer: ZLayer[Any, Config.Error, IngestConfigs] =
-    fromTypesafeConfig(ConfigFactory.parseResources("ingest.conf").resolve())
+  def layer(defaultTempDir: String): ZLayer[Any, Config.Error, IngestConfigs] =
+    fromTypesafeConfig(ConfigFactory.parseResources("ingest.conf").resolve(), defaultTempDir)
 
   private[config] def fromTypesafeConfig(
     resolved: => com.typesafe.config.Config,
+    defaultTempDir: String,
   ): ZLayer[Any, Config.Error, IngestConfigs] = {
     val ingestConf = ZLayer.fromZIO(
       ZIO
@@ -63,7 +66,9 @@ object Configuration {
         .flatMap(conf => read(configDescriptor from ConfigProvider.fromTypesafeConfig(conf)))
         .tap(c => ZIO.logInfo("Feature: INGEST_ALLOW_ERASE_PROJECTS enabled").when(c.features.allowEraseProjects)),
     )
-    ingestConf.project(_.storage) ++
+    ingestConf.project { c =>
+      StorageConfig(c.storage.assetDir, c.storage.tempDir.filterNot(_.isBlank).getOrElse(defaultTempDir))
+    } ++
       ingestConf.project(_.sipi) ++
       ingestConf.project(c => IngestConfig(c.bulkMaxParallel)) ++
       ingestConf.project(_.features) ++

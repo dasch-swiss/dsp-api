@@ -49,7 +49,6 @@ services:
     ports:
       - "1024:1024"
     volumes:
-      - /tmp:/tmp
       - ./modules/sipi/config:/sipi/config:delegated
       - ./modules/sipi/images:/sipi/images:delegated
       - ./modules/sipi/server:/sipi/server:delegated
@@ -104,11 +103,10 @@ services:
       - "5555:5555"
       - "3339:3339"
     volumes:
-      - /tmp:/tmp
       # Needed for local development when resetting the triplestore
       - ./test_data:/opt/test_data
       - ./modules/sipi/images:/opt/images:delegated
-      - ./modules/sipi/tmp-dsp-ingest:/opt/temp:delegated
+      - storage:/storage
     networks:
       - knora-net
     environment:
@@ -120,6 +118,7 @@ services:
       - KNORA_WEBAPI_SIPI_INTERNAL_HOST=sipi
       - KNORA_WEBAPI_TRIPLESTORE_FUSEKI_USERNAME=admin
       - KNORA_WEBAPI_TRIPLESTORE_FUSEKI_PASSWORD=test
+      - KNORA_WEBAPI_STORAGE_DIR=/storage
       - KNORA_WEBAPI_ALLOW_RELOAD_OVER_HTTP=true
       # Local dev only: exposes POST /admin/sparql/query to SystemAdmins. Deployed environments opt in
       # per host via ansible, and only after the store is confirmed to refuse federated SERVICE calls.
@@ -181,3 +180,4 @@ networks:
 volumes:
   db-home:
   db-import:
+  storage:

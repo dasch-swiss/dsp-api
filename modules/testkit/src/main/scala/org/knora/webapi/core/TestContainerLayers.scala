@@ -14,6 +14,7 @@ import zio.config.typesafe.*
 
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.AppConfig.AppConfigurations
+import org.knora.webapi.slice.ingest.IngestModule
 import org.knora.webapi.testcontainers.FusekiTestContainer
 import org.knora.webapi.testcontainers.SharedVolumes
 import org.knora.webapi.testcontainers.SipiTestContainer
@@ -21,10 +22,10 @@ import org.knora.webapi.testcontainers.SipiTestContainer
 object TestContainerLayers { self =>
 
   type Environment =
-    SharedVolumes.Images & SharedVolumes.Temp & FusekiTestContainer & SipiTestContainer & AppConfigurations
+    SharedVolumes.Images & SharedVolumes.Storage & FusekiTestContainer & SipiTestContainer & AppConfigurations
 
   private type ContainersEnv =
-    SharedVolumes.Images & SharedVolumes.Temp & FusekiTestContainer & SipiTestContainer
+    SharedVolumes.Images & SharedVolumes.Storage & FusekiTestContainer & SipiTestContainer
 
   private val containersLayer: ULayer[ContainersEnv] =
     SharedVolumes.layer >+> FusekiTestContainer.layer >+> SipiTestContainer.layer
@@ -51,17 +52,17 @@ object TestContainerLayers { self =>
    * Ingest stores into the volume the Sipi container serves from and runs the Sipi CLI with `docker run` of the image
    * that container runs, since the test JVM has no Sipi binary.
    */
-  val ingestConfig: ULayer[IngestConfiguration.IngestConfigs] =
-    ZLayer.succeedEnvironment(cachedContainers) >>> IngestConfiguration.layer.orDie.flatMap { loaded =>
-      ZLayer.fromZIOEnvironment(
-        for {
-          images <- ZIO.service[SharedVolumes.Images]
-          temp   <- ZIO.service[SharedVolumes.Temp]
-          sipi   <- ZIO.service[SipiTestContainer]
-        } yield loaded
-          .add(IngestConfiguration.StorageConfig(images.hostPath, temp.hostPath))
-          .add(IngestConfiguration.SipiConfig(useLocalDev = true, localDevImage = sipi.getDockerImageName)),
-      )
+  val ingestConfig: URLayer[AppConfig, IngestConfiguration.IngestConfigs] =
+    ZLayer.succeedEnvironment(cachedContainers) ++ ZLayer.service[AppConfig] >>> IngestModule.configLayer.flatMap {
+      loaded =>
+        ZLayer.fromZIOEnvironment(
+          for {
+            images <- ZIO.service[SharedVolumes.Images]
+            sipi   <- ZIO.service[SipiTestContainer]
+          } yield loaded
+            .add(loaded.get[IngestConfiguration.StorageConfig].copy(assetDir = images.hostPath))
+            .add(IngestConfiguration.SipiConfig(useLocalDev = true, localDevImage = sipi.getDockerImageName)),
+        )
     }
 
   private object AppConfigForTestContainers {
@@ -69,12 +70,14 @@ object TestContainerLayers { self =>
     private def providerFor(
       fusekiContainer: FusekiTestContainer,
       sipiContainer: SipiTestContainer,
+      storage: SharedVolumes.Storage,
     ): ConfigProvider =
       TypesafeConfigProvider.fromTypesafeConfig(
         ConfigFactory
           .load()
           .getConfig("app")
           .resolve()
+          .withValue("storage.dir", ConfigValueFactory.fromAnyRef(storage.hostPath))
           .withValue("triplestore.fuseki.port", ConfigValueFactory.fromAnyRef(fusekiContainer.getFirstMappedPort))
           .withValue("sipi.internal-port", ConfigValueFactory.fromAnyRef(sipiContainer.getFirstMappedPort)),
       )
@@ -82,12 +85,13 @@ object TestContainerLayers { self =>
     /**
      * Altered AppConfig with ports from TestContainers for Fuseki and Sipi.
      */
-    val testcontainers: ZLayer[FusekiTestContainer & SipiTestContainer, Nothing, AppConfigurations] = {
+    val testcontainers: URLayer[FusekiTestContainer & SipiTestContainer & SharedVolumes.Storage, AppConfigurations] = {
       val providerLayer = ZLayer {
         for {
           fusekiContainer <- ZIO.service[FusekiTestContainer]
           sipiContainer   <- ZIO.service[SipiTestContainer]
-        } yield providerFor(fusekiContainer, sipiContainer)
+          storage         <- ZIO.service[SharedVolumes.Storage]
+        } yield providerFor(fusekiContainer, sipiContainer, storage)
       }
       providerLayer.flatMap { env =>
         val provider       = env.get[ConfigProvider]
