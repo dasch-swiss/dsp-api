@@ -110,8 +110,8 @@ ZIO.dieMessage("guard above ensures the list is non-empty")
 
 result.orDieWith(_ => new Exception("cannot happen, checked nonEmpty"))
 
-// from RepositoryUpdater.scala:96
-.orDieWith(_ => InconsistentRepositoryDataException(s"Invalid repository version: $kb"))
+// from RepositoryUpdater.scala
+.orDieWith(_ => InconsistentRepositoryDataException(s"Invalid repository version: $version"))
 ```
 
 ```scala

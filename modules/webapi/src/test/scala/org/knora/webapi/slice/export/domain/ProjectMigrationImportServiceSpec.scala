@@ -181,7 +181,6 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
       import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.*
       import org.knora.webapi.store.triplestore.domain.TriplestoreStatus
       import org.knora.webapi.store.triplestore.errors.SparqlPassthroughException
-      import org.knora.webapi.store.triplestore.upgrade.GraphsForMigration
 
       override def rawQuery(request: RawSparqlRequest): IO[SparqlPassthroughException, RawSparqlResponse] =
         ZIO.die(new UnsupportedOperationException("not used in import tests"))
@@ -217,14 +216,10 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
         ZIO.unit
       override def checkTriplestore(): Task[TriplestoreStatus] =
         ZIO.succeed(TriplestoreStatus.Available)
-      override def probeConnection(): Task[Unit] = ZIO.unit
-      override def downloadRepository(
-        outputFile: java.nio.file.Path,
-        graphs: GraphsForMigration,
-      ): Task[Unit]                                                            = ZIO.unit
-      override def uploadRepository(inputFile: java.nio.file.Path): Task[Unit] = ZIO.unit
-      override def dropGraph(graphName: String): Task[Unit]                    = ZIO.unit
-      override def compact(): Task[Boolean]                                    = ZIO.succeed(false)
+      override def probeConnection(): Task[Unit]                                   = ZIO.unit
+      override def replaceGraph(graphIri: InternalIri, turtle: String): Task[Unit] = ZIO.unit
+      override def dropGraph(graphName: String): Task[Unit]                        = ZIO.unit
+      override def compact(): Task[Boolean]                                        = ZIO.succeed(false)
     }
 
   // Polling helper: retries getImportStatus until Completed or Failed

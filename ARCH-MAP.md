@@ -666,35 +666,34 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/test/scala/org/knora/webapi/store/**`
     - `modules/webapi/src/test/scala/org/knora/webapi/messages/store/**`
 - **Purpose**: The RDF platform technical module and sole in-process client of the Fuseki triplestore: typed
-    SPARQL query and update, raw passthrough, graph and repository dump and restore, compaction, health
-    check, plus the repository schema-upgrade machinery that migrates data across `knora-base` versions on
-    startup.
+    SPARQL query and update, raw passthrough, graph download, upload and replacement, compaction, health
+    check, plus the startup check that compares the repository's `knora-base` version with the required one and
+    replaces the built-in graphs when they are outdated. Startup never changes project data.
 - **Key entities**: `TriplestoreService`, `TriplestoreServiceLive`, `FusekiTriplestore`, `FusekiPaths`,
-    `TriplestoreStatus`, `DefaultRdfData`, `RepositoryUpdater`, `RepositoryUpdatePlan`,
-    `PluginForKnoraBaseVersion`, `UpgradePlugin`, `GraphsForMigration`, `MigrateAllGraphs`,
-    `MigrateSpecificGraphs`, `MigrateOnlyBuiltInGraphs`, `StringLiteralV2`, `RdfDataObject`,
+    `TriplestoreStatus`, `DefaultRdfData`, `BuiltInGraphs`, `RepositoryUpdater`, `StringLiteralV2`, `RdfDataObject`,
     `SparqlPassthroughException`, `TriplestoreException`, `TriplestoreServiceInMemory`, `FusekiAvailability`,
     `FusekiAvailability.SlowQuery`
 - **Public interface**: the `TriplestoreService` trait (`query(Ask|Select|Construct|Update)`, `queryRdf`,
     `queryRdfModel`, `selectWithTimeout`, `isIriInObjectPosition`, `rawQuery`, `queryToFile`, `downloadGraph`,
-    `downloadRepository`, `uploadRepository`, `uploadNQuads`, `resetTripleStoreContent`,
+    `replaceGraph`, `uploadNQuads`, `resetTripleStoreContent`,
     `insertDataIntoTriplestore`, `checkTriplestore`, `probeConnection`, `dropGraph`, `dropGraphByIri`,
     `dropDataGraphByGraph`, `compact`); `TriplestoreService.Queries.*` including the `SparqlTimeout` tiers;
-    `GraphsForMigration` (part of the `downloadRepository` signature); `RepositoryUpdater.maybeUpgradeRepository`;
+    `RepositoryUpdater.maybeUpgradeRepository`; `BuiltInGraphs`;
     the `TriplestoreMessages` types; `FusekiAvailability` (`isAvailable`, `keepProbing`, and the classifiers
     `isConnectionLevel` and `SlowQuery`).
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/api/TriplestoreService.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/impl/TriplestoreServiceLive.scala`
-    - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/upgrade/RepositoryUpdatePlan.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/upgrade/RepositoryUpdater.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/defaults/BuiltInGraphs.scala`
+    - `docs/05-internals/development/updating-repositories.md`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/common/CommonModule.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/core/LayersLive.scala`
     - `docs/development/fuseki-query-execution.md`
 - **Depends on**: webapi-common (`InternalIri`, `RdfModel`, `messages/util/rdf/*`),
-    webapi-infrastructure (`TracingHttpClient`), webapi-admin (eight upgrade plugins import
-    `slice.admin.*`), webapi-app (`config.Triplestore`, `config.Fuseki`, `config.SparqlPassthroughConfig`),
-    sparql-builder (`TriplestoreService.scala`, `TriplestoreServiceLive.scala` and seven upgrade plugins import `org.knora.sparqlbuilder`),
+    webapi-infrastructure (`TracingHttpClient`),
+    webapi-app (`config.Triplestore`, `config.Fuseki`, `config.SparqlPassthroughConfig`),
+    sparql-builder (`TriplestoreService`, `TriplestoreServiceLive` and `RepositoryUpdater` import `org.knora.sparqlbuilder`),
     fuseki (remote-owned), build-toolchain.
 - **Used by**: webapi-resources (47 main-source importers of `store.triplestore` or `messages.store`, the largest
     consumer), webapi-ontology (33), webapi-admin (33), webapi-api (19), webapi-export (14), webapi-common (10;
@@ -719,12 +718,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `slice/api/admin/service/AuthorizationRestServiceSpec.scala` and
         `slice/api/v2/ontologies/RestCardinalityServiceSpec.scala`, which wire the `Live` layer instead of the
         mockable trait.
-    - `upgrade/RepositoryUpdatePlan.builtInNamedGraphs` is reached into by export and resource tests
-        (`ExportServiceSpec`, `ReadResourcesServiceLiveSpec`); no export-facing accessor for the built-in graph
-        set exists yet - enforcement: docs-only. `GraphsForMigration` is imported by test doubles
-        (`SparqlPassthroughTestEnv`, `ProjectMigrationImportServiceSpec`, `ProjectMigrationExportServiceSpec`)
-        only because it is in the `downloadRepository` signature; no main code outside this component calls
-        `downloadRepository`.
+    - `RepositoryUpdater` replaces built-in graphs only, `knora-base` last, because it holds the version: an
+        interrupted replacement runs again at the next start - enforcement: test (`RepositoryUpdaterSpec`). A change
+        to existing data is a maintenance action, never part of the startup - enforcement: review
+        (`docs/05-internals/development/updating-repositories.md`).
     - New SPARQL query sites use the `sparql"..."` interpolator, not string
         concatenation - enforcement: review (`docs/development/sparql-queries.md`).
     - Which triplestore failure means "Fuseki is gone" is decided only in `FusekiAvailability`:
@@ -739,8 +736,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         Failures built from a Fuseki answer cannot be connection failures and skip it. Only the probe
         (`probeConnection`) is not recorded: the probe loop judges its result itself - enforcement: review.
     - `store.triplestore.errors` is a leaf: it imports nothing from `store.triplestore.api` - enforcement: review.
-    - Wiring: shared inventory. New upgrade plugins are appended to `RepositoryUpdatePlan.pluginsForVersions`
-        as a `PluginForKnoraBaseVersion` whose `name` must be unique (an `ensuring` guard); the service itself is
+    - Wiring: the service is
         one `TriplestoreServiceLive.layer` in `CommonModule.scala`, next to `FusekiAvailability.layer`, and
         `RepositoryUpdater.layer` is registered in `core/LayersLive.scala`.
 - **Durable state**: the Fuseki-hosted RDF dataset and all its named graphs. `TriplestoreServiceLive` is the
@@ -751,7 +747,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `core/Db.scala` on startup; `resetTripleStoreContent` from `StoreRestService` when reload over HTTP is
         allowed; `uploadNQuads` from webapi-export's `ProjectDataImportService` and
         `ProjectMigrationImportService`; `compact` from `ProjectRestService` and `ManagementRestService`. The
-        built-in graphs are written both by the upgrade and by a reset (`DefaultRdfData` includes them).
+        built-in graphs are written both by `RepositoryUpdater` and by a reset (`DefaultRdfData` includes them).
     - `FusekiAvailability`'s state (available, failed probes, calls that found Fuseki unreachable) and its
         probe-now queue, process-local; writers `recordFailure` (from `TriplestoreServiceLive`) and the probe loop
         `RequestGate.layer` forks.
@@ -759,8 +755,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         actor hierarchy that no longer exists.
     - The test-only `TriplestoreServiceInMemory` lets most unit specs avoid a live Fuseki;
         `TriplestoreServiceLive` behavior against Fuseki is exercised only by test-it
-        (`TriplestoreServiceLiveSpec`, `TriplestoreServiceRawQueryIT`), which also holds the plugin specs up to
-        PR2094 and `UpgradePluginSpec`; specs for PR3110 and later run in this component's test path.
+        (`TriplestoreServiceLiveSpec`, `TriplestoreServiceRawQueryIT`).
     - The `SparqlTimeout` tiers (Standard, Maintenance, Gravsearch, Search, SearchProbe, ViewRestrictions,
         ViewRestrictionsCounts, added in DEV-6864) are a load-bearing budget scheme; a new caller picks a tier
         deliberately.
@@ -890,7 +885,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `slice/admin/repo` queries and `*RepoLive` repos, permission and legal-info services, `ProjectExportService`, the
     `ReplaceUserIri*` actions), build-toolchain.
 - **Used by**: webapi-api, webapi-resources, webapi-export, webapi-ontology, webapi-search, webapi-security,
-    webapi-standoff, webapi-common, webapi-triplestore, webapi-sipi-client, webapi-infrastructure,
+    webapi-standoff, webapi-common, webapi-sipi-client, webapi-infrastructure,
     webapi-fair (the `Shortcode` and `Permission` types), webapi-app, ingest (`IngestModule` builds
     `DspIngestClientLive` and takes `AssetPermissionsCache`), sipi (remote-owned, the Lua scripts
     call `GET /admin/files/*`), testkit, test-it, test-e2e, bulk-import (planned, ADR-0016).
@@ -912,8 +907,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - This component is the sole reader and writer of the admin and permissions named graphs (ADR-0011
         decision 1) - enforcement: review; a graph-owner lint is planned, not in code. Currently violated by
         webapi-export, which reads them in `AdminDataQuery`, `AdminUsersQuery`, `PermissionDataQuery` and
-        `ReferencedUserIrisQuery` and writes them in `ProjectDataImportService` and `ProjectMigrationImportService`,
-        and by the webapi-triplestore upgrade plugins. In the other direction, `ViewRestrictionsRepo`,
+        `ReferencedUserIrisQuery` and writes them in `ProjectDataImportService` and `ProjectMigrationImportService`.
+        In the other direction, `ViewRestrictionsRepo`,
         `AssetReferencesRepo`, `ListsResponder` and the maintenance actions read or write the project data
         graphs of Resources and Values. All of these stay under the ratchet.
     - Outside callers depend on `AdminModule.layer` and the repo traits, never on `slice.admin.repo.**` -
@@ -955,9 +950,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Durable state**:
     - Named graph `http://www.knora.org/data/admin` (`AdminConstants.adminDataNamedGraph`), multi-writer:
         `KnoraUserRepoLive`, `KnoraGroupRepoLive`, `KnoraProjectRepoLive` via `AbstractEntityRepo`,
-        `ReplaceUserIriAction`, plus webapi-export's `ProjectDataImportService` and `ProjectMigrationImportService`
-        and the webapi-triplestore upgrade plugins (PR3110, PR3111, PR3112, PR3383, PR3612, PR4329,
-        `MigrateRemoveProjectStatus`).
+        `ReplaceUserIriAction`, plus webapi-export's `ProjectDataImportService` and `ProjectMigrationImportService`.
     - Named graph `http://www.knora.org/data/permissions` (`AdminConstants.permissionsDataNamedGraph`),
         multi-writer: `AdministrativePermissionRepoLive`, `DefaultObjectAccessPermissionRepoLive` and the
         webapi-export import services.
@@ -1095,7 +1088,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `OntologyTransformer` (`AssetId`), `OntologyMappingExternalIri` and `OntologySchema`
         (`slice.api.admin.Codecs`, `IriDto`).
     - Only this component reads `src/main/resources/knora-ontologies/**` and `shacl/**` - enforcement:
-        docs-only. Currently violated by `store/triplestore/upgrade/RepositoryUpdatePlan.scala`
+        docs-only. Currently violated by `store/triplestore/upgrade/RepositoryUpdater.scala`, for the paths
+        in `store/triplestore/defaults/BuiltInGraphs.scala`
         (webapi-triplestore) and `slice/export/domain/ProjectMigrationImportValidator.scala` (webapi-export,
         the sole reader of the SHACL shapes); both read the classpath resources without a Scala import, so
         the coupling is invisible to import-based analysis.
@@ -1116,7 +1110,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `CardinalityHandler`). Guarded by `OntologyCache.ONTOLOGY_CACHE_LOCK_IRI` via `IriLocker`.
     - Ontology named graphs in Fuseki, multi-writer: `OntologyResponderV2`, `CardinalityHandler`,
         `OntologyMappingRestService` (webapi-api), `ProjectMigrationImportService` (webapi-export),
-        `RepositoryUpdater` and `RepositoryUpdatePlan` (webapi-triplestore, built-in graphs) and
+        `RepositoryUpdater` (webapi-triplestore, built-in graphs) and
         `ProjectEraseService` (webapi-admin, dropping project graphs).
     - The `knora-base` version string, single source `org.knora.webapi.package.KnoraBaseVersionString`, read
         by `OntologyCache` at startup and by `RepositoryUpdater`.
@@ -1286,8 +1280,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `DeleteValueQuery`, `ChangeLinkTargetQuery` and `ChangeLinkMetadataQuery`. Outside:
         `ListsResponder`, `StandoffResponderV2`, `ProjectDataImportService.uploadNQuads` and
         `ProjectMigrationImportService` (whole-graph upload, ADR-0011 decision 10) (webapi-export),
-        `TopLeftCorrectionAction` and `ReplaceUserIriInProjectAction` (webapi-admin) and the upgrade plugins
-        under `store/triplestore/upgrade/plugins/**` (webapi-triplestore). ADR-0011 decision 1 makes this
+        `TopLeftCorrectionAction` and `ReplaceUserIriInProjectAction` (webapi-admin). ADR-0011 decision 1 makes this
         context the graph's sole owner; the outside writers are ratchet items, and ADR-0016 moves the v3 import
         onto the planned exempt write path.
     - `knora-base:valueHasXml` has three writers: the value and resource write paths (`InsertValueQueryBuilder`,
@@ -1429,7 +1422,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and class IRIs used to tell built-in from user-defined standoff entities during validation.
     - Golden renderer output `StandoffRendererGoldenSpec__renderedXml.txt`, single writer:
         `StandoffRendererGoldenSpec`.
-- **Fingerprint**: `4d7f4f754b42`
+- **Fingerprint**: `db3124cb92b9`
 
 ### webapi-search
 
@@ -2331,11 +2324,11 @@ status: planned
 - **Depends on**: build-toolchain; testkit, test scope only (`//modules/test-runner` in `:test`). No other
     inventory component; zero main-source deps, with RDF4J's `sparqlbuilder` present only as a test-scope
     escaping oracle.
-- **Used by**: 121 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (50: 46 files under
+- **Used by**: 115 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (50: 46 files under
     `slice/resources/repo`, plus `ReorderSlots`, `MetadataService`, `StandoffLink` and `DescriptionValuesContractLive`), webapi-ontology (29
     files under `slice/ontology/repo`), webapi-admin (18: permission and legal-info services,
     `ProjectExportService`, the `ReplaceUserIri*` and `TopLeftCorrectionAction` maintenance actions, the `slice/admin/repo` queries and
-    `*RepoLive` repos), webapi-triplestore (`TriplestoreService`, `TriplestoreServiceLive` and seven upgrade plugins), webapi-export
+    `*RepoLive` repos), webapi-triplestore (`TriplestoreService`, `TriplestoreServiceLive` and `RepositoryUpdater`), webapi-export
     (every query builder: `FindResourcesQueries`, `FindResourcesService`, `AdminDataQuery`, `AdminUsersQuery`,
     `PermissionDataQuery`, `ProjectDataGraphExistsQuery`, `ProjectListNodesQuery`, `ReferencedUserIrisQuery`),
     webapi-search (`SearchQueries`, `SearchFulltextQuery`, `DataGraphs` and the two
@@ -2477,8 +2470,8 @@ status: planned
     `TriplestoreServiceLiveSpec`, `SanitizedSpanSpec`, `StandoffLinkRefCountQuerySemanticsSpec`,
     `ProjectDataGraphExistsSemanticsSpec`, `GetStandoffTagByUUIDQuery`, `SipiIT`
 - **Public interface**: none. This is a leaf test target with no downstream dependents. Each spec is a class
-    annotated `@RunWith(classOf[DspZTestJUnitRunner])`, either `extends E2EZSpec` (39, container-backed) or
-    `extends ZIOSpecDefault` (27: 26 in-JVM specs, and `SipiIT`, which starts its own Sipi container
+    annotated `@RunWith(classOf[DspZTestJUnitRunner])`, either `extends E2EZSpec` (42, container-backed) or
+    `extends ZIOSpecDefault` (16: 15 in-JVM specs, and `SipiIT`, which starts its own Sipi container
     against a WireMock `MockDspApiServer`).
 - **Local-context kit**:
     - `modules/test-it/BUILD.bazel`
@@ -2512,9 +2505,9 @@ status: planned
     - Some specs and helpers sit in other components' production package namespaces: `GetStandoffTagByUUIDQuery`
         and the `*SemanticsSpec`s in `slice/resources/repo`, and `ProjectDataGraphExistsSemanticsSpec` in
         `slice/export/domain` - enforcement: docs-only.
-    - The 26 in-JVM `ZIOSpecDefault` specs share the Docker target and its `exclusive` serialization. About 19
-        of them reference no testkit code. Several read loose `test_data/**` files (the `UpgradePluginPR*Spec`s
-        read `test_data/upgrade`), which only the `integration_fixture_files` data dependency provides, and
+    - The 15 in-JVM `ZIOSpecDefault` specs share the Docker target and its `exclusive` serialization. About 8
+        of them reference no testkit code. Several read loose `test_data/**` files (among them
+        `KnoraResponseV2Spec`, `XMLUtilSpec` and `RdfFormatUtilSpec`), which only the `integration_fixture_files` data dependency provides, and
         webapi's unit target's scoped `//test_data:fixtures` does not (`CONVENTIONS.md` section Testing
         Conventions, test locations) - enforcement: docs-only.
     - Every target here is Docker-required and carries `requires-network`, `no-sandbox`, `no-remote` and
@@ -3178,8 +3171,6 @@ New work is registered in a shared inventory, not discovered from a reserved pat
     from `FairApiModule` and `OidcServerEndpoints` from `OidcApiModule`.
 - `OpenApiSpecGenerator`'s layer, which mirrors `ApiModule.Dependencies` and ingest's endpoint wiring with real or stub
     layers for the build-time spec.
-- `RepositoryUpdatePlan.pluginsForVersions` for triplestore upgrade plugins (a unique `name` per plugin,
-    guarded by an `ensuring`).
 - `mkdocs.yml`'s `nav` for documentation pages.
 - `scalafmt_targets` in the justfile plus `_LICENSE_SRCS` and `_LINT_SRCS` for a new Bazel module's tooling
     coverage.

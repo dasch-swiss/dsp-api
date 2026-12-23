@@ -12,8 +12,6 @@ import zio.stream.ZStream
 import zio.telemetry.opentelemetry.tracing.Tracing
 import zio.test.*
 
-import java.nio.file.Path
-
 import dsp.errors.GravsearchException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.ApiV2Complex
@@ -69,7 +67,6 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 import org.knora.webapi.store.triplestore.domain.TriplestoreStatus
 import org.knora.webapi.store.triplestore.errors.SparqlPassthroughException
-import org.knora.webapi.store.triplestore.upgrade.GraphsForMigration
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
@@ -126,8 +123,7 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     override def insertDataIntoTriplestore(r: List[RdfDataObject], prepend: Boolean): Task[Unit]  = refuse("insert")
     override def checkTriplestore(): Task[TriplestoreStatus]                                      = refuse("checkTriplestore")
     override def probeConnection(): Task[Unit]                                                    = refuse("probeConnection")
-    override def downloadRepository(out: Path, graphs: GraphsForMigration): Task[Unit]            = refuse("downloadRepository")
-    override def uploadRepository(inputFile: Path): Task[Unit]                                    = refuse("uploadRepository")
+    override def replaceGraph(g: InternalIri, turtle: String): Task[Unit]                         = refuse("replaceGraph")
     override def dropGraph(graphName: String): Task[Unit]                                         = refuse("dropGraph")
     override def compact(): Task[Boolean]                                                         = refuse("compact")
   }

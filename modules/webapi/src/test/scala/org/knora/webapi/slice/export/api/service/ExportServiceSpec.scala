@@ -75,7 +75,7 @@ import org.knora.webapi.slice.standoff.service.StandoffMappingServiceFake
 import org.knora.webapi.store.triplestore.TestDatasetBuilder.emptyDataset
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
-import org.knora.webapi.store.triplestore.upgrade.RepositoryUpdatePlan.builtInNamedGraphs
+import org.knora.webapi.store.triplestore.defaults.BuiltInGraphs
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
@@ -200,7 +200,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       |  "internalMimeType": "image/jp2",
       |  "originalMimeType": "image/jpeg"""".stripMargin
 
-  val dataSets: Set[RdfDataObject] = builtInNamedGraphs ++ List(
+  val dataSets: Set[RdfDataObject] = BuiltInGraphs.versionGraphLast.toSet ++ List(
     RdfDataObject(
       path = "webapi/src/test/resources/org/knora/webapi/slice/export/api/service/ExportServiceSpec-1612-onto.ttl",
       name = "http://www.knora.org/ontology/1612/Data",

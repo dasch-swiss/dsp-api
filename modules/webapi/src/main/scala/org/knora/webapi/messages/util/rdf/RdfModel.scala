@@ -201,16 +201,6 @@ trait RdfModel extends Iterable[Statement] {
   def addStatement(statement: Statement): Unit
 
   /**
-   * Adds one or more statements to the model.
-   *
-   * @param statements the statements to be added.
-   */
-  def addStatements(statements: Set[Statement]): Unit =
-    for (statement <- statements) {
-      addStatement(statement)
-    }
-
-  /**
    * Adds all the statements from another model to this model.
    *
    * @param otherModel another [[RdfModel]].
@@ -229,31 +219,6 @@ trait RdfModel extends Iterable[Statement] {
    * @param context the IRI of a named graph, or `None` to use the default graph.
    */
   def add(subj: RdfResource, pred: IriNode, obj: RdfNode, context: Option[IRI] = None): Unit
-
-  /**
-   * Removes statements that match a pattern.
-   *
-   * @param subj    the subject, or `None` to match any subject.
-   * @param pred    the predicate, or `None` to match any predicate.
-   * @param obj     the object, or `None` to match any object.
-   * @param context the IRI of a named graph, or `None` to match any graph.
-   */
-  def remove(subj: Option[RdfResource], pred: Option[IriNode], obj: Option[RdfNode], context: Option[IRI] = None): Unit
-
-  /**
-   * Removes a statement from the model.
-   */
-  def removeStatement(statement: Statement): Unit
-
-  /**
-   * Removes a set of statements from the model.
-   *
-   * @param statements the statements to remove.
-   */
-  def removeStatements(statements: Set[Statement]): Unit =
-    for (statement <- statements) {
-      removeStatement(statement)
-    }
 
   /**
    * Returns statements that match a pattern.
@@ -325,11 +290,6 @@ trait RdfModel extends Iterable[Statement] {
    * Empties this model.
    */
   def clear(): Unit
-
-  /**
-   * Returns an [[JenaRepository]] that can be used to query this model.
-   */
-  def asRepository: JenaRepository
 
   override def hashCode(): Int = super.hashCode()
 

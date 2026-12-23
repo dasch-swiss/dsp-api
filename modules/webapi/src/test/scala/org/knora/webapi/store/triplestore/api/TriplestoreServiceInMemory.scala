@@ -29,8 +29,8 @@ import zio.stream.ZStream
 
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.StringReader
 import java.nio.charset.StandardCharsets
-import java.nio.file.Path
 import java.nio.file.Paths
 import scala.jdk.CollectionConverters.*
 
@@ -55,7 +55,6 @@ import org.knora.webapi.store.triplestore.errors.SparqlPassthroughException
 import org.knora.webapi.store.triplestore.errors.TriplestoreResponseException
 import org.knora.webapi.store.triplestore.errors.TriplestoreTimeoutException
 import org.knora.webapi.store.triplestore.errors.TriplestoreUnsupportedFeatureException
-import org.knora.webapi.store.triplestore.upgrade.GraphsForMigration
 import org.knora.webapi.util.ZScopedJavaIoStreams.fileInputStream
 import org.knora.webapi.util.ZScopedJavaIoStreams.fileOutputStream
 
@@ -428,11 +427,12 @@ final case class TriplestoreServiceInMemory(datasetRef: Ref[Dataset])(implicit v
 
   private val notImplemented = ZIO.die(new UnsupportedOperationException("Not implemented yet."))
 
-  override def downloadRepository(outputFile: Path, graphs: GraphsForMigration): Task[Unit] =
-    notImplemented
-
-  override def uploadRepository(inputFile: Path): Task[Unit] =
-    notImplemented
+  override def replaceGraph(graphIri: InternalIri, turtle: String): Task[Unit] =
+    withTx(ReadWrite.WRITE) { ds =>
+      val content = ModelFactory.createDefaultModel()
+      RDFDataMgr.read(content, new StringReader(turtle), null, Lang.TURTLE)
+      ds.replaceNamedModel(graphIri.value, content)
+    }.unit
 
   override def uploadNQuads(stream: ZStream[Any, Throwable, Byte]): Task[Unit] =
     notImplemented

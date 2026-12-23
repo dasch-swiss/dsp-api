@@ -12,8 +12,6 @@ import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
 
 import java.io.BufferedInputStream
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.StringReader
 import java.nio.file.Files
 import java.nio.file.Path
@@ -69,12 +67,6 @@ class RdfFormatUtilSpec extends ZIOSpecDefault {
           .parse(model.getDataset)
         JsonLDUtil.fromRdfModel(model)
     }
-
-  private val expectedThingLabelStatement = JenaNodeFactory.makeStatement(
-    JenaNodeFactory.makeIriNode("http://www.knora.org/ontology/0001/anything#Thing"),
-    JenaNodeFactory.makeIriNode(OntologyConstants.Rdfs.Label),
-    JenaNodeFactory.makeStringWithLanguage(value = "Thing", language = "en"),
-  )
 
   val spec: Spec[Any, Nothing] = suite("RdfFormatUtil")(
     test("parse RDF in Turtle format, producing an RdfModel, then format it as Turtle again") {
@@ -172,7 +164,7 @@ class RdfFormatUtilSpec extends ZIOSpecDefault {
         outputFormat = TriG,
       )
 
-      val quadsModel: RdfModel = RdfFormatUtil.fileToRdfModel(file = outputFile, rdfFormat = TriG)
+      val quadsModel: RdfModel = RdfModel.from(Files.readString(outputFile), TriG)
       assertTrue(checkModelForRdfTypeBook(rdfModel = quadsModel, context = Some(graphIri)))
     },
     test("read Turtle, add a graph IRI to it, write it to an N-Quads file, and read back the N-Quads file") {
@@ -193,7 +185,7 @@ class RdfFormatUtilSpec extends ZIOSpecDefault {
         outputFormat = NQuads,
       )
 
-      val quadsModel: RdfModel = RdfFormatUtil.fileToRdfModel(file = outputFile, rdfFormat = NQuads)
+      val quadsModel: RdfModel = RdfModel.from(Files.readString(outputFile), NQuads)
       assertTrue(checkModelForRdfTypeBook(rdfModel = quadsModel, context = Some(graphIri)))
     },
     test("parse RDF in JSON-LD format, producing a JsonLDDocument, then format it as JSON-LD again") {
@@ -235,30 +227,6 @@ class RdfFormatUtilSpec extends ZIOSpecDefault {
 
       val outputTurtle: String = RdfFormatUtil.format(rdfModel = outputModel, rdfFormat = Turtle)
       assertTrue(outputTurtle.contains("\"JULIAN:1481 CE\"^^knora-api:Date"))
-    },
-    test(
-      "stream RDF data from an InputStream into an RdfModel, then into an OutputStream, then back into an RdfModel",
-    ) {
-      val fileInputStream =
-        new BufferedInputStream(Files.newInputStream(Paths.get("test_data/project_ontologies/anything-onto.ttl")))
-      val rdfModel: RdfModel = RdfFormatUtil.inputStreamToRdfModel(inputStream = fileInputStream, rdfFormat = Turtle)
-      fileInputStream.close()
-      val ok1 = rdfModel.contains(expectedThingLabelStatement)
-
-      val byteArrayOutputStream = new ByteArrayOutputStream()
-      RdfFormatUtil.rdfModelToOutputStream(
-        rdfModel = rdfModel,
-        outputStream = byteArrayOutputStream,
-        rdfFormat = Turtle,
-      )
-      byteArrayOutputStream.close()
-
-      val byteArrayInputStream     = new ByteArrayInputStream(byteArrayOutputStream.toByteArray)
-      val copyOfRdfModel: RdfModel =
-        RdfFormatUtil.inputStreamToRdfModel(inputStream = byteArrayInputStream, rdfFormat = Turtle)
-      byteArrayInputStream.close()
-
-      assertTrue(ok1, copyOfRdfModel == rdfModel)
     },
   )
 }
