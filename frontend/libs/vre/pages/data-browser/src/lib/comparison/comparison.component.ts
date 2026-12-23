@@ -44,7 +44,7 @@ import { MultipleViewerService } from './multiple-viewer.service';
             </button>
           </div>
         }
-        <app-resource-fetcher [resourceIri]="res" (afterResourceDeleted)="afterResourceDeleted.emit()" />
+        <app-resource-fetcher [resourceIri]="res" (afterResourceDeleted)="onResourceDeleted(res)" />
       </div>
     </ng-template>`,
   imports: [NgTemplateOutlet, MatIconButton, MatIcon, AngularSplitModule, ResourceFetcherComponent],
@@ -87,6 +87,13 @@ export class ComparisonComponent implements OnChanges {
       this.topRow = resourceIds.slice(0, this.resourcesNumber / 2);
       this.bottomRow = resourceIds.slice(this.resourcesNumber / 2);
     }
+  }
+
+  onResourceDeleted(resourceIri: string) {
+    if (this.multipleViewerService.selectMode) {
+      this.close(resourceIri);
+    }
+    this.afterResourceDeleted.emit();
   }
 
   close(resourceIri: string) {

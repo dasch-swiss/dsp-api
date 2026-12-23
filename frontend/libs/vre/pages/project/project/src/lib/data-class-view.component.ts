@@ -17,6 +17,7 @@ import { CenteredBoxComponent, NoResultsFoundComponent } from '@dasch-swiss/vre/
 import { TranslatePipe } from '@ngx-translate/core';
 import { AngularSplitModule, SplitGutterInteractionEvent } from 'angular-split';
 import { combineLatest, distinctUntilChanged, EMPTY, first, map, skip } from 'rxjs';
+import { DataBrowserPageService } from './data-browser-page.service';
 import { DataClassHeaderComponent } from './data-class-header.component';
 import { DataClassPanelComponent } from './data-class-panel.component';
 import { provideDataClassSearch } from './data-class-query.service';
@@ -122,6 +123,7 @@ export class DataClassViewComponent {
   readonly multipleViewerService = inject(MultipleViewerService);
   readonly selectedResources$ = this.multipleViewerService.selectedResources$;
 
+  private readonly _dataBrowserPageService = inject(DataBrowserPageService);
   private readonly _breakpoints = inject(BreakpointObserver);
 
   /** The width for the widest breakpoint the screen reaches. */
@@ -204,6 +206,7 @@ export class DataClassViewComponent {
 
   onResourceDeleted() {
     this._projectPageService.reloadProject();
+    this._dataBrowserPageService.reloadNavigation();
   }
 
   onResultListDragged({ sizes }: SplitGutterInteractionEvent): void {

@@ -4,6 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { CanDoResponse } from '@dasch-swiss/dsp-js';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, of } from 'rxjs';
+import { ResourceFetcherService } from '../../representation/resource-fetcher.service';
 import { EraseButtonComponent } from './erase-button.component';
 
 describe('EraseButtonComponent', () => {
@@ -29,6 +30,8 @@ describe('EraseButtonComponent', () => {
 
   const mockViewContainerRef = {};
 
+  const resourceErased = jest.fn();
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [EraseButtonComponent],
@@ -36,6 +39,7 @@ describe('EraseButtonComponent', () => {
       providers: [
         { provide: MatDialog, useValue: mockDialog },
         { provide: ViewContainerRef, useValue: mockViewContainerRef },
+        { provide: ResourceFetcherService, useValue: { resourceErased } },
         provideTranslateService(),
         TranslateService,
       ],
@@ -86,6 +90,7 @@ describe('EraseButtonComponent', () => {
 
       setTimeout(() => {
         expect(component.erased.emit).toHaveBeenCalled();
+        expect(resourceErased).toHaveBeenCalledWith(mockResource.id);
         done();
       }, 10);
     });
@@ -98,6 +103,7 @@ describe('EraseButtonComponent', () => {
 
       setTimeout(() => {
         expect(component.erased.emit).not.toHaveBeenCalled();
+        expect(resourceErased).not.toHaveBeenCalled();
         done();
       }, 10);
     });
