@@ -206,7 +206,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         service call). `mayAccess` is the one ownership predicate: status, download and delete look the export up
         through `findExport` (ownership before any state check; another caller's export is the shared
         `404 export_not_found`); the trigger does not use it and answers `export_exists` for any export in the
-        slot, whoever created it. `ExportCaller` is matched exhaustively. A fifth handler on
+        slot, whoever created it. The trigger refuses a service that asks for admin data before anything else
+        (`ensureMayIncludeAdmin`). `ExportCaller` is matched exhaustively. A fifth handler on
         the policy compiles without any of this (ADR-0014) - enforcement: review; `V3ProjectsRestServiceSpec`
         tests the four handlers' behaviour and does not detect a fifth.
     - The v2 resource and value write endpoints are built with `authenticatedObjectAccessPolicyEndpoint`, whose

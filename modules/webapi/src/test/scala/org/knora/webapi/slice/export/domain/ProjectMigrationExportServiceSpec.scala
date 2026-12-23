@@ -202,6 +202,31 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
       } yield new String(bytes.toArray)
     }
 
+  private def readPayload(zipFile: Path): ZIO[Any, IOException | BagItError, Map[String, String]] =
+    ZIO.scoped {
+      for {
+        tempDir       <- Files.createTempDirectoryScoped(Some("verify-bag"), Seq.empty)
+        pair          <- BagIt.readAndValidateZip(zipFile, Some(tempDir))
+        (bag, bagRoot) = pair
+        contents      <- ZIO.foreach(bag.payloadFiles)(p =>
+                      Files.readAllBytes(bagRoot / "data" / p.value).map(b => p.value -> new String(b.toArray, "UTF-8")),
+                    )
+      } yield contents.toMap
+    }
+
+  private val secretEmail = "secret.user@example.com"
+  private val secretHash  = "$2a$04$aC808JxiMC6W2zAxLuPR7Og1tMvztSlomryfLqEO9HYIMAv00wN4K"
+
+  private val adminDataWithSecrets =
+    s"""@prefix knora-admin: <http://www.knora.org/ontology/knora-admin#> .
+       |<${testProject.id.value}> a knora-admin:knoraProject ;
+       |  knora-admin:projectShortcode "0001" .
+       |<http://rdfh.ch/users/user001> a knora-admin:User ;
+       |  knora-admin:email "$secretEmail" ;
+       |  knora-admin:password "$secretHash" ;
+       |  knora-admin:isInProject <${testProject.id.value}> .
+       |""".stripMargin
+
   /** Reads each non-directory entry's (uncompressed size, compressed size) from a ZIP's central directory. */
   private def zipEntrySizes(zipPath: Path): Task[Map[String, (Long, Long)]] =
     ZIO.attemptBlocking {
@@ -302,6 +327,43 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
         bagResult._2, // rdf directory exists
       )
     },
+    test("an export holds no admin and permission files by default, in a valid bag, and queries no admin data") {
+      for {
+        env     <- makeTestEnv
+        _       <- env.constructRdfRef.set(adminDataWithSecrets)
+        task    <- env.service.createExport(testProject, testCreator, skipAssets = true)
+        result  <- pollUntilDone(env.service, task.id)
+        zipFile <- env.storage.exportBagItZipPath(task.id)
+        payload <- readPayload(zipFile)
+        query   <- env.capturedConstructQueryRef.get
+        _       <- env.service.deleteExport(task.id).catchAllCause(_ => ZIO.unit)
+      } yield assertTrue(
+        result.status == DataTaskStatus.Completed,
+        task.includesAdmin.contains(false),
+        result.includesAdmin.contains(false),
+        payload.keySet == Set("rdf/data.nq"),
+        payload.values.forall(content => !content.contains(secretEmail) && !content.contains(secretHash)),
+        query.isEmpty,
+      )
+    },
+    test("an export with includeAdmin=true also holds the admin and permission data, in a valid bag") {
+      for {
+        env     <- makeTestEnv
+        _       <- env.constructRdfRef.set(adminDataWithSecrets)
+        task    <- env.service.createExport(testProject, testCreator, skipAssets = true, includeAdmin = true)
+        result  <- pollUntilDone(env.service, task.id)
+        zipFile <- env.storage.exportBagItZipPath(task.id)
+        payload <- readPayload(zipFile)
+        _       <- env.service.deleteExport(task.id).catchAllCause(_ => ZIO.unit)
+      } yield assertTrue(
+        result.status == DataTaskStatus.Completed,
+        task.includesAdmin.contains(true),
+        result.includesAdmin.contains(true),
+        payload.keySet == Set("rdf/admin.nq", "rdf/data.nq", "rdf/permission.nq"),
+        payload("rdf/admin.nq").contains(secretEmail),
+        payload("rdf/admin.nq").contains(secretHash),
+      )
+    },
     test("export with skipAssets=false stores assets.zip and compresses rdf in the outer bag") {
       val ka         = "http://www.knora.org/ontology/knora-admin#"
       val projectIri = testProject.id.value
@@ -321,7 +383,7 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
       for {
         env                     <- makeTestEnv
         _                       <- env.constructRdfRef.set(constructResult)
-        task                    <- env.service.createExport(testProject, testCreator, skipAssets = false)
+        task                    <- env.service.createExport(testProject, testCreator, skipAssets = false, includeAdmin = true)
         result                  <- pollUntilDone(env.service, task.id)
         zipFile                 <- env.storage.exportBagItZipPath(task.id)
         sizes                   <- zipEntrySizes(zipFile)
@@ -359,7 +421,7 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
           env    <- makeTestEnv
           _      <- env.selectResultRef.set(selectResult)
           _      <- env.constructRdfRef.set(constructResult)
-          task   <- env.service.createExport(testProject, testCreator, skipAssets = true)
+          task   <- env.service.createExport(testProject, testCreator, skipAssets = true, includeAdmin = true)
           result <- pollUntilDone(env.service, task.id)
           query  <- env.capturedConstructQueryRef.get
           _      <- env.service.deleteExport(task.id).catchAllCause(_ => ZIO.unit)
@@ -375,7 +437,7 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
         for {
           env    <- makeTestEnv
           _      <- env.constructRdfRef.set("") // empty Turtle
-          task   <- env.service.createExport(testProject, testCreator, skipAssets = true)
+          task   <- env.service.createExport(testProject, testCreator, skipAssets = true, includeAdmin = true)
           result <- pollUntilDone(env.service, task.id)
           query  <- env.capturedConstructQueryRef.get
           _      <- env.service.deleteExport(task.id).catchAllCause(_ => ZIO.unit)
@@ -404,7 +466,7 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
         for {
           env            <- makeTestEnv
           _              <- env.constructRdfRef.set(constructResult)
-          task           <- env.service.createExport(testProject, testCreator, skipAssets = true)
+          task           <- env.service.createExport(testProject, testCreator, skipAssets = true, includeAdmin = true)
           result         <- pollUntilDone(env.service, task.id)
           zipFile        <- env.storage.exportBagItZipPath(task.id)
           adminNqContent <- readBagFile(zipFile, "data/rdf/admin.nq")
@@ -432,7 +494,7 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
         for {
           env            <- makeTestEnv
           _              <- env.constructRdfRef.set(constructResult)
-          task           <- env.service.createExport(testProject, testCreator, skipAssets = true)
+          task           <- env.service.createExport(testProject, testCreator, skipAssets = true, includeAdmin = true)
           result         <- pollUntilDone(env.service, task.id)
           zipFile        <- env.storage.exportBagItZipPath(task.id)
           adminNqContent <- readBagFile(zipFile, "data/rdf/admin.nq")

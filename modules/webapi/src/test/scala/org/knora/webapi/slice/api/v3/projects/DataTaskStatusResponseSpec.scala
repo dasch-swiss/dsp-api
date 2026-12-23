@@ -12,9 +12,15 @@ import sttp.tapir.*
 import sttp.tapir.docs.openapi.OpenAPIDocsInterpreter
 import sttp.tapir.generic.auto.*
 import sttp.tapir.json.zio.jsonBody
+import zio.*
+import zio.json.*
+import zio.json.ast.Json
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.TestDataFactory
+import org.knora.webapi.slice.`export`.domain.CurrentDataTask
+import org.knora.webapi.slice.`export`.domain.TaskCreator
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class DataTaskStatusResponseSpec extends ZIOSpecDefault {
@@ -36,6 +42,18 @@ class DataTaskStatusResponseSpec extends ZIOSpecDefault {
         createdBySchema.flatMap(_.pattern).isEmpty,
         createdBySchema.flatMap(_.description).contains("IRI of the user or service that created the task."),
       )
+    },
+    test("includesAdmin is a boolean for an export and absent for an import") {
+      val projectIri = TestDataFactory.someProject.id
+      val creator    = TaskCreator.ByUser(TestDataFactory.User.rootUser.userIri)
+      for {
+        tasks <- ZIO.foreach(List(Some(true), Some(false), None))(includesAdmin =>
+                   CurrentDataTask.makeNew(projectIri, creator, includesAdmin = includesAdmin),
+                 )
+        fields = tasks.map(
+                   DataTaskStatusResponse.from(_).toJsonAST.toOption.flatMap(_.asObject).flatMap(_.get("includesAdmin")),
+                 )
+      } yield assertTrue(fields == List(Some(Json.Bool(true)), Some(Json.Bool(false)), None))
     },
   )
 }

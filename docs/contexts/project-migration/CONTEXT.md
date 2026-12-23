@@ -28,7 +28,9 @@ administration data.
 _Avoid_: Archiving
 
 **Migration bundle**:
-A portable representation used to transfer a Project.
+A portable representation used to transfer a Project. It is an export that a System administrator requested
+with the administration data; an export without them holds no email addresses or password hashes and cannot
+be imported.
 _Avoid_: Archival package unless it conforms to the separate Archive contract
 
 **Data Task**:

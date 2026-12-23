@@ -578,7 +578,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
         } yield assertTrue(result.status == DataTaskStatus.Completed)
       }
     },
-    test("rejects missing admin.nq") {
+    test("rejects an export made without admin data and says how to get a complete one") {
       ZIO.scoped {
         for {
           env    <- makeTestEnv
@@ -591,7 +591,14 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
           task   <- env.service.importDataExport(testProjectIri, testUser, stream)
           result <- pollUntilDone(env.service, task.id)
           _      <- cleanupImport(env, task.id)
-        } yield assertTrue(result.status == DataTaskStatus.Failed)
+        } yield assertTrue(
+          result.status == DataTaskStatus.Failed,
+          result.includesAdmin.isEmpty,
+          result.errorMessage.exists(_.contains("'data/rdf/admin.nq' is missing")),
+          result.errorMessage.exists(_.contains("made without admin data")),
+          result.errorMessage.exists(_.contains("system administrator")),
+          result.errorMessage.exists(_.contains("includeAdmin=true")),
+        )
       }
     },
     test("rejects missing data.nq") {

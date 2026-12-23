@@ -31,6 +31,7 @@ final class DataTaskState(ref: Ref[Option[CurrentDataTask]], persistence: DataTa
    * @param projectIri the [[ProjectIri]] for which the task is being created
    * @param createdBy the user or service creating the task
    * @param onBehalfOf the project user imported data is attributed to; `None` for exports and migration imports
+   * @param includesAdmin whether an export holds the admin and permission data; `None` for imports
    * @return An IO that fails with [[StatesExistError]] if a task already exists.
    *         An IO that succeeds with [[CurrentDataTask]] when created successfully.
    */
@@ -38,8 +39,9 @@ final class DataTaskState(ref: Ref[Option[CurrentDataTask]], persistence: DataTa
     projectIri: ProjectIri,
     createdBy: TaskCreator,
     onBehalfOf: Option[UserIri] = None,
+    includesAdmin: Option[Boolean] = None,
   ): IO[StatesExistError, CurrentDataTask] = for {
-    newState <- CurrentDataTask.makeNew(projectIri, createdBy, onBehalfOf)
+    newState <- CurrentDataTask.makeNew(projectIri, createdBy, onBehalfOf, includesAdmin)
     result   <- self.ref.modify {
                 case Some(exp) => (ZIO.fail(StatesExistError(exp)), Some(exp))
                 case None      => (ZIO.succeed(newState), Some(newState))

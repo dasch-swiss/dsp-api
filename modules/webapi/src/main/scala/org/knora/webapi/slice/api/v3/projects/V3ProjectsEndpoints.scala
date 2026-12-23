@@ -41,6 +41,7 @@ final case class DataTaskStatusResponse(
   errorMessage: Option[String] = None,
   // The project user imported data is attributed to. Set for data-graph imports; absent for exports/migration imports.
   onBehalfOf: Option[UserIri] = None,
+  includesAdmin: Option[Boolean] = None,
 )
 final case class UnreferencedAssetResponse(
   assetId: String,
@@ -67,6 +68,7 @@ object DataTaskStatusResponse {
       state.createdAt,
       state.errorMessage,
       state.onBehalfOf,
+      state.includesAdmin,
     )
 }
 
@@ -109,12 +111,23 @@ class V3ProjectsEndpoints(base: V3BaseEndpoint) extends EndpointHelper { self =>
         .default(false)
         .description("When true, binary assets are not included in the export."),
     )
+    .in(
+      query[Boolean]("includeAdmin")
+        .default(false)
+        .description(
+          "When true, the export also holds the admin data (project record, groups, and users with email address and " +
+            "password hash) and the permission data, which an import needs. " +
+            "Only a system administrator may set it; a trusted export service gets 403 Forbidden.",
+        ),
+    )
     .out(statusCode(StatusCode.Accepted))
     .out(jsonBody[DataTaskStatusResponse])
     .description(
       "Initiates an export of the project. " +
         "The export will be performed asynchronously, and the response will contain an export ID that can be used to check the status of the export. " +
-        "An export can only be triggered when no other export exists." +
+        "An export can only be triggered when no other export exists. " +
+        "By default the export holds the project's data, ontologies and assets, but no admin and permission data. " +
+        "A trusted export service that sets `includeAdmin=true` gets 403 Forbidden and no export is created." +
         s" ${Policy.SystemAdminOrExportService.requirement}",
     )
 

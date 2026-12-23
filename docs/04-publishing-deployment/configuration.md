@@ -107,13 +107,14 @@ to the name, not the key, so the service keeps access to an export created under
 server only once that server has restarted without it; restarting is the only way to revoke a key, so on a server
 with several instances the key stays valid until every instance has restarted.
 
-**A leaked private key** exports any project in full, password hashes included, on every server that trusts it:
+**A leaked private key** exports the data, ontologies and assets of any project, but no email addresses or password
+hashes, on every server that trusts it:
 
 1. Remove the key from every server that trusts it and restart each one.
 2. Review the `Export service call:` log lines of the service's name since the leak.
 3. Delete any exports the name still holds: exports belong to the name, so the service's new key would see them.
 
-Whoever can change this setting can grant export of every project, so changes to it need the same control as a
+Whoever can change this setting can grant export of every project's data, so changes to it need the same control as a
 SystemAdmin credential. Never add the key that the E2E tests trust (`e2e-export-service`): its private half is in
 the repository.
 

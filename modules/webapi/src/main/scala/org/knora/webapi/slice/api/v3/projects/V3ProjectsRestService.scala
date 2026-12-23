@@ -35,6 +35,7 @@ import org.knora.webapi.slice.api.PageAndSize
 import org.knora.webapi.slice.api.PagedResponse
 import org.knora.webapi.slice.api.v3.BadRequest
 import org.knora.webapi.slice.api.v3.Conflict
+import org.knora.webapi.slice.api.v3.Forbidden
 import org.knora.webapi.slice.api.v3.NotFound
 import org.knora.webapi.slice.api.v3.PayloadTooLarge
 import org.knora.webapi.slice.api.v3.V3ErrorCode.Conflicts
@@ -69,6 +70,7 @@ final class V3ProjectsRestService(
   import V3ProjectsRestService.ExportLookupError
   import V3ProjectsRestService.conflict
   import V3ProjectsRestService.creatorOf
+  import V3ProjectsRestService.ensureMayIncludeAdmin
   import V3ProjectsRestService.importConflict
   import V3ProjectsRestService.mayAccess
   import V3ProjectsRestService.outcomeOf
@@ -138,14 +140,15 @@ final class V3ProjectsRestService(
 
   def triggerProjectExportCreate(
     caller: ExportCaller,
-  )(projectIri: ProjectIri, skipAssets: Boolean): IO[V3ErrorInfo, DataTaskStatusResponse] =
+  )(projectIri: ProjectIri, skipAssets: Boolean, includeAdmin: Boolean): IO[V3ErrorInfo, DataTaskStatusResponse] =
     exportCall(caller, ExportAction.Create, projectIri, None) { facts =>
       for {
+        _       <- ensureMayIncludeAdmin(caller, includeAdmin)
         project <- ensureProjectExists(projectIri)
         _       <- serviceShortcode(caller, project.shortcode)
         state   <-
           exportService
-            .createExport(project, creatorOf(caller), skipAssets)
+            .createExport(project, creatorOf(caller), skipAssets, includeAdmin)
             .flatMapError { case ExportExistsError(t) =>
               facts.update(_.found(t)).as(conflict(export_exists, t.projectIri, t.id))
             }
@@ -429,6 +432,7 @@ object V3ProjectsRestService {
           case (Some(ExportLookupError.NotFound), _) => ExportOutcome.NotFound
           case (None, Some(_: NotFound))             => ExportOutcome.NotFound
           case (None, Some(_: Conflict))             => ExportOutcome.Conflict
+          case (None, Some(_: Forbidden))            => ExportOutcome.Forbidden
           case (None, _)                             => ExportOutcome.Error
 
   private[projects] def creatorOf(caller: ExportCaller): TaskCreator = caller match
@@ -442,6 +446,20 @@ object V3ProjectsRestService {
   private[projects] def mayAccess(caller: ExportCaller, task: CurrentDataTask): Boolean = caller match
     case ExportCaller.Admin(_)   => true
     case ExportCaller.Service(_) => task.createdBy == creatorOf(caller)
+
+  private[projects] def ensureMayIncludeAdmin(caller: ExportCaller, includeAdmin: Boolean): IO[Forbidden, Unit] =
+    caller match
+      case ExportCaller.Admin(_)   => ZIO.unit
+      case ExportCaller.Service(_) =>
+        ZIO
+          .fail(
+            Forbidden(
+              "A service identity cannot export admin data (includeAdmin=true): it holds email addresses and password " +
+                "hashes, and only a system administrator may request it.",
+            ),
+          )
+          .when(includeAdmin)
+          .unit
 
   private[projects] def conflict(code: Conflicts, prj: ProjectIri, id: DataTaskId): Conflict =
     Conflict(

@@ -90,7 +90,7 @@ see or touch anything else, including other callers' exports in the server-wide 
     ```
 
     (one line in the log). `action` is `export.create`, `export.status`, `export.download` or `export.delete`;
-    `outcome` is `ok`, `not_owner`, `not_found`, `conflict` or `error`, so operators can tell an ownership refusal
+    `outcome` is `ok`, `not_owner`, `not_found`, `conflict`, `forbidden` or `error`, so operators can tell an ownership refusal
     from an unknown id although the client gets the same 404. `project_iri` is the export's project when the export
     was found, else the requested one; `requested_project_iri` is always the path value. An unknown field is `-`;
     `export_id` is `-` only on a trigger that created none. `jti` is the only freely chosen value, so it comes last,
@@ -110,21 +110,25 @@ see or touch anything else, including other callers' exports in the server-wide 
    `EdDSA` never reaches the verifier: it takes the user path and gets `401` with no such line. Rate limiting stays
    with the reverse proxy.
 
-10. **The export format is unchanged.** A service receives the same zip as a SystemAdmin, password hashes included
-    by design.
+10. **A service gets no admin data.** An export holds the admin and permission data (`admin.nq` with email addresses
+    and password hashes, `permission.nq`) only when a SystemAdmin asks for them with `includeAdmin=true`. A service
+    that asks gets `403` with the reason, before an export is created and whether or not one exists; the call is
+    audited as `forbidden`. The option is refused rather than ignored, so a client never takes a reduced export for a
+    complete one. This limits what a leaked key can obtain. Without the option, a service receives the same zip as a
+    SystemAdmin.
 
 ## Consequences
 
-**Exposure of a leaked key.** A leaked private key exports any project in full, password hashes included, on every
-server that trusts its public key, until the key is removed from that server's configuration. No project allowlist
-narrows this, so the audit log is the only after-the-fact control. The key never leaves the service, and dsp-api
+**Exposure of a leaked key.** A leaked private key exports the data, ontologies and assets of any project, but no
+email addresses or password hashes, on every server that trusts its public key, until the key is removed from that
+server's configuration. No project allowlist narrows this, so the audit log is the only after-the-fact control. The key never leaves the service, and dsp-api
 holds no secret that could leak it. Removing a key takes effect only when each server restarts without it, and
 exports belong to the name, so after a leak the operator also deletes the exports the name still holds and reviews
 the audit log since the leak.
 
 **The configuration is the trust root.** Whoever can change `KNORA_WEBAPI_SERVICE_IDENTITY_TRUSTED_KEYS` can grant
-export of every project, the equivalent of a SystemAdmin credential. The E2E tests trust a key whose private half
-is committed to the repository; it must never be added to a real server, and nothing but review prevents that.
+export of every project's data, so it needs the same control as a SystemAdmin credential. The E2E tests
+trust a key whose private half is committed to the repository; it must never be added to a real server, and nothing but review prevents that.
 
 **Replay.** `jti` is logged, not checked: a captured token can be replayed until it expires, at most 15 minutes
 after `iat` plus 30 seconds of leeway. The client is asked to set `exp` five minutes after `iat`. `aud` limits replay

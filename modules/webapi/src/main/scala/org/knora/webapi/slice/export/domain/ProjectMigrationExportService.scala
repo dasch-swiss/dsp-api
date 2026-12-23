@@ -52,13 +52,21 @@ final class ProjectMigrationExportService(
     project: KnoraProject,
     createdBy: TaskCreator,
     skipAssets: Boolean = false,
+    includeAdmin: Boolean = false,
   ): IO[ExportExistsError, CurrentDataTask] = for {
-    curExp <- currentExp.makeNew(project.id, createdBy).mapError { case StatesExistError(t) => ExportExistsError(t) }
-    _      <- ZIO.logInfo(s"$curExp: Created export task for project '${project.id}' by '${createdBy.value}'")
-    _      <- doExport(project, curExp, skipAssets).forkDaemon
+    curExp <- currentExp.makeNew(project.id, createdBy, includesAdmin = Some(includeAdmin)).mapError {
+                case StatesExistError(t) => ExportExistsError(t)
+              }
+    _ <- ZIO.logInfo(s"$curExp: Created export task for project '${project.id}' by '${createdBy.value}'")
+    _ <- doExport(project, curExp, skipAssets, includeAdmin).forkDaemon
   } yield curExp
 
-  private def doExport(project: KnoraProject, task: CurrentDataTask, skipAssets: Boolean): UIO[Unit] =
+  private def doExport(
+    project: KnoraProject,
+    task: CurrentDataTask,
+    skipAssets: Boolean,
+    includeAdmin: Boolean,
+  ): UIO[Unit] =
     ZIO.scoped {
       for {
         tempExport            <- storage.tempExportScoped(task.id)
@@ -67,10 +75,11 @@ final class ProjectMigrationExportService(
         rdfPath                = tempPath / "rdf"
         _                     <- Files.createDirectories(rdfPath)
         assetZipPath           = tempPath / "assets" / "assets.zip"
-        collectRdf             = collectOntologyGraphs(task.id, project, rdfPath) <&>
+        collectAdmin           = collectAdminGraphData(task.id, project, rdfPath) <&>
+                         collectPermissionsGraphData(task.id, project, rdfPath)
+        collectRdf = collectOntologyGraphs(task.id, project, rdfPath) <&>
                        collectProjectDataGraph(task.id, project, rdfPath) <&>
-                       collectAdminGraphData(task.id, project, rdfPath) <&>
-                       collectPermissionsGraphData(task.id, project, rdfPath)
+                       collectAdmin.when(includeAdmin)
         assetResult <- collectRdf.zipParRight(exportAssets(task.id, project.shortcode, assetZipPath, skipAssets))
         _           <- createBagItZip(task.id, rdfPath, assetResult, project.id)
         _           <- currentExp.complete(task.id).ignore

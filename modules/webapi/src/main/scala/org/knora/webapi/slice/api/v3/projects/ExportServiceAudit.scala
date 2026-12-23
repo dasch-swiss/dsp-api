@@ -21,11 +21,12 @@ enum ExportAction(val value: String) {
 
 /** How a service's export call ended, as the server saw it; `not_owner` and `not_found` give the client one 404. */
 enum ExportOutcome(val value: String) {
-  case Ok       extends ExportOutcome("ok")
-  case NotOwner extends ExportOutcome("not_owner")
-  case NotFound extends ExportOutcome("not_found")
-  case Conflict extends ExportOutcome("conflict")
-  case Error    extends ExportOutcome("error")
+  case Ok        extends ExportOutcome("ok")
+  case NotOwner  extends ExportOutcome("not_owner")
+  case NotFound  extends ExportOutcome("not_found")
+  case Conflict  extends ExportOutcome("conflict")
+  case Forbidden extends ExportOutcome("forbidden")
+  case Error     extends ExportOutcome("error")
 }
 
 /**
