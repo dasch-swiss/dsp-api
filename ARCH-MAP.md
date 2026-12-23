@@ -708,7 +708,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-app (`core/Db.scala`, `core/LayersLive.scala`,
     `core/RequestGate.scala`, `core/DspApiServer.scala`), observability (remote-owned:
     `fuseki_request_duration_*`), testkit, test-it, test-e2e. `RequestWrites` is used by `RequestGate`, `IriLocker`,
-    `EntityCache`, `ReplaceUserIriAction`, `LoggedOutTokensLive`, `ProjectRestService`,
+    `EntityCache`, `OntologyCache`, `ReplaceUserIriAction`, `LoggedOutTokensLive`, `ProjectRestService`,
     `MaintenanceRestService`, `ImportSlot` and `ValueHasXmlBackfillService`; `WriteFailure` by
     `BaseEndpoints`, `DspApiServer`, `BatchEditService` and `StandoffResponderV2`. Today every webapi domain component is in effect an
     RDF-platform user; ADR-0011 narrows this so each context queries only its own graphs (Search, for one, is to
@@ -750,10 +750,12 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         do - enforcement: review. A write not sent and a write with an unknown outcome are told apart only by
         `WriteFailure.of`, which also covers `ApplicationLockException`; code that turns other failures into its own
         lets these pass - enforcement: review.
-    - What may only happen once a request's write has ended (lock release, cache eviction) is handed to
+    - What may only happen once a request's write has ended (lock release, cache eviction, late refresh of the
+        ontology cache) is handed to
         `RequestWrites.onceWritten`; `RequestGate` alone opens the record of a request, and work that outlives its
         request starts with `RequestWrites.forkDetached`, which gives it a record of its own - enforcement: tests
-        (`TriplestoreWriteQueueSpec`, `CachingEntityRepoSpec`, `LoggedOutTokensLiveSpec`, `RequestGateSpec`).
+        (`TriplestoreWriteQueueSpec`, `CachingEntityRepoSpec`, `LoggedOutTokensLiveSpec`, `RequestGateSpec`,
+        `OntologyCacheRefreshAfterSpec`).
     - `store.triplestore.errors` is a leaf: it imports nothing from `store.triplestore.api` - enforcement: review.
     - Wiring: shared inventory. New upgrade plugins are appended to `RepositoryUpdatePlan.pluginsForVersions`
         as a `PluginForKnoraBaseVersion` whose `name` must be unique (an `ensuring` guard); the service itself is
@@ -1088,6 +1090,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         (`OntologyResponderV2` and `CardinalityHandler`, and the mapping writes of `OntologyMappingRestService` in
         webapi-api) refuse changes to that project's ontologies (ADR-0016 decision 4) - enforcement: structure,
         not yet in code. The ADR leaves open where the freeze lives; the proposal is a gateway asking Bulk Import.
+    - A running server writes to ontology graphs only inside `OntologyCache.refreshAfter`, which also refreshes the
+        cache when the outcome of the write is unknown; only the startup (`Db`) calls `refreshCache` directly -
+        enforcement: review; the late refresh itself is covered by `OntologyCacheRefreshAfterSpec`.
     - Outside callers use `OntologyRepo`, `OntologyCache` or `OntologyCacheHelpers`, never
         `slice.ontology.repo.*Query` classes - enforcement: docs-only. Currently violated by
         `responders/IriService.scala` in webapi-common (`CheckIriExistsQuery`, `IsClassUsedInDataQuery`,
@@ -1129,10 +1134,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `src/test/.../repo/service/`.
 - **Durable state**:
     - `OntologyCacheData`, held in a ZIO `Ref` inside `OntologyCacheLive`, single writer
-        `OntologyCacheLive.refreshCache`, but eight external sites trigger the refresh (`Db`,
-        `StoreRestService`, `ProjectEraseService`, `OntologyMappingRestService` four times,
-        `ProjectMigrationImportService`, plus in-component `OntologyResponderV2.save` and
-        `CardinalityHandler`). Guarded by `OntologyCache.ONTOLOGY_CACHE_LOCK_IRI` via `IriLocker`.
+        `OntologyCacheLive.refreshCache`, but eight external sites trigger the refresh (`Db` directly, the others
+        through `refreshAfter`: `StoreRestService`, `ProjectEraseService`, `OntologyMappingRestService` four times,
+        `ProjectMigrationImportService`, plus in-component `OntologyResponderV2.save`,
+        `CardinalityHandler` and `LiftDescriptionPropertyService`). Guarded by
+        `OntologyCache.ONTOLOGY_CACHE_LOCK_IRI` via `IriLocker`.
     - Ontology named graphs in Fuseki, multi-writer: `OntologyResponderV2`, `CardinalityHandler`,
         `OntologyMappingRestService` (webapi-api), `ProjectMigrationImportService` (webapi-export),
         `RepositoryUpdater` and `RepositoryUpdatePlan` (webapi-triplestore, built-in graphs) and

@@ -504,7 +504,7 @@ final class ProjectMigrationImportService(
     // the last line of one file merges with the first line of the next file, corrupting both NQuad statements.
     // To prevent this, we insert a newline between files.
     val stream = ZStream.fromIterable(nqFiles).flatMap(p => ZStream.fromFile(p.toFile) ++ newline)
-    triplestore.uploadNQuads(stream) *> ontologyCache.refreshCache().unit
+    ontologyCache.refreshAfter(triplestore.uploadNQuads(stream)).unit
   }
 
   private def getUniqueField(fields: List[(String, String)], name: String): Task[String] =

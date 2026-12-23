@@ -215,7 +215,7 @@ final case class LiftDescriptionPropertyService(
            ) // a refused survey cannot happen here: the first one was accepted
       _      <- loadFailureAfter(propertyIri, steps).flatMap(ZIO.foreachDiscard(_)(r => ZIO.fail(BadRequestException(r))))
       update <- steps.update
-      _      <- triplestoreService.query(update) *> ontologyCache.refreshCache()
+      _      <- ontologyCache.refreshAfter(triplestoreService.query(update))
       cache  <- ontologyCache.getCacheData
       _      <- ZIO
              .fail(

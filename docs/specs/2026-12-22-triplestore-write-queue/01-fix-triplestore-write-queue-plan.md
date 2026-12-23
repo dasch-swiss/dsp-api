@@ -46,6 +46,8 @@ slow; they waited behind erases (made fast since, DEV-8531), and dsp-api had no 
   logged.
 - After a `504`, users, projects, groups and permissions are read fresh once the write is done, never from a cache
   entry that was loaded while it ran.
+- After a `504` for a change to an ontology, the ontology cache is refreshed once the write is done, before the ontology
+  lock is released. The next change is checked against the new state.
 - DSP-APP shows its own text for `write_outcome_unknown` (de, en, fr, it), whatever the status: the change may or may
   not have been saved, reload and check before repeating it. Any other `504` or `503` keeps today's text.
 - While a bulk import upload or a compaction runs, other writes get the `503` instead of today's `500`.
@@ -142,7 +144,6 @@ One PR.
 
 ## Open
 
-- After a `504` the ontology cache is not refreshed. This is so today; it is proposed as a separate issue.
 - Creating a user, group or project takes no lock, so a repeat right after a `504` can make a duplicate. This is so
   today; see DEV-8730.
 - One client with many parallel writes can push the writes of others over the queue limit. They are then refused, where

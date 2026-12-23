@@ -41,8 +41,7 @@ final case class StoreRestService(
              ZIO.fail(ForbiddenException(msg))
            }
       _ <- ZIO.logWarning(s"Resetting triplestore content with ${objs.map(_.name).mkString(", ")}")
-      _ <- triplestoreService.resetTripleStoreContent(objs, prependDefaults).logError
-      _ <- ontologyCache.refreshCache().logError
+      _ <- ontologyCache.refreshAfter(triplestoreService.resetTripleStoreContent(objs, prependDefaults)).logError
       _ <- cacheManager.clearAll()
     } yield MessageResponse("success")
 }

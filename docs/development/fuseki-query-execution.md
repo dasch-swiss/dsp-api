@@ -45,10 +45,16 @@ arrival; reads do not pass through it. It has two limits:
   read timeout of a write is longer than any of these limits, so that the slot is not freed too early. How the write
   ended is logged.
 - **The caller is interrupted:** a waiting write is withdrawn, a sent one keeps its slot.
-- **What must wait for the write** (releasing the request's IRI locks, evicting an entity from its cache) goes through
-  `RequestWrites.onceWritten`: it runs at once, or when the running write of the request ends. Work that
+- **What must wait for the write** (releasing the request's IRI locks, evicting an entity from its cache, refreshing the
+  ontology cache) goes through `RequestWrites.onceWritten`: it runs at once, or when the running write of the request
+  ends. These actions run in the order in which they were handed over, and before the slot is free. Work that
   outlives its request, such as the compaction after a project erase, starts with `RequestWrites.forkDetached`, or the
   request's locks would wait for it.
+- **A write to an ontology graph** goes through `OntologyCache.refreshAfter`, which refreshes the cache after the write.
+  If the outcome is unknown, it refreshes once the write is done. A change to an ontology, a cardinality or a mapping
+  keeps the ontology lock until then, so the next change is checked against the new state; a project erase, a migration
+  import and a reset of the triplestore do not take that lock. A late refresh that fails, or takes longer than 2 minutes,
+  is logged and given up; the cache then keeps the old state until the next refresh.
 - **A compaction** holds the slot until Fuseki reports it finished. A failed status check is repeated; the
   compaction counts as failed when Fuseki no longer knows its task, or when every check has failed for an hour.
 
