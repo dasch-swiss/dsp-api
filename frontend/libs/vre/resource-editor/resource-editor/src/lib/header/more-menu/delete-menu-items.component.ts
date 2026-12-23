@@ -1,10 +1,10 @@
 import { AsyncPipe } from '@angular/common';
-import { Component, EventEmitter, Inject, Input, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Inject, Input, OnChanges, Output } from '@angular/core';
 import { CanDoResponse, DeleteResource, KnoraApiConnection, ReadResource } from '@dasch-swiss/dsp-js';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { UserService } from '@dasch-swiss/vre/core/session';
 import { filterNull, UserPermissions } from '@dasch-swiss/vre/shared/app-common';
-import { combineLatest, filter, map, Observable } from 'rxjs';
+import { combineLatest, filter, map, Observable, shareReplay } from 'rxjs';
 import { ResourceFetcherService } from '../../representation/resource-fetcher.service';
 import { DeleteButtonComponent } from './delete-button.component';
 import { EraseButtonComponent } from './erase-button.component';
@@ -28,7 +28,7 @@ import { EraseButtonComponent } from './erase-button.component';
   `,
   imports: [AsyncPipe, DeleteButtonComponent, EraseButtonComponent],
 })
-export class DeleteMenuItemsComponent implements OnInit {
+export class DeleteMenuItemsComponent implements OnChanges {
   @Input({ required: true }) resource!: ReadResource;
   @Output() resourceDeleted = new EventEmitter<void>();
   @Output() resourceErased = new EventEmitter<void>();
@@ -47,7 +47,7 @@ export class DeleteMenuItemsComponent implements OnInit {
     private _userService: UserService
   ) {}
 
-  ngOnInit() {
+  ngOnChanges() {
     this.resourceCanBeDeleted$ = this._canDeleteResource$(this.resource);
   }
 
@@ -56,8 +56,9 @@ export class DeleteMenuItemsComponent implements OnInit {
     resourceToCheck.id = resource.id;
     resourceToCheck.type = resource.type;
     resourceToCheck.lastModificationDate = resource.lastModificationDate;
-    return this._dspApiConnection.v2.res
-      .canDeleteResource(resourceToCheck)
-      .pipe(filter(res => res instanceof CanDoResponse));
+    return this._dspApiConnection.v2.res.canDeleteResource(resourceToCheck).pipe(
+      filter(res => res instanceof CanDoResponse),
+      shareReplay({ bufferSize: 1, refCount: true })
+    );
   }
 }
