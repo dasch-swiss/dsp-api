@@ -42,6 +42,9 @@ export class ResourceFetcherService {
   _scrollToTop = new Subject<void>();
   scrollToTop$ = this._scrollToTop.asObservable();
 
+  private readonly _erasedSubject = new Subject<void>();
+  readonly erased$ = this._erasedSubject.asObservable();
+
   constructor(
     @Inject(DspApiConnectionToken) private readonly _dspApiConnection: KnoraApiConnection,
     private readonly _adminApiService: AdminAPIApiService,
@@ -70,6 +73,14 @@ export class ResourceFetcherService {
       throw new AppError('Resource IRI is not found');
     }
     this.loadResource(resourceIri);
+  }
+
+  resourceErased(resourceIri: string) {
+    if (resourceIri === this._resourceSubject.value?.res.id) {
+      this._erasedSubject.next();
+    } else {
+      this.reload();
+    }
   }
 
   scrollToTop() {

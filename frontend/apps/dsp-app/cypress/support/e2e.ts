@@ -34,7 +34,7 @@ before(() => {
     body: [
       {
         path: 'test_data/project_data/anything-data.ttl',
-        name: 'http://www.knora.org/ontology/0001/anything',
+        name: 'http://www.knora.org/data/0001/anything',
       },
       // {
       //   path: 'test_data/project_data/images-demo-data.ttl',
