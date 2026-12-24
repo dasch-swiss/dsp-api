@@ -24,6 +24,7 @@ import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.*
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.OntologyConstants.Rdfs
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceRequestV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateValueInNewResourceV2
@@ -67,7 +68,7 @@ final case class ApiComplexV2JsonLdRequestParser(
   projectService: ProjectService,
   userService: UserService,
   sipiConfig: Sipi,
-) {
+)(implicit stringFormatter: StringFormatter) {
 
   private val OrderIndexProperty = "http://knora.org/internal/orderIndex"
 

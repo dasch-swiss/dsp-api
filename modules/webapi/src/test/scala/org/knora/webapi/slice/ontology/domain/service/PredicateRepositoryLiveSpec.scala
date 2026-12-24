@@ -14,6 +14,7 @@ import zio.test.Assertion.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
@@ -28,7 +29,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 @RunWith(classOf[DspZTestJUnitRunner])
 class PredicateRepositoryLiveSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val usedOnce: String =
     s"""
@@ -66,7 +67,7 @@ class PredicateRepositoryLiveSpec extends ZIOSpecDefault {
   private val commonLayers = ZLayer.makeSome[Ref[Dataset], PredicateRepositoryLive](
     IriConverter.layer,
     PredicateRepositoryLive.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,
   )
 

@@ -15,6 +15,7 @@ import java.util.UUID
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateValueInNewResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.DocumentFileValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.FileValueV2
@@ -26,7 +27,7 @@ import org.knora.webapi.slice.common.ResourceIri
 
 object FileModelsSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val fileNamePDF     = "document-file.pdf"
   private val fileNameImage   = "image.jp2"

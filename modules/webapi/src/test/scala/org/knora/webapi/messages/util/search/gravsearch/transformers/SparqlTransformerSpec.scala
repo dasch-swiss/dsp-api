@@ -13,12 +13,13 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.*
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class SparqlTransformerSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val thingIRI         = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
   private val hasOtherThingIRI = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri

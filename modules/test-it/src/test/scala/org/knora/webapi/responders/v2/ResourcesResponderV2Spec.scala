@@ -26,6 +26,7 @@ import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionYear
@@ -56,7 +57,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.util.*
 
 object GraphTestData {
-  private implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
+  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
 
   val graphForAnythingUser1: GraphDataGetResponseV2 = GraphDataGetResponseV2(
     edges = Vector(

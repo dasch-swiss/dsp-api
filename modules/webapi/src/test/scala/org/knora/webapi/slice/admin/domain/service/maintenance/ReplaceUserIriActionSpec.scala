@@ -15,7 +15,7 @@ import dsp.errors.ConflictException
 import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.AdminConstants
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.admin.domain.service.KnoraUserRepo
@@ -199,6 +199,6 @@ class ReplaceUserIriActionSpec extends ZIOSpecDefault {
     KnoraUserRepoLive.layer,
     ReplaceUserIriAction.layer,
     TriplestoreServiceInMemory.emptyLayer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
   )
 }

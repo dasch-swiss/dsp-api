@@ -12,6 +12,7 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
@@ -26,7 +27,7 @@ import org.knora.webapi.store.triplestore.errors.TriplestoreWriteOutcomeUnknownE
 @RunWith(classOf[DspZTestJUnitRunner])
 class DescriptionValuesLiveSpec extends ZIOSpecDefault {
 
-  private given StringFormatter = StringFormatter.getInitializedTestInstance
+  private given StringFormatter = TestStringFormatter.instance
 
   private val shortcode = Shortcode.unsafeFrom("0001")
   private val fx        = DescriptionValuesContractSuite.fixture(shortcode)

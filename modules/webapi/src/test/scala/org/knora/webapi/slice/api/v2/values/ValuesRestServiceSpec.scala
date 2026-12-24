@@ -12,6 +12,7 @@ import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.slice.api.v2.ServingProbe
 import org.knora.webapi.slice.api.v2.ServingProbe.options
@@ -23,7 +24,7 @@ import org.knora.webapi.slice.api.v2.VersionDate
 @RunWith(classOf[DspZTestJUnitRunner])
 class ValuesRestServiceSpec extends ZIOSpecDefault {
 
-  private given StringFormatter = StringFormatter.getInitializedTestInstance
+  private given StringFormatter = TestStringFormatter.instance
 
   private def restService(probe: ServingProbe, serving: StoredXmlServing) =
     ValuesRestService(

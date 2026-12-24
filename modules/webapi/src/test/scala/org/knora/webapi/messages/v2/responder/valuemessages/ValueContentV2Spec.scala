@@ -17,6 +17,7 @@ import zio.test.assertTrue
 
 import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.rdf.JsonLDUtil
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
@@ -50,7 +51,7 @@ class ValueContentV2Spec extends ZIOSpecDefault {
     for {
       model  <- ModelOps.fromTurtle(turtle).orDieWith(RuntimeException(_))
       r      <- ZIO.fromEither(model.resource("http://example.com/value")).orDieWith(RuntimeException(_))
-      result <- TextValueContentV2.from(r).either
+      result <- TextValueContentV2.from(r)(using TestStringFormatter.instance).either
     } yield result.left.toOption
   }.provide(StandoffMappingServiceFake.layer)
 

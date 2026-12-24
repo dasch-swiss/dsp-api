@@ -19,13 +19,14 @@ import scala.jdk.CollectionConverters.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class FoldDescriptionPropertyQuerySpec extends ZIOSpecDefault {
 
-  private given StringFormatter = StringFormatter.getInitializedTestInstance
+  private given StringFormatter = TestStringFormatter.instance
 
   private val graphIri              = "http://www.knora.org/ontology/0001/anything"
   private val property: PropertyIri =

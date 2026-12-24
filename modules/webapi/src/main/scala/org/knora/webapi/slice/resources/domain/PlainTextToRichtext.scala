@@ -8,6 +8,7 @@ package org.knora.webapi.slice.resources.domain
 import scala.util.Try
 
 import org.knora.webapi.ApiV2Complex
+import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2.TextWithStandoffTagsV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.GetMappingResponseV2
@@ -46,7 +47,7 @@ object PlainTextToRichtext {
   def toTextWithStandoff(
     text: String,
     mapping: GetMappingResponseV2,
-  ): Either[String, TextWithStandoffTagsV2] =
+  )(implicit stringFormatter: StringFormatter): Either[String, TextWithStandoffTagsV2] =
     attempt(
       StandoffTagUtilV2.convertXMLtoStandoffTagV2(toStandardXml(text), mapping, acceptStandoffLinksToClientIDs = false),
     )
@@ -59,7 +60,7 @@ object PlainTextToRichtext {
     language: Option[String],
     comment: Option[String],
     mapping: GetMappingResponseV2,
-  ): Either[String, TextValueContentV2] =
+  )(implicit stringFormatter: StringFormatter): Either[String, TextValueContentV2] =
     toTextWithStandoff(text, mapping).map { converted =>
       TextValueContentV2(
         ontologySchema = ApiV2Complex,

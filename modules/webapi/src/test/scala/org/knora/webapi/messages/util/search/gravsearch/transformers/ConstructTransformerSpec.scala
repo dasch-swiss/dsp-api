@@ -15,6 +15,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
@@ -22,7 +23,7 @@ import org.knora.webapi.slice.ontology.repo.service.OntologyCacheFake
 @RunWith(classOf[DspZTestJUnitRunner])
 class ConstructTransformerSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private def constructTransformerTransform(q: ConstructQuery, limit: Option[Set[SmartIri]] = None) =
     ZIO.serviceWithZIO[ConstructTransformer](_.transform(q, limit))
@@ -67,7 +68,7 @@ class ConstructTransformerSpec extends ZIOSpecDefault {
   ).provide(
     ConstructTransformer.layer,
     IriConverter.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     OntologyInferencer.layer,
     OntologyCacheFake.emptyCache,
   )
@@ -116,7 +117,7 @@ class ConstructTransformerSpec extends ZIOSpecDefault {
     ).provide(
       ConstructTransformer.layer,
       IriConverter.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
       OntologyInferencer.layer,
       OntologyCacheFake.withCache(cacheDataWithSubclasses),
     )

@@ -233,10 +233,8 @@ object GravsearchMainQueryGenerator {
     dependentResourceIris: Set[IriRef],
     valueObjectIris: Set[IRI],
     standoffSelection: StandoffSelection,
-  ): ConstructQuery = {
+  )(implicit stringFormatter: StringFormatter): ConstructQuery = {
     import GravsearchConstants.*
-
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
 
     // WHERE patterns for the main resource variable: check that main resource is a knora-base:Resource and that it is not marked as deleted
     val wherePatternsForMainResource = Seq(

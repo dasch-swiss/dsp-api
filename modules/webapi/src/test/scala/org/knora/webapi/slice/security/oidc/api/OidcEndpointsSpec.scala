@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicReference
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.OidcConfig
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.Email
 import org.knora.webapi.slice.admin.domain.model.FamilyName
@@ -609,7 +609,7 @@ class OidcEndpointsSpec extends ZIOSpecDefault {
       PasswordService.layer,
       ProjectService.layer,
       ScopeResolver.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyLayer,
       UserService.layer,
     ) @@ TestAspect.before(Live.live(Clock.instant).flatMap(now => TestClock.setTime(now)))

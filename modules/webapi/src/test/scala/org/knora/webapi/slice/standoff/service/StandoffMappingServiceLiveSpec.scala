@@ -12,7 +12,7 @@ import zio.test.*
 import dsp.errors.BadRequestException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.repo.LicenseRepo
 import org.knora.webapi.slice.admin.repo.service.KnoraProjectRepoLive
@@ -145,7 +145,7 @@ class StandoffMappingServiceLiveSpec extends ZIOSpecDefault {
     SipiServiceMock.layer,
     StandoffEntityInfoServiceLive.layer,
     StandoffMappingServiceLive.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,
   )
 }

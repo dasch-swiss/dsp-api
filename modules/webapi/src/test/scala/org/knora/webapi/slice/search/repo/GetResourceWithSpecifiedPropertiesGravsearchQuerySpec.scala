@@ -11,13 +11,14 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GetResourceWithSpecifiedPropertiesGravsearchQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val resourceIri  = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing")
   private val propertyIris = Seq(

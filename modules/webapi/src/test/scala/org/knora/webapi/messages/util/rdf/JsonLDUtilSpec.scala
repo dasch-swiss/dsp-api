@@ -15,11 +15,12 @@ import java.nio.file.Paths
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.util.FileUtil
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class JsonLDUtilSpec extends ZIOSpecDefault {
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   // Read a test_data fixture from the classpath (packaged for Bazel via //test_data:fixtures),
   // falling back to the repo-relative filesystem path.

@@ -8,6 +8,7 @@ package org.knora.webapi.slice.resources.service
 import zio.*
 
 import java.time.Instant
+import scala.collection.mutable
 
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.sparqlbuilder.*
@@ -99,10 +100,15 @@ final case class MetadataService(
             ZIO.logInfo(s"Query took ${d.toMillis} ms and returned ${s.size} rows:\n${query.sparql}").as(s),
           )
       now  <- Clock.instant
-      meta <- ZIO
-                .attempt(rows.map { row =>
-                  val classIri =
-                    row.rowMap.getOrElse(classIriVar.name, throwEx(classIriVar.name)).toSmartIri.toComplexSchema.toIri
+      meta <- ZIO.attempt {
+                val complexClassIris = mutable.Map.empty[String, String]
+                rows.map { row =>
+                  val internalClassIri = row.rowMap.getOrElse(classIriVar.name, throwEx(classIriVar.name))
+                  val classIri         =
+                    complexClassIris.getOrElseUpdate(
+                      internalClassIri,
+                      internalClassIri.toSmartIri.toComplexSchema.toIri,
+                    )
                   val resourceIri         = row.rowMap.getOrElse(resourceIriVar.name, throwEx(resourceIriVar.name))
                   val parsedResourceIri   = ResourceIri.unsafeFrom(resourceIri)
                   val arkUrl              = arkUrls.forResource(parsedResourceIri)
@@ -129,7 +135,8 @@ final case class MetadataService(
                     lastModAt,
                     deletedAt,
                   )
-                })
+                }
+              }
     } yield meta
   }
 }

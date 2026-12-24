@@ -14,6 +14,7 @@ import org.knora.webapi.TestDataFactory
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.DeletionInfo
@@ -30,7 +31,7 @@ import org.knora.webapi.slice.common.ValueIri
 /** Resources and values as the gate's loader returns them: every object carries the `SystemUser` maximum. */
 object AccessFixtures {
 
-  private given StringFormatter = StringFormatter.getInitializedTestInstance
+  private given StringFormatter = TestStringFormatter.instance
 
   val project    = TestDataFactory.someProjectADM
   val projectIri = project.id.value

@@ -109,6 +109,8 @@ trait SearchResponderV2 {
    */
   protected def tracing: Tracing
 
+  protected def stringFormatter: StringFormatter
+
   /** Opens an INTERNAL stage span with uniform sanitized-error + interrupt handling (Decision 3). */
   protected final def stageSpan[A](name: String)(effect: Task[A]): Task[A] =
     SearchResponderV2.stageSpan(tracing, name)(effect)
@@ -135,7 +137,7 @@ trait SearchResponderV2 {
 
   private def parseGravsearch(query: String): Task[ConstructQuery] =
     ZIO
-      .attempt(GravsearchParser.parseQuery(query))
+      .attempt(GravsearchParser.parseQuery(query)(using stringFormatter))
       .flatMap(parsed => ZIO.fromEither(GravsearchQueryChecker.removeMainResourceStatementsFromWhereClause(parsed)))
 
   /**
@@ -362,7 +364,7 @@ final class SearchResponderV2Live(
   sparqlTransformerLive: OntologyInferencer,
   gravsearchTypeInspectionRunner: GravsearchTypeInspectionRunner,
   inferenceOptimizationService: InferenceOptimizationService,
-  stringFormatter: StringFormatter,
+  override protected val stringFormatter: StringFormatter,
   iriConverter: IriConverter,
   constructTransformer: ConstructTransformer,
   ontologyRepo: OntologyRepo,

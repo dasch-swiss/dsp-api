@@ -24,6 +24,7 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.core.TestAppConfig
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionDay
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceRequestV2
@@ -75,7 +76,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
-  private val sf = StringFormatter.getInitializedTestInstance
+  private val sf = TestStringFormatter.instance
 
   private val service = ZIO.serviceWithZIO[ApiComplexV2JsonLdRequestParser]
 
@@ -1278,7 +1279,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     AppConfig.layer,
@@ -1678,7 +1679,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     appConfigLayerWith(false),
@@ -2096,7 +2097,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     appConfigLayerWith(true),
@@ -2231,7 +2232,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     AppConfig.layer,
@@ -2258,7 +2259,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
       PasswordService.layer,
       ProjectService.layer,
       SipiServiceMock.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyLayer,
       UserService.layer,
       AppConfig.layer,

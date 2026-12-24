@@ -10,6 +10,7 @@ import zio.*
 
 import org.knora.sparqlbuilder.Iri
 import org.knora.webapi.messages.OntologyConstants
+import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.rdf.VariableResultsRow
 import org.knora.webapi.messages.v2.responder.standoffmessages.GetMappingResponseV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
@@ -39,7 +40,8 @@ final case class DescriptionValuesContractLive(
   projectService: KnoraProjectService,
   triplestore: TriplestoreService,
   mappingService: StandoffMappingService,
-) extends DescriptionValuesContract {
+)(implicit stringFormatter: StringFormatter)
+    extends DescriptionValuesContract {
 
   private val TextValue = OntologyConstants.KnoraBase.TextValue
 

@@ -40,7 +40,7 @@ class SmartIrisSpec extends ZIOSpecDefault {
         constants.contains(SmartIris.SalsahGui.External.GuiAttribute),
       )
     },
-    test("contains no IRI of a project, which would be cached with the StringFormatter that has no hostname") {
+    test("contains no IRI of a project, which the StringFormatter without a hostname cannot convert to an API schema") {
       assertTrue(constants.filterNot(isIndependentOfProjects).isEmpty)
     },
   )

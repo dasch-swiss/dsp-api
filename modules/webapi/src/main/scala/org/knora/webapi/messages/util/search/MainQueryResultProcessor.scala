@@ -39,8 +39,7 @@ object MainQueryResultProcessor {
     allResourceVariablesFromTypeInspection: Set[QueryVariable],
     dependentResourceIrisFromTypeInspection: Set[IRI],
     transformer: GravsearchToPrequeryTransformer,
-  ): RdfResources = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
+  )(implicit stringFormatter: StringFormatter): RdfResources = {
 
     // sort out those value objects that the user did not ask for in the input query's CONSTRUCT clause
     // those are present in the input query's WHERE clause but not in its CONSTRUCT clause
