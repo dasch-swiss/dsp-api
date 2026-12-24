@@ -16,6 +16,7 @@ import org.knora.webapi.E2EZSpec
 import org.knora.webapi.StandoffSelection
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.FullTextMainQueryGenerator
 import org.knora.webapi.messages.util.search.IriRef
 import org.knora.webapi.messages.util.search.gravsearch.mainquery.GravsearchMainQueryGenerator
@@ -31,7 +32,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 @RunWith(classOf[DspZTestJUnitRunner])
 class StoredXmlStandoffSelectionSemanticsSpec extends E2EZSpec {
 
-  private given StringFormatter = StringFormatter.getGeneralInstance
+  private given StringFormatter = TestStringFormatter.instance
 
   private val graph = "http://www.knora.org/data/0001/stored-xml-selection"
 

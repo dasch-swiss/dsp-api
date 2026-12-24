@@ -21,6 +21,7 @@ import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.rdf.JsonLDObject
 import org.knora.webapi.messages.util.rdf.JsonLDString
 import org.knora.webapi.messages.util.rdf.JsonLDValue
@@ -31,7 +32,7 @@ import org.knora.webapi.slice.common.StandoffMappingIri
 @RunWith(classOf[DspZTestJUnitRunner])
 class TextValueContentV2Spec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val testUuid = UUID.fromString("12345678-90ab-cdef-1234-567890abcdef")
   private val testText = "Hello"

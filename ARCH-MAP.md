@@ -432,6 +432,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         enforcement: review (`docs/development/iri-handling.md`).
     - New value types extend `Value[A]` with a `WithFrom` or `StringValueCompanion` companion rather than a
         raw `String` - enforcement: review (`docs/development/value-types.md`).
+    - A `SmartIri` keeps the `StringFormatter` that made it. The instance without a hostname
+        (`getInstanceForConstantOntologies`) therefore converts constants only: `SmartIris` and the two
+        `KnoraBaseToApiV2*TransformationRules`. `SmartIrisSpec` fails if `SmartIris` holds the IRI of a project
+        ontology. Only `StringFormatter.live` and `TestStringFormatter` make an instance with a hostname
+        (`StringFormatter.forHostAndPort`); all other code gets one injected or passed in - enforcement: review.
     - Wiring: shared inventory. `CommonModule.layer` is registered in `core/LayersLive.scala` and its
         `Provided` type appears in the aggregate environment; new foundation services are added to
         `CommonModule.{Dependencies,Provided,layer}`.
@@ -445,14 +450,6 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `LISTS_GLOBAL_LOCK_IRI`, `PERMISSIONS_GLOBAL_LOCK_IRI`, resource IRIs, `"<projectIri>/mappings"`)
         with no shared key registry. Single-JVM only. Per ADR-0011 decision 8 it stays a per-context
         concurrency guard, never a cross-context transaction.
-    - `StringFormatter.generalInstance`, a global `private var`, has two writers: `StringFormatter.live` (through
-        `init`) and `initForTest`. Both check and set under `synchronized`, so the first caller in a JVM wins and
-        a later call keeps that instance, configured or not.
-    - `StringFormatter.smartIriCache`, single writer `getOrCacheSmartIri`. All instances share it, and a cached
-        `SmartIri` keeps the instance that made it. The instance without a hostname
-        (`getInstanceForConstantOntologies`) therefore converts constants only: `SmartIris` and the two
-        `KnoraBaseToApiV2*TransformationRules`. `SmartIrisSpec` fails if `SmartIris` holds the IRI of a project
-        ontology.
     - `<storage>/temp`, short-lived files that can be large, created only through `StorageTemp`: the TriG
         project export (webapi-admin) and `OntologyTransformer` (webapi-ontology). Every start empties it, so nothing that must survive a restart belongs there.
     - No Fuseki named graph is owned here; `IriService` only reads, and `FileUtil` writes caller-supplied
@@ -2441,14 +2438,15 @@ status: planned
     `SipiTestContainer`, `SharedVolumes`, `TestContainerOps`, `SharedTestDataADM`,
     `SharedOntologyTestDataADM`, `SharedListsTestDataADM`, `SharedPermissionsTestData`, `TestApiClient`,
     `TestAdminApiClient`, `TestDspIngestClient`, `TestClientsModule`, `TestDataFileUtil`, `InMemoryTracing`,
-    `SpanAssertions`, `FileModels`, `OntologyModels`, `DspZTestJUnitRunner`, `DspZTestRunnerBase`
+    `SpanAssertions`, `FileModels`, `OntologyModels`, `TestStringFormatter`, `DspZTestJUnitRunner`,
+    `DspZTestRunnerBase`
 - **Public interface**: `E2EZSpec` (the abstract base spec with a fixed `bootstrap`, `rdfDataObjects` and
     `e2eSpec`, and three override hooks: `otelLayer` for span capture, `sipiServiceLayer` for a Sipi double
     and `additionalLoggerLayer` for log capture; plus `E2EZSpec.Environment` and the
     `failsWithMessageEqualTo` / `failsWithMessageContaining` assertions); `GoldenTest` / `assertGolden` (an inline
     macro); `TestContainerLayers.all` / `.Environment` / `.ingestConfig`; `TestClientsModule.layer` /
     `.Provided`; the `testservices.Test*Client` family; the `sharedtestdata.*` objects; `InMemoryTracing.layer`
-    / `.layerFor` / `.finishedSpans`; `SpanAssertions.*`; `models.filemodels.FileModels`; and
+    / `.layerFor` / `.finishedSpans`; `SpanAssertions.*`; `models.filemodels.FileModels`; `TestStringFormatter.instance` / `.layer`; and
     `org.knora.testrunner.DspZTestJUnitRunner`, the `@RunWith` target every spec annotates with.
 - **Local-context kit**:
     - `modules/testkit/BUILD.bazel`
@@ -2477,10 +2475,11 @@ status: planned
     shared test fixtures (`SharedTestDataADM`'s `RdfDataObject` paths and `TestDataFileUtil` read `test_data/**`
     by relative path); and build-toolchain. True-external: the local Docker daemon and testcontainers' Ryuk.
     `test-runner` is a separate leaf with zero webapi dependency (zio-test and junit only).
-- **Used by**: test-it, test-e2e (both compile deps on `//modules/testkit`). Through `//modules/test-runner`
-    only: the webapi unit-test target `//modules/webapi:test` (declared in webapi-app's BUILD), ingest, bagit,
-    jwt, shacl-validator and sparql-builder. Each test target depends on test-runner only and keeps its own
-    `GoldenTest` and testcontainer helpers, to avoid the dependency cycle testkit's design note calls out.
+- **Used by**: test-it, test-e2e (both compile deps on `//modules/testkit`). The webapi unit-test target
+    `//modules/webapi:test` (declared in webapi-app's BUILD) uses `//modules/test-runner` and the two narrow
+    targets `//modules/testkit:contract_suites` and `//modules/testkit:string_formatter`, never all of testkit,
+    and keeps its own `GoldenTest`. Through `//modules/test-runner` only: ingest, bagit, jwt, shacl-validator
+    and sparql-builder.
 - **Boundary rules**:
     - testkit must not import test-it or test-e2e; the direction is one-way - enforcement: structure (the
         Bazel `deps` graph has no back-edge).
@@ -2598,7 +2597,8 @@ status: planned
         the suite against `DescriptionValuesContractInMemory` (webapi test scope, with its spec); the Live spec
         runs the same suite against Fuseki in test-it. webapi's tests must not depend on all of
         `//modules/testkit`: both define `org.knora.webapi.GoldenTest`, in different shapes, and the clash
-        breaks every golden spec at runtime - enforcement: review.
+        breaks every golden spec at runtime - enforcement: review. For the same reason the shared test instance
+        of `StringFormatter`, `TestStringFormatter`, has its own target `//modules/testkit:string_formatter`.
     - Wiring: shared inventory. New specs are `*Spec`, `*IT` or `*Test`-suffixed files picked up by the
         `scala_junit_test` `srcs` glob; the only per-file registration is the exclude list for the isolated
         Gravsearch-span spec.
@@ -3147,8 +3147,8 @@ These have no `Paths` of their own; their files belong to the component named in
     `slice/`. It is the one edge from nearly every slice back into application composition that the target
     rule tolerates.
 - **`StringFormatter` and `SmartIri`** (webapi-common): 184 and 195 importing files. `StringFormatter` mixes
-    validation, identifiers and schema-aware `SmartIri` behavior and holds a two-writer global
-    `var`. `SmartIri` is explicitly a temporary compatibility implementation per `CONTEXT.md`.
+    validation, identifiers and schema-aware `SmartIri` behavior. `SmartIri` is explicitly a temporary
+    compatibility implementation per `CONTEXT.md`.
 - **`OntologyConstants`** (webapi-common): 144 importing files, mixing generic RDF vocabulary with
     Data Model, Resources and administration vocabulary.
 - **`dsp.errors`** (webapi-common): 190 importing files. It gives context-specific errors global ownership

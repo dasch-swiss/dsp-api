@@ -15,7 +15,7 @@ import zio.test.*
 
 import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermission.DefaultObjectAccessPermissionPart
@@ -1314,7 +1314,7 @@ WHERE { <http://rdfh.ch/permissions/0001/1234> a knora-admin:DefaultObjectAccess
     AdministrativePermissionRepoLive.layer,
     DefaultObjectAccessPermissionRepoLive.layer,
     TriplestoreServiceInMemory.emptyLayer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     CacheManager.layer,
   )
 }

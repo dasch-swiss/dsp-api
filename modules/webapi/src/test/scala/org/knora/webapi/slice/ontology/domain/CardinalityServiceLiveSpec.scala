@@ -14,6 +14,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.KnoraIris.*
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.service.IriConverter
@@ -32,7 +33,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class CardinalityServiceLiveSpec extends ZIOSpecDefault {
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   extension (iri: String) {
     private def toOntologyIri: OntologyIri           = OntologyIri.unsafeFrom(iri.toSmartIri)
@@ -73,7 +74,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
       }
     }
 
-    private val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+    private val sf: StringFormatter = TestStringFormatter.instance
 
     val anythingOntologySmartIri: SmartIri = sf.toSmartIri("http://www.knora.org/ontology/0001/anything")
     val thingSmartIri: SmartIri            = anythingOntologySmartIri.makeEntityIri("Thing")
@@ -181,7 +182,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
     OntologyCacheFake.emptyCache,
     OntologyRepoLive.layer,
     PredicateRepositoryLive.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,
   )
 

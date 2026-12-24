@@ -12,6 +12,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
 import org.knora.webapi.messages.v2.responder.ontologymessages.PredicateInfoV2
@@ -32,7 +33,7 @@ import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class LiftDescriptionPropertyServiceSpec extends ZIOSpecDefault {
-  private given sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private given sf: StringFormatter = TestStringFormatter.instance
 
   private def iri(s: String): SmartIri = sf.toSmartIri(s, requireInternal = true)
 

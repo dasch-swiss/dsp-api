@@ -16,7 +16,7 @@ import java.time.temporal.ChronoUnit.DAYS
 import dsp.errors.BadRequestException
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.api.admin.model.Order
 import org.knora.webapi.slice.api.admin.model.Order.*
@@ -197,7 +197,7 @@ class ResourceInfoRestServiceSpec extends ZIOSpecDefault {
       },
     ).provide(
       IriConverter.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
       ResourceInfoRestService.layer,
       ResourceInfoRepoFake.layer,
     )

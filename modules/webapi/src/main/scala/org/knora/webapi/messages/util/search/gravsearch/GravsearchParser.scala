@@ -45,7 +45,7 @@ object GravsearchParser {
    * @param query the Gravsearch string to be parsed.
    * @return a [[ConstructQuery]].
    */
-  def parseQuery(query: String): ConstructQuery = {
+  def parseQuery(query: String)(implicit stringFormatter: StringFormatter): ConstructQuery = {
     val visitor = new ConstructQueryModelVisitor
 
     val parsedQuery =
@@ -95,9 +95,8 @@ object GravsearchParser {
    *
    * @param isInNegation Indicates if the element currently processed is in a context of negation (FILTER NOT EXISTS or MINUS).
    */
-  class ConstructQueryModelVisitor(isInNegation: Boolean = false)
+  class ConstructQueryModelVisitor(isInNegation: Boolean = false)(implicit stringFormatter: StringFormatter)
       extends algebra.QueryModelVisitor[GravsearchException] {
-    private implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
 
     // Represents a statement pattern in the CONSTRUCT clause. Each string could be a variable name or a parser-generated
     // constant. These constants can be replaced by their values only after valueConstants is populated.

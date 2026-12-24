@@ -11,7 +11,7 @@ import zio.*
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsTestFixtures.anythingProject
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsRepo.ResourceCountRow
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsRepo.ValueCountRow
@@ -106,7 +106,7 @@ class ViewRestrictionsCountQueriesSpec extends ZIOSpecDefault {
 
   private val layers = ZLayer.makeSome[Ref[Dataset], ViewRestrictionsRepo](
     ViewRestrictionsRepo.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,
   )
 

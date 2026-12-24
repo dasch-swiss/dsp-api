@@ -18,6 +18,7 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.OntologyConstants.*
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.SmartIris
+import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
 import org.knora.webapi.messages.util.standoff.XMLUtil
@@ -152,7 +153,7 @@ case class TEIHeader(
   headerInfo: ReadResourceV2,
   headerXSLT: Option[String],
   appConfig: AppConfig,
-) {
+)(implicit stringFormatter: StringFormatter) {
 
   def toXML: String =
     if (headerXSLT.nonEmpty) {

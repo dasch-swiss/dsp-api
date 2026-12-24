@@ -123,7 +123,7 @@ final class OntologiesRestService(
                       .fromOption(ontologyIri.smartIri.getOntologySchema.collect { case schema: ApiV2Schema => schema })
                       .orElseFail(BadRequestException(s"Invalid external ontology IRI: ${ontologyIriDto.value}"))
     result  <- ontologyResponder.getOntologyEntitiesV2(ontologyIri, allLanguages, user)
-    response = result.format(opts.copy(schema = targetSchema), appConfig)
+    response = result.format(opts.copy(schema = targetSchema), appConfig)(using sf)
   } yield (response, MediaType("application", "ld+json"))
 
   def createClass(candidate: ProjectCandidate)(

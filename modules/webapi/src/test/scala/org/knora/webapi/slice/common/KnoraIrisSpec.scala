@@ -10,7 +10,7 @@ import zio.*
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.service.IriConverter
@@ -94,5 +94,5 @@ class KnoraIrisSpec extends ZIOSpecDefault {
   val spec = suite("KnoraIris")(
     resourceClassIriSuite,
     propertyIriSuite,
-  ).provide(IriConverter.layer, StringFormatter.test)
+  ).provide(IriConverter.layer, TestStringFormatter.layer)
 }

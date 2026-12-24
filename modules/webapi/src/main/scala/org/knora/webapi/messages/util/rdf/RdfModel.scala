@@ -10,6 +10,7 @@ import scala.util.control.Exception.allCatch
 import dsp.errors.InvalidRdfException
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
+import org.knora.webapi.messages.StringFormatter
 
 /**
  * Represents an RDF subject, predicate, or object.
@@ -300,10 +301,11 @@ trait RdfModel extends Iterable[Statement] {
     }
 }
 object RdfModel {
-  def from(str: String, format: RdfFormat): RdfModel = RdfFormatUtil.parseToRdfModel(str, format)
-  def fromJsonLD(jsonLD: String): RdfModel           = from(jsonLD, JsonLD)
-  def fromRdfXml(rdfXml: String): RdfModel           = from(rdfXml, RdfXml)
-  def fromTurtle(turtle: String): RdfModel           = from(turtle, Turtle)
-  def fromTriG(trig: String): RdfModel               = from(trig, TriG)
-  def fromNQuads(nquads: String): RdfModel           = from(nquads, NQuads)
+  def from(str: String, format: NonJsonLD): RdfModel                                  = RdfFormatUtil.parseNonJsonLDToRdfModel(str, format)
+  def fromJsonLD(jsonLD: String)(implicit stringFormatter: StringFormatter): RdfModel =
+    RdfFormatUtil.parseToRdfModel(jsonLD, JsonLD)
+  def fromRdfXml(rdfXml: String): RdfModel = from(rdfXml, RdfXml)
+  def fromTurtle(turtle: String): RdfModel = from(turtle, Turtle)
+  def fromTriG(trig: String): RdfModel     = from(trig, TriG)
+  def fromNQuads(nquads: String): RdfModel = from(nquads, NQuads)
 }

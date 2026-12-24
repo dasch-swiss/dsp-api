@@ -17,6 +17,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.GroupConcat
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
@@ -28,7 +29,7 @@ import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
 @RunWith(classOf[DspZTestJUnitRunner])
 class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val searchTerms     = LuceneQueryString("test")
   private val anything        = InternalIri("http://www.knora.org/data/0001/anything")

@@ -245,7 +245,7 @@ class SparqlPassthroughE2ESpec extends E2EZSpec {
         for {
           api      <- ZIO.service[KnoraApi]
           jwt      <- ZIO.serviceWithZIO[TestApiClient](_.jwtFor(normalUser))
-          rejected <- headOnlyPost(api.externalHost, api.externalPort, oversized.length, jwt)
+          rejected <- headOnlyPost(api.internalHost, api.internalPort, oversized.length, jwt)
         } yield assertTrue(
           rejected.statusLine == "HTTP/1.1 403 Forbidden",
           rejected.header(HeaderNames.Connection).exists(_.equalsIgnoreCase("close")),

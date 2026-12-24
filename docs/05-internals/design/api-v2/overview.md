@@ -106,10 +106,11 @@ import org.knora.webapi.messages.{SmartIri, StringFormatter}
 import org.knora.webapi.messages.IriConversions.*
 ```
 
-Ensure that an implicit instance of `StringFormatter` is in scope:
+Ensure that an implicit instance of `StringFormatter` is in scope. A service gets it injected through its
+`ZLayer`, other code takes it as a parameter:
 
 ```scala
-implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
+final class MyService(triplestore: TriplestoreService)(implicit stringFormatter: StringFormatter)
 ```
 
 Then, if `iriStr` is a string representing an IRI, you can can convert
@@ -151,13 +152,12 @@ conversion is not performed in the other direction (external to
 internal), since this would require knowledge of the context in which
 the IRI is being used.
 
-The performance penalty for using a `SmartIri` instead of a string is
-very small. Instances are automatically cached once they are
-constructed. Parsing and caching a `SmartIri` instance takes about 10-20
-µs, and retrieving a cached `SmartIri` takes about 1 µs.
+Parsing is not cached: `toSmartIri` parses the string on every call. Code that meets the same few IRIs many times, such as
+the predicates of a large query result, should parse each distinct IRI once. A `SmartIri` keeps its converted forms, so
+calling `toOntologySchema` again on the same instance costs nothing.
 
 There is no advantage to using `SmartIri` for data IRIs, since they are
-not schema-specific (and are not cached). If a data IRI has been
+not schema-specific. If a data IRI has been
 received from a client request, it is better just to validate it using
 `StringFormatter.validateAndEscapeIri`.
 
@@ -165,18 +165,17 @@ received from a client request, it is better just to validate it using
 
 The smart IRI implementation, `SmartIriImpl`, is nested in the
 `StringFormatter` class, because it uses Knora's
-hostname, which isn't available until the Akka ActorSystem has started.
+hostname, which comes from the application's configuration.
 However, this means that the type of a `SmartIriImpl` instance is
 dependent on the instance of `StringFormatter` that constructed it.
 Therefore, instances of `SmartIriImpl` created by different instances of
 `StringFormatter` can't be compared directly.
 
-There are in fact two instances of `StringFormatter`:
+DSP-API uses two instances of `StringFormatter`:
 
-- one returned by `StringFormatter.getGeneralInstance` which is
-  available after Akka has started and has the API server's hostname
+- one provided by `StringFormatter.live`, which has the API server's hostname
   (and can therefore provide `SmartIri` instances capable of parsing
-  IRIs containing that hostname). This instance is used throughout the
+  IRIs containing that hostname). This instance is injected throughout the
   DSP-API server.
 - one returned by `StringFormatter.getInstanceForConstantOntologies`,
   which is available as soon as the JVM has started, and is used only for constants:

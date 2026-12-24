@@ -20,6 +20,7 @@ import org.knora.webapi.*
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.*
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.sharedtestdata.*
@@ -38,7 +39,7 @@ import org.knora.webapi.slice.common.api.TestCandidates
 @RunWith(classOf[DspZTestJUnitRunner])
 class PermissionsResponderSpec extends E2EZSpec {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val permissionResponder   = ZIO.serviceWithZIO[PermissionsResponder]
   private val permissionRestService = ZIO.serviceWithZIO[PermissionRestService]

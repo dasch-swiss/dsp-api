@@ -14,6 +14,7 @@ import org.knora.webapi.E2EZSpec
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.IriRef
 import org.knora.webapi.messages.util.search.QueryVariable
 import org.knora.webapi.messages.util.search.StatementPattern
@@ -22,7 +23,7 @@ import org.knora.webapi.messages.util.search.ValuesPattern
 @RunWith(classOf[DspZTestJUnitRunner])
 class OntologyInferencerE2ESpec extends E2EZSpec {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
   private val ontologyInferencer           = ZIO.serviceWithZIO[OntologyInferencer]
 
   private val thingIRI         = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri

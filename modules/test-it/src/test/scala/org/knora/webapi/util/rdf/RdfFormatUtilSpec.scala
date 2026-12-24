@@ -22,13 +22,14 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.util.FileUtil
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class RdfFormatUtilSpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private def checkModelForRdfTypeBook(rdfModel: RdfModel, context: Option[IRI] = None): Boolean = {
     val statements: Set[Statement] = rdfModel

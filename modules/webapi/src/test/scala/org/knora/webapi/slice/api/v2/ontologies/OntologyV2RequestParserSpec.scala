@@ -17,6 +17,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
@@ -38,7 +39,7 @@ import org.knora.webapi.slice.ontology.domain.model.Cardinality.ZeroOrOne
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class OntologyV2RequestParserSpec extends ZIOSpecDefault {
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val parser = ZIO.serviceWithZIO[OntologyV2RequestParser]
 
@@ -576,5 +577,5 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
       createClassRequest,
       changeClassLabelOrCommentSuite,
       propertySuite,
-    ).provide(OntologyV2RequestParser.layer, IriConverter.layer, StringFormatter.test)
+    ).provide(OntologyV2RequestParser.layer, IriConverter.layer, TestStringFormatter.layer)
 }

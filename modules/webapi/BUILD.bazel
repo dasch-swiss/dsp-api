@@ -176,6 +176,7 @@ scala_junit_test(
         "//modules/jwt:testkit",
         "//modules/test-runner",
         "//modules/testkit:contract_suites",  # shared contract suites; not all of testkit (GoldenTest clash)
+        "//modules/testkit:string_formatter",
         "//test_data:fixtures",  # RDF fixtures on the classpath (see test_data/BUILD.bazel)
         "@maven//:dev_zio_zio_3",
         "@maven//:dev_zio_zio_cache_3",

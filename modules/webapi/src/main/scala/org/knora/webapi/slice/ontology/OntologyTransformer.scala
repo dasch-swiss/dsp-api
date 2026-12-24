@@ -37,6 +37,7 @@ import java.nio.file.Path
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
+import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
 
 import dsp.errors.NotFoundException
@@ -614,7 +615,10 @@ final class OntologyTransformer(
     for {
       xml <- ZIO.attempt(requireTextValueAsXml(model, v))
       tws <-
-        ZIO.attempt(StandoffTagUtilV2.convertXMLtoStandoffTagV2(xml, mapping, acceptStandoffLinksToClientIDs = false))
+        ZIO.attempt(
+          StandoffTagUtilV2
+            .convertXMLtoStandoffTagV2(xml, mapping, acceptStandoffLinksToClientIDs = false)(using sf),
+        )
       tags        <- ZIO.foreach(tws.standoffTagV2)(tag => idSource.makeStandoffTagUuid.map(uuid => tag.copy(uuid = uuid)))
       owner       <- ZIO.attempt(owningResource(model, v))
       valueHasXml <- ZIO.attempt(
@@ -1213,11 +1217,20 @@ final class OntologyTransformer(
   private def isValue(n: RDFNode): Boolean = asValueIri(n).isDefined
 
   private def rewritingSink(downstream: StreamRDF): StreamRDF = {
+    val definitionNodes = mutable.Map.empty[Node, Node]
+
     def rewriteUri(uri: String): String =
       if (uri != null) sf.toSmartIri(uri).toInternalSchema.toString else uri
 
     def rewriteNode(n: Node): Node =
       if (n != null && n.isURI) NodeFactory.createURI(rewriteUri(n.getURI)) else n
+
+    def rewriteDefinitionNode(n: Node): Node = definitionNodes.getOrElseUpdate(n, rewriteNode(n))
+
+    def rewriteObject(predicate: Node, obj: Node): Node =
+      if (isPlaceholderLicense(predicate, obj)) obj
+      else if (predicate.isURI && predicate.getURI == Rdf.Type) rewriteDefinitionNode(obj)
+      else rewriteNode(obj)
 
     // The placeholder license is not an http(s) IRI, so it cannot become a SmartIri. It is kept as it is, but only
     // as the object of hasLicense.
@@ -1228,8 +1241,8 @@ final class OntologyTransformer(
     def rewriteTriple(subject: Node, predicate: Node, obj: Node): Triple =
       Triple.create(
         rewriteNode(subject),
-        rewriteNode(predicate),
-        if (isPlaceholderLicense(predicate, obj)) obj else rewriteNode(obj),
+        rewriteDefinitionNode(predicate),
+        rewriteObject(predicate, obj),
       )
 
     new StreamRDFBase {

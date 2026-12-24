@@ -13,12 +13,13 @@ import org.knora.webapi.ApiV2Simple
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class CheckIriExistsQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val testSmartIri: SmartIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
 

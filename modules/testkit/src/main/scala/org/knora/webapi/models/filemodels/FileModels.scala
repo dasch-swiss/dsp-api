@@ -10,6 +10,7 @@ import java.util.UUID
 
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateValueInNewResourceV2
 import org.knora.webapi.sharedtestdata.SharedTestDataADM
@@ -176,7 +177,7 @@ sealed abstract case class UploadFileRequest private (
  * To generate a [[CreateResourceV2]] message, call `.toMessage`
  */
 object UploadFileRequest {
-  implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
+  implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
 
   /**
    * Smart constructor for instantiating a [[UploadFileRequest]].

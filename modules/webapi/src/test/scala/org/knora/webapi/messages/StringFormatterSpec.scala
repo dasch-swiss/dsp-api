@@ -6,8 +6,6 @@
 package org.knora.webapi.messages
 
 import org.junit.runner.RunWith
-import zio.Runtime
-import zio.Unsafe
 import zio.ZIO
 import zio.test.Assertion.failsWithA
 import zio.test.Spec
@@ -19,7 +17,6 @@ import dsp.errors.AssertionException
 import dsp.valueobjects.Iri
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
-import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.IriConversions.*
 
 /**
@@ -27,11 +24,7 @@ import org.knora.webapi.messages.IriConversions.*
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class StringFormatterSpec extends ZIOSpecDefault {
-  private implicit val stringFormatter: StringFormatter = {
-    val config = Unsafe.unsafe(implicit u => Runtime.default.unsafe.run(AppConfig.parseConfig).getOrThrowFiberFailure())
-    StringFormatter.init(config)
-    StringFormatter.getGeneralInstance
-  }
+  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
 
   private def assertRejected(iri: String) =
     ZIO
@@ -40,6 +33,15 @@ class StringFormatterSpec extends ZIOSpecDefault {
       .map(actual => assert(actual)(failsWithA[AssertionException]))
 
   val spec: Spec[Any, Nothing] = suite("The StringFormatter class")(
+    test("convert an IRI to another schema only once") {
+      val classIri        = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
+      val complexClassIri = classIri.toOntologySchema(ApiV2Complex)
+      assertTrue(
+        classIri.toOntologySchema(ApiV2Complex) eq complexClassIri,
+        classIri.toOntologySchema(ApiV2Simple) eq classIri.toOntologySchema(ApiV2Simple),
+        complexClassIri.toOntologySchema(InternalSchema) eq complexClassIri.toOntologySchema(InternalSchema),
+      )
+    },
     test("recognize the url of the dhlab site as a valid IRI") {
       val testUrl: String = "http://dhlab.unibas.ch/"
       val validIri        =

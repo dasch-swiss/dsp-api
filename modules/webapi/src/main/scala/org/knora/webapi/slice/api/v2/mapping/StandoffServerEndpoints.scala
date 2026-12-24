@@ -8,6 +8,7 @@ package org.knora.webapi.slice.api.v2.mapping
 import sttp.tapir.ztapir.*
 import zio.*
 
+import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.responders.v2.StandoffResponderV2
 import org.knora.webapi.slice.common.ApiComplexV2JsonLdRequestParser
 import org.knora.webapi.slice.common.api.AuthorizationRestService
@@ -25,7 +26,7 @@ object StandoffServerEndpoints {
 
   type Dependencies =
     AuthorizationRestService & BaseEndpoints & KnoraResponseRenderer & ApiComplexV2JsonLdRequestParser &
-      StandoffResponderV2 & StandoffMappingService
+      StandoffResponderV2 & StandoffMappingService & StringFormatter
 
   type Provided = StandoffServerEndpoints
 

@@ -9,12 +9,12 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class StandoffSelectionSpec extends ZIOSpecDefault {
 
-  private val sf        = StringFormatter.getInitializedTestInstance
+  private val sf        = TestStringFormatter.instance
   private val tagFilter = Some(sf.toSmartIri("http://www.knora.org/ontology/standoff#StandoffFootnoteTag"))
 
   val spec: Spec[Any, Nothing] = suite("StandoffSelection.from")(

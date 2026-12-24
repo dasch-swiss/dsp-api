@@ -35,6 +35,7 @@ import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2Live
@@ -82,7 +83,7 @@ import org.knora.webapi.store.triplestore.defaults.BuiltInGraphs
 class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
   // override val rewriteAll: Boolean = true
 
-  given sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  given sf: StringFormatter = TestStringFormatter.instance
 
   def resourceClassIri: ResourceClassIri =
     ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#Class1")(using sf)
@@ -640,7 +641,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       ReadResourcesServiceLive.layer,
       StandoffMappingServiceFake.layer,
       StandoffTagUtilV2Live.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
       ArkUrls.layer,
       TriplestoreServiceInMemory.layer,
       ListsResponder.layer,
@@ -1040,7 +1041,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       OntologyCacheLive.layer,
       OntologyRepoLive.layer,
       ProjectService.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
       ArkUrls.layer,
       TriplestoreServiceInMemory.layer,
       ListsResponder.layer,

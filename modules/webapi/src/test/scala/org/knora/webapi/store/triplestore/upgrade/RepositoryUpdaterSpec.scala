@@ -13,7 +13,7 @@ import dsp.errors.InconsistentRepositoryDataException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.KnoraBaseVersion
 import org.knora.webapi.KnoraBaseVersionString
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.store.triplestore.api.TestTripleStore
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -163,5 +163,5 @@ class RepositoryUpdaterSpec extends ZIOSpecDefault {
     test("completes an interrupted replacement at the next start") {
       interruptedReload(knoraBase("knora-base v60") + outdatedSalsahGui + projectData, 61)
     },
-  ).provide(RepositoryUpdater.layer, TriplestoreServiceInMemory.emptyLayer, StringFormatter.test)
+  ).provide(RepositoryUpdater.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer)
 }

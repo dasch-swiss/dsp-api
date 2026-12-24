@@ -24,6 +24,7 @@ import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionDay
 import org.knora.webapi.messages.v2.responder.standoffmessages.MappingXMLtoStandoff
@@ -43,7 +44,7 @@ import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 
 object InsertValueQueryBuilderTestSupport {
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   object TestDataFactory {
     val testDataGraph   = InternalIri("http://0.0.0.0:3333/data/0001/thing")
@@ -1364,5 +1365,5 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
         )
       },
     ),
-  ).provide(IriConverter.layer, StringFormatter.test)
+  ).provide(IriConverter.layer, TestStringFormatter.layer)
 }

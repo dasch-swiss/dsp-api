@@ -14,7 +14,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.core.TestAppConfig
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.AdministrativePermissionRepo
 import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermissionRepo
@@ -158,7 +158,7 @@ class ProjectRestServiceSpec extends ZIOSpecDefault {
     OntologyRepoLive.layer,
     PasswordService.layer,
     ProjectService.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     emptyOntologyCache,
   ) @@ TestAspect.timeout(60.seconds)

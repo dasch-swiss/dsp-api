@@ -18,6 +18,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.*
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
@@ -38,7 +39,7 @@ class ProjectRestServiceSpec extends E2EZSpec {
 
   private val projectRestService = ZIO.serviceWithZIO[ProjectRestService]
 
-  private implicit val stringFormatter: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
 
   private val newProjectIri         = new MutableTestIri
   private val notExistingProjectIri = ProjectIri.unsafeFrom("http://rdfh.ch/projects/notexisting")

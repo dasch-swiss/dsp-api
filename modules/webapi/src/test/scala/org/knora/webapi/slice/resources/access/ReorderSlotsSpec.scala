@@ -14,6 +14,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
@@ -22,7 +23,7 @@ import org.knora.webapi.slice.resources.access.AccessFixtures.*
 @RunWith(classOf[DspZTestJUnitRunner])
 class ReorderSlotsSpec extends ZIOSpecDefault {
 
-  private given StringFormatter = StringFormatter.getInitializedTestInstance
+  private given StringFormatter = TestStringFormatter.instance
 
   private def value(name: String) = ValueIri.unsafeFrom(s"http://rdfh.ch/0001/a-thing/values/$name")
   private val (a, b, c, h)        = (value("a"), value("b"), value("c"), value("hidden"))

@@ -16,6 +16,7 @@ import dsp.errors.InconsistentRepositoryDataException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.ontology.repo.ReparentDescriptionPropertyQuery
@@ -39,7 +40,7 @@ class OntologyCacheLiveSpec extends ZIOSpecDefault {
     ),
   )
 
-  private given StringFormatter = StringFormatter.getInitializedTestInstance
+  private given StringFormatter = TestStringFormatter.instance
 
   // The stored date ends in a zero, which the store returns as 00.12Z.
   private val liftOntology = RdfDataObject(
@@ -79,5 +80,5 @@ class OntologyCacheLiveSpec extends ZIOSpecDefault {
         )
       },
     ),
-  ).provide(OntologyCacheLive.layer, TriplestoreServiceInMemory.emptyLayer, StringFormatter.test)
+  ).provide(OntologyCacheLive.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer)
 }

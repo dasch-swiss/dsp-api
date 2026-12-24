@@ -13,7 +13,7 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.domain.OntologyCacheDataBuilder
@@ -26,7 +26,7 @@ import org.knora.webapi.slice.resourceinfo.domain.IriTestConstants.Biblio
 @RunWith(classOf[DspZTestJUnitRunner])
 class OntologyRepoLiveSpec extends ZIOSpecDefault {
 
-  private val sf = StringFormatter.getInitializedTestInstance
+  private val sf = TestStringFormatter.instance
 
   private val anUnknownInternalOntologyIri = InternalIri("http://www.knora.org/ontology/0001/anything")
   private val anUnknownClassIri            = InternalIri("http://www.knora.org/ontology/0001/anything#Thing")
@@ -182,5 +182,5 @@ class OntologyRepoLiveSpec extends ZIOSpecDefault {
           } yield assertTrue(actualIris == List(Biblio.Class.Article, Anything.Class.Thing, Biblio.Class.Publication))
         },
       ),
-    ).provide(OntologyRepoLive.layer, OntologyCacheFake.emptyCache, IriConverter.layer, StringFormatter.test)
+    ).provide(OntologyRepoLive.layer, OntologyCacheFake.emptyCache, IriConverter.layer, TestStringFormatter.layer)
 }

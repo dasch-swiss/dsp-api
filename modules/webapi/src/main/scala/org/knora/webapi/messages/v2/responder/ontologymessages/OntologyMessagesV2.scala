@@ -13,14 +13,11 @@ import zio.prelude.Validation
 import java.time.Instant
 
 import dsp.constants.SalsahGui
-import dsp.errors.AssertionException
-import dsp.errors.BadRequestException
 import dsp.errors.DataConversionException
 import dsp.errors.InconsistentRepositoryDataException
 import dsp.valueobjects.Iri
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex
 import org.knora.webapi.messages.OntologyConstants.Rdfs
@@ -797,124 +794,6 @@ sealed trait EntityInfoContentV2 {
 
       case None => Map.empty[String, String]
     }
-}
-
-/**
- * Processes predicates from a JSON-LD class or property definition.
- */
-object EntityInfoContentV2 {
-  private def stringToLiteral(str: String): StringLiteralV2 = {
-    val value =
-      Iri.toSparqlEncodedString(str).getOrElse(throw BadRequestException(s"Invalid predicate object: $str"))
-    StringLiteralV2.from(value)
-  }
-
-  /**
-   * Processes predicates from a JSON-LD class or property definition. Converts `@type` to `rdf:type`. Ignores
-   * `\@id`, `rdfs:subClassOf` and `rdfs:subPropertyOf`.
-   *
-   * @param jsonLDObject the JSON-LD class or property definition.
-   * @return a map of predicate IRIs to [[PredicateInfoV2]] objects.
-   */
-  def predicatesFromJsonLDObject(jsonLDObject: JsonLDObject): Map[SmartIri, PredicateInfoV2] = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
-    val entityType: SmartIri =
-      jsonLDObject.requireStringWithValidation(JsonLDKeywords.TYPE, stringFormatter.toSmartIriWithErr)
-
-    val rdfType: (SmartIri, PredicateInfoV2) = SmartIris.Rdf.Type -> PredicateInfoV2(
-      predicateIri = SmartIris.Rdf.Type,
-      objects = Seq(SmartIriLiteralV2(entityType)),
-    )
-
-    val predicates =
-      jsonLDObject.value - JsonLDKeywords.ID - JsonLDKeywords.TYPE - Rdfs.SubClassOf - Rdfs.SubPropertyOf - OntologyConstants.Owl.WithRestrictions
-
-    predicates.map { case (predicateIriStr: IRI, predicateValue: JsonLDValue) =>
-      val predicateIri = predicateIriStr.toSmartIri
-
-      val predicateInfo: PredicateInfoV2 = predicateValue match {
-        case JsonLDString(objStr) =>
-          PredicateInfoV2(
-            predicateIri = predicateIri,
-            objects = Seq(stringToLiteral(objStr)),
-          )
-
-        case JsonLDBoolean(objBoolean) =>
-          PredicateInfoV2(
-            predicateIri = predicateIri,
-            objects = Seq(BooleanLiteralV2(objBoolean)),
-          )
-
-        case objObj: JsonLDObject =>
-          if (objObj.isIri) {
-            // This is a JSON-LD IRI value.
-            PredicateInfoV2(
-              predicateIri = predicateIri,
-              objects = Seq(SmartIriLiteralV2(objObj.toIri(stringFormatter.toSmartIriWithErr))),
-            )
-          } else if (objObj.isStringWithLang) {
-            // This is a string with a language tag.
-            PredicateInfoV2(
-              predicateIri = predicateIri,
-              objects = JsonLDArray(Seq(objObj)).toObjsWithLang(),
-            )
-          } else {
-            throw BadRequestException(s"Unexpected object value for predicate $predicateIri: $objObj")
-          }
-
-        case objArray: JsonLDArray =>
-          if (objArray.value.isEmpty) {
-            throw BadRequestException(s"No values provided for predicate $predicateIri")
-          }
-
-          if (objArray.value.forall(_.isInstanceOf[JsonLDString])) {
-            // All the elements of the array are strings.
-            PredicateInfoV2(
-              predicateIri = predicateIri,
-              objects = objArray.value.map {
-                case JsonLDString(objStr) => stringToLiteral(objStr)
-                case other                => throw AssertionException(s"Invalid object for predicate $predicateIriStr: $other")
-              },
-            )
-          } else if (
-            objArray.value.forall {
-              case jsonObjElem: JsonLDObject if jsonObjElem.isIri =>
-                // All the elements of the array are IRI values.
-                true
-              case _ => false
-            }
-          ) {
-            PredicateInfoV2(
-              predicateIri = predicateIri,
-              objects = objArray.value.map {
-                case jsonObjElem: JsonLDObject =>
-                  SmartIriLiteralV2(jsonObjElem.toIri(stringFormatter.toSmartIriWithErr))
-                case other => throw AssertionException(s"Invalid object for predicate $predicateIriStr: $other")
-              },
-            )
-          } else if (
-            objArray.value.forall {
-              case jsonObjElem: JsonLDObject if jsonObjElem.isStringWithLang =>
-                // All the elements of the array are strings with language codes.
-                true
-              case _ => false
-            }
-          ) {
-            PredicateInfoV2(
-              predicateIri = predicateIri,
-              objects = objArray.toObjsWithLang(),
-            )
-          } else {
-            throw BadRequestException(s"Invalid object for predicate $predicateIriStr: $predicateValue")
-          }
-
-        case other => throw BadRequestException(s"Invalid object for predicate $predicateIriStr: $other")
-      }
-
-      predicateIri -> predicateInfo
-    } + rdfType
-  }
 }
 
 /**
@@ -1910,28 +1789,6 @@ case class IndividualInfoContentV2(
 
   def unescape: IndividualInfoContentV2 =
     copy(predicates = unescapePredicateObjects)
-}
-
-/**
- * Can read an [[IndividualInfoContentV2]] from JSON-LD.
- */
-object IndividualInfoContentV2 {
-  def fromJsonLDObject(jsonLDIndividualDef: JsonLDObject): IndividualInfoContentV2 = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
-    val individualIri: SmartIri =
-      jsonLDIndividualDef.requireStringWithValidation(JsonLDKeywords.ID, stringFormatter.toSmartIriWithErr)
-    val ontologySchema: OntologySchema = individualIri.getOntologySchema.getOrElse(
-      throw BadRequestException(s"Invalid named individual IRI: $individualIri"),
-    )
-
-    IndividualInfoContentV2(
-      individualIri = individualIri,
-      predicates = EntityInfoContentV2.predicatesFromJsonLDObject(jsonLDIndividualDef),
-      ontologySchema = ontologySchema,
-    )
-
-  }
 }
 
 /**

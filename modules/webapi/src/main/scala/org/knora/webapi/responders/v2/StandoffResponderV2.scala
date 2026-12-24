@@ -44,7 +44,7 @@ import org.knora.webapi.util.FileUtil
 final class StandoffResponderV2(
   triplestore: TriplestoreService,
   standoffMappingService: StandoffMappingService,
-)(implicit val stringFormatter: StringFormatter) {
+) {
 
   /**
    * Creates a mapping between XML elements and attributes to standoff classes and properties.
