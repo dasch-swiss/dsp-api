@@ -18,6 +18,7 @@ import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.AdministrativePermissionRepo
 import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermissionRepo
+import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.service.AssetInfoResponse
 import org.knora.webapi.slice.admin.domain.service.DspIngestClient
@@ -66,11 +67,16 @@ class ProjectRestServiceSpec extends ZIOSpecDefault {
   private val unusedIngest: DspIngestClient = {
     val unused = ZIO.dieMessage("must not be called")
     new DspIngestClient {
-      override def getAssetInfo(shortcode: Shortcode, assetId: AssetId): Task[AssetInfoResponse] = unused
-      override def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]]                    = unused
-      override def exportProject(shortcode: Shortcode, outputFile: Path): Task[Option[Path]]     = unused
-      override def eraseProject(shortcode: Shortcode): Task[Unit]                                = unused
-      override def importProject(shortcode: Shortcode, fileToImport: Path): Task[Path]           = unused
+      override def getAssetInfo(shortcode: Shortcode, assetId: AssetId): Task[AssetInfoResponse]       = unused
+      override def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]]                          = unused
+      override def assetsSizeInBytes(shortcode: Shortcode): Task[Long]                                 = unused
+      override def withAssetFolder[A](shortcode: Shortcode)(use: Option[Path] => Task[A]): Task[A]     = unused
+      override def eraseProject(shortcode: Shortcode): Task[Unit]                                      = unused
+      override def assetsBaseFolder: UIO[Path]                                                         = unused
+      override def ensureAssetsPlaceable(shortcode: Shortcode, projectIri: ProjectIri): Task[Unit]     = unused
+      override def placeAssets(shortcode: Shortcode, projectIri: ProjectIri, source: Path): Task[Unit] = unused
+      override def confirmAssets(shortcode: Shortcode, projectIri: ProjectIri): Task[Unit]             = unused
+      override def clearImportMarker(shortcode: Shortcode): Task[Unit]                                 = ZIO.unit
     }
   }
 
