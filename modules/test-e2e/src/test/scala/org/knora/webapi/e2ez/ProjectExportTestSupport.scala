@@ -128,7 +128,7 @@ object ProjectExportTestSupport {
   def downloadExport(projectIri: String, id: DataTaskId): RIO[AppConfig & ScopeResolver & JwtService, Array[Byte]] =
     ZIO.scoped {
       for {
-        baseUrl  <- AppConfig.knoraApi(_.externalKnoraApiBaseUrl)
+        baseUrl  <- AppConfig.knoraApi(_.internalKnoraApiBaseUrl)
         scope    <- ZIO.serviceWithZIO[ScopeResolver](_.resolve(rootUser))
         jwt      <- ZIO.serviceWithZIO[JwtService](_.createJwt(rootUser.userIri, scope))
         be       <- HttpClientZioBackend.scoped()

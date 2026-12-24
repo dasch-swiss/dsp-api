@@ -33,7 +33,7 @@ class CORSSupportE2ESpec extends E2EZSpec {
     private val be: StreamBackend[Task, ZioStreams],
   ) {
     private val backend: StreamBackend[Task, ZioStreams] =
-      ResolveRelativeUrisBackend(be, uri"${apiConfig.externalKnoraApiBaseUrl}")
+      ResolveRelativeUrisBackend(be, uri"${apiConfig.internalKnoraApiBaseUrl}")
     private val originHeader = Header(Origin, "http://example.com")
 
     def options(uri: Uri, hs: Header*): Task[Response[Either[String, String]]] = {
