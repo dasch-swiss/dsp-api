@@ -73,13 +73,14 @@ final class ProjectMigrationExportService(
                        collectPermissionsGraphData(task.id, project, rdfPath)
         assetResult <- collectRdf.zipParRight(exportAssets(task.id, project.shortcode, assetZipPath, skipAssets))
         _           <- createBagItZip(task.id, rdfPath, assetResult, project.id)
-        _           <- currentExp.complete(task.id).ignore
         _           <- ZIO.logInfo(s"${task.id}: Export completed for project ${project.id} to $exportPath")
       } yield ()
-    }.logError.catchAll(e =>
-      ZIO.logError(s"${task.id}: Export failed for project ${project.id} with error: ${e.getMessage}") *>
-        currentExp.fail(task.id, Option(e.getMessage).getOrElse(e.getClass.getSimpleName)).ignore,
-    )
+    }.zipRight(currentExp.complete(task.id).ignore)
+      .logError
+      .catchAll(e =>
+        ZIO.logError(s"${task.id}: Export failed for project ${project.id} with error: ${e.getMessage}") *>
+          currentExp.fail(task.id, Option(e.getMessage).getOrElse(e.getClass.getSimpleName)).ignore,
+      )
 
   private def exportAssets(
     taskId: DataTaskId,
