@@ -68,9 +68,7 @@ object FullTextMainQueryGenerator {
     resourceIris: Set[IRI],
     valueObjectIris: Set[IRI],
     standoffSelection: StandoffSelection,
-  ): ConstructQuery = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
+  )(implicit stringFormatter: StringFormatter): ConstructQuery = {
     import FullTextSearchConstants.*
 
     // WHERE patterns for the resources: check that the resource are a knora-base:Resource and that it is not marked as deleted

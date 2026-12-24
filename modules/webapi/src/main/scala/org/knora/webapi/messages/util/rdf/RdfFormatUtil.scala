@@ -23,6 +23,7 @@ import dsp.errors.BadRequestException
 import org.knora.webapi.IRI
 import org.knora.webapi.Rendering
 import org.knora.webapi.SchemaOptions
+import org.knora.webapi.messages.StringFormatter
 
 /**
  * A trait for supported RDF formats.
@@ -155,7 +156,7 @@ object RdfFormatUtil {
    * @param rdfFormat the format of the string.
    * @return the corresponding [[RdfModel]].
    */
-  def parseToRdfModel(rdfStr: String, rdfFormat: RdfFormat): RdfModel =
+  def parseToRdfModel(rdfStr: String, rdfFormat: RdfFormat)(implicit stringFormatter: StringFormatter): RdfModel =
     rdfFormat match {
       case JsonLD =>
         // Use JsonLDUtil to parse JSON-LD, and to convert the
@@ -181,7 +182,7 @@ object RdfFormatUtil {
     rdfFormat: RdfFormat,
     schemaOptions: Set[Rendering] = Set.empty,
     prettyPrint: Boolean = true,
-  ): String =
+  )(implicit stringFormatter: StringFormatter): String =
     rdfFormat match {
       case JsonLD =>
         // Use JsonLDUtil to convert to JSON-LD.
@@ -290,7 +291,7 @@ object RdfFormatUtil {
    * @param rdfFormat the format of the string.
    * @return the corresponding [[RdfModel]].
    */
-  protected def parseNonJsonLDToRdfModel(rdfStr: String, rdfFormat: NonJsonLD): RdfModel = {
+  private[rdf] def parseNonJsonLDToRdfModel(rdfStr: String, rdfFormat: NonJsonLD): RdfModel = {
     val jenaModel: JenaModel = JenaModelFactory.makeEmptyModel
     jena.riot.RDFParser
       .create()

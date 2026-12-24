@@ -16,6 +16,7 @@ import org.knora.webapi.GoldenTest
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
 import org.knora.webapi.messages.util.search.gravsearch.GravsearchQueryChecker
@@ -29,7 +30,7 @@ import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val inspectionRunner = ZIO.serviceWithZIO[GravsearchTypeInspectionRunner]
   private val queryTraverser   = ZIO.serviceWithZIO[QueryTraverser]

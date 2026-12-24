@@ -21,6 +21,7 @@ import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
@@ -222,7 +223,7 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
       ZIO.serviceWithZIO[OntologyCache](_.refreshCache()),
   ) @@ TestAspect.sequential
 
-  private given StringFormatter = StringFormatter.getInitializedTestInstance
+  private given StringFormatter = TestStringFormatter.instance
 
   private val incunabulaGraph = InternalIri("http://www.knora.org/data/0803/incunabula")
   private val incunabulaBook  =
@@ -415,7 +416,7 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     StandoffEntityInfoServiceLive.layer,
     StandoffMappingServiceFake.layer,
     StandoffTagUtilV2Live.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
   ) @@ TestAspect.sequential // the suites reload the shared triplestore and ontology cache before they run
 }

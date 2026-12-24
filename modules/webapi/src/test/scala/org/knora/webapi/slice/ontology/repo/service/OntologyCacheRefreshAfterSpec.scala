@@ -10,7 +10,7 @@ import zio.*
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.responders.IriLocker
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
@@ -81,7 +81,7 @@ class OntologyCacheRefreshAfterSpec extends ZIOSpecDefault {
         _       <- answered.succeed(())
         after   <- (TestClock.adjust(100.millis) *> next.poll).repeatUntil(_.isDefined) *> next.join
       } yield assertTrue(hasBooks(before), isUnknown(unknown), hasBooks(during), locked, !hasBooks(after))
-    }.provide(OntologyCacheLive.layer, TriplestoreServiceInMemory.emptyLayer, StringFormatter.test),
+    }.provide(OntologyCacheLive.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer),
     test("a request that ends while its late refresh runs keeps the lock until the refresh is done") {
       for {
         queue      <- TriplestoreWriteQueue.make

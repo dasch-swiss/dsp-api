@@ -16,7 +16,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.IRI
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.User
@@ -207,7 +207,7 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
       KnoraUserService.layer,
       LicenseRepo.layer,
       PasswordService.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
       FusekiAvailability.layer,
       TriplestoreServiceLive.layer,
       OtelSetup.stdOut,

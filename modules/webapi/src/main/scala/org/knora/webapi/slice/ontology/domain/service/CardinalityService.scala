@@ -9,7 +9,6 @@ import zio.Task
 import zio.ZIO
 import zio.ZLayer
 
-import org.knora.webapi.messages.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
@@ -94,7 +93,6 @@ object ChangeCardinalityCheckResult {
 }
 
 final case class CardinalityServiceLive(
-  private val stringFormatter: StringFormatter,
   private val tripleStore: TriplestoreService,
   private val predicateRepository: PredicateRepository,
   private val ontologyRepo: OntologyRepo,

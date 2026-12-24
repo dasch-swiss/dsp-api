@@ -33,7 +33,7 @@ import org.knora.webapi.TestDataFactory
 import org.knora.webapi.core.TestAppConfig
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
 import org.knora.webapi.messages.OntologyConstants.Rdf
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
 import org.knora.webapi.messages.util.standoff.XMLToStandoffUtil
@@ -1161,7 +1161,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     )
 
   private def standoffClassInfo(iri: String, dataType: Option[StandoffDataTypeClasses.Value]) = {
-    val smartIri = StringFormatter.getInitializedTestInstance.toSmartIri(iri)
+    val smartIri = TestStringFormatter.instance.toSmartIri(iri)
     smartIri -> ReadClassInfoV2(
       entityInfoContent = ClassInfoContentV2(classIri = smartIri, ontologySchema = InternalSchema),
       allBaseClasses = Seq.empty,
@@ -1679,7 +1679,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
         rawXml,
         standardMappingResponse,
         acceptStandoffLinksToClientIDs = false,
-      )
+      )(using TestStringFormatter.instance)
     val textValue = TextValueContentV2(
       ontologySchema = InternalSchema,
       maybeValueHasString = Some(tws.text),
@@ -2648,7 +2648,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
   ).provide(
     OntologyTransformer.layer,
     DoapResolverInMemory.layer(defaultDoap, defaultDoap, validatedDoap),
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TestAppConfig.layer(),
     IdSourceInMemory.layer,
     standoffMappingServiceStub,

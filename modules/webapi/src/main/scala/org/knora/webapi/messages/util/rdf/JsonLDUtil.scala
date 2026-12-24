@@ -1088,9 +1088,8 @@ case class JsonLDDocument(
    *
    * @param modelFactory an [[JenaModelFactory]].
    */
-  def toRdfModel: RdfModel = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    val model: RdfModel                           = JenaModelFactory.makeEmptyModel
+  def toRdfModel(implicit stringFormatter: StringFormatter): RdfModel = {
+    val model: RdfModel = JenaModelFactory.makeEmptyModel
 
     // Add the prefixes and namespaces from the JSON-LD context to the model.
     for ((prefix: String, namespaceValue: JsonLDValue) <- context.value) {
@@ -1339,12 +1338,12 @@ object JsonLDUtil {
    * @param flatJsonLD if `true`, produce a flat JSON-LD document.
    * @return the corresponding [[JsonLDDocument]].
    */
-  def fromRdfModel(model: RdfModel, flatJsonLD: Boolean = false): JsonLDDocument = {
+  def fromRdfModel(model: RdfModel, flatJsonLD: Boolean = false)(implicit
+    stringFormatter: StringFormatter,
+  ): JsonLDDocument = {
     if (model.getContexts.nonEmpty) {
       throw BadRequestException("Named graphs in JSON-LD are not supported")
     }
-
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
 
     // Make a JSON-LD context from the model's namespaces.
     val contextMap: Map[IRI, JsonLDString] = model.getNamespaces.map { case (prefix, namespace) =>

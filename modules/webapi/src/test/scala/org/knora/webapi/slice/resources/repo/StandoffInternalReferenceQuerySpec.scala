@@ -16,7 +16,7 @@ import scala.jdk.CollectionConverters.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.StandoffSelection
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.store.triplestore.api.TestTripleStore
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
@@ -136,5 +136,9 @@ class StandoffInternalReferenceQuerySpec extends ZIOSpecDefault {
       test("search results: each referring tag carries only its own target's XML id") {
         assertOwnTargetsOnly(SearchResultResourcesQuery.build(Seq(resource1), standoff = StandoffSelection.AllStandoff))
       },
-    ).provide(StringFormatter.test, TriplestoreServiceInMemory.emptyDatasetRefLayer, TriplestoreServiceInMemory.layer)
+    ).provide(
+      TestStringFormatter.layer,
+      TriplestoreServiceInMemory.emptyDatasetRefLayer,
+      TriplestoreServiceInMemory.layer,
+    )
 }

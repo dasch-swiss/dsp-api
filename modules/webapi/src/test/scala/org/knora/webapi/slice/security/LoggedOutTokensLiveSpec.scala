@@ -19,7 +19,7 @@ import java.time.Instant
 
 import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.TokenId
 import org.knora.webapi.store.triplestore.api.HeldFuseki
@@ -131,5 +131,5 @@ class LoggedOutTokensLiveSpec extends ZIOSpecDefault {
         found <- restarted.flatMap(_.isLoggedOut("no-time-zone"))
       } yield assertTrue(found)
     },
-  ).provide(CacheManager.layer, TriplestoreServiceInMemory.emptyLayer, StringFormatter.test)
+  ).provide(CacheManager.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer)
 }

@@ -14,6 +14,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.admin.domain.service.LegalInfoService
@@ -22,7 +23,7 @@ import org.knora.webapi.slice.common.ResourceIri
 @RunWith(classOf[DspZTestJUnitRunner])
 class ValueContentValidatorSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   // Text values never reach the legal info service.
   private val validator = ValueContentValidator(LegalInfoService(null, null, null))

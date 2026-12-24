@@ -20,7 +20,7 @@ import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.TestDataFactory.User.*
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.AdminConstants.adminDataNamedGraph
 import org.knora.webapi.slice.admin.domain.model.Email
 import org.knora.webapi.slice.admin.domain.model.FamilyName
@@ -326,6 +326,6 @@ class KnoraUserRepoLiveSpec extends ZIOSpecDefault {
     KnoraUserRepoLive.layer,
     CacheManager.layer,
     TriplestoreServiceInMemory.emptyLayer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
   )
 }

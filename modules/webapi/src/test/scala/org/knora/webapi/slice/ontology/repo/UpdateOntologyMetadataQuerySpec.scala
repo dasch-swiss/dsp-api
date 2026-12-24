@@ -16,6 +16,7 @@ import java.time.Instant
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
@@ -23,7 +24,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 @RunWith(classOf[DspZTestJUnitRunner])
 class UpdateOntologyMetadataQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private def canonical(query: String): String = {
     val update = UpdateFactory.create(query)

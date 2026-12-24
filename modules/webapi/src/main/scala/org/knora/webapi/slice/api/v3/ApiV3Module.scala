@@ -9,7 +9,6 @@ import sttp.tapir.*
 import zio.*
 import zio.telemetry.opentelemetry.tracing.Tracing
 
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.responders.v2.ResourceUtilV2
 import org.knora.webapi.responders.v2.ResourcesResponderV2
 import org.knora.webapi.responders.v2.ValuesResponderV2
@@ -62,7 +61,6 @@ object ApiV3Module {
     ResourcesRepo &
     ResourcesResponderV2 &
     ServiceTokenVerifier &
-    StringFormatter &
     Tracing &
     TriplestoreService &
     UnreferencedAssetsService &

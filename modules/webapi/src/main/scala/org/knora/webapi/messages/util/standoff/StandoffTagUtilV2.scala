@@ -101,19 +101,21 @@ final class StandoffTagUtilV2Live(standoffEntityInfoService: StandoffEntityInfoS
 
     val systemProperties: Set[IRI] = StandoffProperties.systemProperties.map(_.toString)
 
-    val standoffClassIris: Set[SmartIri] = standoffAssertions.map { case (_, standoffTagAssertions: Map[IRI, String]) =>
-      standoffTagAssertions(OntologyConstants.Rdf.Type).toSmartIri
-    }.toSet
+    val classIris: Map[IRI, SmartIri] = standoffAssertions.values
+      .map(_(OntologyConstants.Rdf.Type))
+      .toSet
+      .map((iri: IRI) => iri -> iri.toSmartIri)
+      .toMap
 
-    val standoffPropertyIris: Set[SmartIri] = standoffAssertions.flatMap {
-      case (_, standoffTagAssertions: Map[IRI, String]) =>
-        (standoffTagAssertions.keySet - OntologyConstants.Rdf.Type).map(_.toSmartIri)
-    }.toSet
+    val propertyIris: Map[IRI, SmartIri] =
+      (standoffAssertions.values.flatMap(_.keySet).toSet - OntologyConstants.Rdf.Type)
+        .map((iri: IRI) => iri -> iri.toSmartIri)
+        .toMap
 
     for {
       standoffEntities <- standoffEntityInfoService.getStandoffEntityInfoResponseV2(
-                            standoffClassIris = standoffClassIris,
-                            standoffPropertyIris = standoffPropertyIris,
+                            standoffClassIris = classIris.values.toSet,
+                            standoffPropertyIris = propertyIris.values.toSet,
                           )
 
       standoffTags = standoffAssertions.map { case (standoffTagIri: IRI, standoffTagAssertions: Map[IRI, String]) =>
@@ -135,11 +137,13 @@ final class StandoffTagUtilV2Live(standoffEntityInfoService: StandoffEntityInfoS
                          )
                        }
 
+                       val classIri: SmartIri = classIris(standoffTagAssertions(OntologyConstants.Rdf.Type))
+
                        // create a sequence of `StandoffTagAttributeV2` from the given attributes
                        val attributes: Seq[StandoffTagAttributeV2] =
                          (standoffTagAssertions -- systemProperties - OntologyConstants.Rdf.Type).map {
                            case (propIri: IRI, value) =>
-                             val propSmartIri                                   = propIri.toSmartIri
+                             val propSmartIri                                   = propertyIris(propIri)
                              val propDef: ReadPropertyInfoV2                    = standoffEntities.standoffPropertyInfoMap(propSmartIri)
                              val propPredicates: Map[SmartIri, PredicateInfoV2] = propDef.entityInfoContent.predicates
 
@@ -236,11 +240,11 @@ final class StandoffTagUtilV2Live(standoffEntityInfoService: StandoffEntityInfoS
                          }.toVector
 
                        StandoffTagV2(
-                         standoffTagClassIri = standoffTagAssertions(OntologyConstants.Rdf.Type).toSmartIri,
+                         standoffTagClassIri = classIri,
                          startPosition = standoffTagAssertions(OntologyConstants.KnoraBase.StandoffTagHasStart).toInt,
                          endPosition = standoffTagAssertions(OntologyConstants.KnoraBase.StandoffTagHasEnd).toInt,
                          dataType = standoffEntities
-                           .standoffClassInfoMap(standoffTagAssertions(OntologyConstants.Rdf.Type).toSmartIri)
+                           .standoffClassInfoMap(classIri)
                            .standoffDataType,
                          startIndex = startIndexFromAssertions,
                          endIndex =
@@ -329,9 +333,7 @@ object StandoffTagUtilV2 {
     classSpecificProps: Map[SmartIri, KnoraCardinalityInfo],
     standoffNodeFromXML: StandoffTag,
     standoffPropertyEntities: Map[SmartIri, ReadPropertyInfoV2],
-  ): Seq[StandoffTagAttributeV2] = {
-
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
+  )(implicit stringFormatter: StringFormatter): Seq[StandoffTagAttributeV2] = {
 
     if (classSpecificProps.nonEmpty) {
       // this standoff class requires additional standoff properties to the standoff data type properties (contained in `StandoffProperties.dataTypeProperties`).
@@ -519,7 +521,7 @@ object StandoffTagUtilV2 {
     xml: String,
     mapping: GetMappingResponseV2,
     acceptStandoffLinksToClientIDs: Boolean,
-  ): TextWithStandoffTagsV2 = {
+  )(implicit stringFormatter: StringFormatter): TextWithStandoffTagsV2 = {
 
     // collect all the `XMLTag` from the given mapping that require a separator
     // and create a `XMLTagSeparatorRequired` for each of them
@@ -579,7 +581,7 @@ object StandoffTagUtilV2 {
    * @param mapping the standoff-to-XML mapping to interpret the XML with.
    * @return the canonical XML.
    */
-  def canonicalize(xml: String, mapping: GetMappingResponseV2): String = {
+  def canonicalize(xml: String, mapping: GetMappingResponseV2)(implicit stringFormatter: StringFormatter): String = {
     val tws = convertXMLtoStandoffTagV2(xml, mapping, acceptStandoffLinksToClientIDs = false)
     convertStandoffTagV2ToXML(tws.text, tws.standoffTagV2, mapping.mapping)
   }
@@ -601,8 +603,7 @@ object StandoffTagUtilV2 {
     mappingXMLtoStandoff: MappingXMLtoStandoff,
     standoffEntities: StandoffEntityInfoGetResponseV2,
     acceptStandoffLinksToClientIDs: Boolean,
-  ): Seq[StandoffTagV2] = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
+  )(implicit stringFormatter: StringFormatter): Seq[StandoffTagV2] = {
 
     // collect al the existing ids from the standoff tags
     val existingXMLIDs: Seq[String] =

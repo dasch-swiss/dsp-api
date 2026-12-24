@@ -20,6 +20,7 @@ import org.knora.webapi.InternalSchema
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
@@ -60,7 +61,7 @@ import org.knora.webapi.store.triplestore.defaults.BuiltInGraphs
 @RunWith(classOf[DspZTestJUnitRunner])
 class ReadResourcesServiceLiveSpec extends ZIOSpecDefault {
 
-  given sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  given sf: StringFormatter = TestStringFormatter.instance
 
   private val resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/0C-0L1kORryKzJAJxxRyRQ")
 
@@ -396,7 +397,7 @@ class ReadResourcesServiceLiveSpec extends ZIOSpecDefault {
       ReadResourcesServiceLive.layer,
       StandoffMappingServiceFake.layer,
       StandoffTagUtilV2Live.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
       TriplestoreServiceInMemory.layer,
     )
 }

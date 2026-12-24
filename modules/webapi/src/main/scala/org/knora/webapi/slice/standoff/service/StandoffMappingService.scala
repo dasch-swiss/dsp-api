@@ -78,7 +78,8 @@ final class StandoffMappingServiceLive(
   projectService: KnoraProjectService,
   xsltCache: Cache[String, Throwable, String],
   mappingCache: Cache[StandoffMappingIri, Throwable, MappingXMLtoStandoff],
-) extends StandoffMappingService {
+)(implicit stringFormatter: StringFormatter)
+    extends StandoffMappingService {
 
   private val xmlMimeTypes = Set("text/xml", "application/xml", "application/xslt+xml")
 
@@ -150,8 +151,6 @@ final class StandoffMappingServiceLive(
   override def getStandoffEntitiesFromMappingV2(
     mappingXMLtoStandoff: MappingXMLtoStandoff,
   ): Task[StandoffEntityInfoGetResponseV2] = {
-    implicit val sf: StringFormatter = StringFormatter.getGeneralInstance
-
     val mappingStandoffToXML: Map[IRI, XMLTagItem] = StandoffTagUtilV2.invertXMLToStandoffMapping(mappingXMLtoStandoff)
     val standoffTagIrisFromMapping: Set[IRI]       = mappingStandoffToXML.keySet
     val standoffPropertyIrisFromMapping: Set[IRI]  = mappingStandoffToXML.values.foldLeft(Set.empty[IRI]) {
@@ -453,7 +452,8 @@ object StandoffMappingServiceLive {
   // Built by hand rather than with `ZLayer.derive`: zio-cache's `Cache` is variant in its key and value, so the two
   // caches would merge into one type in a `ZEnvironment` and neither could be looked up.
   val layer: URLayer[
-    AppConfig & TriplestoreService & StandoffEntityInfoService & SipiService & KnoraProjectService & CacheManager,
+    AppConfig & TriplestoreService & StandoffEntityInfoService & SipiService & KnoraProjectService & CacheManager &
+      StringFormatter,
     StandoffMappingService,
   ] =
     ZLayer.fromZIO {
@@ -464,6 +464,7 @@ object StandoffMappingServiceLive {
         sipiService               <- ZIO.service[SipiService]
         projectService            <- ZIO.service[KnoraProjectService]
         cacheManager              <- ZIO.service[CacheManager]
+        stringFormatter           <- ZIO.service[StringFormatter]
         xsltCache                 <- makeCache[String, String](cacheManager)(
                        sipiService.getTextFileRequest(_, classOf[StandoffMappingServiceLive].getName),
                      )
@@ -475,6 +476,6 @@ object StandoffMappingServiceLive {
         projectService,
         xsltCache,
         mappingCache,
-      )
+      )(using stringFormatter)
     }
 }
