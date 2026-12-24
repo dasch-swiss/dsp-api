@@ -32,7 +32,7 @@ final case class TestApiClient(
   private val scopeResolver: ScopeResolver,
 ) extends BaseApiClient(be, jwtService, scopeResolver) {
 
-  protected override val baseUrl = uri"${apiConfig.externalKnoraApiBaseUrl}"
+  protected override val baseUrl = uri"${apiConfig.internalKnoraApiBaseUrl}"
 
   def deleteJson[A: JsonDecoder](relativeUri: Uri, user: User): Task[Response[Either[String, A]]] =
     jwtFor(user).flatMap(jwt => deleteJson(relativeUri, _.auth.bearer(jwt)))

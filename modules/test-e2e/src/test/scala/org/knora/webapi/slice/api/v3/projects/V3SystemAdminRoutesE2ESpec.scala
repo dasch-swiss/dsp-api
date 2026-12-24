@@ -65,8 +65,8 @@ class V3SystemAdminRoutesE2ESpec extends E2EZSpec {
       for {
         api      <- ZIO.service[KnoraApi]
         rejected <- RawHeadOnlyPost(
-                      api.externalHost,
-                      api.externalPort,
+                      api.internalHost,
+                      api.internalPort,
                       "/v3/projects/http%3A%2F%2Frdfh.ch%2Fprojects%2F0001/data-imports?onBehalfOfUser=nobody",
                       "application/ld+json",
                       overLimitBytes,
