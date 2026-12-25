@@ -71,6 +71,7 @@ object SharedTestDataADM {
         ),
         administrativePermissionsPerProject = Map.empty[IRI, Set[PermissionADM]],
       ),
+      systemAdmin = Some(true),
     )
 
   /* represents the user profile of 'superuser' as found in admin-data.ttl */
@@ -91,6 +92,7 @@ object SharedTestDataADM {
           systemProjectIri -> List(KnoraGroupRepo.builtIn.SystemAdmin.id.value),
         ),
       ),
+      systemAdmin = Some(true),
     )
 
   /* represents the user profile of 'superuser' as found in admin-data.ttl */
@@ -107,6 +109,7 @@ object SharedTestDataADM {
       groups = Seq.empty[Group],
       projects = Seq.empty[Project],
       permissions = PermissionsDataADM(),
+      systemAdmin = Some(false),
     )
 
   /* represents the user profile of 'inactive user' as found in admin-data.ttl */

@@ -37,6 +37,15 @@ class AdminUsersEndpointsE2ESpec extends E2EZSpec {
 
   private val donaldIri = new MutableTestIri
 
+  private def singleUserFields(target: User, requester: Option[User]) = {
+    val uri = uri"/admin/users/iri/${target.id}"
+    requester
+      .fold(TestApiClient.getJson[Json](uri))(TestApiClient.getJson[Json](uri, _))
+      .flatMap(_.assert200)
+      .map(_.asObject.flatMap(_.get("user")).flatMap(_.asObject))
+      .someOrFail(new AssertionError(s"no user object in the response of $uri"))
+  }
+
   val e2eSpec = suite("The Users Route ('admin/users')")(
     suite("used to query user information [FUNCTIONALITY]")(
       test("return all users") {
@@ -100,6 +109,42 @@ class AdminUsersEndpointsE2ESpec extends E2EZSpec {
               user.username == "",
             ),
           )
+      },
+      test("say whether a user is a system admin to a SystemAdmin and to the user themselves") {
+        for {
+          rootForRoot     <- singleUserFields(rootUser, Some(rootUser))
+          normalForRoot   <- singleUserFields(normalUser, Some(rootUser))
+          normalForNormal <- singleUserFields(normalUser, Some(normalUser))
+        } yield assertTrue(
+          rootForRoot.get("systemAdmin").contains(Json.Bool(true)),
+          normalForRoot.get("systemAdmin").contains(Json.Bool(false)),
+          normalForNormal.get("systemAdmin").contains(Json.Bool(false)),
+        )
+      },
+      test("not say whether another user is a system admin to anyone else") {
+        for {
+          rootForNormal    <- singleUserFields(rootUser, Some(normalUser))
+          otherForNormal   <- singleUserFields(projectAdminUser, Some(normalUser))
+          rootForAnonymous <- singleUserFields(rootUser, None)
+        } yield assertTrue(
+          !rootForNormal.contains("systemAdmin"),
+          !otherForNormal.contains("systemAdmin"),
+          !rootForAnonymous.contains("systemAdmin"),
+        )
+      },
+      test("say in the list of all users only to a SystemAdmin who is a system admin") {
+        for {
+          forRoot         <- TestApiClient.getJson[UsersResponse](uri"/admin/users", rootUser).flatMap(_.assert200)
+          forProjectAdmin <-
+            TestApiClient.getJson[UsersResponse](uri"/admin/users", projectAdminUser).flatMap(_.assert200)
+          (self, others) = forProjectAdmin.users.partition(_.id == projectAdminUser.id)
+        } yield assertTrue(
+          forRoot.users.forall(_.systemAdmin.isDefined),
+          forRoot.users.find(_.id == rootUser.id).flatMap(_.systemAdmin).contains(true),
+          self.map(_.systemAdmin) == Seq(Some(false)),
+          others.nonEmpty,
+          others.forall(_.systemAdmin.isEmpty),
+        )
       },
       test("return all users for SystemAdmin") {
         TestApiClient
@@ -441,6 +486,7 @@ class AdminUsersEndpointsE2ESpec extends E2EZSpec {
           result.user.permissions.groupsPerProject
             .get("http://www.knora.org/ontology/knora-admin#SystemProject")
             .head == List("http://www.knora.org/ontology/knora-admin#SystemAdmin"),
+          result.user.systemAdmin.contains(true),
           badResponse.code == StatusCode.BadRequest,
         )
       },

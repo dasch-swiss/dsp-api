@@ -480,6 +480,7 @@ Example response:
             ],
             "sessionId": null,
             "status": true,
+            "systemAdmin": false,
             "token": null,
             "username": "anything.user01"
         }
@@ -587,6 +588,7 @@ Example response:
             ],
             "sessionId": null,
             "status": true,
+            "systemAdmin": false,
             "token": null,
             "username": "anything.admin"
         }

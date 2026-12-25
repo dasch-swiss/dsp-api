@@ -4,7 +4,7 @@ import { MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import { Constants, PermissionsData, ReadUser } from '@dasch-swiss/dsp-js';
+import { ReadUser } from '@dasch-swiss/dsp-js';
 import { UserApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { DspDialogConfig } from '@dasch-swiss/vre/core/config';
 import { UserService } from '@dasch-swiss/vre/core/session';
@@ -14,6 +14,7 @@ import {
   EditUserDialogComponent,
   EditUserDialogProps,
 } from '@dasch-swiss/vre/pages/user-settings/user';
+import { UserPermissions } from '@dasch-swiss/vre/shared/app-common';
 import { DialogService } from '@dasch-swiss/vre/ui/ui';
 import { switchMap } from 'rxjs';
 import { ManageProjectMembershipDialogComponent } from '../manage-project-membership-dialog.component';
@@ -33,9 +34,9 @@ import { UsersTabService } from '../users-tab.service';
         <button mat-menu-item (click)="editUser(user)">Edit user</button>
         <button mat-menu-item (click)="openEditPasswordDialog(user)">Change user's password</button>
         <button mat-menu-item (click)="openManageProjectMembershipDialog(user)">Manage project membership</button>
-        <button mat-menu-item (click)="askToUpdateSystemAdminMembership(user, !isSystemAdmin(user.permissions))">
+        <button mat-menu-item (click)="askToUpdateSystemAdminMembership(user, !isSystemAdmin)">
           <mat-icon>verified_user</mat-icon>
-          {{ isSystemAdmin(user.permissions) ? 'Remove' : 'Add' }} as system admin
+          {{ isSystemAdmin ? 'Remove' : 'Add' }} as system admin
         </button>
         <button mat-menu-item (click)="askToDeactivateUser(user.username, user.id)">
           <mat-icon>warning</mat-icon>
@@ -64,19 +65,8 @@ export class UsersListRowMenuComponent {
     private readonly _usersTabService: UsersTabService
   ) {}
 
-  isSystemAdmin(permissions: PermissionsData): boolean {
-    if (!permissions.groupsPerProject) {
-      return false;
-    }
-
-    const groupsPerProjectKeys = Object.keys(permissions.groupsPerProject);
-
-    return groupsPerProjectKeys.some(key => {
-      if (key === Constants.SystemProjectIRI) {
-        return permissions.groupsPerProject?.[key]?.includes(Constants.SystemAdminGroupIRI) ?? false;
-      }
-      return false;
-    });
+  get isSystemAdmin(): boolean {
+    return UserPermissions.hasSysAdminRights(this.user);
   }
 
   askToUpdateSystemAdminMembership(user: ReadUser, systemAdmin: boolean): void {
