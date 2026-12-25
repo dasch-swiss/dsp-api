@@ -9,7 +9,9 @@ import org.junit.runner.RunWith
 import zio.*
 import zio.nio.file.Path
 import zio.test.*
+import zio.test.Assertion.failsWithA
 
+import dsp.errors.BadRequestException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
@@ -92,7 +94,10 @@ class ProjectRestServiceSpec extends ZIOSpecDefault {
     _    <- held.awaitReceived(2)
   } yield held
 
-  private def startErase =
+  private def startErase = ZIO.serviceWithZIO[KnoraProjectRepo](_.save(TestDataFactory.someProject)) *>
+    eraseByShortcode(TestDataFactory.someProject.shortcode)
+
+  private def eraseByShortcode(shortcode: Shortcode) =
     for {
       triplestore <- ZIO.service[HeldTriplestore].map(_.triplestore)
       projects    <- ZIO.service[KnoraProjectService]
@@ -105,14 +110,25 @@ class ProjectRestServiceSpec extends ZIOSpecDefault {
       cache       <- ZIO.service[OntologyCache]
       eraseService = ProjectEraseService(apRepo, doapRepo, groups, unusedIngest, cache, projects, triplestore, users)
       service      = new ProjectRestService(renderer, project, projects, null, eraseService, null, null, null, triplestore)
-      _           <- ZIO.serviceWithZIO[KnoraProjectRepo](_.save(TestDataFactory.someProject))
       _           <-
         ZIO.withConfigProvider(compactingConfig)(
-          service.eraseProject(TestDataFactory.User.rootUser)(TestDataFactory.someProject.shortcode, keepAssets = true),
+          service.eraseProject(TestDataFactory.User.rootUser)(shortcode, keepAssets = true),
         )
     } yield ()
 
   val spec: Spec[Any, Any] = suite("ProjectRestService.eraseProject")(
+    suite("refuses a built-in project before anything is deleted")(
+      KnoraProjectRepo.builtIn.all.map(project =>
+        test(project.shortname.value) {
+          for {
+            held     <- ZIO.service[HeldFuseki]
+            _        <- held.answer(HeldFuseki.Answer.Success)
+            exit     <- eraseByShortcode(project.shortcode).exit
+            received <- held.receivedWrites
+          } yield assertTrue(received.isEmpty) && assert(exit)(failsWithA[BadRequestException])
+        },
+      )*,
+    ),
     test("answers while the compaction it has started still runs") {
       for {
         held     <- erase

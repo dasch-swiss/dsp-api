@@ -122,6 +122,9 @@ final class ProjectRestService(
       project <- knoraProjectService
                    .findByShortcode(shortcode)
                    .someOrFail(NotFoundException(s"$shortcode not found"))
+      _ <- ZIO
+             .fail(BadRequestException(s"Built-in project ${project.id} cannot be erased."))
+             .when(project.id.isBuiltInProjectIri)
       _        <- ZIO.logInfo(s"${user.userIri} erases project $shortcode")
       _        <- projectEraseService.eraseProject(project, keepAssets)
       external <- format.toExternal(ProjectOperationResponseADM(internal))
