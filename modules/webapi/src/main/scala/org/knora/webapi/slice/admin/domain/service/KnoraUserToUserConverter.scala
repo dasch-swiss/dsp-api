@@ -64,7 +64,7 @@ final case class KnoraUserToUserConverter(
     for {
       groups <- knoraGroupService
                   .findByIds(user.isInGroup)
-                  .map(_.filter(_.belongsToProject.isDefined))
+                  .map(_.filter(group => group.belongsToProject.isDefined && group.status.value))
                   .map(_.map(group => (group.belongsToProject.get, group.id)))
       groupsPerProject                     = (groups ++ materializedGroups).groupMap { case (p, _) => p } { case (_, g) => g }
       administrativePermissionsPerProject <- userAdministrativePermissionsGetADM(groupsPerProject)
