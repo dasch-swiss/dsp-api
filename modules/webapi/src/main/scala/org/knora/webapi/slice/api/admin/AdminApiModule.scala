@@ -22,7 +22,6 @@ import org.knora.webapi.slice.admin.domain.service.KnoraUserToUserConverter
 import org.knora.webapi.slice.admin.domain.service.LegalInfoService
 import org.knora.webapi.slice.admin.domain.service.PasswordService
 import org.knora.webapi.slice.admin.domain.service.ProjectEraseService
-import org.knora.webapi.slice.admin.domain.service.ProjectExportService
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.admin.domain.service.UserService
 import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsByPropertyService
@@ -72,7 +71,6 @@ object AdminApiModule { self =>
       PasswordService &
       PermissionsResponder &
       ProjectEraseService &
-      ProjectExportService &
       ProjectService &
       StandoffLinkRefCountService &
       Tracing &

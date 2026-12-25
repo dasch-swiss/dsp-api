@@ -8,7 +8,6 @@
 | projects        | `/admin/projects/shortcode/{shortcode}`                        | `GET`      | [get a single project](#get-project-by-id)                                  |
 | projects        | `/admin/projects/iri/{iri}`                                    | `GET`      | [get a single project](#get-project-by-id)                                  |
 | projects        | `/admin/projects/iri/{iri}`                                    | `PUT`      | [update a project](#update-project-information)                             |
-| projects        | `/admin/projects/iri/{iri}/AllData`                            | `GET`      | [get all data of a project](#get-all-data-of-a-project)                     |
 | project members | `/admin/projects/shortname/{shortname}/members`                | `GET`      | [get all project members](#get-project-members-by-id)                       |
 | project members | `/admin/projects/shortcode/{shortcode}/members`                | `GET`      | [get all project members](#get-project-members-by-id)                       |
 | project members | `/admin/projects/iri/{iri}/members`                            | `GET`      | [get all project members](#get-project-members-by-id)                       |
@@ -319,81 +318,6 @@ Errors:
     - if the provided payload is not valid.
 - `403 Forbidden` if no project with the provided IRI is found, or the user is not a system or project admin.
 
-
-### Get all Data of a Project
-
-Permissions: ProjectAdmin / SystemAdmin
-
-Request definition: `POST /admin/projects/iri/{iri}/AllData`
-
-Description: Gets all data of a project as a TriG file (ontologies, resource data, admin data, and permissions).
-
-Example request:
-
-```bash
-curl --request GET \
-  --url http://localhost:3333/admin/projects/iri/http%3A%2F%2Frdfh.ch%2Fprojects%2F00FF/AllData \
-  --header 'Authorization: Basic cm9vdEBleGFtcGxlLmNvbTp0ZXN0'
-```
-
-Example response:
-
-```trig
-@prefix images: <http://www.knora.org/ontology/00FF/images#> .
-@prefix knora-admin: <http://www.knora.org/ontology/knora-admin#> .
-@prefix knora-base: <http://www.knora.org/ontology/knora-base#> .
-@prefix owl: <http://www.w3.org/2002/07/owl#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix salsah-gui: <http://www.knora.org/ontology/salsah-gui#> .
-@prefix standoff: <http://www.knora.org/ontology/standoff#> .
-@prefix xml: <http://www.w3.org/XML/1998/namespace> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
-
-<http://www.knora.org/ontology/00FF/images> {
-    <http://www.knora.org/ontology/00FF/images>
-            rdf:type                      owl:Ontology ;
-            rdfs:label                    "The images demo ontology" ;
-            knora-base:attachedToProject  <http://rdfh.ch/projects/00FF> ;
-            knora-base:lastModificationDate  "2012-12-12T12:12:12.12Z"^^xsd:dateTime .
-    images:lastname  rdf:type        owl:ObjectProperty ;
-            rdfs:comment             "Nachname einer Person"@de ;
-            rdfs:comment             "Last name of a person"@en ;
-            rdfs:label               "Name"@de ;
-            rdfs:subPropertyOf       knora-base:hasValue ;
-            knora-base:objectClassConstraint  knora-base:TextValue ;
-            knora-base:subjectClassConstraint  images:person ;
-            salsah-gui:guiAttribute  "size=32" ;
-            salsah-gui:guiAttribute  "maxlength=32" ;
-            salsah-gui:guiElement    salsah-gui:SimpleText .
-    # ...
-}
-
-<http://www.knora.org/data/00FF/images> {
-    <http://rdfh.ch/00FF/0cb8286054d5>
-            rdf:type                      images:bild ;
-            rdfs:label                    "1 Alpinismus" ;
-            images:bearbeiter             <http://rdfh.ch/00FF/0cb8286054d5/values/0b80b43aee0f04> ;
-            images:titel                  <http://rdfh.ch/00FF/0cb8286054d5/values/cea90774ee0f04> ;
-            images:urheber                <http://rdfh.ch/00FF/df1260ad43d5> ;
-            images:urheberValue           <http://rdfh.ch/00FF/0cb8286054d5/values/e346ff38-6b03-4a27-a11b-b0818a2e5ee3> ;
-            knora-base:attachedToProject  <http://rdfh.ch/projects/00FF> ;
-            knora-base:attachedToUser     <http://rdfh.ch/users/c266a56709> ;
-            knora-base:creationDate       "2016-03-02T15:05:57Z"^^xsd:dateTime ;
-            knora-base:hasPermissions     "CR knora-admin:ProjectMember,knora-admin:Creator|V knora-admin:KnownUser|RV knora-admin:UnknownUser" ;
-            knora-base:hasStillImageFileValue  <http://rdfh.ch/00FF/0cb8286054d5/values/c66133bf942f01> ;
-            knora-base:isDeleted          false .
-    # ...
-}
-
-<http://www.knora.org/data/admin> {
-  # ...
-}
-
-<http://www.knora.org/data/permissions> {
-  # ...
-}
-```
 
 ## Project Member Operations
 

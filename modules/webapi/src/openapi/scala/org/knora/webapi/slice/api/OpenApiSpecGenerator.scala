@@ -42,7 +42,6 @@ import org.knora.webapi.slice.admin.domain.service.KnoraUserToUserConverter
 import org.knora.webapi.slice.admin.domain.service.LegalInfoService
 import org.knora.webapi.slice.admin.domain.service.PasswordService
 import org.knora.webapi.slice.admin.domain.service.ProjectEraseService
-import org.knora.webapi.slice.admin.domain.service.ProjectExportService
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.admin.domain.service.UnreferencedAssetsService
 import org.knora.webapi.slice.admin.domain.service.UserService
@@ -177,7 +176,6 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         PasswordService.layer,
         stubLayer[PermissionsResponder],
         stubLayer[ProjectEraseService],
-        stubLayer[ProjectExportService],
         stubLayer[ProjectService],
         stubLayer[StandoffLinkRefCountService],
         stubLayer[Tracing],

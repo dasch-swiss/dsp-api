@@ -113,7 +113,6 @@ object LayersLive { self =>
     PermissionsResponder &
     PrometheusPublisher &
     ExportModule.Provided &
-    ProjectExportService &
     ReadResourcesService &
     RepositoryUpdater &
     ResourceUtilV2 &
@@ -193,7 +192,6 @@ object LayersLive { self =>
       PermissionsResponder.layer,
       PredicateObjectMapper.layer,
       ProjectDataGraphsLive.layer,
-      ProjectExportServiceLive.layer,
       prometheus.publisherLayer,
       ReadResourcesServiceLive.layer,
       RepositoryUpdater.layer,

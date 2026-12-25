@@ -91,6 +91,13 @@ a request that lacks one of them is answered with `400 Bad Request`.
 Use `GET /v2/ontologies/canreplacecardinalities/{classIri}?propertyIri={propertyIri}&newCardinality=[0-1|1|1-n|0-n]`
 as described [in the ontology documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
 
+### v41 to v42: Removal of the AllData route
+
+The route `GET /admin/projects/iri/{projectIri}/AllData` has been removed.
+
+To export a project, a system administrator can use the v3 project export,
+as described in the [project migration documentation](../03-endpoints/api-v3/project-migration.md).
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.

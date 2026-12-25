@@ -879,10 +879,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     users, groups, passwords, licences and legal info, restricted view, project settings (whether clients offer resource
     descriptions). It also straddles Permission policy,
     the Lists part of Data Model via the legacy `ListsResponder`, and Operations via maintenance actions and
-    project erase and export. HTTP endpoints for all of it live in webapi-api.
+    project erase. HTTP endpoints for all of it live in webapi-api.
 - **Key entities**: `AdminModule`, `AdminDomainModule`, `AdminRepoModule`, `AdminConstants`, `KnoraProject`,
     `KnoraUser`, `KnoraGroup`, `KnoraProjectRepo`, `KnoraUserRepo`, `KnoraGroupRepo`, `KnoraProjectService`,
-    `KnoraUserService`, `UserService`, `ProjectService`, `ProjectEraseService`, `ProjectExportService`,
+    `KnoraUserService`, `UserService`, `ProjectService`, `ProjectEraseService`,
     `AdministrativePermissionRepo`, `DefaultObjectAccessPermissionRepo`, `PermissionIri`, `RestrictedView`,
     `DspIngestClient`, `AbstractEntityRepo`, `CachingEntityRepo`, `EntityCache`, `ListsResponder`,
     `PermissionsResponder`, `AssetPermissionsResponder`, `AssetPermissionsCache`, `FairProjectsLive`,
@@ -917,7 +917,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     (`FairProjectsLive` implements the `FairProjects` port), webapi-search (`ProjectDataGraphsLive` implements the
     `ProjectDataGraphs` port), ingest (in-process: `DspIngestClientLive` runs on ingest's services and
     `IngestFetchAssetPermissions` implements ingest's `FetchAssetPermissions` port), sparql-builder (17 files: the
-    `slice/admin/repo` queries and `*RepoLive` repos, permission and legal-info services, `ProjectExportService`, the
+    `slice/admin/repo` queries and `*RepoLive` repos, permission and legal-info services, the
     `ReplaceUserIri*` actions), build-toolchain.
 - **Used by**: webapi-api, webapi-resources, webapi-export, webapi-ontology, webapi-search, webapi-security,
     webapi-standoff, webapi-common, webapi-sipi-client, webapi-infrastructure,
@@ -1000,8 +1000,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         after its update. `ProjectMigrationImportService` writes users in the admin graph without clearing them
         (DEV-8599). `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory
         zio-cache of the report's count rows, 60-minute TTL), loaded only through `ViewRestrictionsRepo` and
-        invalidated only by `ViewRestrictionsService.classSummaries`. Project export TriG and zip files on disk
-        (`ProjectExportService`), single writer.
+        invalidated only by `ViewRestrictionsService.classSummaries`.
     - `responders/admin` is the legacy migration parking lot: `ListsResponder`, `PermissionsResponder`,
         `AssetPermissionsResponder` and `AssetPermissionsCache` have no slice home and are excluded from
         review scope by `REVIEW.md`'s Skip section.
@@ -1782,8 +1781,6 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `withAssetFolder` for an export, `assetsBaseFolder` (for the disk check) and `ensureAssetsPlaceable` for an
         import. Writes: `placeAssets` and `confirmAssets`; ingest owns them. The effect passed to `withAssetFolder`
         holds one of ingest's permits, so it must not call ingest - enforcement: docs-only.
-    - `ProjectExportService` in webapi-admin overlaps functionally, exporting the same four graph families as
-        TriG for `/admin/projects/.../export`, but shares no code with `ProjectMigrationExportService`.
     - `ProjectMigrationImportValidator` loads `knora-ontologies/*.ttl` and
         `shacl/{ontology,data,migration}-shapes.ttl` from the classpath; those resources are owned by
         webapi-ontology, so the coupling is invisible to import-based dependency analysis.
@@ -2392,10 +2389,10 @@ status: planned
 - **Depends on**: build-toolchain; testkit, test scope only (`//modules/test-runner` in `:test`). No other
     inventory component; zero main-source deps, with RDF4J's `sparqlbuilder` present only as a test-scope
     escaping oracle.
-- **Used by**: 115 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (50: 46 files under
+- **Used by**: 114 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (50: 46 files under
     `slice/resources/repo`, plus `ReorderSlots`, `MetadataService`, `StandoffLink` and `DescriptionValuesContractLive`), webapi-ontology (29
-    files under `slice/ontology/repo`), webapi-admin (18: permission and legal-info services,
-    `ProjectExportService`, the `ReplaceUserIri*` and `TopLeftCorrectionAction` maintenance actions, the `slice/admin/repo` queries and
+    files under `slice/ontology/repo`), webapi-admin (17: permission and legal-info services,
+    the `ReplaceUserIri*` and `TopLeftCorrectionAction` maintenance actions, the `slice/admin/repo` queries and
     `*RepoLive` repos), webapi-triplestore (`TriplestoreService`, `TriplestoreServiceLive` and `RepositoryUpdater`), webapi-export
     (every query builder: `FindResourcesQueries`, `FindResourcesService`, `AdminDataQuery`, `AdminUsersQuery`,
     `PermissionDataQuery`, `ProjectDataGraphExistsQuery`, `ProjectListNodesQuery`, `ReferencedUserIrisQuery`),
