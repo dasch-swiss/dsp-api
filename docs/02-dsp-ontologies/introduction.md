@@ -47,18 +47,8 @@ each project must describe its data model by creating one or more ontologies tha
 extend Knora's built-in ontologies. The main built-in ontology in Knora
 is [knora-base](knora-base.md).
 
-## Shared Ontologies
+## Ontologies of Other Projects
 
-Knora does not normally allow a project to use classes or properties defined in
-an ontology that belongs to another project. Each project must be free to change
-its own ontologies, but this is not possible if they have been used in ontologies
-or data created by other projects.
-
-However, an ontology can be defined as shared, meaning that it can be used by
-multiple projects, and that its creators will not change it in ways that could
-affect other ontologies or data that are based on it. Specifically, in a shared
-ontology, existing classes and properties cannot safely be changed, but new ones
-can be added. (It is not even safe to add an optional cardinality to an existing
-class, because this could cause subclasses to violate the rule that a class cannot
-have a cardinality on property P as well as a cardinality on a subproperty of P;
-see [Restrictions on Classes](knora-base.md#restrictions-on-classes).)
+A project cannot use classes or properties defined in an ontology that belongs to another project.
+Each project must be free to change its own ontologies, but this is not possible
+if they have been used in ontologies or data created by other projects.

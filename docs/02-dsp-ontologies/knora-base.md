@@ -1245,8 +1245,8 @@ A user-created ontology could define consistency constraints as in this simplifi
 
 ## Summary of Restrictions on User-Created Ontologies
 
-An ontology can refer to a Knora ontology in another project only if the other ontology is built-in or shared
-(see [Shared Ontologies](../02-dsp-ontologies/introduction.md#shared-ontologies)).
+An ontology can refer only to built-in ontologies and to ontologies of its own project
+(see [Ontologies of Other Projects](../02-dsp-ontologies/introduction.md#ontologies-of-other-projects)).
 
 ### Restrictions on Classes
 
@@ -1279,14 +1279,6 @@ An ontology can refer to a Knora ontology in another project only if the other o
 - It can't be a subproperty of both `kb:hasValue` and `kb:hasLinkTo`.
 - It can't be a subproperty of `kb:hasFileValue`.
 - Each of its base properties that has a Knora IRI must also be a Knora resource property.
-
-## Standardisation
-
-The [DaSCH](http://dasch.swiss/) intends to coordinate the standardisation of generally useful entities proposed in
-user-created ontologies. We envisage a process in which two or more projects would initiate the process by starting a
-public discussion on proposed entities to be shared. Once a consensus was reached, the
-[DaSCH](http://dasch.swiss/) would publish these entities in a
-[Shared Ontology](../02-dsp-ontologies/introduction.md#shared-ontologies)).
 
 ## Knora Ontology Versions
 

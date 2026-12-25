@@ -134,52 +134,51 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
       },
     )
 
+  private val createOntologyProject = ProjectIri.unsafeFrom("http://rdfh.ch/projects/0001")
+
+  private def createOntologyJson(isShared: String, comment: String): String =
+    s"""
+       |{
+       |  "knora-api:ontologyName": "useless",
+       |  "knora-api:attachedToProject": {
+       |    "@id": "$createOntologyProject"
+       |  },
+       |  $isShared
+       |  "rdfs:label": "Label",
+       |  "rdfs:comment": "$comment",
+       |  "@context": {
+       |    "rdfs" : "http://www.w3.org/2000/01/rdf-schema#",
+       |    "knora-api" : "http://api.knora.org/ontology/knora-api/v2#"
+       |  }
+       |}""".stripMargin
+
   private val createOntologySuite = suite("CreateOntologyRequestV2")(
-    test("should succeed") {
-      val projectIri     = ProjectIri.unsafeFrom("http://rdfh.ch/projects/0001")
-      val comment        = NonEmptyString.unsafeFrom("Comment")
-      val reqStr: String =
-        s"""
-           |{
-           |  "knora-api:ontologyName": "useless",
-           |  "knora-api:attachedToProject": {
-           |    "@id": "$projectIri"
-           |  },
-           |  "knora-api:isShared": true,
-           |  "rdfs:label": "Label",
-           |  "rdfs:comment": "${comment.value}",
-           |  "@context": {
-           |    "rdfs" : "http://www.w3.org/2000/01/rdf-schema#",
-           |    "knora-api" : "http://api.knora.org/ontology/knora-api/v2#"
-           |  }
-           |}""".stripMargin
+    test("should succeed without isShared and with isShared set to false") {
+      val comment = NonEmptyString.unsafeFrom("Comment")
+      checkAll(Gen.fromIterable(Seq("", """"knora-api:isShared": false,"""))) { isShared =>
+        for {
+          uuid   <- Random.nextUUID
+          actual <- parser(_.createOntologyRequestV2(createOntologyJson(isShared, comment.value), uuid))
+        } yield assertTrue(
+          actual == CreateOntologyRequestV2("useless", createOntologyProject, "Label", Some(comment), uuid),
+        )
+      }
+    },
+    test("should reject isShared set to true") {
       for {
         uuid   <- Random.nextUUID
-        actual <- parser(_.createOntologyRequestV2(reqStr, uuid))
+        either <-
+          parser(
+            _.createOntologyRequestV2(createOntologyJson(""""knora-api:isShared": true,""", "Comment"), uuid),
+          ).either
       } yield assertTrue(
-        actual == CreateOntologyRequestV2("useless", projectIri, true, "Label", Some(comment), uuid),
+        either == Left("Shared ontologies are not supported: leave out knora-api:isShared or set it to false"),
       )
     },
     test("should reject an empty comment") {
-      val projectIri     = ProjectIri.unsafeFrom("http://rdfh.ch/projects/0001")
-      val reqStr: String =
-        s"""
-           |{
-           |  "knora-api:ontologyName": "useless",
-           |  "knora-api:attachedToProject": {
-           |    "@id": "$projectIri"
-           |  },
-           |  "knora-api:isShared": true,
-           |  "rdfs:label": "Label",
-           |  "rdfs:comment": "",
-           |  "@context": {
-           |    "rdfs" : "http://www.w3.org/2000/01/rdf-schema#",
-           |    "knora-api" : "http://api.knora.org/ontology/knora-api/v2#"
-           |  }
-           |}""".stripMargin
       for {
         uuid   <- Random.nextUUID
-        either <- parser(_.createOntologyRequestV2(reqStr, uuid)).either
+        either <- parser(_.createOntologyRequestV2(createOntologyJson("", ""), uuid)).either
       } yield assertTrue(either == Left("Ontology comment may not be empty"))
     },
   )

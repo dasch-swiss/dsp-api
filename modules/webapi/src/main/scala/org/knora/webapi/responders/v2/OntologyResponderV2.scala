@@ -220,31 +220,10 @@ final class OntologyResponderV2(
                  ),
                )
 
-        // If this is a shared ontology, make sure it's in the default shared ontologies project.
-        _ <-
-          ZIO.when(
-            createOntologyRequest.isShared && grant.project.id != OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject,
-          ) {
-            val msg =
-              s"Shared ontologies must be created in project <${OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject}>"
-            ZIO.fail(BadRequestException(msg))
-          }
-
-        // If it's in the default shared ontologies project, make sure it's a shared ontology.
-        _ <-
-          ZIO.when(
-            !createOntologyRequest.isShared && grant.project.id == OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject,
-          ) {
-            val msg =
-              s"Ontologies created in project <${OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject}> must be shared"
-            ZIO.fail(BadRequestException(msg))
-          }
-
         // Create the ontology.
         result <- CreateOntologyQuery.build(
                     ontologyIri = ontologyIri,
                     projectIri = grant.project.id,
-                    isShared = createOntologyRequest.isShared,
                     ontologyLabel = createOntologyRequest.label,
                     ontologyComment = createOntologyRequest.comment,
                   )
@@ -274,7 +253,6 @@ final class OntologyResponderV2(
       ontologyIri: OntologyIri =
         OntologyIri.makeNew(
           validOntologyName,
-          createOntologyRequest.isShared,
           Some(grant.project.shortcode),
           stringFormatter,
         )
@@ -474,7 +452,7 @@ final class OntologyResponderV2(
                                       .toZIO
         (internalClassDefWithLinkValueProps, _) = cardinalitiesCheckResult
 
-        // Check that the class definition doesn't refer to any non-shared ontologies in other projects.
+        // Check that the class definition doesn't refer to any ontologies of other projects.
         _ <- ZIO.attempt(
                OntologyCache.checkOntologyReferencesInClassDef(
                  cacheData,
@@ -726,7 +704,7 @@ final class OntologyResponderV2(
                                   .toZIO
       (newInternalClassDefWithLinkValueProps, _) = cardinalityCheckResult
 
-      // Check that the class definition doesn't refer to any non-shared ontologies in other projects.
+      // Check that the class definition doesn't refer to any ontologies of other projects.
       _ <- ZIO.attempt(
              OntologyCache.checkOntologyReferencesInClassDef(
                cacheData,
@@ -787,7 +765,7 @@ final class OntologyResponderV2(
 
   // Make an updated class definition.
   // Check that the new cardinalities are valid, and don't add any inherited cardinalities.
-  // Check that the class definition doesn't refer to any non-shared ontologies in other projects.
+  // Check that the class definition doesn't refer to any ontologies of other projects.
   private def makeUpdatedClassModel(
     request: ReplaceClassCardinalitiesRequestV2,
   ): Task[(ClassInfoContentV2, ReadClassInfoV2)] =
@@ -823,7 +801,7 @@ final class OntologyResponderV2(
                                   .toZIO
       (newInternalClassDefWithLinkValueProps, cardinalitiesForClassWithInheritance) = cardinalityCheckResult
 
-      // Check that the class definition doesn't refer to any non-shared ontologies in other projects.
+      // Check that the class definition doesn't refer to any ontologies of other projects.
       _ <- ZIO.attempt(
              OntologyCache.checkOntologyReferencesInClassDef(
                cacheData,
@@ -1435,7 +1413,7 @@ final class OntologyResponderV2(
                ),
              )
 
-        // Check that the property definition doesn't refer to any non-shared ontologies in other projects.
+        // Check that the property definition doesn't refer to any ontologies of other projects.
         _ <- ZIO.attempt(
                OntologyCache.checkOntologyReferencesInPropertyDef(
                  ontologyCacheData = cacheData,

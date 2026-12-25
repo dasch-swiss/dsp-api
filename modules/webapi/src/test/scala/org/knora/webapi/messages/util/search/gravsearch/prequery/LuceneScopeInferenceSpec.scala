@@ -31,11 +31,10 @@ class LuceneScopeInferenceSpec extends ZIOSpecDefault {
   private val anythingGraph   = InternalIri("http://www.knora.org/data/0001/anything")
   private val incunabulaGraph = InternalIri("http://www.knora.org/data/0803/incunabula")
 
-  private val thing       = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri)
-  private val blueThing   = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#BlueThing".toSmartIri)
-  private val book        = IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri)
-  private val resource    = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri)
-  private val sharedClass = IriRef("http://api.knora.org/ontology/shared/example-box/v2#Box".toSmartIri)
+  private val thing     = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri)
+  private val blueThing = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#BlueThing".toSmartIri)
+  private val book      = IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri)
+  private val resource  = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri)
 
   private val rdfType = IriRef(OntologyConstants.Rdf.Type.toSmartIri)
   private val hasText = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toSmartIri)
@@ -83,8 +82,8 @@ class LuceneScopeInferenceSpec extends ZIOSpecDefault {
         infer(FilterNotExistsPattern(Seq(typed(thing))), matchFulltext) == Scope.Unscoped,
       )
     },
-    test("a built-in or shared class leaves the query unscoped") {
-      assertTrue(infer(typed(resource)) == Scope.Unscoped, infer(typed(sharedClass)) == Scope.Unscoped)
+    test("a built-in class leaves the query unscoped") {
+      assertTrue(infer(typed(resource)) == Scope.Unscoped)
     },
     test("a type variable leaves the query unscoped") {
       assertTrue(infer(StatementPattern(mainRes, rdfType, QueryVariable("t"))) == Scope.Unscoped)
@@ -156,7 +155,7 @@ class LuceneScopeInferenceSpec extends ZIOSpecDefault {
         typed(book, other),
         UnionPattern(Seq(Seq(typed(blueThing)), Seq(OptionalPattern(Seq(typed(resource)))))),
         GroupPattern(Seq(typed(manyClasses.head._1))),
-        MinusPattern(Seq(typed(sharedClass))),
+        MinusPattern(Seq(typed(manyClasses.last._1))),
       )
       assertTrue(
         LuceneScopeInference.mainResourceClasses(where, mainRes) == Set(

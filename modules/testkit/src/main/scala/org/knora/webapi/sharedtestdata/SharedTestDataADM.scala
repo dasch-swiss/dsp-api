@@ -190,21 +190,6 @@ object SharedTestDataADM {
     enabledLicenses = Set.empty,
   )
 
-  /* represents the full ProjectADM of the default shared ontologies project */
-  def defaultSharedOntologiesProject: Project = Project(
-    id = OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject,
-    shortname = Shortname.unsafeFrom("DefaultSharedOntologiesProject"),
-    shortcode = Shortcode.unsafeFrom("0000"),
-    longname = Some(Longname.unsafeFrom("Default Knora Shared Ontologies Project")),
-    description = Seq(StringLiteralV2.from("Default Knora Shared Ontologies Project", EN)),
-    keywords = Seq.empty[String],
-    logo = None,
-    ontologies = Seq.empty[IRI],
-    selfjoin = SelfJoin.CannotJoin,
-    allowedCopyrightHolders = Set.empty,
-    enabledLicenses = Set.empty,
-  )
-
   /**
    * **********************************
    */

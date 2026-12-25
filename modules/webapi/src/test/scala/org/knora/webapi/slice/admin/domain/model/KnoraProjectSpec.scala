@@ -40,6 +40,12 @@ class KnoraProjectSpec extends ZIOSpecDefault {
     test("pass an invalid value and return an error") {
       assertTrue(ProjectIri.from("not an iri") == Left("Project IRI is invalid."))
     },
+    test("reject the IRI of a built-in project that does not exist") {
+      assertTrue(
+        ProjectIri.from("http://www.knora.org/ontology/knora-admin#DefaultSharedOntologiesProject") ==
+          Left("Project IRI is invalid."),
+      )
+    },
     test("pass a valid project IRI and successfully create value object") {
       val validIris =
         Gen.fromIterable(
@@ -47,7 +53,6 @@ class KnoraProjectSpec extends ZIOSpecDefault {
             "http://rdfh.ch/projects/0001",
             "http://rdfh.ch/projects/CwQ8hXF9Qlm1gl2QE6pTpg",
             "http://www.knora.org/ontology/knora-admin#SystemProject",
-            "http://www.knora.org/ontology/knora-admin#DefaultSharedOntologiesProject",
           ),
         )
       check(validIris)(iri => assertTrue(ProjectIri.unsafeFrom(iri).value == iri))
@@ -66,6 +71,13 @@ class KnoraProjectSpec extends ZIOSpecDefault {
     },
     test("pass a valid value and successfully create value object") {
       assertTrue(Shortcode.from("FFFF").map(_.value).contains("FFFF"))
+    },
+    test("accept 0000 as the only shortcode that is blocked for new projects") {
+      assertTrue(
+        Shortcode.from("0000").map(_.isBlocked) == Right(true),
+        Shortcode.from("0001").map(_.isBlocked) == Right(false),
+        Shortcode.from("FFFF").map(_.isBlocked) == Right(false),
+      )
     },
   )
 
@@ -88,6 +100,7 @@ class KnoraProjectSpec extends ZIOSpecDefault {
           "a",
           "ab",
           "just-21char-shortname",
+          "DefaultSharedOntologiesProject",
         ),
       )
       check(gen) { param =>
@@ -97,7 +110,6 @@ class KnoraProjectSpec extends ZIOSpecDefault {
     test("pass valid values and successfully create value objects") {
       val gen = Gen.fromIterable(
         Seq(
-          "DefaultSharedOntologiesProject",
           "valid-shortname",
           "valid_shortname",
           "validshortname-",

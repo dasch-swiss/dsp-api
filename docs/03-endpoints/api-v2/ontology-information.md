@@ -1244,18 +1244,6 @@ body as:
 "rdfs:comment": "some comment",
 ``` 
 
-If the ontology is to be shared by multiple projects, it must be
-created in the default shared ontologies project,
-`http://www.knora.org/ontology/knora-base#DefaultSharedOntologiesProject`,
-and the request must have this additional boolean property:
-
-```json
-"knora-api:isShared" : true
-```
-
-See [Shared Ontologies](../../02-dsp-ontologies/introduction.md#shared-ontologies) for details about
-shared ontologies.
-
 A successful response will be a JSON-LD document providing only the
 ontology's metadata, which includes the ontology's IRI. When the client
 makes further requests to create entities (classes and properties) in

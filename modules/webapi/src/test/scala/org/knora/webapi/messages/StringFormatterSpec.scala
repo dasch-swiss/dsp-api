@@ -8,10 +8,12 @@ package org.knora.webapi.messages
 import org.junit.runner.RunWith
 import zio.ZIO
 import zio.test.Assertion.failsWithA
+import zio.test.Gen
 import zio.test.Spec
 import zio.test.ZIOSpecDefault
 import zio.test.assert
 import zio.test.assertTrue
+import zio.test.checkAll
 
 import dsp.errors.AssertionException
 import dsp.valueobjects.Iri
@@ -185,7 +187,7 @@ class StringFormatterSpec extends ZIOSpecDefault {
       )
     },
     //////////////////////////////////////////
-    // Non-shared, project-specific ontologies
+    // Project-specific ontologies
     test("convert http://www.knora.org/ontology/00FF/images to http://0.0.0.0:3333/ontology/00FF/images/simple/v2") {
       val internalOntologyIri = "http://www.knora.org/ontology/00FF/images".toSmartIri
       val externalOntologyIri = internalOntologyIri.toOntologySchema(ApiV2Simple)
@@ -323,298 +325,6 @@ class StringFormatterSpec extends ZIOSpecDefault {
         !externalEntityIri.isKnoraDataIri,
       )
     },
-    /////////////////////////////////////////////////////////////
-    // Shared ontologies in the default shared ontologies project
-    test(
-      "convert http://www.knora.org/ontology/shared/example to http://api.knora.org/ontology/shared/example/simple/v2",
-    ) {
-      val internalOntologyIri = "http://www.knora.org/ontology/shared/example".toSmartIri
-      val externalOntologyIri = internalOntologyIri.toOntologySchema(ApiV2Simple)
-      assertTrue(
-        internalOntologyIri.getOntologySchema.contains(InternalSchema),
-        internalOntologyIri.isKnoraOntologyIri,
-        !internalOntologyIri.isKnoraBuiltInDefinitionIri,
-        internalOntologyIri.isKnoraSharedDefinitionIri,
-        internalOntologyIri.getProjectCode.contains("0000"),
-        externalOntologyIri.toString == "http://api.knora.org/ontology/shared/example/simple/v2",
-        externalOntologyIri.getOntologySchema.contains(ApiV2Simple),
-        externalOntologyIri.isKnoraOntologyIri,
-        !externalOntologyIri.isKnoraBuiltInDefinitionIri,
-        externalOntologyIri.isKnoraSharedDefinitionIri,
-        externalOntologyIri.getProjectCode.contains("0000"),
-      )
-    },
-    test(
-      "convert http://www.knora.org/ontology/shared/example#Person to http://api.knora.org/ontology/shared/example/simple/v2#Person",
-    ) {
-      val internalEntityIri = "http://www.knora.org/ontology/shared/example#Person".toSmartIri
-      val externalEntityIri = internalEntityIri.toOntologySchema(ApiV2Simple)
-      assertTrue(
-        internalEntityIri.isKnoraInternalEntityIri,
-        !internalEntityIri.isKnoraBuiltInDefinitionIri,
-        internalEntityIri.isKnoraSharedDefinitionIri,
-        internalEntityIri.getProjectCode.contains("0000"),
-        externalEntityIri.toString == "http://api.knora.org/ontology/shared/example/simple/v2#Person",
-        externalEntityIri.getOntologySchema.contains(ApiV2Simple),
-        externalEntityIri.isKnoraApiV2EntityIri,
-        !externalEntityIri.isKnoraBuiltInDefinitionIri,
-        externalEntityIri.isKnoraSharedDefinitionIri,
-        externalEntityIri.getProjectCode.contains("0000"),
-      )
-    },
-    test("convert http://www.knora.org/ontology/shared/example to http://api.knora.org/ontology/shared/example/v2") {
-      val internalOntologyIri = "http://www.knora.org/ontology/shared/example".toSmartIri
-      val externalOntologyIri = internalOntologyIri.toOntologySchema(ApiV2Complex)
-      assertTrue(
-        internalOntologyIri.getOntologySchema.contains(InternalSchema),
-        internalOntologyIri.isKnoraOntologyIri,
-        !internalOntologyIri.isKnoraBuiltInDefinitionIri,
-        internalOntologyIri.isKnoraSharedDefinitionIri,
-        internalOntologyIri.getProjectCode.contains("0000"),
-        externalOntologyIri.toString == "http://api.knora.org/ontology/shared/example/v2",
-        externalOntologyIri.getOntologySchema.contains(ApiV2Complex),
-        externalOntologyIri.isKnoraOntologyIri,
-        !externalOntologyIri.isKnoraBuiltInDefinitionIri,
-        externalOntologyIri.isKnoraSharedDefinitionIri,
-        externalOntologyIri.getProjectCode.contains("0000"),
-      )
-    },
-    test(
-      "convert http://www.knora.org/ontology/shared/example#Person to http://api.knora.org/ontology/shared/example/v2#Person",
-    ) {
-      val internalEntityIri = "http://www.knora.org/ontology/shared/example#Person".toSmartIri
-      val externalEntityIri = internalEntityIri.toOntologySchema(ApiV2Complex)
-      assertTrue(
-        internalEntityIri.isKnoraInternalEntityIri,
-        !internalEntityIri.isKnoraBuiltInDefinitionIri,
-        internalEntityIri.isKnoraSharedDefinitionIri,
-        internalEntityIri.getProjectCode.contains("0000"),
-        externalEntityIri.toString == "http://api.knora.org/ontology/shared/example/v2#Person",
-        externalEntityIri.getOntologySchema.contains(ApiV2Complex),
-        externalEntityIri.isKnoraApiV2EntityIri,
-        !externalEntityIri.isKnoraBuiltInDefinitionIri,
-        externalEntityIri.isKnoraSharedDefinitionIri,
-        externalEntityIri.getProjectCode.contains("0000"),
-      )
-    },
-    test(
-      "convert http://api.knora.org/ontology/shared/example/simple/v2 to http://www.knora.org/ontology/shared/example",
-    ) {
-      val externalOntologyIri = "http://api.knora.org/ontology/shared/example/simple/v2".toSmartIri
-      val internalOntologyIri = externalOntologyIri.toOntologySchema(InternalSchema)
-      assertTrue(
-        externalOntologyIri.getOntologySchema.contains(ApiV2Simple),
-        externalOntologyIri.isKnoraOntologyIri,
-        !externalOntologyIri.isKnoraBuiltInDefinitionIri,
-        externalOntologyIri.isKnoraSharedDefinitionIri,
-        externalOntologyIri.getProjectCode.contains("0000"),
-        internalOntologyIri.toString == "http://www.knora.org/ontology/shared/example",
-        internalOntologyIri.getOntologySchema.contains(InternalSchema),
-        internalOntologyIri.isKnoraOntologyIri,
-        !internalOntologyIri.isKnoraBuiltInDefinitionIri,
-        internalOntologyIri.isKnoraSharedDefinitionIri,
-        internalOntologyIri.getProjectCode.contains("0000"),
-      )
-    },
-    test(
-      "convert http://api.knora.org/ontology/shared/example/simple/v2#Person to http://www.knora.org/ontology/shared/example#Person",
-    ) {
-      val externalEntityIri = "http://api.knora.org/ontology/shared/example/simple/v2#Person".toSmartIri
-      val internalEntityIri = externalEntityIri.toOntologySchema(InternalSchema)
-      assertTrue(
-        externalEntityIri.getOntologySchema.contains(ApiV2Simple),
-        !externalEntityIri.isKnoraBuiltInDefinitionIri,
-        externalEntityIri.isKnoraSharedDefinitionIri,
-        externalEntityIri.getProjectCode.contains("0000"),
-        internalEntityIri.toString == "http://www.knora.org/ontology/shared/example#Person",
-        internalEntityIri.getOntologySchema.contains(InternalSchema),
-        !internalEntityIri.isKnoraBuiltInDefinitionIri,
-        internalEntityIri.isKnoraSharedDefinitionIri,
-        internalEntityIri.getProjectCode.contains("0000"),
-      )
-    },
-    test("convert http://api.knora.org/ontology/shared/example/v2 to http://www.knora.org/ontology/shared/example") {
-      val externalOntologyIri = "http://api.knora.org/ontology/shared/example/v2".toSmartIri
-      val internalOntologyIri = externalOntologyIri.toOntologySchema(InternalSchema)
-      assertTrue(
-        externalOntologyIri.getOntologySchema.contains(ApiV2Complex),
-        externalOntologyIri.isKnoraOntologyIri,
-        !externalOntologyIri.isKnoraBuiltInDefinitionIri,
-        externalOntologyIri.isKnoraSharedDefinitionIri,
-        externalOntologyIri.getProjectCode.contains("0000"),
-        internalOntologyIri.toString == "http://www.knora.org/ontology/shared/example",
-        internalOntologyIri.getOntologySchema.contains(InternalSchema),
-        internalOntologyIri.isKnoraOntologyIri,
-        !internalOntologyIri.isKnoraBuiltInDefinitionIri,
-        internalOntologyIri.isKnoraSharedDefinitionIri,
-        internalOntologyIri.getProjectCode.contains("0000"),
-      )
-    },
-    test(
-      "convert http://api.knora.org/ontology/shared/example/v2#Person to http://www.knora.org/ontology/shared/example#Person",
-    ) {
-      val externalEntityIri = "http://api.knora.org/ontology/shared/example/v2#Person".toSmartIri
-      val internalEntityIri = externalEntityIri.toOntologySchema(InternalSchema)
-      assertTrue(
-        externalEntityIri.getOntologySchema.contains(ApiV2Complex),
-        !externalEntityIri.isKnoraBuiltInDefinitionIri,
-        externalEntityIri.isKnoraSharedDefinitionIri,
-        externalEntityIri.getProjectCode.contains("0000"),
-        internalEntityIri.toString == "http://www.knora.org/ontology/shared/example#Person",
-        internalEntityIri.isKnoraInternalEntityIri,
-        !internalEntityIri.isKnoraBuiltInDefinitionIri,
-        internalEntityIri.isKnoraSharedDefinitionIri,
-        internalEntityIri.getProjectCode.contains("0000"),
-      )
-    },
-    ///////////////////////////////////////////////////////////////
-    // Shared ontologies in a non-default shared ontologies project
-    test(
-      "convert http://www.knora.org/ontology/shared/0111/example to http://api.knora.org/ontology/shared/0111/example/simple/v2",
-    ) {
-      val internalOntologyIri = "http://www.knora.org/ontology/shared/0111/example".toSmartIri
-      val externalOntologyIri = internalOntologyIri.toOntologySchema(ApiV2Simple)
-      assertTrue(
-        internalOntologyIri.getOntologySchema.contains(InternalSchema),
-        internalOntologyIri.isKnoraOntologyIri,
-        !internalOntologyIri.isKnoraBuiltInDefinitionIri,
-        internalOntologyIri.isKnoraSharedDefinitionIri,
-        internalOntologyIri.getProjectCode.contains("0111"),
-        externalOntologyIri.toString == "http://api.knora.org/ontology/shared/0111/example/simple/v2",
-        externalOntologyIri.getOntologySchema.contains(ApiV2Simple),
-        externalOntologyIri.isKnoraOntologyIri,
-        !externalOntologyIri.isKnoraBuiltInDefinitionIri,
-        externalOntologyIri.isKnoraSharedDefinitionIri,
-        externalOntologyIri.getProjectCode.contains("0111"),
-      )
-    },
-    test(
-      "convert http://www.knora.org/ontology/shared/0111/example#Person to http://api.knora.org/ontology/shared/0111/example/simple/v2#Person",
-    ) {
-      val internalEntityIri = "http://www.knora.org/ontology/shared/0111/example#Person".toSmartIri
-      val externalEntityIri = internalEntityIri.toOntologySchema(ApiV2Simple)
-      assertTrue(
-        internalEntityIri.isKnoraInternalEntityIri,
-        !internalEntityIri.isKnoraBuiltInDefinitionIri,
-        internalEntityIri.isKnoraSharedDefinitionIri,
-        internalEntityIri.getProjectCode.contains("0111"),
-        externalEntityIri.toString == "http://api.knora.org/ontology/shared/0111/example/simple/v2#Person",
-        externalEntityIri.getOntologySchema.contains(ApiV2Simple),
-        externalEntityIri.isKnoraApiV2EntityIri,
-        !externalEntityIri.isKnoraBuiltInDefinitionIri,
-        externalEntityIri.isKnoraSharedDefinitionIri,
-        externalEntityIri.getProjectCode.contains("0111"),
-      )
-    },
-    test(
-      "convert http://www.knora.org/ontology/shared/0111/example to http://api.knora.org/ontology/shared/0111/example/v2",
-    ) {
-      val internalOntologyIri = "http://www.knora.org/ontology/shared/0111/example".toSmartIri
-      val externalOntologyIri = internalOntologyIri.toOntologySchema(ApiV2Complex)
-      assertTrue(
-        internalOntologyIri.getOntologySchema.contains(InternalSchema),
-        internalOntologyIri.isKnoraOntologyIri,
-        !internalOntologyIri.isKnoraBuiltInDefinitionIri,
-        internalOntologyIri.isKnoraSharedDefinitionIri,
-        internalOntologyIri.getProjectCode.contains("0111"),
-        externalOntologyIri.toString == "http://api.knora.org/ontology/shared/0111/example/v2",
-        externalOntologyIri.getOntologySchema.contains(ApiV2Complex),
-        externalOntologyIri.isKnoraOntologyIri,
-        !externalOntologyIri.isKnoraBuiltInDefinitionIri,
-        externalOntologyIri.isKnoraSharedDefinitionIri,
-        externalOntologyIri.getProjectCode.contains("0111"),
-      )
-    },
-    test(
-      "convert http://www.knora.org/ontology/shared/0111/example#Person to http://api.knora.org/ontology/shared/0111/example/v2#Person",
-    ) {
-      val internalEntityIri = "http://www.knora.org/ontology/shared/0111/example#Person".toSmartIri
-      val externalEntityIri = internalEntityIri.toOntologySchema(ApiV2Complex)
-      assertTrue(
-        internalEntityIri.isKnoraInternalEntityIri,
-        !internalEntityIri.isKnoraBuiltInDefinitionIri,
-        internalEntityIri.isKnoraSharedDefinitionIri,
-        internalEntityIri.getProjectCode.contains("0111"),
-        externalEntityIri.toString == "http://api.knora.org/ontology/shared/0111/example/v2#Person",
-        externalEntityIri.getOntologySchema.contains(ApiV2Complex),
-        externalEntityIri.isKnoraApiV2EntityIri,
-        !externalEntityIri.isKnoraBuiltInDefinitionIri,
-        externalEntityIri.isKnoraSharedDefinitionIri,
-        externalEntityIri.getProjectCode.contains("0111"),
-      )
-    },
-    test(
-      "convert http://api.knora.org/ontology/shared/0111/example/simple/v2 to http://www.knora.org/ontology/shared/0111/example",
-    ) {
-      val externalOntologyIri = "http://api.knora.org/ontology/shared/0111/example/simple/v2".toSmartIri
-      val internalOntologyIri = externalOntologyIri.toOntologySchema(InternalSchema)
-      assertTrue(
-        externalOntologyIri.getOntologySchema.contains(ApiV2Simple),
-        externalOntologyIri.isKnoraOntologyIri,
-        !externalOntologyIri.isKnoraBuiltInDefinitionIri,
-        externalOntologyIri.isKnoraSharedDefinitionIri,
-        externalOntologyIri.getProjectCode.contains("0111"),
-        internalOntologyIri.toString == "http://www.knora.org/ontology/shared/0111/example",
-        internalOntologyIri.getOntologySchema.contains(InternalSchema),
-        internalOntologyIri.isKnoraOntologyIri,
-        !internalOntologyIri.isKnoraBuiltInDefinitionIri,
-        internalOntologyIri.isKnoraSharedDefinitionIri,
-        internalOntologyIri.getProjectCode.contains("0111"),
-      )
-    },
-    test(
-      "convert http://api.knora.org/ontology/shared/0111/example/simple/v2#Person to http://www.knora.org/ontology/shared/0111/example#Person",
-    ) {
-      val externalEntityIri = "http://api.knora.org/ontology/shared/0111/example/simple/v2#Person".toSmartIri
-      val internalEntityIri = externalEntityIri.toOntologySchema(InternalSchema)
-      assertTrue(
-        externalEntityIri.getOntologySchema.contains(ApiV2Simple),
-        !externalEntityIri.isKnoraBuiltInDefinitionIri,
-        externalEntityIri.isKnoraSharedDefinitionIri,
-        externalEntityIri.getProjectCode.contains("0111"),
-        internalEntityIri.toString == "http://www.knora.org/ontology/shared/0111/example#Person",
-        internalEntityIri.getOntologySchema.contains(InternalSchema),
-        !internalEntityIri.isKnoraBuiltInDefinitionIri,
-        internalEntityIri.isKnoraSharedDefinitionIri,
-        internalEntityIri.getProjectCode.contains("0111"),
-      )
-    },
-    test(
-      "convert http://api.knora.org/ontology/shared/0111/example/v2 to http://www.knora.org/ontology/shared/0111/example",
-    ) {
-      val externalOntologyIri = "http://api.knora.org/ontology/shared/0111/example/v2".toSmartIri
-      val internalOntologyIri = externalOntologyIri.toOntologySchema(InternalSchema)
-      assertTrue(
-        externalOntologyIri.getOntologySchema.contains(ApiV2Complex),
-        externalOntologyIri.isKnoraOntologyIri,
-        !externalOntologyIri.isKnoraBuiltInDefinitionIri,
-        externalOntologyIri.isKnoraSharedDefinitionIri,
-        externalOntologyIri.getProjectCode.contains("0111"),
-        internalOntologyIri.toString == "http://www.knora.org/ontology/shared/0111/example",
-        internalOntologyIri.getOntologySchema.contains(InternalSchema),
-        internalOntologyIri.isKnoraOntologyIri,
-        !internalOntologyIri.isKnoraBuiltInDefinitionIri,
-        internalOntologyIri.isKnoraSharedDefinitionIri,
-        internalOntologyIri.getProjectCode.contains("0111"),
-      )
-    },
-    test(
-      "convert http://api.knora.org/ontology/shared/0111/example/v2#Person to http://www.knora.org/ontology/shared/0111/example#Person",
-    ) {
-      val externalEntityIri = "http://api.knora.org/ontology/shared/0111/example/v2#Person".toSmartIri
-      val internalEntityIri = externalEntityIri.toOntologySchema(InternalSchema)
-      assertTrue(
-        externalEntityIri.getOntologySchema.contains(ApiV2Complex),
-        !externalEntityIri.isKnoraBuiltInDefinitionIri,
-        externalEntityIri.isKnoraSharedDefinitionIri,
-        externalEntityIri.getProjectCode.contains("0111"),
-        internalEntityIri.toString == "http://www.knora.org/ontology/shared/0111/example#Person",
-        internalEntityIri.isKnoraInternalEntityIri,
-        !internalEntityIri.isKnoraBuiltInDefinitionIri,
-        internalEntityIri.isKnoraSharedDefinitionIri,
-        internalEntityIri.getProjectCode.contains("0111"),
-      )
-    },
     /////////////////////
     test("not change http://www.w3.org/2001/XMLSchema#string when converting to InternalSchema") {
       val externalEntityIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri
@@ -703,9 +413,21 @@ class StringFormatterSpec extends ZIOSpecDefault {
     test("reject http://0.0.0.0:3333/ontology/images/simple/v2#bild (missing project shortcode in entity IRI)")(
       assertRejected("http://0.0.0.0:3333/ontology/images/simple/v2#bild"),
     ),
-    test(
-      "reject http://0.0.0.0:3333/ontology/shared/example/v2 (shared project code with local hostname in ontology IRI)",
-    )(assertRejected("http://0.0.0.0:3333/ontology/shared/example/v2")),
+    test("reject the IRIs of shared ontologies and of their entities, in every schema and with or without shortcode") {
+      val hostsAndVersions = Seq(
+        ("www.knora.org", ""),
+        ("api.knora.org", "/v2"),
+        ("api.knora.org", "/simple/v2"),
+        ("0.0.0.0:3333", "/v2"),
+        ("0.0.0.0:3333", "/simple/v2"),
+      )
+      val iris = for {
+        (host, version) <- hostsAndVersions
+        path            <- Seq("shared", "shared/example", "shared/0000/example", "shared/0111/example")
+        entity          <- Seq("", "#Person")
+      } yield s"http://$host/ontology/$path$version$entity"
+      checkAll(Gen.fromIterable(iris))(assertRejected)
+    },
     test("enable pattern matching with SmartIri") {
       val input: SmartIri = "http://www.knora.org/ontology/knora-base#Resource".toSmartIri
 

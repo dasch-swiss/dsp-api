@@ -119,11 +119,8 @@ final class CreateResourceV2Handler(
    * from the main resource's classes relies on (`LuceneScopeInference`).
    */
   private def ensureClassBelongsToProjectOntology(createResourceRequestV2: CreateResourceRequestV2): Task[Unit] = for {
-    projectIri             <- ZIO.succeed(createResourceRequestV2.createResource.projectADM.id)
-    isSystemOrSharedProject =
-      projectIri == KnoraProjectRepo.builtIn.SystemProject.id ||
-        projectIri == OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject
-    _ <- ZIO.when(isSystemOrSharedProject)(
+    projectIri <- ZIO.succeed(createResourceRequestV2.createResource.projectADM.id)
+    _          <- ZIO.when(projectIri == KnoraProjectRepo.builtIn.SystemProject.id)(
            ZIO.fail(BadRequestException(s"Resources cannot be created in project <$projectIri>")),
          )
 
@@ -137,14 +134,10 @@ final class CreateResourceV2Handler(
       ZIO
         .fail(
           BadRequestException(
-            s"Cannot create a resource in project <$projectIri> with resource class <${createResourceRequestV2.createResource.resourceClassIri}>, which is defined in a non-shared ontology in another project",
+            s"Cannot create a resource in project <$projectIri> with resource class <${createResourceRequestV2.createResource.resourceClassIri}>, which is defined in an ontology of another project",
           ),
         )
-        .unless(
-          projectIri == resourceClassProjectIri ||
-            resourceClassOntologyIri.isBuiltIn ||
-            resourceClassOntologyIri.isShared,
-        )
+        .unless(projectIri == resourceClassProjectIri || resourceClassOntologyIri.isBuiltIn)
   } yield ()
 
   private def makeTask(

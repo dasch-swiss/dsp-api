@@ -7,7 +7,6 @@ package org.knora.webapi
 package messages
 
 import dsp.constants.SalsahGui
-import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 
 /**
  * Contains string constants for IRIs from ontologies used by the application.
@@ -161,7 +160,6 @@ object OntologyConstants {
 
     val OntologyVersion: IRI = KnoraBasePrefixExpansion + "ontologyVersion"
 
-    val IsShared: IRI          = KnoraBasePrefixExpansion + "isShared"
     val CanBeInstantiated: IRI = KnoraBasePrefixExpansion + "canBeInstantiated"
     val IsEditable: IRI        = KnoraBasePrefixExpansion + "isEditable"
 
@@ -512,9 +510,6 @@ object OntologyConstants {
       HasDefaultDeletePermission,
       HasDefaultChangeRightsPermission,
     )
-
-    val DefaultSharedOntologiesProject: ProjectIri =
-      ProjectIri.unsafeFrom(KnoraAdminPrefixExpansion + "DefaultSharedOntologiesProject")
   }
 
   object Standoff {

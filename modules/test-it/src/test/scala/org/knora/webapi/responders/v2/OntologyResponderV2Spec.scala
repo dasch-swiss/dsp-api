@@ -24,7 +24,6 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.E2EZSpec.failsWithMessageEqualTo
 import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants.KnoraAdmin
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.OntologyConstants.Owl
 import org.knora.webapi.messages.OntologyConstants.Rdf
@@ -112,10 +111,6 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
   override val rdfDataObjects: List[RdfDataObject] =
     List(
       RdfDataObject(
-        path = "test_data/project_ontologies/example-box.ttl",
-        name = "http://www.knora.org/ontology/shared/example-box",
-      ),
-      RdfDataObject(
         path = "test_data/project_data/anything-data.ttl",
         name = "http://www.knora.org/data/0001/anything",
       ),
@@ -133,13 +128,11 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
       ),
     )
 
-  private val fooIri                   = new MutableTestIri
-  private val barIri                   = new MutableTestIri
-  private val chairIri                 = new MutableTestIri
-  private val ExampleSharedOntologyIri = "http://api.knora.org/ontology/shared/example-box/v2".toSmartIri
-  private val IncunabulaOntologyIri    = "http://0.0.0.0:3333/ontology/0803/incunabula/v2".toSmartIri
-  private val anythingOntologyIri      = OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri)
-  private val freeTestOntologyIri      = OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/freetest/v2".toSmartIri)
+  private val fooIri                = new MutableTestIri
+  private val barIri                = new MutableTestIri
+  private val IncunabulaOntologyIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2".toSmartIri
+  private val anythingOntologyIri   = OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri)
+  private val freeTestOntologyIri   = OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/freetest/v2".toSmartIri)
 
   private val fooLastModDate      = LastModRef.make
   private val barLastModDate      = LastModRef.make
@@ -263,7 +256,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
   override val e2eSpec = suite("The ontology responder v2")(
     test("create an empty ontology called 'foo' with a project code") {
       val createReq =
-        CreateOntologyRequestV2("foo", imagesProjectIri, false, "The foo ontology", None, randomUUID)
+        CreateOntologyRequestV2("foo", imagesProjectIri, "The foo ontology", None, randomUUID)
 
       for {
         response <- createOntologyAs(createReq, imagesUser01)
@@ -369,7 +362,6 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
       val createReq = CreateOntologyRequestV2(
         "bär",
         imagesProjectIri,
-        false,
         "The bär ontology",
         Some(NonEmptyString.unsafeFrom("some comment")),
         randomUUID,
@@ -381,7 +373,6 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
       val createReq = CreateOntologyRequestV2(
         "bar",
         imagesProjectIri,
-        false,
         "The bar ontology",
         Some(comment),
         randomUUID,
@@ -424,7 +415,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
     },
     test("not create 'foo' again") {
       val createReq =
-        CreateOntologyRequestV2("foo", imagesProjectIri, false, "ignored", None, randomUUID)
+        CreateOntologyRequestV2("foo", imagesProjectIri, "ignored", None, randomUUID)
       createOntologyAs(createReq, imagesUser01).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
     test("not delete an ontology that doesn't exist") {
@@ -479,78 +470,43 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
     },
     test("not create an ontology called 'rdfs'") {
       val createReq =
-        CreateOntologyRequestV2("rdfs", imagesProjectIri, false, "The rdfs ontology", None, randomUUID)
+        CreateOntologyRequestV2("rdfs", imagesProjectIri, "The rdfs ontology", None, randomUUID)
       createOntologyAs(createReq, imagesUser01).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
     test("not create an ontology called '0000'") {
       val createReq =
-        CreateOntologyRequestV2("0000", imagesProjectIri, false, "The 0000 ontology", None, randomUUID)
+        CreateOntologyRequestV2("0000", imagesProjectIri, "The 0000 ontology", None, randomUUID)
       createOntologyAs(createReq, imagesUser01).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
     test("not create an ontology called '-foo'") {
       val createReq =
-        CreateOntologyRequestV2("-foo", imagesProjectIri, false, "The -foo ontology", None, randomUUID)
+        CreateOntologyRequestV2("-foo", imagesProjectIri, "The -foo ontology", None, randomUUID)
       createOntologyAs(createReq, imagesUser01).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
     test("not create an ontology called 'v3'") {
       val createReq =
-        CreateOntologyRequestV2("v3", imagesProjectIri, false, "The v3 ontology", None, randomUUID)
+        CreateOntologyRequestV2("v3", imagesProjectIri, "The v3 ontology", None, randomUUID)
       createOntologyAs(createReq, imagesUser01).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
     test("not create an ontology called 'ontology'") {
       val createReq =
-        CreateOntologyRequestV2("ontology", imagesProjectIri, false, "ignored", None, randomUUID)
+        CreateOntologyRequestV2("ontology", imagesProjectIri, "ignored", None, randomUUID)
       createOntologyAs(createReq, imagesUser01).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
     test("not create an ontology called 'knora'") {
       val createReq =
-        CreateOntologyRequestV2("knora", imagesProjectIri, false, "ignored", None, randomUUID)
+        CreateOntologyRequestV2("knora", imagesProjectIri, "ignored", None, randomUUID)
       createOntologyAs(createReq, imagesUser01).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
     test("not create an ontology called 'simple'") {
       val createReq =
-        CreateOntologyRequestV2("simple", imagesProjectIri, false, "ignored", None, randomUUID)
+        CreateOntologyRequestV2("simple", imagesProjectIri, "ignored", None, randomUUID)
       createOntologyAs(createReq, imagesUser01).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
     test("not create an ontology called 'shared'") {
       val createReq =
-        CreateOntologyRequestV2("shared", imagesProjectIri, false, "ignored", None, randomUUID)
+        CreateOntologyRequestV2("shared", imagesProjectIri, "ignored", None, randomUUID)
       createOntologyAs(createReq, imagesUser01).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
-    },
-    test("not create a shared ontology in the wrong project") {
-      val createReq =
-        CreateOntologyRequestV2("misplaced", imagesProjectIri, true, "ignored", None, randomUUID)
-      createOntologyAs(createReq, imagesUser01).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
-    },
-    test("not create a non-shared ontology in the shared ontologies project") {
-      val createReq = CreateOntologyRequestV2(
-        "misplaced",
-        KnoraAdmin.DefaultSharedOntologiesProject,
-        false,
-        "ignored",
-        None,
-        randomUUID,
-      )
-      createOntologyAs(createReq, superUser).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
-    },
-    test("create a shared ontology") {
-      val createReq = CreateOntologyRequestV2(
-        "chair",
-        KnoraAdmin.DefaultSharedOntologiesProject,
-        true,
-        "a chaired ontology",
-        None,
-        randomUUID,
-      )
-      for {
-        response <- createOntologyAs(createReq, superUser)
-        metadata  = response.ontologies.head
-        _         = self.chairIri.set(metadata.ontologyIri.toOntologySchema(ApiV2Complex).toString)
-      } yield assertTrue(
-        response.ontologies.size == 1,
-        metadata.ontologyIri.toString == "http://www.knora.org/ontology/shared/chair",
-        metadata.lastModificationDate.isDefined,
-      )
     },
     test("not allow a user to change the metadata of an ontology with a grant for another project") {
       notAllowedWithGrantForAnotherProject(
@@ -3921,7 +3877,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
         (oldAnythingLastModDate, newAnythingLastModDate) = self.anythingLastModDate.updateFrom(response)
       } yield assertTrue(response.ontologies.size == 1, newAnythingLastModDate.isAfter(oldAnythingLastModDate))
     },
-    test("not create a class whose base class is in a non-shared ontology in another project") {
+    test("not create a class whose base class is in an ontology of another project") {
       val classIri         = anythingOntologyIri.makeEntityIri("InvalidClass")
       val classInfoContent = ClassInfoContentV2(
         classIri = classIri,
@@ -3946,7 +3902,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
       val createReq = CreateClassRequestV2(classInfoContent, anythingLastModDate, randomUUID)
       asAnythingAdmin(_.createClass(createReq, _)).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
-    test("not create a class with a cardinality on a property defined in a non-shared ontology in another project") {
+    test("not create a class with a cardinality on a property defined in an ontology of another project") {
       val classIri         = anythingOntologyIri.makeEntityIri("InvalidClass")
       val classInfoContent = ClassInfoContentV2(
         classIri = classIri,
@@ -3973,7 +3929,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
       val createReq = CreateClassRequestV2(classInfoContent, anythingLastModDate, randomUUID)
       asAnythingAdmin(_.createClass(createReq, _)).exit.map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
-    test("not create a subproperty of a property defined in a non-shared ontology in another project") {
+    test("not create a subproperty of a property defined in an ontology of another project") {
       val propertyIri         = anythingOntologyIri.makeEntityIri("invalidProperty")
       val propertyInfoContent = PropertyInfoContentV2(
         propertyIri = propertyIri,
@@ -4006,7 +3962,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
       asAnythingAdmin(_.createProperty(propertyInfoContent, anythingLastModDate, randomUUID, _)).exit
         .map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
-    test("not create property with a subject type defined in a non-shared ontology in another project") {
+    test("not create property with a subject type defined in an ontology of another project") {
       val propertyIri         = anythingOntologyIri.makeEntityIri("invalidProperty")
       val propertyInfoContent = PropertyInfoContentV2(
         propertyIri = propertyIri,
@@ -4043,7 +3999,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
       asAnythingAdmin(_.createProperty(propertyInfoContent, anythingLastModDate, randomUUID, _)).exit
         .map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
-    test("not create property with an object type defined in a non-shared ontology in another project") {
+    test("not create property with an object type defined in an ontology of another project") {
       val propertyIri         = anythingOntologyIri.makeEntityIri("invalidProperty")
       val propertyInfoContent = PropertyInfoContentV2(
         propertyIri = propertyIri,
@@ -4076,8 +4032,8 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
       asAnythingAdmin(_.createProperty(propertyInfoContent, anythingLastModDate, randomUUID, _)).exit
         .map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
-    test("create a class anything:AnyBox1 as a subclass of example-box:Box") {
-      val classIri         = anythingOntologyIri.makeEntityIri("AnyBox1")
+    test("create a class anything:AnyAuthor1 as a subclass of freetest:Author") {
+      val classIri         = anythingOntologyIri.makeEntityIri("AnyAuthor1")
       val classInfoContent = ClassInfoContentV2(
         classIri = classIri,
         predicates = Map(
@@ -4087,14 +4043,14 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
           ),
           Rdfs.Label.toSmartIri -> PredicateInfoV2(
             predicateIri = Rdfs.Label.toSmartIri,
-            objects = Seq(StringLiteralV2.from("any box", EN)),
+            objects = Seq(StringLiteralV2.from("any author", EN)),
           ),
           Rdfs.Comment.toSmartIri -> PredicateInfoV2(
             predicateIri = Rdfs.Comment.toSmartIri,
-            objects = Seq(StringLiteralV2.from("Represents any box", EN)),
+            objects = Seq(StringLiteralV2.from("Represents any author", EN)),
           ),
         ),
-        subClassOf = Set(ExampleSharedOntologyIri.makeEntityIri("Box")),
+        subClassOf = Set(freeTestOntologyIri.makeEntityIri("Author")),
         ontologySchema = ApiV2Complex,
       )
       val createReq = CreateClassRequestV2(classInfoContent, anythingLastModDate, randomUUID)
@@ -4110,15 +4066,15 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
         newAnythingLastModDate.isAfter(oldAnythingLastModDate),
       )
     },
-    test("delete the class anything:AnyBox1") {
-      val classIri = anythingOntologyIri.makeClass("AnyBox1")
+    test("delete the class anything:AnyAuthor1") {
+      val classIri = anythingOntologyIri.makeClass("AnyAuthor1")
       for {
         response                                        <- asAnythingAdmin(_.deleteClass(classIri, anythingLastModDate, randomUUID, _))
         (oldAnythingLastModDate, newAnythingLastModDate) = self.anythingLastModDate.updateFrom(response)
       } yield assertTrue(response.ontologies.size == 1, newAnythingLastModDate.isAfter(oldAnythingLastModDate))
     },
-    test("create a class anything:AnyBox2 with a cardinality on example-box:hasName") {
-      val classIri         = anythingOntologyIri.makeEntityIri("AnyBox2")
+    test("create a class anything:AnyAuthor2 with a cardinality on freetest:hasName") {
+      val classIri         = anythingOntologyIri.makeEntityIri("AnyAuthor2")
       val classInfoContent = ClassInfoContentV2(
         classIri = classIri,
         predicates = Map(
@@ -4128,15 +4084,15 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
           ),
           Rdfs.Label.toSmartIri -> PredicateInfoV2(
             predicateIri = Rdfs.Label.toSmartIri,
-            objects = Seq(StringLiteralV2.from("any box", EN)),
+            objects = Seq(StringLiteralV2.from("any author", EN)),
           ),
           Rdfs.Comment.toSmartIri -> PredicateInfoV2(
             predicateIri = Rdfs.Comment.toSmartIri,
-            objects = Seq(StringLiteralV2.from("Represents any box", EN)),
+            objects = Seq(StringLiteralV2.from("Represents any author", EN)),
           ),
         ),
-        subClassOf = Set(ExampleSharedOntologyIri.makeEntityIri("Box")),
-        directCardinalities = Map(ExampleSharedOntologyIri.makeEntityIri("hasName") -> KnoraCardinalityInfo(ZeroOrOne)),
+        subClassOf = Set(freeTestOntologyIri.makeEntityIri("Author")),
+        directCardinalities = Map(freeTestOntologyIri.makeEntityIri("hasName") -> KnoraCardinalityInfo(ZeroOrOne)),
         ontologySchema = ApiV2Complex,
       )
       val createReq = CreateClassRequestV2(classInfoContent, anythingLastModDate, randomUUID)
@@ -4151,14 +4107,14 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
         newAnythingLastModDate.isAfter(oldAnythingLastModDate),
       )
     },
-    test("delete the class anything:AnyBox2") {
-      val classIri = anythingOntologyIri.makeClass("AnyBox2")
+    test("delete the class anything:AnyAuthor2") {
+      val classIri = anythingOntologyIri.makeClass("AnyAuthor2")
       for {
         response                                        <- asAnythingAdmin(_.deleteClass(classIri, anythingLastModDate, randomUUID, _))
         (oldAnythingLastModDate, newAnythingLastModDate) = self.anythingLastModDate.updateFrom(response)
       } yield assertTrue(response.ontologies.size == 1, newAnythingLastModDate.isAfter(oldAnythingLastModDate))
     },
-    test("create a property anything:hasAnyName with base property example-box:hasName") {
+    test("create a property anything:hasAnyName with base property freetest:hasName") {
       val propertyIri         = anythingOntologyIri.makeEntityIri("hasAnyName")
       val propertyInfoContent = PropertyInfoContentV2(
         propertyIri = propertyIri,
@@ -4173,14 +4129,14 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
           ),
           Rdfs.Label.toSmartIri -> PredicateInfoV2(
             predicateIri = Rdfs.Label.toSmartIri,
-            objects = Seq(StringLiteralV2.from("has any shared name", EN)),
+            objects = Seq(StringLiteralV2.from("has any name", EN)),
           ),
           Rdfs.Comment.toSmartIri -> PredicateInfoV2(
             predicateIri = Rdfs.Comment.toSmartIri,
-            objects = Seq(StringLiteralV2.from("Represents a shared name", EN)),
+            objects = Seq(StringLiteralV2.from("Represents any name", EN)),
           ),
         ),
-        subPropertyOf = Set(ExampleSharedOntologyIri.makeEntityIri("hasName")),
+        subPropertyOf = Set(freeTestOntologyIri.makeEntityIri("hasName")),
         ontologySchema = ApiV2Complex,
       )
 
@@ -4203,8 +4159,8 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
         (oldAnythingLastModDate, newAnythingLastModDate) = self.anythingLastModDate.updateFrom(msg)
       } yield assertTrue(msg.ontologies.size == 1, newAnythingLastModDate.isAfter(oldAnythingLastModDate))
     },
-    test("create a property anything:BoxHasBoolean with subject type example-box:Box") {
-      val propertyIri  = anythingOntologyIri.makeEntityIri("BoxHasBoolean")
+    test("create a property anything:AuthorHasBoolean with subject type freetest:Author") {
+      val propertyIri  = anythingOntologyIri.makeEntityIri("AuthorHasBoolean")
       val propertyInfo = PropertyInfoContentV2(
         propertyIri = propertyIri,
         predicates = Map(
@@ -4214,7 +4170,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
           ),
           KA.SubjectType.toSmartIri -> PredicateInfoV2(
             predicateIri = KA.SubjectType.toSmartIri,
-            objects = Seq(SmartIriLiteralV2(ExampleSharedOntologyIri.makeEntityIri("Box"))),
+            objects = Seq(SmartIriLiteralV2(freeTestOntologyIri.makeEntityIri("Author"))),
           ),
           KA.ObjectType.toSmartIri -> PredicateInfoV2(
             predicateIri = KA.ObjectType.toSmartIri,
@@ -4244,15 +4200,15 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
         newAnythingLastModDate.isAfter(oldAnythingLastModDate),
       )
     },
-    test("delete the property anything:BoxHasBoolean") {
-      val propertyIri = anythingOntologyIri.makeProperty("BoxHasBoolean")
+    test("delete the property anything:AuthorHasBoolean") {
+      val propertyIri = anythingOntologyIri.makeProperty("AuthorHasBoolean")
       for {
         msg                                             <- asAnythingAdmin(_.deleteProperty(propertyIri, anythingLastModDate, randomUUID, _))
         (oldAnythingLastModDate, newAnythingLastModDate) = self.anythingLastModDate.updateFrom(msg)
       } yield assertTrue(msg.ontologies.size == 1, newAnythingLastModDate.isAfter(oldAnythingLastModDate))
     },
-    test("create a property anything:hasBox with object type example-box:Box") {
-      val propertyIri  = anythingOntologyIri.makeEntityIri("hasBox")
+    test("create a property anything:hasFreetestAuthor with object type freetest:Author") {
+      val propertyIri  = anythingOntologyIri.makeEntityIri("hasFreetestAuthor")
       val propertyInfo = PropertyInfoContentV2(
         propertyIri = propertyIri,
         predicates = Map(
@@ -4262,15 +4218,15 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
           ),
           KA.ObjectType.toSmartIri -> PredicateInfoV2(
             predicateIri = KA.ObjectType.toSmartIri,
-            objects = Seq(SmartIriLiteralV2(ExampleSharedOntologyIri.makeEntityIri("Box"))),
+            objects = Seq(SmartIriLiteralV2(freeTestOntologyIri.makeEntityIri("Author"))),
           ),
           Rdfs.Label.toSmartIri -> PredicateInfoV2(
             predicateIri = Rdfs.Label.toSmartIri,
-            objects = Seq(StringLiteralV2.from("has box", EN)),
+            objects = Seq(StringLiteralV2.from("has freetest author", EN)),
           ),
           Rdfs.Comment.toSmartIri -> PredicateInfoV2(
             predicateIri = Rdfs.Comment.toSmartIri,
-            objects = Seq(StringLiteralV2.from("Has a box", EN)),
+            objects = Seq(StringLiteralV2.from("Has an author from the freetest ontology", EN)),
           ),
         ),
         subPropertyOf = Set(KA.HasLinkTo.toSmartIri),
@@ -4288,8 +4244,8 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
         newAnythingLastModDate.isAfter(oldAnythingLastModDate),
       )
     },
-    test("delete the property anything:hasBox") {
-      val propertyIri = anythingOntologyIri.makeProperty("hasBox")
+    test("delete the property anything:hasFreetestAuthor") {
+      val propertyIri = anythingOntologyIri.makeProperty("hasFreetestAuthor")
       for {
         msg                          <- asAnythingAdmin(_.deleteProperty(propertyIri, anythingLastModDate, randomUUID, _))
         (lastModBefore, lastModAfter) = self.anythingLastModDate.updateFrom(msg)
@@ -4916,7 +4872,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
           "http://api.knora.org/ontology/knora-api/v2#Resource".toSmartIri,
           "http://xmlns.com/foaf/0.1/Person".toSmartIri,
         ),
-        directCardinalities = Map(ExampleSharedOntologyIri.makeEntityIri("hasName") -> KnoraCardinalityInfo(ZeroOrOne)),
+        directCardinalities = Map(freeTestOntologyIri.makeEntityIri("hasName") -> KnoraCardinalityInfo(ZeroOrOne)),
         ontologySchema = ApiV2Complex,
       )
 
@@ -5023,7 +4979,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
           cardinality = ZeroOrOne,
           guiOrder = Some(0),
         ),
-        ExampleSharedOntologyIri.makeEntityIri("hasName") -> KnoraCardinalityInfo(
+        freeTestOntologyIri.makeEntityIri("hasName") -> KnoraCardinalityInfo(
           cardinality = ZeroOrOne,
         ),
       )
@@ -5031,7 +4987,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
         KA.HasStandoffLinkTo.toSmartIri,
         knoraApiHasDescription.toSmartIri,
         KA.HasStandoffLinkToValue.toSmartIri,
-        ExampleSharedOntologyIri.makeEntityIri("hasName"),
+        freeTestOntologyIri.makeEntityIri("hasName"),
         propertyIri,
       )
 

@@ -25,7 +25,6 @@ import org.knora.webapi.*
 import org.knora.webapi.e2e.v2.ontology.InputOntologyParsingModeV2.TestResponseParsingModeV2
 import org.knora.webapi.e2e.v2.ontology.InputOntologyV2
 import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants.KnoraAdmin
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.OntologyConstants.Owl
 import org.knora.webapi.messages.OntologyConstants.Rdfs
@@ -47,10 +46,6 @@ import org.knora.webapi.util.*
 class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
 
   override val rdfDataObjects = List(
-    RdfDataObject(
-      path = "test_data/project_ontologies/example-box.ttl",
-      name = "http://www.knora.org/ontology/shared/example-box",
-    ),
     RdfDataObject(
       path = "test_data/project_ontologies/minimal-onto.ttl",
       name = "http://www.knora.org/ontology/0001/minimal",
@@ -96,9 +91,6 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
 
   private val anythingLastModDate = LastModRef.unsafeFrom("2017-12-19T15:23:42.166Z")
   private val freetestLastModDate = LastModRef.unsafeFrom("2012-12-12T12:12:12.12Z")
-
-  private val uselessIri         = new MutableTestIri
-  private val uselessLastModDate = LastModRef.make
 
   private def getPropertyIrisFromResourceClassResponse(jsonLd: JsonLDDocument): Set[SmartIri] = {
     val classDef = jsonLd.body
@@ -1737,82 +1729,61 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         newAnythingLastModDate.isAfter(oldLastModDate),
       )
     },
-    test("create a shared ontology and put a property in it") {
-      val label                      = "The useless ontology"
-      val createOntologyJson: String =
+    test("not create a shared ontology") {
+      val createOntologyJson =
         s"""
            |{
            |    "knora-api:ontologyName": "useless",
            |    "knora-api:attachedToProject": {
-           |      "@id": "${KnoraAdmin.DefaultSharedOntologiesProject}"
+           |      "@id": "${anythingProjectIri.value}"
            |    },
            |    "knora-api:isShared": true,
-           |    "rdfs:label": "$label",
+           |    "rdfs:label": "The useless ontology",
            |    "@context": {
            |        "rdfs": "${Rdfs.RdfsPrefixExpansion}",
            |        "knora-api": "${KA.KnoraApiV2PrefixExpansion}"
            |    }
            |}""".stripMargin
-
-      for {
-        // Create the shared ontology
-        jsonLd <-
-          TestApiClient.postJsonLdDocument(uri"/v2/ontologies", createOntologyJson, superUser).flatMap(_.assert200)
-        (oldLastModDate, newLastModDate) = self.uselessLastModDate.updateFrom(jsonLd)
-        metadata                         = jsonLd.body
-        ontologyIri                      = metadata.value("@id").asInstanceOf[JsonLDString].value
-        _                                = self.uselessIri.set(ontologyIri)
-
-        // Create a property in the shared ontology
-        createPropertyJson =
-          s"""
-             |{
-             |  "@id" : "${uselessIri.get}",
-             |  "@type" : "owl:Ontology",
-             |  "knora-api:lastModificationDate" : {
-             |    "@type" : "xsd:dateTimeStamp",
-             |    "@value" : "$uselessLastModDate"
-             |  },
-             |  "@graph" : [ {
-             |    "@id" : "useless:hasSharedName",
-             |    "@type" : "owl:ObjectProperty",
-             |    "knora-api:objectType" : {
-             |      "@id" : "knora-api:TextValue"
-             |    },
-             |    "rdfs:comment" : {
-             |      "@language" : "en",
-             |      "@value" : "Represents a name"
-             |    },
-             |    "rdfs:label" : {
-             |      "@language" : "en",
-             |      "@value" : "has shared name"
-             |    },
-             |    "rdfs:subPropertyOf" : {
-             |      "@id" : "knora-api:hasValue"
-             |    }
-             |  } ],
-             |  "@context" : {
-             |    "rdf" : "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-             |    "knora-api" : "http://api.knora.org/ontology/knora-api/v2#",
-             |    "owl" : "http://www.w3.org/2002/07/owl#",
-             |    "rdfs" : "http://www.w3.org/2000/01/rdf-schema#",
-             |    "xsd" : "http://www.w3.org/2001/XMLSchema#",
-             |    "useless" : "${uselessIri.get}#"
-             |  }
-             |}""".stripMargin
-        paramsAsInput = InputOntologyV2.fromJsonLD(JsonLDUtil.parseJsonLD(createPropertyJson)).unescape
-        jsonLd       <- TestApiClient
-                    .postJsonLdDocument(uri"/v2/ontologies/properties", createPropertyJson, superUser)
-                    .flatMap(_.assert200)
-        responseAsInput                                           = InputOntologyV2.fromJsonLD(jsonLd, parsingMode = TestResponseParsingModeV2).unescape
-        (lastModDateBeforeCreateProp, lastModDateAfterCreateProp) = self.uselessLastModDate.updateFrom(jsonLd)
-      } yield assertTrue(
-        ontologyIri == "http://api.knora.org/ontology/shared/useless/v2",
-        metadata.value(Rdfs.Label) == JsonLDString(label),
-        newLastModDate.isAfter(oldLastModDate),
-        responseAsInput.properties == paramsAsInput.properties,
-        lastModDateAfterCreateProp.isAfter(lastModDateBeforeCreateProp),
+      TestApiClient
+        .postJsonLdDocument(uri"/v2/ontologies", createOntologyJson, anythingAdminUser)
+        .flatMap(_.assert400)
+        .map(message => assertTrue(message.contains("Shared ontologies are not supported")))
+    },
+    test("not accept the IRI of a shared ontology") {
+      val ontologyIris = Seq(
+        "http://api.knora.org/ontology/shared/example/v2",
+        "http://0.0.0.0:3333/ontology/shared/0001/example/v2",
       )
+      for {
+        _ <- ZIO.foreachDiscard(ontologyIris) { iri =>
+               TestApiClient.getJsonLd(uri"/v2/ontologies/allentities/$iri").flatMap(_.assert400) *>
+                 TestApiClient.getJsonLd(uri"/v2/ontologies/classes/${iri + "#Thing"}").flatMap(_.assert400)
+             }
+        _ <- TestApiClient.getJsonLd(uri"/ontology/shared/example/v2").flatMap(_.assert400)
+      } yield assertCompletes
+    },
+    test("not accept the IRI of an entity of a shared ontology as a parameter") {
+      val entityIri = "http://api.knora.org/ontology/shared/example/v2#X"
+      val thingIri  = "http://rdfh.ch/0001/a-thing"
+      val requests  = Seq(
+        uri"/v2/search/thing?limitToStandoffClass=$entityIri",
+        uri"/v2/search/count/thing?limitToStandoffClass=$entityIri",
+        uri"/v2/search/thing?limitToResourceClass=$entityIri",
+        uri"/v2/searchbylabel/thing?limitToResourceClass=$entityIri",
+        uri"/v2/graph/$thingIri?excludeProperty=$entityIri",
+        uri"/v2/tei/$thingIri?textProperty=$entityIri",
+      )
+      val gravsearch =
+        s"""PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
+           |CONSTRUCT { ?thing knora-api:isMainResource true . }
+           |WHERE {
+           |  ?thing a knora-api:Resource .
+           |  FILTER <$entityIri>(?thing, "x")
+           |}""".stripMargin
+      for {
+        gets <- ZIO.foreach(requests)(uri => TestApiClient.getAsString(uri).map(r => uri.path.mkString("/") -> r.code))
+        post <- TestApiClient.postSparql(uri"/v2/searchextended", gravsearch).map(r => "searchextended" -> r.code)
+      } yield assertTrue((gets :+ post).filter((_, code) => code != StatusCode.BadRequest).isEmpty)
     },
     test("create a class with several cardinalities, then remove one of the cardinalities") {
       // Create a class with no cardinalities.

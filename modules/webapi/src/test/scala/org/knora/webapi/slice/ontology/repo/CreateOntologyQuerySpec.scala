@@ -39,7 +39,6 @@ class CreateOntologyQuerySpec extends ZIOSpecDefault {
         .build(
           ontologyIri = ontologyIri,
           projectIri = projectIri,
-          isShared = false,
           ontologyLabel = ontologyLabel,
           ontologyComment = ontologyComment,
         )
@@ -54,7 +53,6 @@ class CreateOntologyQuerySpec extends ZIOSpecDefault {
                  |PREFIX owl: <http://www.w3.org/2002/07/owl#>
                  |INSERT { GRAPH <http://www.knora.org/ontology/0001/anything> { <http://www.knora.org/ontology/0001/anything> a owl:Ontology ;
                  |    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
-                 |    knora-base:isShared false ;
                  |    rdfs:label "The anything ontology"^^xsd:string ;
                  |    rdfs:comment "A test ontology"^^xsd:string ;
                  |    knora-base:lastModificationDate "$ts"^^xsd:dateTime . } }
@@ -68,7 +66,6 @@ class CreateOntologyQuerySpec extends ZIOSpecDefault {
         .build(
           ontologyIri = ontologyIri,
           projectIri = projectIri,
-          isShared = false,
           ontologyLabel = ontologyLabel,
           ontologyComment = None,
         )
@@ -83,7 +80,6 @@ class CreateOntologyQuerySpec extends ZIOSpecDefault {
                  |PREFIX owl: <http://www.w3.org/2002/07/owl#>
                  |INSERT { GRAPH <http://www.knora.org/ontology/0001/anything> { <http://www.knora.org/ontology/0001/anything> a owl:Ontology ;
                  |    knora-base:attachedToProject <http://rdfh.ch/projects/0001> ;
-                 |    knora-base:isShared false ;
                  |    rdfs:label "The anything ontology"^^xsd:string ;
                  |    knora-base:lastModificationDate "$ts"^^xsd:dateTime . } }
                  |WHERE { FILTER NOT EXISTS { <http://www.knora.org/ontology/0001/anything> a ?existingOntologyType . } }""".stripMargin,
@@ -91,25 +87,11 @@ class CreateOntologyQuerySpec extends ZIOSpecDefault {
           )
         }
     },
-    test("build should produce isShared true when shared") {
-      CreateOntologyQuery
-        .build(
-          ontologyIri = ontologyIri,
-          projectIri = projectIri,
-          isShared = true,
-          ontologyLabel = ontologyLabel,
-          ontologyComment = None,
-        )
-        .map { case (_, update) =>
-          assertTrue(update.sparql.contains("knora-base:isShared true"))
-        }
-    },
     test("build should return a LastModificationDate matching the clock") {
       CreateOntologyQuery
         .build(
           ontologyIri = ontologyIri,
           projectIri = projectIri,
-          isShared = false,
           ontologyLabel = ontologyLabel,
           ontologyComment = None,
         )

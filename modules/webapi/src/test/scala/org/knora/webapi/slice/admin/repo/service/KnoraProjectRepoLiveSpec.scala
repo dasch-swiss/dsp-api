@@ -234,6 +234,11 @@ class KnoraProjectRepoLiveSpec extends ZIOSpecDefault {
             project <- KnoraProjectRepo(_.findByShortcode(Shortcode.unsafeFrom("1234")))
           } yield assertTrue(project.isEmpty)
         },
+        test("return None for the blocked shortcode 0000") {
+          for {
+            project <- KnoraProjectRepo(_.findByShortcode(Shortcode.unsafeFrom("0000")))
+          } yield assertTrue(project.isEmpty)
+        },
         test("should find all built in projects") {
           check(Gen.fromIterable(builtInProjects)) { project =>
             for {

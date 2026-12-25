@@ -10,6 +10,7 @@ import zio.*
 import zio.test.*
 import zio.test.Assertion.*
 
+import dsp.errors.BadRequestException
 import dsp.errors.DuplicateValueException
 import dsp.errors.ForbiddenException
 import dsp.errors.NotFoundException
@@ -58,7 +59,6 @@ class ProjectRestServiceSpec extends E2EZSpec {
             projectIris.contains(imagesProject.id),
             projectIris.contains(incunabulaProject.id),
             !projectIris.contains(systemProjectIri),
-            !projectIris.contains(defaultSharedOntologiesProject.id),
           )
         }
       },
@@ -267,6 +267,25 @@ class ProjectRestServiceSpec extends E2EZSpec {
               received.project.keywords.contains(Iri.fromSparqlEncodedString(keywordWithSpecialCharacter)),
             ),
           )
+      },
+      test("return a 'BadRequestException' during creation if the supplied project shortcode is blocked") {
+        val createRequest = ProjectCreateRequest(
+          None,
+          Shortname.unsafeFrom("blockedcode"),
+          Shortcode.unsafeFrom("0000"),
+          Some(Longname.unsafeFrom("project longname")),
+          List(Description.unsafeFrom(StringLiteralV2.from(value = "description", EN))),
+          List("keywords").map(Keyword.unsafeFrom),
+          Some(Logo.unsafeFrom("/fu/bar/baz.jpg")),
+          SelfJoin.CannotJoin,
+        )
+        projectRestService(_.createProject(createRequest)).exit.map(
+          assert(_)(
+            E2EZSpec.failsWithMessageContaining[BadRequestException](
+              "The shortcode '0000' is blocked and cannot be used for a project",
+            ),
+          ),
+        )
       },
       test("return a 'DuplicateValueException' during creation if the supplied project shortname is not unique") {
         val createRequest = ProjectCreateRequest(

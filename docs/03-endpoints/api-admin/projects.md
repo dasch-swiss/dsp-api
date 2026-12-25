@@ -85,7 +85,7 @@ Description: Create a new project.
 
 Required payload:
 
-- `shortcode` (unique, 4-digits)
+- `shortcode` (unique, 4-digits; `0000` is blocked and answers `400 Bad Request`)
 - `shortname` (unique, 3-20 characters long, can contain small and capital letters, numbers, special characters: `-`
 and `_`, cannot start with number nor allowed special characters, should be in the form of a
 [xsd:NCNAME](https://www.w3.org/TR/xmlschema11-2/#NCName) and URL safe)
