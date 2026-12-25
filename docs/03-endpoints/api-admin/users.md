@@ -193,6 +193,7 @@ Note: In order to add a user to a project admin group, the user needs to be memb
 - Required information: group IRI, user IRI
 - Effects: `knora-base:isInGroup`
 - POST / DELETE: `/admin/users/iri/<userIri>/group-memberships/<groupIri>`
+- POST answers `400 Bad Request` for a built-in group, such as `knora-admin:SystemAdmin`
 - BODY: empty
 
 ### Add/remove user to/from system admin group
