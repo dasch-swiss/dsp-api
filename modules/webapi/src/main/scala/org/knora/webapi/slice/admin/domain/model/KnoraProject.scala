@@ -47,7 +47,7 @@ case class KnoraProject(
 
 object KnoraProject {
 
-  final case class ProjectIri private (override val value: String) extends StringValue {
+  final case class ProjectIri private (override val value: String) extends StringValue derives CanEqual {
     def isBuiltInProjectIri: Boolean = ProjectIri.isBuiltInProjectIri(value)
     def isRegularProjectIri: Boolean = !isBuiltInProjectIri
   }

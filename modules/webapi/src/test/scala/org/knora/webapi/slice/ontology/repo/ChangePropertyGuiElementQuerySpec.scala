@@ -19,12 +19,10 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.common.iri.EntityRef
+import org.knora.webapi.slice.common.iri.IndividualIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 /**
@@ -35,14 +33,12 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 @RunWith(classOf[DspZTestJUnitRunner])
 class ChangePropertyGuiElementQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val ontologyIri =
-    OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri)
-  private val propertyIri          = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText".toSmartIri)
+    OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything")
+  private val propertyIri          = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText")
   private val linkValuePropertyIri =
-    PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasTextValue".toSmartIri)
-  private val guiElementIri = "http://www.knora.org/ontology/salsah-gui#SimpleText".toSmartIri
+    PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasTextValue")
+  private val guiElementIri = IndividualIri.unsafeFrom("http://www.knora.org/ontology/salsah-gui#SimpleText")
   private val lastModDate   = Instant.parse("2023-08-01T10:30:00Z")
   private val currentTime   = Instant.parse("2023-08-02T12:00:00Z")
 
@@ -178,7 +174,7 @@ class ChangePropertyGuiElementQuerySpec extends ZIOSpecDefault {
 
   private def buildQuery(
     maybeLinkValuePropertyIri: Option[PropertyIri],
-    maybeNewGuiElement: Option[SmartIri],
+    maybeNewGuiElement: Option[EntityRef],
     newGuiAttributes: Set[String],
   ): Update =
     ChangePropertyGuiElementQuery.build(

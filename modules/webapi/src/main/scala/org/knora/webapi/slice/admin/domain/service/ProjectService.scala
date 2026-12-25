@@ -42,7 +42,7 @@ final case class ProjectService(
 
   private def toProject(knoraProject: KnoraProject): Task[Project] = ontologyRepo
     .findByProject(knoraProject)
-    .map(_.map(_.ontologyMetadata.ontologyIri.toIri))
+    .map(_.map(_.ontologyIri.value))
     .map(ontologies =>
       Project(
         knoraProject.id,

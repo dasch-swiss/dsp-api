@@ -7,24 +7,26 @@ package org.knora.webapi.slice.ontology.repo
 
 import zio.*
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.store.triplestoremessages.LanguageTaggedStringLiteralV2
 import org.knora.webapi.slice.api.v2.ontologies.LabelOrComment
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object ChangeClassLabelsOrCommentsQuery {
 
   def build(
-    resourceClassIri: ResourceClassIri,
+    resourceClassIri: ClassIri,
     labelOrComment: LabelOrComment,
     newValues: Seq[LanguageTaggedStringLiteralV2],
     lastModificationDate: LastModificationDate,
   ): UIO[Update] =
     Clock.instant.map { now =>
-      val ontology          = Iri.unsafeFrom(resourceClassIri.ontologyIri.toInternalSchema.toIri)
-      val classIri          = Iri.unsafeFrom(resourceClassIri.toInternalSchema.toIri)
+      val ontology          = Iri.unsafeFrom(resourceClassIri.ontologyIri.value)
+      val classIri          = Iri.unsafeFrom(resourceClassIri.value)
       val labelOrCommentIri = Iri.unsafeFrom(labelOrComment.toString) // rdfs:label or rdfs:comment
       val previousDate      = Literal.dateTime(lastModificationDate.value)
       val currentDate       = Literal.dateTime(now)

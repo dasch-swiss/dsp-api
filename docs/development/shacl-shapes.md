@@ -135,8 +135,7 @@ the import validator.
 ## Keep internal predicates out of the API
 
 An internal value predicate must not surface in the client-facing `knora-api` ontology. Add
-it to `internalPropertiesToRemove` in both `KnoraBaseToApiV2ComplexTransformationRules` and
-`KnoraBaseToApiV2SimpleTransformationRules`. `OntologyFormatsE2ESpec` must stay green.
+it to `internalPropertiesToRemove` in both `ComplexOntologyRules` and `SimpleOntologyRules` (`slice/ontology/api`). `OntologyFormatsE2ESpec` must stay green.
 
 ## Related
 

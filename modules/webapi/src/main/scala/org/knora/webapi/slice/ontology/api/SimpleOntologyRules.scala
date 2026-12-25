@@ -3,40 +3,40 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.knora.webapi.messages.v2.responder.ontologymessages
+package org.knora.webapi.slice.ontology.api
 
-import org.eclipse.rdf4j.model.vocabulary.RDFS
 import org.eclipse.rdf4j.model.vocabulary.XSD
 
+import scala.language.strictEquality
+
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Simple
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2Builder.*
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2Builder.*
+import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectRepo
 import org.knora.webapi.slice.common.domain.LanguageCode.*
+import org.knora.webapi.slice.common.iri.ApiIri
+import org.knora.webapi.slice.common.iri.ApiRef
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyOwner
+import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.*
 
 /**
  * Rules for converting `knora-base` (or an ontology based on it) into `knora-api` in the [[ApiV2Simple]] schema.
  * See also [[OntologyConstants.CorrespondingIris]].
  */
-object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationRules {
+object SimpleOntologyRules extends ApiOntologyRules(ApiV2Simple) {
 
-  private implicit val stringFormatter: StringFormatter = StringFormatter.getInstanceForConstantOntologies
-
-  override val ontologyMetadata: OntologyMetadataV2 = OntologyMetadataV2(
-    ontologyIri = SmartIris.KnoraApiV2Simple.KnoraApiOntologyIri,
+  override val ontologyMetadata: ApiOntologyMetadata = ApiOntologyMetadata(
+    iri = ApiIri(KnoraApiV2Simple.KnoraApiOntologyIri, ApiV2Simple),
+    owner = OntologyOwner.BuiltIn,
     projectIri = Some(KnoraProjectRepo.builtIn.SystemProject.id),
     label = Some("The knora-api ontology in the simple schema"),
   )
 
-  private val Label = makeOwlDatatypeProperty(RDFS.LABEL)
+  private val Label = makeOwlDatatypeProperty(OntologyConstants.Rdfs.Label)
 
   private val Result = makeOwlDatatypeProperty(KnoraApiV2Simple.Result, XSD.STRING)
     .withRdfLabel(Map(DE -> "Ergebnis", EN -> "result", FR -> "résultat", IT -> "risultato"))
@@ -58,7 +58,7 @@ object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationR
     .withRdfLabelEn("version ARK URL")
     .withRdfCommentEn("Provides the ARK URL of a particular version of a resource.")
 
-  // Overrides the definition derived from knora-base, see ExternalUrl in KnoraBaseToApiV2ComplexTransformationRules.
+  // Overrides the definition derived from knora-base, see ExternalUrl in ComplexOntologyRules.
   private val ExternalUrl = makeOwlDatatypeProperty(KnoraApiV2Simple.ExternalUrl, XSD.ANYURI)
     .withSubjectType(KnoraApiV2Simple.File)
     .withRdfLabelEn("external URL")
@@ -86,40 +86,49 @@ object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationR
     .withRdfCommentEn("Specifies the required type of the objects of a property")
 
   private val Date =
-    makeStringDatatypeClassWithPattern(
+    makeDatatypeClass(
       KnoraApiV2Simple.Date,
-      "(GREGORIAN|JULIAN|ISLAMIC):\\d{1,4}(-\\d{1,2}(-\\d{1,2})?)?( BC| AD| BCE| CE)?(:\\d{1,4}(-\\d{1,2}(-\\d{1,2})?)?( BC| AD| BCE| CE)?)?",
+      ApiDatatype(
+        KnownIris.Xsd.String,
+        Some(
+          "(GREGORIAN|JULIAN|ISLAMIC):\\d{1,4}(-\\d{1,2}(-\\d{1,2})?)?( BC| AD| BCE| CE)?(:\\d{1,4}(-\\d{1,2}(-\\d{1,2})?)?( BC| AD| BCE| CE)?)?",
+        ),
+      ),
     )
       .withRdfsLabelEn("Date literal")
       .withRdfsCommentEn("Represents a date as a period with different possible precisions.")
 
-  private val Color = makeStringDatatypeClassWithPattern(KnoraApiV2Simple.Color, "#([0-9a-fA-F]{3}){1,2}")
-    .withRdfsLabelEn("Color literal")
-    .withRdfsCommentEn("Represents a color.")
+  private val Color =
+    makeDatatypeClass(KnoraApiV2Simple.Color, ApiDatatype(KnownIris.Xsd.String, Some("#([0-9a-fA-F]{3}){1,2}")))
+      .withRdfsLabelEn("Color literal")
+      .withRdfsCommentEn("Represents a color.")
 
-  private val Interval = makeStringDatatypeClassWithPattern(KnoraApiV2Simple.Interval, "\\d+(\\.\\d+)?,\\d+(\\.\\d+)?")
+  private val Interval = makeDatatypeClass(
+    KnoraApiV2Simple.Interval,
+    ApiDatatype(KnownIris.Xsd.String, Some("\\d+(\\.\\d+)?,\\d+(\\.\\d+)?")),
+  )
     .withRdfsLabelEn("Interval literal")
     .withRdfsCommentEn("Represents an interval.")
 
-  private val Geoname = makeStringDatatypeClassWithPattern(KnoraApiV2Simple.Geoname, "\\d{1,8}")
+  private val Geoname = makeDatatypeClass(KnoraApiV2Simple.Geoname, ApiDatatype(KnownIris.Xsd.String, Some("\\d{1,8}")))
     .withRdfsLabelEn("Geoname code")
     .withRdfsCommentEn("Represents a Geoname code.")
 
-  private val Geolocation = makeStringDatatypeClass(KnoraApiV2Simple.Geolocation)
+  private val Geolocation = makeDatatypeClass(KnoraApiV2Simple.Geolocation, ApiDatatype(KnownIris.Xsd.String))
     .withRdfsLabelEn("Geolocation literal")
     .withRdfsCommentEn(
       "Represents a geographic location as an OGC GeoSPARQL wktLiteral. A third ordinate (POINT Z) is the elevation in metres above mean sea level (vertical CRS EPSG:5714, http://www.opengis.net/def/crs/EPSG/0/5714), whatever the horizontal coordinate reference system; it is not a height above the ellipsoid.",
     )
 
-  private val Geom = makeStringDatatypeClass(KnoraApiV2Simple.Geom)
+  private val Geom = makeDatatypeClass(KnoraApiV2Simple.Geom, ApiDatatype(KnownIris.Xsd.String))
     .withRdfsLabelEn("Geometry specification")
     .withRdfsCommentEn("Represents a geometry specification in JSON.")
 
-  private val File = makeUriDatatypeClass(KnoraApiV2Simple.File)
+  private val File = makeDatatypeClass(KnoraApiV2Simple.File, ApiDatatype(KnownIris.Xsd.Uri))
     .withRdfsLabelEn("File URI")
     .withRdfsCommentEn("Represents a file URI.")
 
-  private val ListNode = makeStringDatatypeClass(KnoraApiV2Simple.ListNode)
+  private val ListNode = makeDatatypeClass(KnoraApiV2Simple.ListNode, ApiDatatype(KnownIris.Xsd.String))
     .withRdfsLabelEn("List Node")
     .withRdfsCommentEn("Represents a list node.")
 
@@ -139,7 +148,7 @@ object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationR
    * Properties to remove from `knora-base` before converting it to the [[ApiV2Simple]] schema.
    * See also [[OntologyConstants.CorrespondingIris]].
    */
-  override val internalPropertiesToRemove: Set[SmartIri] = Set(
+  override val internalPropertiesToRemove: Set[PropertyRef] = Set(
     OntologyConstants.KnoraBase.OntologyVersion,
     OntologyConstants.KnoraBase.CreationDate,
     OntologyConstants.KnoraBase.LastModificationDate,
@@ -230,13 +239,13 @@ object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationR
     OntologyConstants.KnoraBase.ExtResId,
     OntologyConstants.KnoraBase.ExtResProvider,
     OntologyConstants.KnoraBase.PageCount,
-  ).map(_.toSmartIri)
+  ).map(PropertyRef.unsafeFrom)
 
   /**
    * Classes to remove from `knora-base` before converting it to the [[ApiV2Simple]] schema. Standoff classes
-   * are removed, too, but aren't included here, because this is taken care of in [[ReadOntologyV2]].
+   * are removed, too, but aren't included here, because this is taken care of in [[ApiDefinitionMaker]].
    */
-  override val internalClassesToRemove: Set[SmartIri] = Set(
+  override val internalClassesToRemove: Set[ClassIri] = Set(
     OntologyConstants.KnoraBase.ValueBase,
     OntologyConstants.KnoraBase.DateBase,
     OntologyConstants.KnoraBase.UriBase,
@@ -270,24 +279,20 @@ object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationR
     OntologyConstants.KnoraBase.ExternalResource,
     OntologyConstants.KnoraBase.ExternalResValue,
     OntologyConstants.KnoraBase.ListNode,
-  ).map(_.toSmartIri)
+  ).map(ClassIri.unsafeFrom)
 
   /**
    * After `knora-base` has been converted to the [[ApiV2Simple]] schema, these cardinalities must be
    * added to the specified classes to obtain `knora-api`.
    */
-  override val externalCardinalitiesToAdd: Map[SmartIri, Map[SmartIri, KnoraCardinalityInfo]] = Map(
-    OntologyConstants.KnoraBase.Resource -> ResourceCardinalites,
-  ).map { case (classIri, cardinalities) =>
-    classIri.toSmartIri.toOntologySchema(ApiV2Simple) -> cardinalities.map { case (propertyIri, cardinality) =>
-      propertyIri.toSmartIri.toOntologySchema(ApiV2Simple) -> KnoraCardinalityInfo(cardinality)
-    }
-  }
+  override val externalCardinalitiesToAdd: Map[ApiRef, Map[ApiRef, KnoraCardinalityInfo]] = cardinalities(
+    KnoraApiV2Simple.Resource -> ResourceCardinalites,
+  )
 
   /**
    * Classes that need to be added to `knora-base`, after converting it to the [[ApiV2Simple]] schema, to obtain `knora-api`.
    */
-  override val externalClassesToAdd: Map[SmartIri, ReadClassInfoV2] = Set(
+  override val externalClassesToAdd: Map[ApiRef, ApiClass] = Set(
     File,
     Date,
     Color,
@@ -296,17 +301,13 @@ object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationR
     Geolocation,
     Geom,
     ListNode,
-  )
-    .map(_.withApiV2SimpleSchema)
-    .map(_.build())
-    .map(it => it.entityInfoContent.classIri -> it)
-    .toMap
+  ).map(it => it.iri -> it).toMap
 
   /**
    * Properties that need to be added to `knora-base`, after converting it to the [[ApiV2Simple]] schema, to obtain `knora-api`.
    * See also [[OntologyConstants.CorrespondingIris]].
    */
-  override val externalPropertiesToAdd: Map[SmartIri, ReadPropertyInfoV2] = Set(
+  override val externalPropertiesToAdd: Map[ApiRef, ApiProperty] = Set(
     Label,
     Result,
     MayHaveMoreResults,
@@ -319,8 +320,5 @@ object KnoraBaseToApiV2SimpleTransformationRules extends OntologyTransformationR
     SubjectType,
     ObjectType,
     HasIncomingLink,
-  ).map(_.withApiV2SimpleSchema)
-    .map(_.build())
-    .map(it => it.entityInfoContent.propertyIri -> it)
-    .toMap
+  ).map(it => it.iri -> it).toMap
 }

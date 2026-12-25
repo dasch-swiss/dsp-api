@@ -9,6 +9,7 @@ import zio.*
 
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.rdf.VariableResultsRow
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
@@ -19,8 +20,7 @@ import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsIriNames.onto
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsByPropertyRepo.PropertyRow
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsByPropertyRepo.RestrictedPropertyValueRow
 import org.knora.webapi.slice.api.admin.ViewRestrictionsEndpoints.ValueItemType
-import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
@@ -44,7 +44,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlT
  */
 final case class ViewRestrictionsByPropertyRepo(
   private val triplestore: TriplestoreService,
-  private val ontologyRepo: OntologyRepo,
+  private val ontologyRepo: SmartIriOntologyRepo,
 ) {
 
   /**
@@ -59,7 +59,7 @@ final case class ViewRestrictionsByPropertyRepo(
   def projectValueProperties(projectIri: ProjectIri): Task[Seq[PropertyRow]] =
     for {
       own     <- ontologyRepo.findByProject(projectIri)
-      builtIn <- ontologyRepo.findById(InternalIri(ViewRestrictionsByPropertyRepo.KnoraBaseOntologyIri)).map(_.toList)
+      builtIn <- ontologyRepo.findById(SmartIris.KnoraBase.KnoraBaseOntologyIri).map(_.toList)
       props    = (own ++ builtIn).flatMap(_.properties.values)
     } yield props
       // `ValueKind.of` decides the report's whole row set: a property it rejects is never counted and never

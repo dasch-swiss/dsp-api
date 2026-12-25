@@ -40,7 +40,7 @@ A change under `frontend/` is also reviewed against the app's checklist, [`front
 - [ ] IRI conversion happens at the API boundary: `ZIO.fromEither(X.from(iri)).mapError(BadRequestException.apply)` (admin / v2; v3 maps to the typed `V3ErrorInfo` variant)
 - [ ] **No `unsafeFrom` in RestServices or responders** for client-provided values
 - [ ] No `.die` on `X.from(iri)` failures — malformed client IRIs are a 400, not a 500
-- [ ] Only ontology, resource-class and property/value IRIs (which have schema-dependent representations) are taken as `IriDto` and converted via `IriConverter` in the RestService; simple IRIs like `ProjectIri`, `ResourceIri`, `ValueIri` are used directly in the endpoint definition
+- [ ] Only ontology, class and property IRIs (which have schema-dependent representations) are taken as `IriDto` and read via `RequestIris` in the RestService; simple IRIs like `ProjectIri`, `ResourceIri`, `ValueIri` are used directly in the endpoint definition
 
 ### Error handling
 

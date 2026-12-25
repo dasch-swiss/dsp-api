@@ -2,69 +2,48 @@
  * Copyright © 2021 - 2026 Swiss National Data and Service Center for the Humanities and/or DaSCH Service Platform contributors.
  * SPDX-License-Identifier: Apache-2.0
  */
-
 package org.knora.webapi.slice.ontology.domain.service
 
 import zio.*
 
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadOntologyV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
+import scala.language.strictEquality
+
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
-import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.repo.service.Repository
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.model.Ontology
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
 import org.knora.webapi.slice.ontology.domain.model.RepresentationClass
 
-trait OntologyRepo extends Repository[ReadOntologyV2, InternalIri] {
+trait OntologyRepo extends Repository[Ontology, OntologyIri] {
 
-  final def findById(iri: OntologyIri): Task[Option[ReadOntologyV2]] = findById(iri.smartIri)
-  final def findById(iri: SmartIri): Task[Option[ReadOntologyV2]]    = findById(iri.toInternalIri)
+  override def findById(id: OntologyIri): Task[Option[Ontology]]
 
-  override def findById(id: InternalIri): Task[Option[ReadOntologyV2]]
+  override def findAll(): Task[Chunk[Ontology]]
 
-  override def findAll(): Task[Chunk[ReadOntologyV2]]
+  final def findByProject(project: KnoraProject): Task[List[Ontology]] = findByProject(project.id)
+  def findByProject(projectId: ProjectIri): Task[List[Ontology]]
 
-  def findByProject(project: KnoraProject): Task[List[ReadOntologyV2]] = findByProject(project.id)
+  def findClassBy(classIri: ClassIri): Task[Option[ClassInfo]]
 
-  def findByProject(projectId: ProjectIri): Task[List[ReadOntologyV2]]
+  def findDirectSuperClassesBy(classIri: ClassIri): Task[List[ClassInfo]]
 
-  final def findClassBy(classIri: ResourceClassIri): Task[Option[ReadClassInfoV2]] = findClassBy(classIri.toInternalIri)
-  def findClassBy(classIri: InternalIri): Task[Option[ReadClassInfoV2]]
-
-  def findDirectSuperClassesBy(classIri: InternalIri): Task[List[ReadClassInfoV2]]
-
-  final def findAllSuperClassesBy(classIri: ResourceClassIri): Task[List[ReadClassInfoV2]] =
-    findAllSuperClassesBy(classIri.toInternalIri)
-  def findAllSuperClassesBy(classIri: InternalIri): Task[List[ReadClassInfoV2]]
-
-  def findAllSuperClassesBy(classIris: List[InternalIri]): Task[List[ReadClassInfoV2]]
+  def findAllSuperClassesBy(classIri: ClassIri): Task[List[ClassInfo]]
 
   /**
-   * Finds all super-classes of a particular class up to the given class in a hierarchy.
-   *
-   * @param classIris the classes to find the super-classes for
-   * @param upToClass the class to stop the search at for the particular branch in the class hierarchy
-   * @return all the super-classes of all other branches in the class hierarchy
+   * Finds all super-classes of a particular class up to (but not including) the given `upToClass`.
    */
-  def findAllSuperClassesBy(classIris: List[InternalIri], upToClass: InternalIri): Task[List[ReadClassInfoV2]]
-  final def findAllSuperClassesBy(
-    classIris: List[ResourceClassIri],
-    upToClass: ResourceClassIri,
-  ): Task[List[ReadClassInfoV2]] =
-    findAllSuperClassesBy(classIris.map(_.toInternalIri), upToClass.toInternalIri)
+  def findAllSuperClassesBy(classIris: List[ClassIri], upToClass: ClassIri): Task[List[ClassInfo]]
 
-  def findDirectSubclassesBy(classIri: InternalIri): Task[List[ReadClassInfoV2]]
+  def findDirectSubclassesBy(classIri: ClassIri): Task[List[ClassInfo]]
 
-  def findAllSubclassesBy(classIri: InternalIri): Task[List[ReadClassInfoV2]]
-  final def findAllSubclassesBy(classIri: ResourceClassIri): Task[List[ReadClassInfoV2]] =
-    findAllSubclassesBy(classIri.toInternalIri)
+  def findAllSubclassesBy(classIri: ClassIri): Task[List[ClassInfo]]
 
-  def findRepresentationClass(classIri: ResourceClassIri): Task[RepresentationClass]
+  def findRepresentationClass(classIri: ClassIri): Task[RepresentationClass]
 
-  def findProperty(propertyIri: PropertyIri): Task[Option[ReadPropertyInfoV2]]
+  def findProperty(propertyIri: PropertyIri): Task[Option[PropertyInfo]]
 }

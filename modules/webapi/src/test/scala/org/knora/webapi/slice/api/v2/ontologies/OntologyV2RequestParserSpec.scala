@@ -15,38 +15,34 @@ import java.time.Instant
 import java.util.UUID
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.ApiV2Complex
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.messages.store.triplestoremessages.OntologyLiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
-import org.knora.webapi.messages.v2.responder.ontologymessages.PredicateInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.PropertyInfoContentV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.api.v2.ontologies.ChangeOntologyMetadataRequestV2
 import org.knora.webapi.slice.api.v2.ontologies.CreateClassRequestV2
 import org.knora.webapi.slice.api.v2.ontologies.OntologyV2RequestParser
 import org.knora.webapi.slice.common.JsonLdTestUtil.JsonLdTransformations
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.LanguageCode
 import org.knora.webapi.slice.common.domain.LanguageCode.DE
 import org.knora.webapi.slice.common.domain.LanguageCode.EN
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ZeroOrOne
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.IriObject
+import org.knora.webapi.slice.ontology.domain.model.Predicate
+import org.knora.webapi.slice.ontology.domain.model.PredicateObject
+import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class OntologyV2RequestParserSpec extends ZIOSpecDefault {
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val parser = ZIO.serviceWithZIO[OntologyV2RequestParser]
 
-  private val ontologyIri  = OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri)
+  private val ontologyIri  = OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything")
   private val lastModified = Instant.parse("2017-12-19T15:23:42.166Z")
 
   private val changeOntologyMetadataRequestV2Suite =
@@ -55,7 +51,7 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
         val jsonLd: String =
           s"""
              |{
-             |  "@id" : "$ontologyIri",
+             |  "@id" : "http://0.0.0.0:3333/ontology/0001/anything/v2",
              |  "@type" : "owl:Ontology",
              |  "knora-api:lastModificationDate" : {
              |    "@type" : "xsd:dateTimeStamp",
@@ -100,7 +96,7 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
         val jsonLd: String =
           s"""
              |{
-             |  "@id" : "$ontologyIri",
+             |  "@id" : "http://0.0.0.0:3333/ontology/0001/anything/v2",
              |  "@type" : "owl:Ontology",
              |  "knora-api:lastModificationDate" : {
              |    "@type" : "xsd:dateTimeStamp",
@@ -183,35 +179,34 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
     },
   )
 
-  private val classDef = ClassInfoContentV2(
+  private val classDef = ClassDefinition(
     predicates = Map(
-      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri -> PredicateInfoV2(
-        predicateIri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
-        objects = Seq(SmartIriLiteralV2("http://www.w3.org/2002/07/owl#Class".toSmartIri)),
+      KnownIris.Rdf.Type -> Predicate(
+        predicateIri = KnownIris.Rdf.Type,
+        objects = Seq(IriObject(ExternalIri.unsafeFrom("http://www.w3.org/2002/07/owl#Class"))),
       ),
-      "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri -> PredicateInfoV2(
-        predicateIri = "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri,
+      KnownIris.Rdfs.Label -> Predicate(
+        predicateIri = KnownIris.Rdfs.Label,
         objects = Seq(
           StringLiteralV2.from("An English label", LanguageCode.EN),
           StringLiteralV2.from("Ein deutsches Label", LanguageCode.DE),
         ),
       ),
-      "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri -> PredicateInfoV2(
-        predicateIri = "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri,
+      KnownIris.Rdfs.Comment -> Predicate(
+        predicateIri = KnownIris.Rdfs.Comment,
         objects = Seq(
           StringLiteralV2.from("An English comment", LanguageCode.EN),
           StringLiteralV2.from("Ein deutscher Kommentar", LanguageCode.DE),
         ),
       ),
     ),
-    classIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#WildThing".toSmartIri,
-    ontologySchema = ApiV2Complex,
+    classIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#WildThing"),
     directCardinalities = Map(
-      "http://0.0.0.0:3333/ontology/0001/anything/v2#hasName".toSmartIri -> KnoraCardinalityInfo(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasName") -> KnoraCardinalityInfo(
         ZeroOrOne,
       ),
     ),
-    subClassOf = Set("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri),
+    subClassOf = Set(ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")),
   )
 
   private val createClassRequest = suite("CreateClassRequest")(
@@ -309,7 +304,7 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
         for {
           uuid <- Random.nextUUID
           req  <- parser(_.createClassRequestV2(t(jsonLd), uuid))
-        } yield assert(req.classInfoContent.subClassOf.map(_.toIri))(hasSameElements(List("http://example.com#Ext")))
+        } yield assert(req.classDefinition.subClassOf.map(_.value))(hasSameElements(List("http://example.com#Ext")))
       }
     },
     test("reject a definition with an invalid class iri") {
@@ -359,8 +354,7 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
           exit <- parser(_.createClassRequestV2(t(jsonLd), uuid)).exit
         } yield assertTrue(
           exit == Exit.fail(
-            "Ontology for class 'http://0.0.0.0:3333/ontology/0001/anything/v2#WildThing' does not match " +
-              "ontology http://0.0.0.0:3333/ontology/0001/incunabula/v2",
+            "Ontology for class '0001/anything:WildThing' does not match ontology 0001/incunabula",
           ),
         )
       }
@@ -408,7 +402,7 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
           actual <- parser(_.changeClassLabelsOrCommentsRequestV2(t(jsonLd), uuid))
         } yield assertTrue(
           actual == ChangeClassLabelsOrCommentsRequestV2(
-            ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#WildThing".toSmartIri),
+            ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#WildThing"),
             LabelOrComment.Label,
             Seq(
               StringLiteralV2.from("Ein deutsches Label", LanguageCode.DE),
@@ -460,7 +454,7 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
           actual <- parser(_.changeClassLabelsOrCommentsRequestV2(t(jsonLd), uuid))
         } yield assertTrue(
           actual == ChangeClassLabelsOrCommentsRequestV2(
-            ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#WildThing".toSmartIri),
+            ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#WildThing"),
             LabelOrComment.Comment,
             Seq(
               StringLiteralV2.from("Ein deutscher Kommentar", LanguageCode.DE),
@@ -526,30 +520,30 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
              |}
                 """.stripMargin
 
-        val propertyDef = PropertyInfoContentV2(
-          propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasName".toSmartIri,
+        val propertyDef = PropertyDefinition(
+          propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasName"),
           predicates = Map(
-            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri -> PredicateInfoV2(
-              predicateIri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
-              objects = Seq(SmartIriLiteralV2("http://www.w3.org/2002/07/owl#ObjectProperty".toSmartIri)),
+            KnownIris.Rdf.Type -> Predicate(
+              predicateIri = KnownIris.Rdf.Type,
+              objects = Seq(IriObject(ExternalIri.unsafeFrom("http://www.w3.org/2002/07/owl#ObjectProperty"))),
             ),
-            "http://api.knora.org/ontology/knora-api/v2#subjectType".toSmartIri -> PredicateInfoV2(
-              predicateIri = "http://api.knora.org/ontology/knora-api/v2#subjectType".toSmartIri,
-              objects = Seq(SmartIriLiteralV2("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)),
+            KnownIris.KnoraBase.SubjectClassConstraint -> Predicate(
+              predicateIri = KnownIris.KnoraBase.SubjectClassConstraint,
+              objects = Seq(IriObject(ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"))),
             ),
-            "http://api.knora.org/ontology/knora-api/v2#objectType".toSmartIri -> PredicateInfoV2(
-              predicateIri = "http://api.knora.org/ontology/knora-api/v2#objectType".toSmartIri,
-              objects = Seq(SmartIriLiteralV2("http://api.knora.org/ontology/knora-api/v2#TextValue".toSmartIri)),
+            KnownIris.KnoraBase.ObjectClassConstraint -> Predicate(
+              predicateIri = KnownIris.KnoraBase.ObjectClassConstraint,
+              objects = Seq(IriObject(ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#TextValue"))),
             ),
-            "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri -> PredicateInfoV2(
-              predicateIri = "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri,
+            KnownIris.Rdfs.Label -> Predicate(
+              predicateIri = KnownIris.Rdfs.Label,
               objects = Seq(
                 StringLiteralV2.from("has name", EN),
                 StringLiteralV2.from("hat Namen", DE),
               ),
             ),
-            "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri -> PredicateInfoV2(
-              predicateIri = "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri,
+            KnownIris.Rdfs.Comment -> Predicate(
+              predicateIri = KnownIris.Rdfs.Comment,
               objects = Seq(
                 StringLiteralV2.from("The name of a 'Thing'", EN),
                 StringLiteralV2.from("Der Name eines Dinges", DE),
@@ -557,10 +551,9 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
             ),
           ),
           subPropertyOf = Set(
-            "http://api.knora.org/ontology/knora-api/v2#hasValue".toSmartIri,
-            "http://schema.org/name".toSmartIri,
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasValue"),
+            ExternalIri.unsafeFrom("http://schema.org/name"),
           ),
-          ontologySchema = ApiV2Complex,
         )
         check(JsonLdTransformations.allGen) { t =>
           for {
@@ -603,7 +596,7 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
 
   private def guiAttributesOnCreation(jsonLd: String) =
     parser(_.createPropertyRequestV2(jsonLd, UUID.randomUUID))
-      .map(_.propertyInfoContent.predicates(SmartIris.SalsahGui.External.GuiAttribute).objects.toSet)
+      .map(_.propertyDefinition.predicates(KnownIris.SalsahGui.GuiAttribute).objects.toSet)
 
   private def guiAttributesOnChange(jsonLd: String) =
     parser(_.changePropertyGuiElementRequest(jsonLd, UUID.randomUUID))
@@ -633,7 +626,7 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
               created <- guiAttributesOnCreation(request)
               changed <- guiAttributesOnChange(request)
             } yield assertTrue(
-              created == Set[OntologyLiteralV2](StringLiteralV2.from(expected)),
+              created == Set[PredicateObject](StringLiteralV2.from(expected)),
               changed == Set(StringLiteralV2.from(expected)),
             )
           }
@@ -677,5 +670,5 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
       changeClassLabelOrCommentSuite,
       propertySuite,
       guiAttributesSuite,
-    ).provide(OntologyV2RequestParser.layer, IriConverter.layer, TestStringFormatter.layer)
+    ).provide(OntologyV2RequestParser.layer, TestDefinitionIris.converterLayer)
 }

@@ -11,15 +11,13 @@ import zio.*
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsTestFixtures.*
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsByPropertyRepo
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsRepo
 import org.knora.webapi.slice.api.PageAndSize
 import org.knora.webapi.slice.api.admin.ViewRestrictionsEndpoints.ValueItemType
-import org.knora.webapi.slice.common.service.IriConverter
-import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
@@ -70,12 +68,11 @@ class ViewRestrictionsByPropertyServiceSpec extends ZIOSpecDefault {
 
   /** The service over a given row cache and triplestore. */
   private val serviceLayers =
-    ZLayer.makeSome[ViewRestrictionsRowCache & TriplestoreService & StringFormatter, ViewRestrictionsByPropertyService](
+    ZLayer.makeSome[ViewRestrictionsRowCache & TriplestoreService, ViewRestrictionsByPropertyService](
       ViewRestrictionsByPropertyService.layer,
       ViewRestrictionsByPropertyRepo.layer,
       ontologyCacheLayer,
-      OntologyRepoLive.layer,
-      IriConverter.layer,
+      TestDefinitionIris.smartIriViewLayer,
     )
 
   private val commonLayers = ZLayer.makeSome[Ref[Dataset], ViewRestrictionsByPropertyService](

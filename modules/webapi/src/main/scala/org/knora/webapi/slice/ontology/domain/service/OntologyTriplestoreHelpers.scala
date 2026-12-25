@@ -8,55 +8,42 @@ package org.knora.webapi.slice.ontology.domain.service
 import zio.*
 
 import java.time.Instant
+import scala.language.strictEquality
 
 import dsp.errors.*
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.ontology.domain.model.Ontology
 import org.knora.webapi.slice.ontology.repo.IsOntologyUsedQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 final class OntologyTriplestoreHelpers(
   ontologyRepo: OntologyRepo,
   triplestore: TriplestoreService,
+  converter: DefinitionIriConverter,
 ) {
 
   def checkOntologyLastModificationDate(
     ontologyIri: OntologyIri,
     expectedLastModificationDate: LastModificationDate,
   ): Task[Unit] =
-    checkOntologyLastModificationDate(ontologyIri.toInternalSchema, expectedLastModificationDate.value)
+    checkOntologyLastModificationDate(ontologyIri, expectedLastModificationDate.value)
 
   def checkOntologyLastModificationDate(ontologyIri: OntologyIri, expectedLastModificationDate: Instant): Task[Unit] =
-    checkOntologyLastModificationDate(ontologyIri.toInternalSchema, expectedLastModificationDate)
-
-  /**
-   * Checks that the last modification date of an ontology is the same as the one we expect it to be. If not, return
-   * an error message fitting for the "before update" case.
-   *
-   * @param ontologyIri          the IRI of the ontology.
-   * @param expectedLastModificationDate the last modification date that should now be attached to the ontology.
-   * @return a failed Future if the expected last modification date is not found.
-   */
-  def checkOntologyLastModificationDate(
-    ontologyIri: SmartIri,
-    expectedLastModificationDate: Instant,
-  ): Task[Unit] =
-    val ontologyIriExternal = ontologyIri.toComplexSchema.toString
+    val shown = converter.write(ontologyIri, ApiV2Complex)
     for {
       lmd <- ontologyRepo
-               .findById(ontologyIri.toInternalIri)
-               .map(_.flatMap(_.ontologyMetadata.lastModificationDate))
-               .someOrFail(NotFoundException(s"Ontology $ontologyIriExternal not found."))
+               .findById(ontologyIri)
+               .map(_.flatMap(_.metadata.lastModificationDate))
+               .someOrFail(NotFoundException(s"Ontology $shown not found."))
       _ <- ZIO.fail {
              val msg =
-               s"Ontology $ontologyIriExternal has been modified by another user, please reload it and try again."
+               s"Ontology $shown has been modified by another user, please reload it and try again."
              EditConflictException(msg)
            }.whenZIO(
-             AppConfig.features(_.disableLastModificationDateCheck).map(!_ && lmd != expectedLastModificationDate),
+             AppConfig.features(_.disableLastModificationDateCheck).map(!_ && !lmd.equals(expectedLastModificationDate)),
            )
     } yield ()
 
@@ -66,9 +53,9 @@ final class OntologyTriplestoreHelpers(
    * @param ontology the ontology.
    * @return the set of subjects that refer to the ontology or its entities.
    */
-  def getSubjectsUsingOntology(ontology: ReadOntologyV2): Task[Set[IRI]] = {
+  def getSubjectsUsingOntology(ontology: Ontology): Task[Set[IRI]] = {
     val query = IsOntologyUsedQuery.build(
-      ontologyNamedGraphIri = ontology.ontologyMetadata.ontologyIri,
+      ontologyIri = ontology.ontologyIri,
       classIris = ontology.classes.keySet,
       propertyIris = ontology.properties.keySet,
     )

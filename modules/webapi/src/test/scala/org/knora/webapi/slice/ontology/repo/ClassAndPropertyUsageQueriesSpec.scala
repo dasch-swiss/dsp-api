@@ -9,21 +9,16 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ClassAndPropertyUsageQueriesSpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val classIri =
-    ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing".toSmartIri)
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
   private val propertyIri =
-    PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText".toSmartIri)
+    PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText")
 
   override val spec: Spec[Any, Nothing] = suite("class and property usage queries")(
     test("a class is used by its own instances and by instances of its subclasses") {

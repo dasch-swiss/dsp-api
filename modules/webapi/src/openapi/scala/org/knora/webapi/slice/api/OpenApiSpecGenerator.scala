@@ -64,11 +64,16 @@ import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.CsvService
 import org.knora.webapi.slice.infrastructure.JwtService
 import org.knora.webapi.slice.ingest.IngestServerEndpoints
+import org.knora.webapi.slice.ontology.api.ApiDefinitionMaker
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.ontology.domain.service.CardinalityService
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.LiftDescriptionPropertyService
 import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.domain.service.SmartIriBridge
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.domain.ResourceInfoRepo
 import org.knora.webapi.slice.resources.repo.service.ResourcesRepo
 import org.knora.webapi.slice.resources.service.LinksToErasedResourcesService
@@ -194,11 +199,16 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         stubLayer[ResourcesResponderV2],
         stubLayer[SearchResponderV2],
         stubLayer[ResourceInfoRepo],
+        stubLayer[ApiDefinitionMaker],
         stubLayer[CardinalityService],
+        stubLayer[DefinitionIriConverter],
         stubLayer[LiftDescriptionPropertyService],
         stubLayer[OntologyCacheHelpers],
         stubLayer[OntologyRepo],
         stubLayer[OntologyResponderV2],
+        stubLayer[RequestIris],
+        stubLayer[SmartIriBridge],
+        stubLayer[SmartIriOntologyRepo],
         StringFormatter.live,
         ArkUrls.layer,
         stubLayer[StandoffResponderV2],

@@ -12,7 +12,7 @@ import org.knora.webapi.slice.ontology.domain.model.Cardinality.allCardinalities
 /**
  * Represents a cardinality value object.
  */
-sealed trait Cardinality {
+sealed trait Cardinality derives CanEqual {
   def min: Int
 
   def max: Option[Int]

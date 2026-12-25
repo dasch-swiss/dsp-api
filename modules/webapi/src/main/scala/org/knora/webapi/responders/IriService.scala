@@ -7,6 +7,8 @@ package org.knora.webapi.responders
 
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.*
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.IRI
@@ -16,8 +18,9 @@ import org.knora.webapi.slice.admin.domain.model.GroupIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.common.KnoraIris.KnoraIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.Value.StringValue
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.EntityIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.repo.CheckIriExistsQuery
 import org.knora.webapi.slice.ontology.repo.IsClassUsedInDataQuery
@@ -48,7 +51,7 @@ final case class IriService(
    * @return `true` if the entity is used.
    */
   def isEntityUsed(
-    iri: SmartIri,
+    iri: EntityIri,
     ignoreRdfSubjectAndObject: Boolean = false,
   ): Task[Boolean] = triplestore.query(IsEntityUsedQuery.build(iri, ignoreRdfSubjectAndObject))
 
@@ -58,7 +61,7 @@ final case class IriService(
    * @param classIri  the IRI of the class.
    * @return `true` if the class is used.
    */
-  def isClassUsedInData(classIri: ResourceClassIri): Task[Boolean] =
+  def isClassUsedInData(classIri: ClassIri): Task[Boolean] =
     triplestore.query(IsClassUsedInDataQuery.build(classIri))
 
   def checkOrCreateNewUserIri(entityIri: Option[UserIri]): Task[UserIri] =

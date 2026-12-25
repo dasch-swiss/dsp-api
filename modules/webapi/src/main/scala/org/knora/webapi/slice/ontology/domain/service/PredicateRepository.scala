@@ -8,8 +8,11 @@ package org.knora.webapi.slice.ontology.domain.service
 import zio.Task
 import zio.ZIO
 
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import scala.language.strictEquality
+
+import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 trait PredicateRepository {
 
@@ -23,8 +26,8 @@ trait PredicateRepository {
    */
   def getCountForPropertyUsedNumberOfTimesWithClass(
     propertyIri: PropertyIri,
-    classIri: ResourceClassIri,
-  ): Task[List[(ResourceClassIri, Int)]]
+    classIri: ClassIri,
+  ): Task[List[(InternalIri, Int)]]
 
   /**
    * Checks how many times a property entity is used in resource instances.
@@ -36,8 +39,8 @@ trait PredicateRepository {
    */
   def getCountForPropertyUsedNumberOfTimesWithClasses(
     propertyIri: PropertyIri,
-    classIris: List[ResourceClassIri],
-  ): Task[List[(ResourceClassIri, Int)]] =
+    classIris: List[ClassIri],
+  ): Task[List[(InternalIri, Int)]] =
     ZIO.foreach(classIris)(getCountForPropertyUsedNumberOfTimesWithClass(propertyIri, _)).map(_.flatten)
 }
 

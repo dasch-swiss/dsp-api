@@ -42,18 +42,9 @@ import org.knora.webapi.messages.v2.responder.valuemessages.IntegerValueContentV
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.User
-import org.knora.webapi.slice.api.v2.ontologies.AddCardinalitiesToClassRequestV2
-import org.knora.webapi.slice.api.v2.ontologies.CanDeleteCardinalitiesFromClassRequestV2
-import org.knora.webapi.slice.api.v2.ontologies.ChangeClassLabelsOrCommentsRequestV2
-import org.knora.webapi.slice.api.v2.ontologies.ChangeGuiOrderRequestV2
-import org.knora.webapi.slice.api.v2.ontologies.ChangePropertyGuiElementRequest
-import org.knora.webapi.slice.api.v2.ontologies.ChangePropertyLabelsOrCommentsRequestV2
-import org.knora.webapi.slice.api.v2.ontologies.CreateClassRequestV2
 import org.knora.webapi.slice.api.v2.ontologies.CreateOntologyRequestV2
-import org.knora.webapi.slice.api.v2.ontologies.DeleteCardinalitiesFromClassRequestV2
 import org.knora.webapi.slice.api.v2.ontologies.LabelOrComment
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.api.v2.ontologies.ReplaceClassCardinalitiesRequestV2
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
@@ -72,9 +63,10 @@ import org.knora.webapi.util.OntologyTestHelper
 @RunWith(classOf[DspZTestJUnitRunner])
 class OntologyResponderV2Spec extends E2EZSpec { self =>
 
-  private val ontologyResponder  = ZIO.serviceWithZIO[OntologyResponderV2]
   private val ontologyCache      = ZIO.serviceWithZIO[OntologyCache]
   private val triplestoreService = ZIO.serviceWithZIO[TriplestoreService]
+
+  private def ontologyResponder[A](f: SmartIriOntologyResponder => Task[A]) = SmartIriOntologyResponder.use(f)
 
   private def grantFor(user: User, project: ProjectIri) =
     ZIO.serviceWithZIO[AuthorizationRestService](_.authorizeProjectAdminById(TestCandidates.of(user), project))
@@ -91,17 +83,19 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
       ontologyResponder(_.deleteOntology(ontologyIri, lastModificationDate, randomUUID, grant)),
     )
 
-  private def withGrant[A](user: User, project: ProjectIri)(f: (OntologyResponderV2, ProjectAdminGrant) => Task[A]) =
+  private def withGrant[A](user: User, project: ProjectIri)(
+    f: (SmartIriOntologyResponder, ProjectAdminGrant) => Task[A],
+  ) =
     grantFor(user, project).flatMap(grant => ontologyResponder(f(_, grant)))
 
-  private def asAnythingAdmin[A](f: (OntologyResponderV2, ProjectAdminGrant) => Task[A]) =
+  private def asAnythingAdmin[A](f: (SmartIriOntologyResponder, ProjectAdminGrant) => Task[A]) =
     withGrant(anythingAdminUser, anythingProjectIri)(f)
 
-  private def asImagesAdmin[A](f: (OntologyResponderV2, ProjectAdminGrant) => Task[A]) =
+  private def asImagesAdmin[A](f: (SmartIriOntologyResponder, ProjectAdminGrant) => Task[A]) =
     withGrant(imagesUser01, imagesProjectIri)(f)
 
   /** The anything ontology belongs to the anything project, so a grant for the images project must write nothing. */
-  private def notAllowedWithGrantForAnotherProject[A](f: (OntologyResponderV2, ProjectAdminGrant) => Task[A]) =
+  private def notAllowedWithGrantForAnotherProject[A](f: (SmartIriOntologyResponder, ProjectAdminGrant) => Task[A]) =
     for {
       before <- OntologyTestHelper.lastModificationDate(anythingOntologyIri)
       exit   <- asImagesAdmin(f).exit
@@ -448,7 +442,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
     test("not delete the 'anything' ontology, because it is used in data and in the 'something' ontology") {
       for {
         metadataResponse   <- ontologyResponder(_.getOntologyMetadataForProject(anythingProjectIri))
-        anythingLastModDate = OntologyTestHelper.lastModificationDate(metadataResponse, anythingOntologyIri)
+        anythingLastModDate = lastModificationDate(metadataResponse, anythingOntologyIri)
         exit               <- deleteOntologyAs(anythingOntologyIri, anythingLastModDate, anythingProjectIri).exit
       } yield assertTrue(metadataResponse.ontologies.size == 3) &&
         assert(exit)(
@@ -644,7 +638,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
     ) {
       for {
         metadataResponse   <- ontologyResponder(_.getOntologyMetadataForProject(anythingProjectIri))
-        anythingLastModDate = OntologyTestHelper.lastModificationDate(metadataResponse, anythingOntologyIri)
+        anythingLastModDate = lastModificationDate(metadataResponse, anythingOntologyIri)
         propertyIri         = anythingOntologyIri.makeEntityIri("hasInterestingThing")
         propertyInfoContent = PropertyInfoContentV2(
                                 propertyIri = propertyIri,
@@ -4894,7 +4888,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
 
       for {
         metadataResponse   <- ontologyResponder(_.getOntologyMetadataForProject(anythingProjectIri))
-        anythingLastModDate = OntologyTestHelper.lastModificationDate(metadataResponse, anythingOntologyIri)
+        anythingLastModDate = lastModificationDate(metadataResponse, anythingOntologyIri)
 
         // create the property anything:hasFoafName
         propertyIri: SmartIri                      = anythingOntologyIri.makeEntityIri("hasFoafName")
@@ -5113,12 +5107,19 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
     },
   )
 }
+private def lastModificationDate(r: SmartIriOntologyMetadata, ontologyIri: OntologyIri): Instant =
+  r.toOntologySchema(ApiV2Complex)
+    .ontologies
+    .find(_.ontologyIri == ontologyIri.toComplexSchema)
+    .flatMap(_.lastModificationDate)
+    .getOrElse(throw IllegalStateException(s"$ontologyIri has no last modification date"))
+
 case class LastModRef(private var value: Instant) {
   private def set(newValue: Instant): Instant =
     this.value = newValue
     this.value
 
-  def updateFrom(r: ReadOntologyV2): (Instant, Instant) = {
+  def updateFrom(r: SmartIriOntologyResponse): (Instant, Instant) = {
     val oldValue = value
     val newValue = r
       .toOntologySchema(ApiV2Complex)
@@ -5128,7 +5129,7 @@ case class LastModRef(private var value: Instant) {
     (oldValue, set(newValue))
   }
 
-  def updateFrom(r: ReadOntologyMetadataV2, ontologyIri: OntologyIri): (Instant, Instant) = {
+  def updateFrom(r: SmartIriOntologyMetadata, ontologyIri: OntologyIri): (Instant, Instant) = {
     val oldValue = value
     val onto     = ontologyIri.smartIri.toComplexSchema
     val newValue = r
@@ -5140,7 +5141,7 @@ case class LastModRef(private var value: Instant) {
     (oldValue, set(newValue))
   }
 
-  def updateFrom(r: ReadOntologyMetadataV2): (Instant, Instant) = {
+  def updateFrom(r: SmartIriOntologyMetadata): (Instant, Instant) = {
     val oldValue   = value
     val ontologies = r.toOntologySchema(ApiV2Complex).ontologies
     Predef.assert(ontologies.size == 1, s"Expected exactly one ontology in response, got ${ontologies.size}")

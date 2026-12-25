@@ -17,7 +17,9 @@ import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.*
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheFake
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -70,16 +72,18 @@ class ConstructTransformerSpec extends ZIOSpecDefault {
     IriConverter.layer,
     TestStringFormatter.layer,
     OntologyInferencer.layer,
+    TestDefinitionIris.smartIriViewLayer,
     OntologyCacheFake.emptyCache,
   )
 
-  private val thingIri           = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
-  private val blueThingIri       = "http://www.knora.org/ontology/0001/anything#BlueThing".toSmartIri
-  private val thingWithSeqnumIri = "http://www.knora.org/ontology/0001/anything#ThingWithSeqnum".toSmartIri
+  private val thingClass           = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
+  private val blueThingClass       = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#BlueThing")
+  private val thingWithSeqnumClass = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#ThingWithSeqnum")
+  private val thingIri             = thingClass.value.toSmartIri
 
   private val cacheDataWithSubclasses: OntologyCacheData =
     OntologyCacheFake.emptyData.copy(
-      classToSubclassLookup = Map(thingIri -> Set(thingIri, blueThingIri, thingWithSeqnumIri)),
+      classToSubclassLookup = Map(thingClass -> Set(thingClass, blueThingClass, thingWithSeqnumClass)),
     )
 
   private val specWithSubclasses: Spec[Any, Any] =
@@ -119,6 +123,7 @@ class ConstructTransformerSpec extends ZIOSpecDefault {
       IriConverter.layer,
       TestStringFormatter.layer,
       OntologyInferencer.layer,
+      TestDefinitionIris.smartIriViewLayer,
       OntologyCacheFake.withCache(cacheDataWithSubclasses),
     )
 

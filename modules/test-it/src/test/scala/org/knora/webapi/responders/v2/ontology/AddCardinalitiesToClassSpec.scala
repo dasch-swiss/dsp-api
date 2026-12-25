@@ -20,10 +20,10 @@ import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
-import org.knora.webapi.responders.v2.OntologyResponderV2
+import org.knora.webapi.responders.v2.AddCardinalitiesToClassRequestV2
+import org.knora.webapi.responders.v2.SmartIriOntologyResponder
 import org.knora.webapi.sharedtestdata.SharedTestDataADM
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
-import org.knora.webapi.slice.api.v2.ontologies.AddCardinalitiesToClassRequestV2
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.api.AuthorizationRestService
@@ -35,8 +35,6 @@ import org.knora.webapi.util.OntologyTestHelper
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class AddCardinalitiesToClassSpec extends E2EZSpec {
-
-  private val ontologyResponder = ZIO.serviceWithZIO[OntologyResponderV2]
 
   override val rdfDataObjects: List[RdfDataObject] = List(freetestRdfOntology)
 
@@ -76,7 +74,7 @@ class AddCardinalitiesToClassSpec extends E2EZSpec {
           ZIO.serviceWithZIO[AuthorizationRestService](
             _.authorizeProjectAdminById(TestCandidates.of(SharedTestDataADM.anythingAdminUser), anythingProjectIri),
           )
-        _ <- ontologyResponder(
+        _ <- SmartIriOntologyResponder.use(
                _.addCardinalitiesToClass(
                  AddCardinalitiesToClassRequestV2(
                    classInfoContent = ClassInfoContentV2(

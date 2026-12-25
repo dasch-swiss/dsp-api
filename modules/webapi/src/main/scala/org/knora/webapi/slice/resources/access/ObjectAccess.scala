@@ -27,7 +27,7 @@ import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.api.ProjectAdminGrant
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.access.AccessRequest.*
 
 /**
@@ -36,7 +36,7 @@ import org.knora.webapi.slice.resources.access.AccessRequest.*
  * [[AccessDecision.decide]] and only then calls `write` with a [[Grant]]. The order is fixed here; no caller can
  * reorder it, and a write must not use its grant outside the `write` closure, where the lock no longer holds.
  */
-final class ObjectAccess(loader: ObjectLoader, ontologyRepo: OntologyRepo, projects: KnoraProjectService) {
+final class ObjectAccess(loader: ObjectLoader, ontologyRepo: SmartIriOntologyRepo, projects: KnoraProjectService) {
 
   def within[T, R](caller: User, apiRequestId: UUID, request: AccessRequest[T])(write: Grant[T] => Task[R]): Task[R] =
     refuseAnonymous(caller) *> (request match {
