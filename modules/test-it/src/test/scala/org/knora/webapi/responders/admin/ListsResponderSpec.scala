@@ -358,24 +358,35 @@ class ListsResponderSpec extends E2EZSpec {
           ),
         )
       },
-      test("not reposition a node to another parent node if new position is out of range") {
-        val nodeIri     = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList014")
-        val parentIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
-        val newPosition = Position.unsafeFrom(30)
-        withGrant(anythingAdminUser, anythingProjectIri)(
-          _.nodePositionChangeRequest(
-            nodeIri,
-            ListChangePositionRequest(newPosition, parentIri),
-            _,
-            UUID.randomUUID,
-          ),
-        ).exit.map(
-          assert(_)(
-            E2EZSpec.failsWithMessageEqualTo[BadRequestException](
-              s"Invalid position given, maximum allowed position is = 3.",
-            ),
-          ),
+      test("not reposition a node to another parent node") {
+        val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList014")
+        val current = "http://rdfh.ch/lists/0001/notUsedList01"
+        val others  = Seq(
+          "http://rdfh.ch/lists/0001/notUsedList",
+          "http://rdfh.ch/lists/0001/notUsedList015",
+          "http://rdfh.ch/lists/0001/treeList",
+          "http://rdfh.ch/lists/00FF/526f26ed04",
         )
+        ZIO
+          .foreach(others) { other =>
+            withGrant(anythingAdminUser, anythingProjectIri)(
+              _.nodePositionChangeRequest(
+                nodeIri,
+                ListChangePositionRequest(Position.unsafeFrom(0), ListIri.unsafeFrom(other)),
+                _,
+                UUID.randomUUID,
+              ),
+            ).exit
+          }
+          .map(
+            assert(_)(
+              forall(
+                E2EZSpec.failsWithMessageEqualTo[BadRequestException](
+                  s"The parent node of $nodeIri is $current and cannot be changed.",
+                ),
+              ),
+            ),
+          )
       },
       test("reposition node List014 from position 3 to 1 (shift to right)") {
         val nodeIri     = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList014")
@@ -430,205 +441,45 @@ class ListsResponderSpec extends E2EZSpec {
           )
         }
       },
-      test("reposition node List013 in position 2 of another parent") {
-        val nodeIri      = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList013")
-        val newParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
-        val newPosition  = Position.unsafeFrom(2)
-        val oldParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
-        val parentNode   = withGrant(anythingAdminUser, anythingProjectIri)(
-          _.nodePositionChangeRequest(
-            nodeIri,
-            ListChangePositionRequest(newPosition, newParentIri),
-            _,
-            UUID.randomUUID,
-          ),
-        ).map(_.node)
-        val actual = listsResponder(_.listGetRequestADM(oldParentIri)).flatMap(expectType[ListNodeGetResponseADM])
-
-        (parentNode <*> actual).map { (parentNode: ListNodeADM, actual: ListNodeGetResponseADM) =>
-          /* check children of new parent node */
-          // node must be in children of new parent
-          val isNodeAdd = parentNode.children.exists(child => child.id == nodeIri.value && child.position == 2)
-
-          // last node of new parent must be shifted one place to right
-          val isShifted = parentNode.children.exists(child =>
-            child.id == "http://rdfh.ch/lists/0001/notUsedList03" && child.position == 3,
-          )
-
-          /* check old parent node */
-          // node must not be in children of old parent
-          val oldParentChildren = actual.node.children
-          val isNodeUpdated     = oldParentChildren.exists(child => child.id == nodeIri.value)
-
-          // nodes of old siblings must be shifted to the left.
-          val lastNode = oldParentChildren.last
-
-          assertTrue(
-            parentNode.id == newParentIri.value,
-            parentNode.children.size == 4,
-            isNodeAdd,
-            isShifted,
-            oldParentChildren.size == 4,
-            !isNodeUpdated,
-            lastNode.id == "http://rdfh.ch/lists/0001/notUsedList011",
-            lastNode.position == 3,
-          )
-        }
-      },
-      test("reposition node List015 to the end of another parent's children") {
-        val nodeIri      = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList015")
-        val newParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
-        val oldParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
-        val newPosition  = Position.unsafeFrom(-1)
-
-        val parentNode = withGrant(anythingAdminUser, anythingProjectIri)(
-          _.nodePositionChangeRequest(
-            nodeIri,
-            ListChangePositionRequest(newPosition, newParentIri),
-            _,
-            UUID.randomUUID,
-          ),
-        ).map(_.node)
-
-        val actual = listsResponder(_.listGetRequestADM(oldParentIri))
-          .flatMap(expectType[ListNodeGetResponseADM])
-
-        (parentNode <*> actual).map { (parentNode: ListNodeADM, actual: ListNodeGetResponseADM) =>
-          /* check children of new parent node */
-          val childrenOfNewParent = parentNode.children
-          // node must be in children of new parent
-          val isNodeAdd = childrenOfNewParent.exists(child => child.id == nodeIri.value && child.position == 4)
-          // last node of new parent must have remained in its current position
-          val isShifted = childrenOfNewParent
-            .exists(child => child.id == "http://rdfh.ch/lists/0001/notUsedList03" && child.position == 3)
-          // node must not be in children of old parent
-          val oldParentChildren = actual.node.children
-          val isNodeUpdated     = oldParentChildren.exists(child => child.id == nodeIri.value)
-          assertTrue(
-            parentNode.id == newParentIri.value,
-            childrenOfNewParent.size == 5,
-            isNodeAdd,
-            isShifted,
-            oldParentChildren.size == 3,
-            !isNodeUpdated,
-          )
-        }
-      },
-      test("put List015 back in end of its original parent node") {
-        val nodeIri      = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList015")
-        val newParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
-        val newPosition  = Position.unsafeFrom(-1)
-
-        withGrant(anythingAdminUser, anythingProjectIri)(
-          _.nodePositionChangeRequest(
-            nodeIri,
-            ListChangePositionRequest(newPosition, newParentIri),
-            _,
-            UUID.randomUUID,
-          ),
-        ).map(_.node).map { parentNode =>
-          assertTrue(
-            parentNode.id == newParentIri.value,
-            parentNode.children.size == 4,
-            parentNode.children.exists(child => child.id == nodeIri.value && child.position == 3),
-          )
-        }
-      },
-      test("put List013 back in position 2 of its original parent node") {
-        val nodeIri      = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList013")
-        val newParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
-        val newPosition  = Position.unsafeFrom(2)
-        withGrant(anythingAdminUser, anythingProjectIri)(
-          _.nodePositionChangeRequest(
-            nodeIri,
-            ListChangePositionRequest(newPosition, newParentIri),
-            _,
-            UUID.randomUUID,
-          ),
-        ).map(_.node).map { parentNode =>
-          assertTrue(
-            parentNode.id == newParentIri.value,
-            parentNode.children.size == 5,
-            parentNode.children.exists(child => child.id == nodeIri.value && child.position == 2),
-          )
-        }
-      },
       test("put List011 back in its original place") {
-        val nodeIri      = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList011")
-        val newParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
-        val newPosition  = Position.unsafeFrom(0)
+        val nodeIri     = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList011")
+        val parentIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
+        val newPosition = Position.unsafeFrom(0)
 
         withGrant(anythingAdminUser, anythingProjectIri)(
           _.nodePositionChangeRequest(
             nodeIri,
-            ListChangePositionRequest(newPosition, newParentIri),
+            ListChangePositionRequest(newPosition, parentIri),
             _,
             UUID.randomUUID,
           ),
         ).map(_.node)
           .map(parentNode =>
             assertTrue(
-              parentNode.id == newParentIri.value,
+              parentNode.id == parentIri.value,
               parentNode.children.exists(child => child.id == nodeIri.value && child.position == 0),
             ),
           )
       },
       test("put List014 back in its original position") {
-        val nodeIri      = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList014")
-        val newParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
-        val newPosition  = Position.unsafeFrom(3)
+        val nodeIri     = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList014")
+        val parentIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
+        val newPosition = Position.unsafeFrom(3)
 
         withGrant(anythingAdminUser, anythingProjectIri)(
           _.nodePositionChangeRequest(
             nodeIri,
-            ListChangePositionRequest(newPosition, newParentIri),
+            ListChangePositionRequest(newPosition, parentIri),
             _,
             UUID.randomUUID,
           ),
         ).map(_.node)
           .map(parentNode =>
             assertTrue(
-              parentNode.id == newParentIri.value,
+              parentNode.id == parentIri.value,
               parentNode.children.exists(child => child.id == nodeIri.value && child.position == 3),
             ),
           )
-      },
-      test("reposition node in a position equal to length of new parents children") {
-        val nodeIri      = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList03")
-        val newParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
-        val newPosition  = Position.unsafeFrom(5)
-        withGrant(anythingAdminUser, anythingProjectIri)(
-          _.nodePositionChangeRequest(
-            nodeIri,
-            ListChangePositionRequest(newPosition, newParentIri),
-            _,
-            UUID.randomUUID,
-          ),
-        ).map(_.node)
-          .map(received =>
-            assertTrue(
-              received.id == newParentIri.value,
-              received.children.exists(child => child.id == nodeIri.value && child.position == 5),
-            ),
-          )
-      },
-      test("reposition List014 in position 0 of its sibling which does not have a child") {
-        val nodeIri      = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList014")
-        val newParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList015")
-        val newPosition  = Position.unsafeFrom(0)
-        withGrant(anythingAdminUser, anythingProjectIri)(
-          _.nodePositionChangeRequest(
-            nodeIri,
-            ListChangePositionRequest(newPosition, newParentIri),
-            _,
-            UUID.randomUUID,
-          ),
-        ).map(_.node).map { received =>
-          assertTrue(
-            received.id == newParentIri.value,
-            received.children.exists(child => child.id == nodeIri.value && child.position == 0),
-          )
-        }
       },
     ),
     suite("used to refuse a grant for another project")(
@@ -656,14 +507,6 @@ class ListsResponderSpec extends E2EZSpec {
         val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList02")
         withGrant(rootUser, imagesProjectIri)(_.deleteListItemRequestADM(nodeIri, _, UUID.randomUUID)).exit
           .map(assert(_)(refusedOutsideGrant(nodeIri, imagesProjectIri)))
-      },
-      test("not move a node under a parent node of another project") {
-        val nodeIri        = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList03")
-        val imagesNodeIri  = ListIri.unsafeFrom("http://rdfh.ch/lists/00FF/526f26ed04")
-        val positionChange = ListChangePositionRequest(Position.unsafeFrom(0), imagesNodeIri)
-        withGrant(anythingAdminUser, anythingProjectIri)(
-          _.nodePositionChangeRequest(nodeIri, positionChange, _, UUID.randomUUID),
-        ).exit.map(assert(_)(refusedOutsideGrant(imagesNodeIri, anythingProjectIri)))
       },
     ),
     suite("used to delete list items")(
@@ -711,14 +554,14 @@ class ListsResponderSpec extends E2EZSpec {
           .flatMap(expectType[ChildNodeDeleteResponseADM])
           .map(_.node.children)
           .map { remainingChildren =>
-            // node List015 should still have its child
-            val list015 = remainingChildren.filter(node => node.id == "http://rdfh.ch/lists/0001/notUsedList015").head
+            // node List014 should still have its children
+            val list014 = remainingChildren.filter(node => node.id == "http://rdfh.ch/lists/0001/notUsedList014").head
             assertTrue(
               remainingChildren.size == 4,
               // Tailing children  ==  shifted to left
               remainingChildren.last.position == 3,
-              list015.position == 2,
-              list015.children.size == 1,
+              list014.position == 2,
+              list014.children.size == 2,
             )
           }
       },
@@ -730,9 +573,11 @@ class ListsResponderSpec extends E2EZSpec {
           .map { remainingChildren =>
             val firstChild = remainingChildren.head
             assertTrue(
-              remainingChildren.size == 1,
+              remainingChildren.size == 2,
               firstChild.id == "http://rdfh.ch/lists/0001/notUsedList01",
               firstChild.position == 0,
+              remainingChildren.last.id == "http://rdfh.ch/lists/0001/notUsedList03",
+              remainingChildren.last.position == 1,
             )
           }
       },

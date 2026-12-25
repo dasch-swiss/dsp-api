@@ -133,7 +133,8 @@ final class AdminListsEndpoints(baseEndpoints: BaseEndpoints) {
     .in(jsonBody[ListChangePositionRequest])
     .out(jsonBody[NodePositionChangeResponseADM])
     .description(
-      s"Update a list node's position. $listNodeRequirement",
+      s"Update a list node's position among its siblings. `parentNodeIri` must be the node's current parent; any other " +
+        s"parent is refused with 400, because a node cannot be moved to a different parent. $listNodeRequirement",
     )
 
   val putListsByIri = baseEndpoints

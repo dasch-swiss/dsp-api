@@ -912,7 +912,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-common, webapi-triplestore, webapi-infrastructure, webapi-ontology, webapi-app
     (`config.AppConfig`), webapi-security (`Authenticator`, used by `IngestFetchAssetPermissions`; cyclic with
     webapi-security's use of admin), webapi-api (inverted: the domain imports `slice.api.admin.model.Project`,
-    `UserDto`, `Codecs`, `PagedResponse`), webapi-resources (reach-in: `ListsResponder` imports 13 query classes
+    `UserDto`, `Codecs`, `PagedResponse`), webapi-resources (reach-in: `ListsResponder` imports 12 query classes
     from `slice.resources.repo`, and `LegalInfoService` imports `valuemessages.FileValueV2`), webapi-fair
     (`FairProjectsLive` implements the `FairProjects` port), webapi-search (`ProjectDataGraphsLive` implements the
     `ProjectDataGraphs` port), ingest (in-process: `DspIngestClientLive` runs on ingest's services and
@@ -969,7 +969,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - List persistence queries belong to whichever component owns lists; `ListsResponder` must not import
         `slice.resources.repo.*` query classes, and a list need is met through Resources and Values' contract and a
         gateway here (ADR-0011) - enforcement: review (`REVIEW.md`, cross-context checkbox). Currently violated
-        by 13 imports in `ListsResponder.scala`.
+        by 12 imports in `ListsResponder.scala`.
     - New repo traits ship an in-memory companion at
         `modules/webapi/src/test/.../service/<Name>InMemory.scala` - enforcement: review (`CONVENTIONS.md`
         section Services, `REVIEW.md`). Currently violated by `KnoraGroupRepoInMemory`, defined inside
@@ -1280,14 +1280,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         enforcement: review (`REVIEW.md`, cross-context checkbox). Until then outside callers use
         `ReadResourcesService`, `ResourcesRepo`, `ValueRepo`, `MetadataService` and `ResourceInfoRepo`, not the
         query classes under `slice/resources/repo` - enforcement: docs-only. Existing violations stay under the
-        ratchet: `ListsResponder` (13 list-node queries), `StandoffResponderV2` and
+        ratchet: `ListsResponder` (12 list-node queries), `StandoffResponderV2` and
         `StandoffMappingService` (`GetMappingQuery`, `CreateNewMappingQuery`, `MappingElement`),
         `SearchResponderV2` (`GetResourcesByClassInProjectPrequery`, `SearchResultResourcesQuery`) and
         `OntologyModule` (wires `ValueRepo.layer`).
     - `slice/resources/repo` holds only Resource and Value queries; list-node and standoff-mapping queries
         belong to the Data Model context - enforcement: docs-only. Currently violated by
         `CreateListNodeQuery`, `DeleteNodeQuery`, `UpdateListInfoQuery`, `UpdateNodePositionQuery`,
-        `ChangeParentNodeQuery`, `GetListNodeQuery` (also used in-component by `ResourceUtilV2`),
+        `GetListNodeQuery` (also used in-component by `ResourceUtilV2`),
         `GetListNodeWithChildrenQuery`, `GetParentNodeQuery`,
         `IsListInUseQuery`, `IsNodeUsedQuery`, `ListNodeExistsQuery`, `AskListNameInProjectExistsQuery`,
         `DeleteListNodeCommentsQuery`, `GetMappingQuery` and `CreateNewMappingQuery`.
