@@ -1,5 +1,5 @@
 import { provideRouter } from '@angular/router';
-import { Constants, PermissionsData, ReadUser } from '@dasch-swiss/dsp-js';
+import { PermissionsData, ReadUser } from '@dasch-swiss/dsp-js';
 import { UserService } from '@dasch-swiss/vre/core/session';
 import { of } from 'rxjs';
 
@@ -16,14 +16,7 @@ export const makeReadUser = (partial: Partial<ReadUser> = {}): ReadUser =>
     ...partial,
   }) as ReadUser;
 
-export const makeSystemAdminUser = (): ReadUser =>
-  makeReadUser({
-    permissions: {
-      groupsPerProject: {
-        [Constants.SystemProjectIRI]: [Constants.SystemAdminGroupIRI],
-      },
-    } as PermissionsData,
-  });
+export const makeSystemAdminUser = (): ReadUser => makeReadUser({ systemAdmin: true });
 
 export const makeUserServiceStub = (partial: Partial<UserService> = {}): Partial<UserService> => ({
   isSysAdmin$: of(false),
