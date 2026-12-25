@@ -74,8 +74,8 @@ Scala 3, ZIO 2, Tapir, zio-json, Bazel. Package root: `org.knora.webapi` (new co
 - At the API boundary (admin / v2): `ZIO.fromEither(X.from(iri)).mapError(BadRequestException.apply)`. In v3, map the failure to the endpoint's typed `V3ErrorInfo` variant instead of `BadRequestException`.
 - **No `unsafeFrom` in RestServices or responders**, and **never `.die` on `X.from(...)` failures** — a malformed client IRI is a 400, not a 500.
 - Layer-specific failure mapping (`BadRequestException` in RestServices, domain errors in services, `InconsistentRepositoryDataException` in repos): see `docs/development/iri-handling.md`.
-- For a fixed IRI in main code, use the ready value in `SmartIris`; never convert a constant with `.toSmartIri`: see `docs/development/iri-handling.md`.
-- V3 endpoints: only SmartIri-backed IRIs (ontology, resource-class, property/value IRIs, which have schema-dependent representations) are accepted as `IriDto` and converted via `IriConverter` in the RestService. Simple IRIs (`ProjectIri`, `UserIri`, `ResourceIri`, `ValueIri`, …) use the typed value object directly in the endpoint definition: see `docs/development/v3-iri-handling.md`.
+- For a fixed IRI in main code, use the ready value in `KnownIris` (typed definition IRIs) or `SmartIris`; never convert a constant with `.toSmartIri`: see `docs/development/iri-handling.md`.
+- V3 endpoints: only definition IRIs (ontology, class, property, which have schema-dependent representations) are accepted as `IriDto` and read via `RequestIris` in the RestService. Simple IRIs (`ProjectIri`, `UserIri`, `ResourceIri`, `ValueIri`, …) use the typed value object directly in the endpoint definition: see `docs/development/v3-iri-handling.md`.
 
 ### Error handling
 

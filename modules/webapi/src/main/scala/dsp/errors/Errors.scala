@@ -13,7 +13,7 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.PermissionIri
 import org.knora.webapi.slice.admin.domain.service.KnoraUserService.Errors.UserServiceError
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.DefinitionRef
 
 /*
 
@@ -126,10 +126,10 @@ object ForbiddenException {
  */
 case class NotFoundException(message: String) extends RequestRejectedException(message)
 object NotFoundException {
-  val notFound: NotFoundException                   = NotFoundException("The requested data was not found")
-  def notFound(iri: ProjectIri): NotFoundException  = NotFoundException(s"The project $iri was not found")
-  def notfound(iri: OntologyIri): NotFoundException = NotFoundException(
-    s"The requested ontology ${iri.toComplexSchema.toIri} was not found",
+  val notFound: NotFoundException                     = NotFoundException("The requested data was not found")
+  def notFound(iri: ProjectIri): NotFoundException    = NotFoundException(s"The project $iri was not found")
+  def notfound(iri: DefinitionRef): NotFoundException = NotFoundException(
+    s"The requested ontology ${iri.shortName} was not found",
   )
   def from(iri: GroupIri): NotFoundException =
     NotFoundException(s"Group $iri was not found")

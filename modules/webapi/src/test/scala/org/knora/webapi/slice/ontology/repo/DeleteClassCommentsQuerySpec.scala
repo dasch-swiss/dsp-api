@@ -13,11 +13,8 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class DeleteClassCommentsQuerySpec extends ZIOSpecDefault {
@@ -28,9 +25,7 @@ class DeleteClassCommentsQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
-  private val testClassIri = ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing".toSmartIri)
+  private val testClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
   private val testLmd      = LastModificationDate.from(Instant.parse("2024-01-15T10:30:00Z"))
 
   override def spec: Spec[TestEnvironment, Any] = suite("DeleteClassCommentsQuerySpec")(
@@ -57,7 +52,7 @@ class DeleteClassCommentsQuerySpec extends ZIOSpecDefault {
     },
     test("should produce correct query for different ontology") {
       val differentClassIri =
-        ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#Book".toSmartIri)
+        ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#Book")
       val differentLmd = LastModificationDate.from(Instant.parse("2024-06-20T14:45:30Z"))
 
       for {

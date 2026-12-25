@@ -33,8 +33,12 @@ import org.knora.webapi.slice.api.v3.resources.ResourcesRestServiceV3
 import org.knora.webapi.slice.api.v3.resources.ResourcesServerEndpointsV3
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.api.RequestIris
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.domain.service.SmartIriBridge
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.repo.service.ResourcesRepo
 import org.knora.webapi.slice.resources.service.BatchEditService
 import org.knora.webapi.slice.resources.service.ReadResourcesService
@@ -50,9 +54,13 @@ object ApiV3Module {
     AuthorizationRestService &
     ExportService &
     IriConverter &
+    DefinitionIriConverter &
+    RequestIris &
+    SmartIriBridge &
     KnoraProjectService &
     OntologyCache &
     OntologyRepo &
+    SmartIriOntologyRepo &
     ProjectDataImportService &
     ProjectMigrationExportService &
     ProjectMigrationImportService &

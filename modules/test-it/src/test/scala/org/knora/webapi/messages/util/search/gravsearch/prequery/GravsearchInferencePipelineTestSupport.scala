@@ -42,7 +42,7 @@ import org.knora.webapi.responders.v2.SearchResponderV2Live
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.ProjectDataGraphsLive
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 
 /**
  * Shared by [[GravsearchToPrequeryTransformerE2ESpec]] and [[GravsearchToCountPrequeryTransformerE2ESpec]]:
@@ -92,7 +92,7 @@ object GravsearchInferencePipelineTestSupport {
     limitResultsToProject: Option[ProjectIri] = None,
   ): ZIO[
     AppConfig & QueryTraverser & GravsearchTypeInspectionRunner & OntologyInferencer & InferenceOptimizationService &
-      OntologyRepo & KnoraProjectService,
+      SmartIriOntologyRepo & KnoraProjectService,
     Throwable,
     SelectQuery,
   ] = for {
@@ -141,9 +141,9 @@ object GravsearchInferencePipelineTestSupport {
     constructClause: ConstructClause,
     limitResultsToProject: Option[ProjectIri],
     inputWhere: WhereClause,
-  ): ZIO[OntologyRepo & KnoraProjectService, Throwable, Option[LuceneScope]] =
+  ): ZIO[SmartIriOntologyRepo & KnoraProjectService, Throwable, Option[LuceneScope]] =
     for {
-      ontologyRepo   <- ZIO.service[OntologyRepo]
+      ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
       projectService <- ZIO.service[KnoraProjectService]
       scope          <- SearchResponderV2Live.deriveLuceneScope(
                  ontologyRepo,

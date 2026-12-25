@@ -13,18 +13,16 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality
-import org.knora.webapi.messages.v2.responder.ontologymessages.PredicateInfoV2
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.common.domain.LanguageCode.EN
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.Predicate
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -36,51 +34,47 @@ class CreateClassQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val testOntologyIri: OntologyIri =
-    OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri)
-  private val testClassIri: SmartIri =
-    testOntologyIri.makeClass("TestClass").smartIri
+    OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything")
+  private val testClassIri: ClassIri =
+    ClassIri.unsafeFrom(s"$testOntologyIri#TestClass")
   private val testLastModificationDate: Instant =
     Instant.parse("2023-08-01T10:30:00Z")
 
-  private val testClassDefWithCardinalities = ClassInfoContentV2(
+  private val testClassDefWithCardinalities = ClassDefinition(
     classIri = testClassIri,
     predicates = Map(
-      "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri ->
-        PredicateInfoV2(
-          predicateIri = "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri,
+      KnownIris.Rdfs.Label ->
+        Predicate(
+          predicateIri = KnownIris.Rdfs.Label,
           objects = Seq(StringLiteralV2.from("""Test "Class"""", EN)),
         ),
-      "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri ->
-        PredicateInfoV2(
-          predicateIri = "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri,
+      KnownIris.Rdfs.Comment ->
+        Predicate(
+          predicateIri = KnownIris.Rdfs.Comment,
           objects = Seq(StringLiteralV2.from("""A test "class"""", EN)),
         ),
     ),
-    subClassOf = Set("http://www.knora.org/ontology/knora-base#Resource".toSmartIri),
+    subClassOf = Set(ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#Resource")),
     directCardinalities = Map(
-      "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri ->
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText") ->
         OwlCardinality.KnoraCardinalityInfo(cardinality = Cardinality.ExactlyOne, guiOrder = Some(1)),
-      "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri ->
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger") ->
         OwlCardinality.KnoraCardinalityInfo(cardinality = Cardinality.ZeroOrOne),
     ),
-    ontologySchema = InternalSchema,
   )
 
-  private val testClassDefWithoutCardinalities = ClassInfoContentV2(
+  private val testClassDefWithoutCardinalities = ClassDefinition(
     classIri = testClassIri,
     predicates = Map(
-      "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri ->
-        PredicateInfoV2(
-          predicateIri = "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri,
+      KnownIris.Rdfs.Label ->
+        Predicate(
+          predicateIri = KnownIris.Rdfs.Label,
           objects = Seq(StringLiteralV2.from("Simple Test Class", EN)),
         ),
     ),
-    subClassOf = Set("http://www.knora.org/ontology/knora-base#Resource".toSmartIri),
+    subClassOf = Set(ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#Resource")),
     directCardinalities = Map.empty,
-    ontologySchema = InternalSchema,
   )
 
   override def spec: Spec[TestEnvironment & Scope, Any] = suite("CreateClassQuerySpec")(

@@ -17,12 +17,12 @@ import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.repo.LicenseRepo
 import org.knora.webapi.slice.admin.repo.service.KnoraProjectRepoLive
 import org.knora.webapi.slice.common.StandoffMappingIri
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
-import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoServiceLive
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
+import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoServiceLive
 import org.knora.webapi.store.iiif.impl.SipiServiceMock
 import org.knora.webapi.store.triplestore.TestDatasetBuilder.emptyDataset
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -136,7 +136,6 @@ class StandoffMappingServiceLiveSpec extends ZIOSpecDefault {
     AppConfig.layer,
     CacheManager.layer,
     emptyDataset,
-    IriConverter.layer,
     KnoraProjectRepoLive.layer,
     KnoraProjectService.layer,
     LicenseRepo.layer,
@@ -144,6 +143,7 @@ class StandoffMappingServiceLiveSpec extends ZIOSpecDefault {
     OntologyRepoLive.layer,
     SipiServiceMock.layer,
     StandoffEntityInfoServiceLive.layer,
+    TestDefinitionIris.smartIriViewLayer,
     StandoffMappingServiceLive.layer,
     TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,

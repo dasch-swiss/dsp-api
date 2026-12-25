@@ -10,7 +10,7 @@ import zio.UIO
 import zio.ZIO
 import zio.ZLayer
 
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 

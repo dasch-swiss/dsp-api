@@ -40,8 +40,8 @@ import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ExactlyOne
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ZeroOrOne
-import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.access.AccessRequest.CreateResource
 import org.knora.webapi.slice.resources.access.Grant
 import org.knora.webapi.slice.resources.access.NewResource
@@ -62,11 +62,11 @@ import org.knora.webapi.slice.resources.service.ValueContentValidator
 
 final class CreateResourceV2Handler(
   iriService: IriService,
-  ontologyCacheHelpers: OntologyCacheHelpers,
+  entityInfoService: SmartIriEntityInfoService,
   resourcesRepo: ResourcesRepo,
   resourceUtilV2: ResourceUtilV2,
   permissionUtilADM: PermissionUtilADM,
-  ontologyRepo: OntologyRepo,
+  ontologyRepo: SmartIriOntologyRepo,
   permissionsResponder: PermissionsResponder,
   valueValidator: ValueContentValidator,
   readResources: ReadResourcesService,
@@ -133,7 +133,7 @@ final class CreateResourceV2Handler(
 
     resourceClassOntologyIri = createResourceRequestV2.createResource.resourceClassIri.ontologyIri
     resourceClassProjectIri <- ontologyRepo
-                                 .findById(resourceClassOntologyIri)
+                                 .findById(resourceClassOntologyIri.smartIri)
                                  .map(_.flatMap(_.projectIri))
                                  .someOrFail(BadRequestException(s"Ontology $resourceClassOntologyIri not found"))
 
@@ -168,7 +168,7 @@ final class CreateResourceV2Handler(
       // Get the definitions of the resource class and its properties, as well as of the classes of all
       // resources that are link targets.
       resourceClassEntityInfoResponse <-
-        ontologyCacheHelpers.getEntityInfoResponseV2(
+        entityInfoService.getEntityInfos(
           classIris = linkTargetClasses.values.toSet + internalCreateResource.resourceClassIri,
         )
 
@@ -177,7 +177,7 @@ final class CreateResourceV2Handler(
                                            )
 
       propertyEntityInfoResponse <-
-        ontologyCacheHelpers.getEntityInfoResponseV2(
+        entityInfoService.getEntityInfos(
           propertyIris = resourceClassInfo.knoraResourceProperties,
         )
 

@@ -7,11 +7,13 @@ package org.knora.webapi.slice.ontology.repo
 
 import zio.*
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.store.triplestoremessages.LanguageTaggedStringLiteralV2
 import org.knora.webapi.slice.api.v2.ontologies.LabelOrComment
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object ChangePropertyLabelsOrCommentsQuery {
@@ -24,11 +26,11 @@ object ChangePropertyLabelsOrCommentsQuery {
     lastModificationDate: LastModificationDate,
   ): UIO[Update] =
     Clock.instant.map { now =>
-      val ontology = Iri.unsafeFrom(propertyIri.ontologyIri.toInternalSchema.toIri)
-      val property = Iri.unsafeFrom(propertyIri.toInternalSchema.toIri)
+      val ontology = Iri.unsafeFrom(propertyIri.ontologyIri.value)
+      val property = Iri.unsafeFrom(propertyIri.value)
       // A link property's link value property carries the same labels/comments,
       // so its old values are replaced alongside the property's own.
-      val linkValueProp     = maybeLinkValuePropertyIri.map(iri => Iri.unsafeFrom(iri.toInternalSchema.toIri))
+      val linkValueProp     = maybeLinkValuePropertyIri.map(iri => Iri.unsafeFrom(iri.value))
       val labelOrCommentIri = Iri.unsafeFrom(labelOrComment.toString) // rdfs:label or rdfs:comment
       val previousDate      = Literal.dateTime(lastModificationDate.value)
       val currentDate       = Literal.dateTime(now)

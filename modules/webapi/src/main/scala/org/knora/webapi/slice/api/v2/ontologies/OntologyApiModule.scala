@@ -14,7 +14,10 @@ import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.api.ApiDefinitionMaker
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.ontology.domain.service.CardinalityService
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
@@ -24,6 +27,9 @@ object OntologyApiModule { self =>
     // format: off
     AuthorizationRestService &
     AppConfig &
+    ApiDefinitionMaker &
+    DefinitionIriConverter &
+    RequestIris &
     BaseEndpoints &
     CardinalityService &
     IriConverter &

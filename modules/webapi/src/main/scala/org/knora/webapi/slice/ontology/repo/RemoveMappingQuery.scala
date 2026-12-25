@@ -8,10 +8,11 @@ package org.knora.webapi.slice.ontology.repo
 import zio.*
 
 import java.time.Instant
+import scala.language.strictEquality
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.EntityIri
+import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.ontology.domain.model.OntologyMappingExternalIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -37,7 +38,7 @@ object RemoveMappingQuery {
 
   def build(
     ontologyIri: OntologyIri,
-    subjectIri: SmartIri,
+    subjectIri: EntityIri,
     predicate: MappingPredicate,
     externalObjectIri: OntologyMappingExternalIri,
   ): UIO[Update] =
@@ -45,13 +46,13 @@ object RemoveMappingQuery {
 
   private def buildUpdate(
     ontologyIri: OntologyIri,
-    subjectIri: SmartIri,
+    subjectIri: EntityIri,
     predicate: MappingPredicate,
     externalObjectIri: OntologyMappingExternalIri,
     now: Instant,
   ): Update = {
-    val ontology    = Iri.unsafeFrom(ontologyIri.toInternalSchema.toIri)
-    val subject     = Iri.unsafeFrom(subjectIri.toInternalSchema.toIri)
+    val ontology    = Iri.unsafeFrom(ontologyIri.value)
+    val subject     = Iri.unsafeFrom(subjectIri.value)
     val external    = Iri.unsafeFrom(externalObjectIri.value)
     val currentDate = Literal.dateTime(now)
 

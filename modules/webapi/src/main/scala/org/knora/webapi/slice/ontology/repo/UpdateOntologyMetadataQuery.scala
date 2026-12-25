@@ -8,10 +8,12 @@ package org.knora.webapi.slice.ontology.repo
 import eu.timepit.refined.types.string.NonEmptyString
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.SparqlGenerationException
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 /**
@@ -30,7 +32,7 @@ object UpdateOntologyMetadataQuery {
       .die(SparqlGenerationException("At least one of newLabel or newComment must be provided."))
       .when(newLabel.isEmpty && newComment.isEmpty) *>
       Clock.instant.map { now =>
-        val ontology     = Iri.unsafeFrom(ontologyIri.toInternalSchema.toIri)
+        val ontology     = Iri.unsafeFrom(ontologyIri.value)
         val previousDate = Literal.dateTime(lastModificationDate.value)
         val currentDate  = Literal.dateTime(now)
         val label        = newLabel.map(Literal.string)

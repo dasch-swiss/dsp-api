@@ -14,7 +14,7 @@ import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.common.ResourceIri
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 
 object CheckObjectClassConstraints {
 
@@ -37,7 +37,7 @@ object CheckObjectClassConstraints {
     entityInfo: EntityInfoGetResponseV2,
     clientResourceIDs: Map[IRI, String],
     resourceIdForErrorMsg: IRI,
-    ontologyRepo: OntologyRepo,
+    ontologyRepo: SmartIriOntologyRepo,
   ): Task[Unit] =
     for {
       propertyInfo      <- ZIO.succeed(entityInfo.propertyInfoMap(propertyIri))
@@ -116,7 +116,7 @@ object CheckObjectClassConstraints {
     propertyIri: SmartIri,
     entityInfo: EntityInfoGetResponseV2,
     propertyInfo: ReadPropertyInfoV2,
-    ontologyRepo: OntologyRepo,
+    ontologyRepo: SmartIriOntologyRepo,
   ): Task[List[SmartIri]] = {
     // * Represents an OWL property definition as returned in an API response.
     // Get the property's object class constraint. If this is a link value property, we want the object
@@ -135,7 +135,7 @@ object CheckObjectClassConstraints {
           )
           .orElseFail(objectTypeMissing(propertyInfoLinked.entityInfoContent.propertyIri))
 
-      objectConstraintInfos <- ontologyRepo.findDirectSubclassesBy(objectConstraint.toInternalIri)
+      objectConstraintInfos <- ontologyRepo.findDirectSubclassesBy(objectConstraint)
       // `findDirectSubclassesBy` already includes the class itself (a class is a subclass of itself in
       // the ontology cache), so prepending `objectConstraint` would list it twice.
     } yield (objectConstraint +: objectConstraintInfos.map(_.entityInfoContent.classIri)).distinct

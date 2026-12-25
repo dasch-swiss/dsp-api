@@ -9,14 +9,16 @@ import zio.Task
 import zio.ZIO
 import zio.ZLayer
 
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import scala.language.strictEquality
+
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.Unbounded
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
 import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanSetCardinalityCheckResult
 import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanSetCardinalityCheckResult.SubclassCheckFailure
 import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanSetCardinalityCheckResult.SuperClassCheckFailure
@@ -40,7 +42,7 @@ trait CardinalityService {
    * '''error''' a [[Throwable]] indicating that something went wrong,
    */
   def canSetCardinality(
-    classIri: ResourceClassIri,
+    classIri: ClassIri,
     propertyIri: PropertyIri,
     newCardinality: Cardinality,
   ): Task[Either[List[CanSetCardinalityCheckResult.Failure], CanSetCardinalityCheckResult.Success.type]]
@@ -68,7 +70,7 @@ object ChangeCardinalityCheckResult {
 
     case object Success extends Success with CanSetCardinalityCheckResult
 
-    trait Failure extends ChangeCardinalityCheckResult.Failure with CanSetCardinalityCheckResult
+    trait Failure extends ChangeCardinalityCheckResult.Failure with CanSetCardinalityCheckResult derives CanEqual
 
     final case class SuperClassCheckFailure(superClasses: List[InternalIri])
         extends CanSetCardinalityCheckResult.Failure {
@@ -96,32 +98,26 @@ final case class CardinalityServiceLive(
   private val tripleStore: TriplestoreService,
   private val predicateRepository: PredicateRepository,
   private val ontologyRepo: OntologyRepo,
-  private val iriConverter: IriConverter,
 ) extends CardinalityService {
 
   private case class CheckCardinalitySubject(
-    classIri: ResourceClassIri,
+    classIri: ClassIri,
     propertyIri: PropertyIri,
     newCardinality: Cardinality,
   )
 
   override def canSetCardinality(
-    classIri: ResourceClassIri,
+    classIri: ClassIri,
     propertyIri: PropertyIri,
     newCardinality: Cardinality,
   ): Task[Either[List[CanSetCardinalityCheckResult.Failure], CanSetCardinalityCheckResult.Success.type]] =
-    ZIO.ifZIO(isPartOfKnoraOntology(classIri.toInternalIri))(
-      onTrue = ZIO.left(List(CanSetCardinalityCheckResult.KnoraOntologyCheckFailure)),
-      onFalse = doCanSetCheck(CheckCardinalitySubject(classIri, propertyIri, newCardinality)),
-    )
+    if writeProtectedOntologies.contains(classIri.ontologyIri) then
+      ZIO.left(List(CanSetCardinalityCheckResult.KnoraOntologyCheckFailure))
+    else doCanSetCheck(CheckCardinalitySubject(classIri, propertyIri, newCardinality))
 
-  private val knoraAdminAndBaseOntologies = Seq(
-    "http://www.knora.org/ontology/knora-base",
-    "http://www.knora.org/ontology/knora-admin",
-  ).map(InternalIri.apply)
+  private val writeProtectedOntologies = Set(KnownIris.KnoraBase.Ontology, KnownIris.KnoraAdmin.Ontology)
 
-  private def isPartOfKnoraOntology(classIri: InternalIri): Task[Boolean] =
-    iriConverter.getOntologyIriFromClassIri(classIri).map(knoraAdminAndBaseOntologies.contains)
+  private def toInternalIri(classIri: ClassIri): InternalIri = InternalIri(classIri.value)
 
   private def doCanSetCheck(
     check: CheckCardinalitySubject,
@@ -150,14 +146,14 @@ final case class CardinalityServiceLive(
       for {
         subclasses   <- ontologyRepo.findAllSubclassesBy(check.classIri)
         superClasses <-
-          ontologyRepo.findAllSuperClassesBy(subclasses.map(_.resourceClassIri), upToClass = check.classIri)
+          ontologyRepo.findAllSuperClassesBy(subclasses.map(_.classIri), upToClass = check.classIri)
       } yield subclasses ::: superClasses
     val subclassCardinalityIsNotIncluded = (other: Cardinality) => other.isNotIncludedIn(check.newCardinality)
     canSetCheckFor(subclasses, check.propertyIri, subclassCardinalityIsNotIncluded, SubclassCheckFailure.apply)
   }
 
   private def canSetCheckFor(
-    getClasses: Task[List[ReadClassInfoV2]],
+    getClasses: Task[List[ClassInfo]],
     propertyIri: PropertyIri,
     predicate: Cardinality => Boolean,
     errorFactory: List[InternalIri] => CanSetCardinalityCheckResult.Failure,
@@ -172,17 +168,17 @@ final case class CardinalityServiceLive(
   private def filterPropertyCardinalityIsCompatible(
     propertyIri: PropertyIri,
     predicate: Cardinality => Boolean,
-  ): List[ReadClassInfoV2] => Task[List[InternalIri]] = { classes =>
+  ): List[ClassInfo] => Task[List[InternalIri]] = { classes =>
     for {
-      classesInfo            <- ZIO.succeed(classes.map(_.entityInfoContent))
+      classesInfo            <- ZIO.succeed(classes.map(_.definition))
       classesAndCardinalities =
-        classesInfo.flatMap(it => getCardinalityForProperty(it, propertyIri).map(c => (it.classIri.toInternalIri, c)))
+        classesInfo.flatMap(it => getCardinalityForProperty(it, propertyIri).map(c => (toInternalIri(it.classIri), c)))
       filteredClasses = classesAndCardinalities.filter { case (_, cardinality) => predicate.apply(cardinality) }
     } yield filteredClasses.map { case (classIri, _) => classIri }
   }
 
-  private def getCardinalityForProperty(classInfo: ClassInfoContentV2, propertyIri: PropertyIri): Option[Cardinality] =
-    classInfo.directCardinalities.get(propertyIri.toInternalSchema).map(_.cardinality)
+  private def getCardinalityForProperty(definition: ClassDefinition, propertyIri: PropertyIri): Option[Cardinality] =
+    definition.directCardinalities.get(propertyIri).map(_.cardinality)
 
   private def checkIsCurrentCardinalityIncludedOrPersistentEntitiesAreCompatible(
     check: CheckCardinalitySubject,
@@ -198,7 +194,7 @@ final case class CardinalityServiceLive(
         } else {
           Left(
             List(
-              CanSetCardinalityCheckResult.CurrentClassFailure(check.classIri.toInternalIri :: nonCompliantInstances),
+              CanSetCardinalityCheckResult.CurrentClassFailure(toInternalIri(check.classIri) :: nonCompliantInstances),
             ),
           )
         },
@@ -206,7 +202,7 @@ final case class CardinalityServiceLive(
 
   private def checkIsCurrentCardinalityIncluded(check: CheckCardinalitySubject) =
     for {
-      classMaybe        <- ontologyRepo.findClassBy(check.classIri).map(_.map(_.entityInfoContent))
+      classMaybe        <- ontologyRepo.findClassBy(check.classIri).map(_.map(_.definition))
       currentCardinality = classMaybe.flatMap(getCardinalityForProperty(_, check.propertyIri)).getOrElse(Unbounded)
       isIncluded         = currentCardinality.isIncludedIn(check.newCardinality)
     } yield isIncluded
@@ -215,7 +211,7 @@ final case class CardinalityServiceLive(
     check: CheckCardinalitySubject,
   ): Task[List[InternalIri]] =
     for {
-      subclassIris           <- ontologyRepo.findAllSubclassesBy(check.classIri).map(_.map(_.resourceClassIri))
+      subclassIris           <- ontologyRepo.findAllSubclassesBy(check.classIri).map(_.map(_.classIri))
       instancesAndTheirUsage <-
         predicateRepository.getCountForPropertyUsedNumberOfTimesWithClasses(
           check.propertyIri,
@@ -224,7 +220,7 @@ final case class CardinalityServiceLive(
       nonCompliantInstances = instancesAndTheirUsage.filter { case (_, count) =>
                                 !check.newCardinality.isCountIncluded(count)
                               }.map(_._1)
-    } yield nonCompliantInstances.map(_.toInternalIri)
+    } yield nonCompliantInstances
 }
 
 object CardinalityService {

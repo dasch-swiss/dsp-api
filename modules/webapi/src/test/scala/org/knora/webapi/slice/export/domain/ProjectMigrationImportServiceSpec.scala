@@ -42,6 +42,7 @@ import org.knora.webapi.slice.admin.domain.service.*
 import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoLive
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
 import org.knora.webapi.slice.common.domain.LanguageCode
+import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
@@ -182,7 +183,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
     def refreshCache(): Task[OntologyCacheData] = refreshCacheCalled.set(true).as(OntologyCacheData.Empty)
     def getCacheData: UIO[OntologyCacheData]    = ZIO.succeed(OntologyCacheData.Empty)
     def loadFailureAfter(
-      ontologyIri: org.knora.webapi.slice.common.KnoraIris.OntologyIri,
+      ontologyIri: OntologyIri,
       update: TriplestoreService.Queries.Update,
     ): Task[Option[String]] = ZIO.none
   }

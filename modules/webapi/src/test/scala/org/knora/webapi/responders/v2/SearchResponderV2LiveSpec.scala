@@ -47,12 +47,13 @@ import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.OtelSetup
-import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
-import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoServiceLive
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
+import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.slice.search.FulltextBreadthGuard
 import org.knora.webapi.slice.search.ports.ProjectDataGraphs
@@ -129,9 +130,9 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     override def compact(): Task[Boolean]                                                         = refuse("compact")
   }
 
-  private type Deps = AppConfig & ConstructResponseUtilV2 & OntologyCacheHelpers & QueryTraverser & OntologyInferencer &
-    GravsearchTypeInspectionRunner & InferenceOptimizationService & StringFormatter & IriConverter &
-    ConstructTransformer & OntologyRepo & Tracing
+  private type Deps = AppConfig & ConstructResponseUtilV2 & SmartIriEntityInfoService & QueryTraverser &
+    OntologyInferencer & GravsearchTypeInspectionRunner & InferenceOptimizationService & StringFormatter &
+    IriConverter & ConstructTransformer & SmartIriOntologyRepo & Tracing
 
   /**
    * The live responder over the anything and incunabula ontologies, whose own triplestore refuses and records every
@@ -238,9 +239,9 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     limitToProject: Option[ProjectIri],
     limitToResourceClass: Option[ResourceClassIri],
     port: ProjectDataGraphs = projectGraphs,
-  ): ZIO[OntologyRepo, Throwable, (String, List[Option[DataGraphs]])] =
+  ): ZIO[SmartIriOntologyRepo, Throwable, (String, List[Option[DataGraphs]])] =
     for {
-      ontologyRepo <- ZIO.service[OntologyRepo]
+      ontologyRepo <- ZIO.service[SmartIriOntologyRepo]
       runs         <- Ref.make(List.empty[Option[DataGraphs]])
       result       <- SearchResponderV2Live.withSearchScope(
                   ontologyRepo,
@@ -405,7 +406,6 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     KnoraProjectService.layer,
     LicenseRepo.layer,
     ListsResponder.layer,
-    OntologyCacheHelpers.layer,
     OntologyCacheLive.layer,
     OntologyInferencer.layer,
     OntologyRepoLive.layer,
@@ -414,6 +414,7 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     ProjectService.layer,
     QueryTraverser.layer,
     StandoffEntityInfoServiceLive.layer,
+    TestDefinitionIris.smartIriViewLayer,
     StandoffMappingServiceFake.layer,
     StandoffTagUtilV2Live.layer,
     TestStringFormatter.layer,

@@ -18,7 +18,7 @@ import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ResourceUtilV2Spec extends E2EZSpec {
@@ -28,7 +28,7 @@ class ResourceUtilV2Spec extends E2EZSpec {
   override val rdfDataObjects: List[RdfDataObject] = List(anythingRdfData)
 
   private def property(name: String) =
-    ZIO.serviceWithZIO[OntologyRepo](
+    ZIO.serviceWithZIO[SmartIriOntologyRepo](
       _.findProperty(PropertyIri.unsafeFrom(s"http://www.knora.org/ontology/0001/anything#$name".toSmartIri))
         .someOrFail(new AssertionError(s"$name not found"))
         .map(_.entityInfoContent),

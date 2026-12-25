@@ -16,20 +16,14 @@ import java.time.Instant
 import scala.jdk.CollectionConverters.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ReparentDescriptionPropertyQuerySpec extends ZIOSpecDefault {
 
-  private given StringFormatter = TestStringFormatter.instance
-
   private val graphIri              = "http://www.knora.org/ontology/0001/anything"
   private val property: PropertyIri =
-    OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri).makeProperty("hasNote")
+    PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasNote")
   private val lmd = Instant.parse("2023-08-01T10:30:00Z")
 
   private val ontologyData =

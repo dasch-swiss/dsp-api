@@ -466,8 +466,8 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
           created == StatusCode.Ok,
           single.code == StatusCode.BadRequest,
           replaced.code == StatusCode.BadRequest,
-          replaced.body.merge.contains(s"$ontologyIri#$used"),
-          !replaced.body.merge.contains(s"$ontologyIri#$unused"),
+          replaced.body.merge.contains(s"4445/$ontologyName:$used"),
+          !replaced.body.merge.contains(s"4445/$ontologyName:$unused"),
           emptied.code == StatusCode.BadRequest,
           createdAgain == StatusCode.Ok,
         )
@@ -525,8 +525,8 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
           replaced                      <- putCardinalities(ontologyIri, subClassName, List(used), lmd)
         } yield assertTrue(
           refused.code == StatusCode.BadRequest,
-          refused.body.merge.contains(s"$ontologyIri#$used"),
-          !refused.body.merge.contains(s"$ontologyIri#${used}Value"),
+          refused.body.merge.contains(s"4449/$ontologyName:$used"),
+          !refused.body.merge.contains(s"4449/$ontologyName:${used}Value"),
           replaced.code == StatusCode.Ok,
           replaced.body.merge.contains(s"$ontologyName:${used}Value"),
           !replaced.body.merge.contains(unused),

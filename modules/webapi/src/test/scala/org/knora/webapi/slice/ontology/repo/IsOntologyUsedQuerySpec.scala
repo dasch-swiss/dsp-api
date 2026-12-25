@@ -9,19 +9,16 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class IsOntologyUsedQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
-  private val ontologyGraphIri: SmartIri = "http://www.knora.org/ontology/0001/anything".toSmartIri
-  private val propertyIri: SmartIri      = "http://www.knora.org/ontology/0001/anything#hasText".toSmartIri
-  private val classIri: SmartIri         = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
+  private val ontologyGraphIri: OntologyIri = OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything")
+  private val propertyIri: PropertyIri      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText")
+  private val classIri: ClassIri            = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
 
   override def spec: Spec[TestEnvironment, Any] = suite("IsOntologyUsedQuery")(
     test("looks for properties and classes in the data and in other ontologies") {

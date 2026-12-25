@@ -128,69 +128,19 @@ a parameter of type `ApiV2Schema`. For examples, see [Content Wrappers](content-
 
 Ontologies are stored only in the internal schema, and are converted on the fly
 to external schemas. For each external schema, there is a Scala object in
-`org.knora.webapi.messages.v2.responder.ontologymessages` that provides rules
-for this conversion:
+`org.knora.webapi.slice.ontology.api` that provides rules for this conversion:
 
-- `KnoraApiV2SimpleTransformationRules` for the API v2 simple schema
-- `KnoraApiV2WithValueObjectsTransformationRules` for the API v2 complex schema
+- `SimpleOntologyRules` for the API v2 simple schema
+- `ComplexOntologyRules` for the API v2 complex schema
 
-Since these are Scala objects rather than classes, they are initialised before
-the Akka `ActorSystem` starts, and therefore need a special instance of
-Knora's `StringFormatter` class (see [Smart IRIs](smart-iris.md#implementation)).
-
-Each of these rule objects implements this trait:
-
-```scala
-/**
-  * A trait for objects that provide rules for converting an ontology from the internal schema to an external schema.
-  * * See also [[OntologyConstants.CorrespondingIris]].
-  */
-trait OntologyTransformationRules {
-    /**
-      * The metadata to be used for the transformed ontology.
-      */
-    val ontologyMetadata: OntologyMetadataV2
-
-    /**
-      * Properties to remove from the ontology before converting it to the target schema.
-      * See also [[OntologyConstants.CorrespondingIris]].
-      */
-    val internalPropertiesToRemove: Set[SmartIri]
-
-    /**
-      * Classes to remove from the ontology before converting it to the target schema.
-      */
-    val internalClassesToRemove: Set[SmartIri]
-
-    /**
-      * After the ontology has been converted to the target schema, these cardinalities must be
-      * added to the specified classes.
-      */
-    val externalCardinalitiesToAdd: Map[SmartIri, Map[SmartIri, KnoraCardinalityInfo]]
-
-    /**
-      * Classes that need to be added to the ontology after converting it to the target schema.
-      */
-    val externalClassesToAdd: Map[SmartIri, ReadClassInfoV2]
-
-    /**
-      * Properties that need to be added to the ontology after converting it to the target schema.
-      * See also [[OntologyConstants.CorrespondingIris]].
-      */
-    val externalPropertiesToAdd: Map[SmartIri, ReadPropertyInfoV2]
-}
-```
+Both implement the trait `ApiOntologyRules`. It names the internal classes and properties to remove before the
+conversion, and the classes, properties and cardinalities to add after it. The renamed entities are in
+`OntologyConstants.CorrespondingIris`.
 
 These rules are applied to `knora-base` as well as to user-created ontologies.
 For example, `knora-base:Resource` has different cardinalities depending on its
 schema (`knora-api:Resource` has an additional cardinality on `knora-api:hasIncomingLink`),
 and this is therefore also true of its user-created subclasses. The transformation
-is implemented:
-
-- In the implementations of the `toOntologySchema` method in classes defined in
-  `OntologyMessagesV2.scala`: `ReadOntologyV2`, `ReadClassInfoV2`, `ClassInfoContentV2`,
-  `PropertyInfoContentV2`, and `OntologyMetadataV2`.
-- In `OntologyResponderV2.getEntityInfoResponseV2`, which handles requests for
-  specific ontology entities. If the requested entity is hard-coded in a transformation
-  rule, this method returns the hard-coded external entity, otherwise it returns the relevant
-  internal entity.
+is implemented in `ApiDefinitionMaker`, which makes the definitions of an API schema (`ApiOntology`, `ApiClass`,
+`ApiProperty`) from the internal ones. `ApiOntologyJsonLd` renders them. `OntologyCacheHelpers` answers requests for single
+entities: one that is hard-coded in the rules is returned as it is, any other is made from its internal definition.

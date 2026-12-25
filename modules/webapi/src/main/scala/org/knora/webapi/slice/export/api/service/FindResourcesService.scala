@@ -15,7 +15,7 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
@@ -40,7 +40,7 @@ final case class FindResourcesServiceLive(
   private val projectService: KnoraProjectService,
   private val triplestore: TriplestoreService,
   private val constructResponseUtilV2: ConstructResponseUtilV2,
-  private val ontologyRepo: OntologyRepo,
+  private val ontologyRepo: SmartIriOntologyRepo,
 ) extends FindResourcesService {
   def findResources(
     project: KnoraProject,

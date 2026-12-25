@@ -293,4 +293,4 @@ When adding or modifying v3 endpoints that accept IRI parameters, follow the two
 described in `docs/development/v3-iri-handling.md`:
 
 - **Simple IRIs** (e.g. `ProjectIri`, `UserIri`): use the typed value object directly in endpoints.
-- **SmartIri-backed IRIs** (ontology, class, property IRIs): accept as `IriDto` in endpoints, convert via `IriConverter` in the RestService.
+- **Definition IRIs** (ontology, class, property IRIs): accept as `IriDto` in endpoints, read via `RequestIris` in the RestService.
