@@ -157,7 +157,6 @@ export class MembershipComponent implements OnDestroy, OnChanges {
       .filter(
         p =>
           p.id !== Constants.SystemProjectIRI &&
-          p.id !== Constants.DefaultSharedOntologyIRI &&
           user.projects!.every(userProject => (userProject.id as unknown as string) !== p.id)
       )
       .map(p => ({

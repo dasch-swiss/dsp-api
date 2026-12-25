@@ -679,8 +679,8 @@ export class DataModelEditorService implements DataModelEditor {
   }
 
   /**
-   * Which of the properties are link value properties. A property of another ontology, a shared one or another of the
-   * project's, is not defined in the class's ontology, so its definition is read from its own.
+   * Which of the properties are link value properties. A property of another of the project's ontologies is
+   * not defined in the class's ontology, so its definition is read from its own.
    */
   private _linkValueProperties(ontology: ReadOntology, propertyIris: string[]): Observable<Set<string>> {
     const ontologyOf = (iri: string) => iri.split(Constants.HashDelimiter)[0];
