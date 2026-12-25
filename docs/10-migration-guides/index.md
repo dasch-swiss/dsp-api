@@ -91,6 +91,17 @@ a request that lacks one of them is answered with `400 Bad Request`.
 Use `GET /v2/ontologies/canreplacecardinalities/{classIri}?propertyIri={propertyIri}&newCardinality=[0-1|1|1-n|0-n]`
 as described [in the ontology documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
 
+### v41 to v42: List nodes keep their parent
+
+`PUT /admin/lists/{nodeIri}/position` only changes the position of a list node among its siblings.
+It no longer moves a node to a different parent, in the same list or in another one.
+A request whose `parentNodeIri` is not the node's current parent is answered with `400 Bad Request`, and nothing is changed.
+
+Requests that reorder nodes under the same parent stay the same: send the current parent as `parentNodeIri`.
+To have a node under a different parent, create a new node there and delete the old one, if it is not in use.
+
+For more information, see [the lists api documentation](../03-endpoints/api-admin/lists.md#repositioning-a-child-node).
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.

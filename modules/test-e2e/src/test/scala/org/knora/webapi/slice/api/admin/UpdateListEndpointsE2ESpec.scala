@@ -186,31 +186,23 @@ class UpdateListEndpointsE2ESpec extends E2EZSpec {
           .map(_.node)
           .map(node => assertTrue(node.id == parentNodeIri.value))
       },
-      test("update parent and position of the child node") {
-        val parentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
-        val nodeIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList015")
-        TestApiClient
-          .putJson[NodePositionChangeResponseADM, ListChangePositionRequest](
-            uri"/admin/lists/$nodeIri/position",
-            ListChangePositionRequest(Position.unsafeFrom(2), parentIri),
-            anythingAdminUser,
-          )
+      test("return bad request when the given parent is not the child node's current parent") {
+        val currentParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
+        val otherParentIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
+        val nodeIri          = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList015")
+        val currentChildren  = TestApiClient
+          .getJson[ListNodeGetResponseADM](uri"/admin/lists/$currentParentIri", anythingAdminUser)
           .flatMap(_.assert200)
-          .map(_.node)
-          .map(node => assertTrue(node.id == parentIri.value))
-      },
-      test("reposition child node to end of another parent's children") {
-        val parentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
-        val nodeIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList015")
-        TestApiClient
-          .putJson[NodePositionChangeResponseADM, ListChangePositionRequest](
-            uri"/admin/lists/$nodeIri/position",
-            ListChangePositionRequest(Position.unsafeFrom(-1), parentIri),
-            anythingAdminUser,
-          )
-          .flatMap(_.assert200)
-          .map(_.node)
-          .map(node => assertTrue(node.id == parentIri.value))
+          .map(_.node.children.map(child => (child.id, child.position)))
+        for {
+          before   <- currentChildren
+          response <- TestApiClient.putJson[NodePositionChangeResponseADM, ListChangePositionRequest](
+                        uri"/admin/lists/$nodeIri/position",
+                        ListChangePositionRequest(Position.unsafeFrom(2), otherParentIri),
+                        anythingAdminUser,
+                      )
+          after <- currentChildren
+        } yield assertTrue(response.code == StatusCode.BadRequest, before.nonEmpty, after == before)
       },
     ),
     suite("updating basic list information")(
