@@ -8,8 +8,8 @@
 - `GET: /admin/groups/<groupIri>` : return single group identified by [IRI]
 - `POST: /admin/groups` : create a new group
 - `PUT: /admin/groups/<groupIri>` : update groups's basic information
-- `PUT: /admin/groups/<groupIri>/status` : update group's status
-- `DELETE: /admin/groups/<groupIri>` : delete group (set status to false)
+- `PUT: /admin/groups/<groupIri>/status` : **deprecated**, update group's status
+- `DELETE: /admin/groups/<groupIri>` : **deprecated**, delete group (set status to false)
 
 **Member Operations:**
 
@@ -94,6 +94,10 @@ specified by the `id` in the request body as below:
 
 ### Change Group Status
 
+!!! warning
+    This route is deprecated and will be removed on **1 March 2027**.
+    See [the migration guide](../../10-migration-guides/index.md#deactivating-groups).
+
 - Required permission: SystemAdmin / ProjectAdmin (of the group's project)
 - Changeable information: `status`
 - Remark: Deleting a group, removes all members from the group.
@@ -107,6 +111,10 @@ specified by the `id` in the request body as below:
 ```
 
 ### Delete Group
+
+!!! warning
+    This route is deprecated and will be removed on **1 March 2027**.
+    See [the migration guide](../../10-migration-guides/index.md#deactivating-groups).
 
 - Required permission: SystemAdmin / ProjectAdmin (of the group's project)
 - Remark: The same as changing the groups `status` to
