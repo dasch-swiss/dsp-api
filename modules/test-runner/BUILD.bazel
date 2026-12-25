@@ -1,4 +1,4 @@
-load("//tools/scalafmt:defs.bzl", "scala_library")
+load("//tools/scalafmt:defs.bzl", "scala_junit_test", "scala_library")
 
 # DspZTestJUnitRunner: the custom JUnit runner scala_junit_test uses to run ZIO Test specs. Kept
 # in its own leaf module (zio-test + junit only, no webapi) so every test module can depend on it
@@ -9,6 +9,19 @@ scala_library(
     srcs = glob(["src/main/scala/**/*.scala"]),
     visibility = ["//visibility:public"],
     deps = [
+        "@maven//:dev_zio_zio_3",
+        "@maven//:dev_zio_zio_test_3",
+        "@maven//:junit_junit",
+    ],
+)
+
+scala_junit_test(
+    name = "test",
+    srcs = glob(["src/test/scala/**/*.scala"]),
+    format = True,
+    suffixes = ["Spec"],
+    deps = [
+        ":test-runner",
         "@maven//:dev_zio_zio_3",
         "@maven//:dev_zio_zio_test_3",
         "@maven//:junit_junit",

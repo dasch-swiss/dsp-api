@@ -2493,6 +2493,8 @@ status: planned
     - `test-runner` is intentionally a separate near-zero-dependency module and must not be folded into
         testkit, or the `testkit -> webapi -> {bagit,jwt,shacl-validator}` cycle returns - enforcement:
         structure.
+    - A spec fails when anything in its run fails, also in its setup or teardown -
+        enforcement: test (`DspZTestJUnitRunnerSpec`).
     - Every spec is a class annotated `@RunWith(classOf[DspZTestJUnitRunner])`. rules_scala's test discovery
         (`DiscoveredTestSuite.containsTests`) keeps only classes with `@RunWith` or JUnit `@Test` methods, so a
         spec without the annotation is skipped silently - enforcement: review (`CONVENTIONS.md` section Testing
