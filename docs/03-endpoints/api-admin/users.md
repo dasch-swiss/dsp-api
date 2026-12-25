@@ -45,6 +45,10 @@
     - All other users: for getting only the public properties (`givenName` and `familyName`)
 - GET:`/admin/users/[iri | email | username ]/<identifier>`
 
+A user object in a response has the boolean `systemAdmin`, which says whether the user is a system admin, wherever the
+user's `permissions` are filled in. Where they are not, because the caller gets only the public properties, the field is
+left out: a missing `systemAdmin` means "not disclosed", not `false`.
+
 ### Create user
 
 - Required permission:

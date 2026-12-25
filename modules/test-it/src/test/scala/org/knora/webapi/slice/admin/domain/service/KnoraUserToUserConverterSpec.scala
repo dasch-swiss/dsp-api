@@ -66,7 +66,21 @@ class KnoraUserToUserConverterSpec extends E2EZSpec {
         )
         for {
           actual <- knoraUserToUserConverter(_.toUser(user))
-        } yield assertTrue(actual.permissions == SharedTestDataADM2.rootUser.permissionData)
+        } yield assertTrue(
+          actual.permissions == SharedTestDataADM2.rootUser.permissionData,
+          actual.systemAdmin.contains(true),
+        )
+      },
+      test("say that a member of the SystemAdmin group is a system admin, whatever the stored flag") {
+        val user = createDummyUser(
+          Chunk.empty,
+          Chunk(KnoraGroupRepo.builtIn.SystemAdmin.id.value),
+          SystemAdmin.IsNotSystemAdmin,
+          Chunk.empty,
+        )
+        for {
+          actual <- knoraUserToUserConverter(_.toUser(user))
+        } yield assertTrue(actual.isSystemAdmin, actual.systemAdmin.contains(true))
       },
       test("return the permissions profile (multi group user)") {
         val user = createDummyUser(
@@ -77,7 +91,10 @@ class KnoraUserToUserConverterSpec extends E2EZSpec {
         )
         for {
           actual <- knoraUserToUserConverter(_.toUser(user))
-        } yield assertTrue(actual.permissions == SharedTestDataADM2.multiuserUser.permissionData)
+        } yield assertTrue(
+          actual.permissions == SharedTestDataADM2.multiuserUser.permissionData,
+          actual.systemAdmin.contains(false),
+        )
       },
       test("return the permissions profile (incunabula project admin user)") {
         val user =
