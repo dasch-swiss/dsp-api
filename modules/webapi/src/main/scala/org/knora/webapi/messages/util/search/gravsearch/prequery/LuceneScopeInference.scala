@@ -59,7 +59,7 @@ object LuceneScopeInference {
    * OPTIONAL, MINUS or FILTER NOT EXISTS restricts nothing and is ignored.
    *
    * @param mainResource the CONSTRUCT clause's main resource variable; any other variable's types are ignored.
-   * @param classGraph   the data graph of a class's project; `None` for a built-in, shared or unknown class.
+   * @param classGraph   the data graph of a class's project; `None` for a built-in or unknown class.
    */
   def infer(
     inputWhere: Seq[QueryPattern],

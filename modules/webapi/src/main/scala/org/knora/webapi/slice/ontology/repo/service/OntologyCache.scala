@@ -56,7 +56,7 @@ object OntologyCache {
   private val lateRefreshLimit: Duration = 2.minutes
 
   /**
-   * Checks a class definition to ensure that it doesn't refer to any non-shared ontologies in other projects.
+   * Checks a class definition to ensure that it doesn't refer to any ontologies of other projects.
    *
    * @param cache    the ontology cache data.
    * @param classDef the class definition.
@@ -73,7 +73,7 @@ object OntologyCache {
 
   /**
    * Checks a reference between an ontology entity and another ontology entity to see if the target
-   * is in a non-shared ontology in another project.
+   * is in an ontology of another project.
    *
    * @param ontologyCacheData the ontology cache data.
    * @param sourceEntityIri   the entity whose definition contains the reference.
@@ -94,16 +94,16 @@ object OntologyCache {
       val targetOntologyMetadata = ontologyCacheData.ontologies(targetOntologyIri).ontologyMetadata
 
       if (sourceOntologyMetadata.projectIri != targetOntologyMetadata.projectIri) {
-        if (!(targetOntologyIri.isKnoraBuiltInDefinitionIri || targetOntologyIri.isKnoraSharedDefinitionIri)) {
+        if (!targetOntologyIri.isKnoraBuiltInDefinitionIri) {
           errorFun(
-            s"Entity $sourceEntityIri refers to entity $targetEntityIri, which is in a non-shared ontology that belongs to another project",
+            s"Entity $sourceEntityIri refers to entity $targetEntityIri, which is in an ontology that belongs to another project",
           )
         }
       }
     }
 
   /**
-   * Checks a property definition to ensure that it doesn't refer to any other non-shared ontologies.
+   * Checks a property definition to ensure that it doesn't refer to any ontologies of other projects.
    *
    * @param ontologyCacheData the ontology cache data.
    * @param propertyDef       the property definition.
@@ -114,7 +114,7 @@ object OntologyCache {
     propertyDef: PropertyInfoContentV2,
     errorFun: String => Nothing,
   ): Unit = {
-    // Ensure that the property isn't a subproperty of any property in a non-shared ontology in another project.
+    // Ensure that the property isn't a subproperty of any property in an ontology of another project.
 
     for (subPropertyOf <- propertyDef.subPropertyOf) {
       checkOntologyReferenceInEntity(
@@ -125,7 +125,7 @@ object OntologyCache {
       )
     }
 
-    // Ensure that the property doesn't have subject or object constraints pointing to a non-shared ontology in another project.
+    // Ensure that the property doesn't have subject or object constraints pointing to an ontology of another project.
 
     propertyDef.getPredicateIriObject(SmartIris.KnoraBase.SubjectClassConstraint) match {
       case Some(subjectClassConstraint) =>
@@ -153,7 +153,7 @@ object OntologyCache {
   }
 
   /**
-   * Checks references between ontologies to ensure that they do not refer to non-shared ontologies in other projects.
+   * Checks references between ontologies to ensure that they do not refer to ontologies of other projects.
    *
    * @param ontologyCacheData the ontology cache data.
    */

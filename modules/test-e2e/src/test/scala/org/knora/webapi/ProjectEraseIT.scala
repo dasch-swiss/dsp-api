@@ -214,7 +214,6 @@ class ProjectEraseIT extends E2EZSpec {
             req      = CreateOntologyRequestV2(
                     "test",
                     project.id,
-                    false,
                     "some label",
                     None,
                     UUID.randomUUID(),

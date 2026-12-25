@@ -59,10 +59,7 @@ object KnoraProject {
     given Schema[ProjectIri]                               = Schema.string.description("IRI for a project.")
 
     private val BuiltInProjects: Seq[String] =
-      Seq(
-        "http://www.knora.org/ontology/knora-admin#SystemProject",
-        "http://www.knora.org/ontology/knora-admin#DefaultSharedOntologiesProject",
-      )
+      Seq("http://www.knora.org/ontology/knora-admin#SystemProject")
 
     /**
      * Explanation of the project IRI regex:
@@ -102,11 +99,15 @@ object KnoraProject {
    *
    * @param value the valid shortcode.
    */
-  final case class Shortcode private (override val value: String) extends StringValue
+  final case class Shortcode private (override val value: String) extends StringValue {
+    def isBlocked: Boolean = this == Shortcode.Blocked
+  }
 
   object Shortcode extends StringValueCompanion[Shortcode] {
 
     private val shortcodeRegex: Regex = "^\\p{XDigit}{4}$".r
+
+    private val Blocked: Shortcode = Shortcode("0000")
 
     def from(value: String): Either[String, Shortcode] = value match {
       case value if shortcodeRegex.matches(value.toUpperCase) => Right(Shortcode(value.toUpperCase()))
@@ -122,9 +123,8 @@ object KnoraProject {
     private val shortnameRegex: Regex = "^[a-zA-Z][a-zA-Z0-9_-]{2,19}$".r
 
     def from(value: String): Either[String, Shortname] = value match {
-      case _ if value.isEmpty                             => Left("Shortname cannot be empty.")
-      case _ if value == "DefaultSharedOntologiesProject" => Right(Shortname(value))
-      case _                                              => shortnameRegex.findFirstIn(value).toRight(s"Shortname is invalid: $value").map(Shortname.apply)
+      case _ if value.isEmpty => Left("Shortname cannot be empty.")
+      case _                  => shortnameRegex.findFirstIn(value).toRight(s"Shortname is invalid: $value").map(Shortname.apply)
     }
   }
 

@@ -126,7 +126,7 @@ final case class CardinalityHandler(
           )
           .fold(e => throw e.head, v => v)
 
-      // Check that the class definition doesn't refer to any non-shared ontologies in other projects.
+      // Check that the class definition doesn't refer to any ontologies of other projects.
       _ <- ZIO.attempt(
              OntologyCache.checkOntologyReferencesInClassDef(
                cacheData,
@@ -271,7 +271,7 @@ final case class CardinalityHandler(
           )
           .fold(e => throw e.head, v => v)
 
-      // Check that the class definition doesn't refer to any non-shared ontologies in other projects.
+      // Check that the class definition doesn't refer to any ontologies of other projects.
       _ <- ZIO.attempt(
              OntologyCache.checkOntologyReferencesInClassDef(
                cacheData,

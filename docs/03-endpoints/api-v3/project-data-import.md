@@ -163,9 +163,6 @@ The data import also validates against shapes generated from the project ontolog
 - a link to a resource of the wrong class
 - a list value whose node does not exist, is a root node, or is not in the list of the property
 
-Shared ontologies are not supported. Resources of shared classes, and of project classes that subclass shared classes,
-fail validation.
-
 The presence of at least one project ontology is checked synchronously at trigger time
 (`409 project_ontologies_missing`, see [Key Behaviors](#key-behaviors)). The task also re-checks it as a backstop
 before validation.

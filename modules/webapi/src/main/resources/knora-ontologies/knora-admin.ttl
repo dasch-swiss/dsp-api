@@ -540,16 +540,6 @@
     :hasSelfJoinEnabled "false"^^xsd:boolean .
 
 
-### http://www.knora.org/ontology/knora-admin#SharedOntologiesProject
-:DefaultSharedOntologiesProject
-    rdf:type            :knoraProject ;
-    rdfs:comment        "The default project for shared ontologies."@en ;
-    :projectShortname   "DefaultSharedOntologiesProject" ;
-    :projectShortcode   "0000" ;
-    :projectLongname    "Knora Default Shared Ontologies Project" ;
-    :projectDescription "Knora Shared Ontologies Project"@en ;
-    :hasSelfJoinEnabled "false"^^xsd:boolean .
-
 #
 ##
 ### Permission Class Properties

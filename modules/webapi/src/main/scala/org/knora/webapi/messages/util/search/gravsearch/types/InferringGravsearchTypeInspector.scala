@@ -1667,10 +1667,10 @@ final class InferringGravsearchTypeInspector(
 object InferringGravsearchTypeInspector {
   val layer = ZLayer.derive[InferringGravsearchTypeInspector]
 
-  // A DSP ontology class IRI on any host: /ontology/[shared/][<shortcode>/]<name>[/simple]/v2#<class>.
+  // A DSP ontology class IRI on any host: /ontology/[<shortcode>/]<name>[/simple]/v2#<class>.
   // Only correct as "another server" because this server's class IRIs are Knora entity IRIs and never get here.
   private val DspOntologyClassIriOfAnyHost: Regex =
-    """^https?://[^/]+/ontology/(?:shared/)?(?:\p{XDigit}{4}/)?[^/#]+(?:/simple)?/v2#.+$""".r
+    """^https?://[^/]+/ontology/(?:\p{XDigit}{4}/)?[^/#]+(?:/simple)?/v2#.+$""".r
 
   private def notAClassOfThisServer(classIri: SmartIri): String =
     if (DspOntologyClassIriOfAnyHost.matches(classIri.toString))

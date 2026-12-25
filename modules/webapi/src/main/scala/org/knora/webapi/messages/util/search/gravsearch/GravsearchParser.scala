@@ -649,7 +649,9 @@ object GravsearchParser {
         case sparqlVar: algebra.Var => makeEntityFromVar(sparqlVar)
 
         case functionCall: algebra.FunctionCall =>
-          val functionIri = IriRef(functionCall.getURI.toSmartIri)
+          val functionIri = IriRef(
+            functionCall.getURI.toSmartIriWithErr(throw GravsearchException(s"Invalid IRI: ${functionCall.getURI}")),
+          )
 
           val args: Seq[Entity] = functionCall.getArgs.asScala
             .map(arg => makeFilterExpression(arg))

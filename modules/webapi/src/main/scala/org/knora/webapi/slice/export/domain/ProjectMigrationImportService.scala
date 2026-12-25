@@ -326,6 +326,7 @@ final class ProjectMigrationImportService(
     shortcode <- ZIO
                    .fromEither(projectResource.objectString(KnoraAdmin.ProjectShortcode, Shortcode.from))
                    .mapError(e => new RuntimeException(s"$e in admin.nq"))
+    _ <- projectService.ensureShortcodeIsNotBlocked(shortcode)
     // Check shortcode doesn't already exist
     existsByShortcode <- projectService.findByShortcode(shortcode)
     _                 <- ZIO.when(existsByShortcode.isDefined)(

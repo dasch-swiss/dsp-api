@@ -218,6 +218,36 @@ class ProjectMigrationImportValidatorSpec extends ZIOSpecDefault {
           validate(nq).map(result => assertTrue(result.isLeft))
         }
       },
+      test("accepts an ontology with isShared set to false, which existing data contains") {
+        val nq = validOntologyNq +
+          s"""<$OntologyGraph> <${KnoraBase}isShared> "false"^^<$XsdBoolean> <$OntologyGraph> .
+             |""".stripMargin
+        ZIO.scoped {
+          validate(nq).map(result => assertTrue(result.isRight))
+        }
+      },
+      test("rejects an ontology with isShared set to true") {
+        checkAll(Gen.fromIterable(Seq("true", "1"))) { isShared =>
+          val nq = validOntologyNq +
+            s"""<$OntologyGraph> <${KnoraBase}isShared> "$isShared"^^<$XsdBoolean> <$OntologyGraph> .
+               |""".stripMargin
+          ZIO.scoped {
+            validate(nq).map(result =>
+              assertTrue(result.left.exists(_.getMessage.contains("Shared ontologies are not supported"))),
+            )
+          }
+        }
+      },
+      test("rejects an ontology with the IRI of a shared ontology") {
+        checkAll(Gen.fromIterable(Seq("shared/test", "shared/9999/test"))) { path =>
+          val nq = validOntologyNq.replace(OntologyGraph, s"http://www.knora.org/ontology/$path")
+          ZIO.scoped {
+            validate(nq).map(result =>
+              assertTrue(result.left.exists(_.getMessage.contains("Shared ontologies are not supported"))),
+            )
+          }
+        }
+      },
     ),
     suite("ResourceClassShape")(
       test("rejects resource class missing rdfs:label") {
@@ -2347,10 +2377,10 @@ class ProjectMigrationImportValidatorSpec extends ZIOSpecDefault {
 
   private val resourceClassShapeSuite = {
     // The generated resource class shape allows exactly the project's resource classes and the built-in classes
-    // that a project may instantiate. Shared ontologies are not loaded, as in production.
+    // that a project may instantiate.
     val ShapeMessage = "must be a knora-base:ListNode, an owl:Ontology, or a resource of a class defined in the project"
 
-    val SharedClass  = "http://www.knora.org/ontology/shared/sharedtest#SharedThing"
+    val ForeignClass = "http://www.knora.org/ontology/0001/anything#Thing"
     val ProjectClass = s"$OntologyGraph#TestThing"
     val Resource1    = "http://rdfh.ch/9999/thing001"
     val Resource2    = "http://rdfh.ch/9999/thing002"
@@ -2428,7 +2458,7 @@ class ProjectMigrationImportValidatorSpec extends ZIOSpecDefault {
         "rejects a resource of a built-in class that is not allowed",
         bulkResourceNq(Resource1, KnoraBase + "Representation"),
       ),
-      rejected("rejects a resource of a shared class", bulkResourceNq(Resource1, SharedClass)),
+      rejected("rejects a resource of another project's class", bulkResourceNq(Resource1, ForeignClass)),
       accepted("accepts a project with a list", bulkResourceNq(Resource1, ProjectClass) + rootListNq),
       rejected("rejects a resource-IRI node typed as a list node", listNodeResourceNq),
       rejected("rejects a resource-IRI node typed as an ontology", ontologyResourceNq),

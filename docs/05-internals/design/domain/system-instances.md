@@ -69,10 +69,6 @@ classDiagram
   class SystemProject {
 
   }
-  class DefaultSharedOntologiesProject {
-
-  }
 %% Relationships
   Project <|-- SystemProject
-  Project <|-- DefaultSharedOntologiesProject
 ```

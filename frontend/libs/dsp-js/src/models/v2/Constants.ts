@@ -186,7 +186,6 @@ export class Constants {
   static OntologyName = `${Constants.KnoraApiV2 + Constants.HashDelimiter}ontologyName`;
 
   static KnoraAdmin = 'http://www.knora.org/ontology/knora-admin';
-  static DefaultSharedOntologyIRI = `${Constants.KnoraAdmin + Constants.HashDelimiter}DefaultSharedOntologiesProject`;
   static SystemProjectIRI = `${Constants.KnoraAdmin + Constants.HashDelimiter}SystemProject`;
 
   static UnknownUserGroupIRI = `${Constants.KnoraAdmin + Constants.HashDelimiter}UnknownUser`;

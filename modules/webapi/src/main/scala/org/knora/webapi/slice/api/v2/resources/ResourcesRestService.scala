@@ -167,10 +167,11 @@ final case class ResourcesRestService(
     direction: GraphDirection,
     excludeProperty: Option[IriDto],
   ): Task[(RenderedResponse, MediaType)] = for {
-    excludeProperty <- ZIO.foreach(excludeProperty.map(_.value))(iriConverter.asSmartIri)
-    resIri          <- parseResourceIri(resourceIri)
-    result          <- resourcesService.getGraphDataResponseV2(resIri, depth, direction, excludeProperty, user)
-    response        <- renderer.render(result, formatOptions)
+    excludeProperty <-
+      ZIO.foreach(excludeProperty.map(_.value))(iriConverter.asSmartIri).mapError(BadRequestException.apply)
+    resIri   <- parseResourceIri(resourceIri)
+    result   <- resourcesService.getGraphDataResponseV2(resIri, depth, direction, excludeProperty, user)
+    response <- renderer.render(result, formatOptions)
   } yield response
 
   def getResourceAsTeiV2(user: User)(
@@ -180,7 +181,7 @@ final case class ResourcesRestService(
     gravsearchTemplateIri: Option[IriDto],
     headerXSLTIri: Option[IriDto],
   ) = for {
-    textProp           <- iriConverter.asSmartIri(textProperty.value)
+    textProp           <- iriConverter.asSmartIri(textProperty.value).mapError(BadRequestException.apply)
     resIri             <- parseResourceIri(resourceIri)
     mapping             = mappingIri.map(_.value)
     gravsearchTemplate <- ZIO.foreach(gravsearchTemplateIri)(parseResourceIri)

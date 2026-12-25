@@ -1991,13 +1991,6 @@ case class OntologyMetadataV2(
       None
     }
 
-    val isSharedStatement: Option[(IRI, JsonLDBoolean)] =
-      if (ontologyIri.isKnoraSharedDefinitionIri && targetSchema == ApiV2Complex) {
-        Some(KnoraApiV2Complex.IsShared -> JsonLDBoolean(true))
-      } else {
-        None
-      }
-
     val isBuiltInStatement: Option[(IRI, JsonLDBoolean)] =
       if (ontologyIri.isKnoraBuiltInDefinitionIri && targetSchema == ApiV2Complex) {
         Some(KnoraApiV2Complex.IsBuiltIn -> JsonLDBoolean(true))
@@ -2027,6 +2020,6 @@ case class OntologyMetadataV2(
     Map(
       JsonLDKeywords.ID   -> JsonLDString(ontologyIri.toString),
       JsonLDKeywords.TYPE -> JsonLDString(OntologyConstants.Owl.Ontology),
-    ) ++ projectIriStatement ++ labelStatement ++ commentStatement ++ lastModDateStatement ++ isSharedStatement ++ isBuiltInStatement
+    ) ++ projectIriStatement ++ labelStatement ++ commentStatement ++ lastModDateStatement ++ isBuiltInStatement
   }
 }

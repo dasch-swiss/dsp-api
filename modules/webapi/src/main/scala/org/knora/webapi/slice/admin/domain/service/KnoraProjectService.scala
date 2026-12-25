@@ -6,6 +6,7 @@
 package org.knora.webapi.slice.admin.domain.service
 
 import zio.Chunk
+import zio.IO
 import zio.NonEmptyChunk
 import zio.Task
 import zio.ZIO
@@ -63,6 +64,7 @@ final case class KnoraProjectService(
     withProjectFromDb(project.id)(p => projectRepo.save(p.copy(resourceDescriptionsEnabled = enabled)))
 
   def createProject(req: ProjectCreateRequest): Task[KnoraProject] = for {
+    _            <- ensureShortcodeIsNotBlocked(req.shortcode)
     _            <- ensureShortcodeIsUnique(req.shortcode)
     _            <- ensureShortnameIsUnique(req.shortname)
     descriptions <- toNonEmptyChunk(req.description)
@@ -104,6 +106,12 @@ final case class KnoraProjectService(
       .fail(new IllegalArgumentException("Descriptions may not be empty"))
       .when(descriptions.isEmpty)
       .as(NonEmptyChunk.fromIterable(descriptions.head, descriptions.tail))
+
+  def ensureShortcodeIsNotBlocked(shortcode: Shortcode): IO[BadRequestException, Unit] =
+    ZIO
+      .fail(BadRequestException(s"The shortcode '${shortcode.value}' is blocked and cannot be used for a project"))
+      .when(shortcode.isBlocked)
+      .unit
 
   private def ensureShortcodeIsUnique(shortcode: Shortcode) =
     projectRepo
