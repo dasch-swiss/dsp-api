@@ -17,6 +17,9 @@
 
 ## Group Operations
 
+A group whose `status` is `false` is deactivated. It gives its members no rights,
+neither through administrative permissions nor on resources and values.
+
 ### Create Group
 
 - Required permission: SystemAdmin / ProjectAdmin (of the project in the request)
@@ -68,7 +71,9 @@ specified by the `id` in the request body as below:
 ### Update group information
 
 - Required permission: SystemAdmin / ProjectAdmin (of the group's project)
-- Changeable information: `name`, `descriptions`, `selfjoin`
+- Changeable information: `name`, `descriptions`, `status`, `selfjoin`
+- Remark: Setting `status` to `false` deactivates the group. Its members stay in the group, but it gives them no rights.
+  Setting `status` to `true` activates the group again and gives its members their rights back.
 - TypeScript Docs: groupFormats - ChangeGroupApiRequestADM
 - PUT: `/admin/groups/<groupIri>`
 - BODY:
@@ -82,6 +87,7 @@ specified by the `id` in the request body as below:
       "language": "en"
     }
   ],
+  "status": true,
   "selfjoin": false
 }
 ```

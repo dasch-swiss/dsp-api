@@ -93,6 +93,7 @@ the following way:
 
 1. Make a list of the groups that the user belongs to, including
    Creator and/or ProjectMember and/or ProjectAdmin if applicable.
+   A deactivated group (`knora-admin:status` is `false`) does not count.
 2. Make a list of the permissions that she can obtain on the
    object, by iterating over the permissions that the object
    grants. For each permission, if she is in the specified group,
