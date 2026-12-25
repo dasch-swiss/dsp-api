@@ -13,41 +13,24 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object DeleteNodeQuery {
 
-  def buildForChildNode(nodeIri: ListIri, project: KnoraProject): Update = {
+  def build(nodeIri: ListIri, project: KnoraProject): Update = {
     val graph = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
     val node  = Iri.unsafeFrom(nodeIri.value)
     Update(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
+               |WITH $graph
                |DELETE {
-               |  GRAPH $graph {
-               |    $node ?p ?o .
+               |  ?node ?p ?o .
+               |  ?parentNode knora-base:hasSubListNode $node .
+               |}
+               |WHERE {
+               |  $node knora-base:hasSubListNode* ?node .
+               |  ?node a knora-base:ListNode ;
+               |    ?p ?o .
+               |  OPTIONAL {
                |    ?parentNode knora-base:hasSubListNode $node .
                |  }
-               |}
-               |WHERE {
-               |  $node a knora-base:ListNode ;
-               |    ?p ?o .
-               |  ?parentNode a knora-base:ListNode ;
-               |    knora-base:hasSubListNode $node .
-               |}""".render,
-    )
-  }
-
-  def buildForRootNode(nodeIri: ListIri, project: KnoraProject): Update = {
-    val graph = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-    val node  = Iri.unsafeFrom(nodeIri.value)
-    Update(
-      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-               |
-               |DELETE {
-               |  GRAPH $graph {
-               |    $node ?p ?o .
-               |  }
-               |}
-               |WHERE {
-               |  $node a knora-base:ListNode ;
-               |    ?p ?o .
                |}""".render,
     )
   }
