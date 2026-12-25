@@ -83,6 +83,7 @@ nav:
       - 0015 Move dsp-app into dsp-api under frontend/: adr/0015-move-dsp-app-into-frontend.md
       - 0016 Bulk Import as its own context, run as a saga: adr/0016-bulk-import-saga.md
       - 0017 Project exports on disk: adr/0017-project-exports-on-disk.md
+      - 0018 Definition IRIs: adr/0018-definition-iris.md
   - DSP Internals:
       - Design:
           - DSP-API Design Principles:
