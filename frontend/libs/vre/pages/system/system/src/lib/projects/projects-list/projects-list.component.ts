@@ -65,7 +65,7 @@ export class ProjectsListComponent implements OnInit, OnDestroy {
 
   isLoading = false;
   allowEraseProject = this._appConfigService.dspFeatureFlagsConfig.allowEraseProjects;
-  systemProjects: string[] = [Constants.SystemProjectIRI, Constants.DefaultSharedOntologyIRI];
+  systemProjects: string[] = [Constants.SystemProjectIRI];
 
   itemPluralMapping = {
     project: {
