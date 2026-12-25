@@ -43,6 +43,7 @@ import org.knora.webapi.slice.common.domain.LanguageCode
 
 case class KnoraUserService(
   private val userRepo: KnoraUserRepo,
+  private val groupRepo: KnoraGroupRepo,
   private val iriService: IriService,
   private val passwordService: PasswordService,
 ) {
@@ -168,8 +169,7 @@ case class KnoraUserService(
     updateUser(user, UserChangeRequest(projects = Some(user.isInProject :+ projectIri))).orDie
 
   /**
-   * Removes a user from a project.
-   * If the user is a member of the project admin group, the user is also removed from the project admin group.
+   * Removes a user from a project, from its project admin group and from all groups that belong to the project.
    *
    * @param user    The user to remove from the project
    * @param project The project to remove the user from
@@ -183,10 +183,16 @@ case class KnoraUserService(
 
   private def removeUserFromProject(user: KnoraUser, iri: ProjectIri): IO[NotProjectMember, KnoraUser] = for {
     _                    <- ZIO.fail(NotProjectMember(user.id, iri)).unless(user.isInProject.contains(iri))
+    projectGroups        <- groupRepo.findByProjectIri(iri).map(_.map(_.id)).orDie
     memberOfProjects      = user.isInProject.filterNot(_ == iri)
     adminMemberOfProjects = user.isInProjectAdminGroup.filterNot(_ == iri)
-    theChange             = UserChangeRequest(projects = Some(memberOfProjects), projectsAdmin = Some(adminMemberOfProjects))
-    user                 <- updateUser(user, theChange).orDie
+    memberOfGroups        = user.isInGroup.filterNot(projectGroups.contains)
+    theChange             = UserChangeRequest(
+                  projects = Some(memberOfProjects),
+                  projectsAdmin = Some(adminMemberOfProjects),
+                  groups = Some(memberOfGroups),
+                )
+    user <- updateUser(user, theChange).orDie
   } yield user
 
   /**
