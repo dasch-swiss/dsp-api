@@ -167,7 +167,9 @@ specified by the `id` in the request body as below:
 - POST / DELETE: `/admin/users/iri/<userIri>/project-memberships/<projectIri>`
 - BODY: empty
 
-Note: When a user is project admin in the same project, his project admin membership will be removed as well.
+Note: Removing a user from a project also ends their project admin membership and their membership in all groups of that
+project. Groups of other projects are not affected. Adding the user to the project again does not restore these
+memberships.
 
 ## User's group membership operations
 
