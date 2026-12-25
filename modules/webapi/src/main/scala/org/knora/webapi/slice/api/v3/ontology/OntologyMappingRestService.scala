@@ -27,6 +27,7 @@ import org.knora.webapi.slice.ontology.domain.model.OntologyMappingExternalIri
 import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.domain.service.ReadIri
 import org.knora.webapi.slice.ontology.repo.AddMappingQuery
 import org.knora.webapi.slice.ontology.repo.MappingPredicate
 import org.knora.webapi.slice.ontology.repo.RemoveMappingQuery
@@ -232,8 +233,15 @@ final class OntologyMappingRestService(
 
   private def validateExternalIri(iriStr: String): IO[ErrorDetail, OntologyMappingExternalIri] =
     ZIO
-      .fromEither(OntologyMappingExternalIri.from(iriStr))
+      .fromEither(OntologyMappingExternalIri.from(iriStr).flatMap(notOwnDefinition))
       .mapError(msg => ErrorDetail(V3ErrorCode.invalid_ontology_mapping_iri, msg, Map("iri" -> iriStr)))
+
+  private def notOwnDefinition(iri: OntologyMappingExternalIri): Either[String, OntologyMappingExternalIri] =
+    converter.read(iri.value) match {
+      case Right(ReadIri.External(_)) => Right(iri)
+      case Left(msg)                  => Left(msg)
+      case _                          => Left(s"OntologyMappingExternalIri must not be an IRI of this server: ${iri.value}")
+    }
 
   private def lookupOntology(ontologyIri: OntologyIri): IO[NotFound, Ontology] =
     // Repository failures are infrastructure errors; escalate to fiber defect (HTTP 500).
