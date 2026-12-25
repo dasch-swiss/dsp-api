@@ -27,7 +27,7 @@ object SchemaRendering {
 /**
  * Indicates the schema that a Knora ontology or ontology entity conforms to.
  */
-sealed trait OntologySchema
+sealed trait OntologySchema derives CanEqual
 
 /**
  * The schema of Knora ontologies and entities that are used in the triplestore.
