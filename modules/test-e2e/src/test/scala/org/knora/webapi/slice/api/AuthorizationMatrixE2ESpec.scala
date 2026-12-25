@@ -965,7 +965,6 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
     selfOrAdminRead("GET /admin/users/iri/{userIri}/project-memberships", "project-memberships"),
     selfOrAdminRead("GET /admin/users/iri/{userIri}/project-admin-memberships", "project-admin-memberships"),
     selfOrAdminRead("GET /admin/users/iri/{userIri}/group-memberships", "group-memberships"),
-    anythingRead("GET /admin/projects/iri/{projectIri}/AllData", anythingByIri.addPath("AllData")),
     anythingRead("GET /admin/projects/iri/{projectIri}/members", anythingByIri.addPath("members")),
     anythingRead("GET /admin/projects/iri/{projectIri}/admin-members", anythingByIri.addPath("admin-members")),
     anythingRead(

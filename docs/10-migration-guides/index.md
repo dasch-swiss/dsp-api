@@ -91,6 +91,13 @@ a request that lacks one of them is answered with `400 Bad Request`.
 Use `GET /v2/ontologies/canreplacecardinalities/{classIri}?propertyIri={propertyIri}&newCardinality=[0-1|1|1-n|0-n]`
 as described [in the ontology documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
 
+### v41 to v42: Removal of the AllData route
+
+The route `GET /admin/projects/iri/{projectIri}/AllData` has been removed.
+
+To export a project, a system administrator can use the v3 project export,
+as described in the [project migration documentation](../03-endpoints/api-v3/project-migration.md).
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.
@@ -192,6 +199,20 @@ The route `GET /v2/graph/{resourceIri}` will be removed.
 There is no direct replacement.
 To find the resources that a resource links to, or that link to it,
 use [Gravsearch](../03-endpoints/api-v2/query-language.md).
+
+#### Deactivating Groups
+
+The routes `PUT /admin/groups/{groupIri}/status` and `DELETE /admin/groups/{groupIri}` will be removed.
+
+To deactivate a group or to activate it again, use `PUT /admin/groups/{groupIri}` with the field `status`, as described
+[in the groups documentation](../03-endpoints/api-admin/groups.md#update-group-information).
+A deactivated group gives nobody any rights.
+In contrast to the routes to be removed, this keeps the members in the group,
+so they get their rights back when the group is activated again.
+
+To take away the rights that a group gives to a single person, remove the person from the group with
+`DELETE /admin/users/iri/{userIri}/group-memberships/{groupIri}`, as described
+[in the users documentation](../03-endpoints/api-admin/users.md#users-group-membership-operations).
 
 ### `isSequenceOf` and `hasSequenceBounds`
 

@@ -348,7 +348,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
 
     // Construct services with mock repos; null for unused dependencies
     projectService = KnoraProjectService(projectRepo, null, null)
-    userService    = KnoraUserService(userRepo, null, null)
+    userService    = KnoraUserService(userRepo, groupRepo, null, null)
     groupService   = KnoraGroupService(groupRepo, null, null)
     storage        = new ProjectMigrationStorageService()
 

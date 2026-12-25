@@ -124,7 +124,7 @@ class ProjectEraseServiceSpec extends ZIOSpecDefault {
       cache         = new OntologyCacheFake(cacheRef) {
                 override def refreshCache(): Task[OntologyCacheData] = getCacheData
               }
-      userService = KnoraUserService(users, null, null)
+      userService = KnoraUserService(users, groups, null, null)
     } yield ProjectEraseService(
       aps,
       doaps,

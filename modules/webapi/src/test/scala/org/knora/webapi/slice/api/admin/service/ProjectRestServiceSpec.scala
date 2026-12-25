@@ -109,7 +109,7 @@ class ProjectRestServiceSpec extends ZIOSpecDefault {
       users       <- ZIO.service[KnoraUserService]
       cache       <- ZIO.service[OntologyCache]
       eraseService = ProjectEraseService(apRepo, doapRepo, groups, unusedIngest, cache, projects, triplestore, users)
-      service      = new ProjectRestService(renderer, project, projects, null, eraseService, null, null, null, triplestore)
+      service      = new ProjectRestService(renderer, project, projects, null, eraseService, null, null, triplestore)
       _           <-
         ZIO.withConfigProvider(compactingConfig)(
           service.eraseProject(TestDataFactory.User.rootUser)(shortcode, keepAssets = true),
