@@ -127,6 +127,7 @@ jobs:
           cp -L bazel-testlogs/modules/jwt/test/test.xml test-xml/jwt-test.xml || true
           cp -L bazel-testlogs/modules/shacl-validator/test/test.xml test-xml/shacl-validator-test.xml || true
           cp -L bazel-testlogs/modules/shacl-validator/memory_test/test.xml test-xml/shacl-validator-memory-test.xml || true
+          cp -L bazel-testlogs/modules/test-runner/test/test.xml test-xml/test-runner-test.xml || true
       - name: Unit Test Report
         uses: dorny/test-reporter@3eeb9fc888e82e8be2fb356bbeec2750231672bc  # v1
         if: success() || failure()

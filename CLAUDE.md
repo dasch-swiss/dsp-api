@@ -95,7 +95,7 @@ component they are about. Categories are the eng learnings categories (`configur
   leading `*` fails the run)
 - Run one module's tests: `bazel test //modules/webapi:test`
 - Integration tests use `latest` Sipi image by default. To use exact git version locally, set `SIPI_USE_EXACT_VERSION=true` or build with `just docker-build-sipi-image`.
-- `just test-unit` - Run all pure-JVM unit tests (webapi, ingest, bagit, jwt, shacl-validator, sparql-builder) and
+- `just test-unit` - Run all pure-JVM unit tests (webapi, ingest, bagit, jwt, shacl-validator, sparql-builder, test-runner) and
   `openapi_files_test`, which fails when an API change needs `just -f frontend/justfile openapi-generate`
 - `just test-it` - Run integration tests (requires Docker)
 - `just test-e2e` - Run end-to-end HTTP API tests (requires Docker)
