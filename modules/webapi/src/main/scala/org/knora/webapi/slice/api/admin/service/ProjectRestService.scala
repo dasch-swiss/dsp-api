@@ -6,8 +6,6 @@
 package org.knora.webapi.slice.api.admin.service
 
 import zio.*
-import zio.nio.file.Files
-import zio.stream.ZStream
 
 import scala.annotation.unused
 
@@ -23,7 +21,6 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortname
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.ProjectEraseService
-import org.knora.webapi.slice.admin.domain.service.ProjectExportService
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.admin.domain.service.UserService
 import org.knora.webapi.slice.api.admin.model.*
@@ -44,7 +41,6 @@ final class ProjectRestService(
   knoraProjectService: KnoraProjectService,
   permissionResponder: PermissionsResponder,
   projectEraseService: ProjectEraseService,
-  projectExportService: ProjectExportService,
   userService: UserService,
   auth: AuthorizationRestService,
   triplestore: TriplestoreService,
@@ -155,26 +151,6 @@ final class ProjectRestService(
     internal <- projectService.updateProject(grant.project, updateReq).map(ProjectOperationResponseADM.apply)
     external <- format.toExternal(internal)
   } yield external
-
-  /**
-   * Returns all data of a specific project, identified by its [[ProjectIri]].
-   *
-   * @param candidate the caller, not yet authorized for the project
-   * @param id        the [[ProjectIri]] of the project
-   * @return
-   *     '''success''': data of the project for download as a stream of bytes, along with a suggested filename and a MIME type
-   *
-   *     '''failure''': [[dsp.errors.ForbiddenException]] when the project does not exist or the caller is not
-   *                    allowed to perform the operation
-   */
-  def getAllProjectData(
-    candidate: ProjectCandidate,
-  )(id: ProjectIri): Task[(String, String, ZStream[Any, Throwable, Byte])] =
-    for {
-      grant <- auth.authorizeProjectAdminById(candidate, id)
-      path  <- projectExportService.exportProjectTriples(grant.project)
-      stream = ZStream.fromPath(path.toFile.toPath).ensuringWith(_ => ZIO.attempt(Files.deleteIfExists(path)).ignore)
-    } yield (s"attachment; filename=project-data.trig", "application/octet-stream", stream)
 
   def getProjectMembersById(candidate: ProjectCandidate)(id: ProjectIri): Task[ProjectMembersGetResponseADM] =
     auth.authorizeProjectAdminById(candidate, id).flatMap(grant => findProjectMembers(grant.project))

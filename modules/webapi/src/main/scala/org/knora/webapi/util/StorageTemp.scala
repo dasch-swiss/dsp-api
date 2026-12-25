@@ -18,12 +18,6 @@ object StorageTemp {
   private val existingRoot: IO[IOException, Path] =
     AppConfig.config(_.storage.tempPath).tap(Files.createDirectories(_))
 
-  def directory(prefix: String): IO[IOException, Path] =
-    existingRoot.flatMap(Files.createTempDirectory(_, Some(prefix), Nil))
-
-  def directoryScoped(prefix: String): ZIO[Scope, IOException, Path] =
-    existingRoot.flatMap(Files.createTempDirectoryScoped(_, Some(prefix), Nil))
-
   def fileScoped(prefix: String, suffix: String): ZIO[Scope, IOException, java.nio.file.Path] =
     existingRoot.flatMap(Files.createTempFileInScoped(_, suffix, Some(prefix), Nil)).map(_.toFile.toPath)
 

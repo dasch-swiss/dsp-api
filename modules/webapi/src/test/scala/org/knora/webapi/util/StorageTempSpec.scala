@@ -25,14 +25,12 @@ class StorageTempSpec extends ZIOSpecDefault {
     }
 
   val spec = suite("StorageTemp")(
-    test("puts files and folders into <storage>/temp, also in a storage location that does not exist yet") {
+    test("puts files into <storage>/temp, also in a storage location that does not exist yet") {
       withStorage { storage =>
         for {
-          file   <- StorageTemp.fileScoped("prefix-", ".nq")
-          scoped <- StorageTemp.directoryScoped("prefix-")
-          dir    <- StorageTemp.directory("prefix-")
-          all    <- Files.list(storage / "temp").runCollect
-        } yield assertTrue(all.toSet == Set(Path.fromJava(file), scoped, dir))
+          file <- StorageTemp.fileScoped("prefix-", ".nq")
+          all  <- Files.list(storage / "temp").runCollect
+        } yield assertTrue(all == Chunk(Path.fromJava(file)))
       }
     },
     test("deleteAll removes everything in <storage>/temp and nothing beside it") {
@@ -43,11 +41,11 @@ class StorageTempSpec extends ZIOSpecDefault {
           _ <- ZIO.foreachDiscard(List(waitingForIngest, exported)) { file =>
                  ZIO.foreachDiscard(file.parent)(Files.createDirectories(_)) *> Files.createFile(file)
                }
-          leftover <- StorageTemp.directory("repository-upgrade")
-          _        <- Files.createFile(leftover / "downloaded-repository.nq")
-          _        <- StorageTemp.deleteAll
-          gone     <- Files.notExists(leftover)
-          kept     <- Files.exists(waitingForIngest) && Files.exists(exported)
+          leftover = storage / "temp" / "repository-upgrade"
+          _       <- Files.createDirectories(leftover) *> Files.createFile(leftover / "downloaded-repository.nq")
+          _       <- StorageTemp.deleteAll
+          gone    <- Files.notExists(leftover)
+          kept    <- Files.exists(waitingForIngest) && Files.exists(exported)
         } yield assertTrue(gone, kept)
       }
     },

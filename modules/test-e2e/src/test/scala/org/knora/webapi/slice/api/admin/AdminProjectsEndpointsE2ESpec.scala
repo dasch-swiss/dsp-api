@@ -17,7 +17,6 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
-import org.knora.webapi.messages.util.rdf.RdfModel
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
@@ -461,25 +460,11 @@ class AdminProjectsEndpointsE2ESpec extends E2EZSpec {
           .map(response => assertTrue(response.code == StatusCode.NotFound))
       },
     ),
-    suite("used to dump project data")(
-      test("return a TriG file containing all data from a project") {
-        TestApiClient
-          .getJsonLd(uri"/admin/projects/iri/$anythingProjectIri/AllData", rootUser)
-          .flatMap(_.assert200)
-          .mapAttempt(RdfModel.fromTriG)
-          .map(rdfModel =>
-            assertTrue(
-              rdfModel.getContexts == Set(
-                "http://www.knora.org/ontology/0001/something",
-                "http://www.knora.org/ontology/0001/anything",
-                "http://www.knora.org/data/0001/anything",
-                "http://www.knora.org/data/permissions",
-                "http://www.knora.org/data/admin",
-              ),
-            ),
-          )
-      },
-    ),
+    test("have no route for all data of a project") {
+      TestApiClient
+        .getJsonLd(uri"/admin/projects/iri/$anythingProjectIri/AllData", rootUser)
+        .map(response => assertTrue(response.code == StatusCode.NotFound))
+    },
     suite("used to set RestrictedViewSize by project IRI")(
       test("return requested value to be set with 200 Response Status") {
         val newSize = RestrictedView.Size.unsafeFrom("pct:1")
