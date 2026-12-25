@@ -200,6 +200,20 @@ There is no direct replacement.
 To find the resources that a resource links to, or that link to it,
 use [Gravsearch](../03-endpoints/api-v2/query-language.md).
 
+#### Deactivating Groups
+
+The routes `PUT /admin/groups/{groupIri}/status` and `DELETE /admin/groups/{groupIri}` will be removed.
+
+To deactivate a group or to activate it again, use `PUT /admin/groups/{groupIri}` with the field `status`, as described
+[in the groups documentation](../03-endpoints/api-admin/groups.md#update-group-information).
+A deactivated group gives nobody any rights.
+In contrast to the routes to be removed, this keeps the members in the group,
+so they get their rights back when the group is activated again.
+
+To take away the rights that a group gives to a single person, remove the person from the group with
+`DELETE /admin/users/iri/{userIri}/group-memberships/{groupIri}`, as described
+[in the users documentation](../03-endpoints/api-admin/users.md#users-group-membership-operations).
+
 ### `isSequenceOf` and `hasSequenceBounds`
 
 With the introduction of the new `Segment` concept in DSP-API v30.11.0,
