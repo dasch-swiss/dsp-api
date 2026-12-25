@@ -381,7 +381,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         (`KnoraProject.ProjectIri`), `messages/StringFormatter.scala` (`config.AppConfig`,
         `messages.v2.responder.KnoraContentV2`,
         `slice.ontology.domain.model.OntologyName`, `KnoraProject.Shortcode`), `slice/common/KnoraIris.scala`
-        and `slice/common/Iris.scala`, `slice/common/service/ArkUrls.scala` (`config.AppConfig`, `config.Ark`,
+        and `slice/common/Iris.scala`, `slice/common/iri/DefinitionIris.scala` (`KnoraProject.Shortcode`,
+        `slice.ontology.domain.model.{OntologyName, OntologyNames}`), `slice/common/service/ArkUrls.scala` (`config.AppConfig`, `config.Ark`,
         `KnoraProject.Shortcode`), the four files under `slice/common/api` (`BaseEndpoints`,
         `AuthorizationRestService`, `KnoraResponseRenderer`, `ProjectAdminGrant`),
         `slice/common/CommonModule.scala` (`store.triplestore.impl.TriplestoreServiceLive`,
