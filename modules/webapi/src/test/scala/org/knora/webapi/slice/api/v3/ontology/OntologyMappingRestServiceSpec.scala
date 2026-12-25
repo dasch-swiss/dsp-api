@@ -10,6 +10,7 @@ import zio.*
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
@@ -303,6 +304,20 @@ class OntologyMappingRestServiceSpec extends ZIOSpecDefault {
                 }
               case _ => false
             },
+          )
+        },
+        test("putClassMapping rejects IRIs on the host of the project ontologies") {
+          val ownIris = List(anythingClassIri, "http://0.0.0.0:3333/ontology/0001/anything/v3#Thing")
+          for {
+            _ <- OntologyCacheFake.set(projectOntologyCacheData)
+            _ <- ZIO.serviceWithZIO[KnoraProjectRepoInMemory](
+                   _.save(TestDataFactory.someProject.copy(id = testProjectIri)),
+                 )
+            result <- putClass(anythingOntologyIri, anythingClassIri, ownIris)
+          } yield assertTrue(
+            result.causeOption.flatMap(_.failureOption).collect { case it: BadRequest =>
+              it.errors.map(error => (error.code, error.details("iri")))
+            } == Some(Chunk.fromIterable(ownIris).map((V3ErrorCode.invalid_ontology_mapping_iri, _))),
           )
         },
         test("putPropertyMapping rejects a Knora entity IRI as mapping") {
