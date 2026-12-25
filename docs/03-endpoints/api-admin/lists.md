@@ -21,7 +21,8 @@
 - `PUT: /admin/lists/<listItemIri>/comments` : update comments of the node (root or child)
 - `PUT: /admin/lists/<nodeIri>/position` : update position of a child node among its siblings
 
-- `DELETE: /admin/lists/<listItemIri>` : delete a list (i.e. root node) or a child node and all its children, if not used
+- `DELETE: /admin/lists/<listItemIri>` : delete a list (i.e. root node) or a child node
+  with all levels below it, if not used
 - `DELETE: /admin/lists/comments/<nodeIri>` : delete comments of a node (child only)
 
 ## List Item Operations
@@ -58,7 +59,9 @@
 }
 ```
 
-List (root node or child node with all its children) can be deleted only if it (or one of its children) is not used.
+A list or a child node can be deleted only if neither it nor a node on any level below it is used,
+by a value (deleted values included) or by a property that names it in its `salsah-gui:guiAttribute`.
+Deleting it follows the same rule.
 
 ### Create new list
 
@@ -317,13 +320,12 @@ Values less than -1 are not permitted for parameter `position`.
 
 ### Delete a list or a node
 
-An entire list or a single node of it can be completely deleted, if not in use. Before deleting an entire list 
-(i.e. root node), the data and ontologies are checked for any usage of the list or its children. If not in use, the list 
-and all its children are deleted.
+An entire list (i.e. root node) or a single node of it can be deleted, if not in use. Before the deletion, the data and
+the ontologies are checked for any usage of the list or node and of the nodes on all levels below it. If one of them is in
+use, the request answers 400 and nothing is deleted. Otherwise, the list or node is deleted with all levels below it.
 
-Similarily, before deleting a single node of a list, it is verified that the node itself and none of its children are used.
-If not in use, the node and all its children are deleted. Once a node is deleted, its parent node is updated by shifting the 
-remaining child nodes with respect to the position of the deleted node. 
+Once a single node is deleted, the remaining children of its parent node are shifted with respect to the position of the
+deleted node.
 
 - Required permission: SystemAdmin / ProjectAdmin of the node's project
 - Response:

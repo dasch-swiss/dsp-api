@@ -17,6 +17,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.messages.admin.responder.listsmessages.ChildNodeDeleteResponseADM
 import org.knora.webapi.messages.admin.responder.listsmessages.ListGetResponseADM
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.ListProperties.ListIri
@@ -73,11 +74,18 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
        |${entries.map(entryTriples(name, _, _)).mkString("\n")}
        |""".stripMargin
 
+  private def valueUsing(name: String): String =
+    s"<http://rdfh.ch/0001/a-thing/values/a-value> knora-base:valueHasListNode <${iri(name)}> ."
+
+  private def propertyNaming(name: String): String =
+    s"""<http://www.knora.org/ontology/0001/anything#hasListItem> salsah-gui:guiAttribute "hlist=<${iri(name)}>" ."""
+
   private def store(turtle: String*) =
     ZIO.serviceWithZIO[KnoraProjectRepoInMemory](_.save(project)) *>
       TestTripleStore.setDatasetFromTriG(
         s"""@prefix knora-base: <http://www.knora.org/ontology/knora-base#> .
            |@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+           |@prefix salsah-gui: <http://www.knora.org/ontology/salsah-gui#> .
            |<http://www.knora.org/data/0001/shortname> {
            |${turtle.mkString("\n")}
            |}""".stripMargin,
@@ -100,6 +108,12 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
       grant,
       UUID.randomUUID,
     )
+
+  private def delete(entry: String): Write = (responder, grant) =>
+    responder.deleteListItemRequestADM(iri(entry), grant, UUID.randomUUID)
+
+  private def canDelete(entry: String) =
+    ZIO.serviceWithZIO[ListsResponder](_.canDeleteList(iri(entry))).map(_.canDeleteList)
 
   private def entriesOf(vocabulary: String) =
     ZIO.serviceWithZIO[ListsResponder](_.listGetRequestADM(iri(vocabulary))).map {
@@ -150,7 +164,61 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
     ),
   )
 
-  override val spec: Spec[Any, Any] = suite("Writes to vocabulary entries")(moves)
+  private val fourLevels =
+    vocabulary("voc", Entry("a", Entry("b", Entry("c", Entry("d")))) -> 0, Entry("sibling") -> 1)
+
+  private val deletions = suite("deleting an entry")(
+    suite("is refused without a change, as the check beforehand says")(
+      (for {
+        used           <- Seq("a", "b", "c", "d")
+        (kind, triple) <- Seq("a value uses" -> valueUsing(used), "a property names" -> propertyNaming(used))
+        deleted        <- Seq("a", "voc")
+      } yield test(s"deleting $deleted when $kind $used") {
+        for {
+          _       <- store(fourLevels, triple)
+          before  <- statements
+          allowed <- canDelete(deleted)
+          exit    <- write(delete(deleted)).exit
+          after   <- statements
+        } yield assert(exit)(fails(isSubtype[BadRequestException](hasMessage(containsString("in use"))))) &&
+          assertTrue(!allowed, after == before)
+      })*,
+    ),
+    test("removes all levels below it and closes the gap, when only another entry is in use") {
+      for {
+        _          <- store(fourLevels, valueUsing("sibling"), propertyNaming("sibling"))
+        allowed    <- canDelete("a")
+        response   <- write(delete("a"))
+        remaining  <- entriesOf("voc")
+        statements <- statements
+      } yield assertTrue(
+        allowed,
+        response.isInstanceOf[ChildNodeDeleteResponseADM],
+        remaining == inOrder("sibling"),
+        Seq("a", "b", "c", "d").forall(name => !statements.exists(_.contains(iri(name).value))),
+      )
+    },
+    test("removes all levels of a whole vocabulary") {
+      for {
+        _          <- store(fourLevels, vocabulary("other", Entry("x") -> 0))
+        _          <- write(delete("voc"))
+        remaining  <- entriesOf("other")
+        statements <- statements
+      } yield assertTrue(
+        remaining == inOrder("x"),
+        Seq("voc", "a", "b", "c", "d", "sibling").forall(name => !statements.exists(_.contains(iri(name).value))),
+      )
+    },
+    test("succeeds when two of its siblings share a position") {
+      for {
+        _         <- store(vocabulary("voc", Entry("a") -> 0, Entry("b") -> 2, Entry("c") -> 2, Entry("d") -> 3))
+        _         <- write(delete("a"))
+        remaining <- entriesOf("voc")
+      } yield assertTrue(remaining.toSet == Set("b" -> 1, "c" -> 1, "d" -> 2))
+    },
+  )
+
+  override val spec: Spec[Any, Any] = suite("Writes to vocabulary entries")(moves, deletions)
     .provide(
       AppConfig.layer,
       CacheManager.layer,

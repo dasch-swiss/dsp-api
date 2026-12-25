@@ -44,7 +44,6 @@ import org.knora.webapi.slice.resources.repo.GetListNodeQuery
 import org.knora.webapi.slice.resources.repo.GetListNodeWithChildrenQuery
 import org.knora.webapi.slice.resources.repo.GetParentNodeQuery
 import org.knora.webapi.slice.resources.repo.IsListInUseQuery
-import org.knora.webapi.slice.resources.repo.IsNodeUsedQuery
 import org.knora.webapi.slice.resources.repo.ListNodeExistsQuery
 import org.knora.webapi.slice.resources.repo.UpdateListInfoQuery
 import org.knora.webapi.slice.resources.repo.UpdateNodePositionQuery
@@ -954,7 +953,7 @@ final case class ListsResponder(
   }
 
   /**
-   * Checks if a list or a list node can be deleted (neither it nor a node under it is used in data).
+   * Checks if a list or a list node can be deleted: no value and no property uses it or a node on any level under it.
    */
   def canDeleteList(iri: ListIri): Task[CanDeleteListResponseADM] =
     triplestore.query(IsListInUseQuery.build(iri)).negate.map(CanDeleteListResponseADM(iri, _))
@@ -981,15 +980,14 @@ final case class ListsResponder(
     } yield ListNodeCommentsDeleteResponseADM(nodeIri.value, commentsDeleted = true))
 
   /**
-   * Delete a node (root or child). If a root node is given, check for its usage in data and ontology. If not used,
-   * delete the list and return a confirmation message.
+   * Deletes a node (root or child) with all levels below it, if neither data nor an ontology uses any of them.
    *
    * @param nodeIri              the node's IRI.
    * @param grant                the grant for the node's project.
    * @param apiRequestID         the unique api request ID.
    * @return a [[NodeInfoGetResponseADM]]
    * @throws ForbiddenException          in the case that the node does not belong to the grant's project.
-   * @throws UpdateNotPerformedException in the case the node is in use and cannot be deleted.
+   * @throws BadRequestException         in the case the node or a node below it is in use.
    */
   def deleteListItemRequestADM(
     nodeIri: ListIri,
@@ -997,22 +995,11 @@ final case class ListsResponder(
     apiRequestID: UUID,
   ): Task[ListItemDeleteResponseADM] = {
 
-    /**
-     * Checks if node itself or any of its children is in use.
-     *
-     * @param nodeIri      the node's IRI.
-     * @param children the children of the node.
-     */
-    def isNodeOrItsChildrenUsed(nodeIri: IRI, children: Seq[ListChildNodeADM]): Task[Unit] = {
-      def failIfInUse(nodeIri: IRI, failReason: String) = ZIO
-        .fail(BadRequestException(failReason))
-        .whenZIO(triplestore.query(IsNodeUsedQuery.build(ListIri.unsafeFrom(nodeIri))))
-      failIfInUse(nodeIri, s"Node $nodeIri cannot be deleted, because it is in use.") *> {
-        ZIO.foreachDiscard(children) { child =>
-          failIfInUse(child.id, s"Node $nodeIri cannot be deleted, because its child ${child.id} is in use.")
-        }
-      }
-    }
+    val failIfInUse: Task[Unit] =
+      ZIO
+        .fail(BadRequestException(s"Node $nodeIri cannot be deleted, because it or a node below it is in use."))
+        .unlessZIO(canDeleteList(nodeIri).map(_.canDeleteList))
+        .unit
 
     /**
      * Update the parent node of the deleted node by updating its remaining children.
@@ -1090,25 +1077,20 @@ final case class ListsResponder(
     val nodeDeleteTask = for {
       _         <- ensureNodeBelongsToGrant(nodeIri, grant)
       project    = grant.project
-      maybeNode <- listNodeGetADM(nodeIri, shallow = false)
+      maybeNode <- listNodeGetADM(nodeIri, shallow = true)
 
       response <- maybeNode match {
                     case Some(rootNode: ListRootNodeADM) =>
                       for {
-                        _ <- isNodeOrItsChildrenUsed(rootNode.id, rootNode.children)
-                        _ <- ZIO.foreachDiscard(rootNode.children.map(_.listIri)) { childIri =>
-                               triplestore.query(DeleteNodeQuery.buildForChildNode(childIri, project))
-                             }
-                        _ <- triplestore.query(DeleteNodeQuery.buildForRootNode(rootNode.listIri, project))
+                        _ <- failIfInUse
+                        _ <- triplestore.query(DeleteNodeQuery.build(nodeIri, project))
                       } yield ListDeleteResponseADM(rootNode.id, deleted = true)
 
                     case Some(childNode: ListChildNodeADM) =>
                       for {
-                        _             <- isNodeOrItsChildrenUsed(childNode.id, childNode.children)
-                        parentNodeIri <- getParentNodeIRI(nodeIri)
-                        _             <- ZIO.foreachDiscard(childNode.children.map(_.listIri) :+ childNode.listIri) { childIri =>
-                               triplestore.query(DeleteNodeQuery.buildForChildNode(childIri, project))
-                             }
+                        _                 <- failIfInUse
+                        parentNodeIri     <- getParentNodeIRI(nodeIri)
+                        _                 <- triplestore.query(DeleteNodeQuery.build(nodeIri, project))
                         updatedParentNode <- updateParentNode(nodeIri, childNode.position, parentNodeIri, project)
                       } yield ChildNodeDeleteResponseADM(updatedParentNode)
 

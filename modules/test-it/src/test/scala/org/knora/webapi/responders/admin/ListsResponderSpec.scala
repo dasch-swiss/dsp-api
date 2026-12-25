@@ -517,19 +517,18 @@ class ListsResponderSpec extends E2EZSpec {
         ).exit.map(
           assert(_)(
             E2EZSpec.failsWithMessageEqualTo[BadRequestException](
-              s"Node $nodeInUseIri cannot be deleted, because it is in use.",
+              s"Node $nodeInUseIri cannot be deleted, because it or a node below it is in use.",
             ),
           ),
         )
       },
       test("not delete a node that has a child which is used (node itself not in use, but its child is)") {
-        val nodeIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/treeList03")
-        val usedChild = "http://rdfh.ch/lists/0001/treeList10"
+        val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/treeList03")
         withGrant(anythingAdminUser, anythingProjectIri)(_.deleteListItemRequestADM(nodeIri, _, UUID.randomUUID)).exit
           .map(
             assert(_)(
               E2EZSpec.failsWithMessageEqualTo[BadRequestException](
-                s"Node ${nodeIri.value} cannot be deleted, because its child $usedChild is in use.",
+                s"Node ${nodeIri.value} cannot be deleted, because it or a node below it is in use.",
               ),
             ),
           )
@@ -543,7 +542,7 @@ class ListsResponderSpec extends E2EZSpec {
         ).exit.map(
           assert(_)(
             E2EZSpec.failsWithMessageEqualTo[BadRequestException](
-              s"Node ${nodeInUseInOntologyIri.value} cannot be deleted, because it is in use.",
+              s"Node ${nodeInUseInOntologyIri.value} cannot be deleted, because it or a node below it is in use.",
             ),
           ),
         )
