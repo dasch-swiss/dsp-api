@@ -492,7 +492,7 @@ identify an existing project returns no results.
 
 `limitToResourceClass` restricts the search to the resources of that class and its subclasses. A class of a
 project ontology also restricts the search to that project's resources, so together with `limitToProject` of
-another project it returns no results. A class of a built-in or shared ontology does not restrict the project.
+another project it returns no results. A class of a built-in ontology does not restrict the project.
 The count query below is restricted the same way.
 
 For performance reasons, standoff markup is not queried for this route.
@@ -561,7 +561,7 @@ in `results-per-page` in `application.conf`.
 
 If the parameter `limitToResourceClass` is provided, DSP will only return resources of that class and its
 subclasses. A class of a project ontology also restricts the search to that project's resources, so together
-with `limitToProject` of another project it returns no results. A class of a built-in or shared ontology does not
+with `limitToProject` of another project it returns no results. A class of a built-in ontology does not
 restrict the project.
 The count query below is restricted the same way.
 

@@ -105,10 +105,14 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
             r          <- m.singleRootResource
             name       <- r.objectString(KA.OntologyName)
             projectIri <- r.objectUri(KA.AttachedToProject, ProjectIri.from)
-            isShared   <- r.objectBooleanOption(KA.IsShared).map(_.getOrElse(false))
-            label      <- r.objectString(RDFS.label)
-            comment    <- ontologyRdfsComment(r)
-          } yield CreateOntologyRequestV2(name, projectIri, isShared, label, comment, apiRequestId)
+            _          <- r.objectBooleanOption(KA.IsShared)
+                   .filterOrElse(
+                     !_.contains(true),
+                     "Shared ontologies are not supported: leave out knora-api:isShared or set it to false",
+                   )
+            label   <- r.objectString(RDFS.label)
+            comment <- ontologyRdfsComment(r)
+          } yield CreateOntologyRequestV2(name, projectIri, label, comment, apiRequestId)
         }
       }
     }

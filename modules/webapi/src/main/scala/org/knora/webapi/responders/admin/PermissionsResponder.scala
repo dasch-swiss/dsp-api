@@ -442,11 +442,11 @@ final class PermissionsResponder(
       .unless(group.id.isBuiltInGroupIri || group.belongsToProject.contains(project.id))
       .unit
 
-  /** Built-in and shared ontologies are usable by every project; any other must be one of the project's own. */
+  /** Built-in ontologies are usable by every project; any other must be one of the project's own. */
   private def ensureOntologyUsableByProject(entityIri: KnoraIri, project: KnoraProject): Task[Unit] = {
     val entity = entityIri.smartIri
     ZIO
-      .unless(entity.isKnoraBuiltInDefinitionIri || entity.isKnoraSharedDefinitionIri)(
+      .unless(entity.isKnoraBuiltInDefinitionIri)(
         projectService
           .getOntologyGraphsForProject(project)
           .filterOrFail(_.contains(OntologyIri.unsafeFrom(entity.getOntologyFromEntity).toInternalIri))(

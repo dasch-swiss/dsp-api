@@ -1523,7 +1523,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           actual => assert(actual)(failsWithA[BadRequestException]),
         )
       },
-      test("not create a resource that uses a class from another non-shared project") {
+      test("not create a resource that uses a class from another project") {
         val resourceIri   = ResourceIri.makeNew(incunabulaProject.shortcode)
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),

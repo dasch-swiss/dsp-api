@@ -143,7 +143,6 @@ object StringFormatter {
     standoffStartIndex: Option[Int] = None,
     ontologySchema: Option[OntologySchema],
     isBuiltInDef: Boolean = false,
-    sharedOntology: Boolean = false,
   )
 
   /**
@@ -232,11 +231,6 @@ sealed trait SmartIri extends Ordered[SmartIri] with KnoraContentV2[SmartIri] { 
    * @return
    */
   def isKnoraBuiltInDefinitionIri: Boolean
-
-  /**
-   * Returns `true` if this IRI belongs to a shared ontology.
-   */
-  def isKnoraSharedDefinitionIri: Boolean
 
   /**
    * Returns `true` if this is an internal Knora ontology or entity IRI.
@@ -429,16 +423,13 @@ class StringFormatter private (knoraApiHostAndPort: Option[String]) { self =>
   // The hostname used in internal Knora IRIs.
   private val InternalIriHostname = "www.knora.org"
 
-  // The hostname used in built-in and shared Knora API v2 IRIs.
+  // The hostname used in built-in Knora API v2 IRIs.
   private val CentralKnoraApiHostname = "api.knora.org"
 
   // The strings that Knora data IRIs can start with.
   private val DataIriStarts: Set[String] = Set(
     "http://" + IriDomain + "/",
   )
-
-  // The project code of the default shared ontologies project.
-  private val DefaultSharedOntologiesProjectCode = "0000"
 
   // The beginnings of Knora definition IRIs that we know we can cache.
   private val KnoraDefinitionIriStarts = (Set(
@@ -670,10 +661,10 @@ class StringFormatter private (knoraApiHostAndPort: Option[String]) { self =>
               case None                 => throw AssertionException("Unreachable code")
             }
 
-            // Make a Vector containing just the optional 'shared' specification, the optional project code, and the ontology name.
+            // Make a Vector containing just the optional project code and the ontology name.
             val ontologyPath: Vector[String] = segments.slice(2, segments.length - versionSegmentsLength)
 
-            if (ontologyPath.isEmpty || ontologyPath.length > 3) {
+            if (ontologyPath.isEmpty || ontologyPath.length > 2) {
               errorFun
             }
 
@@ -681,24 +672,10 @@ class StringFormatter private (knoraApiHostAndPort: Option[String]) { self =>
               errorFun
             }
 
-            // Determine whether the ontology is shared, and get its project code, if any.
-            val (sharedOntology: Boolean, projectCode: Option[String]) = if (ontologyPath.head == "shared") {
-              if (ontologyPath.length == 2) {
-                // default shared ontologies project
-                (true, Some(DefaultSharedOntologiesProjectCode))
-              } else if (ontologyPath.length == 3) {
-                // other shared ontologies project
-                (true, Some(Try(Shortcode.unsafeFrom(ontologyPath(1)).value).getOrElse(errorFun)))
-              } else {
-                errorFun
-              }
-            } else if (ontologyPath.length == 2) {
-              // non-shared ontology with project code
-              (false, Some(Try(Shortcode.unsafeFrom(ontologyPath.head).value).getOrElse(errorFun)))
-            } else {
-              // built-in ontology
-              (false, None)
-            }
+            val projectCode: Option[String] =
+              Option.when(ontologyPath.length == 2)(
+                Try(Shortcode.unsafeFrom(ontologyPath.head).value).getOrElse(errorFun),
+              )
 
             // Extract the ontology name.
             val ontologyName           = ontologyPath.last
@@ -708,13 +685,13 @@ class StringFormatter private (knoraApiHostAndPort: Option[String]) { self =>
               errorFun
             }
 
-            // If the IRI has the hostname for project-specific ontologies, it can't refer to a built-in or shared ontology.
-            if (hasProjectSpecificHostname && (hasBuiltInOntologyName || sharedOntology)) {
+            // If the IRI has the hostname for project-specific ontologies, it can't refer to a built-in ontology.
+            if (hasProjectSpecificHostname && hasBuiltInOntologyName) {
               errorFun
             }
 
-            // If the IRI has the hostname for built-in and shared ontologies, it must refer to a built-in or shared ontology.
-            if (hostname == CentralKnoraApiHostname && !(hasBuiltInOntologyName || sharedOntology)) {
+            // If the IRI has the hostname for built-in ontologies, it must refer to a built-in ontology.
+            if (hostname == CentralKnoraApiHostname && !hasBuiltInOntologyName) {
               errorFun
             }
 
@@ -730,7 +707,6 @@ class StringFormatter private (knoraApiHostAndPort: Option[String]) { self =>
               entityName = entityName,
               ontologySchema = ontologySchema,
               isBuiltInDef = hasBuiltInOntologyName,
-              sharedOntology = sharedOntology,
             )
           } else {
             UnknownIriInfo
@@ -745,8 +721,6 @@ class StringFormatter private (knoraApiHostAndPort: Option[String]) { self =>
     override def isKnoraDataIri: Boolean = iriInfo.iriType == KnoraDataIri
 
     override def isKnoraDefinitionIri: Boolean = iriInfo.iriType == KnoraDefinitionIri
-
-    override def isKnoraSharedDefinitionIri: Boolean = isKnoraDefinitionIri && iriInfo.sharedOntology
 
     override def isKnoraInternalDefinitionIri: Boolean =
       iriInfo.iriType == KnoraDefinitionIri && iriInfo.ontologySchema.contains(InternalSchema)
@@ -891,7 +865,7 @@ class StringFormatter private (knoraApiHostAndPort: Option[String]) { self =>
       val ontologyName = getOntologyName.asInternal
       val entityName   = getEntityName
       val ontologyIri  =
-        OntologyIri.makeNew(ontologyName, iriInfo.sharedOntology, iriInfo.projectCode.map(Shortcode.unsafeFrom), self)
+        OntologyIri.makeNew(ontologyName, iriInfo.projectCode.map(Shortcode.unsafeFrom), self)
 
       val convertedIriStr = new StringBuilder(ontologyIri.toString).append("#").append(entityName).toString
 
@@ -941,19 +915,6 @@ class StringFormatter private (knoraApiHostAndPort: Option[String]) { self =>
 
       val convertedIriStr: IRI = if (isKnoraBuiltInDefinitionIri) {
         OntologyConstants.KnoraApi.ApiOntologyStart + ontologyName.asExternal.value + versionSegment
-      } else if (isKnoraSharedDefinitionIri) {
-        val externalOntologyIri = new StringBuilder(OntologyConstants.KnoraApi.ApiOntologyStart).append("shared/")
-
-        iriInfo.projectCode match {
-          case Some(projectCode) =>
-            if (projectCode != DefaultSharedOntologiesProjectCode) {
-              val _ = externalOntologyIri.append(projectCode).append('/')
-            }
-
-          case None => ()
-        }
-
-        externalOntologyIri.append(ontologyName).append(versionSegment).toString
       } else {
         val projectSpecificApiV2OntologyStart = MaybeProjectSpecificApiV2OntologyStart match {
           case Some(ontologyStart) => ontologyStart
@@ -990,7 +951,6 @@ class StringFormatter private (knoraApiHostAndPort: Option[String]) { self =>
       val convertedIriStr = OntologyIri
         .makeNew(
           getOntologyName.asInternal,
-          iriInfo.sharedOntology,
           iriInfo.projectCode.map(Shortcode.unsafeFrom),
           self,
         )

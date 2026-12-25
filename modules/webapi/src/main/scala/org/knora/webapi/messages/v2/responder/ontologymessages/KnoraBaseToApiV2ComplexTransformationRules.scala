@@ -85,10 +85,6 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     .withRdfLabelEn("author")
     .withRdfCommentEn("Specifies the author of a particular version of a resource.")
 
-  private val IsShared = makeOwlDatatypeProperty(KA.IsShared, XSD.BOOLEAN)
-    .withRdfLabelEn("is shared")
-    .withRdfCommentEn("Indicates whether an ontology can be shared by multiple projects")
-
   private val IsBuiltIn = makeOwlDatatypeProperty(KA.IsBuiltIn, XSD.BOOLEAN)
     .withRdfLabelEn("is shared")
     .withRdfCommentEn("Indicates whether an ontology is built into Knora")
@@ -856,7 +852,6 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     IsLinkProperty,
     IsLinkValueProperty,
     IsResourceClass,
-    IsShared,
     IsStandoffClass,
     IsValueClass,
     Label,

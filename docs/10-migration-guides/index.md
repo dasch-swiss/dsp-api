@@ -45,6 +45,39 @@ See [Moving to the storage location](storage-location.md).
 An export of this version must not be imported by an older version: the project would arrive without its assets.
 See [Project Exports with Individual Asset Files](export-format.md).
 
+### Planned: Removal of shared ontologies
+
+Shared ontologies and the built-in project that held them (`knora-admin:DefaultSharedOntologiesProject`,
+shortcode `0000`) no longer exist.
+
+- `POST /v2/ontologies` with `"knora-api:isShared": true` answers `400 Bad Request`.
+  Leaving the property out, or setting it to `false`, works as before.
+- An IRI that starts with `http://api.knora.org/ontology/shared/` is invalid.
+- A project cannot be created or imported with the shortcode `0000`.
+- An ontology can use only the built-in ontologies and the ontologies of its own project.
+- An export that contains a shared ontology cannot be imported.
+- An export of a project whose ontology or data uses a shared ontology must not be imported either.
+  The validation does not notice it. Afterwards DSP-API cannot load any ontology if an ontology uses it,
+  and cannot read the resources concerned if only data does.
+
+In the triplestore, the IRI of a shared ontology starts with `http://www.knora.org/ontology/shared/`.
+An ontology with such an IRI, or one that refers to it, stops DSP-API from loading any ontology.
+The query below also finds what still belongs to `DefaultSharedOntologiesProject`:
+that IRI is no longer accepted as the IRI of a project, so reading such data fails.
+Before the upgrade, this query must return no results:
+
+```sparql
+SELECT DISTINCT ?g ?s WHERE {
+  GRAPH ?g { ?s ?p ?o }
+  FILTER(
+    STRSTARTS(STR(?s), "http://www.knora.org/ontology/shared/") ||
+    STRSTARTS(STR(?p), "http://www.knora.org/ontology/shared/") ||
+    STRSTARTS(STR(?o), "http://www.knora.org/ontology/shared/") ||
+    ( ?o = <http://www.knora.org/ontology/knora-admin#DefaultSharedOntologiesProject> )
+  )
+}
+```
+
 ### Planned: Removal of `knora-base:isSequenceOf` and `knora-base:hasSequenceBounds`
 
 If you have used `knora-base:isSequenceOf` and `knora-base:hasSequenceBounds` in your data,

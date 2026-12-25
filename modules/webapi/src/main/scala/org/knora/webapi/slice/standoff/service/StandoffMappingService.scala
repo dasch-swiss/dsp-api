@@ -171,18 +171,20 @@ final class StandoffMappingServiceLive(
           )
           .when(systemOrDatatypePropsAsAttr.nonEmpty)
 
+      standoffClassIris     <- ZIO.attempt(standoffTagIrisFromMapping.map(_.toSmartIri))
+      standoffPropertyIris  <- ZIO.attempt(standoffPropertyIrisFromMapping.map(_.toSmartIri))
       standoffClassEntities <- standoffEntityInfoService.getStandoffEntityInfoResponseV2(
-                                 standoffClassIris = standoffTagIrisFromMapping.map(_.toSmartIri),
+                                 standoffClassIris = standoffClassIris,
                                )
 
-      _ <- ZIO
-             .fail(
-               NotFoundException(
-                 s"the ontology responder could not find information about these standoff classes: ${(standoffTagIrisFromMapping
-                     .map(_.toSmartIri) -- standoffClassEntities.standoffClassInfoMap.keySet).mkString(", ")}",
-               ),
-             )
-             .when(standoffTagIrisFromMapping.map(_.toSmartIri) != standoffClassEntities.standoffClassInfoMap.keySet)
+      _ <-
+        ZIO
+          .fail(
+            NotFoundException(
+              s"the ontology responder could not find information about these standoff classes: ${(standoffClassIris -- standoffClassEntities.standoffClassInfoMap.keySet).mkString(", ")}",
+            ),
+          )
+          .when(standoffClassIris != standoffClassEntities.standoffClassInfoMap.keySet)
 
       standoffPropertyIrisFromOntologyResponder: Set[SmartIri] =
         standoffClassEntities.standoffClassInfoMap.foldLeft(Set.empty[SmartIri]) {
@@ -196,16 +198,16 @@ final class StandoffMappingServiceLive(
 
       propertyDefinitionsFromMappingFoundInOntology: Set[SmartIri] =
         standoffPropertyEntities.standoffPropertyInfoMap.keySet
-          .intersect(standoffPropertyIrisFromMapping.map(_.toSmartIri))
+          .intersect(standoffPropertyIris)
 
       _ <-
         ZIO.fail {
           NotFoundException(
             s"the ontology responder could not find information about these standoff properties: " +
-              s"${(standoffPropertyIrisFromMapping.map(_.toSmartIri) -- propertyDefinitionsFromMappingFoundInOntology)
+              s"${(standoffPropertyIris -- propertyDefinitionsFromMappingFoundInOntology)
                   .mkString(", ")}",
           )
-        }.when(standoffPropertyIrisFromMapping.map(_.toSmartIri) != propertyDefinitionsFromMappingFoundInOntology)
+        }.when(standoffPropertyIris != propertyDefinitionsFromMappingFoundInOntology)
 
       _ <- ZIO.attempt {
              mappingStandoffToXML.foreach { case (standoffClass: IRI, xmlTag: XMLTagItem) =>

@@ -10308,15 +10308,6 @@
             "rdfs:comment": "Deprecated in favour of :Segment"
         },
         {
-            "rdfs:label": "is shared",
-            "rdfs:comment": "Indicates whether an ontology can be shared by multiple projects",
-            "@type": "owl:DatatypeProperty",
-            "knora-api:objectType": {
-                "@id": "xsd:boolean"
-            },
-            "@id": "knora-api:isShared"
-        },
-        {
             "rdfs:label": "is standoff class",
             "@type": "owl:AnnotationProperty",
             "knora-api:objectType": {

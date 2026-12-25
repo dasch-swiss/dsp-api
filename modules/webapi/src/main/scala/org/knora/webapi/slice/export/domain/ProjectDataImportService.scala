@@ -131,7 +131,7 @@ final class ProjectDataImportService(
   /**
    * SHACL-validates the transformed NQuads, adapting the migration import's validation: the project's ontology
    * graphs are fetched from the triplestore — the payload carries instance data only — and the project ontology
-   * shapes are generated from the built-in and project ontologies. Shared ontologies are not loaded. The data shapes also check
+   * shapes are generated from the built-in and project ontologies. The data shapes also check
    * `attachedToUser` references against `knora-admin:User` instances, so a projection of the user typing triples
    * is included in the data files (only the typing triples — downloading the full admin graph would scale with
    * instance size, not import size). Including it in the data chunk means the shared validator's placeholder scan

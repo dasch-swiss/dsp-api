@@ -1803,8 +1803,7 @@ object SearchResponderV2 {
    * one project, two entries.
    *
    * Built-in ontologies (`knora-api`, `salsah-gui`, …) carry no project code and drop out on their
-   * own. Shared ontologies report `0000`, the shared-ontologies project, which is the truthful
-   * answer for a query that references them.
+   * own.
    */
   def projectShortcodes(query: ConstructQuery): Seq[String] =
     queryIris(query).flatMap(_.getProjectShortcode.toOption.toList).map(_.value).distinct.sorted
@@ -1865,9 +1864,9 @@ object SearchResponderV2Live {
   /**
    * Runs a `/v2/search` or `/v2/searchbylabel` query scoped to the data graph of `limitToProject` intersected with
    * that of the project whose ontology defines `limitToResourceClass` ([[classProject]]), by the same rule as a
-   * Gravsearch query's scope ([[LuceneScopeInference.combine]]); unscoped without either. A class of a built-in or
-   * shared ontology, or one the ontology cache does not know, restricts nothing, as its instances may lie in any
-   * project. Its subclasses lie in the same project, as no ontology may refer to another project's non-shared one.
+   * Gravsearch query's scope ([[LuceneScopeInference.combine]]); unscoped without either. A class of a built-in
+   * ontology, or one the ontology cache does not know, restricts nothing, as its instances may lie in any
+   * project. Its subclasses lie in the same project, as no ontology may refer to another project's.
    * An unknown project, or a class of another project than `limitToProject`, matches no resource, so the search
    * answers `ifNothing` (200 with zero results, not 404) without running any query, including `/v2/search`'s breadth
    * probe. Unlike [[deriveLuceneScope]], an unknown project is not left unscoped: these queries have no
@@ -1931,13 +1930,13 @@ object SearchResponderV2Live {
     } yield LuceneScopeInference.combine(limitGraph, inferred)
 
   /**
-   * The project whose ontology defines `classIri`, given in any schema. `None` for a class of a built-in or shared
+   * The project whose ontology defines `classIri`, given in any schema. `None` for a class of a built-in
    * ontology, whose instances may lie in any project, and for a class the ontology cache does not know. A resource of
    * a project's class lies in that project's data graph: creating a resource with a class of another project's
-   * non-shared ontology is refused (`CreateResourceV2Handler`).
+   * ontology is refused (`CreateResourceV2Handler`).
    */
   def classProject(ontologyRepo: OntologyRepo, classIri: SmartIri): Task[Option[ProjectIri]] =
-    if (!classIri.isKnoraEntityIri || classIri.isKnoraBuiltInDefinitionIri || classIri.isKnoraSharedDefinitionIri)
+    if (!classIri.isKnoraEntityIri || classIri.isKnoraBuiltInDefinitionIri)
       ZIO.none
     else
       for {

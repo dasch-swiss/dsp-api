@@ -37,7 +37,7 @@ class OntologyMappingExternalIriSpec extends ZIOSpecDefault {
         val knoraIris = List(
           "http://www.knora.org/ontology/knora-base#TextValue",
           "http://www.knora.org/ontology/knora-admin#User",
-          "http://api.knora.org/ontology/shared/v2#hasName",
+          "http://api.knora.org/ontology/knora-api/v2#hasValue",
           "http://knora.org/something/v2#isPartOf",
         )
         check(Gen.fromIterable(knoraIris)) { iri =>

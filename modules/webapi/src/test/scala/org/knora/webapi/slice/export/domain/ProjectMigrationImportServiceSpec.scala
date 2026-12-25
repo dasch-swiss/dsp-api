@@ -999,6 +999,27 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
         } yield assertTrue(result.status == DataTaskStatus.Failed)
       }
     },
+    test("rejects a project with the blocked shortcode 0000") {
+      ZIO.scoped {
+        for {
+          env    <- makeTestEnv
+          stream <- buildBagItZip(
+                      payloadFiles = Map(
+                        "rdf/admin.nq" ->
+                          adminNq.replace("projectShortcode> \"9999\"", "projectShortcode> \"0000\""),
+                        "rdf/data.nq"       -> dataNq,
+                        "rdf/ontology-0.nq" -> ontologyNq,
+                      ),
+                    )
+          task   <- env.service.importDataExport(testProjectIri, testUser, stream)
+          result <- pollUntilDone(env.service, task.id)
+          _      <- cleanupImport(env, task.id)
+        } yield assertTrue(
+          result.status == DataTaskStatus.Failed,
+          result.errorMessage.exists(_.contains("shortcode '0000' is blocked")),
+        )
+      }
+    },
     test("fails when found-by-IRI user has mismatched email or username") {
       ZIO.scoped {
         for {
