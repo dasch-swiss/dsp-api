@@ -45,6 +45,7 @@ final case class KnoraUserToUserConverter(
     groups,
     projects,
     permissionData,
+    Some(permissionData.isSystemAdmin),
   )
 
   /**
