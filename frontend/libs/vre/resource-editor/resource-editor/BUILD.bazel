@@ -11,7 +11,7 @@ vre_library(
     sass_deps = ["//frontend/libs/vre/ui/styles"],
     test_data = ["src/lib/properties/properties-display/template-switcher/template-editor-switcher.component.ts"],
     test_shard_count = 4,
-    test_size = "medium",
+    test_size = "small",
     test_srcs = glob(TEST_SRCS),
     deps = [
         "//frontend:node_modules/@angular/animations",
