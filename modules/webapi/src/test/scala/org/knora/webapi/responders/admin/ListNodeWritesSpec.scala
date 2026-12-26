@@ -10,16 +10,21 @@ import zio.*
 import zio.test.*
 import zio.test.Assertion.*
 
+import java.lang.reflect.InvocationHandler
+import java.lang.reflect.Proxy
 import java.util.UUID
 
 import dsp.errors.BadRequestException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
+import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.listsmessages.ChildNodeDeleteResponseADM
 import org.knora.webapi.messages.admin.responder.listsmessages.ListGetResponseADM
+import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.responders.IriService
+import org.knora.webapi.slice.admin.domain.model.ListProperties.Labels
 import org.knora.webapi.slice.admin.domain.model.ListProperties.ListIri
 import org.knora.webapi.slice.admin.domain.model.ListProperties.Position
 import org.knora.webapi.slice.admin.domain.repo.KnoraProjectRepoInMemory
@@ -31,18 +36,24 @@ import org.knora.webapi.slice.admin.repo.LicenseRepo
 import org.knora.webapi.slice.admin.repo.service.KnoraGroupRepoInMemory
 import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoLive
 import org.knora.webapi.slice.api.admin.Requests.ListChangePositionRequest
+import org.knora.webapi.slice.api.admin.Requests.ListCreateChildNodeRequest
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.ProjectAdminGrant
 import org.knora.webapi.slice.common.api.TestCandidates
+import org.knora.webapi.slice.common.domain.LanguageCode.EN
 import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoInMemory
 import org.knora.webapi.store.triplestore.api.TestTripleStore
+import org.knora.webapi.store.triplestore.api.TriplestoreService
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ListNodeWritesSpec extends ZIOSpecDefault {
+
+  private given StringFormatter = TestStringFormatter.instance
 
   private final case class Entry(name: String, children: Entry*)
 
@@ -112,6 +123,21 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
   private def delete(entry: String): Write = (responder, grant) =>
     responder.deleteListItemRequestADM(iri(entry), grant, UUID.randomUUID)
 
+  private def create(label: String, position: Int, parent: String): Write = (responder, grant) =>
+    responder.listCreateChildNode(
+      ListCreateChildNodeRequest(
+        id = None,
+        comments = None,
+        labels = Labels.unsafeFrom(Seq(StringLiteralV2.from(label, EN))),
+        name = None,
+        parentNodeIri = iri(parent),
+        position = Some(Position.unsafeFrom(position)),
+        projectIri = project.id,
+      ),
+      grant,
+      UUID.randomUUID,
+    )
+
   private def canDelete(entry: String) =
     ZIO.serviceWithZIO[ListsResponder](_.canDeleteList(iri(entry))).map(_.canDeleteList)
 
@@ -121,6 +147,20 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
         list.children.map(child => (child.labels.stringLiterals.map(_.value).mkString, child.position)).toList
       case other => throw new AssertionError(s"$vocabulary is not a vocabulary: $other")
     }
+
+  private def beforeUpdate(store: TriplestoreService, action: UIO[Any]): TriplestoreService = {
+    val handler: InvocationHandler = (_, method, args) => {
+      args match {
+        case Array(update: Update) => action *> store.query(update)
+        case _                     => method.invoke(store, args*)
+      }
+    }
+    Proxy
+      .newProxyInstance(classOf[TriplestoreService].getClassLoader, Array(classOf[TriplestoreService]), handler)
+      .asInstanceOf[TriplestoreService]
+  }
+
+  private val eightEntries = vocabulary("voc", (0 to 7).map(i => Entry(s"n$i") -> i)*)
 
   private def inOrder(names: String*): List[(String, Int)] = names.toList.zipWithIndex
 
@@ -139,6 +179,27 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
         entries <- entriesOf("voc")
       } yield assertTrue(entries.toSet == Set("a" -> 0, "d" -> 1, "b" -> 2, "c" -> 2))
     },
+    suite("keeps the positions it does not touch when they have gaps or duplicates")(
+      Seq(
+        ("to the right past a duplicate", "a", 2, Set("b" -> 0, "c" -> 0, "a" -> 2, "d" -> 4)),
+        ("to the left before a gap", "d", 0, Set("d" -> 0, "a" -> 1, "b" -> 2, "c" -> 2)),
+        ("away from a sibling with the same position", "b", 0, Set("b" -> 0, "a" -> 1, "c" -> 1, "d" -> 4)),
+        (
+          "to the last index, before an entry that a gap put further back",
+          "a",
+          -1,
+          Set("b" -> 0, "c" -> 0, "a" -> 3, "d" -> 4),
+        ),
+      ).map { case (description, entry, position, expected) =>
+        test(description) {
+          for {
+            _       <- store(vocabulary("voc", Entry("a") -> 0, Entry("b") -> 1, Entry("c") -> 1, Entry("d") -> 4))
+            _       <- write(move(entry, position, "voc"))
+            entries <- entriesOf("voc")
+          } yield assertTrue(entries.toSet == expected)
+        }
+      }*,
+    ),
     suite("is refused without a change when the given parent is not the current one")(
       Seq(
         "a sibling"                      -> "b",
@@ -218,7 +279,69 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
     },
   )
 
-  override val spec: Spec[Any, Any] = suite("Writes to vocabulary entries")(moves, deletions)
+  private val creations = suite("creating an entry at a position")(
+    test("shifts the entries from there on") {
+      for {
+        _       <- store(vocabulary("voc", Entry("a") -> 0, Entry("b") -> 1))
+        _       <- write(create("new", 0, "voc"))
+        entries <- entriesOf("voc")
+      } yield assertTrue(entries == inOrder("new", "a", "b"))
+    },
+    test("gives no two entries the same position when there was a gap") {
+      for {
+        _       <- store(vocabulary("voc", Entry("a") -> 0, Entry("b") -> 2, Entry("c") -> 3))
+        _       <- write(create("new", 1, "voc"))
+        entries <- entriesOf("voc")
+      } yield assertTrue(entries == List("a" -> 0, "new" -> 1, "b" -> 3, "c" -> 4))
+    },
+    suite("puts it last when no position is given")(
+      Seq(
+        "without gaps"           -> Seq("a" -> 0, "b" -> 1),
+        "with a gap"             -> Seq("a" -> 0, "b" -> 2, "c" -> 3),
+        "with a duplicate"       -> Seq("a" -> 0, "b" -> 1, "c" -> 1),
+        "in an empty vocabulary" -> Seq.empty,
+      ).map { case (description, siblings) =>
+        test(description) {
+          for {
+            _              <- store(vocabulary("voc", siblings.map((name, position) => Entry(name) -> position)*))
+            _              <- write(create("new", -1, "voc"))
+            entries        <- entriesOf("voc")
+            (added, others) = entries.partition(_._1 == "new")
+          } yield assertTrue(
+            others.toSet == siblings.toSet,
+            added.map(_._2).forall(position => siblings.forall(_._2 < position)),
+            added.size == 1,
+          )
+        }
+      }*,
+    ),
+  )
+
+  private val singleUpdate = suite("changes the entry and its siblings in one update")(
+    Seq[(String, Write)](
+      "moving"   -> move("n1", 6, "voc"),
+      "deleting" -> delete("n1"),
+      "creating" -> create("new", 1, "voc"),
+    ).map { case (description, change) =>
+      test(description) {
+        for {
+          _         <- store(eightEntries)
+          updates   <- Ref.make(0)
+          store     <- ZIO.service[TestTripleStore]
+          responder <- ZIO.serviceWith[ListsResponder](_.copy(triplestore = beforeUpdate(store, updates.update(_ + 1))))
+          _         <- write((_, grant) => change(responder, grant))
+          count     <- updates.get
+        } yield assertTrue(count == 1)
+      }
+    }*,
+  )
+
+  override val spec: Spec[Any, Any] = suite("Writes to vocabulary entries")(
+    moves,
+    deletions,
+    creations,
+    singleUpdate,
+  )
     .provide(
       AppConfig.layer,
       CacheManager.layer,

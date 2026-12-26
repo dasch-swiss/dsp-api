@@ -548,23 +548,20 @@ final case class ListsResponder(
 
     def getRootNodeAndPositionOfNewChild(
       parentNodeIri: ListIri,
-      project: KnoraProject,
     ): Task[(Some[Int], Some[ListIri])] =
       for {
         /* Verify that the list node exists by retrieving the whole node including children one level deep (need for position calculation) */
         parentListNode <- listNodeGetADM(parentNodeIri, shallow = true)
                             .someOrFail(BadRequestException(s"List node '$parentNodeIri' not found."))
-        children  = parentListNode.children
-        size      = children.size
+        size      = parentListNode.children.size
         position <- {
           position.map(_.value) match {
             case Some(pos) if pos > size =>
               ZIO.fail(BadRequestException(s"Invalid position given $pos, maximum allowed position is = $size."))
             case Some(pos) if pos >= 0 => ZIO.succeed(pos)
-            case _                     => ZIO.succeed(size)
+            case _                     => ZIO.succeed(parentListNode.children.map(_.position + 1).fold(size)(_ max _))
           }
         }
-        _ <- shiftNodes(position, size - 1, children, project, ShiftRight).when(position != size)
       } yield (Some(position), Some(getRootNodeIri(parentListNode)))
 
     for {
@@ -573,7 +570,7 @@ final case class ListsResponder(
 
       // if parent node is known, find the root node of the list and the position of the new child node
       positionAndNode <- parentNode match {
-                           case Some(parentIri) => getRootNodeAndPositionOfNewChild(parentIri, project)
+                           case Some(parentIri) => getRootNodeAndPositionOfNewChild(parentIri)
                            case None            => ZIO.attempt((None, None))
                          }
 
@@ -913,17 +910,18 @@ final case class ListsResponder(
             parentChildren.size - 1
           } else givenPosition
 
-        // update the position of the node itself
-        _ <- updatePositionOfNode(node.listIri, newPosition, project)
-
-        _ <- // update position of siblings
-          if (currPosition < newPosition) {
-            shiftNodes(currPosition + 1, newPosition, parentChildren, project, ShiftLeft)
-          } else if (currPosition > newPosition) {
-            shiftNodes(newPosition, currPosition - 1, parentChildren, project, ShiftRight)
-          } else {
-            ZIO.fail(UpdateNotPerformedException(s"The given position is the same as node's current position."))
-          }
+        _ <- ZIO
+               .fail(UpdateNotPerformedException(s"The given position is the same as node's current position."))
+               .when(currPosition == newPosition)
+        _ <- triplestore.query(
+               UpdateNodePositionQuery.build(
+                 project,
+                 node.listIri,
+                 parentIri,
+                 currPosition,
+                 Position.unsafeFrom(newPosition),
+               ),
+             )
       } yield newPosition
 
     val updateTask =
@@ -1001,79 +999,6 @@ final case class ListsResponder(
         .unlessZIO(canDeleteList(nodeIri).map(_.canDeleteList))
         .unit
 
-    /**
-     * Update the parent node of the deleted node by updating its remaining children.
-     * Shift the remaining children of the parent node with respect to the position of the deleted node.
-     *
-     * @param deletedNodeIri        the IRI of the deleted node.
-     * @param positionOfDeletedNode the position of the deleted node.
-     * @param parentNodeIri         the IRI of the deleted node's parent.
-     * @param project               the project.
-     * @return a [[ListNodeADM]]
-     * @throws UpdateNotPerformedException if the node that had to be deleted is still in the list of parent's children.
-     */
-    def updateParentNode(
-      deletedNodeIri: ListIri,
-      positionOfDeletedNode: Int,
-      parentNodeIri: ListIri,
-      project: KnoraProject,
-    ): Task[ListNodeADM] =
-      for {
-        parentNode <-
-          listNodeGetADM(parentNodeIri, shallow = false)
-            .someOrFail(BadRequestException(s"The parent node of $deletedNodeIri not found, report this as a bug."))
-
-        remainingChildren = parentNode.children
-
-        _ <- ZIO.when(remainingChildren.exists(child => child.listIri == deletedNodeIri)) {
-               ZIO.fail(
-                 UpdateNotPerformedException(
-                   s"Node $deletedNodeIri is not deleted properly, report this as a bug.",
-                 ),
-               )
-             }
-
-        // shift the siblings that were positioned after the deleted node, one place to left.
-        updatedChildren <-
-          if (remainingChildren.nonEmpty) {
-            for {
-              shiftedChildren <- shiftNodes(
-                                   positionOfDeletedNode + 1,
-                                   remainingChildren.last.position,
-                                   remainingChildren,
-                                   project,
-                                   ShiftLeft,
-                                 )
-            } yield shiftedChildren
-          } else {
-            ZIO.succeed(remainingChildren)
-          }
-
-        // return updated parent node with shifted children.
-        updatedParentNode = parentNode match {
-                              case rootNode: ListRootNodeADM =>
-                                ListRootNodeADM(
-                                  id = rootNode.id,
-                                  projectIri = rootNode.projectIri,
-                                  name = rootNode.name,
-                                  labels = rootNode.labels,
-                                  comments = rootNode.comments,
-                                  children = updatedChildren,
-                                )
-
-                              case childNode: ListChildNodeADM =>
-                                ListChildNodeADM(
-                                  id = childNode.id,
-                                  name = childNode.name,
-                                  labels = childNode.labels,
-                                  comments = childNode.comments,
-                                  position = childNode.position,
-                                  hasRootNode = childNode.hasRootNode,
-                                  children = updatedChildren,
-                                )
-                            }
-      } yield updatedParentNode
-
     val nodeDeleteTask = for {
       _         <- ensureNodeBelongsToGrant(nodeIri, grant)
       project    = grant.project
@@ -1083,16 +1008,30 @@ final case class ListsResponder(
                     case Some(rootNode: ListRootNodeADM) =>
                       for {
                         _ <- failIfInUse
-                        _ <- triplestore.query(DeleteNodeQuery.build(nodeIri, project))
+                        _ <- triplestore.query(DeleteNodeQuery.deleteRootNode(nodeIri, project))
                       } yield ListDeleteResponseADM(rootNode.id, deleted = true)
 
                     case Some(childNode: ListChildNodeADM) =>
                       for {
-                        _                 <- failIfInUse
-                        parentNodeIri     <- getParentNodeIRI(nodeIri)
-                        _                 <- triplestore.query(DeleteNodeQuery.build(nodeIri, project))
-                        updatedParentNode <- updateParentNode(nodeIri, childNode.position, parentNodeIri, project)
-                      } yield ChildNodeDeleteResponseADM(updatedParentNode)
+                        _             <- failIfInUse
+                        parentNodeIri <- getParentNodeIRI(nodeIri)
+                        _             <-
+                          triplestore.query(
+                            DeleteNodeQuery.deleteChildNode(nodeIri, parentNodeIri, childNode.position, project),
+                          )
+                        parentNode <-
+                          listNodeGetADM(parentNodeIri, shallow = false)
+                            .someOrFail(
+                              BadRequestException(s"The parent node of $nodeIri not found, report this as a bug."),
+                            )
+                        _ <- ZIO
+                               .fail(
+                                 UpdateNotPerformedException(
+                                   s"Node $nodeIri is not deleted properly, report this as a bug.",
+                                 ),
+                               )
+                               .when(parentNode.children.exists(_.listIri == nodeIri))
+                      } yield ChildNodeDeleteResponseADM(parentNode)
 
                     case _ =>
                       ZIO.fail {
@@ -1180,61 +1119,6 @@ final case class ListsResponder(
       .query(GetParentNodeQuery.build(nodeIri))
       .map(_.statements.keys.headOption.map(ListIri.unsafeFrom))
       .someOrFail(BadRequestException(s"The parent node for $nodeIri not found, report this as a bug."))
-
-  /**
-   * Helper method to update position of a node without changing its parent.
-   *
-   * @param nodeIri              the IRI of the node that must be shifted.
-   * @param newPosition          the new position of the child node.
-   * @param project              the project.
-   * @return a [[ListChildNodeADM]].
-   */
-  private def updatePositionOfNode(
-    nodeIri: ListIri,
-    newPosition: Int,
-    project: KnoraProject,
-  ): Task[ListChildNodeADM] =
-    for {
-      _ <- triplestore.query(UpdateNodePositionQuery.build(project, nodeIri, Position.unsafeFrom(newPosition)))
-      /* Verify that the node info was updated */
-      childNode <- listNodeGetADM(nodeIri, shallow = false)
-                     .someOrFail(BadRequestException(s"Node with $nodeIri could not be found to update its position."))
-                     .map(_.asInstanceOf[ListChildNodeADM])
-      _ <- ZIO
-             .fail(
-               UpdateNotPerformedException(
-                 s"The position of the node $nodeIri could not be updated, report this as a possible bug.",
-               ),
-             )
-             .unless(childNode.position.equals(newPosition))
-    } yield childNode
-
-  sealed trait ShiftDir { def apply(num: Int): Int }
-  private case object ShiftLeft  extends ShiftDir { def apply(num: Int): Int = num - 1 }
-  private case object ShiftRight extends ShiftDir { def apply(num: Int): Int = num + 1 }
-
-  /**
-   * Helper method to shift nodes between positions startPos and endPos.
-   *
-   * @param startPos             the position of first node in range that must be shifted.
-   * @param endPos               the position of last node in range that must be shifted.
-   * @param nodes                the list of all nodes.
-   * @param shift                the [[ShiftDir]] direction to shift
-   * @return a sequence of [[ListChildNodeADM]].
-   */
-  private def shiftNodes(
-    startPos: Int,
-    endPos: Int,
-    nodes: Seq[ListChildNodeADM],
-    project: KnoraProject,
-    shift: ShiftDir,
-  ) = {
-    val (start, rest)     = nodes.partition(_.position < startPos)
-    val (needUpdate, end) = rest.partition(_.position <= endPos)
-    ZIO
-      .foreach(needUpdate)(node => updatePositionOfNode(node.listIri, shift(node.position), project))
-      .map(start ++ _ ++ end)
-  }
 }
 
 object ListsResponder {
