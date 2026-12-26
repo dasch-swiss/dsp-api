@@ -9,14 +9,10 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.slice.search.TestQueryIris.toApiRef
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class IntermediateTypeInspectionResultSpec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   val spec = suite("IntermediateTypeInspectionResultSpec")(
     test("addTypes should remove types for an entity") {
@@ -25,15 +21,15 @@ class IntermediateTypeInspectionResultSpec extends ZIOSpecDefault {
         entities = Map(
           TypeableVariable(variableName = "mainRes") -> Set(
             NonPropertyTypeInfo(
-              typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+              typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toApiRef,
               isResourceType = true,
             ),
             NonPropertyTypeInfo(
-              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
               isResourceType = true,
             ),
             NonPropertyTypeInfo(
-              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toSmartIri,
+              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toApiRef,
               isResourceType = true,
             ),
           ),
@@ -41,11 +37,11 @@ class IntermediateTypeInspectionResultSpec extends ZIOSpecDefault {
         entitiesInferredFromPropertyIris = Map(
           TypeableVariable(variableName = "mainRes") -> Set(
             NonPropertyTypeInfo(
-              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
               isResourceType = true,
             ),
             NonPropertyTypeInfo(
-              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toSmartIri,
+              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toApiRef,
               isResourceType = true,
             ),
           ),
@@ -56,7 +52,7 @@ class IntermediateTypeInspectionResultSpec extends ZIOSpecDefault {
       val actual: IntermediateTypeInspectionResult = multipleDetectedTypes.removeType(
         TypeableVariable(variableName = "mainRes"),
         NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toApiRef,
           isResourceType = true,
         ),
       )
@@ -68,11 +64,11 @@ class IntermediateTypeInspectionResultSpec extends ZIOSpecDefault {
           .contains(
             Set(
               NonPropertyTypeInfo(
-                typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+                typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toApiRef,
                 isResourceType = true,
               ),
               NonPropertyTypeInfo(
-                typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+                typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
                 isResourceType = true,
               ),
             ),
@@ -83,7 +79,7 @@ class IntermediateTypeInspectionResultSpec extends ZIOSpecDefault {
           .contains(
             Set(
               NonPropertyTypeInfo(
-                typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+                typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
                 isResourceType = true,
               ),
             ),

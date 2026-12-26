@@ -18,6 +18,8 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM
 import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.search.QueryIri
+import org.knora.webapi.slice.search.TestQueryIris.toQueryIri
 
 class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
 
@@ -53,17 +55,17 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
     deletionInfo = None,
   )
 
-  val constructQueryForBooksWithTitleZeitgloecklein: ConstructQuery = ConstructQuery(
+  val constructQueryForBooksWithTitleZeitgloecklein: ConstructQuery[QueryIri] = ConstructQuery(
     constructClause = ConstructClause(
       statements = Vector(
         StatementPattern(
           QueryVariable("book"),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri, None),
-          XsdLiteral("true", "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri, None),
+          XsdLiteral("true", "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri),
         ),
         StatementPattern(
           QueryVariable("book"),
-          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri, None),
+          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri, None),
           QueryVariable("title"),
         ),
       ),
@@ -73,28 +75,28 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
       patterns = Vector(
         StatementPattern(
           QueryVariable("book"),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toQueryIri, None),
         ),
         StatementPattern(
           QueryVariable("book"),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri, None),
         ),
         StatementPattern(
           QueryVariable("book"),
-          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri, None),
+          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri, None),
           QueryVariable("title"),
         ),
         StatementPattern(
-          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri, None),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri, None),
-          IriRef("http://www.w3.org/2001/XMLSchema#string".toSmartIri, None),
+          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri, None),
+          IriRef("http://www.w3.org/2001/XMLSchema#string".toQueryIri, None),
         ),
         StatementPattern(
           QueryVariable("title"),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://www.w3.org/2001/XMLSchema#string".toSmartIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://www.w3.org/2001/XMLSchema#string".toQueryIri, None),
         ),
         FilterPattern(
           CompareExpression(
@@ -102,19 +104,19 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
             CompareExpressionOperator.EQUALS,
             XsdLiteral(
               "Zeitglöcklein des Lebens und Leidens Christi",
-              "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+              "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
             ),
           ),
         ),
       ),
       positiveEntities = Set(
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri, None),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri, None),
-        IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri, None),
-        IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri, None),
-        IriRef("http://www.w3.org/2001/XMLSchema#string".toSmartIri, None),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri, None),
-        IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri, None),
+        IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toQueryIri, None),
+        IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri, None),
+        IriRef("http://www.w3.org/2001/XMLSchema#string".toQueryIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri, None),
+        IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
         QueryVariable("book"),
         QueryVariable("title"),
       ),
@@ -202,17 +204,17 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
     ),
   )
 
-  val constructQueryForBooksWithoutTitleZeitgloecklein: ConstructQuery = ConstructQuery(
+  val constructQueryForBooksWithoutTitleZeitgloecklein: ConstructQuery[QueryIri] = ConstructQuery(
     constructClause = ConstructClause(
       statements = Vector(
         StatementPattern(
           QueryVariable("book"),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri, None),
-          XsdLiteral("true", "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri, None),
+          XsdLiteral("true", "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri),
         ),
         StatementPattern(
           QueryVariable("book"),
-          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri, None),
+          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri, None),
           QueryVariable("title"),
         ),
       ),
@@ -222,28 +224,28 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
       patterns = Vector(
         StatementPattern(
           QueryVariable("book"),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toQueryIri, None),
         ),
         StatementPattern(
           QueryVariable("book"),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri, None),
         ),
         StatementPattern(
           QueryVariable("book"),
-          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri, None),
+          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri, None),
           QueryVariable("title"),
         ),
         StatementPattern(
-          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri, None),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri, None),
-          IriRef("http://www.w3.org/2001/XMLSchema#string".toSmartIri, None),
+          IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri, None),
+          IriRef("http://www.w3.org/2001/XMLSchema#string".toQueryIri, None),
         ),
         StatementPattern(
           QueryVariable("title"),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://www.w3.org/2001/XMLSchema#string".toSmartIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://www.w3.org/2001/XMLSchema#string".toQueryIri, None),
         ),
         FilterPattern(
           CompareExpression(
@@ -251,19 +253,19 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
             CompareExpressionOperator.NOT_EQUALS,
             XsdLiteral(
               "Zeitglöcklein des Lebens und Leidens Christi",
-              "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+              "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
             ),
           ),
         ),
       ),
       positiveEntities = Set(
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri, None),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri, None),
-        IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri, None),
-        IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri, None),
-        IriRef("http://www.w3.org/2001/XMLSchema#string".toSmartIri, None),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri, None),
-        IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri, None),
+        IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toQueryIri, None),
+        IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri, None),
+        IriRef("http://www.w3.org/2001/XMLSchema#string".toQueryIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri, None),
+        IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
         QueryVariable("book"),
         QueryVariable("title"),
       ),
@@ -324,22 +326,22 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
     ),
   )
 
-  val constructQueryForIncunabulaCompundObject: ConstructQuery = ConstructQuery(
+  val constructQueryForIncunabulaCompundObject: ConstructQuery[QueryIri] = ConstructQuery(
     constructClause = ConstructClause(
       statements = Vector(
         StatementPattern(
           QueryVariable("page"),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri, None),
-          XsdLiteral("true", "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri, None),
+          XsdLiteral("true", "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri),
         ),
         StatementPattern(
           QueryVariable("page"),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#seqnum".toSmartIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#seqnum".toQueryIri, None),
           QueryVariable("seqnum"),
         ),
         StatementPattern(
           QueryVariable("page"),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#hasStillImageFile".toSmartIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#hasStillImageFile".toQueryIri, None),
           QueryVariable("file"),
         ),
       ),
@@ -349,72 +351,72 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
       patterns = Vector(
         StatementPattern(
           QueryVariable("page"),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#StillImageRepresentation".toSmartIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#StillImageRepresentation".toQueryIri, None),
         ),
         StatementPattern(
           QueryVariable("page"),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri, None),
         ),
         StatementPattern(
           QueryVariable("page"),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isPartOf".toSmartIri, None),
-          IriRef("http://rdfh.ch/0803/861b5644b302".toSmartIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isPartOf".toQueryIri, None),
+          IriRef("http://rdfh.ch/0803/861b5644b302".toQueryIri, None),
         ),
         StatementPattern(
-          IriRef("http://rdfh.ch/0803/861b5644b302".toSmartIri, None),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri, None),
+          IriRef("http://rdfh.ch/0803/861b5644b302".toQueryIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri, None),
         ),
         StatementPattern(
           QueryVariable("page"),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#seqnum".toSmartIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#seqnum".toQueryIri, None),
           QueryVariable("seqnum"),
         ),
         StatementPattern(
           QueryVariable("seqnum"),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://www.w3.org/2001/XMLSchema#integer".toSmartIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://www.w3.org/2001/XMLSchema#integer".toQueryIri, None),
         ),
         StatementPattern(
           QueryVariable("page"),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#hasStillImageFile".toSmartIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#hasStillImageFile".toQueryIri, None),
           QueryVariable("file"),
         ),
         StatementPattern(
           QueryVariable("file"),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#File".toSmartIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#File".toQueryIri, None),
         ),
       ),
       positiveEntities = Set(
         QueryVariable("page"),
         QueryVariable("seqnum"),
         QueryVariable("file"),
-        IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri, None),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#StillImageRepresentation".toSmartIri, None),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri, None),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isPartOf".toSmartIri, None),
-        IriRef("http://rdfh.ch/0803/861b5644b302".toSmartIri, None),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#seqnum".toSmartIri, None),
-        IriRef("http://www.w3.org/2001/XMLSchema#integer".toSmartIri, None),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#hasStillImageFile".toSmartIri, None),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#File".toSmartIri, None),
+        IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#StillImageRepresentation".toQueryIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isPartOf".toQueryIri, None),
+        IriRef("http://rdfh.ch/0803/861b5644b302".toQueryIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#seqnum".toQueryIri, None),
+        IriRef("http://www.w3.org/2001/XMLSchema#integer".toQueryIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#hasStillImageFile".toQueryIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#File".toQueryIri, None),
       ),
       querySchema = Some(ApiV2Simple),
     ),
     querySchema = Some(ApiV2Simple),
   )
 
-  val constructQuerySortByLabel: ConstructQuery = ConstructQuery(
+  val constructQuerySortByLabel: ConstructQuery[QueryIri] = ConstructQuery(
     constructClause = ConstructClause(
       Vector(
         StatementPattern(
           QueryVariable("r"),
-          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri, None),
-          XsdLiteral("true", "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri),
+          IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri, None),
+          XsdLiteral("true", "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri),
         ),
       ),
       querySchema = Some(ApiV2Simple),
@@ -423,22 +425,22 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
       Vector(
         StatementPattern(
           QueryVariable("r"),
-          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-          IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri, None),
+          IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+          IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri, None),
         ),
         StatementPattern(
           QueryVariable("r"),
-          IriRef("http://www.w3.org/2000/01/rdf-schema#label".toSmartIri, None),
+          IriRef("http://www.w3.org/2000/01/rdf-schema#label".toQueryIri, None),
           QueryVariable("l"),
         ),
       ),
       Set(
         QueryVariable("r"),
         QueryVariable("l"),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri, None),
-        IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri, None),
-        IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri, None),
-        IriRef("http://www.w3.org/2000/01/rdf-schema#label".toSmartIri, None),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri, None),
+        IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri, None),
+        IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri, None),
+        IriRef("http://www.w3.org/2000/01/rdf-schema#label".toQueryIri, None),
       ),
       querySchema = Some(ApiV2Simple),
     ),
@@ -446,7 +448,7 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
     querySchema = Some(ApiV2Simple),
   )
 
-  val constructQuerySortByLabelDesc: ConstructQuery = constructQuerySortByLabel.copy(
+  val constructQuerySortByLabelDesc: ConstructQuery[QueryIri] = constructQuerySortByLabel.copy(
     orderBy = Vector(OrderCriterion(QueryVariable("l"), false)),
   )
 }

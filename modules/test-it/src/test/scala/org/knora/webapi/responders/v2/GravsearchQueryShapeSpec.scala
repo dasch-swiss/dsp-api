@@ -10,15 +10,11 @@ import zio.Scope
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
 import org.knora.webapi.responders.v2.SearchResponderV2.QueryResultType
+import org.knora.webapi.slice.search.TestQueryIris
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchQueryShapeSpec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private def bookQueryWithTitleFilter(title: String): String =
     s"""PREFIX incunabula: <http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#>
@@ -37,10 +33,10 @@ class GravsearchQueryShapeSpec extends ZIOSpecDefault {
        |}""".stripMargin
 
   private def shapeOf(query: String, resultType: QueryResultType) =
-    SearchResponderV2.queryShape(GravsearchParser.parseQuery(query), resultType)
+    SearchResponderV2.queryShape(TestQueryIris.parseQuery(query), resultType)
 
   private def shortcodesOf(query: String) =
-    SearchResponderV2.projectShortcodes(GravsearchParser.parseQuery(query))
+    SearchResponderV2.projectShortcodes(TestQueryIris.parseQuery(query))
 
   override def spec: Spec[TestEnvironment & Scope, Any] =
     suite("SearchResponderV2 query derivations")(queryShapeSuite, projectShortcodesSuite)
@@ -99,6 +95,16 @@ class GravsearchQueryShapeSpec extends ZIOSpecDefault {
     suite("SearchResponderV2.projectShortcodes")(
       test("a single-project query reports that project's shortcode") {
         assertTrue(shortcodesOf(bookQueryWithTitleFilter("anything")) == Seq("0803"))
+      },
+      test("a shortcode written in lower and in upper case is one project") {
+        val query =
+          """PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
+            |CONSTRUCT { ?thing knora-api:isMainResource true . }
+            |WHERE {
+            |    ?thing a <http://0.0.0.0:3333/ontology/082a/onto/simple/v2#Thing> .
+            |    ?thing <http://0.0.0.0:3333/ontology/082A/onto/simple/v2#hasLink> <http://rdfh.ch/082a/a-thing> .
+            |}""".stripMargin
+        assertTrue(shortcodesOf(query) == Seq("082A"))
       },
       test("a cross-project query reports every project it references, sorted and de-duplicated") {
         // Gravsearch can span projects, so the honest shape is a set — not one "primary" project.

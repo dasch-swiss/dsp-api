@@ -5,9 +5,12 @@
 
 package org.knora.webapi.messages.util.search.gravsearch.prequery
 
+import scala.language.strictEquality
+
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.slice.search.DataGraphs
+import org.knora.webapi.slice.search.QueryIri
 
 /**
  * Lets [[AbstractPrequeryGenerator]] wrap the Lucene statement of a lookup anchored on the main resource in a
@@ -20,7 +23,7 @@ import org.knora.webapi.slice.search.DataGraphs
  *                   on the main resource by their resource variable alone; a value-anchored lookup (`matchText`,
  *                   `matchTextInStandoff`) needs the statements that bind its value, taken from these patterns.
  */
-final case class LuceneScope(dataGraphs: DataGraphs, inputWhere: Seq[QueryPattern])
+final case class LuceneScope(dataGraphs: DataGraphs, inputWhere: Seq[QueryPattern[QueryIri]])
 
 object LuceneScope {
 
@@ -33,22 +36,22 @@ object LuceneScope {
    * Computed over the whole input rather than while generating, which visits a FILTER before the statements of a
    * later block and would miss a binding that follows it.
    */
-  def mainResourceAnchoredValues(inputWhere: Seq[QueryPattern], mainResource: QueryVariable): Set[QueryVariable] = {
-    def statements(patterns: Seq[QueryPattern]): Seq[StatementPattern] = patterns.flatMap {
-      case statement: StatementPattern    => Seq(statement)
-      case OptionalPattern(nested)        => statements(nested)
-      case MinusPattern(nested)           => statements(nested)
-      case FilterNotExistsPattern(nested) => statements(nested)
-      case UnionPattern(blocks)           => blocks.flatMap(statements)
-      case GroupPattern(nested)           => statements(nested)
-      case SubSelectPattern(_, nested)    => statements(nested)
-      case GraphPattern(_, statement)     => Seq(statement)
+  def mainResourceAnchoredValues(
+    inputWhere: Seq[QueryPattern[QueryIri]],
+    mainResource: QueryVariable,
+  ): Set[QueryVariable] = {
+    def statements(patterns: Seq[QueryPattern[QueryIri]]): Seq[StatementPattern[QueryIri]] = patterns.flatMap {
+      case statement: StatementPattern[QueryIri] => Seq(statement)
+      case OptionalPattern(nested)               => statements(nested)
+      case MinusPattern(nested)                  => statements(nested)
+      case FilterNotExistsPattern(nested)        => statements(nested)
+      case UnionPattern(blocks)                  => blocks.flatMap(statements)
       // Exhaustive on purpose: a missed binding would scope a lookup that must stay unscoped.
-      case _: FilterPattern | _: BindPattern | _: ValuesPattern => Seq.empty
+      case _: FilterPattern[QueryIri] | _: BindPattern[QueryIri] => Seq.empty
     }
 
-    def anchored(statement: StatementPattern): Boolean = statement match {
-      case StatementPattern(_, IriRef(pred, _), _) if pred.toIri == OntologyConstants.Rdfs.Label => false
+    def anchored(statement: StatementPattern[QueryIri]): Boolean = statement match {
+      case StatementPattern(_, IriRef(pred, _), _) if pred.value == OntologyConstants.Rdfs.Label => false
       case StatementPattern(subj, _, _)                                                          => subj == mainResource
     }
 

@@ -18,7 +18,7 @@ import dsp.errors.AssertionException
 case class IntermediateTypeInspectionResult(
   entities: Map[TypeableEntity, Set[GravsearchEntityTypeInfo]],
   entitiesInferredFromPropertyIris: Map[TypeableEntity, Set[GravsearchEntityTypeInfo]] = Map.empty,
-) {
+) derives CanEqual {
 
   /**
    * Adds types for an entity.
@@ -135,7 +135,7 @@ object IntermediateTypeInspectionResult {
       GravsearchTypeInspectionUtil.ResourceMetadataPropertyAxioms.collect {
         case (propertyIri, objectTypeIri) if entities.contains(TypeableIri(propertyIri)) =>
           val isValue: Boolean =
-            GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(objectTypeIri.toString)
+            GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(objectTypeIri.value)
           TypeableIri(propertyIri) -> PropertyTypeInfo(
             objectTypeIri = objectTypeIri,
             objectIsResourceType = !isValue,

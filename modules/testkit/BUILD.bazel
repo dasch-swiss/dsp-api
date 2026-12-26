@@ -23,6 +23,7 @@ scala_macro_library(
         ["src/main/scala/**/*.scala"],
         exclude = [
             "src/main/scala/org/knora/webapi/messages/TestStringFormatter.scala",
+            "src/main/scala/org/knora/webapi/slice/search/TestQueryIris.scala",
             "src/main/scala/org/knora/webapi/slice/*/contract/**",
         ],
     ),
@@ -62,7 +63,10 @@ scala_library(
 
 scala_library(
     name = "string_formatter",
-    srcs = ["src/main/scala/org/knora/webapi/messages/TestStringFormatter.scala"],
+    srcs = [
+        "src/main/scala/org/knora/webapi/messages/TestStringFormatter.scala",
+        "src/main/scala/org/knora/webapi/slice/search/TestQueryIris.scala",
+    ],
     format = True,
     visibility = ["//visibility:public"],
     deps = [

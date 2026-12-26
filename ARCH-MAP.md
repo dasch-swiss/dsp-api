@@ -1038,11 +1038,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `OntologyTransformer`, `ConversionContext`, `DoapResolver`, `DoapResolverLive`, `StandoffEntityInfoService`,
     `PredicateRepository`, `IdSource`, `Cardinality`, `OntologyName`, `RepresentationClass`, `FairClassesLive`,
     `Ontology`, `ClassInfo`, `PropertyInfo`, `DefinitionIriConverter`, `RequestIris`, `ApiDefinitionMaker`,
-    `ApiOntologyRules`, `ComplexOntologyRules`, `SimpleOntologyRules`, `ApiOntologyJsonLd`, `SmartIriBridge`,
+    `ApiEntityService`, `ApiOntologyRules`, `ComplexOntologyRules`, `SimpleOntologyRules`, `ApiOntologyJsonLd`, `SmartIriBridge`,
     `SmartIriOntologyCache`, `SmartIriOntologyRepo`, `SmartIriEntityInfoService`, `OwlCardinality`,
     `ListGetResponseV2`, `NodeGetResponseV2`, `ServeStoredXml`, `StandoffSelection`
-- **Public interface**: `OntologyModule.layer` / `.Provided` (`ApiDefinitionMaker & CardinalityService &
-    DefinitionIriConverter & OntologyCache & OntologyCacheHelpers & OntologyRepo & OntologyTriplestoreHelpers &
+- **Public interface**: `OntologyModule.layer` / `.Provided` (`ApiDefinitionMaker & ApiEntityService &
+    CardinalityService & DefinitionIriConverter & OntologyCache & OntologyCacheHelpers & OntologyRepo & OntologyTriplestoreHelpers &
     RequestIris & SmartIriBridge & SmartIriEntityInfoService & SmartIriOntologyCache & SmartIriOntologyRepo &
     StandoffEntityInfoService & ValueRepo`), plus `OntologyResponderV2`, `OntologyTransformer`, `CardinalityHandler`, `IdSource` and
     `DoapResolver` wired separately in `LayersLive`; `OntologyTransformer.toKnoraBase` with its
@@ -1510,7 +1510,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     the resource and value responders call, and talks to `TriplestoreService` directly rather than through a
     repo of its own.
 - **Key entities**: `SearchResponderV2`, `SearchResponderV2Live`, `SearchResponderV2Module`,
-    `GravsearchParser`, `GravsearchQueryChecker`, `GravsearchTypeInspectionRunner`,
+    `GravsearchParser`, `QueryIri`, `SparqlIri`, `GravsearchQueryChecker`, `GravsearchTypeInspectionRunner`,
     `InferringGravsearchTypeInspector`, `GravsearchToPrequeryTransformer`,
     `GravsearchToCountPrequeryTransformer`, `GravsearchQueryOptimisation`, `GravsearchMainQueryGenerator`,
     `MainQueryResultProcessor`, `QueryTraverser`, `PrequeryPatternOrdering`, `ConstructTransformer`,
@@ -1543,7 +1543,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `docs/adr/0011-cross-context-access-ports-and-adapters.md` are load-bearing but do not fit in seven files.
 - **Depends on**: webapi-common (`StringFormatter`, `SmartIri`, `IriConverter`, `ConstructResponseUtilV2`,
     `ConstructResponseRdfData`, `KnoraIris`, `dsp.errors.*`), webapi-ontology
-    (`OntologyRepo`, `OntologyCacheHelpers`, `OntologyCache`, `ReadClassInfoV2`, `ReadPropertyInfoV2`),
+    (`OntologyRepo`, `OntologyCacheHelpers`, `OntologyCache`, `ApiEntityService`, `DefinitionIriConverter`,
+    `ReadClassInfoV2`, `ReadPropertyInfoV2`),
     webapi-resources (`GetResourcesByClassInProjectPrequery`, `SearchResultResourcesQuery`,
     `resourcemessages`, `StandoffLink` in three query generators), webapi-admin (`ProjectService`, `User`, `ProjectIri`,
     `Shortcode`), webapi-standoff (`StandoffTagUtilV2`), webapi-triplestore, webapi-infrastructure (`SanitizedSpan`),
@@ -1566,7 +1567,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `ValuesResponderV2Spec` (`GetResourceWithSpecifiedPropertiesGravsearchQuery`).
     - Search consumes webapi-ontology through its domain services, not its repo layer; the ADR-0011 target is
         Data Model's `contract`, reached from a Search gateway - enforcement: docs-only. Currently violated by
-        `SearchResponderV2Module`, `InferenceOptimizationService` and `OntologyInferencer` importing
+        `SearchResponderV2Module`, `InferenceOptimizationService`, `InferringGravsearchTypeInspector` and
+        `OntologyInferencer` importing
         `slice.ontology.repo.service.OntologyCache`, and by `OntologyInferencer` importing
         `slice.ontology.repo.model.OntologyCacheData`.
     - Search consumes webapi-resources through its public surface, not its repo layer - enforcement:

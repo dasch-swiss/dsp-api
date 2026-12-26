@@ -10,28 +10,35 @@ import zio.ZIO
 import zio.ZLayer
 
 import scala.annotation.tailrec
+import scala.language.strictEquality
 import scala.util.matching.Regex
 
 import dsp.errors.AssertionException
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.*
-import org.knora.webapi.messages.v2.responder.ontologymessages.EntityInfoGetResponseV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.slice.common.ResourceIri
-import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyCache
+import org.knora.webapi.slice.common.iri.ApiIri
+import org.knora.webapi.slice.common.iri.ApiRef
+import org.knora.webapi.slice.common.iri.DataIri
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.ontology.api.ApiClass
+import org.knora.webapi.slice.ontology.api.ApiEntities
+import org.knora.webapi.slice.ontology.api.ApiEntityService
+import org.knora.webapi.slice.ontology.api.ApiProperty
+import org.knora.webapi.slice.ontology.api.ApiVocabulary
+import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.search.QueriedEntity
+import org.knora.webapi.slice.search.QueryIri
 
 /**
  * A Gravsearch type inspector that infers types, relying on information from the relevant ontologies.
  */
 final class InferringGravsearchTypeInspector(
-  entityInfoService: SmartIriEntityInfoService,
-  ontologyCache: SmartIriOntologyCache,
+  apiEntityService: ApiEntityService,
+  ontologyCache: OntologyCache,
   queryTraverser: QueryTraverser,
 ) {
 
@@ -59,7 +66,7 @@ final class InferringGravsearchTypeInspector(
     def infer(
       entityToType: TypeableEntity,
       intermediateResult: IntermediateTypeInspectionResult,
-      entityInfo: EntityInfoGetResponseV2,
+      entityInfo: ApiEntities,
       usageIndex: UsageIndex,
     ): IntermediateTypeInspectionResult
 
@@ -75,7 +82,7 @@ final class InferringGravsearchTypeInspector(
     protected def runNextRule(
       entityToType: TypeableEntity,
       intermediateResult: IntermediateTypeInspectionResult,
-      entityInfo: EntityInfoGetResponseV2,
+      entityInfo: ApiEntities,
       usageIndex: UsageIndex,
     ): IntermediateTypeInspectionResult =
       // Is there another rule in the pipeline?
@@ -103,7 +110,7 @@ final class InferringGravsearchTypeInspector(
     override def infer(
       entityToType: TypeableEntity,
       intermediateResult: IntermediateTypeInspectionResult,
-      entityInfo: EntityInfoGetResponseV2,
+      entityInfo: ApiEntities,
       usageIndex: UsageIndex,
     ): IntermediateTypeInspectionResult = {
 
@@ -111,52 +118,53 @@ final class InferringGravsearchTypeInspector(
       val inferredTypes: Set[GravsearchEntityTypeInfo] = usageIndex.subjectIndex.get(entityToType) match {
         case Some(statements) =>
           // Yes. If it's been used with the predicate rdf:type with an IRI object, collect those objects.
-          val rdfTypes: Set[SmartIri] = statements.collect {
+          val rdfTypes: Set[QueryIri] = statements.collect {
             case StatementPattern(_, IriRef(predIri, _), IriRef(objIri, _))
-                if predIri.toString == OntologyConstants.Rdf.Type =>
+                if predIri.value == OntologyConstants.Rdf.Type =>
               objIri
           }
 
           rdfTypes.flatMap { rdfType =>
             // Is this type a Knora entity?
-            if (rdfType.isKnoraEntityIri) {
-              // Yes. Has the ontology responder provided a class definition for it?
-              entityInfo.classInfoMap.get(rdfType) match {
-                case Some(classDef) =>
-                  // Yes. Is it a resource class?
-                  if (classDef.isResourceClass) {
-                    // Yes. Use that class as the inferred type.
-                    val inferredType = NonPropertyTypeInfo(classDef.entityInfoContent.classIri, isResourceType = true)
-                    Some(inferredType)
-                  } else if (classDef.isStandoffClass) {
-                    val inferredType =
-                      NonPropertyTypeInfo(classDef.entityInfoContent.classIri, isStandoffTagType = true)
-                    Some(inferredType)
-                  } else {
-
-                    // It's not a resource class or standoff class. Is it valid in a type inspection result?
-                    if (GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(rdfType.toString)) {
-                      // Yes. Return it.
-                      val inferredType = NonPropertyTypeInfo(rdfType, isValueType = true)
+            rdfType match {
+              case entity: QueriedEntity =>
+                // Yes. Has the ontology responder provided a class definition for it?
+                entityInfo.classes.get(entity.apiIri) match {
+                  case Some(classDef) =>
+                    // Yes. Is it a resource class?
+                    if (classDef.isResourceClass) {
+                      // Yes. Use that class as the inferred type.
+                      val inferredType = NonPropertyTypeInfo(classDef.iri, isResourceType = true)
+                      Some(inferredType)
+                    } else if (classDef.isStandoffClass) {
+                      val inferredType =
+                        NonPropertyTypeInfo(classDef.iri, isStandoffTagType = true)
                       Some(inferredType)
                     } else {
-                      // No. This must mean it's not allowed in Gravsearch queries.
-                      throw GravsearchException(s"Type not allowed in Gravsearch queries: $entityToType")
+
+                      // It's not a resource class or standoff class. Is it valid in a type inspection result?
+                      if (GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(entity.value)) {
+                        // Yes. Return it.
+                        val inferredType = NonPropertyTypeInfo(entity.apiIri, isValueType = true)
+                        Some(inferredType)
+                      } else {
+                        // No. This must mean it's not allowed in Gravsearch queries.
+                        throw GravsearchException(s"Type not allowed in Gravsearch queries: $entityToType")
+                      }
                     }
-                  }
 
-                case None =>
-                  // The ontology responder hasn't provided a definition of this class.
-                  // This should have caused an error earlier from the ontology responder.
-                  throw AssertionException(s"No information found about class ${IriRef(rdfType).toString}")
-              }
-            } else if (GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(rdfType.toString)) {
-              // This isn't a Knora entity. If it's valid in a type inspection result, return it.
+                  case None =>
+                    // The ontology responder hasn't provided a definition of this class.
+                    // This should have caused an error earlier from the ontology responder.
+                    throw AssertionException(s"No information found about class ${IriRef(rdfType).toString}")
+                }
+              case externalIri: ExternalIri
+                  if GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(externalIri.value) =>
+                // This isn't a Knora entity. If it's valid in a type inspection result, return it.
 
-              val inferredType = NonPropertyTypeInfo(rdfType, isValueType = true)
-              Some(inferredType)
-            } else {
-              None
+                val inferredType = NonPropertyTypeInfo(externalIri, isValueType = true)
+                Some(inferredType)
+              case _: ExternalIri | _: DataIri => None
             }
           }
 
@@ -182,18 +190,18 @@ final class InferringGravsearchTypeInspector(
     override def infer(
       entityToType: TypeableEntity,
       intermediateResult: IntermediateTypeInspectionResult,
-      entityInfo: EntityInfoGetResponseV2,
+      entityInfo: ApiEntities,
       usageIndex: UsageIndex,
     ): IntermediateTypeInspectionResult = {
 
       // Is this entity an IRI?
       val inferredTypes: Set[GravsearchEntityTypeInfo] = entityToType match {
-        case TypeableIri(iri) =>
+        case TypeableIri(entity: QueriedEntity) =>
           // Yes. Is it a Knora property IRI?
-          if (usageIndex.knoraPropertyIris.contains(iri)) {
+          if (usageIndex.knoraPropertyIris.contains(entity.apiIri)) {
             // Yes. Has the ontology responder provided information about it?
-            entityInfo.propertyInfoMap.get(iri) match {
-              case Some(readPropertyInfo: ReadPropertyInfoV2) =>
+            entityInfo.properties.get(entity.apiIri) match {
+              case Some(readPropertyInfo: ApiProperty) =>
                 // Yes. Try to infer its knora-api:objectType from the provided information.
                 val inferredObjectTypes: Set[GravsearchEntityTypeInfo] = InferenceRuleUtil
                   .readPropertyInfoToObjectType(readPropertyInfo, entityInfo, usageIndex.querySchema)
@@ -203,7 +211,7 @@ final class InferringGravsearchTypeInspector(
               case None =>
                 // The ontology responder hasn't provided a definition of this property. This should have caused
                 // an error earlier from the ontology responder.
-                throw AssertionException(s"No information found about property $iri")
+                throw AssertionException(s"No information found about property $entity")
             }
           } else {
             // The IRI isn't a Knora property IRI, so this rule isn't relevant.
@@ -233,7 +241,7 @@ final class InferringGravsearchTypeInspector(
     override def infer(
       entityToType: TypeableEntity,
       intermediateResult: IntermediateTypeInspectionResult,
-      entityInfo: EntityInfoGetResponseV2,
+      entityInfo: ApiEntities,
       usageIndex: UsageIndex,
     ): IntermediateTypeInspectionResult = {
       // for standoff links it is necessary to refine the determined types first. TODO: why in this rule and not in all rules?
@@ -245,7 +253,7 @@ final class InferringGravsearchTypeInspector(
       /**
        * Performs the inference for this rule on a set of statements.
        */
-      def inferFromStatements(statements: Set[StatementPattern]): Set[GravsearchEntityTypeInfo] =
+      def inferFromStatements(statements: Set[StatementPattern[QueryIri]]): Set[GravsearchEntityTypeInfo] =
         statements.flatMap { statement =>
           // Is the predicate typeable?
           GravsearchTypeInspectionUtil.maybeTypeableEntity(statement.pred) match {
@@ -274,7 +282,7 @@ final class InferringGravsearchTypeInspector(
 
       // Has this entity been used as the object of one or more statements?
       usageIndex.objectIndex.get(entityToType) match {
-        case Some(statements: Set[StatementPattern]) =>
+        case Some(statements: Set[StatementPattern[QueryIri]]) =>
           // Yes. Try to infer type information from the predicate of each of those statements.
           // To keep track of which types are inferred from IRIs representing properties, and which ones
           // are inferred from variables representing properties, partition the statements into ones whose
@@ -282,8 +290,8 @@ final class InferringGravsearchTypeInspector(
 
           val (statementsWithPropertyIris, statementsWithVariablesAsPredicates) = statements.partition { statement =>
             statement.pred match {
-              case _: IriRef => true
-              case _         => false
+              case _: IriRef[QueryIri] => true
+              case _                   => false
             }
           }
 
@@ -344,7 +352,7 @@ final class InferringGravsearchTypeInspector(
     override def infer(
       entityToType: TypeableEntity,
       intermediateResult: IntermediateTypeInspectionResult,
-      entityInfo: EntityInfoGetResponseV2,
+      entityInfo: ApiEntities,
       usageIndex: UsageIndex,
     ): IntermediateTypeInspectionResult = {
 
@@ -355,12 +363,12 @@ final class InferringGravsearchTypeInspector(
           statements.flatMap { statement =>
             // Is the predicate a Knora IRI, and not a type annotation predicate?
             statement.pred match {
-              case IriRef(predIri, _)
-                  if predIri.isKnoraEntityIri && !GravsearchTypeInspectionUtil.TypeAnnotationProperties.allTypeAnnotationIris
-                    .contains(predIri.toString) =>
+              case IriRef(predicate: QueriedEntity, _)
+                  if !GravsearchTypeInspectionUtil.TypeAnnotationProperties.allTypeAnnotationIris
+                    .contains(predicate.value) =>
                 // Yes. Has the ontology responder provided a property definition for it?
-                entityInfo.propertyInfoMap.get(predIri) match {
-                  case Some(readPropertyInfo: ReadPropertyInfoV2) =>
+                entityInfo.properties.get(predicate.apiIri) match {
+                  case Some(readPropertyInfo: ApiProperty) =>
                     // Yes. Try to get the property's knora-api:subjectType from that definition,
                     // and infer that type as the type of the entity.
                     InferenceRuleUtil
@@ -370,7 +378,7 @@ final class InferringGravsearchTypeInspector(
                   case None =>
                     // The ontology responder hasn't provided a definition of this property. This should have caused
                     // an error earlier from the ontology responder.
-                    throw AssertionException(s"No information found about property $predIri")
+                    throw AssertionException(s"No information found about property $predicate")
                 }
               case _ =>
                 // The predicate isn't a Knora IRI, or is a type annotation predicate, so this rule isn't relevant.
@@ -400,7 +408,7 @@ final class InferringGravsearchTypeInspector(
     override def infer(
       entityToType: TypeableEntity,
       intermediateResult: IntermediateTypeInspectionResult,
-      entityInfo: EntityInfoGetResponseV2,
+      entityInfo: ApiEntities,
       usageIndex: UsageIndex,
     ): IntermediateTypeInspectionResult = {
       // for standoff links it is necessary to refine the types first. TODO: why in this rule and not in all rules?
@@ -431,8 +439,8 @@ final class InferringGravsearchTypeInspector(
                       case nonPropertyTypeInfo: NonPropertyTypeInfo =>
                         // Is this type a subclass of an object type that we already have for this property,
                         // which we may have got from the property's definition in an ontology?
-                        val baseClassesOfInferredType: Set[SmartIri] =
-                          entityInfo.classInfoMap.get(nonPropertyTypeInfo.typeIri) match {
+                        val baseClassesOfInferredType: Set[ApiRef] =
+                          entityInfo.classes.get(nonPropertyTypeInfo.typeIri) match {
                             case Some(classDef) => classDef.allBaseClasses.toSet
                             case None           => Set.empty
                           }
@@ -488,14 +496,14 @@ final class InferringGravsearchTypeInspector(
     override def infer(
       entityToType: TypeableEntity,
       intermediateResult: IntermediateTypeInspectionResult,
-      entityInfo: EntityInfoGetResponseV2,
+      entityInfo: ApiEntities,
       usageIndex: UsageIndex,
     ): IntermediateTypeInspectionResult = {
       // Do we have one or more types for this entity from a FILTER?
       val typesFromFilters: Set[GravsearchEntityTypeInfo] = usageIndex.typedEntitiesInFilters.get(entityToType) match {
-        case Some(typesFromFilters: Set[SmartIri]) =>
+        case Some(typesFromFilters: Set[ApiRef]) =>
           // Yes. Return those types.
-          typesFromFilters.map { (typeFromFilter: SmartIri) =>
+          typesFromFilters.map { (typeFromFilter: ApiRef) =>
             val isValueType       = GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(typeFromFilter.toString)
             val isStandoffTagType = typeFromFilter.toString == OntologyConstants.KnoraApiV2Complex.StandoffTag
             val isResourceType    = !(isValueType || isStandoffTagType)
@@ -530,7 +538,7 @@ final class InferringGravsearchTypeInspector(
     override def infer(
       entityToType: TypeableEntity,
       intermediateResult: IntermediateTypeInspectionResult,
-      entityInfo: EntityInfoGetResponseV2,
+      entityInfo: ApiEntities,
       usageIndex: UsageIndex,
     ): IntermediateTypeInspectionResult = {
 
@@ -542,12 +550,12 @@ final class InferringGravsearchTypeInspector(
             case Some(_) =>
               // Yes. Has it been compared with one or more Knora property IRIs in a FILTER?
               usageIndex.knoraPropertyVariablesInFilters.get(variableToType) match {
-                case Some(propertyIris: Set[SmartIri]) =>
+                case Some(propertyIris: Set[ApiIri]) =>
                   // Yes.
-                  propertyIris.flatMap { (propertyIri: SmartIri) =>
+                  propertyIris.flatMap { (propertyIri: ApiIri) =>
                     // Has the ontology responder provided a definition of this property?
-                    entityInfo.propertyInfoMap.get(propertyIri) match {
-                      case Some(readPropertyInfo: ReadPropertyInfoV2) =>
+                    entityInfo.properties.get(propertyIri) match {
+                      case Some(readPropertyInfo: ApiProperty) =>
                         // Yes. Try to determine the property's knora-api:objectType from that definition.
                         InferenceRuleUtil
                           .readPropertyInfoToObjectType(readPropertyInfo, entityInfo, usageIndex.querySchema)
@@ -592,7 +600,7 @@ final class InferringGravsearchTypeInspector(
     override def infer(
       entityToType: TypeableEntity,
       intermediateResult: IntermediateTypeInspectionResult,
-      entityInfo: EntityInfoGetResponseV2,
+      entityInfo: ApiEntities,
       usageIndex: UsageIndex,
     ): IntermediateTypeInspectionResult = {
       // Has this entity been compared with one or more other entities in a FILTER?
@@ -626,10 +634,10 @@ final class InferringGravsearchTypeInspector(
      *
      * @param querySchema the ontology schema that the query is written in.
      */
-    def getResourceTypeIriForSchema(querySchema: ApiV2Schema): SmartIri =
+    def getResourceTypeIriForSchema(querySchema: ApiV2Schema): ApiRef =
       querySchema match {
-        case ApiV2Simple  => SmartIris.KnoraApiV2Simple.Resource
-        case ApiV2Complex => SmartIris.KnoraApiV2Complex.Resource
+        case ApiV2Simple  => KnownIris.KnoraApiV2Simple.Resource
+        case ApiV2Complex => KnownIris.KnoraApiV2Complex.Resource
       }
 
     /**
@@ -637,32 +645,34 @@ final class InferringGravsearchTypeInspector(
      *
      * @param querySchema the ontology schema that the query is written in.
      */
-    private def getFileTypeForSchema(querySchema: ApiV2Schema): SmartIri =
+    private def getFileTypeForSchema(querySchema: ApiV2Schema): ApiRef =
       querySchema match {
-        case ApiV2Simple  => SmartIris.KnoraApiV2Simple.File
-        case ApiV2Complex => SmartIris.KnoraApiV2Complex.FileValue
+        case ApiV2Simple  => KnownIris.KnoraApiV2Simple.File
+        case ApiV2Complex => KnownIris.KnoraApiV2Complex.FileValue
       }
 
     /**
-     * Given a [[ReadPropertyInfoV2]], returns the IRI of the inferred `knora-api:subjectType` of the property, if any.
+     * Given a [[ApiProperty]], returns the IRI of the inferred `knora-api:subjectType` of the property, if any.
      *
      * @param readPropertyInfo the property definition.
      * @param querySchema      the query schema.
      * @return the IRI of the inferred `knora-api:subjectType` of the property, or `None` if it could not inferred.
      */
     def readPropertyInfoToSubjectType(
-      readPropertyInfo: ReadPropertyInfoV2,
-      entityInfo: EntityInfoGetResponseV2,
+      readPropertyInfo: ApiProperty,
+      entityInfo: ApiEntities,
       querySchema: ApiV2Schema,
     ): Option[PropertyTypeInfo] =
       // Get the knora-api:subjectType that the ontology responder provided.
-      readPropertyInfo.entityInfoContent
-        .getPredicateIriObject(SmartIris.KnoraApiV2Simple.SubjectType)
+      readPropertyInfo
+        .iriObjects(ApiVocabulary.of(ApiV2Simple).subjectType)
+        .headOption
         .orElse(
-          readPropertyInfo.entityInfoContent
-            .getPredicateIriObject(SmartIris.KnoraApiV2Complex.SubjectType),
+          readPropertyInfo
+            .iriObjects(ApiVocabulary.of(ApiV2Complex).subjectType)
+            .headOption,
         ) match {
-        case Some(subjectType: SmartIri) =>
+        case Some(subjectType: ApiRef) =>
           val subjectTypeStr = subjectType.toString
 
           // Is it a resource class?
@@ -680,7 +690,7 @@ final class InferringGravsearchTypeInspector(
             Some(PropertyTypeInfo(getFileTypeForSchema(querySchema), objectIsValueType = true))
           } else {
             // It's not any of those types. Is it a standoff class?
-            val isStandoffClass: Boolean = entityInfo.classInfoMap.get(subjectType) match {
+            val isStandoffClass: Boolean = entityInfo.classes.get(subjectType) match {
               case Some(classDef) => classDef.isStandoffClass
               case None           => false
             }
@@ -694,7 +704,7 @@ final class InferringGravsearchTypeInspector(
             } else {
               // It's not valid in a type inspection result. This must mean it's not allowed in Gravsearch queries.
               throw GravsearchException(
-                s"Type not allowed in Gravsearch queries: ${readPropertyInfo.entityInfoContent.propertyIri} knora-api:subjectType $subjectType",
+                s"Type not allowed in Gravsearch queries: ${readPropertyInfo.iri} knora-api:subjectType $subjectType",
               )
             }
           }
@@ -708,15 +718,15 @@ final class InferringGravsearchTypeInspector(
       }
 
     /**
-     * Given a [[ReadPropertyInfoV2]], returns the IRI of the inferred `knora-api:objectType` of the property, if any.
+     * Given a [[ApiProperty]], returns the IRI of the inferred `knora-api:objectType` of the property, if any.
      *
      * @param readPropertyInfo the property definition.
      * @param querySchema      the ontology schema that the query is written in.
      * @return the IRI of the inferred `knora-api:objectType` of the property, or `None` if it could not inferred.
      */
     def readPropertyInfoToObjectType(
-      readPropertyInfo: ReadPropertyInfoV2,
-      entityInfo: EntityInfoGetResponseV2,
+      readPropertyInfo: ApiProperty,
+      entityInfo: ApiEntities,
       querySchema: ApiV2Schema,
     ): Option[PropertyTypeInfo] =
       // Is this a file value property?
@@ -725,13 +735,15 @@ final class InferringGravsearchTypeInspector(
         Some(PropertyTypeInfo(getFileTypeForSchema(querySchema), objectIsValueType = true))
       } else {
         // It's not a link property. Get the knora-api:objectType that the ontology responder provided.
-        readPropertyInfo.entityInfoContent
-          .getPredicateIriObject(SmartIris.KnoraApiV2Simple.ObjectType)
+        readPropertyInfo
+          .iriObjects(ApiVocabulary.of(ApiV2Simple).objectType)
+          .headOption
           .orElse(
-            readPropertyInfo.entityInfoContent
-              .getPredicateIriObject(SmartIris.KnoraApiV2Complex.ObjectType),
+            readPropertyInfo
+              .iriObjects(ApiVocabulary.of(ApiV2Complex).objectType)
+              .headOption,
           ) match {
-          case Some(objectType: SmartIri) =>
+          case Some(objectType: ApiRef) =>
             val objectTypeStr = objectType.toString
 
             // Is it knora-api:Value?
@@ -740,7 +752,7 @@ final class InferringGravsearchTypeInspector(
               None
             } else {
               // No. Is it a standoff class?
-              val isStandoffClass: Boolean = entityInfo.classInfoMap.get(objectType) match {
+              val isStandoffClass: Boolean = entityInfo.classes.get(objectType) match {
                 case Some(classDef) => classDef.isStandoffClass
                 case None           => false
               }
@@ -757,7 +769,7 @@ final class InferringGravsearchTypeInspector(
               } else {
                 // No. This must mean it's not allowed in Gravsearch queries.
                 throw GravsearchException(
-                  s"Type not allowed in Gravsearch queries: ${readPropertyInfo.entityInfoContent.propertyIri} knora-api:objectType $objectType",
+                  s"Type not allowed in Gravsearch queries: ${readPropertyInfo.iri} knora-api:objectType $objectType",
                 )
               }
             }
@@ -813,14 +825,14 @@ final class InferringGravsearchTypeInspector(
    * @param entitiesComparedInFilters       variables or IRIs that are compared to other variables or IRIs in FILTER expressions.
    */
   case class UsageIndex(
-    knoraClassIris: Set[SmartIri] = Set.empty,
-    otherClassIris: Set[SmartIri] = Set.empty,
-    knoraPropertyIris: Set[SmartIri] = Set.empty,
-    subjectIndex: Map[TypeableEntity, Set[StatementPattern]] = Map.empty,
-    predicateIndex: Map[TypeableEntity, Set[StatementPattern]] = Map.empty,
-    objectIndex: Map[TypeableEntity, Set[StatementPattern]] = Map.empty,
-    knoraPropertyVariablesInFilters: Map[TypeableVariable, Set[SmartIri]] = Map.empty,
-    typedEntitiesInFilters: Map[TypeableEntity, Set[SmartIri]] = Map.empty,
+    knoraClassIris: Set[ApiIri] = Set.empty,
+    otherClassIris: Set[DataIri | ExternalIri] = Set.empty,
+    knoraPropertyIris: Set[ApiIri] = Set.empty,
+    subjectIndex: Map[TypeableEntity, Set[StatementPattern[QueryIri]]] = Map.empty,
+    predicateIndex: Map[TypeableEntity, Set[StatementPattern[QueryIri]]] = Map.empty,
+    objectIndex: Map[TypeableEntity, Set[StatementPattern[QueryIri]]] = Map.empty,
+    knoraPropertyVariablesInFilters: Map[TypeableVariable, Set[ApiIri]] = Map.empty,
+    typedEntitiesInFilters: Map[TypeableEntity, Set[ApiRef]] = Map.empty,
     entitiesComparedInFilters: Map[TypeableEntity, Set[TypeableEntity]] = Map.empty,
     querySchema: ApiV2Schema,
   )
@@ -835,7 +847,7 @@ final class InferringGravsearchTypeInspector(
    */
   def inspectTypes(
     previousResult: IntermediateTypeInspectionResult,
-    whereClause: WhereClause,
+    whereClause: WhereClause[QueryIri],
   ): Task[IntermediateTypeInspectionResult] =
 
     for {
@@ -874,52 +886,26 @@ final class InferringGravsearchTypeInspector(
    * @param requestingUser the user requesting the query.
    * @return a tuple containing the usage index and all entity information acquired from the ontology.
    */
-  def getUsageIndexAndEntityInfos(whereClause: WhereClause): Task[(UsageIndex, EntityInfoGetResponseV2)] =
+  def getUsageIndexAndEntityInfos(whereClause: WhereClause[QueryIri]): Task[(UsageIndex, ApiEntities)] =
     for {
       // Make an index of entity usage in the query.
       usageIndex <- ZIO.attempt(makeUsageIndex(whereClause))
       _          <- checkOtherClassIris(usageIndex.otherClassIris)
 
-      // Ask the ontology responder about all the Knora class and property IRIs mentioned in the query.
-      initialEntityInfo <- entityInfoService.getEntityInfos(
-                             classIris = usageIndex.knoraClassIris,
-                             propertyIris = usageIndex.knoraPropertyIris,
+      initialEntityInfo <- apiEntityService.findEntities(
+                             classes = usageIndex.knoraClassIris,
+                             properties = usageIndex.knoraPropertyIris,
                            )
 
-      // Ask the ontology responder about all the Knora classes mentioned as subject or object types of the
-      // properties returned.
+      subjectAndObjectTypes: Set[ApiIri] =
+        initialEntityInfo.properties.toSet.flatMap { (propertyIri: ApiIri, propertyDef: ApiProperty) =>
+          val vocabulary = ApiVocabulary.of(propertyIri.schema)
+          Seq(vocabulary.subjectType, vocabulary.objectType)
+            .flatMap(propertyDef.iriObjects(_).headOption)
+            .collect { case apiIri: ApiIri => apiIri }
+        }
 
-      subjectAndObjectTypes: Set[SmartIri] = initialEntityInfo.propertyInfoMap.foldLeft(
-                                               Set.empty[SmartIri],
-                                             ) { case (acc, (propertyIri, propertyDef)) =>
-                                               val propertyIriSchema = propertyIri.getOntologySchema match {
-                                                 case Some(apiV2Schema: ApiV2Schema) => apiV2Schema
-                                                 case other                          =>
-                                                   throw AssertionException(s"Expected an ApiV2Schema, got $other")
-                                               }
-
-                                               val maybeSubjectType: Option[SmartIri] =
-                                                 propertyDef.entityInfoContent.getPredicateIriObject(
-                                                   SmartIris.KnoraApi.getSubjectTypePredicate(propertyIriSchema),
-                                                 ) match {
-                                                   case Some(subjectType) if subjectType.isKnoraEntityIri =>
-                                                     Some(subjectType)
-                                                   case _ => None
-                                                 }
-
-                                               val maybeObjectType: Option[SmartIri] =
-                                                 propertyDef.entityInfoContent.getPredicateIriObject(
-                                                   SmartIris.KnoraApi.getObjectTypePredicate(propertyIriSchema),
-                                                 ) match {
-                                                   case Some(objectType) if objectType.isKnoraEntityIri =>
-                                                     Some(objectType)
-                                                   case _ => None
-                                                 }
-
-                                               acc ++ maybeSubjectType ++ maybeObjectType
-                                             }
-
-      additionalEntityInfo <- entityInfoService.getEntityInfos(classIris = subjectAndObjectTypes)
+      additionalEntityInfo <- apiEntityService.findEntities(classes = subjectAndObjectTypes)
 
       // Add the additional classes to the usage index.
       usageIndexWithAdditionalClasses = usageIndex.copy(
@@ -928,7 +914,7 @@ final class InferringGravsearchTypeInspector(
 
       // Combine all the entity info into one object.
       allEntityInfo =
-        initialEntityInfo.copy(classInfoMap = initialEntityInfo.classInfoMap ++ additionalEntityInfo.classInfoMap)
+        initialEntityInfo.copy(classes = initialEntityInfo.classes ++ additionalEntityInfo.classes)
 
     } yield (usageIndexWithAdditionalClasses, allEntityInfo)
 
@@ -936,9 +922,9 @@ final class InferringGravsearchTypeInspector(
    * Gets the iri of the type information.
    *
    * @param typeInfo a GravsearchEntityTypeInfo.
-   * @return the IRI of the typeInfo as a [[SmartIri]].
+   * @return the IRI of the typeInfo as a [[ApiRef]].
    */
-  private def iriOfGravsearchTypeInfo(typeInfo: GravsearchEntityTypeInfo): SmartIri =
+  private def iriOfGravsearchTypeInfo(typeInfo: GravsearchEntityTypeInfo): ApiRef =
     typeInfo match {
       case propertyTypeInfo: PropertyTypeInfo       => propertyTypeInfo.objectTypeIri
       case nonPropertyTypeInfo: NonPropertyTypeInfo => nonPropertyTypeInfo.typeIri
@@ -953,7 +939,7 @@ final class InferringGravsearchTypeInspector(
   def sanitizeInconsistentResourceTypes(
     lastResults: IntermediateTypeInspectionResult,
     querySchema: ApiV2Schema,
-    entityInfo: EntityInfoGetResponseV2,
+    entityInfo: ApiEntities,
   ): IntermediateTypeInspectionResult = {
 
     /**
@@ -965,20 +951,20 @@ final class InferringGravsearchTypeInspector(
      */
     def findCommonBaseClass(
       typesToBeChecked: Set[GravsearchEntityTypeInfo],
-      defaultBaseClassIri: SmartIri,
-    ): SmartIri = {
-      val baseClassesOfFirstType: Seq[SmartIri] =
-        entityInfo.classInfoMap.get(iriOfGravsearchTypeInfo(typesToBeChecked.head)) match {
-          case Some(classDef: ReadClassInfoV2) => classDef.allBaseClasses
-          case _                               => Seq.empty[SmartIri]
+      defaultBaseClassIri: ApiRef,
+    ): ApiRef = {
+      val baseClassesOfFirstType: Seq[ApiRef] =
+        entityInfo.classes.get(iriOfGravsearchTypeInfo(typesToBeChecked.head)) match {
+          case Some(classDef: ApiClass) => classDef.allBaseClasses
+          case _                        => Seq.empty[ApiRef]
         }
 
       if (baseClassesOfFirstType.nonEmpty) {
-        val commonBaseClasses: Seq[SmartIri] = typesToBeChecked.tail.foldLeft(baseClassesOfFirstType) { (acc, aType) =>
+        val commonBaseClasses: Seq[ApiRef] = typesToBeChecked.tail.foldLeft(baseClassesOfFirstType) { (acc, aType) =>
           // get class info of the type Iri
-          val baseClassesOfType: Seq[SmartIri] = entityInfo.classInfoMap.get(iriOfGravsearchTypeInfo(aType)) match {
-            case Some(classDef: ReadClassInfoV2) => classDef.allBaseClasses
-            case _                               => Seq.empty[SmartIri]
+          val baseClassesOfType: Seq[ApiRef] = entityInfo.classes.get(iriOfGravsearchTypeInfo(aType)) match {
+            case Some(classDef: ApiClass) => classDef.allBaseClasses
+            case _                        => Seq.empty[ApiRef]
           }
 
           // find the common base classes
@@ -1030,7 +1016,7 @@ final class InferringGravsearchTypeInspector(
         }
       ) {
         // Yes. Remove inconsistent types and replace with a common base class.
-        val commonBaseClassIri: SmartIri =
+        val commonBaseClassIri: ApiRef =
           findCommonBaseClass(typesToBeChecked, InferenceRuleUtil.getResourceTypeIriForSchema(querySchema))
         val newResourceType = NonPropertyTypeInfo(commonBaseClassIri, isResourceType = true)
         replaceInconsistentTypes(
@@ -1047,8 +1033,8 @@ final class InferringGravsearchTypeInspector(
       ) {
         // No, they're NonPropertyTypeInfo representing standoff tag classes.
         // Yes. Remove inconsistent types and replace with a common base class.
-        val commonBaseClassIri: SmartIri =
-          findCommonBaseClass(typesToBeChecked, SmartIris.KnoraApiV2Complex.StandoffTag)
+        val commonBaseClassIri: ApiRef =
+          findCommonBaseClass(typesToBeChecked, KnownIris.KnoraApiV2Complex.StandoffTag)
         val newStandoffTagType = NonPropertyTypeInfo(commonBaseClassIri, isStandoffTagType = true)
         replaceInconsistentTypes(
           acc = acc,
@@ -1064,7 +1050,7 @@ final class InferringGravsearchTypeInspector(
       ) {
         // No, they're PropertyTypeInfo types with object types representing resource classes.
         // Remove inconsistent types and replace with a common base class.
-        val commonBaseClassIri: SmartIri =
+        val commonBaseClassIri: ApiRef =
           findCommonBaseClass(typesToBeChecked, InferenceRuleUtil.getResourceTypeIriForSchema(querySchema))
         val newObjectType = PropertyTypeInfo(commonBaseClassIri, objectIsResourceType = true)
         replaceInconsistentTypes(
@@ -1082,8 +1068,8 @@ final class InferringGravsearchTypeInspector(
       ) {
         // No, they're PropertyTypeInfo types with object types representing standoff tag classes.
         // Remove inconsistent types and replace with a common base class.
-        val commonBaseClassIri: SmartIri =
-          findCommonBaseClass(typesToBeChecked, SmartIris.KnoraApiV2Complex.StandoffTag)
+        val commonBaseClassIri: ApiRef =
+          findCommonBaseClass(typesToBeChecked, KnownIris.KnoraApiV2Complex.StandoffTag)
         val newObjectType = PropertyTypeInfo(commonBaseClassIri, objectIsStandoffTagType = true)
         replaceInconsistentTypes(
           acc = acc,
@@ -1106,7 +1092,7 @@ final class InferringGravsearchTypeInspector(
    */
   def refineDeterminedTypes(
     intermediateResult: IntermediateTypeInspectionResult,
-    entityInfo: EntityInfoGetResponseV2,
+    entityInfo: ApiEntities,
   ): IntermediateTypeInspectionResult = {
 
     /**
@@ -1116,9 +1102,9 @@ final class InferringGravsearchTypeInspector(
       val currTypeIri = iriOfGravsearchTypeInfo(currType)
 
       allTypes.exists(aType =>
-        entityInfo.classInfoMap.get(iriOfGravsearchTypeInfo(aType)) match {
-          case Some(classDef: ReadClassInfoV2) =>
-            classDef.allBaseClasses.contains(currTypeIri)
+        entityInfo.classes.get(iriOfGravsearchTypeInfo(aType)) match {
+          case Some(classDef: ApiClass) =>
+            classDef.allBaseClasses.exists(_ == currTypeIri)
           case _ => false
         },
       )
@@ -1152,7 +1138,7 @@ final class InferringGravsearchTypeInspector(
   private def doIterations(
     iterationNumber: Int,
     intermediateResult: IntermediateTypeInspectionResult,
-    entityInfo: EntityInfoGetResponseV2,
+    entityInfo: ApiEntities,
     usageIndex: UsageIndex,
   ): IntermediateTypeInspectionResult = {
     if (iterationNumber > MAX_ITERATIONS) {
@@ -1202,68 +1188,54 @@ final class InferringGravsearchTypeInspector(
      * @param usageIndex       the usage index being constructed.
      * @return an updated usage index.
      */
-    override def visitStatementInWhere(statementPattern: StatementPattern, usageIndex: UsageIndex): UsageIndex = {
+    override def visitStatementInWhere(
+      statementPattern: StatementPattern[QueryIri],
+      usageIndex: UsageIndex,
+    ): UsageIndex = {
       // Index the statement by subject.
-      val subjectIndex: Map[TypeableEntity, Set[StatementPattern]] = addStatementIndexEntry(
+      val subjectIndex: Map[TypeableEntity, Set[StatementPattern[QueryIri]]] = addStatementIndexEntry(
         statementEntity = statementPattern.subj,
         statementPattern = statementPattern,
         statementIndex = usageIndex.subjectIndex,
       )
 
       // Index the statement by predicate.
-      val predicateIndex: Map[TypeableEntity, Set[StatementPattern]] = addStatementIndexEntry(
+      val predicateIndex: Map[TypeableEntity, Set[StatementPattern[QueryIri]]] = addStatementIndexEntry(
         statementEntity = statementPattern.pred,
         statementPattern = statementPattern,
         statementIndex = usageIndex.predicateIndex,
       )
 
       // Index the statement by object.
-      val objectIndex: Map[TypeableEntity, Set[StatementPattern]] = addStatementIndexEntry(
+      val objectIndex: Map[TypeableEntity, Set[StatementPattern[QueryIri]]] = addStatementIndexEntry(
         statementEntity = statementPattern.obj,
         statementPattern = statementPattern,
         statementIndex = usageIndex.objectIndex,
       )
 
-      // If the statement's predicate is rdf:type, and its object is a Knora entity, add it to the
-      // set of Knora class IRIs.
-      val knoraClassIris: Set[SmartIri] = usageIndex.knoraClassIris ++ (statementPattern.pred match {
-        case IriRef(predIri, _) if predIri.toString == OntologyConstants.Rdf.Type =>
-          statementPattern.obj match {
-            case IriRef(objIri, _) if objIri.isKnoraEntityIri =>
-              Some(objIri)
+      val isRdfType = statementPattern.pred match {
+        case IriRef(predIri, _) => predIri.value == OntologyConstants.Rdf.Type
+        case _                  => false
+      }
 
-            case _ => None
-          }
-
-        case _ => None
-      })
-
-      // Any other rdf:type object IRI that is not a type-annotation object, checked against the ontology cache
-      // by checkOtherClassIris.
-      val otherClassIris: Set[SmartIri] = usageIndex.otherClassIris ++ (statementPattern.pred match {
-        case IriRef(predIri, _) if predIri.toString == OntologyConstants.Rdf.Type =>
-          statementPattern.obj match {
-            case IriRef(objIri, _)
-                if !objIri.isKnoraEntityIri &&
-                  !GravsearchTypeInspectionUtil.GravsearchAnnotationTypeIris.contains(objIri.toString) =>
-              Some(objIri)
-
-            case _ => None
-          }
-
-        case _ => None
-      })
+      val (knoraClassIris, otherClassIris): (Set[ApiIri], Set[DataIri | ExternalIri]) = statementPattern.obj match {
+        case IriRef(entity: QueriedEntity, _) if isRdfType =>
+          (usageIndex.knoraClassIris + entity.apiIri, usageIndex.otherClassIris)
+        case IriRef(iri: (DataIri | ExternalIri), _)
+            if isRdfType && !GravsearchTypeInspectionUtil.GravsearchAnnotationTypeIris.contains(iri.value) =>
+          (usageIndex.knoraClassIris, usageIndex.otherClassIris + iri)
+        case _ => (usageIndex.knoraClassIris, usageIndex.otherClassIris)
+      }
 
       // If the statement's predicate is a Knora property, and isn't a type annotation predicate or a Gravsearch option predicate,
       // add it to the set of Knora property IRIs.
-      val knoraPropertyIris: Set[SmartIri] = usageIndex.knoraPropertyIris ++ (statementPattern.pred match {
-        case IriRef(predIri, _)
-            if predIri.isKnoraEntityIri &&
-              !(GravsearchTypeInspectionUtil.TypeAnnotationProperties.allTypeAnnotationIris.contains(
-                predIri.toString,
-              ) ||
-                GravsearchTypeInspectionUtil.GravsearchOptionIris.contains(predIri.toString)) =>
-          Some(predIri)
+      val knoraPropertyIris: Set[ApiIri] = usageIndex.knoraPropertyIris ++ (statementPattern.pred match {
+        case IriRef(predIri: QueriedEntity, _)
+            if !(GravsearchTypeInspectionUtil.TypeAnnotationProperties.allTypeAnnotationIris.contains(
+              predIri.value,
+            ) ||
+              GravsearchTypeInspectionUtil.GravsearchOptionIris.contains(predIri.value)) =>
+          Some(predIri.apiIri)
 
         case _ => None
       })
@@ -1288,13 +1260,13 @@ final class InferringGravsearchTypeInspector(
      * @return an updated index entry.
      */
     private def addStatementIndexEntry(
-      statementEntity: Entity,
-      statementPattern: StatementPattern,
-      statementIndex: Map[TypeableEntity, Set[StatementPattern]],
-    ): Map[TypeableEntity, Set[StatementPattern]] =
+      statementEntity: Entity[QueryIri],
+      statementPattern: StatementPattern[QueryIri],
+      statementIndex: Map[TypeableEntity, Set[StatementPattern[QueryIri]]],
+    ): Map[TypeableEntity, Set[StatementPattern[QueryIri]]] =
       GravsearchTypeInspectionUtil.maybeTypeableEntity(statementEntity) match {
         case Some(typeableEntity) =>
-          val currentPatterns: Set[StatementPattern] = statementIndex.getOrElse(typeableEntity, Set.empty)
+          val currentPatterns: Set[StatementPattern[QueryIri]] = statementIndex.getOrElse(typeableEntity, Set.empty)
           statementIndex + (typeableEntity -> (currentPatterns + statementPattern))
 
         case None => statementIndex
@@ -1307,7 +1279,7 @@ final class InferringGravsearchTypeInspector(
      * @param usageIndex    the usage index being constructed.
      * @return an updated usage index.
      */
-    override def visitFilter(filterPattern: FilterPattern, usageIndex: UsageIndex): UsageIndex =
+    override def visitFilter(filterPattern: FilterPattern[QueryIri], usageIndex: UsageIndex): UsageIndex =
       visitFilterExpression(filterPattern.expression, usageIndex)
 
     /**
@@ -1320,7 +1292,7 @@ final class InferringGravsearchTypeInspector(
      */
     private def addEntityComparisonIndexEntry(
       leftQueryVariable: QueryVariable,
-      rightEntity: Entity,
+      rightEntity: Entity[QueryIri],
       usageIndex: UsageIndex,
     ): UsageIndex = {
       val leftTypeableVariable = TypeableVariable(leftQueryVariable.variableName)
@@ -1328,7 +1300,7 @@ final class InferringGravsearchTypeInspector(
       val rightTypeableEntity: TypeableEntity = GravsearchTypeInspectionUtil.maybeTypeableEntity(rightEntity) match {
         case Some(typeableEntity) => typeableEntity
         case None                 =>
-          throw GravsearchException(s"Entity ${rightEntity.toSparql} is not valid in a comparison expression")
+          throw GravsearchException(s"Entity ${rightEntity.asText} is not valid in a comparison expression")
       }
 
       val currentComparisonsForLeftVariable: Set[TypeableEntity] =
@@ -1350,26 +1322,32 @@ final class InferringGravsearchTypeInspector(
      * @param usageIndex        the usage index being constructed.
      * @return an updated usage index.
      */
-    private def visitCompareExpression(compareExpression: CompareExpression, usageIndex: UsageIndex): UsageIndex =
+    private def visitCompareExpression(
+      compareExpression: CompareExpression[QueryIri],
+      usageIndex: UsageIndex,
+    ): UsageIndex =
       compareExpression match {
         case CompareExpression(
               leftQueryVariable: QueryVariable,
               operator: CompareExpressionOperator.Value,
-              rightEntity: Entity,
+              rightEntity: (IriRef[QueryIri] | XsdLiteral[QueryIri] | SelectQueryColumn),
             ) =>
           rightEntity match {
-            case xsdLiteral: XsdLiteral =>
+            case xsdLiteral: XsdLiteral[QueryIri] =>
+              val literalType = QueryIri
+                .toApiRef(xsdLiteral.datatype)
+                .getOrElse(throw GravsearchException(s"Invalid datatype in a comparison: ${xsdLiteral.asText}"))
               // A variable is compared to an XSD literal. Index the variable and the literal's type.
-              val typeableVariable                          = TypeableVariable(leftQueryVariable.variableName)
-              val currentVarTypesFromFilters: Set[SmartIri] =
+              val typeableVariable                        = TypeableVariable(leftQueryVariable.variableName)
+              val currentVarTypesFromFilters: Set[ApiRef] =
                 usageIndex.typedEntitiesInFilters.getOrElse(typeableVariable, Set.empty)
 
               usageIndex.copy(
                 typedEntitiesInFilters =
-                  usageIndex.typedEntitiesInFilters + (typeableVariable -> (currentVarTypesFromFilters + xsdLiteral.datatype)),
+                  usageIndex.typedEntitiesInFilters + (typeableVariable -> (currentVarTypesFromFilters + literalType)),
               )
 
-            case rightIriRef: IriRef if rightIriRef.iri.isKnoraEntityIri =>
+            case IriRef(property: QueriedEntity, _) =>
               // A variable is compared to a Knora ontology entity IRI, which must be a property IRI.
               // Index the property IRI in usageIndex.knoraPropertyVariablesInFilters.
 
@@ -1377,14 +1355,14 @@ final class InferringGravsearchTypeInspector(
                 throw GravsearchException(s"A Knora property IRI can be compared only with the equals operator")
               }
 
-              val typeableVariable           = TypeableVariable(leftQueryVariable.variableName)
-              val currentIris: Set[SmartIri] =
+              val typeableVariable         = TypeableVariable(leftQueryVariable.variableName)
+              val currentIris: Set[ApiIri] =
                 usageIndex.knoraPropertyVariablesInFilters.getOrElse(typeableVariable, Set.empty)
 
               usageIndex.copy(
-                knoraPropertyIris = usageIndex.knoraPropertyIris + rightIriRef.iri,
+                knoraPropertyIris = usageIndex.knoraPropertyIris + property.apiIri,
                 knoraPropertyVariablesInFilters =
-                  usageIndex.knoraPropertyVariablesInFilters + (typeableVariable -> (currentIris + rightIriRef.iri)),
+                  usageIndex.knoraPropertyVariablesInFilters + (typeableVariable -> (currentIris + property.apiIri)),
               )
 
             case rightQueryVariable: QueryVariable =>
@@ -1395,13 +1373,13 @@ final class InferringGravsearchTypeInspector(
                 usageIndex = usageIndex,
               )
 
-            case rightIriRef: IriRef =>
+            case rightIriRef: IriRef[QueryIri] =>
               // A variable is compared with an IRI, which must be a resource IRI.
               // Index them both in usageIndex.entitiesComparedInFilters.
 
-              if (ResourceIri.from(rightIriRef.iri).isLeft) {
+              if (ResourceIri.from(rightIriRef.iri.value).isLeft) {
                 throw GravsearchException(
-                  s"IRI ${rightIriRef.toSparql}, used in a comparison, is not a Knora resource IRI",
+                  s"IRI ${rightIriRef.asText}, used in a comparison, is not a Knora resource IRI",
                 )
               }
 
@@ -1427,115 +1405,115 @@ final class InferringGravsearchTypeInspector(
      * @return an updated usage index.
      */
     private def visitFunctionCallExpression(
-      functionCallExpression: FunctionCallExpression,
+      functionCallExpression: FunctionCallExpression[QueryIri],
       usageIndex: UsageIndex,
     ): UsageIndex =
-      functionCallExpression.functionIri.iri.toString match {
+      functionCallExpression.functionIri.iri.value match {
         case OntologyConstants.KnoraApiV2Simple.MatchTextFunction =>
           // The first argument is a variable representing a string.
-          val textVar                                       = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
-          val currentTextVarTypesFromFilters: Set[SmartIri] =
+          val textVar                                     = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
+          val currentTextVarTypesFromFilters: Set[ApiRef] =
             usageIndex.typedEntitiesInFilters.getOrElse(textVar, Set.empty)
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (textVar -> (currentTextVarTypesFromFilters + SmartIris.Xsd.String)),
+              (textVar -> (currentTextVarTypesFromFilters + KnownIris.Xsd.String)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.MatchTextFunction =>
           // The first argument is a variable representing a text value.
-          val textVar                                       = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
-          val currentTextVarTypesFromFilters: Set[SmartIri] =
+          val textVar                                     = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
+          val currentTextVarTypesFromFilters: Set[ApiRef] =
             usageIndex.typedEntitiesInFilters.getOrElse(textVar, Set.empty)
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (textVar -> (currentTextVarTypesFromFilters + SmartIris.KnoraApiV2Complex.TextValue)),
+              (textVar -> (currentTextVarTypesFromFilters + KnownIris.KnoraApiV2Complex.TextValue)),
           )
 
         case OntologyConstants.KnoraApiV2Simple.MatchLabelFunction =>
           // The first argument is a variable representing a resource.
-          val resourceVar                                       = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
-          val currentResourceVarTypesFromFilters: Set[SmartIri] =
+          val resourceVar                                     = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
+          val currentResourceVarTypesFromFilters: Set[ApiRef] =
             usageIndex.typedEntitiesInFilters.getOrElse(resourceVar, Set.empty)
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (resourceVar -> (currentResourceVarTypesFromFilters + SmartIris.KnoraApiV2Simple.Resource)),
+              (resourceVar -> (currentResourceVarTypesFromFilters + KnownIris.KnoraApiV2Simple.Resource)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.MatchLabelFunction =>
           // The first argument is a variable representing a resource.
-          val resourceVar                                       = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
-          val currentResourceVarTypesFromFilters: Set[SmartIri] =
+          val resourceVar                                     = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
+          val currentResourceVarTypesFromFilters: Set[ApiRef] =
             usageIndex.typedEntitiesInFilters.getOrElse(resourceVar, Set.empty)
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (resourceVar -> (currentResourceVarTypesFromFilters + SmartIris.KnoraApiV2Complex.Resource)),
+              (resourceVar -> (currentResourceVarTypesFromFilters + KnownIris.KnoraApiV2Complex.Resource)),
           )
 
         case OntologyConstants.KnoraApiV2Simple.MatchFulltextFunction =>
-          val resourceVar                                       = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
-          val currentResourceVarTypesFromFilters: Set[SmartIri] =
+          val resourceVar                                     = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
+          val currentResourceVarTypesFromFilters: Set[ApiRef] =
             usageIndex.typedEntitiesInFilters.getOrElse(resourceVar, Set.empty)
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (resourceVar -> (currentResourceVarTypesFromFilters + SmartIris.KnoraApiV2Simple.Resource)),
+              (resourceVar -> (currentResourceVarTypesFromFilters + KnownIris.KnoraApiV2Simple.Resource)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.MatchFulltextFunction =>
-          val resourceVar                                       = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
-          val currentResourceVarTypesFromFilters: Set[SmartIri] =
+          val resourceVar                                     = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
+          val currentResourceVarTypesFromFilters: Set[ApiRef] =
             usageIndex.typedEntitiesInFilters.getOrElse(resourceVar, Set.empty)
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (resourceVar -> (currentResourceVarTypesFromFilters + SmartIris.KnoraApiV2Complex.Resource)),
+              (resourceVar -> (currentResourceVarTypesFromFilters + KnownIris.KnoraApiV2Complex.Resource)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.MatchTextInStandoffFunction =>
           // The first argument is a variable representing a text value.
-          val textVar                                       = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
-          val currentTextVarTypesFromFilters: Set[SmartIri] =
+          val textVar                                     = TypeableVariable(functionCallExpression.getArgAsQueryVar(0).variableName)
+          val currentTextVarTypesFromFilters: Set[ApiRef] =
             usageIndex.typedEntitiesInFilters.getOrElse(textVar, Set.empty)
 
           // The second argument is a variable representing a standoff tag.
-          val standoffTagVar                                    = TypeableVariable(functionCallExpression.getArgAsQueryVar(1).variableName)
-          val currentStandoffVarTypesFromFilters: Set[SmartIri] =
+          val standoffTagVar                                  = TypeableVariable(functionCallExpression.getArgAsQueryVar(1).variableName)
+          val currentStandoffVarTypesFromFilters: Set[ApiRef] =
             usageIndex.typedEntitiesInFilters.getOrElse(standoffTagVar, Set.empty)
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters +
-              (textVar        -> (currentTextVarTypesFromFilters + SmartIris.KnoraApiV2Complex.TextValue)) +
-              (standoffTagVar -> (currentStandoffVarTypesFromFilters + SmartIris.KnoraApiV2Complex.StandoffTag)),
+              (textVar        -> (currentTextVarTypesFromFilters + KnownIris.KnoraApiV2Complex.TextValue)) +
+              (standoffTagVar -> (currentStandoffVarTypesFromFilters + KnownIris.KnoraApiV2Complex.StandoffTag)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.StandoffLinkFunction =>
           if (functionCallExpression.args.size != 3)
             throw GravsearchException(
-              s"Three arguments are expected for ${functionCallExpression.functionIri.toSparql}",
+              s"Three arguments are expected for ${functionCallExpression.functionIri.asText}",
             )
 
           // The first and third arguments are variables or IRIs representing resources.
-          val resourceEntitiesAndTypes: Seq[(TypeableEntity, Set[SmartIri])] =
+          val resourceEntitiesAndTypes: Seq[(TypeableEntity, Set[ApiRef])] =
             Seq(functionCallExpression.args.head, functionCallExpression.args(2)).flatMap { entity =>
               GravsearchTypeInspectionUtil.maybeTypeableEntity(entity)
             }.map { typeableEntity =>
-              val currentVarTypesFromFilters: Set[SmartIri] =
+              val currentVarTypesFromFilters: Set[ApiRef] =
                 usageIndex.typedEntitiesInFilters.getOrElse(typeableEntity, Set.empty)
-              typeableEntity -> (currentVarTypesFromFilters + SmartIris.KnoraApiV2Complex.Resource)
+              typeableEntity -> (currentVarTypesFromFilters + KnownIris.KnoraApiV2Complex.Resource)
             }
 
           // The second argument is a variable representing a standoff tag.
-          val standoffTagVar                                    = TypeableVariable(functionCallExpression.getArgAsQueryVar(1).variableName)
-          val currentStandoffVarTypesFromFilters: Set[SmartIri] =
+          val standoffTagVar                                  = TypeableVariable(functionCallExpression.getArgAsQueryVar(1).variableName)
+          val currentStandoffVarTypesFromFilters: Set[ApiRef] =
             usageIndex.typedEntitiesInFilters.getOrElse(standoffTagVar, Set.empty)
 
           usageIndex.copy(
             typedEntitiesInFilters = usageIndex.typedEntitiesInFilters ++ resourceEntitiesAndTypes +
-              (standoffTagVar -> (currentStandoffVarTypesFromFilters + SmartIris.KnoraApiV2Complex.StandoffTag)),
+              (standoffTagVar -> (currentStandoffVarTypesFromFilters + KnownIris.KnoraApiV2Complex.StandoffTag)),
           )
 
         case OntologyConstants.KnoraApiV2Complex.ToSimpleDateFunction =>
@@ -1543,7 +1521,7 @@ final class InferringGravsearchTypeInspector(
           // so we don't infer the type of its argument.
           usageIndex
 
-        case _ => throw GravsearchException(s"Unrecognised function: ${functionCallExpression.functionIri.toSparql}")
+        case _ => throw GravsearchException(s"Unrecognised function: ${functionCallExpression.functionIri.asText}")
       }
 
     /**
@@ -1553,19 +1531,19 @@ final class InferringGravsearchTypeInspector(
      * @param usageIndex       the usage index being constructed.
      * @return an updated usage index.
      */
-    private def visitFilterExpression(filterExpression: Expression, usageIndex: UsageIndex): UsageIndex =
+    private def visitFilterExpression(filterExpression: Expression[QueryIri], usageIndex: UsageIndex): UsageIndex =
       filterExpression match {
-        case compareExpression: CompareExpression =>
+        case compareExpression: CompareExpression[QueryIri] =>
           visitCompareExpression(compareExpression = compareExpression, usageIndex = usageIndex)
 
-        case functionCallExpression: FunctionCallExpression =>
+        case functionCallExpression: FunctionCallExpression[QueryIri] =>
           visitFunctionCallExpression(functionCallExpression = functionCallExpression, usageIndex = usageIndex)
 
-        case andExpression: AndExpression =>
+        case andExpression: AndExpression[QueryIri] =>
           val usageIndexFromLeft = visitFilterExpression(andExpression.leftArg, usageIndex)
           visitFilterExpression(filterExpression = andExpression.rightArg, usageIndex = usageIndexFromLeft)
 
-        case orExpression: OrExpression =>
+        case orExpression: OrExpression[QueryIri] =>
           val usageIndexFromLeft = visitFilterExpression(orExpression.leftArg, usageIndex)
           visitFilterExpression(filterExpression = orExpression.rightArg, usageIndex = usageIndexFromLeft)
 
@@ -1579,7 +1557,7 @@ final class InferringGravsearchTypeInspector(
    * @param whereClause the WHERE clause in the query.
    * @return an index of entity usage in the query.
    */
-  private def makeUsageIndex(whereClause: WhereClause): UsageIndex =
+  private def makeUsageIndex(whereClause: WhereClause[QueryIri]): UsageIndex =
     // Traverse the query, collecting information for the usage index.
     queryTraverser.visitWherePatterns(
       patterns = whereClause.patterns,
@@ -1594,10 +1572,13 @@ final class InferringGravsearchTypeInspector(
    * class (e.g. foaf:Person): any other such class IRI would leave the subject typed only as a resource, and the
    * query would run and silently match nothing.
    */
-  private def checkOtherClassIris(otherClassIris: Set[SmartIri]): Task[Unit] =
+  private def checkOtherClassIris(otherClassIris: Set[DataIri | ExternalIri]): Task[Unit] =
     // classToSubclassLookup is keyed by every base class of a cached class, external ones such as foaf:Person included.
     ontologyCache.getCacheData.flatMap { cacheData =>
-      ZIO.foreachDiscard(otherClassIris.find(iri => !cacheData.classToSubclassLookup.contains(iri))) { classIri =>
+      ZIO.foreachDiscard(otherClassIris.find {
+        case externalIri: ExternalIri => !cacheData.classToSubclassLookup.contains(externalIri)
+        case _: DataIri               => true
+      }) { classIri =>
         ZIO.fail(GravsearchException(InferringGravsearchTypeInspector.notAClassOfThisServer(classIri)))
       }
     }
@@ -1610,9 +1591,9 @@ object InferringGravsearchTypeInspector {
   private val DspOntologyClassIriOfAnyHost: Regex =
     """^https?://[^/]+/ontology/(?:\p{XDigit}{4}/)?[^/#]+(?:/simple)?/v2#.+$""".r
 
-  private def notAClassOfThisServer(classIri: SmartIri): String =
-    if (DspOntologyClassIriOfAnyHost.matches(classIri.toString))
-      s"Class ${classIri.toSparql} belongs to an ontology of another server: an ontology IRI contains the host of " +
+  private def notAClassOfThisServer(classIri: DataIri | ExternalIri): String =
+    if (DspOntologyClassIriOfAnyHost.matches(classIri.value))
+      s"Class <$classIri> belongs to an ontology of another server: an ontology IRI contains the host of " +
         "the server that serves it, so use the class IRI of this server's ontology"
-    else s"Class ${classIri.toSparql} is not a class of this server's ontologies"
+    else s"Class <$classIri> is not a class of this server's ontologies"
 }

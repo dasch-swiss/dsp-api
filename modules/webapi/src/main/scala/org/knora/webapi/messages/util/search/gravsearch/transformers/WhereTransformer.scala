@@ -7,13 +7,17 @@ package org.knora.webapi.messages.util.search.gravsearch.transformers
 
 import zio.*
 
-import org.knora.webapi.messages.SmartIri
+import scala.language.strictEquality
+
 import org.knora.webapi.messages.util.search.FilterPattern
 import org.knora.webapi.messages.util.search.OrderCriterion
 import org.knora.webapi.messages.util.search.QueryPattern
 import org.knora.webapi.messages.util.search.StatementPattern
+import org.knora.webapi.slice.common.Value.StringValue
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.search.SparqlIri
 
-trait WhereTransformer {
+trait WhereTransformer[I <: StringValue] {
 
   /**
    * Optimises query patterns. Does not recurse. Must be called before `transformStatementInWhere`,
@@ -22,7 +26,7 @@ trait WhereTransformer {
    * @param patterns the query patterns to be optimised.
    * @return the optimised query patterns.
    */
-  def optimiseQueryPatterns(patterns: Seq[QueryPattern]): Task[Seq[QueryPattern]]
+  def optimiseQueryPatterns(patterns: Seq[QueryPattern[I]]): Task[Seq[QueryPattern[I]]]
 
   /**
    * Called before entering a UNION block.
@@ -43,10 +47,10 @@ trait WhereTransformer {
    * @return the result of the transformation.
    */
   def transformStatementInWhere(
-    statementPattern: StatementPattern,
+    statementPattern: StatementPattern[I],
     inputOrderBy: Seq[OrderCriterion],
-    limitInferenceToOntologies: Option[Set[SmartIri]] = None,
-  ): Task[Seq[QueryPattern]]
+    limitInferenceToOntologies: Option[Set[OntologyIri]] = None,
+  ): Task[Seq[QueryPattern[SparqlIri]]]
 
   /**
    * Transforms a [[FilterPattern]] in a WHERE clause into zero or more query patterns.
@@ -54,5 +58,7 @@ trait WhereTransformer {
    * @param filterPattern the filter to be transformed.
    * @return the result of the transformation.
    */
-  def transformFilter(filterPattern: FilterPattern): Task[Seq[QueryPattern]]
+  def transformFilter(filterPattern: FilterPattern[I]): Task[Seq[QueryPattern[SparqlIri]]]
+
+  def transformOther(pattern: QueryPattern[I]): Task[Seq[QueryPattern[SparqlIri]]]
 }

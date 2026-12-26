@@ -9,17 +9,15 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.*
+import org.knora.webapi.slice.search.QueryIri
+import org.knora.webapi.slice.search.TestQueryIris
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchQueryCheckerSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
-  private def parse(construct: String, where: String): ConstructQuery =
-    GravsearchParser.parseQuery(
+  private def parse(construct: String, where: String): ConstructQuery[QueryIri] =
+    TestQueryIris.parseQuery(
       s"""PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
          |PREFIX anything: <http://0.0.0.0:3333/ontology/0001/anything/simple/v2#>
          |CONSTRUCT {
@@ -35,7 +33,7 @@ class GravsearchQueryCheckerSpec extends ZIOSpecDefault {
   private def removed(construct: String, where: String) =
     GravsearchQueryChecker.removeMainResourceStatementsFromWhereClause(parse(construct, where))
 
-  private def rejection(construct: String, where: String): Either[String, ConstructQuery] =
+  private def rejection(construct: String, where: String): Either[String, ConstructQuery[QueryIri]] =
     removed(construct, where).left.map(_.getMessage)
 
   override def spec: Spec[TestEnvironment, Any] = suite("GravsearchQueryChecker")(

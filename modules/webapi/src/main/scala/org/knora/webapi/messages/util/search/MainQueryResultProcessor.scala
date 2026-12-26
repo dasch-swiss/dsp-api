@@ -5,11 +5,11 @@
 
 package org.knora.webapi.messages.util.search
 
+import scala.language.strictEquality
+
 import dsp.errors.AssertionException
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.ConstructResponseRdfData
 import org.knora.webapi.messages.util.ConstructResponseRdfData.RdfPropertyValues
 import org.knora.webapi.messages.util.ConstructResponseRdfData.RdfResources
@@ -18,6 +18,7 @@ import org.knora.webapi.messages.util.ConstructResponseRdfData.ValueRdfData
 import org.knora.webapi.messages.util.search.gravsearch.mainquery.GravsearchMainQueryGenerator.ValueObjectVariablesAndValueObjectIris
 import org.knora.webapi.messages.util.search.gravsearch.prequery.GravsearchToPrequeryTransformer
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.search.QueryIri
 
 object MainQueryResultProcessor {
 
@@ -37,9 +38,9 @@ object MainQueryResultProcessor {
     queryResultsWithFullGraphPattern: RdfResources,
     valueObjectVarsAndIrisPerMainResource: ValueObjectVariablesAndValueObjectIris,
     allResourceVariablesFromTypeInspection: Set[QueryVariable],
-    dependentResourceIrisFromTypeInspection: Set[IRI],
+    dependentResourceIrisFromTypeInspection: Set[QueryIri],
     transformer: GravsearchToPrequeryTransformer,
-  )(implicit stringFormatter: StringFormatter): RdfResources = {
+  ): RdfResources = {
 
     // sort out those value objects that the user did not ask for in the input query's CONSTRUCT clause
     // those are present in the input query's WHERE clause but not in its CONSTRUCT clause
@@ -63,7 +64,7 @@ object MainQueryResultProcessor {
     // ?title (?title__Concat) is a requested value and is associated with the dependent resource Iri <http://rdfh.ch/5e77e98d2603>.
     val requestedValueObjectVariablesForDependentResIris: Set[QueryVariable] =
       dependentResourceIrisFromTypeInspection.flatMap { depResIri =>
-        transformer.getValueGroupConcatVariablesForResource(IriRef(iri = depResIri.toSmartIri))
+        transformer.getValueGroupConcatVariablesForResource(IriRef(depResIri))
       }
 
     // combine all value object variables into one set

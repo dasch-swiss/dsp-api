@@ -8,11 +8,14 @@ package org.knora.webapi.slice.common.iri
 import scala.language.strictEquality
 
 import dsp.constants.SalsahGui as SalsahGuiConstants
+import org.knora.webapi.ApiV2Complex
+import org.knora.webapi.ApiV2Simple
 import org.knora.webapi.messages.OntologyConstants
 
 object KnownIris {
 
   object Rdf {
+    val Object: ExternalIri   = ExternalIri.unsafeFrom(OntologyConstants.Rdf.Object)
     val Property: ExternalIri = ExternalIri.unsafeFrom(OntologyConstants.Rdf.Property)
     val Type: ExternalIri     = ExternalIri.unsafeFrom(OntologyConstants.Rdf.Type)
   }
@@ -38,7 +41,9 @@ object KnownIris {
   }
 
   object Xsd {
+    val Boolean: ExternalIri       = ExternalIri.unsafeFrom(OntologyConstants.Xsd.Boolean)
     val DateTimeStamp: ExternalIri = ExternalIri.unsafeFrom(OntologyConstants.Xsd.DateTimeStamp)
+    val Integer: ExternalIri       = ExternalIri.unsafeFrom(OntologyConstants.Xsd.Integer)
     val String: ExternalIri        = ExternalIri.unsafeFrom(OntologyConstants.Xsd.String)
     val Uri: ExternalIri           = ExternalIri.unsafeFrom(OntologyConstants.Xsd.Uri)
   }
@@ -47,20 +52,27 @@ object KnownIris {
     val Ontology: OntologyIri                 = OntologyIri.unsafeFrom(OntologyConstants.KnoraBase.KnoraBaseOntologyIri)
     val BooleanValue: ClassIri                = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.BooleanValue)
     val LinkValue: ClassIri                   = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.LinkValue)
+    val ListNode: ClassIri                    = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.ListNode)
     val ListValue: ClassIri                   = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.ListValue)
     val Resource: ClassIri                    = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.Resource)
     val StandoffTag: ClassIri                 = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTag)
     val TextValue: ClassIri                   = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.TextValue)
     val Value: ClassIri                       = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.Value)
+    val AttachedToProject: PropertyIri        = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.AttachedToProject)
     val CanBeInstantiated: PropertyIri        = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.CanBeInstantiated)
+    val CreationDate: PropertyIri             = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.CreationDate)
     val HasDescription: PropertyIri           = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasDescription)
     val HasFileValue: PropertyIri             = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasFileValue)
     val HasLinkTo: PropertyIri                = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasLinkTo)
     val HasLinkToValue: PropertyIri           = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasLinkToValue)
+    val HasStandoffLinkTo: PropertyIri        = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasStandoffLinkTo)
+    val HasSubListNode: PropertyIri           = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasSubListNode)
     val HasValue: PropertyIri                 = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasValue)
     val IsAudioSegmentOf: PropertyIri         = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.IsAudioSegmentOf)
     val IsAudioSegmentOfValue: PropertyIri    = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.IsAudioSegmentOfValue)
+    val IsDeleted: PropertyIri                = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.IsDeleted)
     val IsEditable: PropertyIri               = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.IsEditable)
+    val IsMainResource: PropertyIri           = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.IsMainResource)
     val IsPartOf: PropertyIri                 = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.IsPartOf)
     val IsPartOfValue: PropertyIri            = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.IsPartOfValue)
     val IsSegmentOf: PropertyIri              = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.IsSegmentOf)
@@ -73,9 +85,34 @@ object KnownIris {
     val ResourceProperty: PropertyIri              = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ResourceProperty)
     val StandoffParentClassConstraint: PropertyIri =
       PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffParentClassConstraint)
+    val StandoffTagHasEnd: PropertyIri               = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasEnd)
     val StandoffTagHasInternalReference: PropertyIri =
       PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasInternalReference)
+    val StandoffTagHasLink: PropertyIri          = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasLink)
+    val StandoffTagHasOriginalXMLID: PropertyIri =
+      PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasOriginalXMLID)
+    val StandoffTagHasStart: PropertyIri      = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasStart)
+    val StandoffTagHasStartIndex: PropertyIri =
+      PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasStartIndex)
+    val StandoffTagHasStartParent: PropertyIri =
+      PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasStartParent)
     val SubjectClassConstraint: PropertyIri = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.SubjectClassConstraint)
+    val TargetHasOriginalXMLID: PropertyIri = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.TargetHasOriginalXMLID)
+    val ValueCreationDate: PropertyIri      = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueCreationDate)
+    val ValueHasBoolean: PropertyIri        = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasBoolean)
+    val ValueHasColor: PropertyIri          = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasColor)
+    val ValueHasDecimal: PropertyIri        = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasDecimal)
+    val ValueHasEndJDN: PropertyIri         = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasEndJDN)
+    val ValueHasGeonameCode: PropertyIri    = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasGeonameCode)
+    val ValueHasInteger: PropertyIri        = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasInteger)
+    val ValueHasLanguage: PropertyIri       = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasLanguage)
+    val ValueHasListNode: PropertyIri       = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasListNode)
+    val ValueHasStandoff: PropertyIri       = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasStandoff)
+    val ValueHasStartJDN: PropertyIri       = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasStartJDN)
+    val ValueHasString: PropertyIri         = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasString)
+    val ValueHasTimeStamp: PropertyIri      = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasTimeStamp)
+    val ValueHasUri: PropertyIri            = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasUri)
+    val ValueHasXml: PropertyIri            = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasXml)
   }
 
   object KnoraAdmin {
@@ -87,5 +124,21 @@ object KnownIris {
     val GuiAttribute: PropertyIri   = PropertyIri.unsafeFrom(SalsahGuiConstants.GuiAttribute)
     val GuiElementProp: PropertyIri = PropertyIri.unsafeFrom(SalsahGuiConstants.GuiElementProp)
     val GuiOrder: PropertyIri       = PropertyIri.unsafeFrom(SalsahGuiConstants.GuiOrder)
+  }
+
+  object KnoraApiV2Simple {
+    val File: ApiIri     = ApiIri(OntologyConstants.KnoraApiV2Simple.File, ApiV2Simple)
+    val Resource: ApiIri = ApiIri(OntologyConstants.KnoraApiV2Simple.Resource, ApiV2Simple)
+  }
+
+  object KnoraApiV2Complex {
+    val FileValue: ApiIri   = ApiIri(OntologyConstants.KnoraApiV2Complex.FileValue, ApiV2Complex)
+    val Resource: ApiIri    = ApiIri(OntologyConstants.KnoraApiV2Complex.Resource, ApiV2Complex)
+    val StandoffTag: ApiIri = ApiIri(OntologyConstants.KnoraApiV2Complex.StandoffTag, ApiV2Complex)
+    val TextValue: ApiIri   = ApiIri(OntologyConstants.KnoraApiV2Complex.TextValue, ApiV2Complex)
+  }
+
+  object Fuseki {
+    val LuceneQuery: ExternalIri = ExternalIri.unsafeFrom(OntologyConstants.Fuseki.luceneQueryPredicate)
   }
 }
