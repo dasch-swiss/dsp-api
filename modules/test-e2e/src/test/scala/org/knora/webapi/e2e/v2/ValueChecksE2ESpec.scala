@@ -19,6 +19,7 @@ import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.rdf.JsonLDDocument
 import org.knora.webapi.messages.util.rdf.JsonLDKeywords
 import org.knora.webapi.messages.util.rdf.JsonLDObject
+import org.knora.webapi.messages.util.rdf.JsonLDString
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.testservices.ResponseOps.*
@@ -56,6 +57,7 @@ class ValueChecksE2ESpec extends E2EZSpec {
     s""""$property": { ${(s""""@type": "knora-api:$valueType"""" +: fields).mkString(", ")} }"""
 
   private def valueId(iri: String)           = s""""@id": "$iri""""
+  private def permissions(literal: String)   = s""""knora-api:hasPermissions": "$literal""""
   private def integer(i: String)             = s""""knora-api:intValueAsInt": $i"""
   private def color(code: String)            = s""""knora-api:colorValueAsColor": "$code""""
   private def filename(name: String)         = s""""knora-api:fileValueHasFilename": "$name""""
@@ -161,6 +163,50 @@ class ValueChecksE2ESpec extends E2EZSpec {
     },
   )
 
+  private val permissionsSuite = suite("an update with permissions")(
+    test("changes nothing when the content is invalid, and only the permissions when there is no content") {
+      val property   = "anything:hasColor"
+      val restricted = "CR knora-admin:Creator"
+      for {
+        iri      <- create(resource(thing, value(property, "ColorValue", color("#ff3333"))))
+        before   <- readValue(iri, s"${anything}hasColor")
+        valueIri <- ZIO.fromEither(before.getRequiredString(JsonLDKeywords.ID))
+        update    = (fields: Seq[String]) =>
+                   updateValue(edit(iri, thing, value(property, "ColorValue", valueId(valueIri) +: fields*)))
+        _         <- update(Seq(color("red"), permissions(restricted))).flatMap(_.assert400)
+        unchanged <- readValue(iri, s"${anything}hasColor")
+        _         <- update(Seq(permissions(restricted))).flatMap(_.assert200)
+        changed   <- readValue(iri, s"${anything}hasColor")
+      } yield assertTrue(
+        unchanged == before,
+        changed.getRequiredString(s"${knoraApi}hasPermissions") == Right(restricted),
+        changed.getRequiredString(s"${knoraApi}colorValueAsColor") == Right("#ff3333"),
+      )
+    },
+    test("of a link has only its IRI, type and permissions, and is refused with the link as it was read") {
+      val property   = "anything:hasOtherThingValue"
+      val restricted = JsonLDString("CR knora-admin:Creator")
+      for {
+        target   <- create(resource(thing))
+        iri      <- create(resource(thing, value(property, "LinkValue", linkTo(target))))
+        before   <- readValue(iri, s"${anything}hasOtherThingValue")
+        valueIri <- ZIO.fromEither(before.getRequiredString(JsonLDKeywords.ID))
+        asRead    = JsonLDObject(before.value + (s"${knoraApi}hasPermissions" -> restricted)).toJavaxJsonValue.toString
+        message  <- updateValue(edit(iri, thing, s""""$property": $asRead""")).flatMap(_.assert400)
+        after    <- readValue(iri, s"${anything}hasOtherThingValue")
+        _        <- updateValue(
+               edit(iri, thing, value(property, "LinkValue", valueId(valueIri), permissions(restricted.value))),
+             ).flatMap(_.assert200)
+        changed <- readValue(iri, s"${anything}hasOtherThingValue")
+      } yield assertTrue(
+        before.value.contains(s"${knoraApi}linkValueHasTarget"),
+        message.contains("linkValueHasTargetIri"),
+        after == before,
+        changed.getRequiredString(s"${knoraApi}hasPermissions") == Right(restricted.value),
+      )
+    },
+  )
+
   private def region(picture: String) =
     resource(
       "knora-api:Region",
@@ -231,6 +277,7 @@ class ValueChecksE2ESpec extends E2EZSpec {
       requiredValueSuite,
       fileSuite,
       contentSuite,
+      permissionsSuite,
       deletedResourceSuite,
     )
 }

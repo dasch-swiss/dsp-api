@@ -54,6 +54,7 @@ import org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueType.UnformattedText
 import org.knora.webapi.messages.v2.responder.valuemessages.TimeValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.UpdateValueContentV2
+import org.knora.webapi.messages.v2.responder.valuemessages.UpdateValuePermissionsV2
 import org.knora.webapi.messages.v2.responder.valuemessages.UpdateValueV2
 import org.knora.webapi.messages.v2.responder.valuemessages.UriValueContentV2
 import org.knora.webapi.responders.IriService
@@ -2299,6 +2300,8 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
   private def acceptances(valueType: String, fields: String*) =
     createResource(valueType, fields*) *> createValue(valueType, fields*) *> updateValue(valueType, fields*)
 
+  private val permissions = """"ka:hasPermissions": "CR knora-admin:Creator""""
+
   private def interval(start: String, end: String) = Seq(
     s""""ka:intervalValueHasStart": { "@type": "xsd:decimal", "@value": "$start" }""",
     s""""ka:intervalValueHasEnd": { "@type": "xsd:decimal", "@value": "$end" }""",
@@ -2356,8 +2359,43 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
   )
 
+  private val updateWithPermissionsSuite = suite("updateValueV2fromJsonLd with permissions")(
+    test("refuses invalid content") {
+      checkAll(
+        Gen.fromIterable(
+          List(
+            ("ColorValue", """"ka:colorValueAsColor": "red""""),
+            ("IntValue", """"ka:intValueAsInt": "many""""),
+            ("IntValue", """"ka:valueHasComment": "a comment""""),
+            ("IntValue", """"ka:decimalValueAsDecimal": { "@type": "xsd:decimal", "@value": "1.5" }"""),
+            ("TextValue", """"ka:valueAsString": """""),
+          ),
+        ),
+      ) { case (valueType, content) =>
+        updateValue(valueType, content, permissions).exit.map(actual => assert(actual)(fails(anything)))
+      }
+    },
+    test("changes only the permissions when no content is sent") {
+      val metadata = Seq(
+        s""""ka:newValueVersionIri": { "@id": "${valueIri}2" }""",
+        """"ka:valueCreationDate": { "@type": "xsd:dateTimeStamp", "@value": "2020-06-04T11:36:54.502951Z" }""",
+        """"ka:valueHasUUID": "mr9i2aUUJolv64V_9hYdTw"""",
+        """"ka:attachedToUser": { "@id": "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q" }""",
+        """"ka:userHasPermission": "CR"""",
+      )
+      for {
+        minimal <- updateValue("IntValue", permissions)
+        full    <- updateValue("IntValue", permissions +: metadata*)
+      } yield assert(List(minimal, full))(forall(isSubtype[UpdateValuePermissionsV2](anything)))
+    },
+    test("changes content and permissions when both are sent") {
+      updateValue("IntValue", """"ka:intValueAsInt": 4""", permissions)
+        .map(actual => assert(actual)(isSubtype[UpdateValueContentV2](anything)))
+    },
+  )
+
   val spec = suite("ApiComplexV2JsonLdRequestParser")(
-    suite("values")(knoraApiValueModelSuite, valueChecksSuite).provide(
+    suite("values")(knoraApiValueModelSuite, valueChecksSuite, updateWithPermissionsSuite).provide(
       AdministrativePermissionRepoInMemory.layer,
       AdministrativePermissionService.layer,
       ApiComplexV2JsonLdRequestParser.layer,

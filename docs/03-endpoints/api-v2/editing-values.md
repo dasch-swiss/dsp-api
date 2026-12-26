@@ -542,8 +542,8 @@ resubmit the existing value with the updated comment.
 Permissions can be specified by adding `knora-api:hasPermissions`. Otherwise, the new version has the same permissions
 as the previous one. To change the permissions on a value, the user must have **change rights permission** on the value.
 
-To update only the permissions on a value, submit it with the new permissions and with its `@id` and `@type` but without
-any other content, like this:
+To update only the permissions on a value, submit it with the new permissions and with its `@id` and `@type`, and nothing
+else, like this:
 
 ```json
 {
@@ -560,6 +560,17 @@ any other content, like this:
   }
 }
 ```
+
+Do not send the value back as it was read. DSP-API refuses this for several reasons:
+
+- The `knora-api:valueCreationDate` of an update must be later than the one of the current version.
+- A link that was read can have `knora-api:linkValueHasTarget`, but a request needs `knora-api:linkValueHasTargetIri`.
+- A text with a custom mapping can have `knora-api:textValueAsHtml`, which a request cannot use instead of
+  `knora-api:textValueAsXml`.
+
+Everything other than `@id`, `@type` and the metadata of the value (such as `knora-api:valueCreationDate` or
+`knora-api:newValueVersionIri`) is content, also a comment. If the request has content that is invalid or incomplete, DSP-API
+answers `400 Bad Request` and does not change the permissions either.
 
 To update a link, the user must have **modify permission** on the containing resource as well as on the value.
 Changing a link's target to a resource that the containing resource already links to through the same property is

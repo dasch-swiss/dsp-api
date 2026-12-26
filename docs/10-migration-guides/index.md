@@ -116,6 +116,10 @@ DSP-API answers `400 Bad Request` to these requests:
   such as `#ff3333`.
 - Creating or updating an interval that starts or ends before 0, or ends before it starts.
 - Creating or updating a file value whose file does not fit the type of the value.
+- Updating a value with new permissions and content that is invalid or incomplete.
+  To change only the permissions, send the value with its IRI, its type and `knora-api:hasPermissions`, and nothing else.
+  Do not send the value back as it was read. For example, `knora-api:linkValueHasTarget` of a link and
+  `knora-api:textValueAsHtml` of a text are not valid content in a request.
 - Deleting or erasing the last value of a property that the resource class requires.
   Values that are marked as deleted do not count.
 
