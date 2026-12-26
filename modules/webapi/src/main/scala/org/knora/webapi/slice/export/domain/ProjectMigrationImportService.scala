@@ -51,7 +51,9 @@ import org.knora.webapi.slice.common.jena.DatasetOps
 import org.knora.webapi.slice.common.jena.JenaConversions.given
 import org.knora.webapi.slice.common.jena.ModelOps.*
 import org.knora.webapi.slice.common.jena.ResourceOps.*
+import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 // This error is used to indicate that an import already exists.
@@ -71,6 +73,7 @@ final class ProjectMigrationImportService(
   ontologyCache: OntologyCache,
   userService: KnoraUserService,
   slot: ImportSlot,
+  cacheManager: CacheManager,
 ) { self =>
 
   def importDataExport(
@@ -597,7 +600,10 @@ final class ProjectMigrationImportService(
     // the last line of one file merges with the first line of the next file, corrupting both NQuad statements.
     // To prevent this, we insert a newline between files.
     val stream = ZStream.fromIterable(nqFiles).flatMap(p => ZStream.fromFile(p.toFile) ++ newline)
-    ontologyCache.refreshAfter(triplestore.uploadNQuads(stream)).unit
+    val upload = triplestore
+      .uploadNQuads(stream)
+      .ensuring(cacheManager.clearAll() *> RequestWrites.onceWritten(cacheManager.clearAll()))
+    ontologyCache.refreshAfter(upload).unit
   }
 
   private def getUniqueField(fields: List[(String, String)], name: String): Task[String] =
@@ -638,7 +644,8 @@ object ProjectMigrationImportService {
 
   val layer: URLayer[
     DspIngestClient & KnoraGroupService & KnoraProjectService & ProjectMigrationImportValidator &
-      ProjectMigrationStorageService & TriplestoreService & OntologyCache & KnoraUserService & ImportSlot,
+      ProjectMigrationStorageService & TriplestoreService & OntologyCache & KnoraUserService & ImportSlot &
+      CacheManager,
     ProjectMigrationImportService,
   ] = (FilesystemDataTaskPersistence.importLayer ++ DiskSpace.layer) >>> ZLayer.derive[ProjectMigrationImportService]
 }
