@@ -195,6 +195,33 @@ is rejected. Only the target reference (and any other generic properties that ar
 highlight/full-image/legal fields are computed on read and must not be submitted. Updating the value follows the same
 shape and payload; re-pointing it to a different region is subject to the same referential-integrity checks.
 
+### Creating a List Value
+
+The object of `knora-api:listValueAsListNode` is the IRI of a list node. For example:
+
+```json
+{
+  "@id": "http://rdfh.ch/0001/a-thing",
+  "@type": "anything:Thing",
+  "anything:hasListItem": {
+    "@type": "knora-api:ListValue",
+    "knora-api:listValueAsListNode": {
+      "@id": "http://rdfh.ch/lists/0001/treeList03"
+    }
+  },
+  "@context": {
+    "knora-api": "http://api.knora.org/ontology/knora-api/v2#",
+    "anything": "http://0.0.0.0:3333/ontology/0001/anything/v2#"
+  }
+}
+```
+
+The node must belong to the list that the property definition names in its `salsah-gui:guiAttribute`
+(`hlist=<LIST_IRI>`, see [The SALSAH GUI Ontology](../../02-dsp-ontologies/salsah-gui.md#list)).
+A node of another list and the root node of a list are rejected with `400 Bad Request`, a node that does not exist with
+`404 Not Found`. A property that does not name a list itself accepts the nodes of any list, also if it is a subproperty
+of one that does. The same rules apply when a list value is updated or created together with a new resource.
+
 ### Creating a Text Value Without Standoff Markup
 
 Use the predicate `knora-api:valueAsString` of `knora-api:TextValue`:
@@ -502,7 +529,8 @@ to update an integer value:
 ```
 
 The value can be given a comment by using `knora-api:valueHasComment`. To change only the comment of a value, you can
-resubmit the existing value with the updated comment.
+resubmit the existing value with the updated comment. This also works for a list value whose node does not belong to the
+list that the property names, as long as the node stays the same.
 
 Permissions can be specified by adding `knora-api:hasPermissions`. Otherwise, the new version has the same permissions
 as the previous one. To change the permissions on a value, the user must have **change rights permission** on the value.
