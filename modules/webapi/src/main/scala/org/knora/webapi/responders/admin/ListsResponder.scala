@@ -58,7 +58,6 @@ final case class ListsResponder(
   triplestore: TriplestoreService,
 )(implicit val stringFormatter: StringFormatter) {
 
-  // The IRI used to lock user creation and update
   private val LISTS_GLOBAL_LOCK_IRI = "http://rdfh.ch/lists"
 
   /**
@@ -947,7 +946,7 @@ final case class ListsResponder(
         parentNode <- verifyParentChildrenUpdate(newPosition)
       } yield NodePositionChangeResponseADM(node = parentNode)
 
-    IriLocker.runWithIriLock(apiRequestID, nodeIri.value)(updateTask)
+    IriLocker.runWithIriLock(apiRequestID, LISTS_GLOBAL_LOCK_IRI)(updateTask)
   }
 
   /**
@@ -1041,7 +1040,7 @@ final case class ListsResponder(
                   }
     } yield response
 
-    IriLocker.runWithIriLock(apiRequestID, nodeIri.value)(nodeDeleteTask)
+    IriLocker.runWithIriLock(apiRequestID, LISTS_GLOBAL_LOCK_IRI)(nodeDeleteTask)
   }
 
   ////////////////////

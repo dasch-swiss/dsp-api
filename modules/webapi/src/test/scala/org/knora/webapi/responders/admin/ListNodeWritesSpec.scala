@@ -160,6 +160,25 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
       .asInstanceOf[TriplestoreService]
   }
 
+  private def secondWhileFirstIsWriting(first: Write, second: Write) =
+    for {
+      paused          <- Promise.make[Nothing, Unit]
+      resume          <- Promise.make[Nothing, Unit]
+      store           <- ZIO.service[TestTripleStore]
+      pausedResponder <-
+        ZIO.serviceWith[ListsResponder](
+          _.copy(triplestore = beforeUpdate(store, paused.succeed(()) *> resume.await)),
+        )
+      firstFiber  <- write((_, grant) => first(pausedResponder, grant)).fork
+      _           <- paused.await
+      secondFiber <- write(second).fork
+      _           <- secondFiber.await.unit.race(TestClock.sleeps.repeatUntil(_.nonEmpty).unit)
+      _           <- resume.succeed(())
+      _           <- firstFiber.join
+      _           <- TestClock.adjust(1.second)
+      _           <- secondFiber.join
+    } yield ()
+
   private val eightEntries = vocabulary("voc", (0 to 7).map(i => Entry(s"n$i") -> i)*)
 
   private def inOrder(names: String*): List[(String, Int)] = names.toList.zipWithIndex
@@ -336,11 +355,50 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
     }*,
   )
 
+  private val simultaneousWrites = suite("a write that arrives while another one is running starts after it")(
+    test("a move during a move") {
+      for {
+        _       <- store(eightEntries)
+        _       <- secondWhileFirstIsWriting(move("n1", 6, "voc"), move("n0", 7, "voc"))
+        entries <- entriesOf("voc")
+      } yield assertTrue(entries == inOrder("n2", "n3", "n4", "n5", "n6", "n1", "n7", "n0"))
+    },
+    test("a deletion during a move") {
+      for {
+        _       <- store(eightEntries)
+        _       <- secondWhileFirstIsWriting(move("n1", 6, "voc"), delete("n3"))
+        entries <- entriesOf("voc")
+      } yield assertTrue(entries == inOrder("n0", "n2", "n4", "n5", "n6", "n1", "n7"))
+    },
+    test("a move during a deletion") {
+      for {
+        _       <- store(eightEntries)
+        _       <- secondWhileFirstIsWriting(delete("n3"), move("n1", 5, "voc"))
+        entries <- entriesOf("voc")
+      } yield assertTrue(entries == inOrder("n0", "n2", "n4", "n5", "n6", "n1", "n7"))
+    },
+    test("a move during a creation") {
+      for {
+        _       <- store(eightEntries)
+        _       <- secondWhileFirstIsWriting(create("new", 2, "voc"), move("n7", 0, "voc"))
+        entries <- entriesOf("voc")
+      } yield assertTrue(entries == inOrder("n7", "n0", "n1", "new", "n2", "n3", "n4", "n5", "n6"))
+    },
+    test("a deletion during a creation") {
+      for {
+        _       <- store(eightEntries)
+        _       <- secondWhileFirstIsWriting(create("new", 8, "voc"), delete("n5"))
+        entries <- entriesOf("voc")
+      } yield assertTrue(entries == inOrder("n0", "n1", "n2", "n3", "n4", "n6", "n7", "new"))
+    },
+  )
+
   override val spec: Spec[Any, Any] = suite("Writes to vocabulary entries")(
     moves,
     deletions,
     creations,
     singleUpdate,
+    simultaneousWrites,
   )
     .provide(
       AppConfig.layer,
