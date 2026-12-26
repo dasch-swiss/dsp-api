@@ -9,34 +9,32 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.*
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.search.QueryIri
+import org.knora.webapi.slice.search.TestQueryIris.toQueryIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class LuceneScopeSpec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val mainRes = QueryVariable("mainRes")
   private val other   = QueryVariable("other")
   private val text    = QueryVariable("text")
   private val label   = QueryVariable("label")
 
-  private val hasText      = IriRef("http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri)
-  private val hasOtherLink = IriRef("http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing".toSmartIri)
-  private val rdfsLabel    = IriRef(OntologyConstants.Rdfs.Label.toSmartIri)
+  private val hasText      = IriRef("http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toQueryIri)
+  private val hasOtherLink = IriRef("http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing".toQueryIri)
+  private val rdfsLabel    = IriRef(KnownIris.Rdfs.Label)
 
   private def matchTextFilter(variable: QueryVariable) = FilterPattern(
     FunctionCallExpression(
-      IriRef(OntologyConstants.KnoraApiV2Complex.MatchTextFunction.toSmartIri),
-      Seq(variable, XsdLiteral("term", OntologyConstants.Xsd.String.toSmartIri)),
+      IriRef(OntologyConstants.KnoraApiV2Complex.MatchTextFunction.toQueryIri),
+      Seq(variable, XsdLiteral("term", KnownIris.Xsd.String)),
     ),
   )
 
-  private def anchored(patterns: QueryPattern*) = LuceneScope.mainResourceAnchoredValues(patterns, mainRes)
+  private def anchored(patterns: QueryPattern[QueryIri]*) = LuceneScope.mainResourceAnchoredValues(patterns, mainRes)
 
   override def spec: Spec[TestEnvironment, Any] = suite("LuceneScope.mainResourceAnchoredValues")(
     test("anchor a value bound only from the main resource") {
@@ -57,16 +55,8 @@ class LuceneScopeSpec extends ZIOSpecDefault {
       assertTrue(anchored(StatementPattern(mainRes, QueryVariable("prop"), text)) == Set(text))
     },
     test("not anchor a value bound from a fixed resource IRI") {
-      val fixedResource = IriRef("http://rdfh.ch/0001/a-thing".toSmartIri)
+      val fixedResource = IriRef("http://rdfh.ch/0001/a-thing".toQueryIri)
       assertTrue(anchored(StatementPattern(fixedResource, hasText, text)).isEmpty)
-    },
-    test("not anchor a value also bound from a linked resource inside a nested group or subselect") {
-      val direct = StatementPattern(mainRes, hasText, text)
-      val linked = StatementPattern(other, hasText, text)
-      assertTrue(
-        !anchored(direct, GroupPattern(Seq(linked))).contains(text),
-        !anchored(direct, SubSelectPattern(text, Seq(linked))).contains(text),
-      )
     },
     test("not anchor a value bound from the main resource in one UNION branch and a linked resource in the other") {
       val result = anchored(

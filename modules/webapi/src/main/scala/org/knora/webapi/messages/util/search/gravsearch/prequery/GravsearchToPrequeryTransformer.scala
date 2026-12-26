@@ -8,16 +8,20 @@ package org.knora.webapi.messages.util.search.gravsearch.prequery
 import zio.Task
 import zio.ZIO
 
+import scala.language.strictEquality
+
 import dsp.errors.AssertionException
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.util.search.*
+import org.knora.webapi.messages.util.search.gravsearch.transformers.SparqlIriTranslation
 import org.knora.webapi.messages.util.search.gravsearch.transformers.SparqlTransformer
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionResult
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil
 import org.knora.webapi.messages.util.search.gravsearch.types.NonPropertyTypeInfo
 import org.knora.webapi.messages.util.search.gravsearch.types.PropertyTypeInfo
+import org.knora.webapi.slice.search.QueryIri
 
 /**
  * Transforms a preprocessed CONSTRUCT query into a SELECT query that returns only the IRIs and sort order of the main resources that matched
@@ -31,7 +35,7 @@ import org.knora.webapi.messages.util.search.gravsearch.types.PropertyTypeInfo
  * @param luceneScope           see [[AbstractPrequeryGenerator]].
  */
 class GravsearchToPrequeryTransformer(
-  constructClause: ConstructClause,
+  constructClause: ConstructClause[QueryIri],
   typeInspectionResult: GravsearchTypeInspectionResult,
   querySchema: ApiV2Schema,
   appConfig: AppConfig,
@@ -51,7 +55,7 @@ class GravsearchToPrequeryTransformer(
    * @param condition the condition.
    * @return `true` if the variable has a property type and the condition is met.
    */
-  private def entityHasPropertyType(entity: Entity, condition: PropertyTypeInfo => Boolean): Boolean =
+  private def entityHasPropertyType(entity: Entity[QueryIri], condition: PropertyTypeInfo => Boolean): Boolean =
     GravsearchTypeInspectionUtil.maybeTypeableEntity(entity) match {
       case Some(typeableEntity) =>
         typeInspectionResult.entities.get(typeableEntity) match {
@@ -70,7 +74,7 @@ class GravsearchToPrequeryTransformer(
    * @param condition the condition.
    * @return `true` if the variable has a non-property type and the condition is met.
    */
-  private def entityHasNonPropertyType(entity: Entity, condition: NonPropertyTypeInfo => Boolean): Boolean =
+  private def entityHasNonPropertyType(entity: Entity[QueryIri], condition: NonPropertyTypeInfo => Boolean): Boolean =
     GravsearchTypeInspectionUtil.maybeTypeableEntity(entity) match {
       case Some(typeableEntity) =>
         typeInspectionResult.entities.get(typeableEntity) match {
@@ -88,10 +92,10 @@ class GravsearchToPrequeryTransformer(
    * @param entity the entity.
    * @return the entity as a [[QueryVariable]].
    */
-  private def entityToQueryVariable(entity: Entity): QueryVariable =
+  private def entityToQueryVariable(entity: Entity[QueryIri]): QueryVariable =
     entity match {
       case queryVariable: QueryVariable => queryVariable
-      case other                        => throw GravsearchException(s"Expected a variable in CONSTRUCT clause, but found ${other.toSparql}")
+      case other                        => throw GravsearchException(s"Expected a variable in CONSTRUCT clause, but found ${other.asText}")
     }
 
   /**
@@ -107,7 +111,7 @@ class GravsearchToPrequeryTransformer(
   /**
    * The variables representing values in the CONSTRUCT clause, grouped by resource.
    */
-  private val valueVariablesPerResourceInConstruct: Map[Entity, Set[QueryVariable]] =
+  private val valueVariablesPerResourceInConstruct: Map[Entity[QueryIri], Set[QueryVariable]] =
     constructClause.statements.filter { (statementPattern) =>
       // Find statements in which the subject is a resource, the predicate is a value property,
       // and the object is a value.
@@ -150,7 +154,7 @@ class GravsearchToPrequeryTransformer(
         }
         .getOrElse("unknown type")
 
-      s"${queryVariable.toSparql} ($typeName)"
+      s"${queryVariable.asText} ($typeName)"
     }
 
     throw GravsearchException(
@@ -162,10 +166,10 @@ class GravsearchToPrequeryTransformer(
   /**
    * The [[GroupConcat]] expressions generated for values in the prequery, grouped by resource entity.
    */
-  private val valueGroupConcatsPerResource: Map[Entity, Set[GroupConcat]] = {
+  private val valueGroupConcatsPerResource: Map[Entity[QueryIri], Set[GroupConcat]] = {
     // Generate variables representing link values and group them by containing resource entity.
-    val linkValueVariablesPerResourceGeneratedForConstruct: Map[Entity, Set[QueryVariable]] =
-      constructClause.statements.filter { (statementPattern: StatementPattern) =>
+    val linkValueVariablesPerResourceGeneratedForConstruct: Map[Entity[QueryIri], Set[QueryVariable]] =
+      constructClause.statements.filter { (statementPattern: StatementPattern[QueryIri]) =>
         // Find statements in which the subject is a resource, the predicate is a link property,
         // and the object is a resource.
         entityHasNonPropertyType(entity = statementPattern.subj, condition = _.isResourceType) &&
@@ -174,7 +178,7 @@ class GravsearchToPrequeryTransformer(
       }.map { statementPattern =>
         // For each of those statements, make a variable representing a link value.
         statementPattern.subj -> SparqlTransformer.createUniqueVariableFromStatementForLinkValue(
-          baseStatement = statementPattern,
+          baseStatement = SparqlIriTranslation.toSparqlIris(statementPattern),
         )
       }.groupBy { case (resourceEntity, _) =>
         resourceEntity
@@ -185,7 +189,7 @@ class GravsearchToPrequeryTransformer(
 
     // Make a GroupConcat for each value variable.
     (valueVariablesPerResourceInConstruct.keySet ++ linkValueVariablesPerResourceGeneratedForConstruct.keySet).map {
-      (resourceEntity: Entity) =>
+      (resourceEntity: Entity[QueryIri]) =>
         val valueVariables: Set[QueryVariable] =
           valueVariablesPerResourceInConstruct.getOrElse(resourceEntity, Set.empty) ++
             linkValueVariablesPerResourceGeneratedForConstruct.getOrElse(resourceEntity, Set.empty)
@@ -205,8 +209,8 @@ class GravsearchToPrequeryTransformer(
   /**
    * The variables used in [[GroupConcat]] expressions in the prequery, grouped by resource entity.
    */
-  private val valueGroupConcatVariablesPerResource: Map[Entity, Set[QueryVariable]] =
-    valueGroupConcatsPerResource.map { case (resourceEntity: Entity, groupConcats: Set[GroupConcat]) =>
+  private val valueGroupConcatVariablesPerResource: Map[Entity[QueryIri], Set[QueryVariable]] =
+    valueGroupConcatsPerResource.map { case (resourceEntity: Entity[QueryIri], groupConcats: Set[GroupConcat]) =>
       resourceEntity -> groupConcats.map(_.outputVariable)
     }
 
@@ -259,7 +263,7 @@ class GravsearchToPrequeryTransformer(
    * Returns the variables that were used in [[GroupConcat]] expressions in the prequery to represent values
    * that were mentioned in the CONSTRUCT clause of the input query, for the given entity representing a resource.
    */
-  def getValueGroupConcatVariablesForResource(resourceEntity: Entity): Set[QueryVariable] =
+  def getValueGroupConcatVariablesForResource(resourceEntity: Entity[QueryIri]): Set[QueryVariable] =
     valueGroupConcatVariablesPerResource.getOrElse(resourceEntity, Set.empty)
 
   /**
@@ -284,7 +288,7 @@ class GravsearchToPrequeryTransformer(
         case None =>
           // No.
           throw GravsearchException(
-            s"Variable ${criterion.queryVariable.toSparql} is used in ORDER by, but is not bound at the top level of the WHERE clause",
+            s"Variable ${criterion.queryVariable.asText} is used in ORDER by, but is not bound at the top level of the WHERE clause",
           )
 
       }

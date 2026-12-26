@@ -47,12 +47,15 @@ import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.OtelSetup
+import org.knora.webapi.slice.ontology.api.ApiEntityService
 import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
 import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.slice.search.FulltextBreadthGuard
@@ -132,7 +135,7 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
 
   private type Deps = AppConfig & ConstructResponseUtilV2 & SmartIriEntityInfoService & QueryTraverser &
     OntologyInferencer & GravsearchTypeInspectionRunner & InferenceOptimizationService & StringFormatter &
-    IriConverter & ConstructTransformer & SmartIriOntologyRepo & Tracing
+    DefinitionIriConverter & IriConverter & ConstructTransformer & OntologyRepo & Tracing
 
   /**
    * The live responder over the anything and incunabula ontologies, whose own triplestore refuses and records every
@@ -239,9 +242,9 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     limitToProject: Option[ProjectIri],
     limitToResourceClass: Option[ResourceClassIri],
     port: ProjectDataGraphs = projectGraphs,
-  ): ZIO[SmartIriOntologyRepo, Throwable, (String, List[Option[DataGraphs]])] =
+  ): ZIO[OntologyRepo, Throwable, (String, List[Option[DataGraphs]])] =
     for {
-      ontologyRepo <- ZIO.service[SmartIriOntologyRepo]
+      ontologyRepo <- ZIO.service[OntologyRepo]
       runs         <- Ref.make(List.empty[Option[DataGraphs]])
       result       <- SearchResponderV2Live.withSearchScope(
                   ontologyRepo,
@@ -289,6 +292,16 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
       for {
         (result, ran) <- withSearchScope(None, Some(builtInResource))
       } yield assertTrue(result == "searched", ran == List(None))
+    },
+    test("leaves the search unscoped for an IRI that is not a class of an ontology of this server") {
+      val iris = List(
+        "http://xmlns.com/foaf/0.1/Person",
+        "http://0.0.0.0:3333/ontology/0803/incunabula/v2",
+        "http://rdfh.ch/0803/c5058f3a",
+      )
+      ZIO
+        .foreach(iris)(iri => withSearchScope(None, Some(ResourceClassIri.unsafeFrom(iri))))
+        .map(results => assertTrue(results.forall(_ == ("searched", List(None)))))
     },
     test("leaves the search unscoped for a class the ontology cache does not know") {
       for {
@@ -414,6 +427,9 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     ProjectService.layer,
     QueryTraverser.layer,
     StandoffEntityInfoServiceLive.layer,
+    ApiEntityService.layer,
+    OntologyCacheHelpers.layer,
+    TestDefinitionIris.converterLayer,
     TestDefinitionIris.smartIriViewLayer,
     StandoffMappingServiceFake.layer,
     StandoffTagUtilV2Live.layer,

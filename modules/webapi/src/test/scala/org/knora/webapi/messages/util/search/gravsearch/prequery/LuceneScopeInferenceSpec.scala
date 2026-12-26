@@ -9,21 +9,23 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.prequery.LuceneScopeInference.Derived
 import org.knora.webapi.messages.util.search.gravsearch.prequery.LuceneScopeInference.Scope
 import org.knora.webapi.messages.util.search.gravsearch.prequery.LuceneScopeInference.Source
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.DataIri
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.search.DataGraphs
+import org.knora.webapi.slice.search.QueriedEntity
+import org.knora.webapi.slice.search.QueryIri
+import org.knora.webapi.slice.search.TestQueryIris.toQueryIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class LuceneScopeInferenceSpec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val mainRes = QueryVariable("mainRes")
   private val other   = QueryVariable("other")
@@ -31,34 +33,43 @@ class LuceneScopeInferenceSpec extends ZIOSpecDefault {
   private val anythingGraph   = InternalIri("http://www.knora.org/data/0001/anything")
   private val incunabulaGraph = InternalIri("http://www.knora.org/data/0803/incunabula")
 
-  private val thing     = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri)
-  private val blueThing = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#BlueThing".toSmartIri)
-  private val book      = IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri)
-  private val resource  = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri)
+  private val thing     = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri)
+  private val blueThing = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#BlueThing".toQueryIri)
+  private val book      = IriRef("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toQueryIri)
+  private val resource  = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri)
 
-  private val rdfType = IriRef(OntologyConstants.Rdf.Type.toSmartIri)
-  private val hasText = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toSmartIri)
+  private val rdfType = IriRef(KnownIris.Rdf.Type)
+  private val hasText = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toQueryIri)
 
   // Classes of a made-up ontology, each in its own graph, more of them than maxInferredGraphs.
   private val manyClasses = (0 to LuceneScopeInference.maxInferredGraphs + 4).map { i =>
-    IriRef(s"http://0.0.0.0:3333/ontology/0001/many/simple/v2#C$i".toSmartIri) ->
+    IriRef(s"http://0.0.0.0:3333/ontology/0001/many/simple/v2#C$i".toQueryIri) ->
       InternalIri(s"http://www.knora.org/data/0001/g$i")
   }
 
-  private val classGraphs: Map[IriRef, InternalIri] =
+  private val classGraphs: Map[IriRef[QueryIri], InternalIri] =
     Map(thing -> anythingGraph, blueThing -> anythingGraph, book -> incunabulaGraph) ++ manyClasses
 
-  private def typed(cls: IriRef, variable: QueryVariable = mainRes) = StatementPattern(variable, rdfType, cls)
+  private val classRefGraphs: Map[ClassRef, InternalIri] =
+    classGraphs.map((cls, graph) => classRef(cls) -> graph)
+
+  private def classRef(cls: IriRef[QueryIri]): ClassRef = cls.iri match {
+    case entity: QueriedEntity    => entity.asClass
+    case externalIri: ExternalIri => externalIri
+    case dataIri: DataIri         => throw IllegalArgumentException(s"$dataIri is not a class")
+  }
+
+  private def typed(cls: IriRef[QueryIri], variable: QueryVariable = mainRes) = StatementPattern(variable, rdfType, cls)
 
   private val matchFulltext = FilterPattern(
     FunctionCallExpression(
-      IriRef(OntologyConstants.KnoraApiV2Complex.MatchFulltextFunction.toSmartIri),
-      Seq(mainRes, XsdLiteral("term", OntologyConstants.Xsd.String.toSmartIri)),
+      IriRef(OntologyConstants.KnoraApiV2Complex.MatchFulltextFunction.toQueryIri),
+      Seq(mainRes, XsdLiteral("term", KnownIris.Xsd.String)),
     ),
   )
 
-  private def infer(patterns: QueryPattern*): Scope =
-    LuceneScopeInference.infer(patterns, mainRes, cls => classGraphs.get(IriRef(cls)))
+  private def infer(patterns: QueryPattern[QueryIri]*): Scope =
+    LuceneScopeInference.infer(patterns, mainRes, classRefGraphs.get)
 
   private def graphs(first: InternalIri, rest: InternalIri*) = Scope.Graphs(DataGraphs(first, rest*))
 
@@ -129,14 +140,11 @@ class LuceneScopeInferenceSpec extends ZIOSpecDefault {
       val union = UnionPattern(Seq(Seq(matchFulltext), Seq(StatementPattern(mainRes, hasText, QueryVariable("t")))))
       assertTrue(infer(typed(thing), union) == graphs(anythingGraph))
     },
-    test("a nested group joins like the top level") {
-      assertTrue(infer(GroupPattern(Seq(typed(thing)))) == graphs(anythingGraph))
-    },
     test("a variable other than the main resource typed with a project class gives no scope") {
       assertTrue(infer(typed(thing, other), matchFulltext) == Scope.Unscoped)
     },
     test("a class the resolver does not know gives no scope") {
-      val unknown = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#NoSuchClass".toSmartIri)
+      val unknown = IriRef("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#NoSuchClass".toQueryIri)
       assertTrue(infer(typed(unknown)) == Scope.Unscoped)
     },
     test("more than maxInferredGraphs graphs is unscoped, exactly maxInferredGraphs is scoped") {
@@ -154,14 +162,14 @@ class LuceneScopeInferenceSpec extends ZIOSpecDefault {
         typed(thing),
         typed(book, other),
         UnionPattern(Seq(Seq(typed(blueThing)), Seq(OptionalPattern(Seq(typed(resource)))))),
-        GroupPattern(Seq(typed(manyClasses.head._1))),
+        typed(manyClasses.head._1),
         MinusPattern(Seq(typed(manyClasses.last._1))),
       )
       assertTrue(
         LuceneScopeInference.mainResourceClasses(where, mainRes) == Set(
-          thing.iri,
-          blueThing.iri,
-          manyClasses.head._1.iri,
+          classRef(thing),
+          classRef(blueThing),
+          classRef(manyClasses.head._1),
         ),
       )
     },

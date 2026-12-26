@@ -15,13 +15,10 @@ import org.knora.webapi.MarkupRendering
 import org.knora.webapi.Rendering
 import org.knora.webapi.ServeStoredXml
 import org.knora.webapi.StandoffSelection
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.slice.search.TestQueryIris.toDataIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class FullTextMainQueryGeneratorSpec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private def canonical(query: String): String = {
     val parsed = QueryFactory.create(query)
@@ -34,7 +31,11 @@ class FullTextMainQueryGeneratorSpec extends ZIOSpecDefault {
 
   private def render(schemaOptions: Set[Rendering]): String =
     FullTextMainQueryGenerator
-      .createMainQuery(Set(resourceIri), Set(valueIri), StandoffSelection.from(ApiV2Complex, schemaOptions))
+      .createMainQuery(
+        Set(resourceIri.toDataIri),
+        Set(valueIri.toDataIri),
+        StandoffSelection.from(ApiV2Complex, schemaOptions),
+      )
       .toSparql
 
   // @formatter:off

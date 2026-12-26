@@ -23,16 +23,13 @@ import dsp.errors.GravsearchException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.ApiV2Simple
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.*
-import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
+import org.knora.webapi.slice.search.QueryIri
+import org.knora.webapi.slice.search.TestQueryIris
+import org.knora.webapi.slice.search.TestQueryIris.toQueryIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchParserSpec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val Query: String =
     """
@@ -375,15 +372,15 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       statements = Vector(
         StatementPattern(
           subj = QueryVariable(variableName = "Project"),
-          pred = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri),
+          pred = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "isInProject"),
-          pred = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#isInProject".toSmartIri),
+          pred = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#isInProject".toQueryIri),
           obj = QueryVariable(variableName = "Project"),
         ),
       ),
@@ -393,45 +390,45 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       patterns = Vector(
         StatementPattern(
           subj = QueryVariable(variableName = "Project"),
-          pred = IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
-          obj = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri),
+          pred = IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri),
+          obj = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "Project"),
-          pred = IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
-          obj = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#Project".toSmartIri),
+          pred = IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri),
+          obj = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#Project".toQueryIri),
         ),
         OptionalPattern(
           patterns = Vector(
             StatementPattern(
               subj = QueryVariable(variableName = "isInProject"),
-              pred = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#isInProject".toSmartIri),
+              pred = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#isInProject".toQueryIri),
               obj = QueryVariable(variableName = "Project"),
             ),
             StatementPattern(
-              subj = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#isInProject".toSmartIri),
-              pred = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri),
-              obj = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri),
+              subj = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#isInProject".toQueryIri),
+              pred = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri),
+              obj = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri),
             ),
             StatementPattern(
               subj = QueryVariable(variableName = "isInProject"),
-              pred = IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
-              obj = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri),
+              pred = IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri),
+              obj = IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri),
             ),
             UnionPattern(blocks =
               Vector(
                 Vector(
                   StatementPattern(
                     subj = QueryVariable(variableName = "isInProject"),
-                    pred = IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
-                    obj = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#BibliographicNotice".toSmartIri),
+                    pred = IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri),
+                    obj = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#BibliographicNotice".toQueryIri),
                   ),
                 ),
                 Vector(
                   StatementPattern(
                     subj = QueryVariable(variableName = "isInProject"),
-                    pred = IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
-                    obj = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#Person".toSmartIri),
+                    pred = IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri),
+                    obj = IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#Person".toQueryIri),
                   ),
                 ),
               ),
@@ -441,15 +438,15 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       ),
       positiveEntities = Set(
         QueryVariable(variableName = "Project"),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri),
-        IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#BibliographicNotice".toSmartIri),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri),
-        IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#isInProject".toSmartIri),
-        IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#Project".toSmartIri),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri),
+        IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#BibliographicNotice".toQueryIri),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri),
+        IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#isInProject".toQueryIri),
+        IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#Project".toQueryIri),
         QueryVariable(variableName = "isInProject"),
-        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri),
-        IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
-        IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#Person".toSmartIri),
+        IriRef("http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri),
+        IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri),
+        IriRef("http://0.0.0.0:3333/ontology/0666/test/simple/v2#Person".toQueryIri),
       ),
       querySchema = Some(ApiV2Simple),
     ),
@@ -503,12 +500,12 @@ class GravsearchParserSpec extends ZIOSpecDefault {
 
   private def assertRejectedWith(query: String, expectedMessage: String) =
     ZIO
-      .attempt(GravsearchParser.parseQuery(query))
+      .attempt(TestQueryIris.parseQuery(query))
       .exit
       .map(actual => assert(actual)(fails(isSubtype[GravsearchException](hasMessage(equalTo(expectedMessage))))))
 
   private def assertAccepted(query: String) =
-    ZIO.attempt(GravsearchParser.parseQuery(query)).exit.map(actual => assert(actual)(succeeds(anything)))
+    ZIO.attempt(TestQueryIris.parseQuery(query)).exit.map(actual => assert(actual)(succeeds(anything)))
 
   private val queryWithFilterContainingRegex: String =
     """
@@ -643,18 +640,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "letter"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "letter"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "date"),
@@ -667,7 +664,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "person1"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "name"),
@@ -688,55 +685,55 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "letter"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "letter"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "letter"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "date"),
         ),
         StatementPattern(
           subj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toQueryIri,
             propertyPathOperator = None,
           ),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "date"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
@@ -748,50 +745,50 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "person1"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "linkingProp1"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri,
             propertyPathOperator = None,
           ),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toQueryIri,
             propertyPathOperator = None,
           ),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
@@ -800,33 +797,33 @@ class GravsearchParserSpec extends ZIOSpecDefault {
             StatementPattern(
               subj = QueryVariable(variableName = "person1"),
               pred = IriRef(
-                iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toSmartIri,
+                iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toQueryIri,
                 propertyPathOperator = None,
               ),
               obj = QueryVariable(variableName = "name"),
             ),
             StatementPattern(
               subj = IriRef(
-                iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toSmartIri,
+                iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toQueryIri,
                 propertyPathOperator = None,
               ),
               pred = IriRef(
-                iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri,
+                iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri,
                 propertyPathOperator = None,
               ),
               obj = IriRef(
-                iri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+                iri = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
                 propertyPathOperator = None,
               ),
             ),
             StatementPattern(
               subj = QueryVariable(variableName = "name"),
               pred = IriRef(
-                iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+                iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
                 propertyPathOperator = None,
               ),
               obj = IriRef(
-                iri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+                iri = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
                 propertyPathOperator = None,
               ),
             ),
@@ -836,7 +833,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
                 operator = CompareExpressionOperator.EQUALS,
                 rightArg = XsdLiteral(
                   value = "Meier",
-                  datatype = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+                  datatype = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
                 ),
               ),
             ),
@@ -848,7 +845,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
               leftArg = QueryVariable(variableName = "linkingProp1"),
               operator = CompareExpressionOperator.EQUALS,
               rightArg = IriRef(
-                iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri,
+                iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri,
                 propertyPathOperator = None,
               ),
             ),
@@ -856,7 +853,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
               leftArg = QueryVariable(variableName = "linkingProp1"),
               operator = CompareExpressionOperator.EQUALS,
               rightArg = IriRef(
-                iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toSmartIri,
+                iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toQueryIri,
                 propertyPathOperator = None,
               ),
             ),
@@ -866,51 +863,51 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       positiveEntities = Set(
         QueryVariable(variableName = "name"),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          iri = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "person1"),
         QueryVariable(variableName = "date"),
         QueryVariable(variableName = "letter"),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "linkingProp1"),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri,
           propertyPathOperator = None,
         ),
       ),
@@ -924,18 +921,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "book"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "book"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publisher".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publisher".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "bookPublisher"),
@@ -943,7 +940,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "book"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publoc".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publoc".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "bookPubLoc"),
@@ -951,7 +948,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "page"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#isPartOf".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#isPartOf".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "book"),
@@ -967,11 +964,11 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "book"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
@@ -980,7 +977,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
             StatementPattern(
               subj = QueryVariable(variableName = "book"),
               pred = IriRef(
-                iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publisher".toSmartIri,
+                iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publisher".toQueryIri,
                 propertyPathOperator = None,
               ),
               obj = QueryVariable(variableName = "bookPublisher"),
@@ -988,7 +985,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
             StatementPattern(
               subj = QueryVariable(variableName = "book"),
               pred = IriRef(
-                iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publoc".toSmartIri,
+                iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publoc".toQueryIri,
                 propertyPathOperator = None,
               ),
               obj = QueryVariable(variableName = "bookPubLoc"),
@@ -998,7 +995,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "book"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pubdate".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pubdate".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "pubdate"),
@@ -1006,18 +1003,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "page"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "page"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#isPartOf".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#isPartOf".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "book"),
@@ -1028,23 +1025,23 @@ class GravsearchParserSpec extends ZIOSpecDefault {
               StatementPattern(
                 subj = QueryVariable(variableName = "page"),
                 pred = IriRef(
-                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pagenum".toSmartIri,
+                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pagenum".toQueryIri,
                   propertyPathOperator = None,
                 ),
                 obj = XsdLiteral(
                   value = "a7r",
-                  datatype = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+                  datatype = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
                 ),
               ),
               StatementPattern(
                 subj = QueryVariable(variableName = "page"),
                 pred = IriRef(
-                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#seqnum".toSmartIri,
+                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#seqnum".toQueryIri,
                   propertyPathOperator = None,
                 ),
                 obj = XsdLiteral(
                   value = "14",
-                  datatype = "http://www.w3.org/2001/XMLSchema#integer".toSmartIri,
+                  datatype = "http://www.w3.org/2001/XMLSchema#integer".toQueryIri,
                 ),
               ),
             ),
@@ -1052,23 +1049,23 @@ class GravsearchParserSpec extends ZIOSpecDefault {
               StatementPattern(
                 subj = QueryVariable(variableName = "page"),
                 pred = IriRef(
-                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pagenum".toSmartIri,
+                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pagenum".toQueryIri,
                   propertyPathOperator = None,
                 ),
                 obj = XsdLiteral(
                   value = "a8r",
-                  datatype = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+                  datatype = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
                 ),
               ),
               StatementPattern(
                 subj = QueryVariable(variableName = "page"),
                 pred = IriRef(
-                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#seqnum".toSmartIri,
+                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#seqnum".toQueryIri,
                   propertyPathOperator = None,
                 ),
                 obj = XsdLiteral(
                   value = "16",
-                  datatype = "http://www.w3.org/2001/XMLSchema#integer".toSmartIri,
+                  datatype = "http://www.w3.org/2001/XMLSchema#integer".toQueryIri,
                 ),
               ),
             ),
@@ -1076,18 +1073,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
               StatementPattern(
                 subj = QueryVariable(variableName = "page"),
                 pred = IriRef(
-                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pagenum".toSmartIri,
+                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pagenum".toQueryIri,
                   propertyPathOperator = None,
                 ),
                 obj = XsdLiteral(
                   value = "a9r",
-                  datatype = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+                  datatype = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
                 ),
               ),
               StatementPattern(
                 subj = QueryVariable(variableName = "page"),
                 pred = IriRef(
-                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#seqnum".toSmartIri,
+                  iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#seqnum".toQueryIri,
                   propertyPathOperator = None,
                 ),
                 obj = QueryVariable(variableName = "seqnum"),
@@ -1098,7 +1095,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
                   operator = CompareExpressionOperator.GREATER_THAN,
                   rightArg = XsdLiteral(
                     value = "17",
-                    datatype = "http://www.w3.org/2001/XMLSchema#integer".toSmartIri,
+                    datatype = "http://www.w3.org/2001/XMLSchema#integer".toQueryIri,
                   ),
                 ),
               ),
@@ -1111,18 +1108,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
             operator = CompareExpressionOperator.LESS_THAN,
             rightArg = XsdLiteral(
               value = "GREGORIAN:1500",
-              datatype = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+              datatype = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
             ),
           ),
         ),
       ),
       positiveEntities = Set(
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pagenum".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pagenum".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "page"),
@@ -1130,35 +1127,35 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         QueryVariable(variableName = "bookPubLoc"),
         QueryVariable(variableName = "book"),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publisher".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publisher".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publoc".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publoc".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pubdate".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pubdate".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#isPartOf".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#isPartOf".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#seqnum".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#seqnum".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "pubdate"),
@@ -1174,12 +1171,12 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
       ),
@@ -1193,29 +1190,29 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         BindPattern(
           variable = QueryVariable(variableName = "thing"),
           expression = IriRef(
-            iri = "http://rdfh.ch/a-thing".toSmartIri,
+            iri = "http://rdfh.ch/a-thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
@@ -1223,23 +1220,23 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       positiveEntities = Set(
         QueryVariable(variableName = "thing"),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://rdfh.ch/a-thing".toSmartIri,
+          iri = "http://rdfh.ch/a-thing".toQueryIri,
           propertyPathOperator = None,
         ),
       ),
@@ -1253,22 +1250,22 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#hasLinkTo".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#hasLinkTo".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://rdfh.ch/a-thing".toSmartIri,
+            iri = "http://rdfh.ch/a-thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
@@ -1283,11 +1280,11 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
@@ -1295,7 +1292,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
           subj = QueryVariable(variableName = "thing"),
           pred = QueryVariable(variableName = "linkingProp"),
           obj = IriRef(
-            iri = "http://rdfh.ch/a-thing".toSmartIri,
+            iri = "http://rdfh.ch/a-thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
@@ -1305,7 +1302,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
               leftArg = QueryVariable(variableName = "linkingProp"),
               operator = CompareExpressionOperator.EQUALS,
               rightArg = IriRef(
-                iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#isPartOfOtherThing".toSmartIri,
+                iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#isPartOfOtherThing".toQueryIri,
                 propertyPathOperator = None,
               ),
             ),
@@ -1313,7 +1310,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
               leftArg = QueryVariable(variableName = "linkingProp"),
               operator = CompareExpressionOperator.EQUALS,
               rightArg = IriRef(
-                iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasOtherThing".toSmartIri,
+                iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasOtherThing".toQueryIri,
                 propertyPathOperator = None,
               ),
             ),
@@ -1323,32 +1320,32 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       positiveEntities = Set(
         QueryVariable(variableName = "thing"),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#hasLinkTo".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#hasLinkTo".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "linkingProp"),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasOtherThing".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasOtherThing".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#isPartOfOtherThing".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#isPartOfOtherThing".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://rdfh.ch/a-thing".toSmartIri,
+          iri = "http://rdfh.ch/a-thing".toQueryIri,
           propertyPathOperator = None,
         ),
       ),
@@ -1362,12 +1359,12 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
       ),
@@ -1381,11 +1378,11 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
@@ -1394,7 +1391,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
             StatementPattern(
               subj = QueryVariable(variableName = "thing"),
               pred = IriRef(
-                iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasOtherThing".toSmartIri,
+                iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasOtherThing".toQueryIri,
                 propertyPathOperator = None,
               ),
               obj = QueryVariable(variableName = "aThing"),
@@ -1404,15 +1401,15 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       ),
       positiveEntities = Set(
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "thing"),
@@ -1427,12 +1424,12 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
       ),
@@ -1446,11 +1443,11 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
@@ -1459,7 +1456,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
             StatementPattern(
               subj = QueryVariable(variableName = "thing"),
               pred = IriRef(
-                iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasOtherThing".toSmartIri,
+                iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasOtherThing".toQueryIri,
                 propertyPathOperator = None,
               ),
               obj = QueryVariable(variableName = "aThing"),
@@ -1469,15 +1466,15 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       ),
       positiveEntities = Set(
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "thing"),
@@ -1492,12 +1489,12 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
       ),
@@ -1511,26 +1508,26 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
       ),
       positiveEntities = Set(
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "thing"),
@@ -1545,18 +1542,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "mainRes"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "mainRes"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "propVal0"),
@@ -1572,55 +1569,55 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "mainRes"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "mainRes"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "mainRes"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "propVal0"),
         ),
         StatementPattern(
           subj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri,
             propertyPathOperator = None,
           ),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+            iri = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "propVal0"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+            iri = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
@@ -1634,33 +1631,33 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       ),
       positiveEntities = Set(
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "propVal0"),
         QueryVariable(variableName = "mainRes"),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          iri = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
       ),
@@ -1674,12 +1671,12 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
       ),
@@ -1693,18 +1690,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "text"),
@@ -1712,14 +1709,14 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         FilterPattern(
           expression = FunctionCallExpression(
             functionIri = IriRef(
-              iri = "http://api.knora.org/ontology/knora-api/simple/v2#match".toSmartIri,
+              iri = "http://api.knora.org/ontology/knora-api/simple/v2#match".toQueryIri,
               propertyPathOperator = None,
             ),
             args = Vector(
               QueryVariable(variableName = "text"),
               XsdLiteral(
                 value = "foo",
-                datatype = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+                datatype = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
               ),
             ),
           ),
@@ -1728,20 +1725,20 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       positiveEntities = Set(
         QueryVariable(variableName = "thing"),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "text"),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
           propertyPathOperator = None,
         ),
       ),
@@ -1755,12 +1752,12 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
       ),
@@ -1774,18 +1771,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "text"),
@@ -1793,14 +1790,14 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         FilterPattern(
           expression = FunctionCallExpression(
             functionIri = IriRef(
-              iri = "http://api.knora.org/ontology/knora-api/simple/v2#matchText".toSmartIri,
+              iri = "http://api.knora.org/ontology/knora-api/simple/v2#matchText".toQueryIri,
               propertyPathOperator = None,
             ),
             args = Vector(
               QueryVariable(variableName = "text"),
               XsdLiteral(
                 value = "foo",
-                datatype = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+                datatype = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
               ),
             ),
           ),
@@ -1809,20 +1806,20 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       positiveEntities = Set(
         QueryVariable(variableName = "thing"),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "text"),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
           propertyPathOperator = None,
         ),
       ),
@@ -1836,12 +1833,12 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
       ),
@@ -1855,25 +1852,25 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         FilterPattern(
           expression = FunctionCallExpression(
             functionIri = IriRef(
-              iri = "http://api.knora.org/ontology/knora-api/simple/v2#matchFulltext".toSmartIri,
+              iri = "http://api.knora.org/ontology/knora-api/simple/v2#matchFulltext".toQueryIri,
               propertyPathOperator = None,
             ),
             args = Vector(
               QueryVariable(variableName = "thing"),
               XsdLiteral(
                 value = "foo",
-                datatype = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+                datatype = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
               ),
             ),
           ),
@@ -1882,15 +1879,15 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       positiveEntities = Set(
         QueryVariable(variableName = "thing"),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
           propertyPathOperator = None,
         ),
       ),
@@ -1904,12 +1901,12 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
       ),
@@ -1923,18 +1920,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "thing"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "text"),
@@ -1945,7 +1942,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
             operator = CompareExpressionOperator.EQUALS,
             rightArg = XsdLiteral(
               value = "en",
-              datatype = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+              datatype = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
             ),
           ),
         ),
@@ -1953,20 +1950,20 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       positiveEntities = Set(
         QueryVariable(variableName = "thing"),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasText".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "text"),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toQueryIri,
           propertyPathOperator = None,
         ),
       ),
@@ -1980,18 +1977,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "book"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "book"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "bookTitle"),
@@ -1999,7 +1996,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "page"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#isPartOf".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#isPartOf".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "book"),
@@ -2015,11 +2012,11 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "book"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
@@ -2028,7 +2025,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
             StatementPattern(
               subj = QueryVariable(variableName = "book"),
               pred = IriRef(
-                iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publisher".toSmartIri,
+                iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publisher".toQueryIri,
                 propertyPathOperator = None,
               ),
               obj = QueryVariable(variableName = "publisher"),
@@ -2038,7 +2035,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
                 StatementPattern(
                   subj = QueryVariable(variableName = "book"),
                   pred = IriRef(
-                    iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri,
+                    iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri,
                     propertyPathOperator = None,
                   ),
                   obj = QueryVariable(variableName = "bookTitle"),
@@ -2051,7 +2048,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
                 operator = CompareExpressionOperator.EQUALS,
                 rightArg = XsdLiteral(
                   value = "Lienhart Ysenhut",
-                  datatype = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+                  datatype = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
                 ),
               ),
             ),
@@ -2060,7 +2057,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "book"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pubdate".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pubdate".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "pubdate"),
@@ -2071,42 +2068,42 @@ class GravsearchParserSpec extends ZIOSpecDefault {
             operator = CompareExpressionOperator.LESS_THAN,
             rightArg = XsdLiteral(
               value = "GREGORIAN:1500",
-              datatype = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+              datatype = "http://www.w3.org/2001/XMLSchema#string".toQueryIri,
             ),
           ),
         ),
       ),
       positiveEntities = Set(
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "page"),
         QueryVariable(variableName = "book"),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publisher".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#publisher".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "bookTitle"),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "publisher"),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pubdate".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pubdate".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#isPartOf".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#isPartOf".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "pubdate"),
@@ -2140,18 +2137,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "letter"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/v2#isMainResource".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/v2#isMainResource".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = XsdLiteral(
             value = "true",
-            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toSmartIri,
+            datatype = "http://www.w3.org/2001/XMLSchema#boolean".toQueryIri,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "letter"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasText".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasText".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "text"),
@@ -2167,18 +2164,18 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "letter"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#letter".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#letter".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         StatementPattern(
           subj = QueryVariable(variableName = "letter"),
           pred = IriRef(
-            iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasText".toSmartIri,
+            iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasText".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "text"),
@@ -2186,7 +2183,7 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "text"),
           pred = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/v2#textValueHasStandoff".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/v2#textValueHasStandoff".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = QueryVariable(variableName = "standoffLinkTag"),
@@ -2194,25 +2191,25 @@ class GravsearchParserSpec extends ZIOSpecDefault {
         StatementPattern(
           subj = QueryVariable(variableName = "standoffLinkTag"),
           pred = IriRef(
-            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+            iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
             propertyPathOperator = None,
           ),
           obj = IriRef(
-            iri = "http://api.knora.org/ontology/knora-api/v2#StandoffLinkTag".toSmartIri,
+            iri = "http://api.knora.org/ontology/knora-api/v2#StandoffLinkTag".toQueryIri,
             propertyPathOperator = None,
           ),
         ),
         FilterPattern(
           expression = FunctionCallExpression(
             functionIri = IriRef(
-              iri = "http://api.knora.org/ontology/knora-api/v2#standoffLink".toSmartIri,
+              iri = "http://api.knora.org/ontology/knora-api/v2#standoffLink".toQueryIri,
               propertyPathOperator = None,
             ),
             args = Vector(
               QueryVariable(variableName = "letter"),
               QueryVariable(variableName = "standoffLinkTag"),
               IriRef(
-                iri = "http://rdfh.ch/biblio/up0Q0ZzPSLaULC2tlTs1sA".toSmartIri,
+                iri = "http://rdfh.ch/biblio/up0Q0ZzPSLaULC2tlTs1sA".toQueryIri,
                 propertyPathOperator = None,
               ),
             ),
@@ -2222,33 +2219,33 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       positiveEntities = Set(
         QueryVariable(variableName = "standoffLinkTag"),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#letter".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#letter".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/v2#isMainResource".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/v2#isMainResource".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "letter"),
         IriRef(
-          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+          iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasText".toSmartIri,
+          iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasText".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://rdfh.ch/biblio/up0Q0ZzPSLaULC2tlTs1sA".toSmartIri,
+          iri = "http://rdfh.ch/biblio/up0Q0ZzPSLaULC2tlTs1sA".toQueryIri,
           propertyPathOperator = None,
         ),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/v2#StandoffLinkTag".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/v2#StandoffLinkTag".toQueryIri,
           propertyPathOperator = None,
         ),
         QueryVariable(variableName = "text"),
         IriRef(
-          iri = "http://api.knora.org/ontology/knora-api/v2#textValueHasStandoff".toSmartIri,
+          iri = "http://api.knora.org/ontology/knora-api/v2#textValueHasStandoff".toQueryIri,
           propertyPathOperator = None,
         ),
       ),
@@ -2257,10 +2254,10 @@ class GravsearchParserSpec extends ZIOSpecDefault {
   )
 
   // quick fix, because the vector order seems to be non-deterministic
-  def removeConstructClauseStatements(cq: ConstructQuery): ConstructQuery =
+  def removeConstructClauseStatements(cq: ConstructQuery[QueryIri]): ConstructQuery[QueryIri] =
     cq.copy(constructClause = cq.constructClause.copy(statements = Vector()))
 
-  def compareQueriesWithStatementSets(a: ConstructQuery, b: ConstructQuery): TestResult =
+  def compareQueriesWithStatementSets(a: ConstructQuery[QueryIri], b: ConstructQuery[QueryIri]): TestResult =
     assertTrue(
       removeConstructClauseStatements(a) == removeConstructClauseStatements(b),
       a.constructClause.statements.toSet == b.constructClause.statements.toSet,
@@ -2268,45 +2265,45 @@ class GravsearchParserSpec extends ZIOSpecDefault {
 
   val spec: Spec[Any, Nothing] = suite("The GravsearchParser object")(
     test("parse a Gravsearch query") {
-      val parsed   = GravsearchParser.parseQuery(Query)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(Query)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       compareQueriesWithStatementSets(parsed, reparsed) &&
       compareQueriesWithStatementSets(parsed, ParsedQuery)
     },
     test("parse a Gravsearch query with a BIND") {
-      val parsed   = GravsearchParser.parseQuery(QueryWithBind)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryWithBind)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryWithBind, reparsed == parsed)
     },
     test("parse a Gravsearch query with a FILTER containing a Boolean operator") {
-      val parsed   = GravsearchParser.parseQuery(QueryForAThingRelatingToAnotherThing)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryForAThingRelatingToAnotherThing)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryForAThingRelatingToAnotherThing, reparsed == parsed)
     },
     test("parse a Gravsearch query with FILTER NOT EXISTS") {
-      val parsed   = GravsearchParser.parseQuery(QueryWithFilterNotExists)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryWithFilterNotExists)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryWithFilterNotExists, reparsed == parsed)
     },
     test("parse a Gravsearch query with MINUS") {
-      val parsed   = GravsearchParser.parseQuery(QueryWithMinus)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryWithMinus)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryWithMinus, reparsed == parsed)
     },
     test("parse a Gravsearch query with OFFSET") {
-      val parsed   = GravsearchParser.parseQuery(QueryWithOffset)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryWithOffset)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryWithOffset, reparsed == parsed)
     },
     test("parse a Gravsearch query with a FILTER containing a regex function") {
-      val parsed   = GravsearchParser.parseQuery(queryWithFilterContainingRegex)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(queryWithFilterContainingRegex)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryWithFilterContainingRegex, reparsed == parsed)
     },
@@ -2340,93 +2337,93 @@ class GravsearchParserSpec extends ZIOSpecDefault {
       },
     ),
     test("accept a custom 'match' function in a FILTER") {
-      val parsed   = GravsearchParser.parseQuery(QueryWithMatchFunction)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryWithMatchFunction)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryWithMatchFunction, reparsed == parsed)
     },
     test("accept a custom 'matchText' function in a FILTER") {
-      val parsed   = GravsearchParser.parseQuery(QueryWithMatchTextFunction)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryWithMatchTextFunction)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryWithMatchTextFunction, reparsed == parsed)
     },
     test("accept a custom 'matchFulltext' function in a FILTER") {
-      val parsed   = GravsearchParser.parseQuery(QueryWithMatchFulltextFunction)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryWithMatchFulltextFunction)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryWithMatchFulltextFunction, reparsed == parsed)
     },
     test("parse a Gravsearch query with a FILTER containing a lang function") {
-      val parsed   = GravsearchParser.parseQuery(QueryWithFilterContainingLang)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryWithFilterContainingLang)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryWithLangFunction, reparsed == parsed)
     },
     test("parse a Gravsearch query containing a FILTER in an OPTIONAL") {
-      val parsed   = GravsearchParser.parseQuery(QueryWithFilterInOptional)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryWithFilterInOptional)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       compareQueriesWithStatementSets(parsed, reparsed) &&
       compareQueriesWithStatementSets(parsed, ParsedQueryWithFilterInOptional)
     },
     test("parse a Gravsearch query containing a nested OPTIONAL") {
-      val parsed   = GravsearchParser.parseQuery(QueryStrWithNestedOptional)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryStrWithNestedOptional)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       compareQueriesWithStatementSets(parsed, reparsed) &&
       compareQueriesWithStatementSets(parsed, ParsedQueryWithNestedOptional)
     },
     test("parse a Gravsearch query containing a UNION in an OPTIONAL") {
-      val parsed   = GravsearchParser.parseQuery(QueryStrWithUnionInOptional)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryStrWithUnionInOptional)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryWithUnionInOptional, reparsed == parsed)
     },
     test("parse a Gravsearch query containing an IRI as a function argument") {
-      val parsed   = GravsearchParser.parseQuery(QueryWithIriArgInFunction)
-      val reparsed = GravsearchParser.parseQuery(parsed.toSparql)
+      val parsed   = TestQueryIris.parseQuery(QueryWithIriArgInFunction)
+      val reparsed = TestQueryIris.parseQuery(parsed.asText)
 
       assertTrue(parsed == ParsedQueryWithIriArgInFunction, reparsed == parsed)
     },
     test("reject a SELECT query") {
       for {
-        actual <- ZIO.attempt(GravsearchParser.parseQuery(SparqlSelect)).exit
+        actual <- ZIO.attempt(TestQueryIris.parseQuery(SparqlSelect)).exit
       } yield assert(actual)(fails(isSubtype[GravsearchException](anything)))
     },
     test("reject a DESCRIBE query") {
       for {
-        actual <- ZIO.attempt(GravsearchParser.parseQuery(SparqlDescribe)).exit
+        actual <- ZIO.attempt(TestQueryIris.parseQuery(SparqlDescribe)).exit
       } yield assert(actual)(fails(isSubtype[GravsearchException](anything)))
     },
     test("reject an INSERT") {
       for {
-        actual <- ZIO.attempt(GravsearchParser.parseQuery(SparqlInsert)).exit
+        actual <- ZIO.attempt(TestQueryIris.parseQuery(SparqlInsert)).exit
       } yield assert(actual)(fails(isSubtype[GravsearchException](anything)))
     },
     test("reject a DELETE") {
       for {
-        actual <- ZIO.attempt(GravsearchParser.parseQuery(SparqlDelete)).exit
+        actual <- ZIO.attempt(TestQueryIris.parseQuery(SparqlDelete)).exit
       } yield assert(actual)(fails(isSubtype[GravsearchException](anything)))
     },
     test("reject an internal ontology IRI") {
       for {
-        actual <- ZIO.attempt(GravsearchParser.parseQuery(QueryWithInternalEntityIri)).exit
+        actual <- ZIO.attempt(TestQueryIris.parseQuery(QueryWithInternalEntityIri)).exit
       } yield assert(actual)(fails(isSubtype[GravsearchException](anything)))
     },
     test("reject left-nested UNIONs") {
       for {
-        actual <- ZIO.attempt(GravsearchParser.parseQuery(QueryWithLeftNestedUnion)).exit
+        actual <- ZIO.attempt(TestQueryIris.parseQuery(QueryWithLeftNestedUnion)).exit
       } yield assert(actual)(fails(isSubtype[GravsearchException](anything)))
     },
     test("reject right-nested UNIONs") {
       for {
-        actual <- ZIO.attempt(GravsearchParser.parseQuery(QueryStrWithRightNestedUnion)).exit
+        actual <- ZIO.attempt(TestQueryIris.parseQuery(QueryStrWithRightNestedUnion)).exit
       } yield assert(actual)(fails(isSubtype[GravsearchException](anything)))
     },
     test("reject an unsupported FILTER") {
       for {
-        actual <- ZIO.attempt(GravsearchParser.parseQuery(QueryWithWrongFilter)).exit
+        actual <- ZIO.attempt(TestQueryIris.parseQuery(QueryWithWrongFilter)).exit
       } yield assert(actual)(fails(isSubtype[GravsearchException](anything)))
     },
   )

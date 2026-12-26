@@ -10,13 +10,14 @@ import io.opentelemetry.semconv.DbAttributes
 import zio.*
 import zio.telemetry.opentelemetry.tracing.Tracing
 
+import scala.language.strictEquality
+
 import dsp.errors.AssertionException
 import dsp.errors.BadRequestException
 import dsp.errors.GravsearchException
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.SmartIris
@@ -57,16 +58,27 @@ import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.DataIri
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.OntologyOwner
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.SanitizedSpan
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.repo.GetResourcesByClassInProjectPrequery
 import org.knora.webapi.slice.resources.repo.SearchResultResourcesQuery
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.slice.search.FulltextBreadthGuard
 import org.knora.webapi.slice.search.FulltextSearchTerms
+import org.knora.webapi.slice.search.QueriedEntity
+import org.knora.webapi.slice.search.QueryIri
 import org.knora.webapi.slice.search.SearchTimeoutException
+import org.knora.webapi.slice.search.SparqlIri
 import org.knora.webapi.slice.search.ports.ProjectDataGraphs
 import org.knora.webapi.slice.search.repo.SearchFulltextQuery
 import org.knora.webapi.store.triplestore.api.FusekiAvailability
@@ -109,14 +121,17 @@ trait SearchResponderV2 {
    */
   protected def tracing: Tracing
 
-  protected def stringFormatter: StringFormatter
+  protected def definitionIriConverter: DefinitionIriConverter
 
   /** Opens an INTERNAL stage span with uniform sanitized-error + interrupt handling (Decision 3). */
   protected final def stageSpan[A](name: String)(effect: Task[A]): Task[A] =
     SearchResponderV2.stageSpan(tracing, name)(effect)
 
   /** Sets `gravsearch.query.shape` + per-flag attributes + `gravsearch.schema_predicates` on the root span. */
-  protected final def setShapeOnRoot(query: ConstructQuery, resultType: SearchResponderV2.QueryResultType): UIO[Unit] =
+  protected final def setShapeOnRoot(
+    query: ConstructQuery[QueryIri],
+    resultType: SearchResponderV2.QueryResultType,
+  ): UIO[Unit] =
     SearchResponderV2.setShapeOnRoot(tracing, query, resultType)
 
   /** Records the submitted Gravsearch query as a `gravsearch.query` event on the root span. */
@@ -128,16 +143,19 @@ trait SearchResponderV2 {
     SearchResponderV2.recordPrequeryOnRoot(tracing, prequery)
 
   /** Sets `gravsearch.project_shortcodes` + `gravsearch.project_restriction` on the root span. */
-  protected final def setProjectsOnRoot(query: ConstructQuery, limitToProject: Option[ProjectIri]): UIO[Unit] =
+  protected final def setProjectsOnRoot(
+    query: ConstructQuery[QueryIri],
+    limitToProject: Option[ProjectIri],
+  ): UIO[Unit] =
     SearchResponderV2.setProjectsOnRoot(tracing, query, limitToProject)
 
   /** Sets `gravsearch.lucene_scope.source` + `gravsearch.lucene_scope.graph_count` on the root span. */
   protected final def setLuceneScopeOnRoot(scope: LuceneScopeInference.Derived): UIO[Unit] =
     SearchResponderV2.setLuceneScopeOnRoot(tracing, scope)
 
-  private def parseGravsearch(query: String): Task[ConstructQuery] =
+  private def parseGravsearch(query: String): Task[ConstructQuery[QueryIri]] =
     ZIO
-      .attempt(GravsearchParser.parseQuery(query)(using stringFormatter))
+      .attempt(GravsearchParser.parseQuery(query, definitionIriConverter))
       .flatMap(parsed => ZIO.fromEither(GravsearchQueryChecker.removeMainResourceStatementsFromWhereClause(parsed)))
 
   /**
@@ -151,7 +169,7 @@ trait SearchResponderV2 {
    *         it itself, as `SearchRestService` does.
    */
   def gravsearchV2(
-    query: ConstructQuery,
+    query: ConstructQuery[QueryIri],
     schemaAndOptions: SchemaRendering,
     user: User,
     limitToProject: Option[ProjectIri] = None,
@@ -180,7 +198,11 @@ trait SearchResponderV2 {
    * @return a [[ResourceCountV2]] representing the number of resources that have been found. A triplestore timeout
    *         fails with the untranslated `TriplestoreTimeoutException`, as for `gravsearchV2`.
    */
-  def gravsearchCountV2(query: ConstructQuery, user: User, limitToProject: Option[ProjectIri]): Task[ResourceCountV2]
+  def gravsearchCountV2(
+    query: ConstructQuery[QueryIri],
+    user: User,
+    limitToProject: Option[ProjectIri],
+  ): Task[ResourceCountV2]
   def gravsearchCountV2(query: IRI, user: User, limitToProject: Option[ProjectIri]): Task[ResourceCountV2] =
     stageSpan("gravsearch") {
       for {
@@ -364,10 +386,11 @@ final class SearchResponderV2Live(
   sparqlTransformerLive: OntologyInferencer,
   gravsearchTypeInspectionRunner: GravsearchTypeInspectionRunner,
   inferenceOptimizationService: InferenceOptimizationService,
-  override protected val stringFormatter: StringFormatter,
+  stringFormatter: StringFormatter,
+  override protected val definitionIriConverter: DefinitionIriConverter,
   iriConverter: IriConverter,
   constructTransformer: ConstructTransformer,
-  ontologyRepo: SmartIriOntologyRepo,
+  ontologyRepo: OntologyRepo,
   projectDataGraphs: ProjectDataGraphs,
   override protected val tracing: Tracing,
 ) extends SearchResponderV2 {
@@ -799,8 +822,8 @@ final class SearchResponderV2Live(
 
           // create a CONSTRUCT query to query resources and their values
           val mainQuery = FullTextMainQueryGenerator.createMainQuery(
-            resourceIris = resourceIris.toSet,
-            valueObjectIris = allValueObjectIris,
+            resourceIris = onlyDataIris(resourceIris.toSet),
+            valueObjectIris = onlyDataIris(allValueObjectIris),
             standoffSelection = standoffSelection,
           )
 
@@ -840,7 +863,7 @@ final class SearchResponderV2Live(
   }
 
   override def gravsearchCountV2(
-    query: ConstructQuery,
+    query: ConstructQuery[QueryIri],
     user: User,
     limitToProject: Option[ProjectIri],
   ): Task[ResourceCountV2] =
@@ -929,7 +952,7 @@ final class SearchResponderV2Live(
     } yield ResourceCountV2(numberOfResources = count.toInt)
 
   override def gravsearchV2(
-    query: ConstructQuery,
+    query: ConstructQuery[QueryIri],
     schemaAndOptions: SchemaRendering,
     user: User,
     limitToProject: Option[ProjectIri] = None,
@@ -1050,15 +1073,15 @@ final class SearchResponderV2Live(
 
           // the user may have defined IRIs of dependent resources in the input query (type annotations)
           // only add them if they are mentioned in a positive context (not negated like in a FILTER NOT EXISTS or MINUS)
-          val dependentResourceIrisFromTypeInspection: Set[IRI] = typeInspectionResult.entities.collect {
+          val dependentResourceIrisFromTypeInspection: Set[QueryIri] = typeInspectionResult.entities.collect {
             case (iri: TypeableIri, _: NonPropertyTypeInfo)
                 if whereClauseWithoutAnnotations.positiveEntities.contains(IriRef(iri.iri)) =>
-              iri.iri.toString
+              iri.iri
           }.toSet
 
           // the IRIs of all dependent resources for all main resources
           val allDependentResourceIris: Set[IRI] =
-            dependentResourceIrisPerMainResource.dependentResourcesPerMainResource.values.flatten.toSet ++ dependentResourceIrisFromTypeInspection
+            dependentResourceIrisPerMainResource.dependentResourcesPerMainResource.values.flatten.toSet
 
           // for each main resource, create a Map of value object variables and their Iris
           val valueObjectVarsAndIrisPerMainResource
@@ -1079,10 +1102,11 @@ final class SearchResponderV2Live(
 
           // create the main query
           // it is a Union of two sets: the main resources and the dependent resources
-          val mainQuery: ConstructQuery = GravsearchMainQueryGenerator.createMainQuery(
-            mainResourceIris = mainResourceIris.map(iri => IriRef(iri.toSmartIri)).toSet,
-            dependentResourceIris = allDependentResourceIris.map(iri => IriRef(iri.toSmartIri)),
-            valueObjectIris = allValueObjectIris,
+          val mainQuery = GravsearchMainQueryGenerator.createMainQuery(
+            mainResourceIris = onlyDataIris(mainResourceIris.toSet),
+            dependentResourceIris = dependentResourceIrisFromTypeInspection.map(SparqlIri.from(_, _.asIndividual)) ++
+              onlyDataIris(allDependentResourceIris),
+            valueObjectIris = onlyDataIris(allValueObjectIris),
             standoffSelection = standoffSelection,
           )
 
@@ -1545,17 +1569,19 @@ final class SearchResponderV2Live(
     )
   }
 
+  private def onlyDataIris(iris: Set[IRI]): Set[DataIri] = iris.flatMap(DataIri.from(_).toOption)
+
   /**
    * Returns the set of ontologies of a given project to which the search is limited.
    *
    * @param projectIri the IRI of the project.
    * @return the set of ontology IRIs of the project.
    */
-  private def getProjectOntologies(projectIri: ProjectIri): Task[Option[Set[SmartIri]]] =
+  private def getProjectOntologies(projectIri: ProjectIri): Task[Option[Set[OntologyIri]]] =
     ontologyRepo.findByProject(projectIri).map { ontologies =>
-      val ontologyIris = ontologies.map(_.ontologyMetadata.ontologyIri)
+      val ontologyIris = ontologies.map(_.ontologyIri)
       Option.when(ontologyIris.nonEmpty)(
-        ontologyIris.toSet + SmartIris.KnoraBase.KnoraBaseOntologyIri,
+        ontologyIris.toSet + KnownIris.KnoraBase.Ontology,
       )
     }
 }
@@ -1636,7 +1662,7 @@ object SearchResponderV2 {
   final case class QueryShape(label: String, predicates: Seq[String], flags: Map[String, Boolean])
 
   /** Sets the derived shape on the current (root) span: the bounded label, per-flag booleans and predicates. */
-  def setShapeOnRoot(tracing: Tracing, query: ConstructQuery, resultType: QueryResultType): UIO[Unit] =
+  def setShapeOnRoot(tracing: Tracing, query: ConstructQuery[QueryIri], resultType: QueryResultType): UIO[Unit] =
     tracing.getCurrentSpanUnsafe.map { span =>
       val shape = queryShape(query, resultType)
       val _     = span.setAttribute("gravsearch.query.shape", shape.label)
@@ -1652,12 +1678,12 @@ object SearchResponderV2 {
    * `resource-list|has_filter|has_order_by|patterns:4-7|joins:1`). Only structure is used — never literal
    * values — so two queries differing only in a FILTER literal yield the same shape (REQ-1.3).
    */
-  def queryShape(query: ConstructQuery, resultType: QueryResultType): QueryShape = {
+  def queryShape(query: ConstructQuery[QueryIri], resultType: QueryResultType): QueryShape = {
     val flat = flattenPatterns(query.whereClause.patterns)
 
-    val statementPatterns = flat.collect { case s: StatementPattern => s }
+    val statementPatterns = flat.collect { case s: StatementPattern[QueryIri] => s }
     val statementCount    = statementPatterns.size
-    val joinCount         = flat.count(p => p.isInstanceOf[OptionalPattern] || p.isInstanceOf[UnionPattern])
+    val joinCount         = flat.count(p => p.isInstanceOf[OptionalPattern[QueryIri]] || p.isInstanceOf[UnionPattern[QueryIri]])
 
     val hasLinkTraversal = statementPatterns.exists(_.pred match {
       case IriRef(_, propertyPathOperator) => propertyPathOperator.nonEmpty
@@ -1667,9 +1693,9 @@ object SearchResponderV2 {
       flat.collect { case FilterPattern(expr) => expr }.flatMap(functionLocalNames).exists(_.startsWith("match"))
 
     val flags = scala.collection.immutable.ListMap(
-      "has_filter"         -> flat.exists(_.isInstanceOf[FilterPattern]),
-      "has_optional"       -> flat.exists(_.isInstanceOf[OptionalPattern]),
-      "has_union"          -> flat.exists(_.isInstanceOf[UnionPattern]),
+      "has_filter"         -> flat.exists(_.isInstanceOf[FilterPattern[QueryIri]]),
+      "has_optional"       -> flat.exists(_.isInstanceOf[OptionalPattern[QueryIri]]),
+      "has_union"          -> flat.exists(_.isInstanceOf[UnionPattern[QueryIri]]),
       "has_order_by"       -> query.orderBy.nonEmpty,
       "has_offset"         -> (query.offset > 0),
       "has_link_traversal" -> hasLinkTraversal,
@@ -1678,11 +1704,11 @@ object SearchResponderV2 {
 
     // Only ontology predicate names (Decision 4) — never instance/data IRIs. `setShapeOnRoot` runs right
     // after parse, before type inspection validates predicates, so a parseable query may carry an instance
-    // IRI (e.g. `?s <http://rdfh.ch/...> ?o`) in the predicate position; the `isKnoraEntityIri` guard keeps
+    // IRI (e.g. `?s <http://rdfh.ch/...> ?o`) in the predicate position; the `QueriedEntity` pattern keeps
     // those (and any non-ontology IRI) out of the span attribute (REQ-1.3).
     val predicates =
-      statementPatterns.collect {
-        case StatementPattern(_, p: IriRef, _) if p.iri.isKnoraEntityIri => localName(p.iri)
+      statementPatterns.collect { case StatementPattern(_, IriRef(predicate: QueriedEntity, _), _) =>
+        localName(predicate)
       }.distinct.sorted
 
     val tokens =
@@ -1698,7 +1724,7 @@ object SearchResponderV2 {
    * Flattens nested group patterns (OPTIONAL / UNION / MINUS / FILTER NOT EXISTS) into a single sequence,
    * keeping the group nodes themselves so their presence and counts are observable.
    */
-  private def flattenPatterns(patterns: Seq[QueryPattern]): Seq[QueryPattern] =
+  private def flattenPatterns(patterns: Seq[QueryPattern[QueryIri]]): Seq[QueryPattern[QueryIri]] =
     patterns.flatMap {
       case p @ OptionalPattern(ps)        => p +: flattenPatterns(ps)
       case p @ UnionPattern(blocks)       => p +: blocks.flatMap(flattenPatterns)
@@ -1708,7 +1734,7 @@ object SearchResponderV2 {
     }
 
   /** All function-call local names referenced anywhere in a FILTER expression tree. */
-  private def functionLocalNames(expr: Expression): Seq[String] =
+  private def functionLocalNames(expr: Expression[QueryIri]): Seq[String] =
     expr match {
       case FunctionCallExpression(functionIri, _) => Seq(localName(functionIri.iri))
       case CompareExpression(l, _, r)             => functionLocalNames(l) ++ functionLocalNames(r)
@@ -1719,8 +1745,8 @@ object SearchResponderV2 {
     }
 
   /** The local name of an IRI (after the last `#` or `/`), keeping shape tokens/predicates bounded. */
-  private def localName(iri: SmartIri): String = {
-    val s         = iri.toString
+  private def localName(iri: QueryIri): String = {
+    val s         = iri.value
     val afterHash = s.substring(s.lastIndexOf('#') + 1)
     afterHash.substring(afterHash.lastIndexOf('/') + 1)
   }
@@ -1758,7 +1784,11 @@ object SearchResponderV2 {
    * bounded is not metric-safe: keep them off the Alloy `otelcol.connector.spanmetrics` dimension
    * list, exactly like `gravsearch.schema_predicates`.
    */
-  def setProjectsOnRoot(tracing: Tracing, query: ConstructQuery, limitToProject: Option[ProjectIri]): UIO[Unit] =
+  def setProjectsOnRoot(
+    tracing: Tracing,
+    query: ConstructQuery[QueryIri],
+    limitToProject: Option[ProjectIri],
+  ): UIO[Unit] =
     tracing.getCurrentSpanUnsafe.map { span =>
       val _ = span.setAttribute("gravsearch.project_shortcodes", projectShortcodes(query).mkString(","))
       limitToProject.foreach { project =>
@@ -1797,27 +1827,26 @@ object SearchResponderV2 {
    * Only the shortcode reaches the span, never the IRI it was taken from, so this stays inside the
    * "no instance IRIs as span attributes" rule of the instrumentation recipe.
    *
-   * Normalised through `Shortcode` rather than read off [[SmartIri.getProjectCode]] directly, and
-   * that is load-bearing: `getProjectCode` returns the raw path segment, which for an *ontology* IRI
-   * has already been through `Shortcode` (upper-cased) but for a *data* IRI is the regex capture
-   * verbatim — and the project-ID pattern is `\p{XDigit}{4}`, which accepts either case. A query
-   * mixing `…/ontology/082a/…` with `http://rdfh.ch/082a/…` would otherwise report `082A,082a`:
-   * one project, two entries.
-   *
    * Built-in ontologies (`knora-api`, `salsah-gui`, …) carry no project code and drop out on their
    * own.
    */
-  def projectShortcodes(query: ConstructQuery): Seq[String] =
-    queryIris(query).flatMap(_.getProjectShortcode.toOption.toList).map(_.value).distinct.sorted
+  def projectShortcodes(query: ConstructQuery[QueryIri]): Seq[String] =
+    queryIris(query).flatMap {
+      case entity: QueriedEntity =>
+        entity.ontologyIri.owner match {
+          case OntologyOwner.BuiltIn            => None
+          case OntologyOwner.Project(shortcode) => Some(shortcode)
+        }
+      case dataIri: DataIri => dataIri.shortcode
+      case _: ExternalIri   => None
+    }.map(_.value).distinct.sorted
 
-  /** Every IRI mentioned anywhere in the query: CONSTRUCT clause, FROM clause and WHERE clause. */
-  private def queryIris(query: ConstructQuery): Seq[SmartIri] =
+  private def queryIris(query: ConstructQuery[QueryIri]): Seq[QueryIri] =
     query.constructClause.statements.flatMap(statementIris) ++
-      query.fromClause.map(_.defaultGraph.iri).toList ++
       flattenPatterns(query.whereClause.patterns).flatMap(patternIris)
 
   /** The IRIs in a statement's subject, predicate and object positions. */
-  private def statementIris(statement: StatementPattern): Seq[SmartIri] =
+  private def statementIris(statement: StatementPattern[QueryIri]): Seq[QueryIri] =
     Seq(statement.subj, statement.pred, statement.obj).collect { case IriRef(iri, _) => iri }
 
   /**
@@ -1825,17 +1854,16 @@ object SearchResponderV2 {
    * MINUS / FILTER NOT EXISTS) hold no IRIs of their own and fall through to the catch-all —
    * `flattenPatterns` already yields their children alongside them.
    */
-  private def patternIris(pattern: QueryPattern): Seq[SmartIri] =
+  private def patternIris(pattern: QueryPattern[QueryIri]): Seq[QueryIri] =
     pattern match {
-      case statement: StatementPattern => statementIris(statement)
-      case FilterPattern(expression)   => expressionIris(expression)
-      case BindPattern(_, expression)  => expressionIris(expression)
-      case ValuesPattern(_, values)    => values.toSeq.map(_.iri)
-      case _                           => Seq.empty
+      case statement: StatementPattern[QueryIri] => statementIris(statement)
+      case FilterPattern(expression)             => expressionIris(expression)
+      case BindPattern(_, expression)            => expressionIris(expression)
+      case _                                     => Seq.empty
     }
 
   /** Every IRI referenced anywhere in an expression tree (FILTER, BIND). */
-  private def expressionIris(expression: Expression): Seq[SmartIri] =
+  private def expressionIris(expression: Expression[QueryIri]): Seq[QueryIri] =
     expression match {
       case IriRef(iri, _)                            => Seq(iri)
       case FunctionCallExpression(functionIri, args) => functionIri.iri +: args.flatMap(expressionIris)
@@ -1876,7 +1904,7 @@ object SearchResponderV2Live {
    * back to an unscoped search.
    */
   def withSearchScope[A](
-    ontologyRepo: SmartIriOntologyRepo,
+    ontologyRepo: OntologyRepo,
     port: ProjectDataGraphs,
     limitToProject: Option[ProjectIri],
     limitToResourceClass: Option[ResourceClassIri],
@@ -1884,7 +1912,11 @@ object SearchResponderV2Live {
   )(search: Option[DataGraphs] => Task[A]): Task[A] =
     for {
       limitGraph <- ZIO.foreach(limitToProject)(port.dataGraphOf)
-      project    <- ZIO.foreach(limitToResourceClass)(cls => classProject(ontologyRepo, cls.smartIri)).map(_.flatten)
+      project    <- ZIO
+                   .foreach(limitToResourceClass.flatMap(cls => ClassIri.from(cls.toInternalSchema.toString).toOption))(
+                     classProject(ontologyRepo, _),
+                   )
+                   .map(_.flatten)
       classGraph <- ZIO.foreach(project)(port.dataGraphOf).map(_.flatten)
       classScope  = classGraph.fold(LuceneScopeInference.Scope.Unscoped)(graph =>
                      LuceneScopeInference.Scope.Graphs(DataGraphs(graph)),
@@ -1909,11 +1941,11 @@ object SearchResponderV2Live {
    * [[LuceneScopeInference.combine]].
    */
   def deriveLuceneScope(
-    ontologyRepo: SmartIriOntologyRepo,
+    ontologyRepo: OntologyRepo,
     port: ProjectDataGraphs,
     limitToProject: Option[ProjectIri],
-    constructClause: ConstructClause,
-    inputWhere: WhereClause,
+    constructClause: ConstructClause[QueryIri],
+    inputWhere: WhereClause[QueryIri],
   ): Task[LuceneScopeInference.Derived] =
     for {
       mainResource  <- ZIO.fromEither(GravsearchQueryChecker.mainResourceVariable(constructClause))
@@ -1932,17 +1964,17 @@ object SearchResponderV2Live {
     } yield LuceneScopeInference.combine(limitGraph, inferred)
 
   /**
-   * The project whose ontology defines `classIri`, given in any schema. `None` for a class of a built-in
+   * The project whose ontology defines `classRef`. `None` for a class of a built-in
    * ontology, whose instances may lie in any project, and for a class the ontology cache does not know. A resource of
    * a project's class lies in that project's data graph: creating a resource with a class of another project's
    * ontology is refused (`CreateResourceV2Handler`).
    */
-  def classProject(ontologyRepo: SmartIriOntologyRepo, classIri: SmartIri): Task[Option[ProjectIri]] =
-    if (!classIri.isKnoraEntityIri || classIri.isKnoraBuiltInDefinitionIri)
-      ZIO.none
-    else
-      for {
-        internalClass <- ZIO.attempt(classIri.toInternalSchema)
-        ontology      <- ontologyRepo.findById(internalClass.getOntologyFromEntity)
-      } yield ontology.filter(_.classes.contains(internalClass)).flatMap(_.projectIri)
+  def classProject(ontologyRepo: OntologyRepo, classRef: ClassRef): Task[Option[ProjectIri]] =
+    classRef match {
+      case classIri: ClassIri if !classIri.isBuiltIn =>
+        ontologyRepo
+          .findById(classIri.ontologyIri)
+          .map(_.filter(_.classes.contains(classIri)).flatMap(_.projectIri))
+      case _ => ZIO.none
+    }
 }

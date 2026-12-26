@@ -9,16 +9,11 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.slice.common.iri.KnownIris
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class SparqlLiteralRenderingSpec extends ZIOSpecDefault {
-  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
-
-  private val xsdString = OntologyConstants.Xsd.String.toSmartIri
+  private val xsdString = KnownIris.Xsd.String
   private val textVar   = QueryVariable("text")
 
   override def spec: Spec[TestEnvironment, Any] = suite("SPARQL literal rendering")(
