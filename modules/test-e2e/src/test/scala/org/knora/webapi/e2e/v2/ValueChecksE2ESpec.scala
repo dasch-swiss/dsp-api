@@ -22,6 +22,7 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.testservices.ResponseOps.*
 import org.knora.webapi.testservices.TestApiClient
+import org.knora.webapi.testservices.TestDspIngestClient
 import org.knora.webapi.testservices.TestResourcesApiClient
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -53,9 +54,11 @@ class ValueChecksE2ESpec extends E2EZSpec {
   private def value(property: String, valueType: String, fields: String*) =
     s""""$property": { ${(s""""@type": "knora-api:$valueType"""" +: fields).mkString(", ")} }"""
 
-  private def valueId(iri: String) = s""""@id": "$iri""""
-  private def integer(i: String)   = s""""knora-api:intValueAsInt": $i"""
-
+  private def valueId(iri: String)                                                                        = s""""@id": "$iri""""
+  private def integer(i: String)                                                                          = s""""knora-api:intValueAsInt": $i"""
+  private def color(code: String)                                                                         = s""""knora-api:colorValueAsColor": "$code""""
+  private def filename(name: String)                                                                      = s""""knora-api:fileValueHasFilename": "$name""""
+  private def linkTo(iri: String)                                                                         = s""""knora-api:linkValueHasTargetIri": { "@id": "$iri" }"""
   private def post(json: String): ZIO[TestApiClient, Throwable, Response[Either[String, JsonLDDocument]]] =
     TestApiClient.postJsonLdDocument(uri"/v2/resources", json, anythingUser1)
 
@@ -77,8 +80,17 @@ class ValueChecksE2ESpec extends E2EZSpec {
   private def readValueIri(iri: String, property: String) =
     readValue(iri, property).flatMap(v => ZIO.fromEither(v.getRequiredString(JsonLDKeywords.ID)))
 
+  private def createDeleted(json: String, resourceClass: String) =
+    for {
+      iri <- create(json)
+      _   <- TestApiClient
+             .postJsonLd(uri"/v2/resources/delete", edit(iri, resourceClass), anythingUser1)
+             .flatMap(_.assert200)
+    } yield iri
+
   private val requiredInteger = "anything:hasRequiredInteger"
   private val requiredThing   = "anything:ThingWithRequiredInt"
+  private val thing           = "anything:Thing"
 
   private def integerValueRef(iri: String) = value(requiredInteger, "IntValue", valueId(iri))
 
@@ -99,8 +111,74 @@ class ValueChecksE2ESpec extends E2EZSpec {
     },
   )
 
+  private def region(picture: String) =
+    resource(
+      "knora-api:Region",
+      value("knora-api:hasColor", "ColorValue", color("#ff3333")),
+      value("knora-api:isRegionOfValue", "LinkValue", linkTo(picture)),
+      value("knora-api:hasGeometry", "GeomValue", """"knora-api:geometryValueAsGeometry": "{\"points\":[]}""""),
+      value("knora-api:hasComment", "TextValue", """"knora-api:valueAsString": "a comment""""),
+    )
+
+  private def deletedMessage(iri: String) = s"<$iri> has been deleted"
+
+  private val deletedResourceSuite = suite("a deleted resource is named as such when")(
+    test("a link to it is created with a resource or added to one") {
+      val link = (iri: String) => value("anything:hasOtherThingValue", "LinkValue", linkTo(iri))
+      for {
+        deleted      <- createDeleted(resource(thing), thing)
+        other        <- create(resource(thing))
+        withResource <- post(resource(thing, link(deleted))).flatMap(_.assert400)
+        added        <- createValue(edit(other, thing, link(deleted))).flatMap(_.assert400)
+      } yield assertTrue(
+        withResource.contains(deletedMessage(deleted)),
+        added.contains(deletedMessage(deleted)),
+      )
+    },
+    test("a preview of it as a region is created with a resource or added to one") {
+      val preview = (iri: String) =>
+        value(
+          "anything:hasRegionPreview",
+          "RegionPreviewValue",
+          s""""knora-api:isRegionPreviewOf": { "@id": "$iri" }""",
+        )
+      for {
+        image   <- TestDspIngestClient.createImageAsset(anythingShortcode).map(_.internalFilename)
+        picture <- create(
+                     resource(
+                       "anything:ThingPicture",
+                       value("knora-api:hasStillImageFileValue", "StillImageFileValue", filename(image)),
+                     ),
+                   )
+        deleted      <- createDeleted(region(picture), "knora-api:Region")
+        other        <- create(resource(thing))
+        withResource <- post(resource(thing, preview(deleted))).flatMap(_.assert400)
+        added        <- createValue(edit(other, thing, preview(deleted))).flatMap(_.assert400)
+      } yield assertTrue(
+        withResource.contains(deletedMessage(deleted)),
+        added.contains(deletedMessage(deleted)),
+      )
+    },
+    test("its label is changed or it is deleted again") {
+      for {
+        deleted <- createDeleted(resource(thing), thing)
+        label   <- TestApiClient
+                   .putJsonLd(
+                     uri"/v2/resources",
+                     edit(deleted, thing, """"rdfs:label": "a new label""""),
+                     anythingUser1,
+                   )
+                   .flatMap(_.assert400)
+        again <- TestApiClient
+                   .postJsonLd(uri"/v2/resources/delete", edit(deleted, thing), anythingUser1)
+                   .flatMap(_.assert400)
+      } yield assertTrue(label.contains(deletedMessage(deleted)), again.contains(deletedMessage(deleted)))
+    },
+  )
+
   override val e2eSpec =
     suite("Checks of values:")(
       requiredValueSuite,
+      deletedResourceSuite,
     )
 }

@@ -208,6 +208,9 @@ DSP-API answers `400 Bad Request` to these requests:
 
 Existing data does not change.
 
+The message says that a resource is marked as deleted if this is why DSP-API refuses one of these requests: linking to the
+resource, using it in a region preview, changing its label, permissions or authorship, or deleting it again.
+
 For more information, see [the documentation of values](../03-endpoints/api-v2/editing-values.md#creating-a-value).
 
 ### v41 to v42: Repositories older than knora-base v60
