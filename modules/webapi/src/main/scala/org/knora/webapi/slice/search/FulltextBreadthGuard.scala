@@ -10,10 +10,11 @@ import zio.cache.Cache
 import zio.cache.Lookup
 
 import java.time.Instant
+import scala.language.strictEquality
 
 import dsp.errors.BadRequestException
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.search.repo.SearchFulltextQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
@@ -67,7 +68,7 @@ final case class FulltextBreadthGuard(
    */
   def guarded[A](
     searchTerms: LuceneQueryString,
-    limitToStandoffClass: Option[SmartIri],
+    limitToStandoffClass: Option[ClassIri],
     dataGraphs: Option[DataGraphs],
   )(query: Task[A]): Task[A] =
     if (!FulltextSearchTerms.shouldProbe(searchTerms)) query

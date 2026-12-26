@@ -15,7 +15,6 @@ import dsp.errors.ForbiddenException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.messages.util.KnoraSystemInstances.Users.AnonymousUser
 import org.knora.webapi.responders.IriService
@@ -35,7 +34,6 @@ import org.knora.webapi.slice.admin.repo.service.KnoraGroupRepoInMemory
 import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoLive
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.TestCandidates
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.OtelSetup
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoInMemory
@@ -286,7 +284,6 @@ class AuthorizationRestServiceSpec extends ZIOSpecDefault {
     AppConfig.layer,
     AuthorizationRestService.layer,
     CacheManager.layer,
-    IriConverter.layer,
     IriService.layer,
     KnoraGroupRepoInMemory.layer,
     KnoraGroupService.layer,
@@ -297,7 +294,6 @@ class AuthorizationRestServiceSpec extends ZIOSpecDefault {
     LicenseRepo.layer,
     OntologyRepoInMemory.emptyLayer,
     PasswordService.layer,
-    StringFormatter.live,
     FusekiAvailability.layer,
     TriplestoreServiceLive.layer,
     OtelSetup.stdOut,

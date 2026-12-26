@@ -27,13 +27,13 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.admin.responder.listsmessages.ListRootNodeInfoADM
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffTagStringAttributeV2
 import org.knora.webapi.messages.v2.responder.valuemessages.GeolocationValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.GeonameValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.HierarchicalListValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.LinkValueContentV2
+import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
 import org.knora.webapi.messages.v2.responder.valuemessages.RegionPreviewValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.ValueContentV2
@@ -46,16 +46,18 @@ import org.knora.webapi.slice.api.v3.`export`.FileLink
 import org.knora.webapi.slice.api.v3.`export`.LegalInfo
 import org.knora.webapi.slice.api.v3.`export`.MetadataRecord
 import org.knora.webapi.slice.api.v3.export_.ExportService.Internals.*
+import org.knora.webapi.slice.api.v3.export_.ExportService.SelectedProperty
 import org.knora.webapi.slice.api.v3.export_.ExportedResource
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.domain.LanguageCode
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.service.ArkUrls
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CsvRowBuilder
 import org.knora.webapi.slice.infrastructure.CsvService
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.resources.domain.ResourceMetadataRules
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.util.WithAsIs
@@ -67,8 +69,7 @@ import org.knora.webapi.util.WithAsIs
  * - when deciding to duplicate rows for `includeIris`, make sure to duplicate only depending on column-, not value-level data
  */
 final case class ExportService(
-  private val iriConverter: IriConverter,
-  private val ontologyRepo: SmartIriOntologyRepo,
+  private val ontologyRepo: OntologyRepo,
   private val readResources: ReadResourcesService,
   private val findResources: FindResourcesService,
   private val listsResponder: ListsResponder,
@@ -109,10 +110,10 @@ final case class ExportService(
                          withDeleted = false,
                          skipRetrievalChecks = true,
                        )
-      descriptionProp <- findDescriptionProperty(project)
+      descriptionProp = ResourceMetadataRules.descriptionPropertyIri(project.shortcode)
 
       records <- ZIO.foreach(readResources.resources.toList) { r =>
-                   val description = descriptionProp.flatMap(r.values.get(_).flatMap(_.headOption))
+                   val description = descriptionProp.flatMap(valuesOf(r, _).headOption)
                    fileLinkOf(project, r).map { file =>
                      MetadataRecord(
                        id = r.resourceIri.toString,
@@ -173,16 +174,13 @@ final case class ExportService(
       .flatMap(assetInfoService.findByAssetRef)
       .catchAll(e => ZIO.logWarning(s"Could not read the sidecar of asset $assetId: ${e.getMessage}").as(None))
 
-  private def findDescriptionProperty(project: KnoraProject): Task[Option[SmartIri]] =
-    ResourceMetadataRules
-      .descriptionPropertyIri(project.shortcode)
-      .map(iriConverter.asInternalSmartIri(_).map(Some(_)))
-      .getOrElse(ZIO.none)
+  private def valuesOf(resource: ReadResourceV2, internalPropertyIri: String): Seq[ReadValueV2] =
+    resource.values.collectFirst { case (iri, values) if iri.toString == internalPropertyIri => values }.getOrElse(Nil)
 
   def exportResources(
     project: KnoraProject,
-    classIri: ResourceClassIri,
-    selectedProperties: List[PropertyIri],
+    classIri: ClassIri,
+    selectedProperties: List[SelectedProperty],
     requestingUser: User,
     language: LanguageCode,
     includeIris: Boolean,
@@ -198,7 +196,7 @@ final case class ExportService(
     case class StreamingExportContext(
       orderedIris: Seq[ResourceIri],
       linkLabels: Map[ResourceIri, String],
-      propsWithInfos: List[(PropertyIri, Option[ReadPropertyInfoV2])],
+      propsWithInfos: List[(SelectedProperty, Option[PropertyInfo])],
       vocabularies: Map[String, String],
       dataLicenseLabel: String,
       dataCopyrightHolder: String,
@@ -220,15 +218,14 @@ final case class ExportService(
         classIris          = orderedWithLabels.map(_._1)
         orderedIris       <- resourceIris.fold(ZIO.succeed(classIris)) { requested =>
                          val notInClass = requested -- classIris
-                         if notInClass.nonEmpty then ZIO.fail(ExportService.ResourcesNotInClass(classIri, notInClass))
+                         if notInClass.nonEmpty then ZIO.fail(ExportService.ResourcesNotInClass(notInClass))
                          else ZIO.succeed(classIris.filter(requested.contains))
                        }
         // The ordered query already carries each resource's label, so the cross-batch link-label map is built
         // from it directly — no second SPARQL round-trip. Link targets outside the exported class are absent
         // here and fall back to "" in valueColumns, same as before.
         linkLabels        = orderedWithLabels.toMap
-        propertyIriInfos <- propertyIriInfos(selectedProperties)
-        propsWithInfos    = selectedProperties.map(p => (p, propertyIriInfos.get(p)))
+        propsWithInfos   <- ZIO.foreach(selectedProperties)(p => ontologyRepo.findProperty(p.propertyIri).map(p -> _))
         headers           = rowHeaders(propsWithInfos, language, includeIris, includeArkUrls)
         rowBuilder        = makeRowBuilder(headers)
         rootVocabularies <- listsResponder.getLists(Some(Left(project.id)))
@@ -303,27 +300,20 @@ final case class ExportService(
       .listGetRequestADM(ListIri.unsafeFrom(list.id))
       .map(_.toIriLabelMap(language.value))
 
-  private def propertyIriInfos(
-    propertyIris: List[PropertyIri],
-  ): Task[Map[PropertyIri, ReadPropertyInfoV2]] =
-    ZIO
-      .foreach(propertyIris)(i => ontologyRepo.findProperty(i).map(_.map(i -> _)))
-      .map(_.foldMapK(_.toMap))
-
   private def rowHeaders(
-    propsWithInfo: List[(PropertyIri, Option[ReadPropertyInfoV2])],
+    propsWithInfo: List[(SelectedProperty, Option[PropertyInfo])],
     language: LanguageCode,
     includeIris: Boolean,
     includeArkUrls: Boolean,
   ): List[String] =
-    propsWithInfo.map { (propertyIri: PropertyIri, info: Option[ReadPropertyInfoV2]) =>
-      val labelsMap = info.map(_.entityInfoContent.getPredicateObjectsWithLangs(SmartIris.Rdfs.Label)).foldK
+    propsWithInfo.map { (property, info) =>
+      val labelsMap = info.map(_.definition.objectsWithLangs(KnownIris.Rdfs.Label)).foldK
 
       val name = labelsMap
         .get(language.value)
         .orElse(labelsMap.get(LanguageCode.EN.value))
         .orElse(labelsMap.values.headOption)
-        .getOrElse(propertyIri.toString)
+        .getOrElse(property.requestedIri)
       List(name) ++ (if (info.exists(isIriBearingProp) && includeIris) List(s"${name} IRI") else List.empty)
     }
       .pipe(hdrs =>
@@ -334,7 +324,7 @@ final case class ExportService(
 
   private def exportSingleRow(
     resource: ReadResourceV2,
-    propsWithInfo: List[(PropertyIri, Option[ReadPropertyInfoV2])],
+    propsWithInfo: List[(SelectedProperty, Option[PropertyInfo])],
     includeIris: Boolean,
     includeArkUrls: Boolean,
     linkLabels: Map[ResourceIri, String],
@@ -361,11 +351,11 @@ final case class ExportService(
           AuthorshipHeader      -> resource.resourceAuthorship.map(_.value).mkString(ValueSep),
         ) ++
         ListMap.from(
-          propsWithInfo.flatMap { (propertyIri: PropertyIri, info: Option[ReadPropertyInfoV2]) =>
-            val valueContents = resource.values.get(propertyIri.smartIri.toInternalSchema).foldK.map(_.valueContent)
+          propsWithInfo.flatMap { (property, info) =>
+            val valueContents = valuesOf(resource, property.propertyIri.value).map(_.valueContent)
             val values        = valueColumns(valueContents, includeIris, linkLabels, vocabularies)
 
-            val columnKey = propertyIri.smartIri.toString
+            val columnKey = property.requestedIri
 
             info.exists(isIriBearingProp) match {
               case true =>
@@ -443,15 +433,12 @@ final case class ExportService(
   }
 
   // A property whose values carry an IRI to emit in the "{name} IRI" column: link-value properties, and
-  // region-preview properties (whose objectClassConstraint is the leaf value type RegionPreviewValue). The
-  // infos here are in the internal schema (resource.values is keyed by .toInternalSchema), so match against
-  // the internal RegionPreviewValue constant. Exact-IRI match is correct and intended: RegionPreviewValue is a
+  // region-preview properties (whose objectClassConstraint is the leaf value type RegionPreviewValue).
+  // Exact-IRI match is correct and intended: RegionPreviewValue is a
   // built-in leaf value type with no user subclasses, so this must NOT be turned into a subClassOf* query.
-  private def isIriBearingProp(info: ReadPropertyInfoV2): Boolean =
+  private def isIriBearingProp(info: PropertyInfo): Boolean =
     info.isLinkValueProp ||
-      info.entityInfoContent
-        .getPredicateIriObject(SmartIris.KnoraBase.ObjectClassConstraint)
-        .contains(SmartIris.KnoraBase.RegionPreviewValue)
+      info.definition.objectClassConstraint.exists(_ == KnownIris.KnoraBase.RegionPreviewValue)
 
   private def stringFormat(s: String): String =
     s.replaceAll("<[^>]+>", "").replaceAll("\u001e", " ")
@@ -460,10 +447,10 @@ final case class ExportService(
 object ExportService {
   val layer = ZLayer.derive[ExportService]
 
-  final case class ResourcesNotInClass(classIri: ResourceClassIri, iris: Set[ResourceIri])
-      extends Exception(
-        s"These resources are not resources of class ${classIri.toComplexSchema}: ${iris.map(_.value).toList.sorted.mkString(", ")}",
-      )
+  final case class SelectedProperty(requestedIri: String, propertyIri: PropertyIri)
+
+  final case class ResourcesNotInClass(iris: Set[ResourceIri])
+      extends Exception(s"Not resources of the exported class: ${iris.map(_.value).toList.sorted.mkString(", ")}")
 
   object Internals {
     val ValueSep = " :: "

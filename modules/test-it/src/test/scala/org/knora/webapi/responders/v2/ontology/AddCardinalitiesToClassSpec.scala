@@ -12,23 +12,23 @@ import zio.test.*
 import java.util.UUID
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.E2EZSpec
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
-import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
-import org.knora.webapi.responders.v2.AddCardinalitiesToClassRequestV2
-import org.knora.webapi.responders.v2.SmartIriOntologyResponder
+import org.knora.webapi.responders.v2.OntologyResponderV2
 import org.knora.webapi.sharedtestdata.SharedTestDataADM
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.api.v2.ontologies.AddCardinalitiesToClassRequestV2
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.TestCandidates
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ZeroOrOne
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.IriObject
+import org.knora.webapi.slice.ontology.domain.model.Predicate
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.util.OntologyTestHelper
@@ -36,10 +36,12 @@ import org.knora.webapi.util.OntologyTestHelper
 @RunWith(classOf[DspZTestJUnitRunner])
 class AddCardinalitiesToClassSpec extends E2EZSpec {
 
+  private val freetestOntologyIri = OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/freetest")
+
   override val rdfDataObjects: List[RdfDataObject] = List(freetestRdfOntology)
 
   private def getCardinalityCountFromTriplestore(
-    classIri: ResourceClassIri,
+    classIri: ClassIri,
     propertyIri: PropertyIri,
   ): ZIO[TriplestoreService, Throwable, String] = {
     val sparqlCountQuery =
@@ -48,9 +50,9 @@ class AddCardinalitiesToClassSpec extends E2EZSpec {
           |
           |SELECT (count(?blanknode) as ?count)
           |WHERE {
-          |  <${classIri.toInternalSchema}> rdfs:subClassOf ?blanknode
+          |  <${classIri}> rdfs:subClassOf ?blanknode
           |  FILTER isBlank(?blanknode)
-          |  ?blanknode owl:onProperty <${propertyIri.toInternalSchema}>
+          |  ?blanknode owl:onProperty <${propertyIri}>
           |}
           |""".stripMargin
     ZIO
@@ -60,9 +62,9 @@ class AddCardinalitiesToClassSpec extends E2EZSpec {
 
   val e2eSpec: Spec[env, Any] = suite("The ontology responder")(
     test("add a cardinality to a class without duplicating all existing cardinalities in the triplestore") {
-      val classIri       = freetestOntologyIri.makeClass("Book")
-      val propertyIri    = freetestOntologyIri.makeProperty("hasAuthor")
-      val newPropertyIri = freetestOntologyIri.makeProperty("hasName")
+      val classIri       = ClassIri.unsafeFrom(s"$freetestOntologyIri#Book")
+      val propertyIri    = PropertyIri.unsafeFrom(s"$freetestOntologyIri#hasAuthor")
+      val newPropertyIri = PropertyIri.unsafeFrom(s"$freetestOntologyIri#hasName")
 
       for {
         // assert that the cardinality for `:hasAuthor` is only once in the triplestore
@@ -74,20 +76,18 @@ class AddCardinalitiesToClassSpec extends E2EZSpec {
           ZIO.serviceWithZIO[AuthorizationRestService](
             _.authorizeProjectAdminById(TestCandidates.of(SharedTestDataADM.anythingAdminUser), anythingProjectIri),
           )
-        _ <- SmartIriOntologyResponder.use(
+        _ <- ZIO.serviceWithZIO[OntologyResponderV2](
                _.addCardinalitiesToClass(
                  AddCardinalitiesToClassRequestV2(
-                   classInfoContent = ClassInfoContentV2(
-                     classIri = classIri.toComplexSchema,
-                     ontologySchema = ApiV2Complex,
+                   classDefinition = ClassDefinition(
+                     classIri = classIri,
                      predicates = Map(
-                       OntologyConstants.Rdf.Type.toSmartIri -> PredicateInfoV2(
-                         predicateIri = OntologyConstants.Rdf.Type.toSmartIri,
-                         objects = Vector(SmartIriLiteralV2(value = OntologyConstants.Owl.Class.toSmartIri)),
+                       KnownIris.Rdf.Type -> Predicate(
+                         predicateIri = KnownIris.Rdf.Type,
+                         objects = Vector(IriObject(KnownIris.Owl.Class)),
                        ),
                      ),
-                     directCardinalities =
-                       Map(newPropertyIri.toInternalSchema -> KnoraCardinalityInfo(cardinality = ZeroOrOne)),
+                     directCardinalities = Map(newPropertyIri -> KnoraCardinalityInfo(cardinality = ZeroOrOne)),
                    ),
                    lastModificationDate = ontologyLastModificationDate,
                    apiRequestID = UUID.randomUUID,

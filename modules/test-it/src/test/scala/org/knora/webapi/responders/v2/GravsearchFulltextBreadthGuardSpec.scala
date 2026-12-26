@@ -29,7 +29,7 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.ProjectDataGraphsLive
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
@@ -106,7 +106,7 @@ class GravsearchFulltextBreadthGuardSpec extends E2EZSpec {
   // What SearchResponderV2Live needs from the spec environment besides the guard double.
   private type ResponderDeps = AppConfig & TriplestoreService & ConstructResponseUtilV2 & SmartIriEntityInfoService &
     QueryTraverser & OntologyInferencer & GravsearchTypeInspectionRunner & InferenceOptimizationService &
-    StringFormatter & DefinitionIriConverter & IriConverter & OntologyRepo & KnoraProjectService & Tracing
+    StringFormatter & DefinitionIriConverter & OntologyRepo & KnoraProjectService & Tracing
 
   private def responderWith(probe: BreadthKey => Task[Long]) =
     for {
@@ -195,13 +195,11 @@ class GravsearchFulltextBreadthGuardSpec extends E2EZSpec {
     // The probe does not measure the resource class, so a class that leaves the scope as it is must not split the
     // cache entry; a project class scopes the probe to its data graph, so its probe is another entry.
     test("probes a /v2/search count once per scope for the same term, whatever the resource class") {
-      def classIri(iri: String) =
-        ZIO.serviceWithZIO[IriConverter](_.asResourceClassIri(iri).mapError(BadRequestException(_)))
+      val regionClass = ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#Region")
+      val bookClass   = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book")
       for {
         (probes, probe) <- countingProbe(1L)
         responder       <- responderWith(probe)
-        regionClass     <- classIri("http://api.knora.org/ontology/knora-api/v2#Region")
-        bookClass       <- classIri("http://0.0.0.0:3333/ontology/0803/incunabula/v2#book")
         _               <- responder.fulltextSearchCountV2("Zeitgl*", None, None, None)
         _               <- responder.fulltextSearchCountV2("Zeitgl*", None, Some(regionClass), None)
         unscoped        <- probes.get

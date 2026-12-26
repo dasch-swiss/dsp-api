@@ -39,6 +39,8 @@ import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri as PermissionPropertyIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
 import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
@@ -174,10 +176,14 @@ final class ValuesResponderV2(
            }
       _ <- grant.verify(IntegrityRules.valueAddable(resource.resourceIri, property, cardinalityInfo.cardinality))
 
+      classIri    <- ZIO.fromEither(ClassIri.from(resource.resourceClassIri.toString)).mapError(BadRequestException(_))
+      propertyIri <- ZIO
+                       .fromEither(PermissionPropertyIri.from(submittedInternalPropertyIri.toString))
+                       .mapError(BadRequestException(_))
       defaultValuePermissions <- permissionsResponder.newValueDefaultObjectAccessPermissions(
                                    resource.projectADM.id,
-                                   resource.resourceClassIri,
-                                   submittedInternalPropertyIri,
+                                   classIri,
+                                   propertyIri,
                                    grant.caller,
                                  )
       newValuePermissionLiteral <- customPermissions.fold(ZIO.succeed(defaultValuePermissions.permissionLiteral))(
@@ -279,7 +285,7 @@ final class ValuesResponderV2(
       // Make an IRI for the new value.
       newValueIriStr <-
         iriService.checkOrCreateEntityIri(
-          maybeValueIri,
+          maybeValueIri.map(_.toString),
           ValueIri.from(resourceInfo.resourceIri, newValueUUID).value,
         )
       createdValueIri <- ZIO.fromEither(ValueIri.from(newValueIriStr)).mapError(BadRequestException.apply)
@@ -1397,7 +1403,7 @@ final class ValuesResponderV2(
   /** The IRI of a new value version: the custom IRI, checked to be unused, or a new random one. */
   private def newValueIri(custom: Option[SmartIri], resourceIri: ResourceIri): Task[ValueIri] =
     iriService
-      .checkOrCreateEntityIri(custom, ValueIri.makeNew(resourceIri).value)
+      .checkOrCreateEntityIri(custom.map(_.toString), ValueIri.makeNew(resourceIri).value)
       .flatMap(s => ZIO.fromEither(ValueIri.from(s)).mapError(BadRequestException.apply))
 
   /**

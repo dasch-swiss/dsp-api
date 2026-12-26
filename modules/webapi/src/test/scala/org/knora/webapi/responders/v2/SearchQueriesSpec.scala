@@ -11,18 +11,13 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.GoldenTest
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.util.FusekiLucenceQuery
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class SearchQueriesSpec extends ZIOSpecDefault with GoldenTest {
-
-  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val luceneQuery     = FusekiLucenceQuery.unsafeFrom("Anton*")
   private val anything        = InternalIri("http://www.knora.org/data/0001/anything")
@@ -31,7 +26,7 @@ class SearchQueriesSpec extends ZIOSpecDefault with GoldenTest {
   private val scopedToTwoProjects =
     Some(DataGraphs(InternalIri("http://www.knora.org/data/0803/incunabula"), anything))
   private val resourceClassIri =
-    ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing".toSmartIri)
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
 
   // The legacy `SearchQueriesSpec__*.txt` fixtures (those read by `legacy`, not the `assertGolden` ones) are the
   // verbatim output of the string-interpolating predecessor of SearchQueries — they are kept byte-unchanged and are

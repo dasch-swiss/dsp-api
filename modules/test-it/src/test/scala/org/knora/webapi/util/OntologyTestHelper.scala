@@ -8,16 +8,16 @@ import zio.*
 
 import java.time.Instant
 
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 object OntologyTestHelper {
-  private val ontologyRepo                                                               = ZIO.serviceWithZIO[SmartIriOntologyRepo]
-  def lastModificationDate(ontologyIri: OntologyIri): RIO[SmartIriOntologyRepo, Instant] =
+  private val ontologyRepo                                                       = ZIO.serviceWithZIO[OntologyRepo]
+  def lastModificationDate(ontologyIri: OntologyIri): RIO[OntologyRepo, Instant] =
     ontologyRepo(
-      _.findById(ontologyIri.smartIri)
+      _.findById(ontologyIri)
         .someOrFail(IllegalStateException(s"Ontology $ontologyIri not found"))
-        .map(_.ontologyMetadata.lastModificationDate)
+        .map(_.metadata.lastModificationDate)
         .someOrFail(IllegalStateException(s"$ontologyIri has no last modification date")),
     ).orDie
 }

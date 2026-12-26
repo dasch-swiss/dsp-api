@@ -14,15 +14,9 @@ import java.util.UUID
 
 import dsp.errors.*
 import dsp.valueobjects.Iri.*
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants.KnoraBase
-import org.knora.webapi.messages.OntologyConstants.Rdfs
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.admin.responder.listsmessages.*
 import org.knora.webapi.messages.store.triplestoremessages.*
-import org.knora.webapi.messages.store.triplestoremessages.SparqlExtendedConstructResponse.ConstructPredicateObjects
+import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse.LiteralsByProperty
 import org.knora.webapi.responders.IriLocker
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.responders.admin.ListsResponder.Queries
@@ -35,6 +29,7 @@ import org.knora.webapi.slice.admin.domain.model.ListProperties.Position
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.api.admin.Requests.*
 import org.knora.webapi.slice.common.api.ProjectAdminGrant
+import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
 import org.knora.webapi.slice.resources.repo.AskListNameInProjectExistsQuery
 import org.knora.webapi.slice.resources.repo.CreateListNodeQuery
@@ -56,7 +51,7 @@ final case class ListsResponder(
   projectService: KnoraProjectService,
   mapper: PredicateObjectMapper,
   triplestore: TriplestoreService,
-)(implicit val stringFormatter: StringFormatter) {
+) {
 
   private val LISTS_GLOBAL_LOCK_IRI = "http://rdfh.ch/lists"
 
@@ -85,16 +80,22 @@ final case class ListsResponder(
                    case None => ZIO.none
                  }
       statements <-
-        triplestore.query(Construct(Queries.getListsQuery(project.map(_.id)))).flatMap(_.asExtended).map(_.statements)
+        triplestore.query(Construct(Queries.getListsQuery(project.map(_.id)))).flatMap(_.literalsBySubject)
       lists <-
-        ZIO.foreach(statements.toList) { case (listIri: SubjectV2, objs: ConstructPredicateObjects) =>
+        ZIO.foreach(statements.toList) { case (listIri: SubjectV2, objs: LiteralsByProperty) =>
           for {
-            name   <- mapper.getSingleOption[StringLiteralV2](KnoraBase.ListNodeName, objs).map(_.map(_.value))
+            name   <- mapper.getSingleOption[StringLiteralV2](KnownIris.KnoraBase.ListNodeName, objs).map(_.map(_.value))
             labels <-
-              mapper.getList[StringLiteralV2](Rdfs.Label, objs).map(_.toVector).map(StringLiteralSequenceV2.apply)
+              mapper
+                .getList[StringLiteralV2](KnownIris.Rdfs.Label, objs)
+                .map(_.toVector)
+                .map(StringLiteralSequenceV2.apply)
             comments <-
-              mapper.getList[StringLiteralV2](Rdfs.Comment, objs).map(_.toVector).map(StringLiteralSequenceV2.apply)
-            projectIri <- mapper.getSingleOrFail[IriLiteralV2](KnoraBase.AttachedToProject, objs).map(_.value)
+              mapper
+                .getList[StringLiteralV2](KnownIris.Rdfs.Comment, objs)
+                .map(_.toVector)
+                .map(StringLiteralSequenceV2.apply)
+            projectIri <- mapper.getSingleOrFail[IriLiteralV2](KnownIris.KnoraBase.AttachedToProject, objs).map(_.value)
           } yield ListRootNodeInfoADM(listIri.toString, projectIri, name, labels, comments)
         }
     } yield ListsGetResponseADM(lists)
@@ -183,23 +184,22 @@ final case class ListsResponder(
     for {
       statements <- triplestore
                       .query(GetListNodeQuery.build(nodeIri))
-                      .flatMap(_.asExtended)
-                      .map(_.statements)
+                      .flatMap(_.literalsBySubject)
 
       maybeListNodeInfo =
         if (statements.nonEmpty) {
 
           val nodeInfo: ListNodeInfoADM = statements.head match {
-            case (nodeIri: SubjectV2, propsMap: Map[SmartIri, Seq[LiteralV2]]) =>
+            case (nodeIri: SubjectV2, propsMap: LiteralsByProperty) =>
               val labels: Seq[StringLiteralV2] = propsMap
-                .getOrElse(SmartIris.Rdfs.Label, Seq.empty[StringLiteralV2])
+                .getOrElse(KnownIris.Rdfs.Label, Seq.empty[StringLiteralV2])
                 .map(_.asInstanceOf[StringLiteralV2])
               val comments: Seq[StringLiteralV2] = propsMap
-                .getOrElse(SmartIris.Rdfs.Comment, Seq.empty[StringLiteralV2])
+                .getOrElse(KnownIris.Rdfs.Comment, Seq.empty[StringLiteralV2])
                 .map(_.asInstanceOf[StringLiteralV2])
 
               val attachedToProjectOption: Option[IRI] =
-                propsMap.get(SmartIris.KnoraBase.AttachedToProject) match {
+                propsMap.get(KnownIris.KnoraBase.AttachedToProject) match {
                   case Some(iris: Seq[LiteralV2]) =>
                     iris.headOption match {
                       case Some(iri: IriLiteralV2) => Some(iri.value)
@@ -213,7 +213,7 @@ final case class ListsResponder(
                 }
 
               val hasRootNodeOption: Option[IRI] =
-                propsMap.get(SmartIris.KnoraBase.HasRootNode) match {
+                propsMap.get(KnownIris.KnoraBase.HasRootNode) match {
                   case Some(iris: Seq[LiteralV2]) =>
                     iris.headOption match {
                       case Some(iri: IriLiteralV2) => Some(iri.value)
@@ -226,7 +226,7 @@ final case class ListsResponder(
                   case None => None
                 }
 
-              val isRootNode: Boolean = propsMap.get(SmartIris.KnoraBase.IsRootNode) match {
+              val isRootNode: Boolean = propsMap.get(KnownIris.KnoraBase.IsRootNode) match {
                 case Some(values: Seq[LiteralV2]) =>
                   values.headOption match {
                     case Some(value: BooleanLiteralV2) => value.value
@@ -241,7 +241,7 @@ final case class ListsResponder(
               }
 
               val positionOption: Option[Int] = propsMap
-                .get(SmartIris.KnoraBase.ListNodePosition)
+                .get(KnownIris.KnoraBase.ListNodePosition)
                 .map(_.head.asInstanceOf[IntLiteralV2].value)
 
               if (isRootNode) {
@@ -253,7 +253,7 @@ final case class ListsResponder(
                     ),
                   ),
                   name = propsMap
-                    .get(SmartIris.KnoraBase.ListNodeName)
+                    .get(KnownIris.KnoraBase.ListNodeName)
                     .map(_.head.asInstanceOf[StringLiteralV2].value),
                   labels = StringLiteralSequenceV2(labels.toVector.sorted),
                   comments = StringLiteralSequenceV2(comments.toVector.sorted),
@@ -262,7 +262,7 @@ final case class ListsResponder(
                 ListChildNodeInfoADM(
                   id = nodeIri.toString,
                   name = propsMap
-                    .get(SmartIris.KnoraBase.ListNodeName)
+                    .get(KnownIris.KnoraBase.ListNodeName)
                     .map(_.head.asInstanceOf[StringLiteralV2].value),
                   labels = StringLiteralSequenceV2(labels.toVector),
                   comments = StringLiteralSequenceV2(comments.toVector),
@@ -314,8 +314,7 @@ final case class ListsResponder(
       // this query will give us only the information about the root node.
       statements <- triplestore
                       .query(GetListNodeQuery.build(nodeIri))
-                      .flatMap(_.asExtended)
-                      .map(_.statements)
+                      .flatMap(_.literalsBySubject)
 
       maybeListNode <-
         if (statements.nonEmpty) {
@@ -325,16 +324,16 @@ final case class ListsResponder(
               getChildren(ofNodeIri = nodeIri, shallow = shallow)
 
             node: ListNodeADM = statements.head match {
-                                  case (nodeIri: SubjectV2, propsMap: Map[SmartIri, Seq[LiteralV2]]) =>
+                                  case (nodeIri: SubjectV2, propsMap: LiteralsByProperty) =>
                                     val labels: Seq[StringLiteralV2] = propsMap
-                                      .getOrElse(SmartIris.Rdfs.Label, Seq.empty[StringLiteralV2])
+                                      .getOrElse(KnownIris.Rdfs.Label, Seq.empty[StringLiteralV2])
                                       .map(_.asInstanceOf[StringLiteralV2])
                                     val comments: Seq[StringLiteralV2] = propsMap
-                                      .getOrElse(SmartIris.Rdfs.Comment, Seq.empty[StringLiteralV2])
+                                      .getOrElse(KnownIris.Rdfs.Comment, Seq.empty[StringLiteralV2])
                                       .map(_.asInstanceOf[StringLiteralV2])
 
                                     val attachedToProjectOption: Option[IRI] =
-                                      propsMap.get(SmartIris.KnoraBase.AttachedToProject) match {
+                                      propsMap.get(KnownIris.KnoraBase.AttachedToProject) match {
                                         case Some(iris: Seq[LiteralV2]) =>
                                           iris.headOption match {
                                             case Some(iri: IriLiteralV2) => Some(iri.value)
@@ -348,7 +347,7 @@ final case class ListsResponder(
                                       }
 
                                     val hasRootNodeOption: Option[IRI] =
-                                      propsMap.get(SmartIris.KnoraBase.HasRootNode) match {
+                                      propsMap.get(KnownIris.KnoraBase.HasRootNode) match {
                                         case Some(iris: Seq[LiteralV2]) =>
                                           iris.headOption match {
                                             case Some(iri: IriLiteralV2) => Some(iri.value)
@@ -362,7 +361,7 @@ final case class ListsResponder(
                                       }
 
                                     val isRootNode: Boolean =
-                                      propsMap.get(SmartIris.KnoraBase.IsRootNode) match {
+                                      propsMap.get(KnownIris.KnoraBase.IsRootNode) match {
                                         case Some(values: Seq[LiteralV2]) =>
                                           values.headOption match {
                                             case Some(value: BooleanLiteralV2) => value.value
@@ -377,7 +376,7 @@ final case class ListsResponder(
                                       }
 
                                     val positionOption: Option[Int] = propsMap
-                                      .get(SmartIris.KnoraBase.ListNodePosition)
+                                      .get(KnownIris.KnoraBase.ListNodePosition)
                                       .map(_.head.asInstanceOf[IntLiteralV2].value)
 
                                     if (isRootNode) {
@@ -389,7 +388,7 @@ final case class ListsResponder(
                                           ),
                                         ),
                                         name = propsMap
-                                          .get(SmartIris.KnoraBase.ListNodeName)
+                                          .get(KnownIris.KnoraBase.ListNodeName)
                                           .map(_.head.asInstanceOf[StringLiteralV2].value),
                                         labels = StringLiteralSequenceV2(labels.toVector),
                                         comments = StringLiteralSequenceV2(comments.toVector),
@@ -399,7 +398,7 @@ final case class ListsResponder(
                                       ListChildNodeADM(
                                         id = nodeIri.toString,
                                         name = propsMap
-                                          .get(SmartIris.KnoraBase.ListNodeName)
+                                          .get(KnownIris.KnoraBase.ListNodeName)
                                           .map(_.head.asInstanceOf[StringLiteralV2].value),
                                         labels = StringLiteralSequenceV2(labels.toVector),
                                         comments = StringLiteralSequenceV2(comments.toVector),
@@ -444,36 +443,36 @@ final case class ListsResponder(
      *                   of SPARQL query results representing that node's children.
      * @return a [[ListChildNodeADM]].
      */
-    def createChildNode(nodeIri: IRI, statements: Seq[(SubjectV2, Map[SmartIri, Seq[LiteralV2]])]): ListChildNodeADM = {
-      val propsMap: Map[SmartIri, Seq[LiteralV2]] = statements.filter(_._1 == IriSubjectV2(nodeIri)).head._2
+    def createChildNode(nodeIri: IRI, statements: Seq[(SubjectV2, LiteralsByProperty)]): ListChildNodeADM = {
+      val propsMap: LiteralsByProperty = statements.filter(_._1 == IriSubjectV2(nodeIri)).head._2
 
       val hasRootNode: IRI = propsMap
         .getOrElse(
-          SmartIris.KnoraBase.HasRootNode,
+          KnownIris.KnoraBase.HasRootNode,
           throw InconsistentRepositoryDataException(s"Required hasRootNode property missing for list node $nodeIri."),
         )
         .head
         .toString
 
       val nameOption = propsMap
-        .get(SmartIris.KnoraBase.ListNodeName)
+        .get(KnownIris.KnoraBase.ListNodeName)
         .map(_.head.asInstanceOf[StringLiteralV2].value)
 
       val labels: Seq[StringLiteralV2] = propsMap
-        .getOrElse(SmartIris.Rdfs.Label, Seq.empty[StringLiteralV2])
+        .getOrElse(KnownIris.Rdfs.Label, Seq.empty[StringLiteralV2])
         .map(_.asInstanceOf[StringLiteralV2])
       val comments: Seq[StringLiteralV2] = propsMap
-        .getOrElse(SmartIris.Rdfs.Comment, Seq.empty[StringLiteralV2])
+        .getOrElse(KnownIris.Rdfs.Comment, Seq.empty[StringLiteralV2])
         .map(_.asInstanceOf[StringLiteralV2])
 
       val positionOption: Option[Int] = propsMap
-        .get(SmartIris.KnoraBase.ListNodePosition)
+        .get(KnownIris.KnoraBase.ListNodePosition)
         .map(_.head.asInstanceOf[IntLiteralV2].value)
       val position = positionOption.getOrElse(
         throw InconsistentRepositoryDataException(s"Required position property missing for list node $nodeIri."),
       )
 
-      val children: Seq[ListChildNodeADM] = propsMap.get(SmartIris.KnoraBase.HasSubListNode) match {
+      val children: Seq[ListChildNodeADM] = propsMap.get(KnownIris.KnoraBase.HasSubListNode) match {
         case Some(iris: Seq[LiteralV2]) =>
           if (!shallow) {
             // if not shallow then get the children of this node
@@ -502,12 +501,12 @@ final case class ListsResponder(
     for {
       statements <- triplestore
                       .query(GetListNodeWithChildrenQuery.build(ofNodeIri))
-                      .flatMap(_.asExtended)
-                      .map(_.statements.toList)
+                      .flatMap(_.literalsBySubject)
+                      .map(_.toList)
 
       startNodePropsMap = statements.filter(_._1 == IriSubjectV2(ofNodeIri.value)).head._2
 
-      children = startNodePropsMap.get(SmartIris.KnoraBase.HasSubListNode) match {
+      children = startNodePropsMap.get(KnownIris.KnoraBase.HasSubListNode) match {
                    case Some(iris: Seq[LiteralV2]) =>
                      iris.map { iri =>
                        createChildNode(iri.toString, statements)
@@ -576,9 +575,8 @@ final case class ListsResponder(
       (newPosition, rootNodeIri) = positionAndNode
 
       // check the custom IRI; if not given, create an unused IRI
-      customListIri   = id.map(_.value).map(_.toSmartIri)
       newListNodeIri <- iriService
-                          .checkOrCreateEntityIri(customListIri, ListIri.makeNew(project).value)
+                          .checkOrCreateEntityIri(id.map(_.value), ListIri.makeNew(project).value)
                           .map(ListIri.unsafeFrom)
 
       // Create the new list node depending on type

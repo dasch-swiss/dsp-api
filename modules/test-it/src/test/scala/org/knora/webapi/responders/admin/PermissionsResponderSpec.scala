@@ -17,29 +17,31 @@ import dsp.errors.DuplicateValueException
 import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.*
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.sharedtestdata.*
 import org.knora.webapi.sharedtestdata.SharedPermissionsTestData.*
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
+import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermission
+import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermission.DefaultObjectAccessPermissionPart
+import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermission.ForWhat
 import org.knora.webapi.slice.admin.domain.model.GroupIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.PermissionIri
+import org.knora.webapi.slice.admin.domain.service.DefaultObjectAccessPermissionService
 import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.api.admin.PermissionEndpointsRequests.ChangeDoapRequest
 import org.knora.webapi.slice.api.admin.service.PermissionRestService
 import org.knora.webapi.slice.common.api.TestCandidates
+import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class PermissionsResponderSpec extends E2EZSpec {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val permissionResponder   = ZIO.serviceWithZIO[PermissionsResponder]
   private val permissionRestService = ZIO.serviceWithZIO[PermissionRestService]
@@ -505,7 +507,7 @@ class PermissionsResponderSpec extends E2EZSpec {
           actual <- permissionResponder(
                       _.newResourceDefaultObjectAccessPermissions(
                         incunabulaProjectIri,
-                        SharedOntologyTestDataADM.INCUNABULA_BOOK_RESOURCE_CLASS.toSmartIri,
+                        ClassIri.unsafeFrom(SharedOntologyTestDataADM.INCUNABULA_BOOK_RESOURCE_CLASS),
                         incunabulaProjectAdminUser,
                       ),
                     )
@@ -522,7 +524,7 @@ class PermissionsResponderSpec extends E2EZSpec {
           actual <- permissionResponder(
                       _.newResourceDefaultObjectAccessPermissions(
                         incunabulaProjectIri,
-                        SharedOntologyTestDataADM.INCUNABULA_PAGE_RESOURCE_CLASS.toSmartIri,
+                        ClassIri.unsafeFrom(SharedOntologyTestDataADM.INCUNABULA_PAGE_RESOURCE_CLASS),
                         incunabulaProjectAdminUser,
                       ),
                     )
@@ -537,8 +539,8 @@ class PermissionsResponderSpec extends E2EZSpec {
           actual <- permissionResponder(
                       _.newValueDefaultObjectAccessPermissions(
                         anythingProjectIri,
-                        "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
-                        "http://www.knora.org/ontology/0001/anything#hasInterval".toSmartIri,
+                        ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
+                        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInterval"),
                         anythingUser2,
                       ),
                     )
@@ -553,7 +555,7 @@ class PermissionsResponderSpec extends E2EZSpec {
           actual <- permissionResponder(
                       _.newResourceDefaultObjectAccessPermissions(
                         anythingProjectIri,
-                        "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+                        ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
                         anythingUser2,
                       ),
                     )
@@ -570,8 +572,8 @@ class PermissionsResponderSpec extends E2EZSpec {
           actual <- permissionResponder(
                       _.newValueDefaultObjectAccessPermissions(
                         projectIri = anythingProjectIri,
-                        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
-                        propertyIri = "http://www.knora.org/ontology/0001/anything#hasText".toSmartIri,
+                        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
+                        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText"),
                         targetUser = anythingUser1,
                       ),
                     )
@@ -584,8 +586,8 @@ class PermissionsResponderSpec extends E2EZSpec {
           actual <- permissionResponder(
                       _.newValueDefaultObjectAccessPermissions(
                         anythingProjectIri,
-                        s"${SharedOntologyTestDataADM.IMAGES_ONTOLOGY_IRI}#bild".toSmartIri,
-                        "http://www.knora.org/ontology/0001/anything#hasText".toSmartIri,
+                        ClassIri.unsafeFrom(s"${SharedOntologyTestDataADM.IMAGES_ONTOLOGY_IRI}#bild"),
+                        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText"),
                         anythingUser2,
                       ),
                     )
@@ -596,58 +598,14 @@ class PermissionsResponderSpec extends E2EZSpec {
         )
       },
       test(
-        "return 'BadRequest' if the supplied resourceClass IRI for DefaultObjectAccessPermissionsStringForPropertyGetADM is not valid",
-      ) {
-        assertZIO(
-          permissionResponder(
-            _.newValueDefaultObjectAccessPermissions(
-              imagesProjectIri,
-              customResourceIRI.toSmartIri,
-              SharedOntologyTestDataADM.IMAGES_TITEL_PROPERTY.toSmartIri,
-              imagesReviewerUser,
-            ),
-          ).exit,
-        )(
-          fails(
-            isSubtype[BadRequestException](
-              hasMessage(
-                equalTo(
-                  s"Invalid resource class IRI: $customResourceIRI",
-                ),
-              ),
-            ),
-          ),
-        )
-      },
-      test(
-        "return 'BadRequest' if the supplied property IRI for DefaultObjectAccessPermissionsStringForPropertyGetADM is not valid",
-      ) {
-        assertZIO(
-          permissionResponder(
-            _.newValueDefaultObjectAccessPermissions(
-              imagesProjectIri,
-              SharedOntologyTestDataADM.IMAGES_BILD_RESOURCE_CLASS.toSmartIri,
-              customValueIRI.toSmartIri,
-              imagesReviewerUser,
-            ),
-          ).exit,
-        )(
-          fails(
-            isSubtype[BadRequestException](
-              hasMessage(equalTo(s"Invalid property IRI: $customValueIRI")),
-            ),
-          ),
-        )
-      },
-      test(
         "return 'BadRequest' if the target user of DefaultObjectAccessPermissionsStringForPropertyGetADM is an Anonymous user",
       ) {
         assertZIO(
           permissionResponder(
             _.newValueDefaultObjectAccessPermissions(
               imagesProjectIri,
-              SharedOntologyTestDataADM.IMAGES_BILD_RESOURCE_CLASS.toSmartIri,
-              SharedOntologyTestDataADM.IMAGES_TITEL_PROPERTY.toSmartIri,
+              ClassIri.unsafeFrom(SharedOntologyTestDataADM.IMAGES_BILD_RESOURCE_CLASS),
+              PropertyIri.unsafeFrom(SharedOntologyTestDataADM.IMAGES_TITEL_PROPERTY),
               anonymousUser,
             ),
           ).exit,
@@ -660,7 +618,7 @@ class PermissionsResponderSpec extends E2EZSpec {
           actual <- permissionResponder(
                       _.newResourceDefaultObjectAccessPermissions(
                         anythingProjectIri,
-                        "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+                        ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
                         rootUser,
                       ),
                     )
@@ -987,6 +945,33 @@ class PermissionsResponderSpec extends E2EZSpec {
           doap.iri == permissionIri,
           doap.forResourceClass.contains(resourceClassIri),
         )
+      },
+      test("return stored IRIs that no longer pass validation as they are when only hasPermissions is updated") {
+        val permissionIri = PermissionIri.unsafeFrom("http://rdfh.ch/permissions/0001/doap-with-old-iris")
+        val oldClass      = "http://www.knora.org/ontology/images#bild"
+        val oldProperty   = "http://www.knora.org/ontology/images#titel"
+        val permission    = PermissionADM.from(Permission.ObjectAccess.View, KnoraGroupRepo.builtIn.KnownUser.id.value)
+        for {
+          parts <- ZIO.fromEither(DefaultObjectAccessPermissionPart.from(Seq(permission)))
+          _     <- ZIO.serviceWithZIO[DefaultObjectAccessPermissionService](
+                 _.save(
+                   DefaultObjectAccessPermission(
+                     permissionIri,
+                     anythingProjectIri,
+                     ForWhat.ResourceClassAndProperty(InternalIri(oldClass), InternalIri(oldProperty)),
+                     Chunk.fromIterable(parts),
+                   ),
+                 ),
+               )
+          actual <- permissionResponder(
+                      _.updateDoap(
+                        permissionIri,
+                        ChangeDoapRequest(hasPermissions = Some(Set(permission))),
+                        UUID.randomUUID(),
+                      ),
+                    )
+          doap = actual.defaultObjectAccessPermission
+        } yield assertTrue(doap.forResourceClass.contains(oldClass), doap.forProperty.contains(oldProperty))
       },
       test("update resource class of a default object access permission, and delete group") {
         val permissionIri    = PermissionIri.unsafeFrom("http://rdfh.ch/permissions/00FF/Q3OMWyFqStGYK8EXmC7KhQ")

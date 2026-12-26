@@ -26,7 +26,6 @@ import org.knora.webapi.slice.admin.domain.repo.KnoraProjectRepoInMemory
 import org.knora.webapi.slice.admin.repo.LicenseRepo
 import org.knora.webapi.slice.admin.repo.service.KnoraGroupRepoInMemory
 import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoInMemory
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoInMemory
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
@@ -85,7 +84,6 @@ class UserPermissionsFromGroupsSpec extends ZIOSpecDefault {
     AdministrativePermissionService.layer,
     AppConfig.layer,
     GroupService.layer,
-    IriConverter.layer,
     IriService.layer,
     KnoraGroupRepoInMemory.layer,
     KnoraGroupService.layer,

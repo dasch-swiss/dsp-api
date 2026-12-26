@@ -30,7 +30,6 @@ import org.knora.webapi.slice.api.admin.GroupsRequests.GroupUpdateRequest
 import org.knora.webapi.slice.api.admin.UsersEndpoints.Requests.UserCreateRequest
 import org.knora.webapi.slice.api.admin.model.ProjectsEndpointsRequestsAndResponses.ProjectCreateRequest
 import org.knora.webapi.slice.common.domain.LanguageCode
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
@@ -458,7 +457,6 @@ class AdminEntityLockSpec extends ZIOSpecDefault {
     AppConfig.layer,
     CacheManager.layer,
     HeldFuseki.withDataLayer,
-    IriConverter.layer,
     IriService.layer,
     KnoraGroupRepoLive.layer,
     KnoraGroupService.layer,

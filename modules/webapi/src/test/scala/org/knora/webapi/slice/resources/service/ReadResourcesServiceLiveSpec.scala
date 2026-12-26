@@ -47,7 +47,6 @@ import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
@@ -384,7 +383,6 @@ class ReadResourcesServiceLiveSpec extends ZIOSpecDefault {
       CacheManager.layer,
       ConstructResponseUtilV2.layer,
       emptyDataset,
-      IriConverter.layer,
       IriService.layer,
       KnoraProjectRepoLive.layer,
       KnoraProjectService.layer,

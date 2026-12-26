@@ -15,10 +15,8 @@ import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.api.v3.export_.ExportService
 import org.knora.webapi.slice.api.v3.export_.FindResourcesService
 import org.knora.webapi.slice.common.service.ArkUrls
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CsvService
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
@@ -30,11 +28,9 @@ object ExportApiModule { self =>
     AssetInfoService &
     ConstructResponseUtilV2 &
     CsvService &
-    IriConverter &
     KnoraProjectService &
     ListsResponder &
     OntologyRepo &
-    SmartIriOntologyRepo &
     ReadResourcesService &
     TriplestoreService
     // format: on

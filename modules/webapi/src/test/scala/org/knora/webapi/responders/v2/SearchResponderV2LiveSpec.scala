@@ -19,7 +19,6 @@ import org.knora.webapi.GoldenTest
 import org.knora.webapi.SchemaRendering
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
@@ -41,10 +40,12 @@ import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.admin.repo.LicenseRepo
 import org.knora.webapi.slice.admin.repo.service.KnoraProjectRepoLive
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.OtelSetup
 import org.knora.webapi.slice.ontology.api.ApiEntityService
@@ -135,7 +136,7 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
 
   private type Deps = AppConfig & ConstructResponseUtilV2 & SmartIriEntityInfoService & QueryTraverser &
     OntologyInferencer & GravsearchTypeInspectionRunner & InferenceOptimizationService & StringFormatter &
-    DefinitionIriConverter & IriConverter & ConstructTransformer & OntologyRepo & Tracing
+    DefinitionIriConverter & ConstructTransformer & OntologyRepo & Tracing
 
   /**
    * The live responder over the anything and incunabula ontologies, whose own triplestore refuses and records every
@@ -227,20 +228,18 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
       ZIO.serviceWithZIO[OntologyCache](_.refreshCache()),
   ) @@ TestAspect.sequential
 
-  private given StringFormatter = TestStringFormatter.instance
-
   private val incunabulaGraph = InternalIri("http://www.knora.org/data/0803/incunabula")
   private val incunabulaBook  =
-    ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri)
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book")
   private val builtInResource =
-    ResourceClassIri.unsafeFrom("http://api.knora.org/ontology/knora-api/v2#Resource".toSmartIri)
+    KnownIris.KnoraBase.Resource
   private val unknownClass =
-    ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0803/incunabula/v2#NoSuchClass".toSmartIri)
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#NoSuchClass")
 
   // Records the data graphs the search ran with; restrictions that match nothing must not run it at all.
   private def withSearchScope(
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
+    limitToResourceClass: Option[ClassRef],
     port: ProjectDataGraphs = projectGraphs,
   ): ZIO[OntologyRepo, Throwable, (String, List[Option[DataGraphs]])] =
     for {
@@ -293,15 +292,10 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
         (result, ran) <- withSearchScope(None, Some(builtInResource))
       } yield assertTrue(result == "searched", ran == List(None))
     },
-    test("leaves the search unscoped for an IRI that is not a class of an ontology of this server") {
-      val iris = List(
-        "http://xmlns.com/foaf/0.1/Person",
-        "http://0.0.0.0:3333/ontology/0803/incunabula/v2",
-        "http://rdfh.ch/0803/c5058f3a",
-      )
-      ZIO
-        .foreach(iris)(iri => withSearchScope(None, Some(ResourceClassIri.unsafeFrom(iri))))
-        .map(results => assertTrue(results.forall(_ == ("searched", List(None)))))
+    test("leaves the search unscoped for a class of an external vocabulary") {
+      for {
+        (result, ran) <- withSearchScope(None, Some(ExternalIri.unsafeFrom("http://xmlns.com/foaf/0.1/Person")))
+      } yield assertTrue(result == "searched", ran == List(None))
     },
     test("leaves the search unscoped for a class the ontology cache does not know") {
       for {
@@ -413,7 +407,6 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     GravsearchTypeInspectionRunner.layer,
     InferenceOptimizationService.layer,
     InferringGravsearchTypeInspector.layer,
-    IriConverter.layer,
     IriService.layer,
     KnoraProjectRepoLive.layer,
     KnoraProjectService.layer,
