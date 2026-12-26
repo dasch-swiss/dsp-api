@@ -10,6 +10,7 @@ import zio.*
 import zio.json.ast.*
 import zio.test.*
 
+import java.time.Instant
 import java.util.UUID
 import scala.annotation.unused
 import scala.collection.SortedSet
@@ -35,12 +36,14 @@ import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.resources.repo.service.ActiveValue
+import org.knora.webapi.slice.resources.repo.service.DeletedValue
 import org.knora.webapi.slice.resources.repo.service.ResourceModel.ActiveResource
 import org.knora.webapi.slice.resources.repo.service.ResourcesRepo
 import org.knora.webapi.slice.resources.repo.service.ValueModel
 import org.knora.webapi.slice.resources.repo.service.ValueRepo
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ValuesEraseSpec extends E2EZSpec {
@@ -127,6 +130,73 @@ class ValuesEraseSpec extends E2EZSpec {
           )
       } yield assertTrue(diffMatches).label(diff.mkString("\n"))
     },
+    test("erasing the history of a LinkValue keeps the link") {
+      for {
+        res1         <- TestHelper.createResource
+        res2         <- TestHelper.createResource
+        val1         <- TestHelper.createLinkValue(res1, res2, Some("first"))
+        val2         <- TestHelper.updateLinkValue(val1, res1, res2, "second")
+        val3         <- TestHelper.updateLinkValue(val2, res1, res2, "third")
+        _            <- TestHelper.eraseLinkValueHistory(val3, res1)
+        previous     <- ZIO.foreach(List(val1, val2))(v => TestHelper.findValue(v.iri)).map(_.flatten)
+        current      <- TestHelper.findValue(val3.iri)
+        linksToRes2  <- TestHelper.countDirectLinks(res1, res2)
+        reachableOld <- TestHelper.findAllPrevious(val3.iri)
+      } yield assertTrue(previous.isEmpty, reachableOld.isEmpty, current.isDefined, linksToRes2 == 1)
+    },
+    test("erasing a deleted LinkValue keeps the link that was created again") {
+      for {
+        res1        <- TestHelper.createResource
+        res2        <- TestHelper.createResource
+        val1        <- TestHelper.createLinkValue(res1, res2, Some("first"))
+        _           <- TestHelper.deleteLinkValue(val1, res1)
+        deleted     <- TestHelper.findDeletedLinkValue(res1)
+        recreated   <- TestHelper.createLinkValue(res1, res2, Some("again"))
+        _           <- TestHelper.eraseLinkValue(deleted, res1)
+        old         <- ZIO.foreach(List(val1.iri, deleted.iri))(TestHelper.findValue).map(_.flatten)
+        current     <- TestHelper.findValue(recreated.iri)
+        linksToRes2 <- TestHelper.countDirectLinks(res1, res2)
+      } yield assertTrue(old.isEmpty, current.isDefined, linksToRes2 == 1)
+    },
+    test("erasing the current LinkValue removes the link, although a deleted one describes the same link") {
+      for {
+        res1        <- TestHelper.createResource
+        res2        <- TestHelper.createResource
+        val1        <- TestHelper.createLinkValue(res1, res2, Some("first"))
+        _           <- TestHelper.deleteLinkValue(val1, res1)
+        deleted     <- TestHelper.findDeletedLinkValue(res1)
+        recreated   <- TestHelper.createLinkValue(res1, res2, Some("again"))
+        edited      <- TestHelper.updateLinkValue(recreated, res1, res2, "edited")
+        _           <- TestHelper.eraseLinkValue(edited, res1)
+        erased      <- ZIO.foreach(List(recreated, edited))(v => TestHelper.findValue(v.iri)).map(_.flatten)
+        kept        <- TestHelper.findValue(deleted.iri)
+        linksToRes2 <- TestHelper.countDirectLinks(res1, res2)
+      } yield assertTrue(erased.isEmpty, kept.isDefined, linksToRes2 == 0)
+    },
+    test("erasing a LinkValue that names another property removes the link") {
+      for {
+        res1        <- TestHelper.createResource
+        res2        <- TestHelper.createResource
+        link        <- TestHelper.createLinkValue(res1, res2)
+        _           <- TestHelper.describeWithOtherProperty(link.iri)
+        _           <- TestHelper.eraseLinkValue(link, res1)
+        erased      <- TestHelper.findValue(link.iri)
+        linksToRes2 <- TestHelper.countDirectLinks(res1, res2)
+      } yield assertTrue(erased.isEmpty, linksToRes2 == 0)
+    },
+    test("erasing a deleted LinkValue keeps the link of a current one that names another property") {
+      for {
+        res1        <- TestHelper.createResource
+        res2        <- TestHelper.createResource
+        first       <- TestHelper.createLinkValue(res1, res2)
+        _           <- TestHelper.deleteLinkValue(first, res1)
+        deleted     <- TestHelper.findDeletedLinkValue(res1)
+        current     <- TestHelper.createLinkValue(res1, res2)
+        _           <- TestHelper.describeWithOtherProperty(current.iri)
+        _           <- TestHelper.eraseLinkValue(deleted, res1)
+        linksToRes2 <- TestHelper.countDirectLinks(res1, res2)
+      } yield assertTrue(linksToRes2 == 1)
+    },
     test("erase a TextValue with standoff without links") {
       def createAndErase(withUpdate: Boolean) =
         for {
@@ -177,6 +247,28 @@ class ValuesEraseSpec extends E2EZSpec {
       } yield assertTrue(
         eraseResult.left.toOption.map(_.getMessage) == Some("Erasing standoff text values with links is not supported"),
       )
+    },
+    test("editing the comment of a LinkValue keeps its position") {
+      for {
+        res1   <- TestHelper.createResource
+        res2   <- TestHelper.createResource
+        res3   <- TestHelper.createResource
+        _      <- TestHelper.createLinkValue(res1, res2)
+        second <- TestHelper.createLinkValue(res1, res3)
+        edited <- TestHelper.updateLinkValue(second, res1, res3, "edited")
+        before <- TestHelper.objectsOf(second.iri, "valueHasOrder")
+        after  <- TestHelper.objectsOf(edited.iri, "valueHasOrder")
+      } yield assertTrue(before == Set("1"), after == Set("1"))
+    },
+    test("editing the comment of a LinkValue takes a custom creation date") {
+      val customDate = Instant.parse("2100-01-01T00:00:00Z")
+      for {
+        res1   <- TestHelper.createResource
+        res2   <- TestHelper.createResource
+        link   <- TestHelper.createLinkValue(res1, res2)
+        edited <- TestHelper.updateLinkValue(link, res1, res2, "edited", Some(customDate))
+        stored <- TestHelper.objectsOf(edited.iri, "valueCreationDate")
+      } yield assertTrue(stored.map(Instant.parse) == Set(customDate))
     },
     test("erasing a soft-deleted value") {
       for {
@@ -296,6 +388,7 @@ final case class TestHelper(
     resource: ActiveResource,
     linkedResource: ActiveResource,
     newComment: String,
+    creationDate: Option[Instant] = None,
   ): ZIO[Any, Throwable, ActiveValue] =
     val hasOtherThingValue = resource.ontologyIri.makeProperty("hasOtherThingValue")
     val update             = UpdateValueContentV2(
@@ -304,6 +397,7 @@ final case class TestHelper(
       hasOtherThingValue.toComplexSchema,
       value.iri,
       LinkValueContentV2(ApiV2Complex, linkedResource.iri, comment = Some(newComment)),
+      valueCreationDate = creationDate,
     )
     for {
       response <- valuesResponder.updateValueV2(update, rootUser, UUID.randomUUID())
@@ -471,7 +565,7 @@ final case class TestHelper(
       _ <- valuesResponder.eraseValue(erase, rootUser, project)
     } yield ()
 
-  def eraseLinkValue(value: ActiveValue, resource: ActiveResource): ZIO[Any, Throwable, Unit] =
+  def eraseLinkValue(value: ValueModel, resource: ActiveResource): ZIO[Any, Throwable, Unit] =
     val erase = EraseValueV2(
       resource.iri,
       resource.resourceClassIri,
@@ -537,6 +631,34 @@ final case class TestHelper(
       _       <- valuesResponder.deleteValueV2(delete, rootUser)
       deleted <- valueRepo.findById(value.iri).someOrFail(IllegalStateException("Deleted value not found"))
     } yield deleted
+
+  def findDeletedLinkValue(resource: ActiveResource): Task[DeletedValue] =
+    for {
+      values  <- resourceRepo.findValues(resource.iri)
+      iris     = values.getOrElse(resource.ontologyIri.makeProperty("hasOtherThingValue"), Seq.empty)
+      deleted <- ZIO.foreach(iris)(valueRepo.findDeletedById).map(_.flatten)
+      value   <- ZIO.fromOption(deleted.headOption).orElseFail(IllegalStateException("Deleted link value not found"))
+    } yield value
+
+  def objectsOf(valueIri: ValueIri, knoraBaseProperty: String): Task[Set[String]] =
+    getProjectTriples().map(_.toSet.collect {
+      case (s, p, o) if s == valueIri.value && p == s"http://www.knora.org/ontology/knora-base#$knoraBaseProperty" => o
+    })
+
+  def describeWithOtherProperty(linkValue: ValueIri): Task[Unit] =
+    val predicate = "http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate"
+    triplestoreService.query(
+      Update(
+        s"""DELETE { GRAPH ?g { <${linkValue.value}> <$predicate> ?p } }
+           |INSERT { GRAPH ?g { <${linkValue.value}> <$predicate> <http://www.knora.org/ontology/knora-base#isSequenceOf> } }
+           |WHERE { GRAPH ?g { <${linkValue.value}> <$predicate> ?p } }""".stripMargin,
+      ),
+    )
+
+  def countDirectLinks(from: ActiveResource, to: ActiveResource): Task[Int] =
+    getProjectTriples().map(_.count { case (s, p, o) =>
+      s == from.iri.value && p == "http://www.knora.org/ontology/0001/anything#hasOtherThing" && o == to.iri.value
+    })
 
   val shortcode   = Shortcode.unsafeFrom("0001")
   val ontologyIri = OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything".toSmartIri)
@@ -616,10 +738,11 @@ object TestHelper {
     resource: ActiveResource,
     linkedResource: ActiveResource,
     newComment: String,
+    creationDate: Option[Instant] = None,
   ): ZIO[TestHelper, Throwable, ActiveValue] =
-    ZIO.serviceWithZIO[TestHelper](_.updateLinkValue(value, resource, linkedResource, newComment))
+    ZIO.serviceWithZIO[TestHelper](_.updateLinkValue(value, resource, linkedResource, newComment, creationDate))
 
-  def eraseLinkValue(value: ActiveValue, resource: ActiveResource): ZIO[TestHelper, Throwable, Unit] =
+  def eraseLinkValue(value: ValueModel, resource: ActiveResource): ZIO[TestHelper, Throwable, Unit] =
     ZIO.serviceWithZIO[TestHelper](_.eraseLinkValue(value, resource))
 
   def eraseLinkValueHistory(value: ActiveValue, resource: ActiveResource): ZIO[TestHelper, Throwable, Unit] =
@@ -633,6 +756,18 @@ object TestHelper {
 
   def deleteIntegerValue(value: ActiveValue, resource: ActiveResource): ZIO[TestHelper, Throwable, ValueModel] =
     ZIO.serviceWithZIO[TestHelper](_.deleteIntegerValue(value, resource))
+
+  def findDeletedLinkValue(resource: ActiveResource): ZIO[TestHelper, Throwable, DeletedValue] =
+    ZIO.serviceWithZIO[TestHelper](_.findDeletedLinkValue(resource))
+
+  def objectsOf(valueIri: ValueIri, knoraBaseProperty: String): ZIO[TestHelper, Throwable, Set[String]] =
+    ZIO.serviceWithZIO[TestHelper](_.objectsOf(valueIri, knoraBaseProperty))
+
+  def describeWithOtherProperty(linkValue: ValueIri): ZIO[TestHelper, Throwable, Unit] =
+    ZIO.serviceWithZIO[TestHelper](_.describeWithOtherProperty(linkValue))
+
+  def countDirectLinks(from: ActiveResource, to: ActiveResource): ZIO[TestHelper, Throwable, Int] =
+    ZIO.serviceWithZIO[TestHelper](_.countDirectLinks(from, to))
 
   def deleteLinkValue(value: ActiveValue, resource: ActiveResource): ZIO[TestHelper, Throwable, ValueModel] =
     ZIO.serviceWithZIO[TestHelper](_.deleteLinkValue(value, resource))

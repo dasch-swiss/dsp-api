@@ -43,6 +43,7 @@ import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.domain.service.LiftDescriptionPropertyService
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.resources.service.LinksToErasedResourcesService
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
 import org.knora.webapi.slice.resources.service.ValueHasXmlBackfillService
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -74,6 +75,7 @@ object AdminApiModule { self =>
       ProjectEraseService &
       ProjectExportService &
       ProjectService &
+      LinksToErasedResourcesService &
       StandoffLinkRefCountService &
       Tracing &
       TriplestoreService &
