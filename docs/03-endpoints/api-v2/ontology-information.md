@@ -1865,6 +1865,7 @@ If it succeeds the request will effectively replace all direct cardinalities of 
 That is, it removes all the cardinalities from the class and replaces them with the submitted cardinalities. 
 Meaning that, if no cardinalities are submitted (i.e. the request contains no `rdfs:subClassOf`), 
 the class is left with no cardinalities.
+A property that is used in data must be part of the request, see the checks below.
 
 The request will fail if any of the "Pre-Update Checks" fails. 
 A partial update of the ontology will not be performed.
@@ -1880,6 +1881,12 @@ A partial update of the ontology will not be performed.
 - _Consistency Check with existing data_
     - Given that instances of the class or any of its subclasses exist,
       then these instances are checked if they conform to the given cardinality.
+    - A property that has a cardinality on the class can only be left out of the request
+      if no instance of the class or any of its subclasses uses it,
+      or if the class still inherits a cardinality for it from a super-class.
+      Except for the inherited case, this is the rule for
+      [deleting a single cardinality](#delete-a-single-cardinality-from-a-class).
+      For a link property, it is enough to submit or leave out the link property itself.
 
 !!! note "Subproperty handling for cardinality pre-update checks"
     The Pre-Update check does not take into account any `subproperty` relations between the properties. 
@@ -1985,6 +1992,10 @@ Success:
 ```
 
 Both query parameters are required; a request without one of them gets _400 Bad Request_.
+
+This request checks one submitted cardinality. To check whether a property that the class does not inherit can be left
+out, use `candeletecardinalities`, see
+[Delete a single cardinality from a class](#delete-a-single-cardinality-from-a-class).
 
 The check requires a system or project administrator of the class's project: anonymous callers get _401 Unauthorized_, and a class in a built-in ontology gets _400 Bad Request_.
 

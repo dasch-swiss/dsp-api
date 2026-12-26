@@ -127,6 +127,17 @@ If a script gets this answer, send a node of the list that the property names, o
 
 For more information, see [Creating a List Value](../03-endpoints/api-v2/editing-values.md#creating-a-list-value).
 
+### v41 to v42: Replacing the cardinalities of a class
+
+`PUT /v2/ontologies/cardinalities` answers `400 Bad Request` if the request leaves out a property
+that resources of the class, or of one of its subclasses, use.
+Before, the property was removed from the class although there were values for it.
+
+Submit all properties that the class is to keep.
+Leaving out a property that is not used in data still removes it, and so does submitting no properties
+for a class without data.
+See [the ontology documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.
