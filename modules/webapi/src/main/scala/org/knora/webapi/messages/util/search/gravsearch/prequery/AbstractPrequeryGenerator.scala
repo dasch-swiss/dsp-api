@@ -28,6 +28,7 @@ import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.search.DataGraphs
+import org.knora.webapi.slice.search.QueriedEntity
 import org.knora.webapi.slice.search.QueryIri
 import org.knora.webapi.slice.search.SparqlIri
 import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
@@ -314,14 +315,17 @@ abstract class AbstractPrequeryGenerator(
    */
   private def generateStatementsForLinkValue(
     linkSource: Entity[SparqlIri],
-    linkPred: Entity[SparqlIri],
+    linkPred: QueryVariable | PropertyIri,
     linkTarget: Entity[SparqlIri],
   ): Seq[StatementPattern[SparqlIri]] = {
     // Generate a variable name representing the link value
     val linkValueObjVar: QueryVariable = SparqlTransformer.createUniqueVariableFromStatementForLinkValue(
       baseStatement = StatementPattern(
         subj = linkSource,
-        pred = linkPred,
+        pred = linkPred match {
+          case variable: QueryVariable => variable
+          case property: PropertyIri   => IriRef(property)
+        },
         obj = linkTarget,
       ),
     )
@@ -333,19 +337,10 @@ abstract class AbstractPrequeryGenerator(
         // in case FILTER patterns are given restricting the linking property's possible IRIs, the same variable will recreated when processing FILTER patterns
         createLinkValuePropertyVariableFromLinkingPropertyVariable(linkingPropQueryVar)
 
-      case propIri: IriRef[SparqlIri] =>
+      case property: PropertyIri =>
         // convert the given linking property IRI to the corresponding link value property IRI
         // only matches the linking property's link value
-        propIri.iri match {
-          case property: PropertyIri => IriRef(property.toLinkValueProperty)
-          case other                 =>
-            throw DataConversionException(s"IRI $other is not a Knora entity IRI, so it cannot be a link property IRI")
-        }
-
-      case literal: XsdLiteral[SparqlIri] =>
-        throw GravsearchException(s"literal ${literal.asText} cannot be used as a predicate")
-
-      case other => throw GravsearchException(s"${other.asText} cannot be used as a predicate")
+        IriRef(property.toLinkValueProperty)
     }
 
     // Add statements that represent the link value's properties for the given linking property.
@@ -451,11 +446,20 @@ abstract class AbstractPrequeryGenerator(
             )
         }
 
+        val linkPred = statementPattern.pred match {
+          case variable: QueryVariable          => variable
+          case IriRef(entity: QueriedEntity, _) => entity.asProperty
+          case other                            =>
+            throw GravsearchException(
+              s"${other.asText} cannot be used between two resources, because it is not a link property",
+            )
+        }
+
         // Generate statement patterns to match the link value.
         val linkStatement       = toSparqlIris(statementPattern)
         val linkValueStatements = generateStatementsForLinkValue(
           linkSource = linkStatement.subj,
-          linkPred = linkStatement.pred,
+          linkPred = linkPred,
           linkTarget = linkStatement.obj,
         )
 
@@ -2288,11 +2292,11 @@ abstract class AbstractPrequeryGenerator(
           throw GravsearchException(s"The third argument of ${functionIri.asText} must represent a knora-api:Resource")
       }
 
-    val hasStandoffLinkToIriRef = IriRef(KnownIris.KnoraBase.HasStandoffLinkTo)
+    val hasStandoffLinkTo = KnownIris.KnoraBase.HasStandoffLinkTo
 
     // Generate statements linking the source resource and the standoff tag to the target resource.
     val linkStatements = Seq(
-      StatementPattern(subj = linkSource, pred = hasStandoffLinkToIriRef, obj = linkTarget),
+      StatementPattern(subj = linkSource, pred = IriRef(hasStandoffLinkTo), obj = linkTarget),
       StatementPattern(
         subj = standoffTagVar,
         pred = IriRef(KnownIris.KnoraBase.StandoffTagHasLink),
@@ -2303,7 +2307,7 @@ abstract class AbstractPrequeryGenerator(
     // Generate statements matching the link value that describes the standoff link between the source and target resources.
     val statementsForLinkValue: Seq[StatementPattern[SparqlIri]] = generateStatementsForLinkValue(
       linkSource = linkSource,
-      linkPred = hasStandoffLinkToIriRef,
+      linkPred = hasStandoffLinkTo,
       linkTarget = linkTarget,
     )
 
