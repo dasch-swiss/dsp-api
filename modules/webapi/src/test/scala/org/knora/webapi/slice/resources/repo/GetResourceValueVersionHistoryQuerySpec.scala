@@ -45,6 +45,11 @@ class GetResourceValueVersionHistoryQuerySpec extends ZIOSpecDefault {
              |  {
              |    ?valueObject knora-base:valueCreationDate ?versionDate .
              |    ?valueObject knora-base:attachedToUser ?author .
+             |    FILTER NOT EXISTS {
+             |      ?valueObject a knora-base:LinkValue ;
+             |        knora-base:deleteDate ?versionDate ;
+             |        knora-base:deletedBy ?deletedBy .
+             |    }
              |  } UNION {
              |    ?valueObject knora-base:deleteDate ?versionDate .
              |    ?valueObject knora-base:deletedBy ?author .
@@ -73,6 +78,11 @@ class GetResourceValueVersionHistoryQuerySpec extends ZIOSpecDefault {
              |  {
              |    ?valueObject knora-base:valueCreationDate ?versionDate .
              |    ?valueObject knora-base:attachedToUser ?author .
+             |    FILTER NOT EXISTS {
+             |      ?valueObject a knora-base:LinkValue ;
+             |        knora-base:deleteDate ?versionDate ;
+             |        knora-base:deletedBy ?deletedBy .
+             |    }
              |  } UNION {
              |    ?valueObject knora-base:deleteDate ?versionDate .
              |    ?valueObject knora-base:deletedBy ?author .
@@ -106,6 +116,11 @@ class GetResourceValueVersionHistoryQuerySpec extends ZIOSpecDefault {
              |  {
              |    ?valueObject knora-base:valueCreationDate ?versionDate .
              |    ?valueObject knora-base:attachedToUser ?author .
+             |    FILTER NOT EXISTS {
+             |      ?valueObject a knora-base:LinkValue ;
+             |        knora-base:deleteDate ?versionDate ;
+             |        knora-base:deletedBy ?deletedBy .
+             |    }
              |  } UNION {
              |    ?valueObject knora-base:deleteDate ?versionDate .
              |    ?valueObject knora-base:deletedBy ?author .
