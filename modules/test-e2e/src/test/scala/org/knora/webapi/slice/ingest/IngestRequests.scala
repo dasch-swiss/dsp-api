@@ -24,7 +24,7 @@ import org.knora.webapi.testservices.TestApiClient
 /** Raw requests to the `/ingest/` routes, which take a bearer token with ingest's scopes and stream their bodies. */
 object IngestRequests {
 
-  private def url(path: String) = ZIO.serviceWith[KnoraApi](api => Uri.unsafeParse(api.externalKnoraApiBaseUrl + path))
+  private def url(path: String) = ZIO.serviceWith[KnoraApi](api => Uri.unsafeParse(api.internalKnoraApiBaseUrl + path))
 
   /** Sends `method path` as `user` (anonymous for `None`), with `body` if given, and returns the response. */
   def send(

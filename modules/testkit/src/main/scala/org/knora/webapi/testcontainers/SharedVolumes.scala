@@ -23,7 +23,7 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 
 object SharedVolumes {
 
-  type Volumes = Images & Temp
+  type Volumes = Images & Storage
 
   final case class Images private (hostPath: String) extends AnyVal
 
@@ -107,10 +107,11 @@ object SharedVolumes {
       }
   }
 
-  final case class Temp private (hostPath: String) extends AnyVal
-  object Temp {
-    val layer: ULayer[Temp] = ZLayer.succeed(Temp(System.getProperty("java.io.tmpdir")))
+  final case class Storage private (hostPath: String) extends AnyVal
+  object Storage {
+    val layer: ULayer[Storage] =
+      ZLayer.succeed(Storage((Path(System.getProperty("java.io.tmpdir")) / "webapi_tmp").toString))
   }
 
-  val layer: ULayer[Images & Temp] = Images.layer ++ Temp.layer
+  val layer: ULayer[Images & Storage] = Images.layer ++ Storage.layer
 }

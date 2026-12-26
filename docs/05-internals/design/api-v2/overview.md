@@ -106,10 +106,11 @@ import org.knora.webapi.messages.{SmartIri, StringFormatter}
 import org.knora.webapi.messages.IriConversions.*
 ```
 
-Ensure that an implicit instance of `StringFormatter` is in scope:
+Ensure that an implicit instance of `StringFormatter` is in scope. A service gets it injected through its
+`ZLayer`, other code takes it as a parameter:
 
 ```scala
-implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
+final class MyService(triplestore: TriplestoreService)(implicit stringFormatter: StringFormatter)
 ```
 
 Then, if `iriStr` is a string representing an IRI, you can can convert
@@ -118,6 +119,17 @@ it to a `SmartIri` like this:
 ```scala
 val iri: SmartIri = iriStr.toSmartIri
 ```
+
+For a fixed IRI of a built-in ontology or of a standard vocabulary, use the ready `SmartIri` in
+`SmartIris`, which needs no `StringFormatter`:
+
+```scala
+import org.knora.webapi.messages.SmartIris
+val isDeleted: SmartIri = SmartIris.KnoraBase.IsDeleted
+```
+
+If the constant is missing there, add it, built from the string in `OntologyConstants` (or, for
+`salsah-gui`, in `dsp.constants.SalsahGui`).
 
 If the IRI came from a request, use this method to throw a specific
 exception if the IRI is invalid:
@@ -140,13 +152,12 @@ conversion is not performed in the other direction (external to
 internal), since this would require knowledge of the context in which
 the IRI is being used.
 
-The performance penalty for using a `SmartIri` instead of a string is
-very small. Instances are automatically cached once they are
-constructed. Parsing and caching a `SmartIri` instance takes about 10-20
-µs, and retrieving a cached `SmartIri` takes about 1 µs.
+Parsing is not cached: `toSmartIri` parses the string on every call. Code that meets the same few IRIs many times, such as
+the predicates of a large query result, should parse each distinct IRI once. A `SmartIri` keeps its converted forms, so
+calling `toOntologySchema` again on the same instance costs nothing.
 
 There is no advantage to using `SmartIri` for data IRIs, since they are
-not schema-specific (and are not cached). If a data IRI has been
+not schema-specific. If a data IRI has been
 received from a client request, it is better just to validate it using
 `StringFormatter.validateAndEscapeIri`.
 
@@ -154,22 +165,22 @@ received from a client request, it is better just to validate it using
 
 The smart IRI implementation, `SmartIriImpl`, is nested in the
 `StringFormatter` class, because it uses Knora's
-hostname, which isn't available until the Akka ActorSystem has started.
+hostname, which comes from the application's configuration.
 However, this means that the type of a `SmartIriImpl` instance is
 dependent on the instance of `StringFormatter` that constructed it.
 Therefore, instances of `SmartIriImpl` created by different instances of
 `StringFormatter` can't be compared directly.
 
-There are in fact two instances of `StringFormatter`:
+DSP-API uses two instances of `StringFormatter`:
 
-- one returned by `StringFormatter.getGeneralInstance` which is
-  available after Akka has started and has the API server's hostname
+- one provided by `StringFormatter.live`, which has the API server's hostname
   (and can therefore provide `SmartIri` instances capable of parsing
-  IRIs containing that hostname). This instance is used throughout the
+  IRIs containing that hostname). This instance is injected throughout the
   DSP-API server.
 - one returned by `StringFormatter.getInstanceForConstantOntologies`,
-  which is available before Akka has started, and is used only by the
-  hard-coded constant `knora-api` ontologies.
+  which is available as soon as the JVM has started, and is used only for constants:
+  the ready IRIs in `SmartIris` and the hard-coded `knora-api` ontologies. It must never
+  convert the IRI of a project ontology (see [Smart IRIs](smart-iris.md#implementation)).
 
 This is the reason for the existence of the `SmartIri` trait, which is a
 top-level definition and has its own `equals` and `hashCode` methods.

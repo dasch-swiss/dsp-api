@@ -574,28 +574,6 @@ export class OntologiesEndpointV2 extends Endpoint {
   }
 
   /**
-   * Checks whether existing cardinalities can be replaced for a given resource class.
-   *
-   * @deprecated use canReplaceCardinalityOfResourceClassWith instead
-   * @param resourceClassIri the iri of the resource class to be checked.
-   */
-  canReplaceCardinalityOfResourceClass(resourceClassIri: string) {
-    return this.httpGet(`/canreplacecardinalities/${encodeURIComponent(resourceClassIri)}`).pipe(
-      mergeMap(ajaxResponse => {
-        // TODO: @rosenth Adapt context object
-        // TODO: adapt getOntologyIriFromEntityIri
-        return jsonld.compact(ajaxResponse.response, {}) as Promise<object>;
-      }),
-      map((jsonldobj: object) => {
-        return this.jsonConvert.deserializeObject(jsonldobj, CanDoResponse);
-      }),
-      catchError(error => {
-        return this.handleError(error);
-      })
-    );
-  }
-
-  /**
    * Checks whether existing cardinalities can be replaced for a given resource class, propertyIri, and desired cardinality
    *
    * @param resourceClassIri the iri of the resource class to be checked.

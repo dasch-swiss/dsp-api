@@ -19,13 +19,11 @@ object CreateOntologyQuery {
   def build(
     ontologyIri: OntologyIri,
     projectIri: ProjectIri,
-    isShared: Boolean,
     ontologyLabel: String,
     ontologyComment: Option[NonEmptyString],
   ): UIO[(LastModificationDate, Update)] = LastModificationDate.instant.map { lmd =>
     val ontology = Iri.unsafeFrom(ontologyIri.toInternalSchema.toIri)
     val project  = Iri.unsafeFrom(projectIri.value)
-    val shared   = Literal.bool(isShared)
     val label    = Literal.string(ontologyLabel)
     val comment  = ontologyComment.map(c => Literal.string(c.value))
     val created  = Literal.dateTime(lmd.value)
@@ -41,7 +39,6 @@ object CreateOntologyQuery {
                |  GRAPH $ontology {
                |    $ontology a owl:Ontology ;
                |      knora-base:attachedToProject $project ;
-               |      knora-base:isShared $shared ;
                |      rdfs:label $label ;
                |      ${comment.whenSome(c => sparql"rdfs:comment $c ;")}
                |      knora-base:lastModificationDate $created .

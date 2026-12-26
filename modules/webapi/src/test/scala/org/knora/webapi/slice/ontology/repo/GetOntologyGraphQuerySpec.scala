@@ -12,12 +12,13 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GetOntologyGraphQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private def canonical(query: String): String = QueryFactory.create(query).toString
 

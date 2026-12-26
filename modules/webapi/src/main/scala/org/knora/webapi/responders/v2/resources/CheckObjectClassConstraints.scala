@@ -10,11 +10,10 @@ import zio.*
 import dsp.errors.*
 import org.knora.webapi.*
 import org.knora.webapi.messages.*
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants.KnoraBase as Constants
 import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
+import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 object CheckObjectClassConstraints {
@@ -39,8 +38,6 @@ object CheckObjectClassConstraints {
     clientResourceIDs: Map[IRI, String],
     resourceIdForErrorMsg: IRI,
     ontologyRepo: OntologyRepo,
-  )(implicit
-    stringFormatter: StringFormatter,
   ): Task[Unit] =
     for {
       propertyInfo      <- ZIO.succeed(entityInfo.propertyInfoMap(propertyIri))
@@ -67,13 +64,16 @@ object CheckObjectClassConstraints {
                   // No. If the target resource already exists, use its IRI in the error message.
                   // Otherwise, use the client's ID for the resource.
                   ZIO.fail(
-                    propertyInvalid(
-                      resourceIdForErrorMsg,
-                      linkValueContentV2,
-                      clientResourceIDs,
-                      propertyIri,
-                      objectConstraints,
-                    ),
+                    if (linkTargetClass == SmartIris.KnoraBase.DeletedResource)
+                      targetDeleted(resourceIdForErrorMsg, linkValueContentV2.referredResourceIri, propertyIri)
+                    else
+                      propertyInvalid(
+                        resourceIdForErrorMsg,
+                        linkValueContentV2,
+                        clientResourceIDs,
+                        propertyIri,
+                        objectConstraints,
+                      ),
                   )
                 }
             } yield ()
@@ -88,15 +88,18 @@ object CheckObjectClassConstraints {
                 ZIO.when(!objectConstraints.contains(rpvc.valueType)) {
                   propertyRequiresValue(resourceIdForErrorMsg, propertyIri, objectConstraints)
                 }
-              regionClass     = Constants.Region.toSmartIri
+              regionClass     = SmartIris.KnoraBase.Region
               targetClass     = linkTargetClasses(rpvc.regionIri.value)
               targetClassInfo = entityInfo.classInfoMap(targetClass)
               _              <-
                 ZIO.when(!targetClassInfo.allBaseClasses.contains(regionClass)) {
                   ZIO.fail(
-                    OntologyConstraintException(
-                      s"${resourceIdForErrorMsg}The target of the region preview value for property <${propertyIri.toComplexSchema}> must be a <${regionClass.toComplexSchema}>, but resource <${rpvc.regionIri.value}> is not.",
-                    ),
+                    if (targetClass == SmartIris.KnoraBase.DeletedResource)
+                      targetDeleted(resourceIdForErrorMsg, rpvc.regionIri, propertyIri)
+                    else
+                      OntologyConstraintException(
+                        s"${resourceIdForErrorMsg}The target of the region preview value for property <${propertyIri.toComplexSchema}> must be a <${regionClass.toComplexSchema}>, but resource <${rpvc.regionIri.value}> is not.",
+                      ),
                   )
                 }
             } yield ()
@@ -114,8 +117,6 @@ object CheckObjectClassConstraints {
     entityInfo: EntityInfoGetResponseV2,
     propertyInfo: ReadPropertyInfoV2,
     ontologyRepo: OntologyRepo,
-  )(implicit
-    stringFormatter: StringFormatter,
   ): Task[List[SmartIri]] = {
     // * Represents an OWL property definition as returned in an API response.
     // Get the property's object class constraint. If this is a link value property, we want the object
@@ -130,7 +131,7 @@ object CheckObjectClassConstraints {
       objectConstraint <-
         ZIO
           .fromOption(
-            propertyInfoLinked.entityInfoContent.getIriObject(Constants.ObjectClassConstraint.toSmartIri),
+            propertyInfoLinked.entityInfoContent.getIriObject(SmartIris.KnoraBase.ObjectClassConstraint),
           )
           .orElseFail(objectTypeMissing(propertyInfoLinked.entityInfoContent.propertyIri))
 
@@ -165,6 +166,15 @@ object CheckObjectClassConstraints {
       OntologyConstraintException(
         s"${resourceIdForErrorMsg}Property <${propertyIri.toComplexSchema}> requires a value of one of the following types: ${formatObjectClassConstraints(objectClassConstraints)}",
       ),
+    )
+
+  private def targetDeleted(
+    resourceIdForErrorMsg: IRI,
+    target: ResourceIri,
+    propertyIri: SmartIri,
+  ): OntologyConstraintException =
+    OntologyConstraintException(
+      s"${resourceIdForErrorMsg}Resource <$target> has been deleted and cannot be the target of property <${propertyIri.toComplexSchema}>",
     )
 
   private def propertyInvalid(

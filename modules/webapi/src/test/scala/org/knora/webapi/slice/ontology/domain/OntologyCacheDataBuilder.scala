@@ -10,6 +10,7 @@ import org.knora.webapi.IRI
 import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OntologyMetadataV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
@@ -36,12 +37,12 @@ object SmartIriConversion {
   }
 
   implicit class TestSmartIriFromInternalIri(internalIri: InternalIri) {
-    private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+    private implicit val sf: StringFormatter = TestStringFormatter.instance
     def smartIri: SmartIri                   = sf.toSmartIri(internalIri.value, requireInternal = true)
   }
 
   implicit class TestSmartIriFromString(iri: IRI) {
-    private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+    private implicit val sf: StringFormatter = TestStringFormatter.instance
     def smartIri: SmartIri                   = sf.toSmartIri(iri)
   }
 }

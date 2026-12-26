@@ -13,7 +13,6 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.transformers.OntologyInferencer
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionRunner
@@ -23,8 +22,6 @@ import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchToCountPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
-
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
 
   /** See [[GravsearchInferencePipelineTestSupport]] for why the golden snapshot needs the full pipeline. */
   private def transformQueryWithInference(

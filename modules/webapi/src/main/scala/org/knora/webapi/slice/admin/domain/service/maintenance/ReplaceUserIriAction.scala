@@ -15,7 +15,9 @@ import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.admin.AdminConstants
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.model.UserIri
+import org.knora.webapi.slice.admin.domain.service.AdminEntityLock
 import org.knora.webapi.slice.infrastructure.CacheManager
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
@@ -24,7 +26,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 final case class ReplaceUserIriAction(triplestoreService: TriplestoreService, cacheManager: CacheManager) {
 
   def execute(oldIri: UserIri, newIri: UserIri, requester: User): Task[Unit] =
-    for {
+    AdminEntityLock.Users.run(for {
       oldExists <- triplestoreService.query(existsInAdminGraph(oldIri))
       _         <-
         ZIO.when(!oldExists)(ZIO.fail(NotFoundException(s"User IRI ${oldIri.value} not found in admin named graph.")))
@@ -34,9 +36,11 @@ final case class ReplaceUserIriAction(triplestoreService: TriplestoreService, ca
            )
       // The update bypasses the user repository and its cache, so the caches are cleared however it ends: an update
       // that fails may still have reached the triplestore.
-      _ <- triplestoreService.query(replaceUpdate(oldIri, newIri)).ensuring(cacheManager.clearAll())
+      _ <- triplestoreService
+             .query(replaceUpdate(oldIri, newIri))
+             .ensuring(cacheManager.clearAll() *> RequestWrites.onceWritten(cacheManager.clearAll()))
       _ <- ZIO.logInfo(s"Replaced user IRI ${oldIri.value} with ${newIri.value} (requested by ${requester.id})")
-    } yield ()
+    } yield ())
 
   private[maintenance] def existsInAdminGraph(iri: UserIri): Ask = {
     val adminGraph = Iri.unsafeFrom(AdminConstants.adminDataNamedGraph.value)

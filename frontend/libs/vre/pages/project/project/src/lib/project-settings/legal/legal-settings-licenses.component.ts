@@ -1,6 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { LegalInfoApiService } from '@dasch-swiss/vre/3rd-party-services/api';
+import { isWriteOutcomeUnknown } from '@dasch-swiss/vre/core/error-handler';
 import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -68,9 +69,11 @@ export class LegalSettingsLicensesComponent {
       .pipe(
         tap(() => this._reloadSubject.next()),
         catchError(error => {
-          this._notification.openSnackBar(
-            `Failed to ${event.enabled ? 'enable' : 'disable'} license. Please try again.`
-          );
+          if (!isWriteOutcomeUnknown(error)) {
+            this._notification.openSnackBar(
+              `Failed to ${event.enabled ? 'enable' : 'disable'} license. Please try again.`
+            );
+          }
           this._reloadSubject.next();
           throw error;
         })

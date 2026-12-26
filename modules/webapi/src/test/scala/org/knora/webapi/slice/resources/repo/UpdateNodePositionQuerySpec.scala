@@ -40,16 +40,23 @@ class UpdateNodePositionQuerySpec extends ZIOSpecDefault {
     Set.empty,
   )
 
+  private val node   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/node")
+  private val parent = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/parent")
+
   override def spec: Spec[TestEnvironment, Any] = suite("UpdateNodePositionQuerySpec")(
-    test("should produce the correct query for a positive position") {
-      val actual = UpdateNodePositionQuery
-        .build(testProject, ListIri.unsafeFrom("http://rdfh.ch/lists/0001/node"), Position.unsafeFrom(3))
-        .sparql
+    test("should shift the siblings in between to the left when the node moves to the right") {
+      val actual = UpdateNodePositionQuery.build(testProject, node, parent, 1, Position.unsafeFrom(3)).sparql
       assertTrue(
         canonical(actual) == canonical(
-          """PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-            |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-            |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+          """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+            |WITH <http://www.knora.org/data/0001/anything>
+            |DELETE { ?sibling knora-base:listNodePosition ?position . }
+            |INSERT { ?sibling knora-base:listNodePosition ?shiftedPosition . }
+            |WHERE { <http://rdfh.ch/lists/0001/parent> knora-base:hasSubListNode ?sibling .
+            |?sibling knora-base:listNodePosition ?position .
+            |FILTER(?position >= 2)
+            |FILTER(?position <= 3)
+            |BIND(?position + -1 AS ?shiftedPosition) } ;
             |WITH <http://www.knora.org/data/0001/anything>
             |DELETE { <http://rdfh.ch/lists/0001/node> knora-base:listNodePosition ?o . }
             |INSERT { <http://rdfh.ch/lists/0001/node> knora-base:listNodePosition 3 . }
@@ -58,19 +65,23 @@ class UpdateNodePositionQuerySpec extends ZIOSpecDefault {
         ),
       )
     },
-    test("should produce the correct query for position zero and another node") {
-      val actual = UpdateNodePositionQuery
-        .build(testProject, ListIri.unsafeFrom("http://rdfh.ch/lists/0001/other"), Position.unsafeFrom(0))
-        .sparql
+    test("should shift the siblings in between to the right when the node moves to the left") {
+      val actual = UpdateNodePositionQuery.build(testProject, node, parent, 3, Position.unsafeFrom(0)).sparql
       assertTrue(
         canonical(actual) == canonical(
-          """PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-            |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-            |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+          """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
             |WITH <http://www.knora.org/data/0001/anything>
-            |DELETE { <http://rdfh.ch/lists/0001/other> knora-base:listNodePosition ?o . }
-            |INSERT { <http://rdfh.ch/lists/0001/other> knora-base:listNodePosition 0 . }
-            |WHERE { <http://rdfh.ch/lists/0001/other> a knora-base:ListNode ;
+            |DELETE { ?sibling knora-base:listNodePosition ?position . }
+            |INSERT { ?sibling knora-base:listNodePosition ?shiftedPosition . }
+            |WHERE { <http://rdfh.ch/lists/0001/parent> knora-base:hasSubListNode ?sibling .
+            |?sibling knora-base:listNodePosition ?position .
+            |FILTER(?position >= 0)
+            |FILTER(?position <= 2)
+            |BIND(?position + 1 AS ?shiftedPosition) } ;
+            |WITH <http://www.knora.org/data/0001/anything>
+            |DELETE { <http://rdfh.ch/lists/0001/node> knora-base:listNodePosition ?o . }
+            |INSERT { <http://rdfh.ch/lists/0001/node> knora-base:listNodePosition 0 . }
+            |WHERE { <http://rdfh.ch/lists/0001/node> a knora-base:ListNode ;
             |    knora-base:listNodePosition ?o . }""".stripMargin,
         ),
       )

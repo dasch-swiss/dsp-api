@@ -10,6 +10,7 @@ import zio.*
 import zio.test.*
 import zio.test.Assertion.*
 
+import dsp.errors.BadRequestException
 import dsp.errors.DuplicateValueException
 import dsp.errors.ForbiddenException
 import dsp.errors.NotFoundException
@@ -18,6 +19,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.*
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
@@ -38,7 +40,7 @@ class ProjectRestServiceSpec extends E2EZSpec {
 
   private val projectRestService = ZIO.serviceWithZIO[ProjectRestService]
 
-  private implicit val stringFormatter: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
 
   private val newProjectIri         = new MutableTestIri
   private val notExistingProjectIri = ProjectIri.unsafeFrom("http://rdfh.ch/projects/notexisting")
@@ -57,7 +59,6 @@ class ProjectRestServiceSpec extends E2EZSpec {
             projectIris.contains(imagesProject.id),
             projectIris.contains(incunabulaProject.id),
             !projectIris.contains(systemProjectIri),
-            !projectIris.contains(defaultSharedOntologiesProject.id),
           )
         }
       },
@@ -266,6 +267,25 @@ class ProjectRestServiceSpec extends E2EZSpec {
               received.project.keywords.contains(Iri.fromSparqlEncodedString(keywordWithSpecialCharacter)),
             ),
           )
+      },
+      test("return a 'BadRequestException' during creation if the supplied project shortcode is blocked") {
+        val createRequest = ProjectCreateRequest(
+          None,
+          Shortname.unsafeFrom("blockedcode"),
+          Shortcode.unsafeFrom("0000"),
+          Some(Longname.unsafeFrom("project longname")),
+          List(Description.unsafeFrom(StringLiteralV2.from(value = "description", EN))),
+          List("keywords").map(Keyword.unsafeFrom),
+          Some(Logo.unsafeFrom("/fu/bar/baz.jpg")),
+          SelfJoin.CannotJoin,
+        )
+        projectRestService(_.createProject(createRequest)).exit.map(
+          assert(_)(
+            E2EZSpec.failsWithMessageContaining[BadRequestException](
+              "The shortcode '0000' is blocked and cannot be used for a project",
+            ),
+          ),
+        )
       },
       test("return a 'DuplicateValueException' during creation if the supplied project shortname is not unique") {
         val createRequest = ProjectCreateRequest(

@@ -16,7 +16,7 @@ import dsp.errors.NotFoundException
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.responders.IriLocker
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
@@ -55,11 +55,8 @@ final case class LiftDescriptionPropertyService(
   ontologyTriplestoreHelpers: OntologyTriplestoreHelpers,
   descriptionValues: DescriptionValues,
   triplestoreService: TriplestoreService,
-  stringFormatter: StringFormatter,
 ) {
   import LiftDescriptionPropertyService.*
-
-  private given StringFormatter = stringFormatter
 
   def lift(
     grant: ProjectAdminGrant,
@@ -215,7 +212,7 @@ final case class LiftDescriptionPropertyService(
            ) // a refused survey cannot happen here: the first one was accepted
       _      <- loadFailureAfter(propertyIri, steps).flatMap(ZIO.foreachDiscard(_)(r => ZIO.fail(BadRequestException(r))))
       update <- steps.update
-      _      <- triplestoreService.query(update) *> ontologyCache.refreshCache()
+      _      <- ontologyCache.refreshAfter(triplestoreService.query(update))
       cache  <- ontologyCache.getCacheData
       _      <- ZIO
              .fail(
@@ -245,14 +242,8 @@ object LiftDescriptionPropertyService {
 
   private def external(iri: SmartIri): String = iri.toOntologySchema(ApiV2Complex).toString
 
-  private def hasDescription(using StringFormatter): SmartIri =
-    summon[StringFormatter].toSmartIri(OntologyConstants.KnoraBase.HasDescription, requireInternal = true)
-
-  private def hasValue(using StringFormatter): SmartIri =
-    summon[StringFormatter].toSmartIri(OntologyConstants.KnoraBase.HasValue, requireInternal = true)
-
-  private def isDescriptionProperty(cache: OntologyCacheData, property: SmartIri)(using StringFormatter): Boolean =
-    cache.subPropertyOfRelations.get(property).exists(_.contains(hasDescription))
+  private def isDescriptionProperty(cache: OntologyCacheData, property: SmartIri): Boolean =
+    cache.subPropertyOfRelations.get(property).exists(_.contains(SmartIris.KnoraBase.HasDescription))
 
   private def directSuperProperties(cache: OntologyCacheData, property: SmartIri): Set[SmartIri] =
     cache.allPropertyDefs.get(property).map(_.subPropertyOf).getOrElse(Set.empty)
@@ -275,14 +266,14 @@ object LiftDescriptionPropertyService {
     property: SmartIri,
     projectIri: ProjectIri,
     mode: LiftMode,
-  )(using StringFormatter): Seq[String] = {
+  ): Seq[String] = {
     val name    = external(property)
     val classes = affectedClasses(cache, property)
 
     val notText = cache.allPropertyDefs
       .get(property)
       .flatMap(
-        _.getPredicateIriObject(summon[StringFormatter].toSmartIri(OntologyConstants.KnoraBase.ObjectClassConstraint)),
+        _.getPredicateIriObject(SmartIris.KnoraBase.ObjectClassConstraint),
       )
       .filterNot(_.toString == OntologyConstants.KnoraBase.TextValue)
       .map(c => s"Property $name does not take text values; its object class constraint is ${external(c)}.")
@@ -304,7 +295,9 @@ object LiftDescriptionPropertyService {
         )
 
     val otherSupers = directSuperProperties(cache, property)
-      .filter(s => s.isKnoraDefinitionIri && s != hasValue && s != hasDescription)
+      .filter(s =>
+        s.isKnoraDefinitionIri && s != SmartIris.KnoraBase.HasValue && s != SmartIris.KnoraBase.HasDescription,
+      )
       .map(s =>
         s"Property $name is a subproperty of ${external(s)}; only a subproperty of knora-base:hasValue can be lifted.",
       )
@@ -314,7 +307,7 @@ object LiftDescriptionPropertyService {
     val modeRefusals = mode match {
       case LiftMode.Fold =>
         val clashing = classes.flatMap { c =>
-          (c.allCardinalities.keySet - property - hasDescription)
+          (c.allCardinalities.keySet - property - SmartIris.KnoraBase.HasDescription)
             .filter(isDescriptionProperty(cache, _))
             .toSeq
             .sortBy(_.toString)

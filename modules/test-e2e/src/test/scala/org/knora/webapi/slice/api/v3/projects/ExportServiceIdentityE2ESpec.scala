@@ -11,11 +11,8 @@ import sttp.model.*
 import zio.*
 import zio.json.*
 import zio.json.ast.Json
-import zio.nio.file.Files
 import zio.test.*
 
-import org.knora.bagit.BagIt
-import org.knora.bagit.domain.Bag
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.config.KnoraApi
@@ -23,9 +20,6 @@ import org.knora.webapi.e2ez.ProjectExportTestSupport.*
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.`export`.domain.DataTaskId
-import org.knora.webapi.slice.api.v3.Conflict
-import org.knora.webapi.slice.api.v3.ErrorDetail
-import org.knora.webapi.slice.api.v3.V3ErrorCode
 import org.knora.webapi.testservices.TestApiClient
 
 /** The export endpoints called with a service token, against the key that this module's configuration trusts. */
@@ -43,44 +37,35 @@ class ExportServiceIdentityE2ESpec extends E2EZSpec {
   private val serviceToken: URIO[KnoraApi, String] =
     ZIO.serviceWith[KnoraApi](_.externalKnoraApiBaseUrl).flatMap(ExportServiceTestKey.token)
 
+  private val exportsUri = uri"/v3/projects/exports"
+
   private def exportUri(id: DataTaskId) = uri"/v3/projects/$projectIri/exports/${id.value}"
 
-  // The slot is server-wide: an export an earlier spec left behind is deleted as root first.
-  private val freeSlot: RIO[TestApiClient, Unit] = withCompletedExport(projectIri, skipAssets = true)(_ => ZIO.unit)
+  private val noExportRunning: RIO[TestApiClient, Unit] =
+    withCompletedExport(projectIri, skipAssets = true)(_ => ZIO.unit)
 
   /**
    * Triggers an export as the service and runs `use` with the response. An export the trigger started is deleted as
-   * root afterwards, whatever the test's outcome, so a failure here cannot leave the shared slot occupied.
+   * root afterwards, whatever the test's outcome.
    */
-  private def withServiceTrigger[R, A](token: String)(
+  private def withServiceTrigger[R, A](token: String, includeAdmin: Boolean = false)(
     use: Response[Either[String, Json]] => RIO[R, A],
   ): RIO[R & TestApiClient, A] =
     ZIO.acquireReleaseWith(
-      TestApiClient.postJson[Json](uri"/v3/projects/$projectIri/exports?skipAssets=true", bearer(token)),
+      TestApiClient.postJson[Json](
+        uri"/v3/projects/$projectIri/exports?skipAssets=true&includeAdmin=${Option.when(includeAdmin)(true)}",
+        bearer(token),
+      ),
     )(response => ZIO.foreachDiscard(startedExport(response))(id => awaitAndDeleteExport(projectIri, id)))(use)
 
   private def startedExport(response: Response[Either[String, Json]]): Option[DataTaskId] =
     if (response.code != StatusCode.Accepted) None
     else response.body.toOption.flatMap(_.as[DataTaskStatusResponse].toOption).map(_.id)
 
-  // A typed client decodes any JSON body, so an error body may arrive on either side.
-  private def conflictErrors(body: Either[String, Json]): List[ErrorDetail] =
-    body.fold(_.fromJson[Conflict], _.as[Conflict]).toOption.toList.flatMap(_.errors)
-
-  private def readBag(zipBytes: Array[Byte]): Task[Bag] =
-    ZIO.scoped {
-      for {
-        tempDir <- Files.createTempDirectoryScoped(Some("service-export-e2e"), Seq.empty)
-        zipPath  = tempDir / "export.zip"
-        _       <- Files.writeBytes(zipPath, Chunk.fromArray(zipBytes))
-        result  <- BagIt.readAndValidateZip(zipPath).mapError(e => failure(s"Invalid export zip: $e"))
-      } yield result._1
-    }
-
   override val e2eSpec: Spec[env, Any] = suite("Export service identity E2E")(
     test("a service token triggers an export, polls it, downloads a valid zip and deletes it") {
       for {
-        _      <- freeSlot
+        _      <- noExportRunning
         token  <- serviceToken
         result <- withServiceTrigger(token) { triggered =>
                     for {
@@ -91,17 +76,32 @@ class ExportServiceIdentityE2ESpec extends E2EZSpec {
                                     uri"/v3/projects/$projectIri/exports/${exportId.value}/download",
                                     bearer(token),
                                   )
-                      bag         <- ZIO.fromEither(download.body).mapError(failure).flatMap(readBag)
+                      payload     <- ZIO.fromEither(download.body).mapError(failure).flatMap(readPayload)
                       deleted     <- TestApiClient.deleteJson[Json](exportUri(exportId), bearer(token))
                       afterDelete <- TestApiClient.getJson[Json](exportUri(exportId), bearer(token))
                     } yield assertTrue(
                       completed.createdBy.value == s"urn:dsp:service:${ExportServiceTestKey.Name}",
-                      bag.payloadFiles.map(_.value).contains("rdf/data.nq"),
+                      completed.includesAdmin.contains(false),
+                      payload.keySet == Set("rdf/data.nq", "rdf/ontology-1.nq"),
                       deleted.code == StatusCode.NoContent,
                       afterDelete.code == StatusCode.NotFound,
                     )
                   }
       } yield result
+    },
+    test("a service token that asks for admin data gets 403 with the reason, with and without an existing export") {
+      for {
+        token    <- serviceToken
+        _        <- noExportRunning
+        without  <- withServiceTrigger(token, includeAdmin = true)(ZIO.succeed(_))
+        existing <- withCompletedExport(projectIri, skipAssets = true)(_ =>
+                      withServiceTrigger(token, includeAdmin = true)(ZIO.succeed(_)),
+                    )
+      } yield assertTrue(
+        without.code == StatusCode.Forbidden,
+        without.body.fold(identity, _.toJson).contains("only a system administrator may request it"),
+        existing.code == StatusCode.Forbidden,
+      )
     },
     test("the same token gets 401 on an import, an admin and a v2 endpoint") {
       for {
@@ -118,23 +118,25 @@ class ExportServiceIdentityE2ESpec extends E2EZSpec {
         v2Call.code == StatusCode.Unauthorized,
       )
     },
-    test("with a SystemAdmin's export in the slot, the service gets export_exists for it but cannot see its status") {
+    test("a service's export exists beside a SystemAdmin's of the same project, and the service sees only its own") {
       withCompletedExport(projectIri, skipAssets = true) { adminExportId =>
         for {
-          token     <- serviceToken
-          triggered <- withServiceTrigger(token)(ZIO.succeed(_))
-          status    <- TestApiClient.getJson[Json](exportUri(adminExportId), bearer(token))
-        } yield assertTrue(
-          triggered.code == StatusCode.Conflict,
-          conflictErrors(triggered.body).map(e => (e.code, e.details)) ==
-            List(
-              (
-                V3ErrorCode.export_exists,
-                Map("id" -> adminExportId.value, "projectIri" -> projectIri),
-              ),
-            ),
-          status.code == StatusCode.NotFound,
-        )
+          token  <- serviceToken
+          result <- withServiceTrigger(token) { triggered =>
+                      for {
+                        ownId <-
+                          ZIO.fromOption(startedExport(triggered)).orElseFail(failure(s"Trigger failed: $triggered"))
+                        _          <- awaitCompleted(projectIri, ownId, bearer(token))
+                        ownList    <- TestApiClient.getJson[List[DataTaskStatusResponse]](exportsUri, bearer(token))
+                        adminsList <- listExports
+                        foreign    <- TestApiClient.getJson[Json](exportUri(adminExportId), bearer(token))
+                      } yield assertTrue(
+                        ownList.body.map(_.map(_.id)) == Right(List(ownId)),
+                        adminsList.map(_.id).filter(Set(ownId, adminExportId)) == List(ownId, adminExportId),
+                        foreign.code == StatusCode.NotFound,
+                      )
+                    }
+        } yield result
       }
     },
     test("a service token for another server's audience gets 401") {

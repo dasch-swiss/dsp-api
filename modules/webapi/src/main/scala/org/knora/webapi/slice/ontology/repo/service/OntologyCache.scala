@@ -15,6 +15,7 @@ import zio.*
 
 import java.time.Instant
 import java.time.OffsetDateTime
+import java.util.concurrent.TimeoutException
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
@@ -22,9 +23,9 @@ import dsp.errors.*
 import org.knora.webapi.InternalSchema
 import org.knora.webapi.KnoraBaseVersionString
 import org.knora.webapi.OntologySchema
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.SparqlExtendedConstructResponse
 import org.knora.webapi.messages.util.ErrorHandlingMap
@@ -42,6 +43,7 @@ import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.ontology.repo.GetAllOntologiesMetadataQuery
 import org.knora.webapi.slice.ontology.repo.GetOntologyGraphQuery
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -51,8 +53,10 @@ object OntologyCache {
   // concurrent updates (even to different ontologies) could overwrite each other.
   val ONTOLOGY_CACHE_LOCK_IRI = "http://rdfh.ch/ontologies"
 
+  private val lateRefreshLimit: Duration = 2.minutes
+
   /**
-   * Checks a class definition to ensure that it doesn't refer to any non-shared ontologies in other projects.
+   * Checks a class definition to ensure that it doesn't refer to any ontologies of other projects.
    *
    * @param cache    the ontology cache data.
    * @param classDef the class definition.
@@ -69,7 +73,7 @@ object OntologyCache {
 
   /**
    * Checks a reference between an ontology entity and another ontology entity to see if the target
-   * is in a non-shared ontology in another project.
+   * is in an ontology of another project.
    *
    * @param ontologyCacheData the ontology cache data.
    * @param sourceEntityIri   the entity whose definition contains the reference.
@@ -90,16 +94,16 @@ object OntologyCache {
       val targetOntologyMetadata = ontologyCacheData.ontologies(targetOntologyIri).ontologyMetadata
 
       if (sourceOntologyMetadata.projectIri != targetOntologyMetadata.projectIri) {
-        if (!(targetOntologyIri.isKnoraBuiltInDefinitionIri || targetOntologyIri.isKnoraSharedDefinitionIri)) {
+        if (!targetOntologyIri.isKnoraBuiltInDefinitionIri) {
           errorFun(
-            s"Entity $sourceEntityIri refers to entity $targetEntityIri, which is in a non-shared ontology that belongs to another project",
+            s"Entity $sourceEntityIri refers to entity $targetEntityIri, which is in an ontology that belongs to another project",
           )
         }
       }
     }
 
   /**
-   * Checks a property definition to ensure that it doesn't refer to any other non-shared ontologies.
+   * Checks a property definition to ensure that it doesn't refer to any ontologies of other projects.
    *
    * @param ontologyCacheData the ontology cache data.
    * @param propertyDef       the property definition.
@@ -109,8 +113,8 @@ object OntologyCache {
     ontologyCacheData: OntologyCacheData,
     propertyDef: PropertyInfoContentV2,
     errorFun: String => Nothing,
-  )(implicit stringFormatter: StringFormatter): Unit = {
-    // Ensure that the property isn't a subproperty of any property in a non-shared ontology in another project.
+  ): Unit = {
+    // Ensure that the property isn't a subproperty of any property in an ontology of another project.
 
     for (subPropertyOf <- propertyDef.subPropertyOf) {
       checkOntologyReferenceInEntity(
@@ -121,9 +125,9 @@ object OntologyCache {
       )
     }
 
-    // Ensure that the property doesn't have subject or object constraints pointing to a non-shared ontology in another project.
+    // Ensure that the property doesn't have subject or object constraints pointing to an ontology of another project.
 
-    propertyDef.getPredicateIriObject(OntologyConstants.KnoraBase.SubjectClassConstraint.toSmartIri) match {
+    propertyDef.getPredicateIriObject(SmartIris.KnoraBase.SubjectClassConstraint) match {
       case Some(subjectClassConstraint) =>
         checkOntologyReferenceInEntity(
           ontologyCacheData = ontologyCacheData,
@@ -135,7 +139,7 @@ object OntologyCache {
       case None => ()
     }
 
-    propertyDef.getPredicateIriObject(OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri) match {
+    propertyDef.getPredicateIriObject(SmartIris.KnoraBase.ObjectClassConstraint) match {
       case Some(objectClassConstraint) =>
         checkOntologyReferenceInEntity(
           ontologyCacheData = ontologyCacheData,
@@ -149,13 +153,13 @@ object OntologyCache {
   }
 
   /**
-   * Checks references between ontologies to ensure that they do not refer to non-shared ontologies in other projects.
+   * Checks references between ontologies to ensure that they do not refer to ontologies of other projects.
    *
    * @param ontologyCacheData the ontology cache data.
    */
   def checkReferencesBetweenOntologies(
     ontologyCacheData: OntologyCacheData,
-  )(implicit stringFormatter: StringFormatter): Unit =
+  ): Unit =
     for (ontology <- ontologyCacheData.ontologies.values) {
       for (propertyInfo <- ontology.properties.values) {
         checkOntologyReferencesInPropertyDef(
@@ -180,7 +184,7 @@ object OntologyCache {
    * @param ontologies a map of ontology IRIs to the corresponding [[ReadOntologyV2]]
    * @return An [[OntologyCacheData]] object
    */
-  def make(ontologies: Map[SmartIri, ReadOntologyV2])(implicit stringFormatter: StringFormatter): OntologyCacheData = {
+  def make(ontologies: Map[SmartIri, ReadOntologyV2]): OntologyCacheData = {
     // A map of ontology IRIs to class IRIs in each ontology.
     val classIrisPerOntology: Map[SmartIri, Set[SmartIri]] = ontologies.map { case (iri, ontology) =>
       val classIris = ontology.classes.values.map { (classInfo: ReadClassInfoV2) =>
@@ -263,7 +267,7 @@ object OntologyCache {
     val propertiesWithStandoffTagSubjects: Set[SmartIri] = readPropertyInfos.flatMap {
       case (propertyIri, readPropertyInfo) =>
         readPropertyInfo.entityInfoContent.getPredicateIriObject(
-          OntologyConstants.KnoraBase.SubjectClassConstraint.toSmartIri,
+          SmartIris.KnoraBase.SubjectClassConstraint,
         ) match {
           case Some(subjectClassConstraint: SmartIri) =>
             readClassInfos.get(subjectClassConstraint) match {
@@ -434,6 +438,24 @@ trait OntologyCache {
    */
   def refreshCache(): Task[OntologyCacheData]
 
+  final def refreshAfter(write: Task[Unit]): Task[OntologyCacheData] =
+    ZIO.uninterruptibleMask { restore =>
+      restore(write).onError(_ => refreshOnceWritten.whenZIO(RequestWrites.anySent)) *>
+        restore(refreshCache()).onInterrupt(refreshOnceWritten)
+    }
+
+  private def refreshOnceWritten: UIO[Unit] =
+    RequestWrites.onceWritten(
+      ZIO
+        .interruptible(
+          refreshCache().disconnect.timeoutFail(TimeoutException("No answer in time"))(OntologyCache.lateRefreshLimit),
+        )
+        .catchAllCause(ZIO.logErrorCause("The ontology cache could not be refreshed", _))
+        .forkDaemon
+        .flatMap(_.join)
+        .unit,
+    )
+
   /**
    * Why the ontologies would fail to load, as [[refreshCache]] loads them, if `update` were run on the graph of
    * `ontologyIri`; `None` if they would load. The update runs on an in-memory copy of that graph: neither the
@@ -476,7 +498,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
 
       knoraBaseOntologyMetadata =
         allOntologyMetadata.getOrElse(
-          OntologyConstants.KnoraBase.KnoraBaseOntologyIri.toSmartIri,
+          SmartIris.KnoraBase.KnoraBaseOntologyIri,
           throw InconsistentRepositoryDataException(s"No knora-base ontology found"),
         )
       knoraBaseOntologyVersion =
@@ -672,25 +694,22 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
     // A set of all subproperties of knora-base:resourceProperty.
     val allKnoraResourceProps: Set[SmartIri] = allPropertyIris.filter { prop =>
       val allPropSubPropertyOfRelations = allSubPropertyOfRelations(prop)
-      prop == OntologyConstants.KnoraBase.ResourceProperty.toSmartIri ||
-      allPropSubPropertyOfRelations.contains(OntologyConstants.KnoraBase.HasValue.toSmartIri) ||
-      allPropSubPropertyOfRelations.contains(OntologyConstants.KnoraBase.HasLinkTo.toSmartIri)
+      prop == SmartIris.KnoraBase.ResourceProperty ||
+      allPropSubPropertyOfRelations.contains(SmartIris.KnoraBase.HasValue) ||
+      allPropSubPropertyOfRelations.contains(SmartIris.KnoraBase.HasLinkTo)
     }
 
     // A set of all subproperties of knora-base:hasLinkTo.
-    val allLinkProps: Set[SmartIri] = allPropertyIris.filter(prop =>
-      allSubPropertyOfRelations(prop).contains(OntologyConstants.KnoraBase.HasLinkTo.toSmartIri),
-    )
+    val allLinkProps: Set[SmartIri] =
+      allPropertyIris.filter(prop => allSubPropertyOfRelations(prop).contains(SmartIris.KnoraBase.HasLinkTo))
 
     // A set of all subproperties of knora-base:hasLinkToValue.
-    val allLinkValueProps: Set[SmartIri] = allPropertyIris.filter(prop =>
-      allSubPropertyOfRelations(prop).contains(OntologyConstants.KnoraBase.HasLinkToValue.toSmartIri),
-    )
+    val allLinkValueProps: Set[SmartIri] =
+      allPropertyIris.filter(prop => allSubPropertyOfRelations(prop).contains(SmartIris.KnoraBase.HasLinkToValue))
 
     // A set of all subproperties of knora-base:hasFileValue.
-    val allFileValueProps: Set[SmartIri] = allPropertyIris.filter(prop =>
-      allSubPropertyOfRelations(prop).contains(OntologyConstants.KnoraBase.HasFileValue.toSmartIri),
-    )
+    val allFileValueProps: Set[SmartIri] =
+      allPropertyIris.filter(prop => allSubPropertyOfRelations(prop).contains(SmartIris.KnoraBase.HasFileValue))
 
     // A map of the cardinalities defined directly on each resource class. Each class IRI points to a map of
     // property IRIs to KnoraCardinalityInfo objects.
@@ -771,7 +790,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
     val propertiesWithStandoffTagSubjects: Set[SmartIri] = readPropertyInfos.flatMap {
       case (propertyIri, readPropertyInfo) =>
         readPropertyInfo.entityInfoContent.getPredicateIriObject(
-          OntologyConstants.KnoraBase.SubjectClassConstraint.toSmartIri,
+          SmartIris.KnoraBase.SubjectClassConstraint,
         ) match {
           case Some(subjectClassConstraint: SmartIri) =>
             readClassInfos.get(subjectClassConstraint) match {
@@ -824,14 +843,14 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
       val allSuperPropertyIris: Set[SmartIri] = allSubPropertyOfRelations.getOrElse(propertyIri, Set.empty[SmartIri])
 
       readPropertyInfo.entityInfoContent.getPredicateIriObject(
-        OntologyConstants.KnoraBase.SubjectClassConstraint.toSmartIri,
+        SmartIris.KnoraBase.SubjectClassConstraint,
       ) match {
         case Some(subjectClassConstraint) =>
           // Each property's subject class constraint, if provided, must be a subclass of the subject class constraints of all its base properties.
           OntologyCache.checkPropertyConstraint(
             cacheData = ontologyCacheData,
             internalPropertyIri = propertyIri,
-            constraintPredicateIri = OntologyConstants.KnoraBase.SubjectClassConstraint.toSmartIri,
+            constraintPredicateIri = SmartIris.KnoraBase.SubjectClassConstraint,
             constraintValueToBeChecked = subjectClassConstraint,
             allSuperPropertyIris = allSuperPropertyIris,
             errorSchema = InternalSchema,
@@ -845,8 +864,8 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
             val baseClassesOfSubjectClassConstraint = allSubClassOfRelations(subjectClassConstraint)
 
             if (
-              !(baseClassesOfSubjectClassConstraint.contains(OntologyConstants.KnoraBase.Resource.toSmartIri) ||
-                baseClassesOfSubjectClassConstraint.contains(OntologyConstants.KnoraBase.StandoffTag.toSmartIri))
+              !(baseClassesOfSubjectClassConstraint.contains(SmartIris.KnoraBase.Resource) ||
+                baseClassesOfSubjectClassConstraint.contains(SmartIris.KnoraBase.StandoffTag))
             ) {
               throw InconsistentRepositoryDataException(
                 s"Property $propertyIri is defined in a project-specific ontology, but its knora-base:subjectClassConstraint, $subjectClassConstraint, is not a subclass of knora-base:Resource or knora-base:StandoffTag",
@@ -858,14 +877,14 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
       }
 
       readPropertyInfo.entityInfoContent.getPredicateIriObject(
-        OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri,
+        SmartIris.KnoraBase.ObjectClassConstraint,
       ) match {
         case Some(objectClassConstraint) =>
           // Each property's object class constraint, if provided, must be a subclass of the object class constraints of all its base properties.
           OntologyCache.checkPropertyConstraint(
             cacheData = ontologyCacheData,
             internalPropertyIri = propertyIri,
-            constraintPredicateIri = OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri,
+            constraintPredicateIri = SmartIris.KnoraBase.ObjectClassConstraint,
             constraintValueToBeChecked = objectClassConstraint,
             allSuperPropertyIris = allSuperPropertyIris,
             errorSchema = InternalSchema,
@@ -876,9 +895,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
 
         case None =>
           // A resource property must have an object class constraint, unless it's knora-base:resourceProperty.
-          if (
-            readPropertyInfo.isResourceProp && propertyIri != OntologyConstants.KnoraBase.ResourceProperty.toSmartIri
-          ) {
+          if (readPropertyInfo.isResourceProp && propertyIri != SmartIris.KnoraBase.ResourceProperty) {
             throw InconsistentRepositoryDataException(s"Property $propertyIri has no knora-base:objectClassConstraint")
           }
       }

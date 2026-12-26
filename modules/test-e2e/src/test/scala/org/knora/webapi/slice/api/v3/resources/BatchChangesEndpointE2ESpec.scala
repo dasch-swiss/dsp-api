@@ -24,21 +24,22 @@ class BatchChangesEndpointE2ESpec extends E2EZSpec {
 
   override def rdfDataObjects: List[RdfDataObject] = anythingRdfOntologyAndData
 
-  private val onto         = "http://0.0.0.0:3333/ontology/0001/anything/v2"
-  private val hasText      = s"$onto#hasText"
-  private val hasListItem  = s"$onto#hasListItem"
-  private val resource     = "http://rdfh.ch/0001/H6gBWUuJSuuO-CilHV8kQw"
-  private val textValue    = s"$resource/values/SZyeLLmOTcCCuS3B0VksHQ"
-  private val listValue    = s"$resource/values/XAhEeE3kSVqM4JPGdLt4Ew"
-  private val treeList01   = "http://rdfh.ch/lists/0001/treeList01"
-  private val treeList02   = "http://rdfh.ch/lists/0001/treeList02"
-  private val batchUri     = uri"/v3/resources/values/batch"
-  private val otherThing   = "http://rdfh.ch/0001/a-thing"
-  private val unknownThing = "http://rdfh.ch/0001/does-not-exist"
-  private val hasRichtext  = s"$onto#hasRichtext"
-  private val richValue    = s"$resource/values/rvB4eQ5MTF-Qxq0YgkwaDg"
-  private val frenchThing  = "http://rdfh.ch/0001/a-thing-with-text-valuesLanguage"
-  private val frenchValue  = "http://rdfh.ch/0001/a-thing-with-text-valueslanguage/values/1"
+  private val onto            = "http://0.0.0.0:3333/ontology/0001/anything/v2"
+  private val hasText         = s"$onto#hasText"
+  private val hasListItem     = s"$onto#hasListItem"
+  private val resource        = "http://rdfh.ch/0001/H6gBWUuJSuuO-CilHV8kQw"
+  private val textValue       = s"$resource/values/SZyeLLmOTcCCuS3B0VksHQ"
+  private val listValue       = s"$resource/values/XAhEeE3kSVqM4JPGdLt4Ew"
+  private val treeList01      = "http://rdfh.ch/lists/0001/treeList01"
+  private val treeList02      = "http://rdfh.ch/lists/0001/treeList02"
+  private val otherTreeList01 = "http://rdfh.ch/lists/0001/otherTreeList01"
+  private val batchUri        = uri"/v3/resources/values/batch"
+  private val otherThing      = "http://rdfh.ch/0001/a-thing"
+  private val unknownThing    = "http://rdfh.ch/0001/does-not-exist"
+  private val hasRichtext     = s"$onto#hasRichtext"
+  private val richValue       = s"$resource/values/rvB4eQ5MTF-Qxq0YgkwaDg"
+  private val frenchThing     = "http://rdfh.ch/0001/a-thing-with-text-valuesLanguage"
+  private val frenchValue     = "http://rdfh.ch/0001/a-thing-with-text-valueslanguage/values/1"
 
   private def send(user: User, changes: BatchChange*) =
     TestApiClient
@@ -122,6 +123,17 @@ class BatchChangesEndpointE2ESpec extends E2EZSpec {
                      BatchChange(otherThing, Some(hasText), newValue = Some("still written")),
                    )
       } yield assertTrue(results.map(_.status) == List(conflict, invalid, not_found, ok))
+    },
+    test("reports a list value whose node is not in the list that the property names as invalid") {
+      for {
+        created <- send(anythingUser1, BatchChange(timestampThing, Some(hasListItem), newValue = Some(treeList02)))
+        value    = created.head.valueIri
+        results <- send(
+                     anythingUser1,
+                     BatchChange(timestampThing, Some(hasListItem), newValue = Some(otherTreeList01)),
+                     BatchChange(timestampThing, Some(hasListItem), value, Some(treeList02), Some(otherTreeList01)),
+                   )
+      } yield assertTrue(results.map(_.status) == List(invalid, invalid))
     },
     test("reports a change the user may not make as forbidden") {
       for {

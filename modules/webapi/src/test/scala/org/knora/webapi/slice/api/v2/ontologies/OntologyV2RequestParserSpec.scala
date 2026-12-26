@@ -12,11 +12,15 @@ import zio.test.*
 import zio.test.Assertion.*
 
 import java.time.Instant
+import java.util.UUID
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.messages.store.triplestoremessages.OntologyLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
@@ -38,7 +42,7 @@ import org.knora.webapi.slice.ontology.domain.model.Cardinality.ZeroOrOne
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class OntologyV2RequestParserSpec extends ZIOSpecDefault {
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val parser = ZIO.serviceWithZIO[OntologyV2RequestParser]
 
@@ -130,52 +134,51 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
       },
     )
 
+  private val createOntologyProject = ProjectIri.unsafeFrom("http://rdfh.ch/projects/0001")
+
+  private def createOntologyJson(isShared: String, comment: String): String =
+    s"""
+       |{
+       |  "knora-api:ontologyName": "useless",
+       |  "knora-api:attachedToProject": {
+       |    "@id": "$createOntologyProject"
+       |  },
+       |  $isShared
+       |  "rdfs:label": "Label",
+       |  "rdfs:comment": "$comment",
+       |  "@context": {
+       |    "rdfs" : "http://www.w3.org/2000/01/rdf-schema#",
+       |    "knora-api" : "http://api.knora.org/ontology/knora-api/v2#"
+       |  }
+       |}""".stripMargin
+
   private val createOntologySuite = suite("CreateOntologyRequestV2")(
-    test("should succeed") {
-      val projectIri     = ProjectIri.unsafeFrom("http://rdfh.ch/projects/0001")
-      val comment        = NonEmptyString.unsafeFrom("Comment")
-      val reqStr: String =
-        s"""
-           |{
-           |  "knora-api:ontologyName": "useless",
-           |  "knora-api:attachedToProject": {
-           |    "@id": "$projectIri"
-           |  },
-           |  "knora-api:isShared": true,
-           |  "rdfs:label": "Label",
-           |  "rdfs:comment": "${comment.value}",
-           |  "@context": {
-           |    "rdfs" : "http://www.w3.org/2000/01/rdf-schema#",
-           |    "knora-api" : "http://api.knora.org/ontology/knora-api/v2#"
-           |  }
-           |}""".stripMargin
+    test("should succeed without isShared and with isShared set to false") {
+      val comment = NonEmptyString.unsafeFrom("Comment")
+      checkAll(Gen.fromIterable(Seq("", """"knora-api:isShared": false,"""))) { isShared =>
+        for {
+          uuid   <- Random.nextUUID
+          actual <- parser(_.createOntologyRequestV2(createOntologyJson(isShared, comment.value), uuid))
+        } yield assertTrue(
+          actual == CreateOntologyRequestV2("useless", createOntologyProject, "Label", Some(comment), uuid),
+        )
+      }
+    },
+    test("should reject isShared set to true") {
       for {
         uuid   <- Random.nextUUID
-        actual <- parser(_.createOntologyRequestV2(reqStr, uuid))
+        either <-
+          parser(
+            _.createOntologyRequestV2(createOntologyJson(""""knora-api:isShared": true,""", "Comment"), uuid),
+          ).either
       } yield assertTrue(
-        actual == CreateOntologyRequestV2("useless", projectIri, true, "Label", Some(comment), uuid),
+        either == Left("Shared ontologies are not supported: leave out knora-api:isShared or set it to false"),
       )
     },
     test("should reject an empty comment") {
-      val projectIri     = ProjectIri.unsafeFrom("http://rdfh.ch/projects/0001")
-      val reqStr: String =
-        s"""
-           |{
-           |  "knora-api:ontologyName": "useless",
-           |  "knora-api:attachedToProject": {
-           |    "@id": "$projectIri"
-           |  },
-           |  "knora-api:isShared": true,
-           |  "rdfs:label": "Label",
-           |  "rdfs:comment": "",
-           |  "@context": {
-           |    "rdfs" : "http://www.w3.org/2000/01/rdf-schema#",
-           |    "knora-api" : "http://api.knora.org/ontology/knora-api/v2#"
-           |  }
-           |}""".stripMargin
       for {
         uuid   <- Random.nextUUID
-        either <- parser(_.createOntologyRequestV2(reqStr, uuid)).either
+        either <- parser(_.createOntologyRequestV2(createOntologyJson("", ""), uuid)).either
       } yield assertTrue(either == Left("Ontology comment may not be empty"))
     },
   )
@@ -569,6 +572,103 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
     ),
   )
 
+  private def propertyRequest(objectType: String, guiElement: String, predicate: String, guiAttributes: String*) =
+    s"""
+       |{
+       |  "@id" : "http://0.0.0.0:3333/ontology/0001/anything/v2",
+       |  "@type" : "owl:Ontology",
+       |  "knora-api:lastModificationDate" : {
+       |    "@type" : "xsd:dateTimeStamp",
+       |    "@value" : "$lastModified"
+       |  },
+       |  "@graph" : [ {
+       |    "@id" : "anything:hasNewProperty",
+       |    "@type" : "owl:ObjectProperty",
+       |    "knora-api:objectType" : { "@id" : "knora-api:$objectType" },
+       |    "rdfs:label" : { "@language" : "en", "@value" : "has new property" },
+       |    "rdfs:subPropertyOf" : { "@id" : "knora-api:hasValue" },
+       |    "salsah-gui:guiElement" : { "@id" : "salsah-gui:$guiElement" },
+       |    "$predicate" : [ ${guiAttributes.mkString(", ")} ]
+       |  } ],
+       |  "@context" : {
+       |    "knora-api" : "http://api.knora.org/ontology/knora-api/v2#",
+       |    "salsah-gui" : "http://api.knora.org/ontology/salsah-gui/v2#",
+       |    "owl" : "http://www.w3.org/2002/07/owl#",
+       |    "rdfs" : "http://www.w3.org/2000/01/rdf-schema#",
+       |    "xsd" : "http://www.w3.org/2001/XMLSchema#",
+       |    "anything" : "http://0.0.0.0:3333/ontology/0001/anything/v2#"
+       |  }
+       |}
+       |""".stripMargin
+
+  private def guiAttributesOnCreation(jsonLd: String) =
+    parser(_.createPropertyRequestV2(jsonLd, UUID.randomUUID))
+      .map(_.propertyInfoContent.predicates(SmartIris.SalsahGui.External.GuiAttribute).objects.toSet)
+
+  private def guiAttributesOnChange(jsonLd: String) =
+    parser(_.changePropertyGuiElementRequest(jsonLd, UUID.randomUUID))
+      .map(_.newGuiObject.guiAttributes.map(attribute => StringLiteralV2.from(attribute.value)))
+
+  private val guiAttribute = "salsah-gui:guiAttribute"
+  private val treeList     = "<http://rdfh.ch/lists/0001/treeList>"
+
+  private val guiAttributesSuite =
+    suite("the GUI attributes of a property, when it is created and when they are changed,")(
+      suite("have one spelling")(
+        Seq(
+          "for a list"                 -> ("ListValue", "List", s""""hlist=$treeList"""", s"hlist=$treeList"),
+          "for a list with spaces"     -> ("ListValue", "List", s"""" hlist = $treeList """", s"hlist=$treeList"),
+          "for a list with a language" -> (
+            "ListValue",
+            "List",
+            s"""{ "@language" : "en", "@value" : "hlist=$treeList" }""",
+            s"hlist=$treeList",
+          ),
+          "for a percentage" -> ("TextValue", "Textarea", "\"width = 95%\"", "width=95%"),
+          "for a number"     -> ("IntValue", "Spinbox", "\"min=0\"", "min=0"),
+        ).map { case (description, (objectType, guiElement, submitted, expected)) =>
+          test(description) {
+            val request = propertyRequest(objectType, guiElement, guiAttribute, submitted)
+            for {
+              created <- guiAttributesOnCreation(request)
+              changed <- guiAttributesOnChange(request)
+            } yield assertTrue(
+              created == Set[OntologyLiteralV2](StringLiteralV2.from(expected)),
+              changed == Set(StringLiteralV2.from(expected)),
+            )
+          }
+        }*,
+      ),
+      suite("are refused if they")(
+        Seq(
+          "name two lists" ->
+            propertyRequest(
+              "ListValue",
+              "List",
+              guiAttribute,
+              s""""hlist=$treeList"""",
+              """"hlist=<http://rdfh.ch/lists/0001/otherTreeList>"""",
+            ),
+          "name something that is not an IRI" ->
+            propertyRequest("ListValue", "List", guiAttribute, """"hlist=<not an IRI>""""),
+          "use the internal predicate" ->
+            propertyRequest(
+              "ListValue",
+              "SimpleText",
+              "http://www.knora.org/ontology/salsah-gui#guiAttribute",
+              s""""hlist = $treeList"""",
+            ),
+        ).map { case (description, request) =>
+          test(description) {
+            for {
+              created <- parser(_.createPropertyRequestV2(request, UUID.randomUUID)).exit
+              changed <- parser(_.changePropertyGuiElementRequest(request, UUID.randomUUID)).exit
+            } yield assertTrue(created.isFailure, changed.isFailure)
+          }
+        }*,
+      ),
+    )
+
   val spec =
     suite("OntologyV2RequestParser")(
       changeOntologyMetadataRequestV2Suite,
@@ -576,5 +676,6 @@ class OntologyV2RequestParserSpec extends ZIOSpecDefault {
       createClassRequest,
       changeClassLabelOrCommentSuite,
       propertySuite,
-    ).provide(OntologyV2RequestParser.layer, IriConverter.layer, StringFormatter.test)
+      guiAttributesSuite,
+    ).provide(OntologyV2RequestParser.layer, IriConverter.layer, TestStringFormatter.layer)
 }

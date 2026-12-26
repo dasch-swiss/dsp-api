@@ -159,6 +159,23 @@ describe('MultipleViewerService', () => {
       expect(emitted()).not.toBe(before);
     });
 
+    it('DoesNotTurnTheSelectionModeOnWhenAResourceOutsideTheSelectionIsGone', () => {
+      service.selectOneResource(createMockResource('resource-a'));
+
+      service.removeFromSelection('resource-b');
+
+      expect(service.selectMode).toBe(false);
+      expect(emitted()).toHaveLength(1);
+    });
+
+    it('TakesAGoneResourceOutOfTheSelection', () => {
+      service.addResources([createMockResource('resource-a'), createMockResource('resource-b')]);
+
+      service.removeFromSelection('resource-b');
+
+      expect(emitted().map(resource => resource.id)).toEqual(['resource-a']);
+    });
+
     it('DoesNotMutateAPreviouslyEmittedArray', () => {
       service.addResources([createMockResource('resource-a')]);
       const first = emitted();

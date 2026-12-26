@@ -49,8 +49,8 @@ runs:
         # recipe steps that don't take the flags below). user.bazelrc is gitignored and imported at the end of .bazelrc.
         echo 'build --disk_cache=' >> "$GITHUB_WORKSPACE/user.bazelrc"
         # Fork PRs / missing secrets → emit empty flags so the build runs cold (local, no remote).
-        if [ -z "${RBE_RUNNER_ENDPOINT:-}" ] || [ -z "${RBE_CLIENT_KEY:-}" ]; then
-          echo "bazel-rbe: endpoint/mTLS material absent (fork PR?) — cold local build." >&2
+        if true; then
+          echo "bazel-rbe: remote build switched off on holiday-2026, building locally." >&2
           echo "flags=" >> "$GITHUB_OUTPUT"
           exit 0
         fi

@@ -16,7 +16,6 @@ import dsp.errors.BadRequestException
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.v2.responder.valuemessages.ValueContentV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.service.ProjectService
@@ -47,7 +46,7 @@ final case class DeletedValue(
   lastModificationDate: Option[Instant],
 ) extends ValueModel
 
-final case class ValueRepo(triplestore: TriplestoreService)(implicit val sf: StringFormatter) {
+final case class ValueRepo(triplestore: TriplestoreService) {
 
   def findActiveById(iri: ValueIri): Task[Option[ActiveValue]] =
     findById(iri).map(_.collect { case v: ActiveValue => v })
@@ -106,7 +105,7 @@ final case class ValueRepo(triplestore: TriplestoreService)(implicit val sf: Str
         triplestore.query,
       )
 
-  /* Deletes the subject/predicate/object triple pointed to by a LinkValue. */
+  /* Deletes the direct link of a LinkValue, unless another current LinkValue describes it too. */
   def eraseValueDirectLink(project: KnoraProject)(valueIri: ValueIri): Task[Unit] =
     triplestore
       .query(ValueQueries.eraseValueDirectLink(ProjectService.projectDataNamedGraphV2(project), valueIri))

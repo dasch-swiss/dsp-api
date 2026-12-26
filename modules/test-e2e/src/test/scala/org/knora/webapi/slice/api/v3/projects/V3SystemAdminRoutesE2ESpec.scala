@@ -46,6 +46,7 @@ class V3SystemAdminRoutesE2ESpec extends E2EZSpec {
   }
 
   private val routes: List[(String, Uri)] = List(
+    "GET"    -> uri"/v3/projects/exports",
     "POST"   -> uri"/v3/projects/$projectIri/exports",
     "GET"    -> uri"/v3/projects/$projectIri/exports/$taskId",
     "DELETE" -> uri"/v3/projects/$projectIri/exports/$taskId",
@@ -64,8 +65,8 @@ class V3SystemAdminRoutesE2ESpec extends E2EZSpec {
       for {
         api      <- ZIO.service[KnoraApi]
         rejected <- RawHeadOnlyPost(
-                      api.externalHost,
-                      api.externalPort,
+                      api.internalHost,
+                      api.internalPort,
                       "/v3/projects/http%3A%2F%2Frdfh.ch%2Fprojects%2F0001/data-imports?onBehalfOfUser=nobody",
                       "application/ld+json",
                       overLimitBytes,

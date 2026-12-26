@@ -10,8 +10,6 @@ import zio.*
 
 import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionGroupApiRequestADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionHasPermissionsApiRequestADM
-import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionPropertyApiRequestADM
-import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionResourceClassApiRequestADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.CreateAdministrativePermissionAPIRequestADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.CreateDefaultObjectAccessPermissionAPIRequestADM
 import org.knora.webapi.slice.admin.domain.model.GroupIri
@@ -38,8 +36,6 @@ final class PermissionsServerEndpoints(
     permissionsEndpoints.putPerrmissionsHasPermissions.serverLogic(_ =>
       restService.updatePermissionHasPermissions.tupled,
     ),
-    permissionsEndpoints.putPermissionsProperty.serverLogic(_ => restService.updatePermissionProperty.tupled),
-    permissionsEndpoints.putPermissionsResourceClass.serverLogic(_ => restService.updatePermissionResourceClass.tupled),
     permissionsEndpoints.deletePermission.serverLogic(_ => restService.deletePermission),
     permissionsEndpoints.postPermissionsDoap.serverLogic(restService.createDefaultObjectAccessPermission),
   )

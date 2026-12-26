@@ -25,6 +25,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 export class PagerComponent implements OnChanges {
   @Input() numberOfAllResults = 0;
   @Input() pageSize = 25;
+  @Input() currentPageIndex = 0;
 
   @Output() pageIndexChanged: EventEmitter<number> = new EventEmitter<number>();
 
@@ -62,8 +63,8 @@ export class PagerComponent implements OnChanges {
   constructor(private readonly _translate: TranslateService) {}
 
   ngOnChanges(changes: SimpleChanges) {
-    if (changes['numberOfAllResults']) {
-      this._pageIndex = 0;
+    if (changes['numberOfAllResults'] || changes['currentPageIndex']) {
+      this._pageIndex = this.currentPageIndex;
     }
   }
 

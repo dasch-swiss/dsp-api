@@ -67,9 +67,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-sipi-client, webapi-admin, webapi-ontology, webapi-resources, webapi-standoff, webapi-search,
     webapi-export, webapi-fair (all in-process ZLayer composition; `RequestGate` reads webapi-triplestore's
     `FusekiAvailability` and runs its probe loop over `TriplestoreService.probeConnection`); ingest (in-process,
-    `LayersLive` wires `IngestModule` and ingest's `Configuration.layer` (and webapi-security's
+    `LayersLive` wires `IngestModule` and ingest's settings, `IngestModule.configLayer` (and webapi-security's
     `LoggedOutTokensLive.layer`, which `IngestModule` needs), and `Main.run` calls
-    `IngestModule.deleteLeftoverTempFolders` through `IngestModule.Internals`); sipi (build time, the image
+    `IngestModule.deleteLeftovers` through `IngestModule.Internals`); sipi (build time, the image
     layers its `runtime_fs`; remote-owned in the `docker-compose.yml` dev stack), fuseki (remote-owned, dev
     stack); frontend (remote-owned, dev stack only: `docker-compose.yml`'s `app` service runs the published
     `daschswiss/dsp-app` image with `app-config.dev.json` as its config); testkit (test scope:
@@ -126,6 +126,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         CORS headers, which mirror `DspApiServer.serverOptions`' CORS policy; `OPTIONS` and the paths in
         `RequestGate.exemptPaths` (`/health`, `/version`, `/ingest/{health,info,metrics}`) always pass - enforcement:
         review (mutual "change both together" comments). Client contract: `docs/03-endpoints/service-unavailable.md`.
+    - `StorageConfig` (`app.storage.dir`, env `KNORA_WEBAPI_STORAGE_DIR`; it also holds `export-budget`) is the one
+        place that names the folders below the storage location (`migration/`, `data-imports/`, `ingest/`, `temp/`)
+        - enforcement: review.
+    - `Main.run` empties `<storage>/temp` (`StorageTemp.deleteAll`) before the server accepts requests, which write
+        there - enforcement: docs-only (call order).
     - `Main.run` deletes ingest's leftover temp folders before `DspApiServer.startup` installs routes, because a
         request's own folder would match the cutoff too - enforcement: docs-only (call order and doc comments).
     - `shutdown.drain-budget` + `shutdown.graceful-shutdown-timeout` + the ~2 s event-loop stop
@@ -201,14 +206,15 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     webapi-common (inverted), webapi-sipi-client (inverted), ingest (test only: `IngestModuleSpec` uses
     `SparqlPassthroughTestEnv`), testkit, test-it, test-e2e.
 - **Boundary rules**:
-    - The four project export handlers on `systemAdminOrExportServicePolicy` receive an `ExportCaller` and run
+    - The five project export handlers on `systemAdminOrExportServicePolicy` receive an `ExportCaller` and run
         inside `exportCall` (one `ExportServiceAudit` line and the bounded `dsp.service.*` span attributes per
         service call). `mayAccess` is the one ownership predicate: status, download and delete look the export up
-        through `findExport` (ownership before any state check; another caller's export is the shared
-        `404 export_not_found`); the trigger does not use it and answers `export_exists` for any export in the
-        slot, whoever created it. `ExportCaller` is matched exhaustively. A fifth handler on
-        the policy compiles without any of this (ADR-0014) - enforcement: review; `V3ProjectsRestServiceSpec`
-        tests the four handlers' behaviour and does not detect a fifth.
+        through `findExport` (ownership before any state check; another caller's export is the shared `404
+        export_not_found`); the list filters with it; the trigger does not use it and answers `export_exists` while
+        any export is being generated, whoever created it. The trigger refuses a service that asks for admin data
+        before anything else (`ensureMayIncludeAdmin`). `ExportCaller` is matched exhaustively. A sixth handler on
+        the policy compiles without any of this (ADR-0014) - enforcement: review; `V3ProjectsRestServiceSpec` tests
+        the five handlers' behaviour and does not detect a sixth.
     - The v2 resource and value write endpoints are built with `authenticatedObjectAccessPolicyEndpoint`, whose
         `enforcedIn` names `ObjectAccess` and whose description names the levels the gate can require
         (resource erase stays on `projectAdminPolicyEndpoint`, value erase on `systemAdminPolicyEndpoint`); their
@@ -293,6 +299,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/package.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/StringFormatter.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/OntologyConstants.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/messages/SmartIris.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/ValuesValidator.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/util/*.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/util/rdf/**`
@@ -303,6 +310,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/util/FileUtil.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/util/JavaUtil.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/util/Logger.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/util/StorageTemp.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/util/WithAsIs.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/util/ZScopedJavaIoStreams.scala`
     - `modules/webapi/src/test/scala/dsp/**`
@@ -315,14 +323,15 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/test/scala/org/knora/webapi/responders/IriLockerSpec.scala`
     - `modules/webapi/src/test/scala/org/knora/webapi/util/Base64UrlCheckDigitZSpec.scala`
     - `modules/webapi/src/test/scala/org/knora/webapi/util/JsonHelper.scala`
+    - `modules/webapi/src/test/scala/org/knora/webapi/util/StorageTempSpec.scala`
     - `modules/webapi/src/test/scala/org/knora/webapi/util/StringLiteralSequenceV2Spec.scala`
 - **Purpose**: The shared kernel every other webapi component imports: IRI parsing and schema conversion
     (`SmartIri`), the exception hierarchy, RDF vocabulary constants, JSON-LD and Jena plumbing, the Tapir
     endpoint base, and the JVM-wide IRI write lock. Nominally Foundation primitives plus RDF platform, in
     practice it also carries Permission policy, HTTP delivery, Identity and Access and parts of Data Model
     and Resources and Values. This is the "false foundation" that MODULARIZATION-PLAN.md Phase 1 dissolves.
-- **Key entities**: `SmartIri`, `StringFormatter`, `OntologyConstants`, `KnoraIris`, `ResourceIri`,
-    `ValueIri`, `StandoffMappingIri`, `IriConverter`, `InternalIri`, `Value`, `StringValue`, `WithFrom`,
+- **Key entities**: `SmartIri`, `SmartIris`, `StringFormatter`, `OntologyConstants`, `KnoraIris`, `ResourceIri`,
+    `ValueIri`, `StandoffMappingIri`, `ArkUrls`, `IriConverter`, `InternalIri`, `Value`, `StringValue`, `WithFrom`,
     `LanguageCode`, `ServiceName`, `BaseEndpoints`, `AuthorizationRestService`, `KnoraResponseRenderer`,
     `PredicateObjectMapper`, `Repository`, `CrudRepository`, `IriLocker`, `IriService`,
     `KnoraSystemInstances`, `PermissionUtilADM`, `NegotiatesOwnAccept`, `ClosesOnUnreadBody`,
@@ -330,7 +339,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `ModelOps`, `ResourceOps`, `StatementOps`, `ConstructResponseUtilV2`, `ApiComplexV2JsonLdRequestParser`,
     `UuidUtil`, `BadRequestException`, `NotFoundException`,
     `ForbiddenException`
-- **Public interface**: `CommonModule.layer` (provides `IriConverter & StringFormatter & FusekiAvailability &
+- **Public interface**: `CommonModule.layer` (provides `ArkUrls & IriConverter & StringFormatter & FusekiAvailability &
     TriplestoreService`); `BaseEndpoints.retryAfterSeconds` and `triplestoreConnectionLostBody`, the shared
     `503` wire values;
     `StringFormatter.live`; `IriConverter`; the `BaseEndpoints` policy factories (`*PolicyEndpoint`, ADR-0013;
@@ -354,7 +363,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `slice/common/ValueTypes.scala` defines the `Value[A]` / `WithFrom` shape every new value type follows.
 - **Depends on**: webapi-admin (upward), webapi-ontology (upward), webapi-resources (upward),
     webapi-standoff (upward), webapi-security (upward), webapi-triplestore (upward), webapi-sipi-client
-    (upward), webapi-api (inverted), webapi-app (`config.AppConfig`, `config.Sipi`, `config.Triplestore`),
+    (upward), webapi-api (inverted), webapi-app (`config.AppConfig`, `config.Ark`, `config.Sipi`, `config.Triplestore`),
     build-toolchain.
 - **Used by**: webapi-app, webapi-api, webapi-admin, webapi-ontology, webapi-resources, webapi-standoff,
     webapi-search, webapi-export, webapi-fair, webapi-infrastructure, webapi-triplestore, webapi-security
@@ -370,9 +379,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `KnoraProject.ProjectIri` and `KnoraProject.Shortcode` from `slice.admin.domain.model`
         plus `KnoraUserService.Errors.UserServiceError`; also `messages/OntologyConstants.scala`
         (`KnoraProject.ProjectIri`), `messages/StringFormatter.scala` (`config.AppConfig`,
-        `messages.store.triplestoremessages.*`, `messages.v2.responder.KnoraContentV2`,
+        `messages.v2.responder.KnoraContentV2`,
         `slice.ontology.domain.model.OntologyName`, `KnoraProject.Shortcode`), `slice/common/KnoraIris.scala`
-        and `slice/common/Iris.scala`, the four files under `slice/common/api` (`BaseEndpoints`,
+        and `slice/common/Iris.scala`, `slice/common/service/ArkUrls.scala` (`config.AppConfig`, `config.Ark`,
+        `KnoraProject.Shortcode`), the four files under `slice/common/api` (`BaseEndpoints`,
         `AuthorizationRestService`, `KnoraResponseRenderer`, `ProjectAdminGrant`),
         `slice/common/CommonModule.scala` (`store.triplestore.impl.TriplestoreServiceLive`,
         `store.triplestore.api.FusekiAvailability`),
@@ -388,7 +398,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         Phase 1). A provider's `contract` may depend on nothing but this kernel (decision 2); a type only one
         contract uses belongs to that contract, not here - enforcement: review.
     - `slice/common/contract/ContractFailure` (`Refused` | `Unavailable`) is the contract kernel failure type: every
-        contract operation fails with it and nothing else.
+        contract operation fails with it and nothing else. `Unavailable` carries its cause, so that a failed
+        write is answered as what it was (`WriteFailure.of`) after the consumer's translation.
     - Named exception to decision 2: a contract takes the caller as a `User` (`slice.admin.domain.model.User`) on
         every operation, so contracts depend on the kernel plus `User`, until `User` moves into the kernel (the same
         debt as the `slice.admin.domain.model` imports above) - enforcement: review.
@@ -408,16 +419,24 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - Never add a variant to `BaseEndpoints.errorOutputs`; it is attached to every endpoint and a typed
         variant serializes the exception `message` verbatim on unauthenticated routes. Declare variants on the
         producing endpoint with `errorOutVariantsPrepend` - enforcement: review (`CONVENTIONS.md` and `REVIEW.md`,
-        "Error handling"). One exception exists: the lost-triplestore-connection `503` (matched by
-        `FusekiAvailability.isConnectionLevel`, fixed body, `Retry-After`), which serializes no exception message;
-        `DspApiServer`'s exception handler answers the same for a defect.
+        "Error handling"). One exception exists: the triplestore failures every route can produce, the
+        lost-connection `503` (matched by `FusekiAvailability.isConnectionLevel`) and the `503` and `504` of a write
+        not sent or with an unknown outcome (matched by `WriteFailure.of`), whose fixed bodies serialize no exception
+        message; `DspApiServer`'s exception handler answers the same for a defect.
     - `NegotiatesOwnAccept` marks an endpoint that decides its own answer to any `Accept` header; the server
         then skips its `406` check for it. `RequiresMethod` (with `.head` alongside `.get`) pins an endpoint's
-        HTTP method. `StringFormatter.projectArkUrl` builds a project's ARK URL - enforcement: review.
+        HTTP method - enforcement: review.
+    - `slice/common/service/ArkUrls` is the only place that builds ARK URLs, of projects, resources and values -
+        enforcement: review.
     - Never call `unsafeFrom` in responders or RestServices, and never `.die` on an IRI conversion failure -
         enforcement: review (`docs/development/iri-handling.md`).
     - New value types extend `Value[A]` with a `WithFrom` or `StringValueCompanion` companion rather than a
         raw `String` - enforcement: review (`docs/development/value-types.md`).
+    - A `SmartIri` keeps the `StringFormatter` that made it. The instance without a hostname
+        (`getInstanceForConstantOntologies`) therefore converts constants only: `SmartIris` and the two
+        `KnoraBaseToApiV2*TransformationRules`. `SmartIrisSpec` fails if `SmartIris` holds the IRI of a project
+        ontology. Only `StringFormatter.live` and `TestStringFormatter` make an instance with a hostname
+        (`StringFormatter.forHostAndPort`); all other code gets one injected or passed in - enforcement: review.
     - Wiring: shared inventory. `CommonModule.layer` is registered in `core/LayersLive.scala` and its
         `Provided` type appears in the aggregate environment; new foundation services are added to
         `CommonModule.{Dependencies,Provided,layer}`.
@@ -431,13 +450,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `LISTS_GLOBAL_LOCK_IRI`, `PERMISSIONS_GLOBAL_LOCK_IRI`, resource IRIs, `"<projectIri>/mappings"`)
         with no shared key registry. Single-JVM only. Per ADR-0011 decision 8 it stays a per-context
         concurrency guard, never a cross-context transaction.
-    - `StringFormatter.generalInstance`, a global `private var`, has two writers: `StringFormatter.live` (through
-        `init`) and `initForTest`. Both check and set under `synchronized`, so the first caller in a JVM wins and
-        a later call keeps that instance, configured or not.
-    - `StringFormatter.smartIriCache`, single writer `getOrCacheSmartIri`.
+    - `<storage>/temp`, short-lived files that can be large, created only through `StorageTemp`: the TriG
+        project export (webapi-admin) and `OntologyTransformer` (webapi-ontology). Every start empties it, so nothing that must survive a restart belongs there.
     - No Fuseki named graph is owned here; `IriService` only reads, and `FileUtil` writes caller-supplied
         paths.
-    - `OntologyConstants` (1117 lines) mixes generic vocabulary (`Rdf`, `Rdfs`, `Owl`, `Xsd`, `SchemaOrg`)
+    - `OntologyConstants` (1095 lines) mixes generic vocabulary (`Rdf`, `Rdfs`, `Owl`, `Xsd`, `SchemaOrg`)
         with context-owned vocabulary (`KnoraBase`, `KnoraAdmin`, `KnoraApiV2Complex`, `KnoraApiV2Simple`,
         `Standoff`, `NamedGraphs`, `Fuseki`).
     - `IriConverterLiveSpec` and the shared fixture `IriTestConstants` (used by seven specs) live under
@@ -621,7 +638,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `MetadataServerEndpoints` / `MetadataRestService`, `CsvRowBuilder` / `ColumnDef` in `MetadataEndpoints`,
     `Jwt` in `AuthenticationEndpointsV2` / `AuthenticationRestService`, `SanitizedSpan` in
     `SparqlPassthroughRestService`, stubs in `OpenApiSpecGenerator`), webapi-standoff (`CacheManager` in
-    `StandoffMappingService`), webapi-export (`CsvService`, `CsvRowBuilder`), webapi-search (`SanitizedSpan` in
+    `StandoffMappingService`), webapi-export (`CsvService`, `CsvRowBuilder`, `CacheManager`
+    in `ProjectMigrationImportService`), webapi-search (`SanitizedSpan` in
     `SearchResponderV2`), webapi-triplestore and webapi-sipi-client and webapi-fair (`TracingHttpClient`),
     webapi-app (`OtelSetup`, `InfrastructureModule`, `MetricsServer`), webapi-resources (test only:
     `CacheManager` in `ReadResourcesServiceLiveSpec`), ingest (test only: `IngestModuleSpec` and
@@ -650,8 +668,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `java.util.LinkedHashMap` of at most 1,000 entries by default. `CacheManager.clearAll()` is a second,
     wholesale writer of every cache created through it, and runs every hook registered with `onClearAll`
     (webapi-security's logged-out-token copy, webapi-standoff's two caches):
-    `StoreRestService.resetTriplestoreContent`, the maintenance action `ReplaceUserIriAction` and testkit's
-    `E2EZSpec` call it.
+    `StoreRestService.resetTriplestoreContent`, the maintenance action `ReplaceUserIriAction`,
+    `ProjectMigrationImportService` and testkit's `E2EZSpec` call it.
     - `MetricsServer` also serves the OpenAPI and Swagger docs UI on the same port as `/metrics`.
     - Specs in this slice: `CacheManagerSpec`, `LruCacheSpec`, `JwtServiceLiveSpec`, `ScopeSpec`;
         `SanitizedSpanSpec` lives in test-it. `CsvService` and `TracingHttpClient` have no dedicated spec.
@@ -666,43 +684,49 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/test/scala/org/knora/webapi/store/**`
     - `modules/webapi/src/test/scala/org/knora/webapi/messages/store/**`
 - **Purpose**: The RDF platform technical module and sole in-process client of the Fuseki triplestore: typed
-    SPARQL query and update, raw passthrough, graph and repository dump and restore, compaction, health
-    check, plus the repository schema-upgrade machinery that migrates data across `knora-base` versions on
-    startup.
+    SPARQL query and update, raw passthrough, graph download, upload and replacement, compaction, health
+    check, plus the startup check that compares the repository's `knora-base` version with the required one and
+    replaces the built-in graphs when they are outdated. Startup never changes project data.
 - **Key entities**: `TriplestoreService`, `TriplestoreServiceLive`, `FusekiTriplestore`, `FusekiPaths`,
-    `TriplestoreStatus`, `DefaultRdfData`, `RepositoryUpdater`, `RepositoryUpdatePlan`,
-    `PluginForKnoraBaseVersion`, `UpgradePlugin`, `GraphsForMigration`, `MigrateAllGraphs`,
-    `MigrateSpecificGraphs`, `MigrateOnlyBuiltInGraphs`, `StringLiteralV2`, `RdfDataObject`,
+    `TriplestoreStatus`, `DefaultRdfData`, `BuiltInGraphs`, `RepositoryUpdater`, `StringLiteralV2`, `RdfDataObject`,
     `SparqlPassthroughException`, `TriplestoreException`, `TriplestoreServiceInMemory`, `FusekiAvailability`,
-    `FusekiAvailability.SlowQuery`
+    `FusekiAvailability.SlowQuery`, `TriplestoreWriteQueue`, `RequestWrites`, `WriteFailure`
 - **Public interface**: the `TriplestoreService` trait (`query(Ask|Select|Construct|Update)`, `queryRdf`,
     `queryRdfModel`, `selectWithTimeout`, `isIriInObjectPosition`, `rawQuery`, `queryToFile`, `downloadGraph`,
-    `downloadRepository`, `uploadRepository`, `uploadNQuads`, `resetTripleStoreContent`,
+    `replaceGraph`, `uploadNQuads`, `resetTripleStoreContent`,
     `insertDataIntoTriplestore`, `checkTriplestore`, `probeConnection`, `dropGraph`, `dropGraphByIri`,
     `dropDataGraphByGraph`, `compact`); `TriplestoreService.Queries.*` including the `SparqlTimeout` tiers;
-    `GraphsForMigration` (part of the `downloadRepository` signature); `RepositoryUpdater.maybeUpgradeRepository`;
+    `RepositoryUpdater.maybeUpgradeRepository`; `BuiltInGraphs`;
     the `TriplestoreMessages` types; `FusekiAvailability` (`isAvailable`, `keepProbing`, and the classifiers
-    `isConnectionLevel` and `SlowQuery`).
+    `isConnectionLevel` and `SlowQuery`); `RequestWrites` (`recorded`, `forkDetached`, `anySent`, `onceWritten`); `WriteFailure.of`.
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/api/TriplestoreService.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/impl/TriplestoreServiceLive.scala`
-    - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/upgrade/RepositoryUpdatePlan.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/impl/TriplestoreWriteQueue.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/api/RequestWrites.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/upgrade/RepositoryUpdater.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/store/triplestore/defaults/BuiltInGraphs.scala`
+    - `docs/05-internals/development/updating-repositories.md`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/common/CommonModule.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/core/LayersLive.scala`
     - `docs/development/fuseki-query-execution.md`
 - **Depends on**: webapi-common (`InternalIri`, `RdfModel`, `messages/util/rdf/*`),
-    webapi-infrastructure (`TracingHttpClient`), webapi-admin (eight upgrade plugins import
-    `slice.admin.*`), webapi-app (`config.Triplestore`, `config.Fuseki`, `config.SparqlPassthroughConfig`),
-    sparql-builder (`TriplestoreService.scala`, `TriplestoreServiceLive.scala` and seven upgrade plugins import `org.knora.sparqlbuilder`),
+    webapi-infrastructure (`TracingHttpClient`),
+    webapi-app (`config.Triplestore`, `config.Fuseki`, `config.SparqlPassthroughConfig`),
+    sparql-builder (`TriplestoreService`, `TriplestoreServiceLive` and `RepositoryUpdater` import `org.knora.sparqlbuilder`),
     fuseki (remote-owned), build-toolchain.
 - **Used by**: webapi-resources (47 main-source importers of `store.triplestore` or `messages.store`, the largest
     consumer), webapi-ontology (33), webapi-admin (33), webapi-api (19), webapi-export (14), webapi-common (10;
-    `CommonModule`, and `BaseEndpoints`' lost-connection `503` reads `FusekiAvailability.isConnectionLevel`),
+    `CommonModule`, `IriLocker` (`RequestWrites`), and `BaseEndpoints`' `503` and `504` read
+    `FusekiAvailability.isConnectionLevel` and `WriteFailure.of`),
     webapi-search (6; `SlowQuery`), webapi-standoff (4), webapi-security (`LoggedOutTokensLive`, its own graph),
     webapi-app (`core/Db.scala`, `core/LayersLive.scala`,
     `core/RequestGate.scala`, `core/DspApiServer.scala`), observability (remote-owned:
-    `fuseki_request_duration_*`), testkit, test-it, test-e2e. Today every webapi domain component is in effect an
+    `fuseki_request_duration_*`), testkit, test-it, test-e2e. `RequestWrites` is used by `RequestGate`, `IriLocker`,
+    `EntityCache`, `OntologyCache`, `ReplaceUserIriAction`, `LoggedOutTokensLive`, `ProjectRestService`,
+    `MaintenanceRestService`, `ImportSlot`, `ValueHasXmlBackfillService` and
+    `LinksToErasedResourcesService`; `WriteFailure` by
+    `BaseEndpoints`, `DspApiServer`, `BatchEditService` and `StandoffResponderV2`. Today every webapi domain component is in effect an
     RDF-platform user; ADR-0011 narrows this so each context queries only its own graphs (Search, for one, is to
     reach Resources & Values through a contract instead).
 - **Boundary rules**:
@@ -719,12 +743,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `slice/api/admin/service/AuthorizationRestServiceSpec.scala` and
         `slice/api/v2/ontologies/RestCardinalityServiceSpec.scala`, which wire the `Live` layer instead of the
         mockable trait.
-    - `upgrade/RepositoryUpdatePlan.builtInNamedGraphs` is reached into by export and resource tests
-        (`ExportServiceSpec`, `ReadResourcesServiceLiveSpec`); no export-facing accessor for the built-in graph
-        set exists yet - enforcement: docs-only. `GraphsForMigration` is imported by test doubles
-        (`SparqlPassthroughTestEnv`, `ProjectMigrationImportServiceSpec`, `ProjectMigrationExportServiceSpec`)
-        only because it is in the `downloadRepository` signature; no main code outside this component calls
-        `downloadRepository`.
+    - `RepositoryUpdater` replaces built-in graphs only, `knora-base` last, because it holds the version: an
+        interrupted replacement runs again at the next start - enforcement: test (`RepositoryUpdaterSpec`). A change
+        to existing data is a maintenance action, never part of the startup - enforcement: review
+        (`docs/05-internals/development/updating-repositories.md`).
     - New SPARQL query sites use the `sparql"..."` interpolator, not string
         concatenation - enforcement: review (`docs/development/sparql-queries.md`).
     - Which triplestore failure means "Fuseki is gone" is decided only in `FusekiAvailability`:
@@ -738,9 +760,18 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `mapRawQueryFailure` before it maps the failure to the storeless `SparqlStoreUnavailableException`.
         Failures built from a Fuseki answer cannot be connection failures and skip it. Only the probe
         (`probeConnection`) is not recorded: the probe loop judges its result itself - enforcement: review.
+    - Every write to Fuseki goes through `TriplestoreWriteQueue.submit`, once, where the request is sent; reads never
+        do - enforcement: review. A write not sent and a write with an unknown outcome are told apart only by
+        `WriteFailure.of`, which also covers `ApplicationLockException`; code that turns other failures into its own
+        lets these pass - enforcement: review.
+    - What may only happen once a request's write has ended (lock release, cache eviction, late refresh of the
+        ontology cache) is handed to
+        `RequestWrites.onceWritten`; `RequestGate` alone opens the record of a request, and work that outlives its
+        request starts with `RequestWrites.forkDetached`, which gives it a record of its own - enforcement: tests
+        (`TriplestoreWriteQueueSpec`, `CachingEntityRepoSpec`, `LoggedOutTokensLiveSpec`, `RequestGateSpec`,
+        `OntologyCacheRefreshAfterSpec`).
     - `store.triplestore.errors` is a leaf: it imports nothing from `store.triplestore.api` - enforcement: review.
-    - Wiring: shared inventory. New upgrade plugins are appended to `RepositoryUpdatePlan.pluginsForVersions`
-        as a `PluginForKnoraBaseVersion` whose `name` must be unique (an `ensuring` guard); the service itself is
+    - Wiring: the service is
         one `TriplestoreServiceLive.layer` in `CommonModule.scala`, next to `FusekiAvailability.layer`, and
         `RepositoryUpdater.layer` is registered in `core/LayersLive.scala`.
 - **Durable state**: the Fuseki-hosted RDF dataset and all its named graphs. `TriplestoreServiceLive` is the
@@ -751,16 +782,17 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `core/Db.scala` on startup; `resetTripleStoreContent` from `StoreRestService` when reload over HTTP is
         allowed; `uploadNQuads` from webapi-export's `ProjectDataImportService` and
         `ProjectMigrationImportService`; `compact` from `ProjectRestService` and `ManagementRestService`. The
-        built-in graphs are written both by the upgrade and by a reset (`DefaultRdfData` includes them).
+        built-in graphs are written both by `RepositoryUpdater` and by a reset (`DefaultRdfData` includes them).
     - `FusekiAvailability`'s state (available, failed probes, calls that found Fuseki unreachable) and its
         probe-now queue, process-local; writers `recordFailure` (from `TriplestoreServiceLive`) and the probe loop
         `RequestGate.layer` forks.
+    - `TriplestoreWriteQueue`'s single slot, process-local, one per `TriplestoreServiceLive.layer`; it orders the writes
+        of one API instance only.
     - `docs/05-internals/design/principles/store-module.md` is stale: it describes a pre-ZIO `StoreManager`
         actor hierarchy that no longer exists.
     - The test-only `TriplestoreServiceInMemory` lets most unit specs avoid a live Fuseki;
         `TriplestoreServiceLive` behavior against Fuseki is exercised only by test-it
-        (`TriplestoreServiceLiveSpec`, `TriplestoreServiceRawQueryIT`), which also holds the plugin specs up to
-        PR2094 and `UpgradePluginSpec`; specs for PR3110 and later run in this component's test path.
+        (`TriplestoreServiceLiveSpec`, `TriplestoreServiceRawQueryIT`).
     - The `SparqlTimeout` tiers (Standard, Maintenance, Gravsearch, Search, SearchProbe, ViewRestrictions,
         ViewRestrictionsCounts, added in DEV-6864) are a load-bearing budget scheme; a new caller picks a tier
         deliberately.
@@ -849,10 +881,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     users, groups, passwords, licences and legal info, restricted view, project settings (whether clients offer resource
     descriptions). It also straddles Permission policy,
     the Lists part of Data Model via the legacy `ListsResponder`, and Operations via maintenance actions and
-    project erase and export. HTTP endpoints for all of it live in webapi-api.
+    project erase. HTTP endpoints for all of it live in webapi-api.
 - **Key entities**: `AdminModule`, `AdminDomainModule`, `AdminRepoModule`, `AdminConstants`, `KnoraProject`,
     `KnoraUser`, `KnoraGroup`, `KnoraProjectRepo`, `KnoraUserRepo`, `KnoraGroupRepo`, `KnoraProjectService`,
-    `KnoraUserService`, `UserService`, `ProjectService`, `ProjectEraseService`, `ProjectExportService`,
+    `KnoraUserService`, `UserService`, `ProjectService`, `ProjectEraseService`,
     `AdministrativePermissionRepo`, `DefaultObjectAccessPermissionRepo`, `PermissionIri`, `RestrictedView`,
     `DspIngestClient`, `AbstractEntityRepo`, `CachingEntityRepo`, `EntityCache`, `ListsResponder`,
     `PermissionsResponder`, `AssetPermissionsResponder`, `AssetPermissionsCache`, `FairProjectsLive`,
@@ -882,15 +914,15 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-common, webapi-triplestore, webapi-infrastructure, webapi-ontology, webapi-app
     (`config.AppConfig`), webapi-security (`Authenticator`, used by `IngestFetchAssetPermissions`; cyclic with
     webapi-security's use of admin), webapi-api (inverted: the domain imports `slice.api.admin.model.Project`,
-    `UserDto`, `Codecs`, `PagedResponse`), webapi-resources (reach-in: `ListsResponder` imports 13 query classes
+    `UserDto`, `Codecs`, `PagedResponse`), webapi-resources (reach-in: `ListsResponder` imports 11 query classes
     from `slice.resources.repo`, and `LegalInfoService` imports `valuemessages.FileValueV2`), webapi-fair
     (`FairProjectsLive` implements the `FairProjects` port), webapi-search (`ProjectDataGraphsLive` implements the
     `ProjectDataGraphs` port), ingest (in-process: `DspIngestClientLive` runs on ingest's services and
     `IngestFetchAssetPermissions` implements ingest's `FetchAssetPermissions` port), sparql-builder (17 files: the
-    `slice/admin/repo` queries and `*RepoLive` repos, permission and legal-info services, `ProjectExportService`, the
+    `slice/admin/repo` queries and `*RepoLive` repos, permission and legal-info services, the
     `ReplaceUserIri*` actions), build-toolchain.
 - **Used by**: webapi-api, webapi-resources, webapi-export, webapi-ontology, webapi-search, webapi-security,
-    webapi-standoff, webapi-common, webapi-triplestore, webapi-sipi-client, webapi-infrastructure,
+    webapi-standoff, webapi-common, webapi-sipi-client, webapi-infrastructure,
     webapi-fair (the `Shortcode` and `Permission` types), webapi-app, ingest (`IngestModule` builds
     `DspIngestClientLive` and takes `AssetPermissionsCache`), sipi (remote-owned, the Lua scripts
     call `GET /admin/files/*`), testkit, test-it, test-e2e, bulk-import (planned, ADR-0016).
@@ -912,8 +944,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - This component is the sole reader and writer of the admin and permissions named graphs (ADR-0011
         decision 1) - enforcement: review; a graph-owner lint is planned, not in code. Currently violated by
         webapi-export, which reads them in `AdminDataQuery`, `AdminUsersQuery`, `PermissionDataQuery` and
-        `ReferencedUserIrisQuery` and writes them in `ProjectDataImportService` and `ProjectMigrationImportService`,
-        and by the webapi-triplestore upgrade plugins. In the other direction, `ViewRestrictionsRepo`,
+        `ReferencedUserIrisQuery` and writes them in `ProjectDataImportService` and `ProjectMigrationImportService`.
+        In the other direction, `ViewRestrictionsRepo`,
         `AssetReferencesRepo`, `ListsResponder` and the maintenance actions read or write the project data
         graphs of Resources and Values. All of these stay under the ratchet.
     - Outside callers depend on `AdminModule.layer` and the repo traits, never on `slice.admin.repo.**` -
@@ -939,7 +971,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - List persistence queries belong to whichever component owns lists; `ListsResponder` must not import
         `slice.resources.repo.*` query classes, and a list need is met through Resources and Values' contract and a
         gateway here (ADR-0011) - enforcement: review (`REVIEW.md`, cross-context checkbox). Currently violated
-        by 13 imports in `ListsResponder.scala`.
+        by 11 imports in `ListsResponder.scala`.
     - New repo traits ship an in-memory companion at
         `modules/webapi/src/test/.../service/<Name>InMemory.scala` - enforcement: review (`CONVENTIONS.md`
         section Services, `REVIEW.md`). Currently violated by `KnoraGroupRepoInMemory`, defined inside
@@ -955,9 +987,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Durable state**:
     - Named graph `http://www.knora.org/data/admin` (`AdminConstants.adminDataNamedGraph`), multi-writer:
         `KnoraUserRepoLive`, `KnoraGroupRepoLive`, `KnoraProjectRepoLive` via `AbstractEntityRepo`,
-        `ReplaceUserIriAction`, plus webapi-export's `ProjectDataImportService` and `ProjectMigrationImportService`
-        and the webapi-triplestore upgrade plugins (PR3110, PR3111, PR3112, PR3383, PR3612, PR4329,
-        `MigrateRemoveProjectStatus`).
+        `ReplaceUserIriAction`, plus webapi-export's `ProjectDataImportService` and `ProjectMigrationImportService`.
     - Named graph `http://www.knora.org/data/permissions` (`AdminConstants.permissionsDataNamedGraph`),
         multi-writer: `AdministrativePermissionRepoLive`, `DefaultObjectAccessPermissionRepoLive` and the
         webapi-export import services.
@@ -966,13 +996,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `ReplaceUserIriAction` (whose second update rewrites user references in every graph), `ProjectEraseService`
         and `ListsResponder`, while webapi-resources owns the same graphs.
     - `LruCache` instances `knoraProject`, `knoraUser`, `knoraGroup` via `EntityCache` / `CachingEntityRepo`,
-        single writer each: `EntityCache`, whose writes evict before and after, and whose reads cache only when
-        no write ran meanwhile; plus the wholesale `CacheManager.clearAll()` that `ReplaceUserIriAction` calls
-        after its update. `ProjectMigrationImportService` writes users in the admin graph without clearing them
-        (DEV-8599). `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory
+        single writer each: `EntityCache`, whose writes evict before and after (and again when a write that outlived
+        its caller ends), and whose reads cache only when
+        no write ran meanwhile; plus the wholesale `CacheManager.clearAll()` that `ReplaceUserIriAction` and
+        webapi-export's `ProjectMigrationImportService` call after their update or upload, however it ends, and
+        again when a write that outlived them ends; both hold the lock on users until then.
+        `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory
         zio-cache of the report's count rows, 60-minute TTL), loaded only through `ViewRestrictionsRepo` and
-        invalidated only by `ViewRestrictionsService.classSummaries`. Project export TriG and zip files on disk
-        (`ProjectExportService`), single writer.
+        invalidated only by `ViewRestrictionsService.classSummaries`.
     - `responders/admin` is the legacy migration parking lot: `ListsResponder`, `PermissionsResponder`,
         `AssetPermissionsResponder` and `AssetPermissionsCache` have no slice home and are excluded from
         review scope by `REVIEW.md`'s Skip section.
@@ -1032,8 +1063,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `docs/adr/0011-cross-context-access-ports-and-adapters.md`; the glossary is
         `docs/contexts/data-model/CONTEXT.md`.
 - **Depends on**: webapi-common, webapi-triplestore, webapi-admin (domain types such as `KnoraProject` and
-    `User`; `DoapResolverLive` calls `PermissionsResponder`), webapi-resources (`ValueRepo`, and `valuemessages`
-    types in `OntologyTransformer`; `DescriptionValuesContract` from the `DescriptionValues` gateway in
+    `User`; `DoapResolverLive` calls `PermissionsResponder`, `OntologyResponderV2` asks `ListsResponder` whether a
+    list exists), webapi-resources (`ValueRepo`, and `valuemessages` types in `OntologyTransformer`; `DescriptionValuesContract` from the `DescriptionValues` gateway in
     `slice/ontology/gateways` only, ADR-0011), webapi-standoff (`StandoffDataTypeClasses`, `StandoffTagUtilV2`,
     `StandoffMappingService`), webapi-sipi-client (`OntologyTransformer` only), webapi-app
     (`AppConfig`), webapi-api (inverted), webapi-fair (`FairClassesLive` implements the `FairClasses` port),
@@ -1069,6 +1100,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         (`OntologyResponderV2` and `CardinalityHandler`, and the mapping writes of `OntologyMappingRestService` in
         webapi-api) refuse changes to that project's ontologies (ADR-0016 decision 4) - enforcement: structure,
         not yet in code. The ADR leaves open where the freeze lives; the proposal is a gateway asking Bulk Import.
+    - A running server writes to ontology graphs only inside `OntologyCache.refreshAfter`, which also refreshes the
+        cache when the outcome of the write is unknown; only the startup (`Db`) calls `refreshCache` directly -
+        enforcement: review; the late refresh itself is covered by `OntologyCacheRefreshAfterSpec`.
     - Outside callers use `OntologyRepo`, `OntologyCache` or `OntologyCacheHelpers`, never
         `slice.ontology.repo.*Query` classes - enforcement: docs-only. Currently violated by
         `responders/IriService.scala` in webapi-common (`CheckIriExistsQuery`, `IsClassUsedInDataQuery`,
@@ -1095,7 +1129,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `OntologyTransformer` (`AssetId`), `OntologyMappingExternalIri` and `OntologySchema`
         (`slice.api.admin.Codecs`, `IriDto`).
     - Only this component reads `src/main/resources/knora-ontologies/**` and `shacl/**` - enforcement:
-        docs-only. Currently violated by `store/triplestore/upgrade/RepositoryUpdatePlan.scala`
+        docs-only. Currently violated by `store/triplestore/upgrade/RepositoryUpdater.scala`, for the paths
+        in `store/triplestore/defaults/BuiltInGraphs.scala`
         (webapi-triplestore) and `slice/export/domain/ProjectMigrationImportValidator.scala` (webapi-export,
         the sole reader of the SHACL shapes); both read the classpath resources without a Scala import, so
         the coupling is invisible to import-based analysis.
@@ -1110,13 +1145,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `src/test/.../repo/service/`.
 - **Durable state**:
     - `OntologyCacheData`, held in a ZIO `Ref` inside `OntologyCacheLive`, single writer
-        `OntologyCacheLive.refreshCache`, but eight external sites trigger the refresh (`Db`,
-        `StoreRestService`, `ProjectEraseService`, `OntologyMappingRestService` four times,
-        `ProjectMigrationImportService`, plus in-component `OntologyResponderV2.save` and
-        `CardinalityHandler`). Guarded by `OntologyCache.ONTOLOGY_CACHE_LOCK_IRI` via `IriLocker`.
+        `OntologyCacheLive.refreshCache`, but eight external sites trigger the refresh (`Db` directly, the others
+        through `refreshAfter`: `StoreRestService`, `ProjectEraseService`, `OntologyMappingRestService` four times,
+        `ProjectMigrationImportService`, plus in-component `OntologyResponderV2.save`,
+        `CardinalityHandler` and `LiftDescriptionPropertyService`). Guarded by
+        `OntologyCache.ONTOLOGY_CACHE_LOCK_IRI` via `IriLocker`.
     - Ontology named graphs in Fuseki, multi-writer: `OntologyResponderV2`, `CardinalityHandler`,
         `OntologyMappingRestService` (webapi-api), `ProjectMigrationImportService` (webapi-export),
-        `RepositoryUpdater` and `RepositoryUpdatePlan` (webapi-triplestore, built-in graphs) and
+        `RepositoryUpdater` (webapi-triplestore, built-in graphs) and
         `ProjectEraseService` (webapi-admin, dropping project graphs).
     - The `knora-base` version string, single source `org.knora.webapi.package.KnoraBaseVersionString`, read
         by `OntologyCache` at startup and by `RepositoryUpdater`.
@@ -1154,12 +1190,13 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     Model material that belongs elsewhere: list-node queries and standoff mapping queries.
 - **Key entities**: `ResourcesRepo`, `ResourcesRepoLive`, `ValueRepo`, `ReadResourcesService`,
     `ReadResourcesServiceLive`, `MetadataService`, `ResourceInfoRepo`, `ResourceInfoRepoLive`,
-    `ValueContentValidator`, `ResourcesResponderV2`, `ValuesResponderV2`, `CreateResourceV2Handler`,
+    `ValueContentValidator`, `FileUseService`, `ResourcesResponderV2`, `ValuesResponderV2`, `CreateResourceV2Handler`,
     `ResourceUtilV2`, `ReadResourceV2`, `ValueContentV2`, `TextValueShape`, `ResourceReadyToCreate`,
     `SparqlTemplateLinkUpdate`, `IiifImageRequestUrl`, `ValueHasXmlBackfillService`, `ValueHasXmlBackfillRepo`,
     `ValueHasXmlRenderer`, `ValueHasXmlBackfillQuery`, `StandoffLinkRefCountQuery`,
     `StandoffLinkRefCountRepo`, `StandoffLinkRefCountRepoLive`, `StandoffLinkRefCountMismatch`,
-    `StandoffLinkRefCountService`, `StandoffLink`, `StandoffLinkTargets`, `Geolocation`, `Crs`, `CanDoResponseV2`,
+    `StandoffLinkRefCountService`, `LinksToErasedResourcesService`, `RemoveLinksToResourceQuery`,
+    `StandoffLink`, `StandoffLinkTargets`, `Geolocation`, `Crs`, `CanDoResponseV2`,
     `GetResourceInfoQuery`, `ResourceMetadataRules`, `FairResourcesLive`, `BatchEditService`, `BatchEdit`,
     `BatchEditOutcome`, the object-access gate in `slice/resources/access` (`ObjectAccess`, `AccessRequest`,
     `Grant`, `AccessDecision`, `ObjectLoader`, `IntegrityRules`, `LinkValueWrites`, `ReorderSlots`)
@@ -1222,6 +1259,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and link-target checks. Only Bulk Import's service identity (ADR-0014) may call it, and only with the id
         of a job whose payload passed whole-payload validation. Its interface and job-id check are open -
         enforcement: structure (the operation's authorization), not yet in code.
+    - Every v2 write that stores a file value runs inside `FileUseService.withSoleUse`, which locks the internal
+        filename and refuses a file of another resource, or a new filename that is not the one ingest reports;
+        Bulk Import checks the same for its whole payload (`ImportedFileUse`, `OntologyTransformer`), and project
+        migration is exempt - enforcement: static-analysis (`FileUseServiceSpec`, `ImportedFileUseSpec`,
+        `FileOfOneResourceE2ESpec`, `ProjectDataImportFilesE2ESpec`), review for a new write path.
     - Every write path that computes standoff link targets lifts the served-value failure of
         `TextValueContentV2.standoffLinkTagTargetResourceIris` through `StandoffLinkTargets` before any update -
         enforcement: review (banned-constructs row on `ServeStoredXml`) and static-analysis
@@ -1247,16 +1289,16 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         enforcement: review (`REVIEW.md`, cross-context checkbox). Until then outside callers use
         `ReadResourcesService`, `ResourcesRepo`, `ValueRepo`, `MetadataService` and `ResourceInfoRepo`, not the
         query classes under `slice/resources/repo` - enforcement: docs-only. Existing violations stay under the
-        ratchet: `ListsResponder` (13 list-node queries), `StandoffResponderV2` and
+        ratchet: `ListsResponder` (11 list-node queries), `StandoffResponderV2` and
         `StandoffMappingService` (`GetMappingQuery`, `CreateNewMappingQuery`, `MappingElement`),
         `SearchResponderV2` (`GetResourcesByClassInProjectPrequery`, `SearchResultResourcesQuery`) and
         `OntologyModule` (wires `ValueRepo.layer`).
     - `slice/resources/repo` holds only Resource and Value queries; list-node and standoff-mapping queries
         belong to the Data Model context - enforcement: docs-only. Currently violated by
-        `CreateListNodeQuery`, `DeleteNodeQuery`, `UpdateListInfoQuery`, `UpdateNodePositionQuery`,
-        `ChangeParentNodeQuery`, `GetListNodeQuery` (also used in-component by `ResourceUtilV2`),
+        `CreateListNodeQuery`, `DeleteNodeQuery`, `UpdateListInfoQuery`, `UpdateNodePositionQuery`, `SiblingPositions`,
+        `GetListNodeQuery` (also used in-component by `ResourceUtilV2`),
         `GetListNodeWithChildrenQuery`, `GetParentNodeQuery`,
-        `IsListInUseQuery`, `IsNodeUsedQuery`, `ListNodeExistsQuery`, `AskListNameInProjectExistsQuery`,
+        `IsListInUseQuery`, `ListNodeExistsQuery`, `AskListNameInProjectExistsQuery`,
         `DeleteListNodeCommentsQuery`, `GetMappingQuery` and `CreateNewMappingQuery`.
     - This context does not reach into another slice's `repo/` package - enforcement: docs-only. Currently
         violated by `ResourcesResponderV2` (`slice.search.repo.GetIncomingImageLinksGravsearchQuery`) and
@@ -1275,19 +1317,18 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `ReadResourcesServiceLive.layer`, `ResourceUtilV2.layer`, `ResourcesResponderV2.layer`,
         `ValuesResponderV2.layer`, `CreateResourceV2Handler.layer`, `ValueHasXmlBackfillRepoLive.layer`,
         `ValueHasXmlBackfillService.layer`, `ValueHasXmlRendererLive.layer`,
-        `StandoffLinkRefCountRepoLive.layer`, `StandoffLinkRefCountService.layer`, `ObjectAccess.layer`,
-        `ObjectLoader.layer` and `FairResourcesLive.layer` are listed individually in `core/LayersLive.scala`.
+        `StandoffLinkRefCountRepoLive.layer`, `StandoffLinkRefCountService.layer`,
+        `LinksToErasedResourcesService.layer`, `ObjectAccess.layer`, `ObjectLoader.layer` and `FairResourcesLive.layer` are listed individually in `core/LayersLive.scala`.
 - **Durable state**:
     - The project data named graph in Fuseki holding resource and value triples, multi-writer with no single
         owner. Inside: `ResourcesRepoLive.createNewResource`, `ValueRepo` (`createValue`, `updateValue`,
         `eraseValue`, `eraseValueDirectLink`, `reorderValues`, `updateValuePermissions`), `ResourcesResponderV2` via
         `ChangeResourceMetadataQuery`, `ChangeResourceAuthorshipQuery`, `DeleteResourceQuery` and
-        `EraseResourceQuery`, and `ValuesResponderV2` via `CreateLinkQuery`, `DeleteLinkQuery`,
+        `EraseResourceQuery`, `LinksToErasedResourcesService` via `RemoveLinksToResourceQuery`, and `ValuesResponderV2` via `CreateLinkQuery`, `DeleteLinkQuery`,
         `DeleteValueQuery`, `ChangeLinkTargetQuery` and `ChangeLinkMetadataQuery`. Outside:
         `ListsResponder`, `StandoffResponderV2`, `ProjectDataImportService.uploadNQuads` and
         `ProjectMigrationImportService` (whole-graph upload, ADR-0011 decision 10) (webapi-export),
-        `TopLeftCorrectionAction` and `ReplaceUserIriInProjectAction` (webapi-admin) and the upgrade plugins
-        under `store/triplestore/upgrade/plugins/**` (webapi-triplestore). ADR-0011 decision 1 makes this
+        `TopLeftCorrectionAction` and `ReplaceUserIriInProjectAction` (webapi-admin). ADR-0011 decision 1 makes this
         context the graph's sole owner; the outside writers are ratchet items, and ADR-0016 moves the v3 import
         onto the planned exempt write path.
     - `knora-base:valueHasXml` has three writers: the value and resource write paths (`InsertValueQueryBuilder`,
@@ -1311,6 +1352,12 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         values only. For text values, `TextValueContentV2.isServedFromStore` owns the link-target computation:
         the accessors `standoffLinkTagIriAttributes` and `standoffLinkTagTargetResourceIris` fail for a served
         value.
+    - Invariant of links to an erased resource: erasing a resource removes the links to it that are left in other
+        resources, with all their versions (`EraseResourceQuery`). The action `remove-links-to-erased-resources`
+        (`LinksToErasedResourcesService`) does the same for resources erased earlier; both use
+        `RemoveLinksToResourceQuery`. `DirectLinkPatterns` finds the direct link of a link value, by its
+        `rdf:predicate` or by the property that holds it, here and in `ValueRepo.eraseValueDirectLink`. Links in texts and region previews stay. Guards: `EraseResourceLinksE2ESpec`,
+        `MaintenanceRemoveLinksToErasedResourcesE2ESpec`, `LinksToErasedResourcesServiceSpec`.
     - Invariant of the standoff link reference count: the count equals the number of current, not deleted text
         values of the source with at least one standoff link tag to the target; the direct `hasStandoffLinkTo`
         exists exactly when that number is above zero; a link value deleted at zero is consistent.
@@ -1429,7 +1476,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and class IRIs used to tell built-in from user-defined standoff entities during validation.
     - Golden renderer output `StandoffRendererGoldenSpec__renderedXml.txt`, single writer:
         `StandoffRendererGoldenSpec`.
-- **Fingerprint**: `4d7f4f754b42`
+- **Fingerprint**: `db3124cb92b9`
 
 ### webapi-search
 
@@ -1622,10 +1669,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Key entities**: `ProjectMigrationExportService`, `ProjectMigrationImportService`,
     `ProjectMigrationImportValidator`, `ProjectDataImportService`, `ProjectMigrationStorageService`,
     `ProjectDataImportStorageService`, `DataTaskStorage`, `DataTaskState`, `DataTaskPersistence`,
+    `ExportStore`, `ExportRetention`, `ExportKind`, `DiskSpace`, `BagAssets`, `TaskFailure`,
     `FilesystemDataTaskPersistence`, `CurrentDataTask`, `DataTaskId`, `DataTaskStatus`, `TaskCreator`,
     `AdminDataQuery`, `AdminUsersQuery`, `PermissionDataQuery`, `ReferencedUserIrisQuery`, `AdminModelScoping`,
     `ProjectDataGraphExistsQuery`, `ProjectListNodesQuery`, `ExportService`, `FindResourcesService`,
-    `FindResourcesQueries`, `ExportedResource`, `ImportSlot`, `ProjectOntologyShapes`
+    `FindResourcesQueries`, `ExportedResource`, `ImportSlot`, `ProjectOntologyShapes`, `ImportedFileUse`
 - **Public interface**: `ExportModule.layer`, providing `ProjectMigrationExportService &
     ProjectMigrationImportService & ProjectDataImportService`; `ExportApiModule.layer`, providing
     `ExportService`; the value types `DataTaskId`, `DataTaskStatus`, `CurrentDataTask`; the task error types
@@ -1638,6 +1686,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/api/ExportApiModule.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/ProjectMigrationImportService.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/DataTaskState.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/ExportStore.scala`
+    - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/ExportRetention.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/export/domain/ImportSlot.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/api/v3/projects/V3ProjectsRestService.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/core/LayersLive.scala`
@@ -1649,21 +1699,30 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-admin (`KnoraProjectService`, `KnoraUserService`, `KnoraGroupService`, `ProjectService`,
     `DspIngestClient`, `ListsResponder`, `KnoraUserRepo.builtIn`), webapi-ontology (`OntologyRepo`, see the
     boundary rule on `ProjectOntologyShapes`; `OntologyCache`, `OntologyTransformer`, `ConversionContext`),
-    webapi-triplestore, webapi-resources (`ReadResourcesService`, `ResourceMetadataRules`), webapi-standoff,
-    webapi-common (`ServiceName` for `TaskCreator`), webapi-infrastructure (`CsvService`), webapi-app
-    (`AppConfig`), webapi-api (inverted and cyclic), bagit,
+    webapi-triplestore, webapi-resources (`ReadResourcesService`, `ResourceMetadataRules`, `FileUseService`),
+    webapi-standoff, webapi-common (`ServiceName` for `TaskCreator`), webapi-infrastructure (`CsvService`, `CacheManager`),
+    webapi-app (`AppConfig`), webapi-api (inverted and cyclic), bagit,
     shacl-validator, sparql-builder (`sparql"..."` in every query builder), ingest (in-process for
-    `swiss.dasch.domain.AssetInfoService` and, through `DspIngestClient`, asset export and import),
+    `swiss.dasch.domain.AssetInfoService` and, through `DspIngestClient`, reading and placing a project's asset folder),
     build-toolchain.
 - **Used by**: webapi-api, webapi-app, testkit, test-it, test-e2e.
 - **Boundary rules**:
+    - Every change of an export's state, `task.json` included, and every deletion of its files while the server runs
+        go through `ExportStore` and its one lock. Which finished exports are replaced, expired or over the budget is decided by
+        the pure `ExportRetention.toDelete`, and which ones make room for an export that does not fit on the disk by
+        `ExportRetention.toMakeRoom`; the files of a failed export, those left at the end of a download and the
+        clean-up at the start (`FilesystemDataTaskPersistence.restoreAtStart`, `ExportStore.layer`) do not go through
+        them. `ProjectMigrationExportService` writes `temp/` and `bagit.zip` of the one export in progress, and deletes
+        `temp/`, outside the lock
+        ([ADR-0017](docs/adr/0017-project-exports-on-disk.md)) - enforcement: static-analysis (`ExportRetentionSpec`,
+        `ExportStoreSpec`); that nothing else writes there: review.
     - `ProjectMigrationExportService.getExportStatus`, `downloadExport` and `deleteExport` take a bare export id
-        and check no ownership. A trusted export service may act only on the exports it created; that check lives
-        one component away, in webapi-api's `V3ProjectsRestService.findExport` / `mayAccess` (ADR-0014). Any new
-        caller of these methods on behalf of a service must go through it. `TaskCreator` is persisted as one
-        string, a user IRI or `urn:dsp:service:<name>`, which older task files and the API's `createdBy` share -
-        enforcement: review and `V3ProjectsRestServiceSpec`; a structural guard (an ownership proof the methods
-        require) is not built.
+        and `listExports` returns every export; they check no ownership. A trusted export service may act only on
+        the exports it created; that check lives one component away, in webapi-api's `V3ProjectsRestService`
+        (`findExport`, `mayAccess`) (ADR-0014). Any new caller of these methods on behalf of a service must go
+        through it. `TaskCreator` is persisted as one string, a user IRI or `urn:dsp:service:<name>`, which older
+        task files and the API's `createdBy` share - enforcement: review and `V3ProjectsRestServiceSpec`; a
+        structural guard (an ownership proof the methods require) is not built.
     - Reads of admin and permission data go through the providers' `contract`s (Projects, Identity & Access),
         called under the caller's identity from gateways in `slice/export/gateways`
         ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) worked example 3), not through raw
@@ -1690,14 +1749,19 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         generate the SHACL shapes of the bulk data import. The export slice already reads the ontology cache, so
         no contract or gateway exists (owner decision 2026-11-12) - enforcement: review. ADR-0016 plans to keep
         this validation but reach it through Data Model's contract.
+    - Second exception to the same decision: `ImportedFileUse` asks webapi-resources' `FileUseService` which
+        resources use the files of a bulk data import, so that the rule has one query - enforcement: review.
     - webapi-export must not import webapi-api - enforcement: docs-only. Currently violated by `ExportService`
         importing `slice.api.v3.export.{FileLink, LegalInfo, MetadataRecord}` and `Models.scala` importing
         `slice.api.admin.Codecs`, while webapi-api imports webapi-export back, forming a cycle.
+    - A migration import places the assets before it uploads the RDF data, and every failure, defects and
+        interruption included, ends the task as failed - enforcement: static-analysis
+        (`ProjectMigrationImportServiceSpec`).
     - Outside callers use `ExportModule.Provided`, not the slice's task-state internals - enforcement:
         docs-only. Currently violated by `V3ProjectsEndpoints`, `V3ProjectsRestService` and `ExportServiceAudit`
         importing `CurrentDataTask`, `DataTaskId`, `DataTaskStatus`, `TaskCreator` and the raw error case classes;
         by `slice/api/v3/projects/domain/DataTaskStateSpec` and `V3ProjectsRestServiceSpec` driving
-        `DataTaskState`, `DataTaskPersistence` and `ProjectMigrationStorageService` directly; and by test-e2e
+        `DataTaskState`, `ExportStore` and `ProjectMigrationStorageService` directly; and by test-e2e
         (`RawHeadOnlyPost` and the v3 project E2E specs) importing `slice.export.domain` types.
     - Bulk N-Quads upload into project, ontology, admin and permission graphs is confined to this component -
         enforcement: docs-only. This is the whole-graph movement ADR-0011 decision 10 permits through the RDF
@@ -1714,25 +1778,26 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - Wiring: shared inventory. A new service is registered in `ExportModule.scala` or
         `ExportApiModule.scala`, surfaced through `core/LayersLive.scala` and consumed via `ApiV3Module.scala`.
 - **Durable state**:
-    - `<tmpDatadir>/migration/exports/<taskId>/{bagit.zip,task.json,temp/}`, single writer
-        `ProjectMigrationExportService` with `FilesystemDataTaskPersistence.exportLayer`.
-    - `<tmpDatadir>/migration/imports/<taskId>/{bagit.zip,task.json,temp/}`, single writer
+    - `<storage>/migration/exports/<taskId>/{bagit.zip,task.json,temp/}`, written by
+        `ExportStore` (`task.json`, deletions) and, for the one export in progress, `ProjectMigrationExportService`
+        (`temp/`, `bagit.zip`).
+    - `<storage>/migration/imports/<taskId>/{bagit.zip,task.json,temp/}`, single writer
         `ProjectMigrationImportService` with `FilesystemDataTaskPersistence.importLayer`.
-    - `<tmpDatadir>/data-imports/<taskId>/{data.jsonld,task.json,temp/}`, single writer
+    - `<storage>/data-imports/<taskId>/{data.jsonld,task.json,temp/}`, single writer
         `ProjectDataImportService` with `FilesystemDataTaskPersistence.dataImportLayer`.
-    - An in-memory `Ref[Option[CurrentDataTask]]` per `DataTaskState`, three instances, single writer each.
-        It caps concurrency at one task per kind per JVM only, so two API replicas sharing `tmpDatadir` would
-        each run a task and `FilesystemDataTaskPersistence.restore` logs "Multiple task.json files found"
-        rather than failing. ADR-0016 plans to replace the import side of this (and `ImportSlot`) with Bulk
-        Import's SQLite job and step table.
+    - The exports and running downloads in memory in `ExportStore`, and an in-memory `Ref[Option[CurrentDataTask]]`
+        per `DataTaskState`, two instances (one per import kind), single writer each. They hold for one JVM only,
+        and `FilesystemDataTaskPersistence.restoreAtStart` fails unfinished tasks and deletes leftovers at start,
+        so two API replicas must not share a storage location. ADR-0016 plans to replace the import side of this
+        (and `ImportSlot`) with Bulk Import's SQLite job and step table.
     - Fuseki named graphs (project data, ontology, admin, permissions), multi-writer:
         `triplestore.uploadNQuads` here plus the webapi-admin repos, webapi-ontology and webapi-resources.
         After a migration import, `ProjectMigrationImportService` triggers `OntologyCache.refreshCache()`, whose
         owner is webapi-ontology; the data-graph import does not refresh it.
-    - The ingest asset store, multi-writer: `DspIngestClient.importProject` here plus ingest's own upload
-        path.
-    - `ProjectExportService` in webapi-admin overlaps functionally, exporting the same four graph families as
-        TriG for `/admin/projects/.../export`, but shares no code with `ProjectMigrationExportService`.
+    - The ingest asset store, reached only through `DspIngestClient`. Reads: `assetsSizeInBytes` and
+        `withAssetFolder` for an export, `assetsBaseFolder` (for the disk check) and `ensureAssetsPlaceable` for an
+        import. Writes: `placeAssets` and `confirmAssets`; ingest owns them. The effect passed to `withAssetFolder`
+        holds one of ingest's permits, so it must not call ingest - enforcement: docs-only.
     - `ProjectMigrationImportValidator` loads `knora-ontologies/*.ttl` and
         `shacl/{ontology,data,migration}-shapes.ttl` from the classpath; those resources are owned by
         webapi-ontology, so the coupling is invisible to import-based dependency analysis.
@@ -1756,7 +1821,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `WriterFacts`, `ScriptSafeJson`, `Html`, `AppShell`, `AppShellLive`, and the ports `FairResources`,
     `FairProjects`, `FairClasses`, `FairAssets` (test doubles `<Port>InMemory` under `slice/fair/ports` in test)
 - **Public interface**: `FairApiModule.layer`, requiring `FairApiModule.Dependencies` (the four ports,
-    `BaseEndpoints`, `FairConfig`, `KnoraApi`, `StringFormatter`, `Tracing`) and providing `FairServerEndpoints`,
+    `ArkUrls`, `BaseEndpoints`, `FairConfig`, `KnoraApi`, `Tracing`) and providing `FairServerEndpoints`,
     whose `serverEndpoints` list `Endpoints` composes; the four port traits with their value types
     (`FairResource`, `FairFileValue`, `FairProject`, `FairLicence`, `FairClass`, `FairAsset`), which the
     providers implement.
@@ -1770,7 +1835,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `docs/adr/0011-cross-context-access-ports-and-adapters.md`
     - Sufficiency gap: `domain/Negotiation.scala`, `domain/Signposting.scala` and `domain/writers/*` are
         needed for any change to a response header or a representation field.
-- **Depends on**: webapi-common (`ResourceIri`, `StringFormatter`, `BaseEndpoints`, `Policy`,
+- **Depends on**: webapi-common (`ResourceIri`, `ArkUrls`, `BaseEndpoints`, `Policy`,
     `NegotiatesOwnAccept`, `OwnAcceptNegotiation`), webapi-admin (the `Shortcode` and `Permission.ObjectAccess`
     types only, from `slice.admin.domain.model`), webapi-app (`FairConfig`, `KnoraApi`), webapi-infrastructure
     (`TracingHttpClient`), frontend (remote-owned, at runtime: `AppShellLive` fetches dsp-app's `index.html`
@@ -1879,6 +1944,7 @@ status: planned
     it and serves its endpoints under `/ingest/`. It runs in the API process and image and has no server or
     image of its own.
 - **Key entities**: `IngestService`, `BulkIngestService`, `ImportService`, `ProjectService`, `StorageService`,
+    `AssetPlacementService`,
     `StorageServiceLive`, `AssetInfoService`, `AssetInfoServiceLive`, `AssetRef`, `AssetId`,
     `StillImageService`, `MovingImageService`, `SipiClient`, `SipiClientLive`, `CommandExecutorLive`,
     `IngestExecutor`, `ReportService`, `MaintenanceActionsLive`, `CsvService`, `FileChecksumServiceLive`,
@@ -1893,7 +1959,7 @@ status: planned
     declares a webapi `Policy` (`IngestServerEndpoints.policyOf`) and carries `ClosesOnUnreadBody`. In
     process: `IngestModule.layer` provides `AssetInfoService`, webapi-admin's `DspIngestClient` and the opaque
     `IngestModule.Internals` token; `IngestModule.endpointsLayer` turns `Internals`, `AssetPermissionsCache`
-    and `Authenticator` into `IngestServerEndpoints`; `IngestModule.deleteLeftoverTempFolders` (through
+    and `Authenticator` into `IngestServerEndpoints`; `IngestModule.deleteLeftovers` (through
     `IngestModule.Internals`, which is in `LayersLive.Environment`) is called once by `Main.run`; ingest's
     `FetchAssetPermissions` port is implemented in webapi-admin, and its `LoggedOutTokenCheck` port by the
     gateway `slice/ingest/gateways/LoggedOutTokenCheckLive` over webapi-security's `LoggedOutTokens` contract.
@@ -1966,6 +2032,13 @@ status: planned
         `deleteLeftoverTempFolders` deletes the dated folders an earlier process left and nothing else
         (`import/<shortcode>/` bulk-ingest staging outlives a process). It is safe only before routes are installed
         and with one process per temp folder (the deploy stops the old container first) - enforcement: docs-only.
+    - Assets of a migration import: `AssetPlacementService` copies into `.import-<shortcode>` in the asset folder,
+        writes the marker `.imported-<shortcode>` with the project IRI and renames into place. It replaces existing
+        files only if the marker names the same project; a successful import deletes the marker, and
+        the start deletes only `.import-<shortcode>` - enforcement: static-analysis (`AssetPlacementServiceSpec`).
+        A marker can outlive its import, so every erase of a project through the API deletes it before anything else,
+        also when the assets stay, and fails if it cannot. Otherwise a later import would replace the kept assets -
+        enforcement: static-analysis (`ProjectEraseServiceSpec`, `AssetPlacementServiceSpec`).
     - `IngestService` removes a half-ingested asset with `onError`, so an interrupted ingest (a drain) is cleaned
         up too, not only a failed one - enforcement: review (`IngestServiceSpec`).
     - Wiring: shared inventory. New services go in `IngestModule`'s layer list; HTTP-exposed ones also go in the
@@ -1975,18 +2048,20 @@ status: planned
     - Asset bytes and derivatives on disk under `INGEST_STORAGE_ASSET_DIR`, multi-writer through
         `StorageServiceLive`: `IngestService`, `StillImageService` and `MovingImageService` per asset (plus
         `MaintenanceActionsLive.applyTopLeftCorrections` through `StillImageService`, which leaves `<image>.bak`);
-        `ImportServiceLive.importZipFile` deletes and replaces a whole project folder (via `/ingest/.../import`
-        and webapi-admin's `DspIngestClientLive.importProject`); `ProjectService.deleteProject` erases one.
+        `ImportServiceLive.importZipFile` deletes and replaces a whole project folder (via `/ingest/.../import`);
+        `AssetPlacementService` places one for webapi-admin's `DspIngestClientLive.placeAssets`, with the hidden
+        `.import-<shortcode>` and `.imported-<shortcode>` beside it; `ProjectService.deleteProject` erases one.
     - The `<assetId>.info` JSON sidecar per asset, single writer `AssetInfoServiceLive` (`save`,
         `updateAssetInfoForDerivative`, `updateSizes`, `backfillOriginalMimeType`, all through
         `StorageService.saveJsonFile`), called by ingest and `MaintenanceActionsLive.updateAssetMetadata`, and in
         bulk by the one-off `AssetSizeMigrationService` and `AssetMimeTypeMigrationService`, which are
         in-component and not concurrent with normal ingest. `ImportServiceLive` also copies sidecars in with a
         project.
-    - Request temp folders under `INGEST_STORAGE_TEMP_DIR`, single writer `StorageServiceLive`
+    - Request temp folders under the temp folder (`<storage>/ingest`, handed in by `IngestModule.configLayer`, or
+        `INGEST_STORAGE_TEMP_DIR`), single writer `StorageServiceLive`
         (`createTempDirectoryScoped`); two deleters: scope release and the startup cleanup.
     - Bulk-ingest run state, single writer `BulkIngestService`: uploads under
-        `<INGEST_STORAGE_TEMP_DIR>/import/<shortcode>/`, `mapping-<shortcode>.csv` and `failed-<shortcode>.csv`
+        `<temp folder>/import/<shortcode>/`, `mapping-<shortcode>.csv` and `failed-<shortcode>.csv`
         beside it, and an in-memory per-project `TMap[ProjectShortcode, TSemaphore]` lock. A restart mid-run
         loses the run. Planned, not yet in code (ADR-0016): the bulk-import context ingests assets before its
         pivot with durable per-asset state and stops relying on this in-memory and CSV state for imports.
@@ -2055,9 +2130,9 @@ status: planned
         each `config/*.lua` registers them by hand in its `routes` table.
 - **Durable state**: none owned. Sipi writes processed and cached derivatives under NFS-mounted asset volumes
     that are runtime data, not repo-tracked config; the single writer is the Sipi process per deployment.
-    - In the local-dev stack, `modules/sipi/images/` (and `modules/sipi/tmp-dsp-ingest/`) are bind-mounted into
-        both the sipi container (`/sipi/images`) and the API container (`/opt/images`, `/opt/temp`), so ingest
-        writes the assets Sipi serves into this component's directory; the tracked files there are fixtures.
+    - In the local-dev stack, `modules/sipi/images/` is bind-mounted into both the sipi container
+        (`/sipi/images`) and the API container (`/opt/images`), so ingest writes the assets
+        Sipi serves into this component's directory; the tracked files there are fixtures.
     - Two auth configs exist in parallel: `sipi.init.lua` (JWT plus the dsp-api permission check) and
         `sipi.init-no-auth.lua` (an always-allow test stub). Selection is by which `config/*.lua` is passed
         with `--config` at container start, not by build-time branching.
@@ -2154,11 +2229,10 @@ status: planned
 - **Key entities**: `BagIt`, `BagItError`, `Bag`, `BagInfo`, `PayloadOxum`, `Manifest`, `ManifestEntry`,
     `PayloadPath`, `PayloadEntry`, `Compression`, `ChecksumAlgorithm`, `ExtractionLimits`, `BagCreator`,
     `BagReader`, `BagValidator`, `PathSecurity`
-- **Public interface**: `BagIt.create`, `BagIt.readAndValidateZip` (it takes no limits parameter, so every
-    external caller gets `ExtractionLimits.default`); the domain types `Bag`, `BagInfo`, `PayloadOxum`,
+- **Public interface**: `BagIt.create`, `BagIt.readAndValidateZip` (`ExtractionLimits.default` unless the
+    caller passes limits), `BagIt.uncompressedSize`; the domain types `Bag`, `BagInfo`, `PayloadOxum`,
     `Manifest`, `ManifestEntry`, `PayloadPath` (opaque, validated via `apply`), `PayloadEntry` and
-    `Compression`; `ChecksumAlgorithm` with `computeDigest` and `fromBagitName`; `ExtractionLimits` (a public
-    type that only `internal/BagReader.readFromZip` accepts); the `BagItError` ADT. Everything under
+    `Compression`; `ChecksumAlgorithm` with `computeDigest` and `fromBagitName`; `ExtractionLimits`; the `BagItError` ADT. Everything under
     `internal/*` is implementation-private.
 - **Local-context kit**:
     - `modules/bagit/BUILD.bazel`
@@ -2174,14 +2248,15 @@ status: planned
     (`ImportService`, `ProjectService`), test-e2e (`ProjectMigrationExportE2ESpec`,
     `ExportServiceIdentityE2ESpec`, `ValueHasXmlOnResourceCreateE2ESpec`).
 - **Boundary rules**:
-    - `internal/*` is reached only through `BagIt.create` and `BagIt.readAndValidateZip`; no cross-module
+    - `internal/*` is reached only through the `BagIt` object; no cross-module
         reach-ins observed - enforcement: docs-only (there is no Bazel visibility restriction on `internal/`).
     - `PayloadPath` values can only be constructed via `PathSecurity.validateEntryName`, blocking zip-slip and
         path-traversal entries - enforcement: structure (opaque type with a restricted constructor path).
-    - Extraction is bounded by `ExtractionLimits` (max total bytes, entry count, single-entry size) to prevent
-        zip-bomb denial of service during `readAndValidateZip`; through the public API the bound is always
-        `ExtractionLimits.default`, not caller-tunable - enforcement: static-analysis (`BagReaderSpec` pins
-        each limit).
+    - Extraction is bounded by `ExtractionLimits` (max total bytes, entry count, single-entry size, size of a
+        payload manifest and of any other tag file) to prevent zip-bomb denial of service during
+        `readAndValidateZip`. Only the migration import passes other limits. Its total is the free disk space less
+        the reserve, because the sizes a zip states can be false - enforcement: static-analysis (`BagReaderSpec`
+        pins each limit, `ProjectMigrationImportServiceSpec` the total); that no other caller raises them: review.
     - Wiring: no shared inventory. This is a leaf Bazel target added once as a `deps` entry in each consumer's
         own `BUILD.bazel`.
 - **Durable state**: the output bag `.zip` written by `BagCreator`, single writer, path supplied by the
@@ -2331,11 +2406,11 @@ status: planned
 - **Depends on**: build-toolchain; testkit, test scope only (`//modules/test-runner` in `:test`). No other
     inventory component; zero main-source deps, with RDF4J's `sparqlbuilder` present only as a test-scope
     escaping oracle.
-- **Used by**: 121 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (50: 46 files under
-    `slice/resources/repo`, plus `ReorderSlots`, `MetadataService`, `StandoffLink` and `DescriptionValuesContractLive`), webapi-ontology (29
-    files under `slice/ontology/repo`), webapi-admin (18: permission and legal-info services,
-    `ProjectExportService`, the `ReplaceUserIri*` and `TopLeftCorrectionAction` maintenance actions, the `slice/admin/repo` queries and
-    `*RepoLive` repos), webapi-triplestore (`TriplestoreService`, `TriplestoreServiceLive` and seven upgrade plugins), webapi-export
+- **Used by**: 117 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (53: 48 files under
+    `slice/resources/repo`, plus `ReorderSlots`, `MetadataService`, `StandoffLink`, `LinksToErasedResourcesService` and `DescriptionValuesContractLive`), webapi-ontology (29
+    files under `slice/ontology/repo`), webapi-admin (17: permission and legal-info services,
+    the `ReplaceUserIri*` and `TopLeftCorrectionAction` maintenance actions, the `slice/admin/repo` queries and
+    `*RepoLive` repos), webapi-triplestore (`TriplestoreService`, `TriplestoreServiceLive` and `RepositoryUpdater`), webapi-export
     (every query builder: `FindResourcesQueries`, `FindResourcesService`, `AdminDataQuery`, `AdminUsersQuery`,
     `PermissionDataQuery`, `ProjectDataGraphExistsQuery`, `ProjectListNodesQuery`, `ReferencedUserIrisQuery`),
     webapi-search (`SearchQueries`, `SearchFulltextQuery`, `DataGraphs` and the two
@@ -2377,14 +2452,15 @@ status: planned
     `SipiTestContainer`, `SharedVolumes`, `TestContainerOps`, `SharedTestDataADM`,
     `SharedOntologyTestDataADM`, `SharedListsTestDataADM`, `SharedPermissionsTestData`, `TestApiClient`,
     `TestAdminApiClient`, `TestDspIngestClient`, `TestClientsModule`, `TestDataFileUtil`, `InMemoryTracing`,
-    `SpanAssertions`, `FileModels`, `OntologyModels`, `DspZTestJUnitRunner`, `DspZTestRunnerBase`
+    `SpanAssertions`, `FileModels`, `OntologyModels`, `TestStringFormatter`, `DspZTestJUnitRunner`,
+    `DspZTestRunnerBase`
 - **Public interface**: `E2EZSpec` (the abstract base spec with a fixed `bootstrap`, `rdfDataObjects` and
     `e2eSpec`, and three override hooks: `otelLayer` for span capture, `sipiServiceLayer` for a Sipi double
     and `additionalLoggerLayer` for log capture; plus `E2EZSpec.Environment` and the
     `failsWithMessageEqualTo` / `failsWithMessageContaining` assertions); `GoldenTest` / `assertGolden` (an inline
     macro); `TestContainerLayers.all` / `.Environment` / `.ingestConfig`; `TestClientsModule.layer` /
     `.Provided`; the `testservices.Test*Client` family; the `sharedtestdata.*` objects; `InMemoryTracing.layer`
-    / `.layerFor` / `.finishedSpans`; `SpanAssertions.*`; `models.filemodels.FileModels`; and
+    / `.layerFor` / `.finishedSpans`; `SpanAssertions.*`; `models.filemodels.FileModels`; `TestStringFormatter.instance` / `.layer`; and
     `org.knora.testrunner.DspZTestJUnitRunner`, the `@RunWith` target every spec annotates with.
 - **Local-context kit**:
     - `modules/testkit/BUILD.bazel`
@@ -2413,10 +2489,11 @@ status: planned
     shared test fixtures (`SharedTestDataADM`'s `RdfDataObject` paths and `TestDataFileUtil` read `test_data/**`
     by relative path); and build-toolchain. True-external: the local Docker daemon and testcontainers' Ryuk.
     `test-runner` is a separate leaf with zero webapi dependency (zio-test and junit only).
-- **Used by**: test-it, test-e2e (both compile deps on `//modules/testkit`). Through `//modules/test-runner`
-    only: the webapi unit-test target `//modules/webapi:test` (declared in webapi-app's BUILD), ingest, bagit,
-    jwt, shacl-validator and sparql-builder. Each test target depends on test-runner only and keeps its own
-    `GoldenTest` and testcontainer helpers, to avoid the dependency cycle testkit's design note calls out.
+- **Used by**: test-it, test-e2e (both compile deps on `//modules/testkit`). The webapi unit-test target
+    `//modules/webapi:test` (declared in webapi-app's BUILD) uses `//modules/test-runner` and the two narrow
+    targets `//modules/testkit:contract_suites` and `//modules/testkit:string_formatter`, never all of testkit,
+    and keeps its own `GoldenTest`. Through `//modules/test-runner` only: ingest, bagit, jwt, shacl-validator
+    and sparql-builder.
 - **Boundary rules**:
     - testkit must not import test-it or test-e2e; the direction is one-way - enforcement: structure (the
         Bazel `deps` graph has no back-edge).
@@ -2430,6 +2507,8 @@ status: planned
     - `test-runner` is intentionally a separate near-zero-dependency module and must not be folded into
         testkit, or the `testkit -> webapi -> {bagit,jwt,shacl-validator}` cycle returns - enforcement:
         structure.
+    - A spec fails when anything in its run fails, also in its setup or teardown -
+        enforcement: test (`DspZTestJUnitRunnerSpec`).
     - Every spec is a class annotated `@RunWith(classOf[DspZTestJUnitRunner])`. rules_scala's test discovery
         (`DiscoveredTestSuite.containsTests`) keeps only classes with `@RunWith` or JUnit `@Test` methods, so a
         spec without the annotation is skipped silently - enforcement: review (`CONVENTIONS.md` section Testing
@@ -2450,10 +2529,12 @@ status: planned
         and in-process ingest (`TestContainerLayers.ingestConfig` points its `StorageConfig` here). The
         memoized copy is built in `Scope.global`, so `createTempDirectoryScoped` never deletes it. Ryuk reaps
         only the containers at JVM exit, not the directory.
-    - `SharedVolumes.Temp` is the raw `java.io.tmpdir`, which `DspZTestJUnitRunner` creates and repoints to
+    - `SharedVolumes.Storage` is the storage location, `webapi_tmp` in `java.io.tmpdir`, which
+        `DspZTestJUnitRunner` creates and repoints to
         the stable `~/.cache/dsp-api-test-tmp` (from `-Ddsp.test.tmpdir.in-home`). It is shared by every
-        container-backed target and every run. Writers: in-process ingest, and testcontainers' classpath
-        resource extraction. That sharing is why test-it and test-e2e carry the `exclusive` tag.
+        container-backed target and every run. Writers: in-process dsp-api and ingest; testcontainers' classpath
+        resource extraction writes to the tmpdir itself. That sharing is
+        why test-it and test-e2e carry the `exclusive` tag.
     - Golden files are written only by `GoldenTest.assertGolden` in rewrite mode (`rewrite`, `rewriteAll` or
         `GOLDEN_REWRITE`), into the calling module's `src/test/resources`; test-it and test-e2e own them.
     - `SipiTestContainer` reads `imageVersion` (`SIPI_VERSION`, or `BuildInfo.version` on CI) but runs the
@@ -2477,8 +2558,8 @@ status: planned
     `TriplestoreServiceLiveSpec`, `SanitizedSpanSpec`, `StandoffLinkRefCountQuerySemanticsSpec`,
     `ProjectDataGraphExistsSemanticsSpec`, `GetStandoffTagByUUIDQuery`, `SipiIT`
 - **Public interface**: none. This is a leaf test target with no downstream dependents. Each spec is a class
-    annotated `@RunWith(classOf[DspZTestJUnitRunner])`, either `extends E2EZSpec` (39, container-backed) or
-    `extends ZIOSpecDefault` (27: 26 in-JVM specs, and `SipiIT`, which starts its own Sipi container
+    annotated `@RunWith(classOf[DspZTestJUnitRunner])`, either `extends E2EZSpec` (42, container-backed) or
+    `extends ZIOSpecDefault` (16: 15 in-JVM specs, and `SipiIT`, which starts its own Sipi container
     against a WireMock `MockDspApiServer`).
 - **Local-context kit**:
     - `modules/test-it/BUILD.bazel`
@@ -2512,9 +2593,9 @@ status: planned
     - Some specs and helpers sit in other components' production package namespaces: `GetStandoffTagByUUIDQuery`
         and the `*SemanticsSpec`s in `slice/resources/repo`, and `ProjectDataGraphExistsSemanticsSpec` in
         `slice/export/domain` - enforcement: docs-only.
-    - The 26 in-JVM `ZIOSpecDefault` specs share the Docker target and its `exclusive` serialization. About 19
-        of them reference no testkit code. Several read loose `test_data/**` files (the `UpgradePluginPR*Spec`s
-        read `test_data/upgrade`), which only the `integration_fixture_files` data dependency provides, and
+    - The 15 in-JVM `ZIOSpecDefault` specs share the Docker target and its `exclusive` serialization. About 8
+        of them reference no testkit code. Several read loose `test_data/**` files (among them
+        `KnoraResponseV2Spec`, `XMLUtilSpec` and `RdfFormatUtilSpec`), which only the `integration_fixture_files` data dependency provides, and
         webapi's unit target's scoped `//test_data:fixtures` does not (`CONVENTIONS.md` section Testing
         Conventions, test locations) - enforcement: docs-only.
     - Every target here is Docker-required and carries `requires-network`, `no-sandbox`, `no-remote` and
@@ -2532,7 +2613,8 @@ status: planned
         the suite against `DescriptionValuesContractInMemory` (webapi test scope, with its spec); the Live spec
         runs the same suite against Fuseki in test-it. webapi's tests must not depend on all of
         `//modules/testkit`: both define `org.knora.webapi.GoldenTest`, in different shapes, and the clash
-        breaks every golden spec at runtime - enforcement: review.
+        breaks every golden spec at runtime - enforcement: review. For the same reason the shared test instance
+        of `StringFormatter`, `TestStringFormatter`, has its own target `//modules/testkit:string_formatter`.
     - Wiring: shared inventory. New specs are `*Spec`, `*IT` or `*Test`-suffixed files picked up by the
         `scala_junit_test` `srcs` glob; the only per-file registration is the exclude list for the isolated
         Gravsearch-span spec.
@@ -2564,12 +2646,12 @@ status: planned
     `OntologiesEndpointsE2ESpec`, `ResourcesRouteV2E2ESpec`, `SearchEndpointsGetSearchE2ESpec`,
     `SearchEndpointsPostGravsearchE2ESpec`, `SegmentE2EZSpec`, `SearchE2EZSpec`,
     `KnoraSipiIntegrationV2ITSpec`, `StandoffEndpointsE2ESpec`, `LegalInfoE2ESpec`, `ResourcesInfoE2ESpec`,
-    `KnoraBaseJsonModels`, `ValueHasXmlTestSupport`, `ProjectExportTestSupport`, `EndpointPolicyE2ESpec`,
+    `KnoraBaseJsonModels`, `ValueHasXmlTestSupport`, `LinkTestSupport`, `ProjectExportTestSupport`, `EndpointPolicyE2ESpec`,
     `AuthorizationMatrixE2ESpec`, `BulkImportParityE2ESpec`, `BulkImportParityFakeSipiService`,
     `ManagementEndpointsE2ESpec`, `RawHeadOnlyPost`, `ValuesEndpointsE2ESpec`,
     `StandoffLinkRefCountScenariosE2ESpec`, `FairEndpointsE2ESpec`, `IngestEndpointsE2ESpec`, `ProjectEraseIT`
 - **Public interface**: none. A leaf test target with no downstream dependents; each spec is a
-    `class extends E2EZSpec` annotated `@RunWith(classOf[DspZTestJUnitRunner])` (81 classes; no spec
+    `class extends E2EZSpec` annotated `@RunWith(classOf[DspZTestJUnitRunner])` (85 classes; no spec
     extends `ZIOSpecDefault`).
 - **Local-context kit**:
     - `modules/test-e2e/BUILD.bazel`
@@ -3081,8 +3163,8 @@ These have no `Paths` of their own; their files belong to the component named in
     `slice/`. It is the one edge from nearly every slice back into application composition that the target
     rule tolerates.
 - **`StringFormatter` and `SmartIri`** (webapi-common): 184 and 195 importing files. `StringFormatter` mixes
-    formatting, validation, identifiers and schema-aware `SmartIri` behavior and holds a two-writer global
-    `var`. `SmartIri` is explicitly a temporary compatibility implementation per `CONTEXT.md`.
+    validation, identifiers and schema-aware `SmartIri` behavior. `SmartIri` is explicitly a temporary
+    compatibility implementation per `CONTEXT.md`.
 - **`OntologyConstants`** (webapi-common): 144 importing files, mixing generic RDF vocabulary with
     Data Model, Resources and administration vocabulary.
 - **`dsp.errors`** (webapi-common): 190 importing files. It gives context-specific errors global ownership
@@ -3178,8 +3260,6 @@ New work is registered in a shared inventory, not discovered from a reserved pat
     from `FairApiModule` and `OidcServerEndpoints` from `OidcApiModule`.
 - `OpenApiSpecGenerator`'s layer, which mirrors `ApiModule.Dependencies` and ingest's endpoint wiring with real or stub
     layers for the build-time spec.
-- `RepositoryUpdatePlan.pluginsForVersions` for triplestore upgrade plugins (a unique `name` per plugin,
-    guarded by an `ensuring`).
 - `mkdocs.yml`'s `nav` for documentation pages.
 - `scalafmt_targets` in the justfile plus `_LICENSE_SRCS` and `_LINT_SRCS` for a new Bazel module's tooling
     coverage.

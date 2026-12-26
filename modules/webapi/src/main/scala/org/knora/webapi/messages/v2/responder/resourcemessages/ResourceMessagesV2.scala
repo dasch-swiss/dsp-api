@@ -15,10 +15,9 @@ import dsp.errors.*
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.*
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
@@ -34,6 +33,7 @@ import org.knora.webapi.slice.api.v2.VersionDate
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.service.ArkUrls
 
 /**
  * Represents a IIIF manifest for the images that are `knora-base:isPartOf` the specified
@@ -90,8 +90,6 @@ case class ResourceVersionHistoryResponseV2(history: Seq[ResourceHistoryEntry]) 
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDDocument = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
     if (targetSchema != ApiV2Complex) {
       throw AssertionException("Version history can be returned only in the complex schema")
     }
@@ -103,7 +101,7 @@ case class ResourceVersionHistoryResponseV2(history: Seq[ResourceHistoryEntry]) 
         Map(
           KnoraApiV2Complex.VersionDate -> JsonLDUtil.datatypeValueToJsonLDObject(
             value = historyEntry.versionDate.toString,
-            datatype = Xsd.DateTimeStamp.toSmartIri,
+            datatype = Xsd.DateTimeStamp,
           ),
           KnoraApiV2Complex.Author -> JsonLDUtil.iriToJsonLDObject(historyEntry.author),
         ),
@@ -155,7 +153,7 @@ case class TEIHeader(
   headerInfo: ReadResourceV2,
   headerXSLT: Option[String],
   appConfig: AppConfig,
-) {
+)(implicit stringFormatter: StringFormatter) {
 
   def toXML: String =
     if (headerXSLT.nonEmpty) {
@@ -311,8 +309,6 @@ case class ReadResourceV2(
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDObject = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
     if (!resourceClassIri.getOntologySchema.contains(targetSchema)) {
       throw DataConversionException(s"ReadClassInfoV2 for resource $resourceIri is not in schema $targetSchema")
     }
@@ -339,7 +335,7 @@ case class ReadResourceV2(
         KnoraApiV2Complex.UserHasPermission -> JsonLDString(userPermission.toString),
         KnoraApiV2Complex.CreationDate      -> JsonLDUtil.datatypeValueToJsonLDObject(
           value = creationDate.toString,
-          datatype = Xsd.DateTimeStamp.toSmartIri,
+          datatype = Xsd.DateTimeStamp,
         ),
       )
 
@@ -351,7 +347,7 @@ case class ReadResourceV2(
       val lastModDateAsJsonLD: Option[(IRI, JsonLDValue)] = lastModificationDate.map { definedLastModDate =>
         KnoraApiV2Complex.LastModificationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
           value = definedLastModDate.toString,
-          datatype = Xsd.DateTimeStamp.toSmartIri,
+          datatype = Xsd.DateTimeStamp,
         )
       }
 
@@ -360,7 +356,7 @@ case class ReadResourceV2(
       val versionDateAsJsonLD = versionDate.map { definedVersionDate =>
         KnoraApiV2Complex.VersionDate -> JsonLDUtil.datatypeValueToJsonLDObject(
           value = definedVersionDate.toString,
-          datatype = Xsd.DateTimeStamp.toSmartIri,
+          datatype = Xsd.DateTimeStamp,
         )
       }
 
@@ -379,6 +375,8 @@ case class ReadResourceV2(
       Map.empty[IRI, JsonLDValue]
     }
 
+    val arkUrls = ArkUrls(appConfig.ark)
+
     // Make an ARK URL without a version timestamp.
 
     val arkUrlProp: IRI = targetSchema match {
@@ -388,8 +386,8 @@ case class ReadResourceV2(
 
     val arkUrlAsJsonLD: (IRI, JsonLDObject) =
       arkUrlProp -> JsonLDUtil.datatypeValueToJsonLDObject(
-        value = stringFormatter.resourceIriToArkUrl(resourceIri),
-        datatype = Xsd.Uri.toSmartIri,
+        value = arkUrls.forResource(resourceIri),
+        datatype = Xsd.Uri,
       )
 
     // Make an ARK URL with a version timestamp.
@@ -403,8 +401,8 @@ case class ReadResourceV2(
 
     val versionArkUrlAsJsonLD: (IRI, JsonLDObject) =
       versionArkUrlProp -> JsonLDUtil.datatypeValueToJsonLDObject(
-        value = stringFormatter.resourceIriToArkUrl(resourceIri, maybeTimestamp = Some(arkTimestamp)),
-        datatype = Xsd.Uri.toSmartIri,
+        value = arkUrls.forResource(resourceIri, Some(arkTimestamp)),
+        datatype = Xsd.Uri,
       )
 
     JsonLDObject(
@@ -427,14 +425,14 @@ case class ReadResourceV2(
    *
    * @return A generic DeletedResource
    */
-  def asDeletedResource(versionDate: Option[VersionDate] = None)(implicit sf: StringFormatter): ReadResourceV2 =
+  def asDeletedResource(versionDate: Option[VersionDate] = None): ReadResourceV2 =
     this.deletionInfo match {
       case Some(DeletionInfo(deletedDate, _))
           if deletedDate.isBefore(versionDate.map(_.value).getOrElse(Instant.now)) =>
         ReadResourceV2(
           resourceIri = this.resourceIri,
           label = "Deleted Resource",
-          resourceClassIri = KnoraBase.DeletedResource.toSmartIri,
+          resourceClassIri = SmartIris.KnoraBase.DeletedResource,
           attachedToUser = this.attachedToUser,
           projectADM = this.projectADM,
           permissions = this.permissions,
@@ -454,33 +452,30 @@ case class ReadResourceV2(
    *
    * @return
    */
-  def withDeletedValues(versionDate: Option[VersionDate] = None): ReadResourceV2 = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
+  def withDeletedValues(versionDate: Option[VersionDate] = None): ReadResourceV2 =
     this.copy(
       values = this.values.toList.flatMap { case (iri: SmartIri, valueSequence: Seq[ReadValueV2]) =>
         valueSequence.map(value =>
           value.deletionInfo match {
             case Some(DeletionInfo(deletedDate, _))
                 if deletedDate.isBefore(versionDate.map(_.value).getOrElse(Instant.now)) =>
-              (KnoraBase.DeletedValue.toSmartIri, value.asDeletedValue())
+              (SmartIris.KnoraBase.DeletedValue, value.asDeletedValue())
             case _ => (iri, value)
           },
         )
       }.groupMap(_._1)(_._2),
     )
-  }
 
   def markDeleted(
     versionDate: Option[VersionDate] = None,
     showDeletedValues: Boolean = false,
-  )(implicit sf: StringFormatter): ReadResourceV2 =
+  ): ReadResourceV2 =
     deletionInfo
       .map(_ => asDeletedResource(versionDate))
       .getOrElse(if (showDeletedValues) this else withDeletedValues(versionDate))
 
-  def isRegionOfValueReferredIri(implicit sf: StringFormatter): Option[ResourceIri] = {
-    val isRegionOfValue = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.IsRegionOfValue.toSmartIri)
+  def isRegionOfValueReferredIri: Option[ResourceIri] = {
+    val isRegionOfValue = PropertyIri.unsafeFrom(SmartIris.KnoraBase.IsRegionOfValue)
 
     values
       .get(isRegionOfValue.smartIri)
@@ -614,8 +609,6 @@ case class UpdateResourceMetadataResponseV2(
     schemaOptions: Set[Rendering],
   ): JsonLDDocument = {
 
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
     // Make the knora-api prefix for the target schema.
 
     val knoraApiPrefixExpansion: IRI = targetSchema match {
@@ -643,7 +636,7 @@ case class UpdateResourceMetadataResponseV2(
       Map(
         KnoraApiV2Complex.LastModificationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
           value = lastModificationDate.toString,
-          datatype = Xsd.DateTimeStamp.toSmartIri,
+          datatype = Xsd.DateTimeStamp,
         ),
       )
 
@@ -706,8 +699,6 @@ case class UpdateResourceAuthorshipResponseV2(
     schemaOptions: Set[Rendering],
   ): JsonLDDocument = {
 
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
     val knoraApiPrefixExpansion: IRI = targetSchema match {
       case ApiV2Simple  => KnoraApiV2Simple.KnoraApiV2PrefixExpansion
       case ApiV2Complex => KnoraApiV2Complex.KnoraApiV2PrefixExpansion
@@ -728,7 +719,7 @@ case class UpdateResourceAuthorshipResponseV2(
         KnoraApiV2Complex.ResourceClassIri     -> JsonLDString(resourceClassIri.toString),
         KnoraApiV2Complex.LastModificationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
           value = lastModificationDate.toString,
-          datatype = Xsd.DateTimeStamp.toSmartIri,
+          datatype = Xsd.DateTimeStamp,
         ),
         KnoraApiV2Complex.HasResourceAuthorship -> JsonLDArray(
           resourceAuthorship.map(authorship => JsonLDString(authorship.value)),
@@ -1138,8 +1129,6 @@ case class ResourceEventBody(
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDObject = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
     val propertiesAndValuesAsJsonLD: Map[IRI, JsonLDArray] = values.map {
       case (propIri: SmartIri, valueContents: Seq[ValueContentV2]) =>
         val valueContentsAsJsonLD: Seq[JsonLDValue] = valueContents.map { content =>
@@ -1167,13 +1156,13 @@ case class ResourceEventBody(
     val creationDateAsJsonLD: Option[(IRI, JsonLDValue)] = creationDate.map { resourceCreationDate =>
       KnoraApiV2Complex.CreationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
         value = resourceCreationDate.toString,
-        datatype = Xsd.DateTimeStamp.toSmartIri,
+        datatype = Xsd.DateTimeStamp,
       )
     }
     val lastModificationDateAsJsonLD: Option[(IRI, JsonLDValue)] = lastModificationDate.map { lasModDate =>
       KnoraApiV2Complex.LastModificationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
         value = lasModDate.toString,
-        datatype = Xsd.DateTimeStamp.toSmartIri,
+        datatype = Xsd.DateTimeStamp,
       )
     }
 
@@ -1208,24 +1197,21 @@ case class ResourceMetadataEventBody(
   newModificationDate: Instant,
 ) extends ResourceOrValueEventBody {
 
-  def toJsonLD: JsonLDObject = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
+  def toJsonLD: JsonLDObject =
     JsonLDObject(
       Map(
         KnoraApiV2Complex.ResourceIri          -> JsonLDString(resourceIri.value),
         KnoraApiV2Complex.ResourceClassIri     -> JsonLDString(resourceClassIri.toString),
         KnoraApiV2Complex.LastModificationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
           value = lastModificationDate.toString,
-          datatype = Xsd.DateTimeStamp.toSmartIri,
+          datatype = Xsd.DateTimeStamp,
         ),
         KnoraApiV2Complex.NewModificationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
           value = newModificationDate.toString,
-          datatype = Xsd.DateTimeStamp.toSmartIri,
+          datatype = Xsd.DateTimeStamp,
         ),
       ),
     )
-  }
 }
 
 /**
@@ -1266,8 +1252,6 @@ case class ValueEventBody(
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDObject = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
     val contentAsJsonLD: Option[(String, JsonLDValue)] = valueContent.map { content =>
       val contentJsonLD = content
         .toOntologySchema(targetSchema)
@@ -1287,7 +1271,7 @@ case class ValueEventBody(
     val valueCreationDateAsJsonLD: Option[(IRI, JsonLDValue)] = valueCreationDate.map { valueHasCreationDate =>
       KnoraApiV2Complex.ValueCreationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
         value = valueHasCreationDate.toString,
-        datatype = Xsd.DateTimeStamp.toSmartIri,
+        datatype = Xsd.DateTimeStamp,
       )
     }
     val valuePermissionsAsJSONLD: Option[(IRI, JsonLDValue)] = permissions.map { hasPermissions =>
@@ -1335,8 +1319,6 @@ case class ResourceAndValueVersionHistoryResponseV2(historyEvents: Seq[ResourceA
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDDocument = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
     if (targetSchema != ApiV2Complex) {
       throw AssertionException("Version history can be returned only in the complex schema")
     }
@@ -1359,7 +1341,7 @@ case class ResourceAndValueVersionHistoryResponseV2(historyEvents: Seq[ResourceA
           KnoraApiV2Complex.EventType   -> JsonLDString(historyEntry.eventType),
           KnoraApiV2Complex.VersionDate -> JsonLDUtil.datatypeValueToJsonLDObject(
             value = historyEntry.versionDate.toString,
-            datatype = Xsd.DateTimeStamp.toSmartIri,
+            datatype = Xsd.DateTimeStamp,
           ),
           KnoraApiV2Complex.Author    -> JsonLDUtil.iriToJsonLDObject(historyEntry.author),
           KnoraApiV2Complex.EventBody -> eventBodyAsJsonLD,

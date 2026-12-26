@@ -10,6 +10,7 @@ import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.*
@@ -19,7 +20,7 @@ import org.knora.webapi.slice.ontology.domain.model.Cardinality
 /** Builders for the `ReadOntologyV2` inputs of `ProjectOntologyShapes.generate`. */
 object ProjectOntologyFixtures {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   def iri(s: String): SmartIri = sf.toSmartIri(s)
 

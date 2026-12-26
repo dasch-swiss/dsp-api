@@ -12,6 +12,7 @@ import org.knora.webapi.IRI
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
@@ -39,7 +40,7 @@ import org.knora.webapi.slice.common.domain.LanguageCode.EN
  */
 object SharedTestDataADM {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   /**
    * **********************************
@@ -71,6 +72,7 @@ object SharedTestDataADM {
         ),
         administrativePermissionsPerProject = Map.empty[IRI, Set[PermissionADM]],
       ),
+      systemAdmin = Some(true),
     )
 
   /* represents the user profile of 'superuser' as found in admin-data.ttl */
@@ -91,6 +93,7 @@ object SharedTestDataADM {
           systemProjectIri -> List(KnoraGroupRepo.builtIn.SystemAdmin.id.value),
         ),
       ),
+      systemAdmin = Some(true),
     )
 
   /* represents the user profile of 'superuser' as found in admin-data.ttl */
@@ -107,6 +110,7 @@ object SharedTestDataADM {
       groups = Seq.empty[Group],
       projects = Seq.empty[Project],
       permissions = PermissionsDataADM(),
+      systemAdmin = Some(false),
     )
 
   /* represents the user profile of 'inactive user' as found in admin-data.ttl */
@@ -181,21 +185,6 @@ object SharedTestDataADM {
       SalsahGui.SalsahGuiOntologyIri,
       OntologyConstants.Standoff.StandoffOntologyIri,
     ),
-    selfjoin = SelfJoin.CannotJoin,
-    allowedCopyrightHolders = Set.empty,
-    enabledLicenses = Set.empty,
-  )
-
-  /* represents the full ProjectADM of the default shared ontologies project */
-  def defaultSharedOntologiesProject: Project = Project(
-    id = OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject,
-    shortname = Shortname.unsafeFrom("DefaultSharedOntologiesProject"),
-    shortcode = Shortcode.unsafeFrom("0000"),
-    longname = Some(Longname.unsafeFrom("Default Knora Shared Ontologies Project")),
-    description = Seq(StringLiteralV2.from("Default Knora Shared Ontologies Project", EN)),
-    keywords = Seq.empty[String],
-    logo = None,
-    ontologies = Seq.empty[IRI],
     selfjoin = SelfJoin.CannotJoin,
     allowedCopyrightHolders = Set.empty,
     enabledLicenses = Set.empty,

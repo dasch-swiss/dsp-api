@@ -75,20 +75,24 @@ final class GroupsEndpoints(baseEndpoints: BaseEndpoints) {
     .out(groupGetResponse)
     .description(s"Update a group's basic information. $groupAdminRequirement")
 
+  private val removalNotice = "*Deprecated*. This route will be removed on 1 March 2027. "
+
   val putGroupStatus = baseEndpoints
     .projectAdminPolicyEndpoint(pathGroupProject)
     .put
     .in(base / groupIriPathVar / "status")
     .in(jsonBody[GroupStatusUpdateRequest])
     .out(groupGetResponse)
-    .description(s"Updates a group's status. $groupAdminRequirement")
+    .description(removalNotice + s"Updates a group's status. $groupAdminRequirement")
+    .deprecated()
 
   val deleteGroup = baseEndpoints
     .projectAdminPolicyEndpoint(pathGroupProject)
     .delete
     .in(base / groupIriPathVar)
     .out(groupGetResponse)
-    .description(s"Deletes a group by changing its status to 'false'. $groupAdminRequirement")
+    .description(removalNotice + s"Deletes a group by changing its status to 'false'. $groupAdminRequirement")
+    .deprecated()
 }
 
 object GroupsRequests {

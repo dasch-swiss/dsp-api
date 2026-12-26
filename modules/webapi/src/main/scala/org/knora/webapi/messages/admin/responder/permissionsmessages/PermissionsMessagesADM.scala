@@ -87,28 +87,6 @@ object ChangePermissionHasPermissionsApiRequestADM {
     DeriveJsonCodec.gen[ChangePermissionHasPermissionsApiRequestADM]
 }
 
-/**
- * Represents an API request payload that asks the Knora API server to update resourceClassIri of a doap permission.
- *
- * @param forResourceClass the new resource class IRI of the doap permission.
- */
-case class ChangePermissionResourceClassApiRequestADM(forResourceClass: String)
-object ChangePermissionResourceClassApiRequestADM {
-  implicit val codec: JsonCodec[ChangePermissionResourceClassApiRequestADM] =
-    DeriveJsonCodec.gen[ChangePermissionResourceClassApiRequestADM]
-}
-
-/**
- * Represents an API request payload that asks the Knora API server to update property of a doap permission.
- *
- * @param forProperty the new property IRI of the doap permission.
- */
-case class ChangePermissionPropertyApiRequestADM(forProperty: String)
-object ChangePermissionPropertyApiRequestADM {
-  implicit val codec: JsonCodec[ChangePermissionPropertyApiRequestADM] =
-    DeriveJsonCodec.gen[ChangePermissionPropertyApiRequestADM]
-}
-
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Responses
 

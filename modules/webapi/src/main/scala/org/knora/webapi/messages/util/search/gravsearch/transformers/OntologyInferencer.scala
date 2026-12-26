@@ -8,10 +8,9 @@ package org.knora.webapi.messages.util.search.gravsearch.transformers
 import zio.*
 
 import dsp.errors.GravsearchException
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.transformers.SparqlTransformer.createInferenceVariable
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
@@ -19,8 +18,6 @@ import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 
 final case class OntologyInferencer(
   private val ontologyCache: OntologyCache,
-)(implicit
-  private val stringFormatter: StringFormatter,
 ) {
   private def inferSubclasses(
     statementPattern: StatementPattern,
@@ -96,7 +93,7 @@ final case class OntologyInferencer(
     statementPattern.pred match {
       case iriRef: IriRef if iriRef.iri.toString == OntologyConstants.KnoraBase.StandoffTagHasStartAncestor =>
         // Simulate knora-api:standoffTagHasStartAncestor, using knora-api:standoffTagHasStartParent.
-        val pred = IriRef(OntologyConstants.KnoraBase.StandoffTagHasStartParent.toSmartIri, Some('*'))
+        val pred = IriRef(SmartIris.KnoraBase.StandoffTagHasStartParent, Some('*'))
         ZIO.succeed(Seq(statementPattern.copy(pred = pred)))
       case iriRef: IriRef if simulateInference =>
         for {

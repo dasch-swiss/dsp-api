@@ -102,6 +102,24 @@ class SchemaSpec extends ZIOSpecDefault {
         ),
       )
     },
+    suite("refuse")(
+      Seq(
+        "="            -> SchemaErrorMessages.GuiAttributeUnknown(""),
+        " = "          -> SchemaErrorMessages.GuiAttributeUnknown(""),
+        "width="       -> SchemaErrorMessages.GuiAttributeWrongValueType("width", ""),
+        "width=%"      -> SchemaErrorMessages.GuiAttributeWrongValueType("width", "%"),
+        "width=95%abc" -> SchemaErrorMessages.GuiAttributeWrongValueType("width", "95%abc"),
+      ).map { case (attribute, message) =>
+        test(s"'$attribute'") {
+          assertTrue(Schema.GuiAttribute.make(attribute) == Validation.fail(ValidationException(message)))
+        }
+      }*,
+    ),
+    test("accept a percentage with and without the percent sign") {
+      assertTrue(
+        Seq("width=95%", "width=95").forall(a => Schema.GuiAttribute.make(a).map(_.value).toOption.contains(a)),
+      )
+    },
     test("pass a valid value with whitespace and successfully create value object") {
       val guiAttributeWithWhitespace = "  size    =  80 "
       assertTrue(Schema.GuiAttribute.make(guiAttributeWithWhitespace).toOption.get.k == "size") &&

@@ -10,7 +10,7 @@ import zio.*
 import dsp.errors.AssertionException
 import org.knora.webapi.ApiV2Schema
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.BindPattern
 import org.knora.webapi.messages.util.search.ConstructClause
 import org.knora.webapi.messages.util.search.Entity
@@ -90,15 +90,13 @@ object GravsearchInferencePipelineTestSupport {
     ) => AbstractPrequeryGenerator,
     dropOrderBy: Boolean = false,
     limitResultsToProject: Option[ProjectIri] = None,
-  )(implicit
-    sf: StringFormatter,
   ): ZIO[
     AppConfig & QueryTraverser & GravsearchTypeInspectionRunner & OntologyInferencer & InferenceOptimizationService &
       OntologyRepo & KnoraProjectService,
     Throwable,
     SelectQuery,
   ] = for {
-    parsedQuery          <- ZIO.attempt(GravsearchParser.parseQuery(query))
+    parsedQuery          <- ZIO.attempt(GravsearchParser.parseQuery(query)(using TestStringFormatter.instance))
     sanitizedWhereClause <- GravsearchTypeInspectionUtil.removeTypeAnnotations(parsedQuery.whereClause)
     typeInspectionResult <-
       ZIO.serviceWithZIO[GravsearchTypeInspectionRunner](_.inspectTypes(parsedQuery.whereClause))
@@ -127,7 +125,6 @@ object GravsearchInferencePipelineTestSupport {
                           simulateInference = prequeryTransformer.useInference,
                           ontologyInferencer,
                           prequeryTransformer.mainResourceVariable,
-                          sf,
                         )
     transformedPrequery <- ZIO.serviceWithZIO[QueryTraverser](
                              _.transformSelectToSelect(

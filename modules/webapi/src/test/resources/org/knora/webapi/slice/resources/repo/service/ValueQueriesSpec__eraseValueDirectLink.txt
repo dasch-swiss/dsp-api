@@ -1,0 +1,22 @@
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+
+WITH <http://www.knora.org/data/0001/anything>
+DELETE {
+  ?linkSource ?directLinkProp ?linkTarget .
+}
+WHERE {
+  <http://rdfh.ch/0001/a-thing/values/xyz> rdf:object ?linkTarget .
+  <http://rdfh.ch/0001/a-thing/values/xyz> rdf:predicate ?linkProp .
+  ?linkSource ?linkValueProp <http://rdfh.ch/0001/a-thing/values/xyz> ;
+    ?directLinkProp ?linkTarget .
+  FILTER(?directLinkProp = ?linkProp || STR(?linkValueProp) = CONCAT(STR(?directLinkProp), "Value"))
+  FILTER NOT EXISTS {
+    ?linkSource ?otherLinkValueProp ?otherLinkValue .
+    ?otherLinkValue rdf:object ?linkTarget ;
+      rdf:predicate ?otherLinkProp ;
+      knora-base:isDeleted ?otherIsDeleted .
+    FILTER(?otherLinkValue != <http://rdfh.ch/0001/a-thing/values/xyz> && ?otherIsDeleted = false)
+    FILTER(?directLinkProp = ?otherLinkProp || STR(?otherLinkValueProp) = CONCAT(STR(?directLinkProp), "Value"))
+  }
+}

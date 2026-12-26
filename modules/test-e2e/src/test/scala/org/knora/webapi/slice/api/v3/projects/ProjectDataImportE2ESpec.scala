@@ -150,8 +150,8 @@ class ProjectDataImportE2ESpec extends E2EZSpec {
         api      <- ZIO.service[KnoraApi]
         jwt      <- ZIO.serviceWithZIO[TestApiClient](_.jwtFor(rootUser))
         rejected <- RawHeadOnlyPost(
-                      api.externalHost,
-                      api.externalPort,
+                      api.internalHost,
+                      api.internalPort,
                       path,
                       jsonLdType.toString,
                       overLimitBytes,

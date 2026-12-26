@@ -20,6 +20,7 @@ import org.knora.webapi.*
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.*
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.sharedtestdata.*
@@ -31,13 +32,14 @@ import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.PermissionIri
 import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
+import org.knora.webapi.slice.api.admin.PermissionEndpointsRequests.ChangeDoapRequest
 import org.knora.webapi.slice.api.admin.service.PermissionRestService
 import org.knora.webapi.slice.common.api.TestCandidates
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class PermissionsResponderSpec extends E2EZSpec {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val permissionResponder   = ZIO.serviceWithZIO[PermissionsResponder]
   private val permissionRestService = ZIO.serviceWithZIO[PermissionRestService]
@@ -970,13 +972,13 @@ class PermissionsResponderSpec extends E2EZSpec {
     suite("ask to update resource class of a permission")(
       test("update resource class of a default object access permission") {
         val permissionIri    = PermissionIri.unsafeFrom("http://rdfh.ch/permissions/00FF/sdHG20U6RoiwSu8MeAT1vA")
-        val resourceClassIri = SharedOntologyTestDataADM.INCUNABULA_PAGE_RESOURCE_CLASS
+        val resourceClassIri = SharedOntologyTestDataADM.INCUNABULA_PAGE_RESOURCE_CLASS_LocalHost
 
         for {
           actual <- permissionResponder(
-                      _.updatePermissionResourceClass(
+                      _.updateDoap(
                         permissionIri,
-                        ChangePermissionResourceClassApiRequestADM(resourceClassIri),
+                        ChangeDoapRequest(forResourceClass = Some(resourceClassIri)),
                         UUID.randomUUID(),
                       ),
                     )
@@ -988,12 +990,12 @@ class PermissionsResponderSpec extends E2EZSpec {
       },
       test("update resource class of a default object access permission, and delete group") {
         val permissionIri    = PermissionIri.unsafeFrom("http://rdfh.ch/permissions/00FF/Q3OMWyFqStGYK8EXmC7KhQ")
-        val resourceClassIri = SharedOntologyTestDataADM.INCUNABULA_BOOK_RESOURCE_CLASS
+        val resourceClassIri = SharedOntologyTestDataADM.INCUNABULA_BOOK_RESOURCE_CLASS_LocalHost
         for {
           actual <- permissionResponder(
-                      _.updatePermissionResourceClass(
+                      _.updateDoap(
                         permissionIri,
-                        ChangePermissionResourceClassApiRequestADM(resourceClassIri),
+                        ChangeDoapRequest(forResourceClass = Some(resourceClassIri)),
                         UUID.randomUUID(),
                       ),
                     )
@@ -1006,12 +1008,12 @@ class PermissionsResponderSpec extends E2EZSpec {
       },
       test("not update resource class of an administrative permission") {
         val permissionIri    = "http://rdfh.ch/permissions/00FF/OySsjGn8QSqIpXUiSYnSSQ"
-        val resourceClassIri = SharedOntologyTestDataADM.INCUNABULA_BOOK_RESOURCE_CLASS
+        val resourceClassIri = SharedOntologyTestDataADM.INCUNABULA_BOOK_RESOURCE_CLASS_LocalHost
         assertZIO(
           permissionResponder(
-            _.updatePermissionResourceClass(
+            _.updateDoap(
               PermissionIri.unsafeFrom(permissionIri),
-              ChangePermissionResourceClassApiRequestADM(resourceClassIri),
+              ChangeDoapRequest(forResourceClass = Some(resourceClassIri)),
               UUID.randomUUID(),
             ),
           ).exit,
@@ -1023,13 +1025,13 @@ class PermissionsResponderSpec extends E2EZSpec {
     suite("ask to update property of a permission")(
       test("not update property of an administrative permission") {
         val permissionIri = "http://rdfh.ch/permissions/00FF/OySsjGn8QSqIpXUiSYnSSQ"
-        val propertyIri   = SharedOntologyTestDataADM.IMAGES_TITEL_PROPERTY
+        val propertyIri   = SharedOntologyTestDataADM.IMAGES_TITEL_PROPERTY_LocalHost
 
         assertZIO(
           permissionResponder(
-            _.updatePermissionProperty(
+            _.updateDoap(
               PermissionIri.unsafeFrom(permissionIri),
-              ChangePermissionPropertyApiRequestADM(propertyIri),
+              ChangeDoapRequest(forProperty = Some(propertyIri)),
               UUID.randomUUID(),
             ),
           ).exit,
@@ -1039,13 +1041,13 @@ class PermissionsResponderSpec extends E2EZSpec {
       },
       test("update property of a default object access permission") {
         val permissionIri = PermissionIri.unsafeFrom("http://rdfh.ch/permissions/00FF/T12XnPXxQ42jBMIf6RK1pg")
-        val propertyIri   = OntologyConstants.KnoraBase.TextFileValue
+        val propertyIri   = OntologyConstants.KnoraApiV2Complex.TextFileValue
 
         for {
           actual <- permissionResponder(
-                      _.updatePermissionProperty(
+                      _.updateDoap(
                         permissionIri,
-                        ChangePermissionPropertyApiRequestADM(propertyIri),
+                        ChangeDoapRequest(forProperty = Some(propertyIri)),
                         UUID.randomUUID(),
                       ),
                     )
@@ -1057,13 +1059,13 @@ class PermissionsResponderSpec extends E2EZSpec {
       },
       test("update property of a default object access permission, delete group") {
         val permissionIri = PermissionIri.unsafeFrom("http://rdfh.ch/permissions/00FF/Mck2xJDjQ_Oimi_9z4aFaA")
-        val propertyIri   = SharedOntologyTestDataADM.IMAGES_TITEL_PROPERTY
+        val propertyIri   = SharedOntologyTestDataADM.IMAGES_TITEL_PROPERTY_LocalHost
 
         for {
           actual <- permissionResponder(
-                      _.updatePermissionProperty(
+                      _.updateDoap(
                         permissionIri,
-                        ChangePermissionPropertyApiRequestADM(propertyIri),
+                        ChangeDoapRequest(forProperty = Some(propertyIri)),
                         UUID.randomUUID(),
                       ),
                     )

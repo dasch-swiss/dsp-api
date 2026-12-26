@@ -11,14 +11,14 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
 import org.knora.webapi.responders.v2.SearchResponderV2.QueryResultType
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchQueryShapeSpec extends ZIOSpecDefault {
 
-  // GravsearchParser uses the process-wide StringFormatter; initialise it before parsing.
-  private val _ = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private def bookQueryWithTitleFilter(title: String): String =
     s"""PREFIX incunabula: <http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#>

@@ -14,6 +14,7 @@ import java.nio.file.Paths
 
 import org.knora.sparqlbuilder.Iri
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.rdf.JsonLDDocument
 import org.knora.webapi.messages.util.rdf.JsonLDKeywords
 import org.knora.webapi.messages.util.rdf.SparqlSelectResult
@@ -256,7 +257,7 @@ object ValueHasXmlTestSupport {
   def canonical(xml: String, mappingIri: StandoffMappingIri): RIO[StandoffMappingService, String] =
     ZIO
       .serviceWithZIO[StandoffMappingService](_.getMappingV2(mappingIri))
-      .flatMap(mapping => ZIO.attempt(StandoffTagUtilV2.canonicalize(xml, mapping)))
+      .flatMap(mapping => ZIO.attempt(StandoffTagUtilV2.canonicalize(xml, mapping)(using TestStringFormatter.instance)))
 
   /** Canonical equality: the stored literal and the served XML are the same document after canonicalization, and neither is empty. */
   def storedCanonicallyEqualsServed(

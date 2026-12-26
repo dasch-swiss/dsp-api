@@ -16,7 +16,7 @@ import dsp.errors.BadRequestException
 import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.service.IriConverter
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -33,7 +33,7 @@ class JsonLDObjectSpec extends ZIOSpecDefault {
         uuidValueSuite +
         smartIriValueSuite +
         uriValueSuite,
-    ).provide(IriConverter.layer, StringFormatter.test)
+    ).provide(IriConverter.layer, TestStringFormatter.layer)
 
   private val emptyJsonLdObject                            = JsonLDObject(Map.empty)
   private val someKey                                      = "someKey"
@@ -380,7 +380,7 @@ class JsonLDObjectSpec extends ZIOSpecDefault {
 
   private def knoraDataIdValueSuiteWhenGivenValidValue = {
     val validValue    = "http://rdfh.ch/0001/a-thing"
-    val validSmartIri = StringFormatter.getInitializedTestInstance.toSmartIri(validValue)
+    val validSmartIri = TestStringFormatter.instance.toSmartIri(validValue)
     val jsonLdObject  = JsonLDObject(Map("@id" -> JsonLDString(validValue)))
     suite("when given a valid value")(
       test("getIdValueAsKnoraDataIri should return smart iri") {
@@ -472,7 +472,7 @@ class JsonLDObjectSpec extends ZIOSpecDefault {
   )
 
   private def smartIriValueSuiteGivenValidValue = {
-    val sf = StringFormatter.getInitializedTestInstance
+    val sf = TestStringFormatter.instance
 
     val typeIri                 = "http://api.knora.org/ontology/knora-api/v2#TextValue"
     val smartTypeIri            = sf.toSmartIri(typeIri)

@@ -110,6 +110,7 @@ class StandoffEndpointsE2ESpec extends E2EZSpec {
   private def mappingXml(
     defaultXslTransformation: Option[String] = None,
     attributePropertyIri: Option[String] = None,
+    standoffClassIri: String = "http://www.knora.org/ontology/standoff#StandoffRootTag",
   ): String = {
     val attributes = attributePropertyIri.fold("") { iri =>
       s"<attributes><attribute><attributeName>start</attributeName><namespace>noNamespace</namespace>" +
@@ -126,7 +127,7 @@ class StandoffEndpointsE2ESpec extends E2EZSpec {
        |            <separatesWords>false</separatesWords>
        |        </tag>
        |        <standoffClass>
-       |            <classIri>http://www.knora.org/ontology/standoff#StandoffRootTag</classIri>
+       |            <classIri>$standoffClassIri</classIri>
        |            $attributes
        |        </standoffClass>
        |    </mappingElement>
@@ -272,6 +273,14 @@ class StandoffEndpointsE2ESpec extends E2EZSpec {
           .map(response =>
             assertBadRequest(response, "attempt to define attributes for system or data type properties"),
           )
+      },
+      test("for a mapping that uses a class or a property of a shared ontology") {
+        val sharedIri = "http://www.knora.org/ontology/shared/example#X"
+        for {
+          sharedClass    <- postMappingXml("SharedClassMapping", mappingXml(standoffClassIri = sharedIri))
+          sharedProperty <- postMappingXml("SharedPropertyMapping", mappingXml(attributePropertyIri = Some(sharedIri)))
+        } yield assertBadRequest(sharedClass, s"Couldn't parse IRI: $sharedIri") &&
+          assertBadRequest(sharedProperty, s"Couldn't parse IRI: $sharedIri")
       },
       test("for a mapping whose default XSL transformation is not an XSL transformation") {
         val textRepresentation = "http://rdfh.ch/0001/MAiNrOB1Q--rzAzdkqbHOw"

@@ -8,6 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { CanDoResponse, ReadResource } from '@dasch-swiss/dsp-js';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
+import { ResourceFetcherService } from '../../representation/resource-fetcher.service';
 import { EraseResourceDialogComponent } from './erase-resource-dialog.component';
 import { LoadingMenuItemComponent } from './loading-menu-item.component';
 
@@ -57,7 +58,8 @@ export class EraseButtonComponent {
 
   constructor(
     private readonly _dialog: MatDialog,
-    private readonly _viewContainerRef: ViewContainerRef
+    private readonly _viewContainerRef: ViewContainerRef,
+    private readonly _resourceFetcherService: ResourceFetcherService
   ) {}
 
   eraseResource() {
@@ -69,6 +71,7 @@ export class EraseButtonComponent {
       .afterClosed()
       .subscribe(response => {
         if (response) {
+          this._resourceFetcherService.resourceErased(this.resource);
           this.erased.emit();
         }
       });

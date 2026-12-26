@@ -10,6 +10,7 @@ import zio.*
 import zio.config.*
 import zio.config.magnolia.*
 import zio.config.typesafe.*
+import zio.nio.file.Path
 
 import java.net.URI
 import java.time.Duration
@@ -27,7 +28,7 @@ final case class AppConfig(
   knoraApi: KnoraApi,
   sipi: Sipi,
   ark: Ark,
-  tmpDatadir: String,
+  storage: StorageConfig,
   v2: V2,
   triplestore: Triplestore,
   instrumentationServerConfig: InstrumentationServerConfig,
@@ -39,8 +40,14 @@ final case class AppConfig(
   fair: FairConfig,
   serviceIdentity: ServiceIdentityConfig,
   oidc: OidcConfig,
-) {
-  val tmpDataDirPath: zio.nio.file.Path = zio.nio.file.Path(this.tmpDatadir)
+)
+
+final case class StorageConfig(dir: String, exportBudget: ExportBudget) {
+  private val root: Path    = Path(dir)
+  val migrationPath: Path   = root / "migration"
+  val dataImportsPath: Path = root / "data-imports"
+  val ingestPath: Path      = root / "ingest"
+  val tempPath: Path        = root / "temp"
 }
 
 /**
@@ -239,11 +246,18 @@ final case class Triplestore(
   viewRestrictionsTimeout: Duration,
   viewRestrictionsCountTimeout: Duration,
   maintenanceTimeout: Duration,
+  writeQueueTimeout: Duration,
+  writeTimeout: Duration,
   fuseki: Fuseki,
   profileQueries: Boolean,
   sparqlPassthrough: SparqlPassthroughConfig,
   isTestEnv: Boolean = false,
 )
+
+object Triplestore {
+
+  val bulkWriteLimit: Duration = Duration.ofHours(1)
+}
 
 /**
  * Guardrails for the admin SPARQL passthrough surface (`POST /admin/sparql/query`), which is itself gated by
@@ -341,6 +355,21 @@ object AppConfig {
     .validate("app.triplestore.view-restrictions-count-timeout must be <= app.triplestore.gravsearch-timeout")(c =>
       c.triplestore.viewRestrictionsCountTimeout.compareTo(c.triplestore.gravsearchTimeout) <= 0,
     )
+    .validate("app.triplestore.maintenance-timeout must be positive")(
+      _.triplestore.maintenanceTimeout.compareTo(Duration.ZERO) > 0,
+    )
+    .validate(s"app.triplestore.maintenance-timeout must be at most ${Triplestore.bulkWriteLimit.toHours} hour")(
+      _.triplestore.maintenanceTimeout.compareTo(Triplestore.bulkWriteLimit) <= 0,
+    )
+    .validate("app.triplestore.write-queue-timeout must be positive")(
+      _.triplestore.writeQueueTimeout.compareTo(Duration.ZERO) > 0,
+    )
+    .validate("app.triplestore.write-timeout must be positive")(
+      _.triplestore.writeTimeout.compareTo(Duration.ZERO) > 0,
+    )
+    .validate(s"app.triplestore.write-timeout must be at most ${Triplestore.bulkWriteLimit.toHours} hour")(
+      _.triplestore.writeTimeout.compareTo(Triplestore.bulkWriteLimit) <= 0,
+    )
     .validate("app.file-permission-cache.ttl must be positive")(_.filePermissionCache.ttl.compareTo(Duration.ZERO) > 0)
     .validate("app.file-permission-cache.ttl must be at most 10 minutes (permission-staleness guard)")(
       _.filePermissionCache.ttl.compareTo(Duration.ofMinutes(10)) <= 0,
@@ -392,6 +421,7 @@ object AppConfig {
     .validate("app.v2.fulltext-search.probe.failure-ttl must not exceed cache-ttl")(c =>
       c.v2.fulltextSearch.probe.failureTtl.compareTo(c.v2.fulltextSearch.probe.cacheTtl) <= 0,
     )
+    .validate("app.storage.dir must be an absolute path")(c => Path(c.storage.dir).isAbsolute)
     .validate("app.fair.app-external-base-url must be an absolute http(s) URL when set")(c =>
       c.fair.appExternalBaseUrl.forall(isAbsoluteHttpUrl),
     )

@@ -4,7 +4,6 @@
 modules/sipi/images
 modules/sipi/cache
 modules/sipi/server
-modules/sipi/tmp-dsp-ingest
 target
 modules/webapi/target
 modules/bagit/target

@@ -59,9 +59,10 @@ _Avoid_: Administrative permission, Permission policy, Scope
 
 **Service identity**:
 A trusted machine client, named by a service name in the server's configuration, that may trigger,
-poll, download and delete project exports. It is not a **User**: it has no account, no Memberships, no
+list, poll, download and delete project exports. It is not a **User**: it has no account, no Memberships, no
 Groups and no Permission profile, and it is never looked up as a User. A service identity sees only the
-exports it created; ownership is keyed on its name, not on its key. In code an export handler receives
+exports it created; ownership is keyed on its name, not on its key. It cannot export admin and permission
+data; only a System administrator can. In code an export handler receives
 the caller as an `ExportCaller`: `Admin` for a System administrator, `Service` for a service identity.
 _Avoid_: Service user, Machine user, Technical user, System user
 

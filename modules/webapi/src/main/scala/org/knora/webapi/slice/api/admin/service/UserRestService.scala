@@ -119,6 +119,11 @@ final case class UserRestService(
   private def ensureNotABuiltInUser(userIri: UserIri) =
     ZIO.when(userIri.isBuiltInUser)(ZIO.fail(BadRequestException("Changes to built-in users are not allowed.")))
 
+  private def ensureNotABuiltInGroup(groupIri: GroupIri) =
+    ZIO.when(groupIri.isBuiltInGroupIri)(
+      ZIO.fail(BadRequestException("Users cannot be added to a built-in group through its group memberships.")),
+    )
+
   def updateUser(target: UserTarget)(changeRequest: BasicUserInformationChangeRequest): Task[UserResponse] = for {
     _       <- ensureNotABuiltInUser(target.userIri)
     user    <- getKnoraUserOrNotFound(target.userIri)
@@ -243,6 +248,7 @@ final case class UserRestService(
   ): Task[UserResponse] =
     for {
       _                  <- ensureNotABuiltInUser(userIri)
+      _                  <- ensureNotABuiltInGroup(groupIri)
       groupAndGrant      <- auth.authorizeProjectAdminOfGroup(candidate, groupIri)
       (knoraGroup, grant) = groupAndGrant
       kUser              <- getKnoraUserOrNotFound(userIri)

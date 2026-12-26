@@ -1088,9 +1088,8 @@ case class JsonLDDocument(
    *
    * @param modelFactory an [[JenaModelFactory]].
    */
-  def toRdfModel: RdfModel = {
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-    val model: RdfModel                           = JenaModelFactory.makeEmptyModel
+  def toRdfModel(implicit stringFormatter: StringFormatter): RdfModel = {
+    val model: RdfModel = JenaModelFactory.makeEmptyModel
 
     // Add the prefixes and namespaces from the JSON-LD context to the model.
     for ((prefix: String, namespaceValue: JsonLDValue) <- context.value) {
@@ -1209,9 +1208,9 @@ object JsonLDUtil {
    * @param datatype the datatype.
    * @return a JSON-LD object containing `@value` and `@type` predicates.
    */
-  def datatypeValueToJsonLDObject(value: String, datatype: SmartIri): JsonLDObject = {
+  def datatypeValueToJsonLDObject(value: String, datatype: IRI): JsonLDObject = {
     // Normalise the formatting of decimal values to ensure consistency in tests.
-    val strValue: String = if (datatype.toString == OntologyConstants.Xsd.Decimal) {
+    val strValue: String = if (datatype == OntologyConstants.Xsd.Decimal) {
       BigDecimal(value).underlying.stripTrailingZeros.toPlainString
     } else {
       value
@@ -1220,16 +1219,16 @@ object JsonLDUtil {
     JsonLDObject(
       Map(
         JsonLDKeywords.VALUE -> JsonLDString(strValue),
-        JsonLDKeywords.TYPE  -> JsonLDString(datatype.toString),
+        JsonLDKeywords.TYPE  -> JsonLDString(datatype),
       ),
     )
   }
 
-  def makeUriObject(url: URL)(implicit sf: StringFormatter): JsonLDObject =
+  def makeUriObject(url: URL): JsonLDObject =
     makeUriObject(url.toURI)
 
-  def makeUriObject(uri: URI)(implicit sf: StringFormatter): JsonLDObject =
-    datatypeValueToJsonLDObject(uri.toString, OntologyConstants.Xsd.Uri.toSmartIri)
+  def makeUriObject(uri: URI): JsonLDObject =
+    datatypeValueToJsonLDObject(uri.toString, OntologyConstants.Xsd.Uri)
 
   /**
    * Given a map of language codes to predicate values, returns a JSON-LD array in which each element
@@ -1339,12 +1338,12 @@ object JsonLDUtil {
    * @param flatJsonLD if `true`, produce a flat JSON-LD document.
    * @return the corresponding [[JsonLDDocument]].
    */
-  def fromRdfModel(model: RdfModel, flatJsonLD: Boolean = false): JsonLDDocument = {
+  def fromRdfModel(model: RdfModel, flatJsonLD: Boolean = false)(implicit
+    stringFormatter: StringFormatter,
+  ): JsonLDDocument = {
     if (model.getContexts.nonEmpty) {
       throw BadRequestException("Named graphs in JSON-LD are not supported")
     }
-
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
 
     // Make a JSON-LD context from the model's namespaces.
     val contextMap: Map[IRI, JsonLDString] = model.getNamespaces.map { case (prefix, namespace) =>
@@ -1498,7 +1497,7 @@ object JsonLDUtil {
    * @param literal the literal to be converted.
    * @return the corresponding JSON-LD value.
    */
-  private def rdfLiteralToJsonLDValue(literal: RdfLiteral)(implicit stringFormatter: StringFormatter): JsonLDValue =
+  private def rdfLiteralToJsonLDValue(literal: RdfLiteral): JsonLDValue =
     literal match {
       case stringWithLanguage: StringWithLanguage =>
         objectWithLangToJsonLDObject(obj = stringWithLanguage.value, lang = stringWithLanguage.language)
@@ -1528,7 +1527,7 @@ object JsonLDUtil {
           case _ =>
             // There's no native JSON-LD type for this literal.
             // Make a JSON-LD object representing a datatype value.
-            datatypeValueToJsonLDObject(value = datatypeValue, datatype = datatypeIri.toSmartIri)
+            datatypeValueToJsonLDObject(value = datatypeValue, datatype = datatypeIri)
         }
     }
 

@@ -4,6 +4,7 @@ import { Cardinality, Constants, CountQueryResponse, ReadResource } from '@dasch
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { DspResource } from '@dasch-swiss/vre/shared/app-common';
 import { of, Subject } from 'rxjs';
+import { ResourceFetcherService } from './representation/resource-fetcher.service';
 import { ResourceDispatcherComponent } from './resource-dispatcher.component';
 import { ResourceType } from './resource-type';
 
@@ -106,10 +107,12 @@ describe('ResourceDispatcherComponent', () => {
   let fixture: ComponentFixture<ResourceDispatcherComponent>;
   let cdrMock: jest.Mocked<Pick<ChangeDetectorRef, 'detectChanges'>>;
   let countQuerySubject: Subject<CountQueryResponse>;
+  let incomingResourceGone: Subject<ReadResource>;
   let dspApiMock: { v2: { search: { doSearchStillImageRepresentationsCount: jest.Mock } } };
 
   beforeEach(async () => {
     countQuerySubject = new Subject<CountQueryResponse>();
+    incomingResourceGone = new Subject<ReadResource>();
     cdrMock = { detectChanges: jest.fn() };
     dspApiMock = {
       v2: {
@@ -129,6 +132,7 @@ describe('ResourceDispatcherComponent', () => {
           providers: [
             { provide: ChangeDetectorRef, useValue: cdrMock },
             { provide: DspApiConnectionToken, useValue: dspApiMock },
+            { provide: ResourceFetcherService, useValue: { incomingResourceGone$: incomingResourceGone } },
           ],
         },
       })
@@ -265,6 +269,49 @@ describe('ResourceDispatcherComponent', () => {
 
       // resourceType should reflect the new image resource, not the stale compound result
       expect(component.resourceType).toBe(ResourceType.Image);
+    });
+  });
+
+  describe('when a resource that points to this one is gone', () => {
+    const showCompound = (pages: number) => {
+      triggerNgOnChanges(makePlainResource());
+      countQuerySubject.next({ numberOfResults: pages } as CountQueryResponse);
+    };
+
+    it('counts the pages of a compound object again', () => {
+      showCompound(5);
+
+      incomingResourceGone.next({} as ReadResource);
+      countQuerySubject.next({ numberOfResults: 4 } as CountQueryResponse);
+
+      expect(component.resourceType).toBe(ResourceType.Compound);
+      expect(component.compoundCount).toBe(4);
+    });
+
+    it('shows a plain resource once the last page is gone', () => {
+      showCompound(1);
+
+      incomingResourceGone.next({} as ReadResource);
+      countQuerySubject.next({ numberOfResults: 0 } as CountQueryResponse);
+
+      expect(component.resourceType).toBe(ResourceType.Plain);
+    });
+
+    it('keeps the compound object on screen when counting fails', () => {
+      showCompound(5);
+
+      incomingResourceGone.next({} as ReadResource);
+      countQuerySubject.error(new Error('timed out'));
+
+      expect(component.resourceType).toBe(ResourceType.Compound);
+    });
+
+    it('does not count pages for an image', () => {
+      triggerNgOnChanges(makeImageResource());
+
+      incomingResourceGone.next({} as ReadResource);
+
+      expect(dspApiMock.v2.search.doSearchStillImageRepresentationsCount).not.toHaveBeenCalled();
     });
   });
 

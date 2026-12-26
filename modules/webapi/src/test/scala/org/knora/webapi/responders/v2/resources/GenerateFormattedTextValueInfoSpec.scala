@@ -19,6 +19,7 @@ import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.standoffmessages.MappingXMLtoStandoff
 import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffTagV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.XMLTag
@@ -31,7 +32,7 @@ import org.knora.webapi.slice.resources.repo.model.TypeSpecificValueInfo.Formatt
 @RunWith(classOf[DspZTestJUnitRunner])
 class GenerateFormattedTextValueInfoSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private def xmlTag(name: String, standoffClassIri: String) =
     XMLTag(name, XMLTagToStandoffClass(standoffClassIri, dataType = None), separatorRequired = false)

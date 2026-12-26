@@ -12,7 +12,8 @@ import zio.nio.file.Path
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsTestFixtures.anythingProject
 import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsTestFixtures.projectDataset
@@ -38,9 +39,14 @@ class UnreferencedAssetsServiceSpec extends ZIOSpecDefault {
     def getAssetInfo(shortcode: Shortcode, assetId: AssetId): Task[AssetInfoResponse] = ZIO.dieMessage("not used")
     def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]]                    =
       ZIO.succeed(Chunk(orphan, deletedOnly, liveImage, liveVideo, oldVersion, both))
-    def exportProject(shortcode: Shortcode, outputFile: Path): Task[Option[Path]] = ZIO.dieMessage("not used")
-    def eraseProject(shortcode: Shortcode): Task[Unit]                            = ZIO.dieMessage("not used")
-    def importProject(shortcode: Shortcode, fileToImport: Path): Task[Path]       = ZIO.dieMessage("not used")
+    def assetsSizeInBytes(shortcode: Shortcode): Task[Long]                                 = ZIO.dieMessage("not used")
+    def withAssetFolder[A](shortcode: Shortcode)(use: Option[Path] => Task[A]): Task[A]     = ZIO.dieMessage("not used")
+    def eraseProject(shortcode: Shortcode): Task[Unit]                                      = ZIO.dieMessage("not used")
+    def assetsBaseFolder: UIO[Path]                                                         = ZIO.dieMessage("not used")
+    def ensureAssetsPlaceable(shortcode: Shortcode, projectIri: ProjectIri): Task[Unit]     = ZIO.dieMessage("not used")
+    def placeAssets(shortcode: Shortcode, projectIri: ProjectIri, source: Path): Task[Unit] = ZIO.dieMessage("not used")
+    def confirmAssets(shortcode: Shortcode, projectIri: ProjectIri): Task[Unit]             = ZIO.dieMessage("not used")
+    def clearImportMarker(shortcode: Shortcode): Task[Unit]                                 = ZIO.dieMessage("not used")
   }
 
   private def resource(iri: String, deleted: Boolean, values: String*): String =
@@ -82,7 +88,7 @@ class UnreferencedAssetsServiceSpec extends ZIOSpecDefault {
 
   private val layers = ZLayer.makeSome[Ref[Dataset], UnreferencedAssetsService](
     AssetReferencesRepo.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,
     UnreferencedAssetsService.layer,
     ZLayer.succeed(ingest),

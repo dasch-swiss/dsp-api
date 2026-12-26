@@ -34,8 +34,10 @@ final class StandoffEndpoints(baseEndpoints: BaseEndpoints) {
     .out(stringJsonBody)
     .out(ApiV2.Outputs.contentTypeHeader)
     .description(
-      s"Create a standoff mapping for XML to standoff conversion. ${Policy.ProjectAdmin(bodyProjectIri).requirement}",
+      "*Deprecated*. This route will be removed on 1 March 2027. Existing mappings keep working. " +
+        s"Create a standoff mapping for XML to standoff conversion. ${Policy.ProjectAdmin(bodyProjectIri).requirement}",
     )
+    .deprecated()
 
   // The response media type of the canonicalize endpoint.
   private case object XmlCodecFormat extends CodecFormat {

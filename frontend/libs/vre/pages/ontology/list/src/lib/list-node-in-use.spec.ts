@@ -7,15 +7,15 @@ describe('isListNodeInUseRefusal', () => {
   it('recognises the refusal of a node in use, as dsp-api words it', () => {
     const error = new HttpErrorResponse({
       status: 400,
-      error: { message: `Node ${NODE} cannot be deleted, because it is in use.` },
+      error: { message: `Node ${NODE} cannot be deleted, because it or a node below it is in use.` },
     });
     expect(isListNodeInUseRefusal(error)).toBe(true);
   });
 
-  it('recognises the refusal of a node whose child is in use, in a bare string body', () => {
+  it('recognises the refusal in a bare string body', () => {
     const error = new HttpErrorResponse({
       status: 400,
-      error: `Node ${NODE} cannot be deleted, because its child ${NODE}x is in use.`,
+      error: `Node ${NODE} cannot be deleted, because it or a node below it is in use.`,
     });
     expect(isListNodeInUseRefusal(error)).toBe(true);
   });

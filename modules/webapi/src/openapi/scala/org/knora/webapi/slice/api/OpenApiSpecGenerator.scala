@@ -42,7 +42,6 @@ import org.knora.webapi.slice.admin.domain.service.KnoraUserToUserConverter
 import org.knora.webapi.slice.admin.domain.service.LegalInfoService
 import org.knora.webapi.slice.admin.domain.service.PasswordService
 import org.knora.webapi.slice.admin.domain.service.ProjectEraseService
-import org.knora.webapi.slice.admin.domain.service.ProjectExportService
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.admin.domain.service.UnreferencedAssetsService
 import org.knora.webapi.slice.admin.domain.service.UserService
@@ -55,6 +54,7 @@ import org.knora.webapi.slice.common.ApiComplexV2JsonLdRequestParser
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.fair.ports.FairAssets
 import org.knora.webapi.slice.fair.ports.FairClasses
@@ -71,6 +71,7 @@ import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.resources.domain.ResourceInfoRepo
 import org.knora.webapi.slice.resources.repo.service.ResourcesRepo
+import org.knora.webapi.slice.resources.service.LinksToErasedResourcesService
 import org.knora.webapi.slice.resources.service.MetadataService
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
@@ -176,8 +177,8 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         PasswordService.layer,
         stubLayer[PermissionsResponder],
         stubLayer[ProjectEraseService],
-        stubLayer[ProjectExportService],
         stubLayer[ProjectService],
+        stubLayer[LinksToErasedResourcesService],
         stubLayer[StandoffLinkRefCountService],
         stubLayer[Tracing],
         stubLayer[TriplestoreService],
@@ -199,6 +200,7 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         stubLayer[OntologyRepo],
         stubLayer[OntologyResponderV2],
         StringFormatter.live,
+        ArkUrls.layer,
         stubLayer[StandoffResponderV2],
         stubLayer[StandoffMappingService],
         stubLayer[ValuesResponderV2],

@@ -10,6 +10,7 @@ import zio.ZIO
 import zio.test.*
 
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
@@ -24,7 +25,7 @@ import org.knora.webapi.slice.common.contract.ContractFailure.Refused
  */
 object DescriptionValuesContractSuite {
 
-  private given sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private given sf: StringFormatter = TestStringFormatter.instance
 
   /** The fixture seeded for the suite: project `shortcode`, its property, its checked class and one other class. */
   def fixture(shortcode: Shortcode): DescriptionValuesFixture =

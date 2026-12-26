@@ -63,6 +63,7 @@ import org.knora.webapi.slice.resources.repo.service.ValueHasXmlBackfillRepo
 import org.knora.webapi.slice.resources.repo.service.ValueHasXmlBackfillRepoLive
 import org.knora.webapi.slice.resources.service.DescriptionValuesContractLive
 import org.knora.webapi.slice.resources.service.FairResourcesLive
+import org.knora.webapi.slice.resources.service.LinksToErasedResourcesService
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.resources.service.ReadResourcesServiceLive
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
@@ -113,7 +114,6 @@ object LayersLive { self =>
     PermissionsResponder &
     PrometheusPublisher &
     ExportModule.Provided &
-    ProjectExportService &
     ReadResourcesService &
     RepositoryUpdater &
     ResourceUtilV2 &
@@ -123,6 +123,7 @@ object LayersLive { self =>
     SecurityModule.Provided &
     SipiService &
     StandoffLinkRefCountRepo &
+    LinksToErasedResourcesService &
     StandoffLinkRefCountService &
     StandoffMappingService &
     StandoffResponderV2 &
@@ -139,7 +140,7 @@ object LayersLive { self =>
   def remainingLayer(
     otelLayer: ULayer[api.OpenTelemetry & Tracing & ContextStorage] = OtelSetup.layer,
     sipiServiceLayer: URLayer[Tracing & DspIngestClient, SipiService] = SipiServiceLive.layer,
-    ingestConfigLayer: ULayer[IngestConfiguration.IngestConfigs] = IngestConfiguration.layer.orDie,
+    ingestConfigLayer: URLayer[AppConfig, IngestConfiguration.IngestConfigs] = IngestModule.configLayer,
   ): URLayer[AppConfigurations, Environment] =
     ZLayer.makeSome[
       AppConfig & DspIngestConfig & FairConfig & KnoraApi & Sipi & Triplestore & GraphRoute & Resources & JwtConfig &
@@ -193,7 +194,6 @@ object LayersLive { self =>
       PermissionsResponder.layer,
       PredicateObjectMapper.layer,
       ProjectDataGraphsLive.layer,
-      ProjectExportServiceLive.layer,
       prometheus.publisherLayer,
       ReadResourcesServiceLive.layer,
       RepositoryUpdater.layer,
@@ -205,6 +205,7 @@ object LayersLive { self =>
       SecurityModule.layer,
       sipiServiceLayer,
       StandoffLinkRefCountRepoLive.layer,
+      LinksToErasedResourcesService.layer,
       StandoffLinkRefCountService.layer,
       StandoffMappingServiceLive.layer,
       StandoffResponderV2.layer,

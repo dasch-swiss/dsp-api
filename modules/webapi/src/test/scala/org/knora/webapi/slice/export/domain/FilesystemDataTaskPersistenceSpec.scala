@@ -13,6 +13,7 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
+import org.knora.webapi.core.TestAppConfig
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.common.domain.ServiceName
@@ -115,19 +116,19 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
       },
     ),
     suite("restore")(
-      test("should return None when base directory does not exist") {
+      test("should return nothing when base directory does not exist") {
         withTempDir { tmpDir =>
           val persistence = makePersistence(tmpDir / "nonexistent")
           for {
-            result <- persistence.restore()
+            result <- persistence.restoreAtStart
           } yield assertTrue(result.isEmpty)
         }
       },
-      test("should return None when base directory is empty") {
+      test("should return nothing when base directory is empty") {
         withTempDir { tmpDir =>
           val persistence = makePersistence(tmpDir)
           for {
-            result <- persistence.restore()
+            result <- persistence.restoreAtStart
           } yield assertTrue(result.isEmpty)
         }
       },
@@ -137,12 +138,12 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
           for {
             task     <- makeTask(DataTaskStatus.Completed)
             _        <- persistence.onChanged(task)
-            restored <- persistence.restore()
+            restored <- persistence.restoreAtStart
           } yield assertTrue(
-            restored.isDefined,
-            restored.get.id == task.id,
-            restored.get.status == DataTaskStatus.Completed,
-            restored.get.projectIri == task.projectIri,
+            restored.nonEmpty,
+            restored.head.id == task.id,
+            restored.head.status == DataTaskStatus.Completed,
+            restored.head.projectIri == task.projectIri,
           )
         }
       },
@@ -152,27 +153,27 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
           for {
             task     <- makeTask(DataTaskStatus.Failed)
             _        <- persistence.onChanged(task)
-            restored <- persistence.restore()
+            restored <- persistence.restoreAtStart
           } yield assertTrue(
-            restored.isDefined,
-            restored.get.status == DataTaskStatus.Failed,
+            restored.nonEmpty,
+            restored.head.status == DataTaskStatus.Failed,
           )
         }
       },
-      test("should restore an in-progress task as-is (caller marks it failed)") {
+      test("restores a task that was in progress as failed") {
         withTempDir { tmpDir =>
           val persistence = makePersistence(tmpDir)
           for {
             task     <- makeTask(DataTaskStatus.InProgress)
             _        <- persistence.onChanged(task)
-            restored <- persistence.restore()
+            restored <- persistence.restoreAtStart
           } yield assertTrue(
-            restored.isDefined,
-            restored.get.status == DataTaskStatus.InProgress,
+            restored.nonEmpty,
+            restored.head.status == DataTaskStatus.Failed,
           )
         }
       },
-      test("should return None for corrupted task.json") {
+      test("deletes a folder whose task.json does not parse") {
         withTempDir { tmpDir =>
           val persistence = makePersistence(tmpDir)
           for {
@@ -180,8 +181,81 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
             dir     = tmpDir / taskId.value
             _      <- Files.createDirectories(dir)
             _      <- Files.writeBytes(dir / "task.json", Chunk.fromArray("not valid json".getBytes("UTF-8")))
-            result <- persistence.restore()
-          } yield assertTrue(result.isEmpty)
+            result <- persistence.restoreAtStart
+            exists <- Files.exists(dir)
+          } yield assertTrue(result.isEmpty, !exists)
+        }
+      },
+      test("deletes a folder without a task.json") {
+        withTempDir { tmpDir =>
+          for {
+            _      <- Files.createDirectories(tmpDir / "leftover" / "temp")
+            _      <- Files.writeBytes(tmpDir / "leftover" / "temp" / "admin.nq", Chunk(1, 2, 3))
+            result <- makePersistence(tmpDir).restoreAtStart
+            exists <- Files.exists(tmpDir / "leftover")
+          } yield assertTrue(result.isEmpty, !exists)
+        }
+      },
+      test("skips and keeps a folder whose task.json cannot be read") {
+        withTempDir { tmpDir =>
+          val unreadable = tmpDir / "unreadable" / "task.json"
+          for {
+            _      <- Files.createDirectories(unreadable)
+            result <- makePersistence(tmpDir).restoreAtStart
+            kept   <- Files.exists(unreadable)
+          } yield assertTrue(result.isEmpty, kept)
+        }
+      },
+      test("deletes the temp folder of a finished task and nothing else") {
+        withTempDir { tmpDir =>
+          val persistence = makePersistence(tmpDir)
+          for {
+            task <- makeTask(DataTaskStatus.Completed)
+            dir   = tmpDir / task.id.value
+            _    <- persistence.onChanged(task)
+            _    <- Files.createDirectories(dir / "temp" / "bag")
+            _    <- Files.writeBytes(dir / "bagit.zip", Chunk(1, 2, 3))
+            _    <- persistence.restoreAtStart
+            left <- Files.list(dir).map(_.filename.toString).runCollect
+          } yield assertTrue(left.toSet == Set("task.json", "bagit.zip"))
+        }
+      },
+      test("an import that was cut off is failed after a restart and keeps only its task.json, for both kinds") {
+        ZIO
+          .foreach(
+            List[(Path => Path, ULayer[DataTaskState])](
+              (_ / "migration" / "imports", migrationImports),
+              (_ / "data-imports", dataImports),
+            ),
+          ) { case (baseDir, layer) =>
+            withTempDir { tmpDir =>
+              for {
+                task     <- makeTask()
+                dir       = baseDir(tmpDir) / task.id.value
+                _        <- makePersistence(baseDir(tmpDir)).onChanged(task)
+                _        <- Files.createDirectories(dir / "temp" / "data" / "rdf")
+                _        <- Files.writeBytes(dir / "temp" / "data" / "rdf" / "admin.nq", Chunk(1, 2, 3))
+                _        <- Files.writeBytes(dir / "bagit.zip", Chunk(1, 2, 3))
+                restored <- restartedTask(tmpDir, task.id, layer)
+                again    <- restartedTask(tmpDir, task.id, layer)
+                left     <- Files.list(dir).map(_.filename.toString).runCollect
+              } yield assertTrue(restored.isFailed, again == restored, left == Chunk("task.json"))
+            }
+          }
+          .map(TestResult.allSuccesses(_))
+      },
+      test("of several import tasks the newest is restored") {
+        withTempDir { tmpDir =>
+          val persistence = makePersistence(tmpDir / "migration" / "imports")
+          for {
+            tasks <- ZIO.foreach(List(3, 9, 5))(age =>
+                       (DataTaskId.makeNew <*> Clock.instant).map((id, now) =>
+                         CurrentDataTask.restore(id, projectIri, DataTaskStatus.Failed, creator, now.minusSeconds(age)),
+                       ),
+                     )
+            _        <- ZIO.foreachDiscard(tasks)(persistence.onChanged)
+            restored <- restartedTask(tmpDir, tasks.head.id, migrationImports)
+          } yield assertTrue(restored == tasks.head)
         }
       },
     ),
@@ -212,11 +286,26 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
             task =
               CurrentDataTask.restore(id, projectIri, DataTaskStatus.Completed, creator, now, None, Some(subject))
             _        <- persistence.onChanged(task)
-            restored <- persistence.restore()
+            restored <- persistence.restoreAtStart
           } yield assertTrue(
-            restored.isDefined,
-            restored.get.onBehalfOf.contains(subject),
-            restored.get.createdBy == creator,
+            restored.nonEmpty,
+            restored.head.onBehalfOf.contains(subject),
+            restored.head.createdBy == creator,
+          )
+        }
+      },
+    ),
+    suite("fields that only exports have")(
+      test("an import task stored without the field has none") {
+        withTempDir { tmpDir =>
+          for {
+            id       <- DataTaskId.makeNew
+            _        <- writeTaskFile(tmpDir / "migration" / "imports", id, s""""createdBy":"${user.userIri.value}"""")
+            restored <- restartedTask(tmpDir, id, migrationImports)
+          } yield assertTrue(
+            restored.includesAdmin.isEmpty,
+            restored.includesAssets.isEmpty,
+            restored.sizeInBytes.isEmpty,
           )
         }
       },
@@ -227,11 +316,11 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
           for {
             id       <- DataTaskId.makeNew
             _        <- writeTaskFile(tmpDir, id, s""""createdBy":"${user.userIri.value}"""")
-            restored <- makePersistence(tmpDir).restore()
+            restored <- makePersistence(tmpDir).restoreAtStart
           } yield assertTrue(
             restored.map(_.id).contains(id),
             restored.map(_.createdBy).contains(creator),
-            restored.exists(_.onBehalfOf.isEmpty),
+            restored.forall(_.onBehalfOf.isEmpty),
           )
         }
       },
@@ -245,10 +334,10 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
                    id,
                    s""""createdBy":"${user.userIri.value}","onBehalfOf":"${subject.value}"""",
                  )
-            restored <- makePersistence(tmpDir).restore()
+            restored <- makePersistence(tmpDir).restoreAtStart
           } yield assertTrue(
             restored.map(_.createdBy).contains(creator),
-            restored.flatMap(_.onBehalfOf).contains(subject),
+            restored.flatMap(_.onBehalfOf) == List(subject),
           )
         }
       },
@@ -261,7 +350,7 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
             now      <- Clock.instant
             _        <- persistence.onChanged(CurrentDataTask.restore(id, projectIri, DataTaskStatus.Completed, service, now))
             bytes    <- Files.readAllBytes(tmpDir / id.value / "task.json")
-            restored <- persistence.restore()
+            restored <- persistence.restoreAtStart
           } yield assertTrue(
             new String(bytes.toArray, "UTF-8").contains(""""createdBy":"urn:dsp:service:dsp-repository""""),
             restored.map(_.createdBy).contains(service),
@@ -273,12 +362,28 @@ class FilesystemDataTaskPersistenceSpec extends ZIOSpecDefault {
           for {
             id       <- DataTaskId.makeNew
             _        <- writeTaskFile(tmpDir, id, """"createdBy":"urn:dsp:service:Not_Valid"""")
-            restored <- makePersistence(tmpDir).restore()
+            restored <- makePersistence(tmpDir).restoreAtStart
           } yield assertTrue(restored.isEmpty)
         }
       },
     ),
   )
+
+  private val migrationImports: ULayer[DataTaskState] =
+    ProjectMigrationStorageService.layer >>> FilesystemDataTaskPersistence.importLayer
+
+  private val dataImports: ULayer[DataTaskState] =
+    ProjectDataImportStorageService.layer >>> FilesystemDataTaskPersistence.dataImportLayer
+
+  private def restartedTask(
+    dataDir: Path,
+    id: DataTaskId,
+    layer: ULayer[DataTaskState],
+  ): Task[CurrentDataTask] =
+    ZIO
+      .serviceWithZIO[DataTaskState](_.find(id))
+      .orElseFail(new RuntimeException(s"Task $id was not restored"))
+      .provide(TestAppConfig.layer("app.storage.dir" -> dataDir.toString) >>> layer)
 
   /** Writes a completed task's `task.json` by hand, with `createdBy` (and any further fields) given as raw JSON. */
   private def writeTaskFile(baseDir: Path, id: DataTaskId, createdByFields: String): Task[Unit] =

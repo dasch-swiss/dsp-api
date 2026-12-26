@@ -26,6 +26,7 @@ import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionYear
@@ -56,7 +57,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.util.*
 
 object GraphTestData {
-  private implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
+  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
 
   val graphForAnythingUser1: GraphDataGetResponseV2 = GraphDataGetResponseV2(
     edges = Vector(
@@ -408,6 +409,13 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
   private val standoffTagIrisToErase                        = collection.mutable.Set.empty[IRI]
   private var resourceToEraseLastModificationDate           = Instant.now
   private var standardMapping: Option[MappingXMLtoStandoff] = None
+
+  override protected def sipiServiceLayer = SipiServiceKnowingFiles.layer(
+    "IQUO3t1AABm-FSLC0vNvVpr.jp2",
+    "IQUO3t1AABm-TTTTTTTTTTT.jp2",
+    "IQUO3t1AABm-FSLC0vNvVpq.pdf",
+    "IQUO3t1AABm-FSLC0vNvVps.zip",
+  )
 
   override val rdfDataObjects: List[RdfDataObject] = List(
     RdfDataObject(
@@ -1135,7 +1143,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val inputResource = UploadFileRequest
           .make(
             fileType = FileType.DocumentFile(),
-            internalFilename = "IQUO3t1AABm-FSLC0vNvVpr.pdf",
+            internalFilename = "IQUO3t1AABm-FSLC0vNvVpq.pdf",
           )
           .toMessage(resourceIri = Some(resourceIri.value))
 
@@ -1400,6 +1408,34 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           actual => assert(actual)(failsWithA[NotFoundException]),
         )
       },
+      test("not create a resource with a list value whose node is not in the list that its property names") {
+        def listValues(property: String, nodes: String*) =
+          s"http://0.0.0.0:3333/ontology/0001/anything/v2#$property".toSmartIri -> nodes.map(node =>
+            CreateValueInNewResourceV2(
+              HierarchicalListValueContentV2(ApiV2Complex, s"http://rdfh.ch/lists/0001/$node", None, None),
+            ),
+          )
+        def create(values: (SmartIri, Seq[CreateValueInNewResourceV2])*) = {
+          val resource = CreateResourceV2(
+            resourceIri = Some(ResourceIri.makeNew(anythingProject.shortcode)),
+            resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+            label = "thing with list values",
+            values = values.toMap,
+            projectADM = anythingProject,
+          )
+          resourceResponder(_.createResource(CreateResourceRequestV2(resource, anythingUser2, randomUUID))).exit
+        }
+        for {
+          right <- create(
+                     listValues("hasListItem", "treeList01", "treeList10"),
+                     listValues("hasOtherListItem", "otherTreeList01"),
+                   )
+          wrong <- create(
+                     listValues("hasListItem", "treeList01", "otherTreeList01"),
+                     listValues("hasOtherListItem", "otherTreeList01"),
+                   )
+        } yield assertTrue(right.isSuccess) && assert(wrong)(failsWithA[BadRequestException])
+      },
       test("not create a resource with a value that's the wrong type for the property") {
         val resourceIri                                                 = ResourceIri.makeNew(anythingProject.shortcode)
         val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
@@ -1523,7 +1559,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           actual => assert(actual)(failsWithA[BadRequestException]),
         )
       },
-      test("not create a resource that uses a class from another non-shared project") {
+      test("not create a resource that uses a class from another project") {
         val resourceIri   = ResourceIri.makeNew(incunabulaProject.shortcode)
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),

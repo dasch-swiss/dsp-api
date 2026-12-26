@@ -372,6 +372,10 @@ HTTP GET to http://host/v2/resourcespreview/resourceIRI(/anotherResourceIri)*
 
 ## Get a Graph of Resources
 
+!!! warning
+    This route is deprecated and will be removed on **1 March 2027**.
+    See [the migration guide](../../10-migration-guides/index.md#graph-of-resources).
+
 DSP can return a graph of connections between resources, e.g. for generating a network diagram.
 
 ```text
@@ -488,7 +492,7 @@ identify an existing project returns no results.
 
 `limitToResourceClass` restricts the search to the resources of that class and its subclasses. A class of a
 project ontology also restricts the search to that project's resources, so together with `limitToProject` of
-another project it returns no results. A class of a built-in or shared ontology does not restrict the project.
+another project it returns no results. A class of a built-in ontology does not restrict the project.
 The count query below is restricted the same way.
 
 For performance reasons, standoff markup is not queried for this route.
@@ -557,7 +561,7 @@ in `results-per-page` in `application.conf`.
 
 If the parameter `limitToResourceClass` is provided, DSP will only return resources of that class and its
 subclasses. A class of a project ontology also restricts the search to that project's resources, so together
-with `limitToProject` of another project it returns no results. A class of a built-in or shared ontology does not
+with `limitToProject` of another project it returns no results. A class of a built-in ontology does not
 restrict the project.
 The count query below is restricted the same way.
 
@@ -590,6 +594,10 @@ called [Gravsearch: Virtual Graph Search](query-language.md)).
 To convert standoff markup to TEI/XML, see [TEI/XML](text/tei-xml.md).
 
 ### IIIF Manifests
+
+!!! warning
+    This route is deprecated and will be removed on **1 March 2027**.
+    See [the migration guide](../../10-migration-guides/index.md#iiif-manifests).
 
 This is an experimental feature and may change.
 
@@ -729,6 +737,10 @@ What polling does not see:
 - **Cost.** Each poll scans all resources of the project, whatever the cutoff.
 
 ### Get the Full History of a Resource and its Values as Events
+
+!!! warning
+    This route is deprecated and will be removed on **1 March 2027**.
+    See [the migration guide](../../10-migration-guides/index.md#history-events).
 
 To get a list of the changes that have been made to a resource and its values since its creation as events ordered by 
 date:
@@ -872,6 +884,10 @@ payload needed to update the value of the resource's `lastModificationDate`, see
 
 
 ### Get the Full History of all Resources of a Project as Events
+
+!!! warning
+    This route is deprecated and will be removed on **1 March 2027**.
+    See [the migration guide](../../10-migration-guides/index.md#history-events).
 
 To get a list of the changes that have been made to the resources and their values of a project as events ordered by 
 date:

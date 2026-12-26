@@ -19,6 +19,7 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.ConstructResponseRdfData
@@ -108,6 +109,8 @@ trait SearchResponderV2 {
    */
   protected def tracing: Tracing
 
+  protected def stringFormatter: StringFormatter
+
   /** Opens an INTERNAL stage span with uniform sanitized-error + interrupt handling (Decision 3). */
   protected final def stageSpan[A](name: String)(effect: Task[A]): Task[A] =
     SearchResponderV2.stageSpan(tracing, name)(effect)
@@ -134,7 +137,7 @@ trait SearchResponderV2 {
 
   private def parseGravsearch(query: String): Task[ConstructQuery] =
     ZIO
-      .attempt(GravsearchParser.parseQuery(query))
+      .attempt(GravsearchParser.parseQuery(query)(using stringFormatter))
       .flatMap(parsed => ZIO.fromEither(GravsearchQueryChecker.removeMainResourceStatementsFromWhereClause(parsed)))
 
   /**
@@ -361,7 +364,7 @@ final class SearchResponderV2Live(
   sparqlTransformerLive: OntologyInferencer,
   gravsearchTypeInspectionRunner: GravsearchTypeInspectionRunner,
   inferenceOptimizationService: InferenceOptimizationService,
-  stringFormatter: StringFormatter,
+  override protected val stringFormatter: StringFormatter,
   iriConverter: IriConverter,
   constructTransformer: ConstructTransformer,
   ontologyRepo: OntologyRepo,
@@ -747,7 +750,7 @@ final class SearchResponderV2Live(
                         limitToResourceClass = limitToResourceClass,
                         limitToStandoffClass = limitToStandoffClass,
                         returnFiles = returnFiles,
-                        separator = Some(StringFormatter.INFORMATION_SEPARATOR_ONE),
+                        separator = Some(GroupConcat.Separator),
                         limit = appConfig.v2.resourcesSequence.resultsPerPage,
                         offset = offset * appConfig.v2.resourcesSequence.resultsPerPage, // determine the actual offset
                         countQuery = false,
@@ -783,7 +786,7 @@ final class SearchResponderV2Live(
                   case Some(valObjIris) =>
                     // Filter out empty IRIs (which we could get if a variable used in GROUP_CONCAT is unbound)
                     acc + (mainResIri -> valObjIris
-                      .split(StringFormatter.INFORMATION_SEPARATOR_ONE)
+                      .split(GroupConcat.Separator)
                       .toSet
                       .filterNot(_.isEmpty))
 
@@ -892,7 +895,6 @@ final class SearchResponderV2Live(
                                 simulateInference = gravsearchToCountTransformer.useInference,
                                 sparqlTransformerLive,
                                 gravsearchToCountTransformer.mainResourceVariable,
-                                stringFormatter,
                               )
                             ontologiesForInferenceMaybe <-
                               limitToProject.fold(
@@ -988,7 +990,6 @@ final class SearchResponderV2Live(
                                    simulateInference = gravsearchToPrequeryTransformer.useInference,
                                    sparqlTransformerLive,
                                    mainResourceVar,
-                                   stringFormatter,
                                  )
                                transformedPrequery <-
                                  queryTraverser
@@ -1212,7 +1213,7 @@ final class SearchResponderV2Live(
                                           val orderByValueType: SmartIri =
                                             internalOrderByPropertyDef.entityInfoContent
                                               .requireIriObject(
-                                                OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri,
+                                                SmartIris.KnoraBase.ObjectClassConstraint,
                                                 throw InconsistentRepositoryDataException(
                                                   s"Property <$internalOrderByPropertyIri> has no knora-base:objectClassConstraint",
                                                 ),
@@ -1222,25 +1223,25 @@ final class SearchResponderV2Live(
                                           val orderByValuePredicate =
                                             orderByValueType.toString match {
                                               case OntologyConstants.KnoraBase.IntValue =>
-                                                OntologyConstants.KnoraBase.ValueHasInteger
+                                                SmartIris.KnoraBase.ValueHasInteger
                                               case OntologyConstants.KnoraBase.DecimalValue =>
-                                                OntologyConstants.KnoraBase.ValueHasDecimal
+                                                SmartIris.KnoraBase.ValueHasDecimal
                                               case OntologyConstants.KnoraBase.BooleanValue =>
-                                                OntologyConstants.KnoraBase.ValueHasBoolean
+                                                SmartIris.KnoraBase.ValueHasBoolean
                                               case OntologyConstants.KnoraBase.DateValue =>
-                                                OntologyConstants.KnoraBase.ValueHasStartJDN
+                                                SmartIris.KnoraBase.ValueHasStartJDN
                                               case OntologyConstants.KnoraBase.ColorValue =>
-                                                OntologyConstants.KnoraBase.ValueHasColor
+                                                SmartIris.KnoraBase.ValueHasColor
                                               case OntologyConstants.KnoraBase.GeonameValue =>
-                                                OntologyConstants.KnoraBase.ValueHasGeonameCode
+                                                SmartIris.KnoraBase.ValueHasGeonameCode
                                               case OntologyConstants.KnoraBase.IntervalValue =>
-                                                OntologyConstants.KnoraBase.ValueHasIntervalStart
+                                                SmartIris.KnoraBase.ValueHasIntervalStart
                                               case OntologyConstants.KnoraBase.UriValue =>
-                                                OntologyConstants.KnoraBase.ValueHasUri
-                                              case _ => OntologyConstants.KnoraBase.ValueHasString
+                                                SmartIris.KnoraBase.ValueHasUri
+                                              case _ => SmartIris.KnoraBase.ValueHasString
                                             }
 
-                                          Some(orderByValuePredicate.toSmartIri)
+                                          Some(orderByValuePredicate)
 
                                         case None => None
                                       }
@@ -1441,7 +1442,7 @@ final class SearchResponderV2Live(
                                 val subjectIsMainResource: Boolean =
                                   assertions
                                     .getOrElse(
-                                      OntologyConstants.KnoraBase.IsMainResource.toSmartIri,
+                                      SmartIris.KnoraBase.IsMainResource,
                                       Seq.empty,
                                     )
                                     .headOption match {
@@ -1514,7 +1515,7 @@ final class SearchResponderV2Live(
         } else {
           // No. This must be a column resulting from GROUP_CONCAT, so use the GROUP_CONCAT
           // separator to concatenate the column values.
-          columnValues.mkString(StringFormatter.INFORMATION_SEPARATOR_ONE.toString)
+          columnValues.mkString(GroupConcat.Separator.toString)
         }
 
         columnName -> mergedColumnValue
@@ -1554,7 +1555,7 @@ final class SearchResponderV2Live(
     ontologyRepo.findByProject(projectIri).map { ontologies =>
       val ontologyIris = ontologies.map(_.ontologyMetadata.ontologyIri)
       Option.when(ontologyIris.nonEmpty)(
-        ontologyIris.toSet + stringFormatter.toSmartIri(OntologyConstants.KnoraBase.KnoraBaseOntologyIri),
+        ontologyIris.toSet + SmartIris.KnoraBase.KnoraBaseOntologyIri,
       )
     }
 }
@@ -1804,8 +1805,7 @@ object SearchResponderV2 {
    * one project, two entries.
    *
    * Built-in ontologies (`knora-api`, `salsah-gui`, …) carry no project code and drop out on their
-   * own. Shared ontologies report `0000`, the shared-ontologies project, which is the truthful
-   * answer for a query that references them.
+   * own.
    */
   def projectShortcodes(query: ConstructQuery): Seq[String] =
     queryIris(query).flatMap(_.getProjectShortcode.toOption.toList).map(_.value).distinct.sorted
@@ -1866,9 +1866,9 @@ object SearchResponderV2Live {
   /**
    * Runs a `/v2/search` or `/v2/searchbylabel` query scoped to the data graph of `limitToProject` intersected with
    * that of the project whose ontology defines `limitToResourceClass` ([[classProject]]), by the same rule as a
-   * Gravsearch query's scope ([[LuceneScopeInference.combine]]); unscoped without either. A class of a built-in or
-   * shared ontology, or one the ontology cache does not know, restricts nothing, as its instances may lie in any
-   * project. Its subclasses lie in the same project, as no ontology may refer to another project's non-shared one.
+   * Gravsearch query's scope ([[LuceneScopeInference.combine]]); unscoped without either. A class of a built-in
+   * ontology, or one the ontology cache does not know, restricts nothing, as its instances may lie in any
+   * project. Its subclasses lie in the same project, as no ontology may refer to another project's.
    * An unknown project, or a class of another project than `limitToProject`, matches no resource, so the search
    * answers `ifNothing` (200 with zero results, not 404) without running any query, including `/v2/search`'s breadth
    * probe. Unlike [[deriveLuceneScope]], an unknown project is not left unscoped: these queries have no
@@ -1932,13 +1932,13 @@ object SearchResponderV2Live {
     } yield LuceneScopeInference.combine(limitGraph, inferred)
 
   /**
-   * The project whose ontology defines `classIri`, given in any schema. `None` for a class of a built-in or shared
+   * The project whose ontology defines `classIri`, given in any schema. `None` for a class of a built-in
    * ontology, whose instances may lie in any project, and for a class the ontology cache does not know. A resource of
    * a project's class lies in that project's data graph: creating a resource with a class of another project's
-   * non-shared ontology is refused (`CreateResourceV2Handler`).
+   * ontology is refused (`CreateResourceV2Handler`).
    */
   def classProject(ontologyRepo: OntologyRepo, classIri: SmartIri): Task[Option[ProjectIri]] =
-    if (!classIri.isKnoraEntityIri || classIri.isKnoraBuiltInDefinitionIri || classIri.isKnoraSharedDefinitionIri)
+    if (!classIri.isKnoraEntityIri || classIri.isKnoraBuiltInDefinitionIri)
       ZIO.none
     else
       for {

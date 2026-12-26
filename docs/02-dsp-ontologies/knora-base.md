@@ -390,9 +390,9 @@ coordinates; for coordinates use `GeolocationValue`. Property:
 Represents a time interval, with precise start and end times on a timeline, e.g. relative to the beginning of an audio
 or video file. Properties:
 
-- `valueHasIntervalStart` (1): An `xsd:decimal` representing the start of the interval in seconds.
+- `valueHasIntervalStart` (1): An `xsd:decimal` representing the start of the interval in seconds. It is not negative.
 
-- `valueHasIntervalEnd` (1): An `xsd:decimal` representing the end of the interval in seconds.
+- `valueHasIntervalEnd` (1): An `xsd:decimal` representing the end of the interval in seconds. It is not before the start.
 
 ##### ListValue
 
@@ -1245,8 +1245,8 @@ A user-created ontology could define consistency constraints as in this simplifi
 
 ## Summary of Restrictions on User-Created Ontologies
 
-An ontology can refer to a Knora ontology in another project only if the other ontology is built-in or shared
-(see [Shared Ontologies](../02-dsp-ontologies/introduction.md#shared-ontologies)).
+An ontology can refer only to built-in ontologies and to ontologies of its own project
+(see [Ontologies of Other Projects](../02-dsp-ontologies/introduction.md#ontologies-of-other-projects)).
 
 ### Restrictions on Classes
 
@@ -1280,17 +1280,9 @@ An ontology can refer to a Knora ontology in another project only if the other o
 - It can't be a subproperty of `kb:hasFileValue`.
 - Each of its base properties that has a Knora IRI must also be a Knora resource property.
 
-## Standardisation
-
-The [DaSCH](http://dasch.swiss/) intends to coordinate the standardisation of generally useful entities proposed in
-user-created ontologies. We envisage a process in which two or more projects would initiate the process by starting a
-public discussion on proposed entities to be shared. Once a consensus was reached, the
-[DaSCH](http://dasch.swiss/) would publish these entities in a
-[Shared Ontology](../02-dsp-ontologies/introduction.md#shared-ontologies)).
-
 ## Knora Ontology Versions
 
 The Knora base ontology has the property `kb:ontologyVersion`, whose object is a string that indicates the deployed
-version of all the DSP-API built-in ontologies. This allows the
-repository update program to determine which repository updates are needed
-when DSP-API is upgraded.
+version of all the DSP-API built-in ontologies. At startup, DSP-API compares it with the version that it requires,
+and replaces the built-in ontologies if they are outdated.
+See [Updating Repositories](../05-internals/development/updating-repositories.md).

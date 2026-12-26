@@ -16,7 +16,6 @@ import { LoadingButtonDirective } from '@dasch-swiss/vre/ui/progress-indicator';
 import { DialogHeaderComponent, HumanReadableErrorPipe } from '@dasch-swiss/vre/ui/ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
-import { ResourceFetcherService } from '../../representation/resource-fetcher.service';
 
 @Component({
   selector: 'app-erase-resource-dialog',
@@ -88,8 +87,7 @@ export class EraseResourceDialogComponent {
     private _dspApiConnection: KnoraApiConnection,
     @Inject(MAT_DIALOG_DATA)
     public data: ReadResource,
-    private _dialogRef: MatDialogRef<EraseResourceDialogComponent>,
-    private _resourceFetcherService: ResourceFetcherService
+    private _dialogRef: MatDialogRef<EraseResourceDialogComponent, boolean>
   ) {}
 
   submit() {
@@ -110,8 +108,7 @@ export class EraseResourceDialogComponent {
         })
       )
       .subscribe(() => {
-        this._resourceFetcherService.reload();
-        this._dialogRef.close();
+        this._dialogRef.close(true);
       });
   }
 }

@@ -186,8 +186,8 @@ object Schema {
       .fold(errs => throw new Exception(errs.map(_.getMessage).mkString(", ")), identity)
 
     def make(keyValue: String): Validation[ValidationException, GuiAttribute] = {
-      val k: String = keyValue.split("=").head.trim()
-      val v: String = keyValue.split("=").last.trim()
+      val k: String = keyValue.split("=", -1).head.trim()
+      val v: String = keyValue.split("=", -1).last.trim()
 
       if (keyValue.isEmpty) {
         Validation.fail(ValidationException(SchemaErrorMessages.GuiAttributeMissing))
@@ -238,7 +238,9 @@ object Schema {
 
     val guiAttributeKeys: Set[String] = guiAttributes.map(_.k)
 
-    if (
+    if (guiAttributes.count(_.k == SalsahGui.Hlist) > 1) {
+      Validation.fail(ValidationException(SchemaErrorMessages.GuiAttributeMultipleLists))
+    } else if (
       isGuiAttributeRequired &&
       (guiAttributeKeys != expectedGuiAttributes)
     ) {
@@ -280,33 +282,32 @@ object Schema {
     // try to parse the given value according to the expected value type
     val parseResult: Option[Any] = expectedValueType match {
       case Some(valueType) if valueType.toString() == "integer" => value.toIntOption
-      case Some(valueType) if valueType.toString() == "percent" => value.split("%").head.trim.toIntOption
+      case Some(valueType) if valueType.toString() == "percent" => value.stripSuffix("%").trim.toIntOption
       case Some(valueType) if valueType.toString() == "decimal" => value.toDoubleOption
       case Some(valueType) if valueType.toString() == "string"  =>
         if (value.trim() == "soft" || value.trim() == "hard") Some(value.trim()) else None
       case Some(valueType) if valueType.toString() == "iri" => {
         val iriWithoutBrackets: Option[String] =
           if (value.startsWith("<") && value.endsWith(">")) Some(value.substring(1, value.length - 1)) else None
-        iriWithoutBrackets.map { valueWithoutBrackets =>
-          if (Iri.urlValidator.isValid(encodeAllowEscapes(valueWithoutBrackets))) value else None
-        }
+        iriWithoutBrackets.filter(iri => Iri.urlValidator.isValid(encodeAllowEscapes(iri)))
       }
       case _ => None
     }
 
     parseResult match {
-      case None         => Validation.fail(ValidationException(SchemaErrorMessages.GuiAttributeWrongValueType(key, value)))
-      case Some(result) => Validation.succeed(result.toString())
+      case None    => Validation.fail(ValidationException(SchemaErrorMessages.GuiAttributeWrongValueType(key, value)))
+      case Some(_) => Validation.succeed(value)
     }
   }
 
 }
 
 object SchemaErrorMessages {
-  val GuiAttributeMissing  = "Gui attribute cannot be empty."
-  val GuiAttributeNotEmpty = "No gui attributes allowed."
-  val GuiElementMissing    = "Gui element cannot be empty."
-  val GuiAttributeUnknown  = (guiAttribute: String) =>
+  val GuiAttributeMissing       = "Gui attribute cannot be empty."
+  val GuiAttributeNotEmpty      = "No gui attributes allowed."
+  val GuiAttributeMultipleLists = "Only one gui attribute 'hlist' is allowed."
+  val GuiElementMissing         = "Gui element cannot be empty."
+  val GuiAttributeUnknown       = (guiAttribute: String) =>
     s"Gui attribute '$guiAttribute' is unknown. Needs to be one of: ${Schema.guiAttributeToType.keys.mkString(", ")}"
   val GuiAttributeWrongValueType = (key: String, value: String) =>
     s"Value '$value' of gui attribute '$key' has the wrong attribute type."

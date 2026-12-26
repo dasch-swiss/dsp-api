@@ -19,6 +19,7 @@ import org.knora.webapi.*
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.store.triplestoremessages.*
@@ -88,13 +89,13 @@ object OntologyHelpers {
     allLinkProps: Set[SmartIri],
     allLinkValueProps: Set[SmartIri],
     allFileValueProps: Set[SmartIri],
-  )(implicit stringFormatter: StringFormatter): Map[SmartIri, ReadPropertyInfoV2] =
+  ): Map[SmartIri, ReadPropertyInfoV2] =
     propertyDefs.map { case (propertyIri, propertyDef) =>
       val ontologyIri = propertyIri.getOntologyFromEntity
 
       val isResourceProp = allKnoraResourceProps.contains(propertyIri)
       val isValueProp    =
-        allSubPropertyOfRelations(propertyIri).contains(OntologyConstants.KnoraBase.HasValue.toSmartIri)
+        allSubPropertyOfRelations(propertyIri).contains(SmartIris.KnoraBase.HasValue)
       val isLinkProp      = allLinkProps.contains(propertyIri)
       val isLinkValueProp = allLinkValueProps.contains(propertyIri)
       val isFileValueProp = allFileValueProps.contains(propertyIri)
@@ -125,7 +126,7 @@ object OntologyHelpers {
         }
 
         // It must have an rdfs:label.
-        if (!propertyDef.predicates.contains(OntologyConstants.Rdfs.Label.toSmartIri)) {
+        if (!propertyDef.predicates.contains(SmartIris.Rdfs.Label)) {
           throw InconsistentRepositoryDataException(s"Property $propertyIri has no rdfs:label")
         }
       }
@@ -134,7 +135,7 @@ object OntologyHelpers {
       // or if it's a resource property in a project-specific ontology.
       val isEditable = if (ontologyIri.isKnoraBuiltInDefinitionIri) {
         propertyDef.predicates
-          .get(OntologyConstants.KnoraBase.IsEditable.toSmartIri)
+          .get(SmartIris.KnoraBase.IsEditable)
           .flatMap(_.objects.headOption) match {
           case Some(booleanLiteral: BooleanLiteralV2) => booleanLiteral.value
           case _                                      => false
@@ -151,7 +152,7 @@ object OntologyHelpers {
         isLinkValueProp = isLinkValueProp,
         isFileValueProp = isFileValueProp,
         isStandoffInternalReferenceProperty = allSubPropertyOfRelations(propertyIri).contains(
-          OntologyConstants.KnoraBase.StandoffTagHasInternalReference.toSmartIri,
+          SmartIris.KnoraBase.StandoffTagHasInternalReference,
         ),
       )
 
@@ -188,7 +189,7 @@ object OntologyHelpers {
     allLinkProps: Set[SmartIri],
     allLinkValueProps: Set[SmartIri],
     allFileValueProps: Set[SmartIri],
-  )(implicit stringFormatter: StringFormatter): Map[SmartIri, ReadClassInfoV2] = {
+  ): Map[SmartIri, ReadClassInfoV2] = {
     classDefs.map { case (classIri, classDef) =>
       val ontologyIri = classIri.getOntologyFromEntity
 
@@ -243,10 +244,10 @@ object OntologyHelpers {
 
       val directCardinalityPropertyIris = directCardinalities.keySet
       val allBaseClasses: Seq[SmartIri] = allSubClassOfRelations(classIri)
-      val isKnoraResourceClass          = allBaseClasses.contains(OntologyConstants.KnoraBase.Resource.toSmartIri)
-      val isStandoffClass               = allBaseClasses.contains(OntologyConstants.KnoraBase.StandoffTag.toSmartIri)
+      val isKnoraResourceClass          = allBaseClasses.contains(SmartIris.KnoraBase.Resource)
+      val isStandoffClass               = allBaseClasses.contains(SmartIris.KnoraBase.StandoffTag)
       val isValueClass                  = !(isKnoraResourceClass || isStandoffClass) && allBaseClasses.contains(
-        OntologyConstants.KnoraBase.Value.toSmartIri,
+        SmartIris.KnoraBase.Value,
       )
 
       // If the class is defined in project-specific ontology, do the following checks.
@@ -296,13 +297,12 @@ object OntologyHelpers {
             )
           }
 
-          Set(OntologyConstants.KnoraBase.ResourceProperty, OntologyConstants.KnoraBase.HasValue).foreach {
-            invalidProp =>
-              if (directCardinalityPropertyIris.contains(invalidProp.toSmartIri)) {
-                throw InconsistentRepositoryDataException(
-                  s"Class $classIri has a cardinality on property $invalidProp, which is not allowed",
-                )
-              }
+          Set(SmartIris.KnoraBase.ResourceProperty, SmartIris.KnoraBase.HasValue).foreach { invalidProp =>
+            if (directCardinalityPropertyIris.contains(invalidProp)) {
+              throw InconsistentRepositoryDataException(
+                s"Class $classIri has a cardinality on property $invalidProp, which is not allowed",
+              )
+            }
           }
 
           // Check for invalid cardinalities on boolean properties.
@@ -318,7 +318,7 @@ object OntologyHelpers {
           for (baseClass <- classDef.subClassOf) {
             if (
               baseClass.isKnoraDefinitionIri && !allSubClassOfRelations(baseClass).contains(
-                OntologyConstants.KnoraBase.Resource.toSmartIri,
+                SmartIris.KnoraBase.Resource,
               )
             ) {
               throw InconsistentRepositoryDataException(
@@ -328,7 +328,7 @@ object OntologyHelpers {
           }
 
           // It must have an rdfs:label.
-          if (!classDef.predicates.contains(OntologyConstants.Rdfs.Label.toSmartIri)) {
+          if (!classDef.predicates.contains(SmartIris.Rdfs.Label)) {
             throw InconsistentRepositoryDataException(s"Class $classIri has no rdfs:label")
           }
         } else {
@@ -348,7 +348,7 @@ object OntologyHelpers {
             if (baseClass.isKnoraDefinitionIri) {
               if (
                 isStandoffClass && !allSubClassOfRelations(baseClass).contains(
-                  OntologyConstants.KnoraBase.StandoffTag.toSmartIri,
+                  SmartIris.KnoraBase.StandoffTag,
                 )
               ) {
                 throw InconsistentRepositoryDataException(
@@ -378,7 +378,7 @@ object OntologyHelpers {
       // in StandoffDataTypeClasses.
 
       val standoffDataType: Set[SmartIri] = allSubClassOfRelations(classIri).toSet
-        .intersect(StandoffDataTypeClasses.getStandoffClassIris.map(_.toSmartIri))
+        .filter(iri => StandoffDataTypeClasses.valueMap.contains(iri.toString))
 
       if (standoffDataType.size > 1) {
         throw InconsistentRepositoryDataException(
@@ -390,7 +390,7 @@ object OntologyHelpers {
       // a resource class in a project-specific ontology.
       val canBeInstantiated = if (ontologyIri.isKnoraBuiltInDefinitionIri) {
         classDef.predicates
-          .get(OntologyConstants.KnoraBase.CanBeInstantiated.toSmartIri)
+          .get(SmartIris.KnoraBase.CanBeInstantiated)
           .flatMap(_.objects.headOption) match {
           case Some(booleanLiteral: BooleanLiteralV2) => booleanLiteral.value
           case _                                      => false
@@ -446,7 +446,7 @@ object OntologyHelpers {
             // We use xsd:dateTime in the triplestore (because it is supported in SPARQL), but we return
             // the more restrictive xsd:dateTimeStamp in the API.
             if (iriStr == OntologyConstants.Xsd.DateTime) {
-              SmartIriLiteralV2(OntologyConstants.Xsd.DateTimeStamp.toSmartIri)
+              SmartIriLiteralV2(SmartIris.Xsd.DateTimeStamp)
             } else {
               SmartIriLiteralV2(iriStr.toSmartIri)
             }
@@ -488,7 +488,7 @@ object OntologyHelpers {
     // Get the IRIs of the class's base classes.
 
     val subClassOfObjects: Seq[LiteralV2] =
-      classDefMap.getOrElse(OntologyConstants.Rdfs.SubClassOf.toSmartIri, Seq.empty[LiteralV2])
+      classDefMap.getOrElse(SmartIris.Rdfs.SubClassOf, Seq.empty[LiteralV2])
 
     val subClassOf: Set[SmartIri] = subClassOfObjects.collect { case iriLiteral: IriLiteralV2 =>
       iriLiteral.value.toSmartIri
@@ -509,7 +509,7 @@ object OntologyHelpers {
       )
 
       val blankNodeTypeObjs: Seq[LiteralV2] = blankNode.getOrElse(
-        OntologyConstants.Rdf.Type.toSmartIri,
+        SmartIris.Rdf.Type,
         throw InconsistentRepositoryDataException(s"Blank node '${blankNodeID.value}' has no rdf:type"),
       )
 
@@ -520,7 +520,7 @@ object OntologyHelpers {
       }
 
       val onPropertyObjs: Seq[LiteralV2] = blankNode.getOrElse(
-        OntologyConstants.Owl.OnProperty.toSmartIri,
+        SmartIris.Owl.OnProperty,
         throw InconsistentRepositoryDataException(s"Blank node '${blankNodeID.value}' has no owl:onProperty"),
       )
 
@@ -549,7 +549,7 @@ object OntologyHelpers {
           )
       }
 
-      val guiOrder: Option[Int] = blankNode.get(SalsahGui.GuiOrder.toSmartIri) match {
+      val guiOrder: Option[Int] = blankNode.get(SmartIris.SalsahGui.GuiOrder) match {
         case Some(Seq(IntLiteralV2(intVal))) => Some(intVal)
         case None                            => None
         case other                           =>
@@ -560,13 +560,13 @@ object OntologyHelpers {
 
       // salsah-gui:guiElement and salsah-gui:guiAttribute aren't allowed here.
 
-      if (blankNode.contains(SalsahGui.GuiElementProp.toSmartIri)) {
+      if (blankNode.contains(SmartIris.SalsahGui.GuiElementProp)) {
         throw InconsistentRepositoryDataException(
           s"Class $classIri contains salsah-gui:guiElement in an owl:Restriction",
         )
       }
 
-      if (blankNode.contains(SalsahGui.GuiAttribute.toSmartIri)) {
+      if (blankNode.contains(SmartIris.SalsahGui.GuiAttribute)) {
         throw InconsistentRepositoryDataException(
           s"Class $classIri contains salsah-gui:guiAttribute in an owl:Restriction",
         )
@@ -586,9 +586,9 @@ object OntologyHelpers {
 
     val otherPreds: Map[SmartIri, PredicateInfoV2] = getEntityPredicatesFromConstructResponse(
       classDefMap -
-        OntologyConstants.Rdfs.SubClassOf.toSmartIri -
-        OntologyConstants.Owl.OneOf.toSmartIri -
-        OntologyConstants.Owl.EquivalentClass.toSmartIri,
+        SmartIris.Rdfs.SubClassOf -
+        SmartIris.Owl.OneOf -
+        SmartIris.Owl.EquivalentClass,
     )
 
     ClassInfoContentV2(
@@ -632,7 +632,7 @@ object OntologyHelpers {
           case (acc, (subjectIri: IriSubjectV2, subjectStatements: Map[SmartIri, Seq[LiteralV2]])) =>
             val subjectTypeLiterals: Seq[IriLiteralV2] = subjectStatements
               .getOrElse(
-                OntologyConstants.Rdf.Type.toSmartIri,
+                SmartIris.Rdf.Type,
                 throw InconsistentRepositoryDataException(s"Subject $subjectIri has no rdf:type"),
               )
               .collect { case iriLiteral: IriLiteralV2 =>
@@ -770,27 +770,27 @@ object OntologyHelpers {
    */
   def linkPropertyDefToLinkValuePropertyDef(
     internalPropertyDef: PropertyInfoContentV2,
-  )(implicit stringFormatter: StringFormatter): PropertyInfoContentV2 = {
+  ): PropertyInfoContentV2 = {
     val linkValuePropIri = internalPropertyDef.propertyIri.fromLinkPropToLinkValueProp
 
     val newPredicates: Map[SmartIri, PredicateInfoV2] =
-      (internalPropertyDef.predicates - OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri) +
-        (OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri -> PredicateInfoV2(
-          predicateIri = OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri,
-          objects = Seq(SmartIriLiteralV2(OntologyConstants.KnoraBase.LinkValue.toSmartIri)),
+      (internalPropertyDef.predicates - SmartIris.KnoraBase.ObjectClassConstraint) +
+        (SmartIris.KnoraBase.ObjectClassConstraint -> PredicateInfoV2(
+          predicateIri = SmartIris.KnoraBase.ObjectClassConstraint,
+          objects = Seq(SmartIriLiteralV2(SmartIris.KnoraBase.LinkValue)),
         ))
 
     val subPropertyOf: SmartIri = internalPropertyDef.subPropertyOf match {
-      case subProps if subProps.contains(OntologyConstants.KnoraBase.IsPartOf.toSmartIri) =>
-        OntologyConstants.KnoraBase.IsPartOfValue.toSmartIri
-      case subProps if subProps.contains(OntologyConstants.KnoraBase.HasLinkTo.toSmartIri) =>
-        OntologyConstants.KnoraBase.HasLinkToValue.toSmartIri
-      case subProps if subProps.contains(OntologyConstants.KnoraBase.IsSegmentOf.toSmartIri) =>
-        OntologyConstants.KnoraBase.IsSegmentOfValue.toSmartIri
-      case subProps if subProps.contains(OntologyConstants.KnoraBase.IsAudioSegmentOf.toSmartIri) =>
-        OntologyConstants.KnoraBase.IsAudioSegmentOfValue.toSmartIri
-      case subProps if subProps.contains(OntologyConstants.KnoraBase.IsVideoSegmentOf.toSmartIri) =>
-        OntologyConstants.KnoraBase.IsVideoSegmentOfValue.toSmartIri
+      case subProps if subProps.contains(SmartIris.KnoraBase.IsPartOf) =>
+        SmartIris.KnoraBase.IsPartOfValue
+      case subProps if subProps.contains(SmartIris.KnoraBase.HasLinkTo) =>
+        SmartIris.KnoraBase.HasLinkToValue
+      case subProps if subProps.contains(SmartIris.KnoraBase.IsSegmentOf) =>
+        SmartIris.KnoraBase.IsSegmentOfValue
+      case subProps if subProps.contains(SmartIris.KnoraBase.IsAudioSegmentOf) =>
+        SmartIris.KnoraBase.IsAudioSegmentOfValue
+      case subProps if subProps.contains(SmartIris.KnoraBase.IsVideoSegmentOf) =>
+        SmartIris.KnoraBase.IsVideoSegmentOfValue
       case subProps if subProps.size == 1 => // if subPropertyOf is neither isPartOf nor HasLinkTo it inherits from a custom link property
         internalPropertyDef.subPropertyOf.head.fromLinkPropToLinkValueProp
       case _ =>
@@ -852,12 +852,12 @@ object OntologyHelpers {
     allPropertyDefs: Map[SmartIri, PropertyInfoContentV2],
     schemaForErrors: OntologySchema,
     errorFun: String => Nothing,
-  )(implicit stringFormatter: StringFormatter): Unit = {
+  ): Unit = {
     // A cardinality on a property with a boolean object must be 1 or 0-1.
 
     val invalidCardinalitiesOnBooleanProps: Set[SmartIri] = directCardinalities.filter {
       case (propertyIri, knoraCardinalityInfo) =>
-        val objectClassConstraintIri = OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri
+        val objectClassConstraintIri = SmartIris.KnoraBase.ObjectClassConstraint
 
         val propertyObjectClassConstraint: SmartIri = allPropertyDefs(propertyIri).requireIriObject(
           objectClassConstraintIri,
@@ -865,7 +865,7 @@ object OntologyHelpers {
               .toOntologySchema(schemaForErrors)} has no ${objectClassConstraintIri.toOntologySchema(schemaForErrors)}"),
         )
 
-        propertyObjectClassConstraint == OntologyConstants.KnoraBase.BooleanValue.toSmartIri &&
+        propertyObjectClassConstraint == SmartIris.KnoraBase.BooleanValue &&
         !(knoraCardinalityInfo.cardinality == ExactlyOne || knoraCardinalityInfo.cardinality == ZeroOrOne)
     }.keySet
 
@@ -917,9 +917,9 @@ object OntologyHelpers {
     allClassCardinalityKnoraPropertyDefs: Map[SmartIri, PropertyInfoContentV2],
     errorSchema: OntologySchema,
     errorFun: String => Nothing,
-  )(implicit stringFormatter: StringFormatter): Unit =
+  ): Unit =
     allClassCardinalityKnoraPropertyDefs.foreach { case (propertyIri, propertyDef) =>
-      propertyDef.predicates.get(OntologyConstants.KnoraBase.SubjectClassConstraint.toSmartIri) match {
+      propertyDef.predicates.get(SmartIris.KnoraBase.SubjectClassConstraint) match {
         case Some(subjectClassConstraintPred) =>
           val subjectClassConstraint = subjectClassConstraintPred.requireIriObject(
             throw InconsistentRepositoryDataException(
@@ -936,7 +936,7 @@ object OntologyHelpers {
 
             errorFun(
               s"Class ${internalClassDef.classIri.toOntologySchema(errorSchema)} $hasOrWouldInherit a cardinality for property ${propertyIri
-                  .toOntologySchema(errorSchema)}, but is not a subclass of that property's ${OntologyConstants.KnoraBase.SubjectClassConstraint.toSmartIri
+                  .toOntologySchema(errorSchema)}, but is not a subclass of that property's ${SmartIris.KnoraBase.SubjectClassConstraint
                   .toOntologySchema(errorSchema)}, ${subjectClassConstraint.toOntologySchema(errorSchema)}",
             )
           }
@@ -962,8 +962,6 @@ object OntologyHelpers {
     allBaseClassIris: Set[SmartIri],
     cacheData: OntologyCacheData,
     existingLinkPropsToKeep: Set[SmartIri] = Set.empty,
-  )(implicit
-    stringFormatter: StringFormatter,
   ): Validation[Throwable, (ClassInfoContentV2, Map[SmartIri, KnoraCardinalityInfo])] = {
     for {
       // If the class has cardinalities, check that the properties are already defined as Knora properties.
@@ -1322,7 +1320,7 @@ object OntologyHelpers {
     // Get the statements whose subject is the property.
     val propertyDefMap: Map[SmartIri, Seq[LiteralV2]] = statements(IriSubjectV2(propertyIri.toString))
 
-    val subPropertyOf: Set[SmartIri] = propertyDefMap.get(OntologyConstants.Rdfs.SubPropertyOf.toSmartIri) match {
+    val subPropertyOf: Set[SmartIri] = propertyDefMap.get(SmartIris.Rdfs.SubPropertyOf) match {
       case Some(baseProperties) =>
         baseProperties.map {
           case iriLiteral: IriLiteralV2 => iriLiteral.value.toSmartIri
@@ -1333,11 +1331,11 @@ object OntologyHelpers {
     }
 
     val otherPreds: Map[SmartIri, PredicateInfoV2] = OntologyHelpers.getEntityPredicatesFromConstructResponse(
-      propertyDefMap - OntologyConstants.Rdfs.SubPropertyOf.toSmartIri,
+      propertyDefMap - SmartIris.Rdfs.SubPropertyOf,
     )
 
     // salsah-gui:guiOrder isn't allowed here.
-    if (otherPreds.contains(SalsahGui.GuiOrder.toSmartIri)) {
+    if (otherPreds.contains(SmartIris.SalsahGui.GuiOrder)) {
       throw InconsistentRepositoryDataException(s"Property $propertyIri contains salsah-gui:guiOrder")
     }
 
@@ -1350,7 +1348,7 @@ object OntologyHelpers {
 
     if (
       !propertyIri.isKnoraBuiltInDefinitionIri && propertyDef.getRdfTypes.contains(
-        OntologyConstants.Owl.TransitiveProperty.toSmartIri,
+        SmartIris.Owl.TransitiveProperty,
       )
     ) {
       throw InconsistentRepositoryDataException(

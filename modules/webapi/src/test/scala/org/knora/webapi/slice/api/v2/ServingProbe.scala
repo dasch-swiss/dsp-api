@@ -17,6 +17,8 @@ import java.util.concurrent.atomic.AtomicReference
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.rdf.JsonLD
 import org.knora.webapi.messages.util.search.ConstructQuery
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourcesSequenceV2
@@ -62,7 +64,7 @@ final class ServingProbe {
   def read(schemaRendering: SchemaRendering): UIO[ReadResourcesSequenceV2] = ZIO.succeed {
     readLog.updateAndGet(_ :+ schemaRendering)
     new ReadResourcesSequenceV2(Seq.empty) {
-      override def format(opts: FormatOptions, config: AppConfig): String = {
+      override def format(opts: FormatOptions, config: AppConfig)(implicit stringFormatter: StringFormatter): String = {
         renderedLog.updateAndGet(_ :+ opts)
         ""
       }
@@ -103,7 +105,8 @@ object ServingProbe {
 
 /** A [[SearchResponderV2]] whose rendering-aware reads are recorded by the probe; every other method dies. */
 class ProbeSearchResponder(probe: ServingProbe) extends SearchResponderV2 {
-  protected def tracing: Tracing = null
+  protected def tracing: Tracing                 = null
+  protected def stringFormatter: StringFormatter = TestStringFormatter.instance
 
   private def unused = ZIO.dieMessage("not used by this spec")
 

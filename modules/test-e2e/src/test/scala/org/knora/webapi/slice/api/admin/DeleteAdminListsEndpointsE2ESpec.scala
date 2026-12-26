@@ -90,11 +90,16 @@ class DeleteAdminListsEndpointsE2ESpec extends E2EZSpec {
           .map(node => assertTrue(node.id == "http://rdfh.ch/lists/0001/notUsedList03", node.children.isEmpty))
       },
       test("delete a list entirely with all its children") {
-        val listIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
-        TestApiClient
-          .deleteJson[ListDeleteResponseADM](uri"/admin/lists/$listIri", anythingAdminUser)
-          .flatMap(_.assert200)
-          .map(response => assertTrue(response.deleted))
+        val listIri         = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
+        val threeLevelsDown = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList0142")
+        def info            = TestApiClient.getJson[ChildNodeInfoGetResponseADM](uri"/admin/lists/$threeLevelsDown/info")
+        for {
+          before   <- info
+          response <- TestApiClient
+                        .deleteJson[ListDeleteResponseADM](uri"/admin/lists/$listIri", anythingAdminUser)
+                        .flatMap(_.assert200)
+          after <- info
+        } yield assertTrue(before.code == StatusCode.Ok, response.deleted, after.code == StatusCode.NotFound)
       },
     ),
     suite("The admin lists candelete route (/admin/lists/candelete)")(

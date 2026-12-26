@@ -202,9 +202,9 @@ The v3 API, which has its own error type and takes only a bearer JWT, uses the b
 `ExportCaller`: a SystemAdmin (`Admin(user)`) or a trusted export service (`Service(principal)`), which is not a user
 (ADR-0014, `docs/adr/0014-service-identity-for-exports.md`). It is used only through
 `V3BaseEndpoint.systemAdminOrExportServicePolicy`, whose routing function is the only caller of
-`ServiceTokenVerifier`, and only by the four project export endpoints. A handler on this policy must let a service
+`ServiceTokenVerifier`, and only by the five project export endpoints. A handler on this policy must let a service
 act only on the exports it created: in `V3ProjectsRestService` it runs inside `exportCall`, which writes the
-service's audit line, and checks ownership with `mayAccess`, a by-id handler through `findExport`. Match on
+service's audit line, and checks ownership with `mayAccess`, a by-id handler through `findExport`, the list as a filter. Match on
 `ExportCaller` exhaustively, never with `case _`.
 
 - `withUserEndpoint` and `bearerSystemAdminEndpoint` declare no policy. Do not use them for new
@@ -409,7 +409,7 @@ Any divergence must be deliberate and stated at the serialization boundary, not 
 
 ### Changing the built-in ontologies
 
-Changes to `knora-base.ttl` / `knora-admin.ttl` follow the version-bump and upgrade-plugin
+Changes to `knora-base.ttl` / `knora-admin.ttl` follow the version-bump
 rules in `docs/05-internals/development/updating-repositories.md` (§ Changing the Built-in
 Ontologies) — including when a bump is *not* needed and how test fixtures are regenerated.
 

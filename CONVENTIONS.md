@@ -43,11 +43,11 @@ Scala 3, ZIO 2, Tapir, zio-json, Bazel. Package root: `org.knora.webapi` (new co
   enforces it). Every role-based endpoint has an `AuthorizationMatrixE2ESpec` row or an `exempt` entry. See
   `docs/development/code-conventions.md#endpoint-authorization-policy`.
 - `bearerSystemAdminOrServicePolicyEndpoint` (v3: `systemAdminOrExportServicePolicy`) admits a SystemAdmin or a
-  trusted export service, which is not a user (ADR-0014); only the four project export endpoints use it. A handler on
+  trusted export service, which is not a user (ADR-0014); only the five project export endpoints use it. A handler on
   it runs inside `exportCall`, which writes the service's audit line, checks ownership with `mayAccess` (by-id
-  handlers through `findExport`; the trigger answers `export_exists` for any export in the slot) and matches
-  `ExportCaller` exhaustively, never with `case _`. Enforced by review only: the tests cover today's four handlers
-  and do not detect a fifth.
+  handlers through `findExport`; the list filters with it; the trigger answers `export_exists` whoever owns the
+  running export) and matches `ExportCaller` exhaustively, never with `case _`. Enforced by review only: the tests
+  cover today's five handlers and do not detect a sixth.
 - **v2 resource and value writes go through the object-access gate** (ADR-0013 Addendum 1): the endpoint uses
   `authenticatedObjectAccessPolicyEndpoint` with `enforcedIn` naming `ObjectAccess` and its levels in the
   description; the write runs inside `ObjectAccess.within(caller, apiRequestId, request)(write)` (resource erase:
@@ -74,12 +74,13 @@ Scala 3, ZIO 2, Tapir, zio-json, Bazel. Package root: `org.knora.webapi` (new co
 - At the API boundary (admin / v2): `ZIO.fromEither(X.from(iri)).mapError(BadRequestException.apply)`. In v3, map the failure to the endpoint's typed `V3ErrorInfo` variant instead of `BadRequestException`.
 - **No `unsafeFrom` in RestServices or responders**, and **never `.die` on `X.from(...)` failures** — a malformed client IRI is a 400, not a 500.
 - Layer-specific failure mapping (`BadRequestException` in RestServices, domain errors in services, `InconsistentRepositoryDataException` in repos): see `docs/development/iri-handling.md`.
+- For a fixed IRI in main code, use the ready value in `SmartIris`; never convert a constant with `.toSmartIri`: see `docs/development/iri-handling.md`.
 - V3 endpoints: only SmartIri-backed IRIs (ontology, resource-class, property/value IRIs, which have schema-dependent representations) are accepted as `IriDto` and converted via `IriConverter` in the RestService. Simple IRIs (`ProjectIri`, `UserIri`, `ResourceIri`, `ValueIri`, …) use the typed value object directly in the endpoint definition: see `docs/development/v3-iri-handling.md`.
 
 ### Error handling
 
 - Recoverable failures travel in the ZIO error channel (`ZIO.fail`, `.someOrFail`); invariant violations use the `die` family with a message (`ZIO.dieMessage`, `.orDieWith`); `throw` only inside non-effectful code wrapped by an upstream `ZIO.attempt`.
-- **Never add a variant to the shared `BaseEndpoints.errorOutputs`.** It is attached to every endpoint in the API, and a typed variant serializes the exception's `message` verbatim — so one added line makes that message readable from every route, including unauthenticated public ones (the `oneOfDefaultVariant` catch-all discards it). Declare the variants on the endpoint that produces them with `errorOutVariantsPrepend` (precedent `V3BaseEndpoint.scala`), and enumerate **every** outcome: one without a variant falls through to the catch-all and is answered as a generic `500`. The one exception is the `503` for a lost triplestore connection (a value matcher on `FusekiAvailability.isConnectionLevel` with a fixed body and `Retry-After`), which every route can produce and which serializes no exception message.
+- **Never add a variant to the shared `BaseEndpoints.errorOutputs`.** It is attached to every endpoint in the API, and a typed variant serializes the exception's `message` verbatim — so one added line makes that message readable from every route, including unauthenticated public ones (the `oneOfDefaultVariant` catch-all discards it). Declare the variants on the endpoint that produces them with `errorOutVariantsPrepend` (precedent `V3BaseEndpoint.scala`), and enumerate **every** outcome: one without a variant falls through to the catch-all and is answered as a generic `500`. The one exception is the triplestore failures that every route can produce: the `503` for a lost connection (a value matcher on `FusekiAvailability.isConnectionLevel`) and the `503` and `504` for a write that was not sent or has an unknown outcome (a value matcher on `WriteFailure.of`). Their bodies are fixed and serialize no exception message.
 - Full rules — fail vs die, typed `IO[E, A]` vs `Task[A]`, V3 typed errors, the legacy `throw` carve-out — in `docs/development/error-handling.md`.
 
 ### SPARQL
@@ -106,7 +107,7 @@ Never concatenate query strings. Queries use the `sparql"..."` interpolator from
 
 - Overridable project-wide defaults: `hasDefault*` in the ontology, `default*` as payload key (precedent `default_permissions`, `hasDefaultDataAuthorship`). Details in `docs/development/code-conventions.md` § Ontology Conventions.
 - Stored values that fail validation on read: skip + `ZIO.logWarning` — never 500 the whole read, never drop silently. See `docs/development/error-handling.md` § Reading persisted data leniently.
-- Changing `knora-base.ttl` / `knora-admin.ttl`: version-bump rules (incl. when *not* to bump, and `MigrateOnlyBuiltInGraphs` for reload-only changes) in `docs/05-internals/development/updating-repositories.md` § Changing the Built-in Ontologies. Generated fixtures (e.g. `knoraApiOntologyWithValueObjects.jsonld`) are rewritten by `OntologyFormatsE2ESpec` — never hand-edited.
+- Changing `knora-base.ttl` / `knora-admin.ttl`: version-bump rules (incl. when *not* to bump; changes to existing data are maintenance actions, never done at startup) in `docs/05-internals/development/updating-repositories.md` § Changing the Built-in Ontologies. Generated fixtures (e.g. `knoraApiOntologyWithValueObjects.jsonld`) are rewritten by `OntologyFormatsE2ESpec` — never hand-edited.
 - Single-graph updates use `` .`with`(graph) `` so the WHERE is graph-scoped too — an ungraphed WHERE silently no-ops on stores without a union default graph. Invariant + `USING`/`GRAPH` caveat in `docs/development/sparql-queries.md`.
 - Three write paths persist `knora-base:hasTextValueType` from the shared `TextValueType.hasTextValueTypeIri`, and format decimals through `ValuesValidator.canonicalDecimal`: v2 create (`ResourcesRepoLive`), v2 add-value (`InsertValueQueryBuilder`), v3 bulk import (`OntologyTransformer`). Change the shared helper, not one site. See `docs/development/text-value-type-parity.md`.
 - The v2 create/add-value path and the v3 bulk-import path both validate and canonicalize `knora-base:valueHasGeolocation` through the shared `Geolocation.parse` / `Geolocation.toStoredLiteral`: `GeolocationValueContentV2` (`ValueMessagesV2`) and `OntologyTransformer.convertGeolocationValues`. Change the shared helper, not one site.

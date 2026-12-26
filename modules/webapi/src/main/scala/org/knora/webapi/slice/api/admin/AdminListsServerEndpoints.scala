@@ -16,7 +16,6 @@ final class AdminListsServerEndpoints(
     adminListsEndpoints.getListsQueryByProjectIriOption.zServerLogic(restService.getLists),
     adminListsEndpoints.getListsByIri.zServerLogic(restService.listGetRequestADM),
     adminListsEndpoints.getListsByIriInfo.zServerLogic(restService.listNodeInfoGetRequestADM),
-    adminListsEndpoints.getListsInfosByIri.zServerLogic(restService.listNodeInfoGetRequestADM),
     adminListsEndpoints.getListsNodesByIri.zServerLogic(restService.listNodeInfoGetRequestADM),
     adminListsEndpoints.getListsCanDeleteByIri.zServerLogic(restService.canDeleteListRequestADM),
     adminListsEndpoints.postLists.serverLogic(restService.listCreateRootNode),

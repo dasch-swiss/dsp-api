@@ -7,9 +7,7 @@ package org.knora.webapi.slice.api.v3.ontology
 
 import zio.*
 
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.OntologyConstants.Rdfs
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadOntologyV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
@@ -37,12 +35,12 @@ final class OntologyMappingRestService(
   ontologyRepo: OntologyRepo,
   ontologyCache: OntologyCache,
   triplestore: TriplestoreService,
-)(implicit val sf: StringFormatter) {
+) {
 
   private val MaxMappingsPerRequest = 100
 
-  private val rdfsLabel   = Rdfs.Label.toSmartIri
-  private val rdfsComment = Rdfs.Comment.toSmartIri
+  private val rdfsLabel   = SmartIris.Rdfs.Label
+  private val rdfsComment = SmartIris.Rdfs.Comment
 
   /** PUT class mapping */
   def putClassMapping(
@@ -83,7 +81,8 @@ final class OntologyMappingRestService(
                                   )
                     update <-
                       AddMappingQuery.build(ontologyIri, classIri.smartIri, MappingPredicate.SubClassOf, mappings)
-                    _ <- (triplestore.query(update) *> ontologyCache.refreshCache())
+                    _ <- ontologyCache
+                           .refreshAfter(triplestore.query(update))
                            .tapError(e =>
                              ZIO.logError(
                                s"PUT class mapping failed for $classIri in $ontologyIri: ${e.getMessage}",
@@ -112,7 +111,8 @@ final class OntologyMappingRestService(
                                 .mapError(detail => BadRequest(detail.code, detail.message, detail.details))
                     update <-
                       RemoveMappingQuery.build(ontologyIri, classIri.smartIri, MappingPredicate.SubClassOf, extIri)
-                    _ <- (triplestore.query(update) *> ontologyCache.refreshCache())
+                    _ <- ontologyCache
+                           .refreshAfter(triplestore.query(update))
                            .tapError(e =>
                              ZIO.logError(
                                s"DELETE class mapping failed for $classIri in $ontologyIri: ${e.getMessage}",
@@ -162,7 +162,8 @@ final class OntologyMappingRestService(
                                   )
                     update <-
                       AddMappingQuery.build(ontologyIri, propertyIri.smartIri, MappingPredicate.SubPropertyOf, mappings)
-                    _ <- (triplestore.query(update) *> ontologyCache.refreshCache())
+                    _ <- ontologyCache
+                           .refreshAfter(triplestore.query(update))
                            .tapError(e =>
                              ZIO.logError(
                                s"PUT property mapping failed for $propertyIri in $ontologyIri: ${e.getMessage}",
@@ -196,7 +197,8 @@ final class OntologyMappingRestService(
                     update <-
                       RemoveMappingQuery
                         .build(ontologyIri, propertyIri.smartIri, MappingPredicate.SubPropertyOf, extIri)
-                    _ <- (triplestore.query(update) *> ontologyCache.refreshCache())
+                    _ <- ontologyCache
+                           .refreshAfter(triplestore.query(update))
                            .tapError(e =>
                              ZIO.logError(
                                s"DELETE property mapping failed for $propertyIri in $ontologyIri: ${e.getMessage}",

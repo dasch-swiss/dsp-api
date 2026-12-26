@@ -16,11 +16,6 @@ load(":visibility.bzl", "LIBRARIES", "package_visibility")
 # What the shared preset (jest.preset.js) loads, for every test target.
 _JEST_RUNTIME = [
     Label("//frontend:jest_preset"),
-    Label("//frontend:node_modules/@jscutlery/swc-angular"),
-    Label("//frontend:node_modules/@jscutlery/swc-angular-plugin"),
-    Label("//frontend:node_modules/@swc/core"),
-    Label("//frontend:node_modules/@swc/helpers"),
-    Label("//frontend:node_modules/@swc/jest"),
     Label("//frontend:node_modules/jest-environment-jsdom"),
     Label("//frontend:node_modules/jest-preset-angular"),
     Label("//frontend:node_modules/reflect-metadata"),

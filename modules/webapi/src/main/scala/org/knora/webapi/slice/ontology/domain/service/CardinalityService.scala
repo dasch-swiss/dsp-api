@@ -9,19 +9,14 @@ import zio.Task
 import zio.ZIO
 import zio.ZLayer
 
-import org.knora.webapi.messages.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.Unbounded
-import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanReplaceCardinalityCheckResult
-import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanReplaceCardinalityCheckResult.CanReplaceCardinalityCheckResult
-import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanReplaceCardinalityCheckResult.IsInUseCheckFailure
 import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanSetCardinalityCheckResult
 import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanSetCardinalityCheckResult.SubclassCheckFailure
 import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanSetCardinalityCheckResult.SuperClassCheckFailure
@@ -49,21 +44,6 @@ trait CardinalityService {
     propertyIri: PropertyIri,
     newCardinality: Cardinality,
   ): Task[Either[List[CanSetCardinalityCheckResult.Failure], CanSetCardinalityCheckResult.Success.type]]
-
-  /**
-   * Checks if on a specific class any cardinality may be replaced.
-   *
-   * Replacing an existing cardinality is only possible if the class is not in use yet.
-   *
-   * @deprecated This check is kept only for maintaining the API to be backwards compatible.
-   *             When checking for a specific cardinality use [[canSetCardinality(InternalIri, InternalIri, Cardinality)]]
-   * @param classIri class to check
-   * @return
-   * '''success''' a [[CanReplaceCardinalityCheckResult]] indicating whether a class's cardinalities can be replaced.
-   *
-   * '''error''' a [[Throwable]] indicating that something went wrong.
-   */
-  def canReplaceCardinality(classIri: SmartIri): Task[CanReplaceCardinalityCheckResult]
 }
 
 object ChangeCardinalityCheckResult {
@@ -81,26 +61,6 @@ object ChangeCardinalityCheckResult {
   trait Failure extends ChangeCardinalityCheckResult {
     override final val isSuccess: Boolean = false
     val reason: String
-  }
-
-  abstract class KnoraOntologyCheckFailure extends Failure {
-    override final val reason: String = "Knora ontologies are write protected."
-  }
-
-  object CanReplaceCardinalityCheckResult {
-    sealed trait CanReplaceCardinalityCheckResult extends ChangeCardinalityCheckResult
-
-    case object Success extends Success with CanReplaceCardinalityCheckResult
-
-    trait Failure extends ChangeCardinalityCheckResult.Failure with CanReplaceCardinalityCheckResult
-
-    case object IsInUseCheckFailure extends CanReplaceCardinalityCheckResult.Failure {
-      override val reason: String = "Cardinality is in use."
-    }
-
-    case object KnoraOntologyCheckFailure
-        extends ChangeCardinalityCheckResult.KnoraOntologyCheckFailure
-        with CanReplaceCardinalityCheckResult.Failure
   }
 
   object CanSetCardinalityCheckResult {
@@ -126,19 +86,17 @@ object ChangeCardinalityCheckResult {
       val reason: String = "The cardinality of the current class is not included in the new cardinality."
     }
 
-    case object KnoraOntologyCheckFailure
-        extends ChangeCardinalityCheckResult.KnoraOntologyCheckFailure
-        with CanSetCardinalityCheckResult.Failure
+    case object KnoraOntologyCheckFailure extends CanSetCardinalityCheckResult.Failure {
+      override val reason: String = "Knora ontologies are write protected."
+    }
   }
 }
 
 final case class CardinalityServiceLive(
-  private val stringFormatter: StringFormatter,
   private val tripleStore: TriplestoreService,
   private val predicateRepository: PredicateRepository,
   private val ontologyRepo: OntologyRepo,
   private val iriConverter: IriConverter,
-  private val iriService: IriService,
 ) extends CardinalityService {
 
   private case class CheckCardinalitySubject(
@@ -267,32 +225,6 @@ final case class CardinalityServiceLive(
                                 !check.newCardinality.isCountIncluded(count)
                               }.map(_._1)
     } yield nonCompliantInstances.map(_.toInternalIri)
-
-  /**
-   * Checks if a specific cardinality may be replaced.
-   *
-   * Replacing an existing cardinality on a class is only possible if it is not in use.
-   *
-   * @param classIri class to check
-   * @return
-   * '''success''' a [[CanSetCardinalityCheckResult]] indicating whether a class's cardinalities can be set.
-   *
-   * '''error''' a [[Throwable]] indicating that something went wrong,
-   */
-  override def canReplaceCardinality(classIri: SmartIri): Task[CanReplaceCardinalityCheckResult] = {
-    val doCheck: Task[CanReplaceCardinalityCheckResult] =
-      // ignoreKnoraConstraints: It is OK if a property refers to the class
-      // via knora-base:subjectClassConstraint or knora-base:objectClassConstraint.
-      iriService.isEntityUsed(classIri, ignoreKnoraConstraints = true).map {
-        case true  => IsInUseCheckFailure
-        case false => CanReplaceCardinalityCheckResult.Success
-      }
-
-    ZIO.ifZIO(isPartOfKnoraOntology(classIri.toInternalIri))(
-      onTrue = ZIO.succeed(CanReplaceCardinalityCheckResult.KnoraOntologyCheckFailure),
-      onFalse = doCheck,
-    )
-  }
 }
 
 object CardinalityService {

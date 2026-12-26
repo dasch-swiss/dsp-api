@@ -16,6 +16,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadLinkValueV2
 import org.knora.webapi.responders.IriLocker
@@ -28,7 +29,7 @@ import org.knora.webapi.slice.resources.access.AccessRequest.*
 @RunWith(classOf[DspZTestJUnitRunner])
 class ObjectAccessSpec extends ZIOSpecDefault {
 
-  private given StringFormatter = StringFormatter.getInitializedTestInstance
+  private given StringFormatter = TestStringFormatter.instance
 
   private val resource      = ResourceIri.unsafeFrom("http://rdfh.ch/0001/locked-resource")
   private val otherResource = ResourceIri.unsafeFrom("http://rdfh.ch/0001/other-resource")

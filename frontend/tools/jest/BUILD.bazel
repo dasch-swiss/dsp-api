@@ -1,0 +1,68 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_library", "js_run_binary")
+
+_ANGULAR_PACKAGES = [
+    "@angular/animations",
+    "@angular/cdk",
+    "@angular/common",
+    "@angular/compiler",
+    "@angular/core",
+    "@angular/forms",
+    "@angular/material",
+    "@angular/platform-browser",
+    "@angular/platform-browser-dynamic",
+    "@angular/router",
+    "@ckeditor/ckeditor5-angular",
+    "@ngx-translate/core",
+    "@ngx-translate/http-loader",
+    "angular-imask",
+    "angular-split",
+    "ng2-pdf-viewer",
+    "ngx-color-picker",
+]
+
+js_library(
+    name = "transformer",
+    srcs = [
+        "package-transformer.js",
+        "swc-options.js",
+    ],
+    deps = [
+        "//frontend:node_modules/@jscutlery/swc-angular",
+        "//frontend:node_modules/@jscutlery/swc-angular-plugin",
+        "//frontend:node_modules/@swc/core",
+        "//frontend:node_modules/@swc/helpers",
+        "//frontend:node_modules/@swc/jest",
+    ],
+)
+
+js_binary(
+    name = "compile_packages",
+    data = [
+        ":transformer",
+        "//frontend:node_modules/@angular/compiler-cli",
+        "//frontend:node_modules/@babel/core",
+    ],
+    entry_point = "compile-packages.mjs",
+)
+
+js_run_binary(
+    name = "compiled_packages",
+    srcs = ["//frontend:node_modules/" + package for package in _ANGULAR_PACKAGES],
+    args = [package_name() + "/compiled-packages"] + [
+        "frontend/node_modules/" + package
+        for package in _ANGULAR_PACKAGES
+    ],
+    out_dirs = ["compiled-packages"],
+    tool = ":compile_packages",
+    use_execroot_entry_point = False,
+)
+
+js_library(
+    name = "jest",
+    srcs = [
+        "ckeditor-stub.js",
+        ":compiled_packages",
+    ],
+    visibility = ["//frontend:__pkg__"],
+    deps = [":transformer"],
+)

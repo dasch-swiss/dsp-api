@@ -36,6 +36,8 @@ final class ResourcesEndpoints(baseEndpoints: BaseEndpoints, graphConfig: GraphR
   private val createResourceGate = "ObjectAccess, on the project and resource class"
   private val objectAccessGate   = "ObjectAccess, per resource"
 
+  private val removalNotice = "*Deprecated*. This route will be removed on 1 March 2027. "
+
   private val base = "v2" / "resources"
 
   // Schema built from the running config so the batch cap (min 1, max = app.v2.resources.max-batch-size)
@@ -90,8 +92,10 @@ final class ResourcesEndpoints(baseEndpoints: BaseEndpoints, graphConfig: GraphR
     .out(ApiV2.Outputs.stringBodyFormatted)
     .out(ApiV2.Outputs.contentTypeHeader)
     .description(
-      s"Get the IIIF manifest for a resource. ${Policy.objectReadRequirement}",
+      removalNotice +
+        s"Get the IIIF manifest for a resource. ${Policy.objectReadRequirement}",
     )
+    .deprecated()
 
   val getResourcesProjectHistoryEvents = baseEndpoints
     .objectAccessPolicyEndpoint(resourcesResponder)
@@ -101,8 +105,11 @@ final class ResourcesEndpoints(baseEndpoints: BaseEndpoints, graphConfig: GraphR
     .out(ApiV2.Outputs.stringBodyFormatted)
     .out(ApiV2.Outputs.contentTypeHeader)
     .description(
-      s"Get history events for all resources in a project. Resources the requesting user cannot view are omitted. ${Policy.objectReadRequirement}",
+      removalNotice +
+        "GET /v2/resources/info with the header X-Knora-Accept-Project lists the resources of a project with their dates. " +
+        s"Get history events for all resources in a project. Resources the requesting user cannot view are omitted. ${Policy.objectReadRequirement}",
     )
+    .deprecated()
 
   val getResourcesHistoryEvents = baseEndpoints
     .objectAccessPolicyEndpoint(resourcesResponder)
@@ -112,8 +119,11 @@ final class ResourcesEndpoints(baseEndpoints: BaseEndpoints, graphConfig: GraphR
     .out(ApiV2.Outputs.stringBodyFormatted)
     .out(ApiV2.Outputs.contentTypeHeader)
     .description(
-      s"Get history events for a specific resource. ${Policy.objectReadRequirement}",
+      removalNotice +
+        "GET /v2/resources/history/<resourceIri> gives the dates and authors of the changes. " +
+        s"Get history events for a specific resource. ${Policy.objectReadRequirement}",
     )
+    .deprecated()
 
   val getResourcesHistory = baseEndpoints
     .objectAccessPolicyEndpoint(resourcesResponder)
@@ -188,8 +198,10 @@ final class ResourcesEndpoints(baseEndpoints: BaseEndpoints, graphConfig: GraphR
     .out(ApiV2.Outputs.stringBodyFormatted)
     .out(ApiV2.Outputs.contentTypeHeader)
     .description(
-      s"Get a graph of resources starting from a specific resource. ${Policy.objectReadRequirement}",
+      removalNotice +
+        s"Get a graph of resources starting from a specific resource. ${Policy.objectReadRequirement}",
     )
+    .deprecated()
 
   val getResourcesTei = baseEndpoints
     .objectAccessPolicyEndpoint(resourcesResponder)
@@ -202,8 +214,10 @@ final class ResourcesEndpoints(baseEndpoints: BaseEndpoints, graphConfig: GraphR
     .out(ApiV2.Outputs.stringBodyFormatted)
     .out(ApiV2.Outputs.contentTypeHeader)
     .description(
-      s"Get a resource as TEI/XML. ${Policy.objectReadRequirement}",
+      removalNotice +
+        s"Get a resource as TEI/XML. ${Policy.objectReadRequirement}",
     )
+    .deprecated()
 
   val postResourcesErase = baseEndpoints
     .projectAdminPolicyEndpoint("body resource IRI's project")

@@ -35,6 +35,7 @@ import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2Live
@@ -61,6 +62,7 @@ import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.domain.LanguageCode
 import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.CsvService
@@ -75,13 +77,13 @@ import org.knora.webapi.slice.standoff.service.StandoffMappingServiceFake
 import org.knora.webapi.store.triplestore.TestDatasetBuilder.emptyDataset
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
-import org.knora.webapi.store.triplestore.upgrade.RepositoryUpdatePlan.builtInNamedGraphs
+import org.knora.webapi.store.triplestore.defaults.BuiltInGraphs
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
   // override val rewriteAll: Boolean = true
 
-  given sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  given sf: StringFormatter = TestStringFormatter.instance
 
   def resourceClassIri: ResourceClassIri =
     ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#Class1")(using sf)
@@ -200,7 +202,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       |  "internalMimeType": "image/jp2",
       |  "originalMimeType": "image/jpeg"""".stripMargin
 
-  val dataSets: Set[RdfDataObject] = builtInNamedGraphs ++ List(
+  val dataSets: Set[RdfDataObject] = BuiltInGraphs.versionGraphLast.toSet ++ List(
     RdfDataObject(
       path = "webapi/src/test/resources/org/knora/webapi/slice/export/api/service/ExportServiceSpec-1612-onto.ttl",
       name = "http://www.knora.org/ontology/1612/Data",
@@ -639,7 +641,8 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       ReadResourcesServiceLive.layer,
       StandoffMappingServiceFake.layer,
       StandoffTagUtilV2Live.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
+      ArkUrls.layer,
       TriplestoreServiceInMemory.layer,
       ListsResponder.layer,
       IriService.layer,
@@ -665,7 +668,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       readResources: ReadResourcesService,
       listsResponder: ListsResponder,
       csvService: CsvService,
-      sf: StringFormatter,
+      arkUrls: ArkUrls,
       appConfig: AppConfig,
       assetInfoService: AssetInfoService,
     ): ExportService =
@@ -676,7 +679,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
         stubFindResources,
         listsResponder,
         csvService,
-        sf,
+        arkUrls,
         appConfig,
         assetInfoService,
       )
@@ -757,7 +760,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sf             <- ZIO.service[StringFormatter]
+          arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
           configured      = appConfig.copy(`export` = appConfig.`export`.copy(batchSize = 100))
@@ -772,7 +775,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               readStub,
               listsResponder,
               csvService,
-              sf,
+              arkUrls,
               configured,
               assetInfoSvc,
             )
@@ -791,7 +794,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sf             <- ZIO.service[StringFormatter]
+          arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
           readStub       <- mkReadStub { (n, _) =>
@@ -805,7 +808,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               readStub,
               listsResponder,
               csvService,
-              sf,
+              arkUrls,
               appConfig,
               assetInfoSvc,
             )
@@ -823,7 +826,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sf             <- ZIO.service[StringFormatter]
+          arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
           readStub       <- mkReadStub((_, _) => ZIO.never)
@@ -834,7 +837,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               readStub,
               listsResponder,
               csvService,
-              sf,
+              arkUrls,
               appConfig,
               assetInfoSvc,
             )
@@ -864,7 +867,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sf             <- ZIO.service[StringFormatter]
+          arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
           readStub       <- mkReadStub((_, _) => ZIO.never)
@@ -876,7 +879,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               failingFindResources,
               listsResponder,
               csvService,
-              sf,
+              arkUrls,
               appConfig,
               assetInfoSvc,
             )
@@ -927,7 +930,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sfSvc          <- ZIO.service[StringFormatter]
+          arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
           readStub       <- mkReadStub((_, _) =>
@@ -948,7 +951,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               legalFindResources,
               listsResponder,
               csvService,
-              sfSvc,
+              arkUrls,
               appConfig,
               assetInfoSvc,
             )
@@ -986,7 +989,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
-          sfSvc          <- ZIO.service[StringFormatter]
+          arkUrls        <- ZIO.service[ArkUrls]
           appConfig      <- ZIO.service[AppConfig]
           assetInfoSvc   <- ZIO.service[AssetInfoService]
           resource        = ReadResourceV2(
@@ -1013,7 +1016,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               noLegalFindResources,
               listsResponder,
               csvService,
-              sfSvc,
+              arkUrls,
               appConfig,
               assetInfoSvc,
             )
@@ -1038,7 +1041,8 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       OntologyCacheLive.layer,
       OntologyRepoLive.layer,
       ProjectService.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
+      ArkUrls.layer,
       TriplestoreServiceInMemory.layer,
       ListsResponder.layer,
       IriService.layer,

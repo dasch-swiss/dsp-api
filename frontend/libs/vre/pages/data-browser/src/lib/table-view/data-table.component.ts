@@ -241,7 +241,8 @@ const FILLER_COLUMN_KEY = '__filler';
                     class="row-open"
                     data-cy="row-open"
                     [resourceIri]="row.id"
-                    [ariaLabel]="'pages.dataBrowser.table.openRow' | translate: { label: row.label }" />
+                    [ariaLabel]="'pages.dataBrowser.table.openRow' | translate: { label: row.label }"
+                    (resourceDeleted)="resourceDeleted.emit($event)" />
                 </div>
               }
 
@@ -294,6 +295,7 @@ const FILLER_COLUMN_KEY = '__filler';
                     [dspResource]="row.dspResource!"
                     [myProperty]="propertyInfo"
                     (resourceReloaded)="onResourceReloaded($event)"
+                    (resourceDeleted)="resourceDeleted.emit($event)"
                     (editingChange)="onCellEditingChange(row.id, column.key, $event)" />
                 </div>
               } @else if (!cell.isEmpty) {
@@ -435,6 +437,7 @@ export class DataTableComponent {
    * this is for whoever else shows the same resource.
    */
   readonly resourceReloaded = output<ReadResource>();
+  readonly resourceDeleted = output<ReadResource>();
 
   private readonly _table = viewChild(MatTable);
   private readonly _scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');

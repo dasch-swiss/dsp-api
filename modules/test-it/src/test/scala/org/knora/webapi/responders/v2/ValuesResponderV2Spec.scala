@@ -17,6 +17,7 @@ import scala.reflect.ClassTag
 
 import dsp.errors.*
 import dsp.valueobjects.UuidUtil
+import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.messages.Crs
@@ -45,6 +46,7 @@ import org.knora.webapi.slice.search.repo.GetResourceWithSpecifiedPropertiesGrav
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 import org.knora.webapi.util.MutableTestIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -67,6 +69,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
   private def asInstanceOf[A](value: Any)(implicit tag: ClassTag[A]): IO[AssertionException, A] =
     ZIO.succeed(value).collect(AssertionException(s"Expected value to be of type $tag")) { case v: A => v }
+
+  override protected def sipiServiceLayer = SipiServiceKnowingFiles.layer(
+    "updated-filename.jp2",
+    "back-to-internal.jp2",
+    "vector-image.svg",
+    "back-to-internal-from-vector.jp2",
+  )
 
   override val rdfDataObjects = List(
     RdfDataObject(
@@ -1636,6 +1645,17 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       valuesResponder(_.createValueV2(createParams, anythingUser1, randomUUID)).exit
         .map(actual => assert(actual)(failsWithA[NotFoundException]))
     },
+    test("not create a list value with a node of a list other than the one its property names") {
+      val createParams = CreateValueV2(
+        resourceIri = aThingIri,
+        resourceClassIri = Anything.thingClass.smartIri,
+        propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri,
+        valueContent =
+          HierarchicalListValueContentV2(ApiV2Complex, "http://rdfh.ch/lists/0001/otherTreeList01", None, None),
+      )
+      valuesResponder(_.createValueV2(createParams, anythingUser1, randomUUID)).exit
+        .map(assert(_)(failsWithA[BadRequestException]))
+    },
     test("not create a list value that is a root list node") {
       val resourceIri      = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-blue-thing")
       val resourceClassIri = "http://www.knora.org/ontology/0001/anything#BlueThing".toSmartIri
@@ -2540,6 +2560,48 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         savedValue <- asInstanceOf[HierarchicalListValueContentV2](valueFromTriplestore.valueContent)
       } yield assertTrue(savedValue.valueHasListNode == valueHasListNode)
     },
+    suite("given a list value with a node of a list other than the one its property names")(
+      test("change its comment, but not its node to another one of the wrong list") {
+        def update(node: String, comment: Option[String]) =
+          valuesResponder(
+            _.updateValueV2(
+              UpdateValueContentV2(
+                resourceIri = aThingIri,
+                resourceClassIri = Anything.thingClass.smartIri,
+                propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri,
+                valueIri = listValueIri.asValueIri,
+                valueContent =
+                  HierarchicalListValueContentV2(ApiV2Complex, s"http://rdfh.ch/lists/0001/$node", None, comment),
+              ),
+              anythingUser1,
+              randomUUID,
+            ),
+          )
+        for {
+          _ <- ZIO.serviceWithZIO[TriplestoreService](
+                 _.query(
+                   Update(
+                     sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+                              |WITH <http://www.knora.org/data/0001/anything>
+                              |DELETE { ?value knora-base:valueHasListNode ?node }
+                              |INSERT { ?value knora-base:valueHasListNode <http://rdfh.ch/lists/0001/otherTreeList01> }
+                              |WHERE {
+                              |  BIND(${Iri.unsafeFrom(listValueIri.get)} AS ?value)
+                              |  ?value knora-base:valueHasListNode ?node
+                              |}""".render,
+                   ),
+                 ),
+               )
+          commented  <- update("otherTreeList01", Some("a comment"))
+          _           = listValueIri.set(commented.valueIri)
+          stillWrong <- update("otherTreeList02", None).exit
+          corrected  <- update("treeList02", None)
+          _           = listValueIri.set(corrected.valueIri)
+          wrongAgain <- update("otherTreeList01", None).exit
+        } yield assert(stillWrong)(failsWithA[BadRequestException]) &&
+          assert(wrongAgain)(failsWithA[BadRequestException])
+      },
+    ),
     test("not update a list value with the IRI of a nonexistent list node") {
       val resourceIri      = aThingIri
       val propertyIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri

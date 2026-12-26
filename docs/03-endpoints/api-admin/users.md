@@ -45,6 +45,10 @@
     - All other users: for getting only the public properties (`givenName` and `familyName`)
 - GET:`/admin/users/[iri | email | username ]/<identifier>`
 
+A user object in a response has the boolean `systemAdmin`, which says whether the user is a system admin, wherever the
+user's `permissions` are filled in. Where they are not, because the caller gets only the public properties, the field is
+left out: a missing `systemAdmin` means "not disclosed", not `false`.
+
 ### Create user
 
 - Required permission:
@@ -163,7 +167,9 @@ specified by the `id` in the request body as below:
 - POST / DELETE: `/admin/users/iri/<userIri>/project-memberships/<projectIri>`
 - BODY: empty
 
-Note: When a user is project admin in the same project, his project admin membership will be removed as well.
+Note: Removing a user from a project also ends their project admin membership and their membership in all groups of that
+project. Groups of other projects are not affected. Adding the user to the project again does not restore these
+memberships.
 
 ## User's group membership operations
 
@@ -193,6 +199,7 @@ Note: In order to add a user to a project admin group, the user needs to be memb
 - Required information: group IRI, user IRI
 - Effects: `knora-base:isInGroup`
 - POST / DELETE: `/admin/users/iri/<userIri>/group-memberships/<groupIri>`
+- POST answers `400 Bad Request` for a built-in group, such as `knora-admin:SystemAdmin`
 - BODY: empty
 
 ### Add/remove user to/from system admin group

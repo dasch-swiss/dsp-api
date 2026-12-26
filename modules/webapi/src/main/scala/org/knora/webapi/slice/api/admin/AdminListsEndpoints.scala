@@ -63,15 +63,7 @@ final class AdminListsEndpoints(baseEndpoints: BaseEndpoints) {
     .description(getListInfoDesc)
 
   private val getListInfoDeprecation = "*Deprecated*. Use GET admin/lists/<listIri>/info instead. "
-  val getListsInfosByIri             = baseEndpoints
-    .publicPolicyEndpoint(readReason)
-    .get
-    .in(base / "infos" / listIriPathVar)
-    .out(jsonBody[NodeInfoGetResponseADM])
-    .description(getListInfoDeprecation + getListInfoDesc)
-    .deprecated()
-
-  val getListsNodesByIri = baseEndpoints
+  val getListsNodesByIri             = baseEndpoints
     .publicPolicyEndpoint(readReason)
     .get
     .in(base / "nodes" / listIriPathVar)
@@ -141,7 +133,8 @@ final class AdminListsEndpoints(baseEndpoints: BaseEndpoints) {
     .in(jsonBody[ListChangePositionRequest])
     .out(jsonBody[NodePositionChangeResponseADM])
     .description(
-      s"Update a list node's position. $listNodeRequirement",
+      s"Update a list node's position among its siblings. `parentNodeIri` must be the node's current parent; any other " +
+        s"parent is refused with 400, because a node cannot be moved to a different parent. $listNodeRequirement",
     )
 
   val putListsByIri = baseEndpoints
@@ -160,7 +153,10 @@ final class AdminListsEndpoints(baseEndpoints: BaseEndpoints) {
     .delete
     .in(base / listIriPathVar)
     .out(jsonBody[ListItemDeleteResponseADM])
-    .description(s"Delete a list node. $listNodeRequirement")
+    .description(
+      "Delete a list or a list node with all levels below it. Refused with 400 if any of them is in use. " +
+        listNodeRequirement,
+    )
 
   val getListsCanDeleteByIri = baseEndpoints
     .publicPolicyEndpoint("Answers only whether a list is in use, never which data uses it.")
@@ -169,8 +165,8 @@ final class AdminListsEndpoints(baseEndpoints: BaseEndpoints) {
     .out(jsonBody[CanDeleteListResponseADM])
     .description(
       "Checks if a list or a list node can be deleted: no value, deleted values included, uses the node or a node " +
-        "under it. " +
-        s"Does not check whether a property's `salsah-gui:guiAttribute` names the list. $publicRequirement",
+        "on any level under it, and no property's `salsah-gui:guiAttribute` names one of them. " +
+        publicRequirement,
     )
 
   val deleteListsComment = baseEndpoints

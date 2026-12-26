@@ -13,18 +13,14 @@ object IsEntityUsedQuery {
 
   def build(
     entityIri: SmartIri,
-    ignoreKnoraConstraints: Boolean = false,
     ignoreRdfSubjectAndObject: Boolean = false,
   ): Ask =
     Ask(
-      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-               |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+      sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                |
                |ASK
                |WHERE {
                |  ?s ?p ${Iri.unsafeFrom(entityIri.toInternalSchema.toIri)} .
-               |  ${sparql"FILTER(!(?p = knora-base:subjectClassConstraint || ?p = knora-base:objectClassConstraint))"
-          .when(ignoreKnoraConstraints)}
                |  ${sparql"FILTER(!(?p = rdf:subject || ?p = rdf:object))".when(ignoreRdfSubjectAndObject)}
                |}""".render,
     )

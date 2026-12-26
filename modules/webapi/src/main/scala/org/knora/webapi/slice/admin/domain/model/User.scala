@@ -81,6 +81,7 @@ final case class User(
   groups: Seq[Group] = Vector.empty[Group],
   projects: Seq[Project] = Seq.empty[Project],
   permissions: PermissionsDataADM = PermissionsDataADM(),
+  systemAdmin: Option[Boolean] = None,
 ) extends Ordered[User] { self =>
 
   def userIri     = UserIri.unsafeFrom(id)
@@ -109,6 +110,7 @@ final case class User(
           groups = Seq.empty[Group],
           projects = Seq.empty[Project],
           permissions = PermissionsDataADM(),
+          systemAdmin = None,
         )
       case UserInformationType.Short =>
         self.copy(
@@ -116,6 +118,7 @@ final case class User(
           groups = Seq.empty[Group],
           projects = Seq.empty[Project],
           permissions = PermissionsDataADM(),
+          systemAdmin = None,
         )
       case UserInformationType.Restricted =>
         self.copy(password = None)

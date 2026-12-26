@@ -70,16 +70,35 @@ final case class CurrentDataTask private (
   // The project user imported data is attributed to. Distinct from `createdBy` (who triggered the task, for audit).
   // Only set for data-graph imports; `None` for exports and migration imports.
   onBehalfOf: Option[UserIri],
+  includesAdmin: Option[Boolean],
+  includesAssets: Option[Boolean],
+  sizeInBytes: Option[Long],
+  finishedAt: Option[Instant],
 ) { self =>
-  def complete(): Either[StateFailedError, CurrentDataTask] = self.status match
-    case DataTaskStatus.Completed  => Right(self)
-    case DataTaskStatus.Failed     => Left(StateFailedError(self))
-    case DataTaskStatus.InProgress => Right(self.copy(status = DataTaskStatus.Completed))
+  def countingUnrecordedContentAsIncluded: CurrentDataTask =
+    self.copy(
+      includesAdmin = self.includesAdmin.orElse(Some(true)),
+      includesAssets = self.includesAssets.orElse(Some(true)),
+    )
 
-  def fail(message: String): Either[StateCompletedError, CurrentDataTask] = self.status match
+  def withUnrecorded(finishedAt: Instant, sizeInBytes: Option[Long] = None): CurrentDataTask =
+    self.copy(
+      sizeInBytes = self.sizeInBytes.orElse(sizeInBytes),
+      finishedAt = self.finishedAt.orElse(Some(finishedAt)),
+    )
+
+  def complete(at: Instant, sizeInBytes: Option[Long] = None): Either[StateFailedError, CurrentDataTask] =
+    self.status match
+      case DataTaskStatus.Completed  => Right(self)
+      case DataTaskStatus.Failed     => Left(StateFailedError(self))
+      case DataTaskStatus.InProgress =>
+        Right(self.copy(status = DataTaskStatus.Completed, finishedAt = Some(at), sizeInBytes = sizeInBytes))
+
+  def fail(at: Instant, message: String): Either[StateCompletedError, CurrentDataTask] = self.status match
     case DataTaskStatus.Completed  => Left(StateCompletedError(self))
     case DataTaskStatus.Failed     => Right(self)
-    case DataTaskStatus.InProgress => Right(self.copy(status = DataTaskStatus.Failed, errorMessage = Some(message)))
+    case DataTaskStatus.InProgress =>
+      Right(self.copy(status = DataTaskStatus.Failed, finishedAt = Some(at), errorMessage = Some(message)))
 
   def isInProgress: Boolean = status == DataTaskStatus.InProgress
   def isFailed: Boolean     = status == DataTaskStatus.Failed
@@ -91,11 +110,24 @@ object CurrentDataTask {
     projectIri: ProjectIri,
     createdBy: TaskCreator,
     onBehalfOf: Option[UserIri] = None,
+    includesAdmin: Option[Boolean] = None,
+    includesAssets: Option[Boolean] = None,
   ): UIO[CurrentDataTask] =
     for {
       id  <- DataTaskId.makeNew
       now <- Clock.instant
-    } yield CurrentDataTask(id, projectIri, DataTaskStatus.InProgress, createdBy, now, onBehalfOf = onBehalfOf)
+    } yield CurrentDataTask(
+      id,
+      projectIri,
+      DataTaskStatus.InProgress,
+      createdBy,
+      now,
+      onBehalfOf = onBehalfOf,
+      includesAdmin = includesAdmin,
+      includesAssets = includesAssets,
+      sizeInBytes = None,
+      finishedAt = None,
+    )
 
   def restore(
     id: DataTaskId,
@@ -105,5 +137,22 @@ object CurrentDataTask {
     createdAt: Instant,
     errorMessage: Option[String] = None,
     onBehalfOf: Option[UserIri] = None,
-  ): CurrentDataTask = CurrentDataTask(id, projectIri, status, createdBy, createdAt, errorMessage, onBehalfOf)
+    includesAdmin: Option[Boolean] = None,
+    includesAssets: Option[Boolean] = None,
+    sizeInBytes: Option[Long] = None,
+    finishedAt: Option[Instant] = None,
+  ): CurrentDataTask =
+    CurrentDataTask(
+      id,
+      projectIri,
+      status,
+      createdBy,
+      createdAt,
+      errorMessage,
+      onBehalfOf,
+      includesAdmin,
+      includesAssets,
+      sizeInBytes,
+      finishedAt,
+    )
 }

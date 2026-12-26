@@ -1244,18 +1244,6 @@ body as:
 "rdfs:comment": "some comment",
 ``` 
 
-If the ontology is to be shared by multiple projects, it must be
-created in the default shared ontologies project,
-`http://www.knora.org/ontology/knora-base#DefaultSharedOntologiesProject`,
-and the request must have this additional boolean property:
-
-```json
-"knora-api:isShared" : true
-```
-
-See [Shared Ontologies](../../02-dsp-ontologies/introduction.md#shared-ontologies) for details about
-shared ontologies.
-
 A successful response will be a JSON-LD document providing only the
 ontology's metadata, which includes the ontology's IRI. When the client
 makes further requests to create entities (classes and properties) in
@@ -1658,6 +1646,10 @@ take required or optional attributes, which are provided as objects of
 `salsah-gui:guiAttribute`; see [The SALSAH GUI Ontology](../../02-dsp-ontologies/salsah-gui.md)
 for details.
 
+If the property's `knora-api:objectType` is `knora-api:ListValue` and a `guiAttribute` names a list (`hlist=<LIST_IRI>`),
+that list must exist and `LIST_IRI` must be the IRI of its root node. Otherwise, the response is `400 Bad Request`.
+A property can name only one list.
+
 A successful response will be a JSON-LD document providing the new
 property definition (but not any of the other entities in the ontology).
 
@@ -1796,6 +1788,10 @@ HTTP PUT to http://host/v2/ontologies/properties/guielement
 To remove the values of `salsah-gui:guiElement` and `salsah-gui:guiAttribute` from
 the property definition, submit the request without those predicates.
 
+For a property whose `knora-api:objectType` is `knora-api:ListValue`, a `guiAttribute` of the form `hlist=<LIST_IRI>` must
+name the root node of an existing list. Otherwise, the response is `400 Bad Request`. A property can name only one list.
+Naming a different list does not change the existing values of the property.
+
 ### Adding Cardinalities to a Class
 
 If the class (or any of its sub-classes) is used in data, 
@@ -1857,6 +1853,7 @@ If it succeeds the request will effectively replace all direct cardinalities of 
 That is, it removes all the cardinalities from the class and replaces them with the submitted cardinalities. 
 Meaning that, if no cardinalities are submitted (i.e. the request contains no `rdfs:subClassOf`), 
 the class is left with no cardinalities.
+A property that is used in data must be part of the request, see the checks below.
 
 The request will fail if any of the "Pre-Update Checks" fails. 
 A partial update of the ontology will not be performed.
@@ -1872,6 +1869,12 @@ A partial update of the ontology will not be performed.
 - _Consistency Check with existing data_
     - Given that instances of the class or any of its subclasses exist,
       then these instances are checked if they conform to the given cardinality.
+    - A property that has a cardinality on the class can only be left out of the request
+      if no instance of the class or any of its subclasses uses it,
+      or if the class still inherits a cardinality for it from a super-class.
+      Except for the inherited case, this is the rule for
+      [deleting a single cardinality](#delete-a-single-cardinality-from-a-class).
+      For a link property, it is enough to submit or leave out the link property itself.
 
 !!! note "Subproperty handling for cardinality pre-update checks"
     The Pre-Update check does not take into account any `subproperty` relations between the properties. 
@@ -1976,30 +1979,13 @@ Success:
 }
 ```
 
-!!! note
-    The following check is still available but deprecated - use the more detailed check above.  
-    This request is only checking if the class is in use. 
+Both query parameters are required; a request without one of them gets _400 Bad Request_.
 
-To check whether all class's cardinalities can be replaced:
+This request checks one submitted cardinality. To check whether a property that the class does not inherit can be left
+out, use `candeletecardinalities`, see
+[Delete a single cardinality from a class](#delete-a-single-cardinality-from-a-class).
 
-```text
-HTTP GET to http://host/v2/ontologies/canreplacecardinalities/CLASS_IRI
-```
-
-The response will look like this:
-
-```json
-{
-    "knora-api:canDo": false,
-    "@context": {
-        "knora-api": "http://api.knora.org/ontology/knora-api/v2#"
-    }
-}
-```
-
-The `ontologies/canreplacecardinalities/CLASS_IRI` request is only checking if the class is in use.
-
-Both checks require a system or project administrator of the class's project: anonymous callers get _401 Unauthorized_, and a class in a built-in ontology gets _400 Bad Request_.
+The check requires a system or project administrator of the class's project: anonymous callers get _401 Unauthorized_, and a class in a built-in ontology gets _400 Bad Request_.
 
 
 ### Delete a single cardinality from a class

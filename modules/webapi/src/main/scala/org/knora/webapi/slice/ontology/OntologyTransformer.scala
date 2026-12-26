@@ -33,16 +33,17 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
+import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
 
 import dsp.errors.NotFoundException
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.config.AppConfig
+import org.knora.webapi.config.Sipi
 import org.knora.webapi.messages.Geolocation
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
@@ -64,6 +65,7 @@ import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraUserRepo
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
+import org.knora.webapi.slice.common.FileValueMimeTypes
 import org.knora.webapi.slice.common.PlaceholderIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
@@ -72,6 +74,7 @@ import org.knora.webapi.slice.common.jena.RdfDataMgr
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.store.iiif.api.FileMetadataSipiResponse
 import org.knora.webapi.store.iiif.api.SipiService
+import org.knora.webapi.util.StorageTemp
 
 final case class TransformerError(message: String)
 
@@ -111,7 +114,7 @@ final class OntologyTransformer(
    */
   private[ontology] def toInternalSchema(rdf: Path): ZIO[Scope, TransformerError, Path] =
     (for {
-      nq <- tempFile("onto-transformer-", ".nq")
+      nq <- StorageTemp.fileScoped("onto-transformer-", ".nq")
       _  <- ZIO.attemptBlocking {
              val in = new BufferedInputStream(new FileInputStream(rdf.toFile))
              try {
@@ -152,7 +155,7 @@ final class OntologyTransformer(
       // pass derives valueHasString. It is a real effect (it fetches file metadata from dsp-ingest).
       _    <- convertFileValues(model, ctx)
       _    <- ZIO.attempt(addValueHasString(model))
-      kb   <- tempFile("onto-transformer-kb-", ".nq")
+      kb   <- StorageTemp.fileScoped("onto-transformer-kb-", ".nq")
       graph = ProjectService.projectDataNamedGraphV2(ctx.attachedToProject)
       _    <- writeNQuads(model, graph.value, kb)
     } yield kb)
@@ -169,19 +172,6 @@ final class OntologyTransformer(
         finally os.close()
       } finally dataset.close()
     }
-
-  /**
-   * A temp file under the configured `tmpDatadir`, scoped to the surrounding `Scope`: created on acquire, deleted on
-   * release.
-   */
-  private def tempFile(prefix: String, suffix: String): ZIO[Scope, Throwable, Path] =
-    for {
-      dir  <- AppConfig.config(_.tmpDatadir).map(Path.of(_))
-      _    <- ZIO.attemptBlocking(Files.createDirectories(dir))
-      file <- ZIO.acquireRelease(ZIO.attemptBlocking(Files.createTempFile(dir, prefix, suffix)))(p =>
-                ZIO.attemptBlocking(Files.deleteIfExists(p)).ignore,
-              )
-    } yield file
 
   /**
    * Synthesise the cardinality-1 `knora-base` metadata on every resource. Resources are identified by IRI
@@ -627,7 +617,10 @@ final class OntologyTransformer(
     for {
       xml <- ZIO.attempt(requireTextValueAsXml(model, v))
       tws <-
-        ZIO.attempt(StandoffTagUtilV2.convertXMLtoStandoffTagV2(xml, mapping, acceptStandoffLinksToClientIDs = false))
+        ZIO.attempt(
+          StandoffTagUtilV2
+            .convertXMLtoStandoffTagV2(xml, mapping, acceptStandoffLinksToClientIDs = false)(using sf),
+        )
       tags        <- ZIO.foreach(tws.standoffTagV2)(tag => idSource.makeStandoffTagUuid.map(uuid => tag.copy(uuid = uuid)))
       owner       <- ZIO.attempt(owningResource(model, v))
       valueHasXml <- ZIO.attempt(
@@ -949,7 +942,9 @@ final class OntologyTransformer(
       // Reject unsupported classes before any fetch, so the rejection path stays hermetic (never calls ingest).
       _                <- ZIO.foreachDiscard(fileValues)(rejectUnsupportedFileValue(model, _))
       allowPlaceholder <- AppConfig.features(_.allowPlaceholder)
-      _                <- ZIO.foreachDiscard(fileValues)(convertFileValue(model, ctx, _, allowPlaceholder))
+      sipiConfig       <- AppConfig.config(_.sipi)
+      problems         <- ZIO.foreach(fileValues)(convertFileValue(model, ctx, _, allowPlaceholder, sipiConfig)).map(_.flatten)
+      _                <- ZIO.fail(new IllegalArgumentException(problems.mkString("\n"))).when(problems.nonEmpty)
     } yield ()
   }
 
@@ -973,28 +968,32 @@ final class OntologyTransformer(
       .map(_.getObject)
       .collect { case n if n.isURIResource => n.asResource.getURI }
 
-  /** Converts one file value: external values reproduce the create-path placeholders; the rest fetch from ingest. */
+  /**
+   * Converts one file value: external values reproduce the create-path placeholders; the rest fetch from ingest.
+   * Returns the problem if the filename is not the one that ingest reports or the file does not fit the value.
+   */
   private def convertFileValue(
     model: Model,
     ctx: ConversionContext,
     v: Resource,
     allowPlaceholder: Boolean,
-  ): Task[Unit] =
+    sipiConfig: Sipi,
+  ): Task[Option[String]] =
     for {
-      _ <- rejectPlaceholderLegalMetadata(model, v, allowPlaceholder)
-      _ <- typeIriOf(model, v) match {
-             case Some(KnoraBase.StillImageExternalFileValue) =>
-               ZIO.attempt(emitExternalFileValue(model, v))
-             case Some(cls) =>
-               ZIO.attempt(requireFilename(model, v)).flatMap { filename =>
-                 if (filename == PlaceholderIri.instance.value)
-                   convertPlaceholderFileValue(model, v, cls, allowPlaceholder)
-                 else convertIngestedFileValue(model, ctx, v, cls, filename)
-               }
-             case None =>
-               ZIO.fail(new IllegalArgumentException(s"FileValue $v has no rdf:type"))
-           }
-    } yield ()
+      _       <- rejectPlaceholderLegalMetadata(model, v, allowPlaceholder)
+      problem <- typeIriOf(model, v) match {
+                   case Some(KnoraBase.StillImageExternalFileValue) =>
+                     ZIO.attempt(emitExternalFileValue(model, v)).as(None)
+                   case Some(cls) =>
+                     ZIO.attempt(requireFilename(model, v)).flatMap { filename =>
+                       if (filename == PlaceholderIri.instance.value)
+                         convertPlaceholderFileValue(model, v, cls, allowPlaceholder).as(None)
+                       else convertIngestedFileValue(model, ctx, v, cls, filename, sipiConfig)
+                     }
+                   case None =>
+                     ZIO.fail(new IllegalArgumentException(s"FileValue $v has no rdf:type"))
+                 }
+    } yield problem
 
   /**
    * Rejects a file value carrying the placeholder sentinel (`urn:dasch:placeholder`) in its legal metadata
@@ -1032,7 +1031,8 @@ final class OntologyTransformer(
     v: Resource,
     cls: String,
     filename: String,
-  ): Task[Unit] =
+    sipiConfig: Sipi,
+  ): Task[Option[String]] =
     for {
       assetId <- ZIO.fromEither(AssetId.fromFilename(filename)).mapError(new IllegalArgumentException(_))
       meta    <- sipiService
@@ -1046,7 +1046,16 @@ final class OntologyTransformer(
                   case e => e
                 }
       _ <- ZIO.attempt(emitFileValue(model, v, cls, filename, meta))
-    } yield ()
+    } yield Option
+      .when(meta.internalFilename != filename)(
+        s"The filename '$filename' of $v is not the internal filename that the upload of the file returned.",
+      )
+      .orElse(
+        Option.unless(FileValueMimeTypes.isSupported(sipiConfig, cls, meta.internalMimeType))(
+          s"The file '$filename' of $v has MIME type ${meta.internalMimeType}, " +
+            s"which is not supported for ${cls.stripPrefix(KnoraBase.KnoraBasePrefixExpansion)}.",
+        ),
+      )
 
   /**
    * Handles a file value that references the placeholder sentinel (`urn:dasch:placeholder`), mirroring the create
@@ -1068,7 +1077,7 @@ final class OntologyTransformer(
       )
     else {
       val placeholder = PlaceholderIri.instance.value
-      val meta        = FileMetadataSipiResponse(None, None, placeholder, None, None, None, None, None)
+      val meta        = FileMetadataSipiResponse(placeholder, None, None, placeholder, None, None, None, None, None)
       ZIO.attempt(emitFileValue(model, v, cls, placeholder, meta))
     }
 
@@ -1226,11 +1235,20 @@ final class OntologyTransformer(
   private def isValue(n: RDFNode): Boolean = asValueIri(n).isDefined
 
   private def rewritingSink(downstream: StreamRDF): StreamRDF = {
+    val definitionNodes = mutable.Map.empty[Node, Node]
+
     def rewriteUri(uri: String): String =
       if (uri != null) sf.toSmartIri(uri).toInternalSchema.toString else uri
 
     def rewriteNode(n: Node): Node =
       if (n != null && n.isURI) NodeFactory.createURI(rewriteUri(n.getURI)) else n
+
+    def rewriteDefinitionNode(n: Node): Node = definitionNodes.getOrElseUpdate(n, rewriteNode(n))
+
+    def rewriteObject(predicate: Node, obj: Node): Node =
+      if (isPlaceholderLicense(predicate, obj)) obj
+      else if (predicate.isURI && predicate.getURI == Rdf.Type) rewriteDefinitionNode(obj)
+      else rewriteNode(obj)
 
     // The placeholder license is not an http(s) IRI, so it cannot become a SmartIri. It is kept as it is, but only
     // as the object of hasLicense.
@@ -1241,8 +1259,8 @@ final class OntologyTransformer(
     def rewriteTriple(subject: Node, predicate: Node, obj: Node): Triple =
       Triple.create(
         rewriteNode(subject),
-        rewriteNode(predicate),
-        if (isPlaceholderLicense(predicate, obj)) obj else rewriteNode(obj),
+        rewriteDefinitionNode(predicate),
+        rewriteObject(predicate, obj),
       )
 
     new StreamRDFBase {

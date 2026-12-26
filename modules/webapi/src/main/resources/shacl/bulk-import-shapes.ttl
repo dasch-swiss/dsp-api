@@ -125,3 +125,31 @@ knora-base:TextValue-Shape
       sh:property [ sh:path knora-base:valueHasMapping ; sh:hasValue <http://rdfh.ch/standoff/mappings/StandardMapping> ] ;
     ]
   ) .
+
+knora-base:ColorValue-Shape
+  sh:property [
+    a sh:PropertyShape ;
+    sh:path knora-base:valueHasColor ;
+    sh:pattern "^#([0-9a-fA-F]{3}){1,2}\\z" ;
+    sh:message "ColorValue instance must have a knora-base:valueHasColor that is a hexadecimal color code such as #ff3333"
+  ] .
+
+knora-base:IntervalValue-Shape
+  sh:property [
+    a sh:PropertyShape ;
+    sh:path knora-base:valueHasIntervalStart ;
+    sh:minInclusive 0 ;
+    sh:message "The knora-base:valueHasIntervalStart of an IntervalValue instance must not be negative"
+  ] ;
+  sh:property [
+    a sh:PropertyShape ;
+    sh:path knora-base:valueHasIntervalEnd ;
+    sh:minInclusive 0 ;
+    sh:message "The knora-base:valueHasIntervalEnd of an IntervalValue instance must not be negative"
+  ] ;
+  sh:property [
+    a sh:PropertyShape ;
+    sh:path knora-base:valueHasIntervalStart ;
+    sh:lessThanOrEquals knora-base:valueHasIntervalEnd ;
+    sh:message "The end of an IntervalValue instance must not be before its start"
+  ] .

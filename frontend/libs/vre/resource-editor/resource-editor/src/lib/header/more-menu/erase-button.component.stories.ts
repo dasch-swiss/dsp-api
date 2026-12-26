@@ -3,6 +3,7 @@ import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular'
 import { of } from 'rxjs';
 import { expect } from 'storybook/test';
 
+import { ResourceFetcherService } from '../../representation/resource-fetcher.service';
 import { EraseButtonComponent } from './erase-button.component';
 
 const makeResource = () =>
@@ -18,7 +19,10 @@ const meta: Meta<EraseButtonComponent> = {
   component: EraseButtonComponent,
   decorators: [
     applicationConfig({
-      providers: [{ provide: MatDialog, useValue: { open: () => ({ afterClosed: () => ({ subscribe: () => {} }) }) } }],
+      providers: [
+        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => ({ subscribe: () => {} }) }) } },
+        { provide: ResourceFetcherService, useValue: { resourceErased: () => {} } },
+      ],
     }),
   ],
   argTypes: {

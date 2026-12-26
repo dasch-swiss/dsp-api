@@ -24,6 +24,7 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.core.TestAppConfig
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionDay
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceRequestV2
@@ -53,6 +54,7 @@ import org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueType.UnformattedText
 import org.knora.webapi.messages.v2.responder.valuemessages.TimeValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.UpdateValueContentV2
+import org.knora.webapi.messages.v2.responder.valuemessages.UpdateValuePermissionsV2
 import org.knora.webapi.messages.v2.responder.valuemessages.UpdateValueV2
 import org.knora.webapi.messages.v2.responder.valuemessages.UriValueContentV2
 import org.knora.webapi.responders.IriService
@@ -75,15 +77,16 @@ import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
-  private val sf = StringFormatter.getInitializedTestInstance
+  private val sf = TestStringFormatter.instance
 
   private val service = ZIO.serviceWithZIO[ApiComplexV2JsonLdRequestParser]
 
   private val givenFileInfo =
     FileMetadataSipiResponse(
+      "internalFilename",
       Some("originalFilename.orig"),
       Some("originalMimeType"),
-      "internalMimeType",
+      "image/jpeg",
       Some(640),
       Some(480),
       Some(666),
@@ -93,27 +96,16 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
 
   private val expectedFileValue = FileValueV2(
     "internalFilename.ext",
-    "internalMimeType",
+    "image/jpeg",
     Some("originalFilename.orig"),
     Some("originalMimeType"),
   )
 
-  private val configureSipiServiceMock = for {
-    sipiMock <- ZIO.service[SipiServiceMock]
-    _        <- sipiMock.setReturnValue(GetFileMetadataFromDspIngest, ZIO.succeed(givenFileInfo))
-  } yield ()
-
-  /**
-   * Variant of [[configureSipiServiceMock]] that reports a valid image MIME type
-   * so that requests reaching [[ApiComplexV2JsonLdRequestParser]]'s MIME check
-   * (run on the `createResourceRequestV2` path for `StillImageFileValue`) do
-   * not fail before the path under test executes.
-   */
-  private val configureSipiServiceMockWithImageMime = for {
+  private def configureSipiServiceMock(internalMimeType: String = "image/jpeg") = for {
     sipiMock <- ZIO.service[SipiServiceMock]
     _        <- sipiMock.setReturnValue(
            GetFileMetadataFromDspIngest,
-           ZIO.succeed(givenFileInfo.copy(internalMimeType = "image/jpeg")),
+           ZIO.succeed(givenFileInfo.copy(internalMimeType = internalMimeType)),
          )
   } yield ()
 
@@ -184,14 +176,14 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
 
   private val knoraApiValueModelSuite = suite("KnoraApiValueModel")(
     test("getResourceIri should get the id") {
-      check(Gen.fromIterable(Seq(createIntegerValue, createLinkValue).map(_.toJsonPretty))) { json =>
+      checkAll(Gen.fromIterable(Seq(createIntegerValue, createLinkValue).map(_.toJsonPretty))) { json =>
         for {
           actual <- service(_.createValueV2FromJsonLd(json))
         } yield assertTrue(actual.resourceIri == ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"))
       }
     },
     test("rootResourceClassIri should get the rdfs:type") {
-      check(Gen.fromIterable(Seq(createIntegerValue, createLinkValue).map(_.toJsonPretty))) { json =>
+      checkAll(Gen.fromIterable(Seq(createIntegerValue, createLinkValue).map(_.toJsonPretty))) { json =>
         for {
           actual <- service(_.createValueV2FromJsonLd(json))
         } yield assertTrue(actual.resourceClassIri.toString == "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing")
@@ -330,7 +322,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                         |    "@type": "ka:IntervalValue",
                         |    "ka:intervalValueHasStart": {
                         |       "@type": "xsd:decimal",
-                        |       "@value": 4
+                        |       "@value": 1.5
                         |    },
                         |    "ka:intervalValueHasEnd": {
                         |       "@type": "xsd:decimal",
@@ -346,7 +338,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                     ),
                   )
       } yield assertTrue(
-        actual.valueContent == IntervalValueContentV2(ApiV2Complex, BigDecimal(4), BigDecimal(2), None),
+        actual.valueContent == IntervalValueContentV2(ApiV2Complex, BigDecimal(1.5), BigDecimal(2), None),
       )
     },
     test("should parse TimeValueContentV2") {
@@ -495,7 +487,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                  |  "ex:hasOtherThingValue" : {
                  |    "@id" : "http://rdfh.ch/0001/a-thing/values/mr9i2aUUJolv64V_9hYdTw",
                  |    "@type" : "ka:ColorValue",
-                 |    "ka:colorValueAsColor" : "red"
+                 |    "ka:colorValueAsColor" : "#ff3333"
                  |  },
                  |  "@context": {
                  |    "ka": "http://api.knora.org/ontology/knora-api/v2#",
@@ -505,7 +497,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                  |}""".stripMargin,
             ),
           )
-      } yield assertTrue(actual.valueContent == ColorValueContentV2(ApiV2Complex, "red", None))
+      } yield assertTrue(actual.valueContent == ColorValueContentV2(ApiV2Complex, "#ff3333", None))
     },
     test("should parse a placeholder StillImageFileValue without calling Sipi") {
       for {
@@ -541,7 +533,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("should parse StillImageFileValue") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         actual <-
           service(
             _.createValueV2FromJsonLd(
@@ -574,7 +566,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("should parse StillImageFileValue with copyright and license information") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         actual <-
           service(
             _.createValueV2FromJsonLd(
@@ -653,7 +645,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("should parse StillImageVectorFileValue") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock("image/svg+xml")
         actual <-
           service(
             _.createValueV2FromJsonLd(
@@ -677,14 +669,14 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
       } yield assertTrue(
         actual.valueContent == StillImageVectorFileValueContentV2(
           ApiV2Complex,
-          expectedFileValue,
+          expectedFileValue.copy(internalMimeType = "image/svg+xml"),
           None,
         ),
       )
     },
     test("should parse DocumentFileValue") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock("application/pdf")
         actual <- service(
                     _.createValueV2FromJsonLd(
                       s"""
@@ -707,7 +699,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
       } yield assertTrue(
         actual.valueContent == DocumentFileValueContentV2(
           ApiV2Complex,
-          expectedFileValue,
+          expectedFileValue.copy(internalMimeType = "application/pdf"),
           givenFileInfo.numpages,
           givenFileInfo.width,
           givenFileInfo.height,
@@ -717,7 +709,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("should parse TextFileValueContentV2") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock("text/plain")
         actual <- service(
                     _.createValueV2FromJsonLd(
                       s"""
@@ -738,12 +730,16 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                     ),
                   )
       } yield assertTrue(
-        actual.valueContent == TextFileValueContentV2(ApiV2Complex, expectedFileValue, None),
+        actual.valueContent == TextFileValueContentV2(
+          ApiV2Complex,
+          expectedFileValue.copy(internalMimeType = "text/plain"),
+          None,
+        ),
       )
     },
     test("should parse AudioFileValueContentV2") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock("audio/mpeg")
         actual <- service(
                     _.createValueV2FromJsonLd(
                       s"""
@@ -764,12 +760,16 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                     ),
                   )
       } yield assertTrue(
-        actual.valueContent == AudioFileValueContentV2(ApiV2Complex, expectedFileValue, None),
+        actual.valueContent == AudioFileValueContentV2(
+          ApiV2Complex,
+          expectedFileValue.copy(internalMimeType = "audio/mpeg"),
+          None,
+        ),
       )
     },
     test("should parse MovingImageFileValueContentV2") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock("video/mp4")
         actual <- service(
                     _.createValueV2FromJsonLd(
                       s"""
@@ -790,12 +790,16 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                     ),
                   )
       } yield assertTrue(
-        actual.valueContent == MovingImageFileValueContentV2(ApiV2Complex, expectedFileValue, None),
+        actual.valueContent == MovingImageFileValueContentV2(
+          ApiV2Complex,
+          expectedFileValue.copy(internalMimeType = "video/mp4"),
+          None,
+        ),
       )
     },
     test("should parse ArchiveFileValueContentV2") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock("application/zip")
         actual <- service(
                     _.createValueV2FromJsonLd(
                       s"""
@@ -816,7 +820,11 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                     ),
                   )
       } yield assertTrue(
-        actual.valueContent == ArchiveFileValueContentV2(ApiV2Complex, expectedFileValue, None),
+        actual.valueContent == ArchiveFileValueContentV2(
+          ApiV2Complex,
+          expectedFileValue.copy(internalMimeType = "application/zip"),
+          None,
+        ),
       )
     },
     test("should parse HierarchicalListValueContentV2") {
@@ -894,7 +902,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("should handle transformed json-ld") {
       val transformations = JsonLdTransformations.all
-      check(Gen.fromIterable(transformations)) { jsonLdTransform =>
+      checkAll(Gen.fromIterable(transformations)) { jsonLdTransform =>
         for {
           sf <- ZIO.service[StringFormatter]
           str = jsonLdTransform("""
@@ -1278,7 +1286,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     AppConfig.layer,
@@ -1369,7 +1377,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("createValueV2FromJsonLd rejects a placeholder copyrightHolder") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         actual <- service(
                     _.createValueV2FromJsonLd(
                       s"""
@@ -1400,7 +1408,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("createValueV2FromJsonLd rejects a placeholder authorship element") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         actual <- service(
                     _.createValueV2FromJsonLd(
                       s"""
@@ -1431,7 +1439,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("updateValueV2fromJsonLd rejects a placeholder copyrightHolder") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         actual <- service(
                     _.updateValueV2fromJsonLd(
                       s"""
@@ -1462,7 +1470,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("updateValueV2fromJsonLd rejects a placeholder authorship element") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         actual <- service(
                     _.updateValueV2fromJsonLd(
                       s"""
@@ -1494,7 +1502,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     test("createResourceRequestV2 rejects a placeholder copyrightHolder") {
       for {
         _      <- ZIO.serviceWithZIO[KnoraProjectRepo](_.save(TestDataFactory.someProject))
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         uuid   <- Random.nextUUID
         actual <- service(
                     _.createResourceRequestV2(
@@ -1529,7 +1537,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     test("createResourceRequestV2 rejects a placeholder authorship element") {
       for {
         _      <- ZIO.serviceWithZIO[KnoraProjectRepo](_.save(TestDataFactory.someProject))
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         uuid   <- Random.nextUUID
         actual <- service(
                     _.createResourceRequestV2(
@@ -1563,7 +1571,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("createValueV2FromJsonLd rejects a placeholder licenseIri") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         actual <- service(
                     _.createValueV2FromJsonLd(
                       s"""
@@ -1594,7 +1602,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("updateValueV2fromJsonLd rejects a placeholder licenseIri") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         actual <- service(
                     _.updateValueV2fromJsonLd(
                       s"""
@@ -1626,7 +1634,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     test("createResourceRequestV2 rejects a placeholder licenseIri") {
       for {
         _      <- ZIO.serviceWithZIO[KnoraProjectRepo](_.save(TestDataFactory.someProject))
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         uuid   <- Random.nextUUID
         actual <- service(
                     _.createResourceRequestV2(
@@ -1678,7 +1686,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     appConfigLayerWith(false),
@@ -1745,7 +1753,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("createValueV2FromJsonLd accepts a placeholder copyrightHolder") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         result <- service(
                     _.createValueV2FromJsonLd(
                       s"""
@@ -1776,7 +1784,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("createValueV2FromJsonLd accepts a placeholder authorship element") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         result <- service(
                     _.createValueV2FromJsonLd(
                       s"""
@@ -1840,7 +1848,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("updateValueV2fromJsonLd accepts a placeholder copyrightHolder") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         result <- service(
                     _.updateValueV2fromJsonLd(
                       s"""
@@ -1867,7 +1875,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("updateValueV2fromJsonLd accepts a placeholder authorship element") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         result <- service(
                     _.updateValueV2fromJsonLd(
                       s"""
@@ -1925,7 +1933,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     test("createResourceRequestV2 accepts a placeholder copyrightHolder") {
       for {
         _      <- ZIO.serviceWithZIO[KnoraProjectRepo](_.save(TestDataFactory.someProject))
-        _      <- configureSipiServiceMockWithImageMime
+        _      <- configureSipiServiceMock()
         uuid   <- Random.nextUUID
         result <- service(
                     _.createResourceRequestV2(
@@ -1958,7 +1966,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     test("createResourceRequestV2 accepts a placeholder authorship element") {
       for {
         _      <- ZIO.serviceWithZIO[KnoraProjectRepo](_.save(TestDataFactory.someProject))
-        _      <- configureSipiServiceMockWithImageMime
+        _      <- configureSipiServiceMock()
         uuid   <- Random.nextUUID
         result <- service(
                     _.createResourceRequestV2(
@@ -1990,7 +1998,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("createValueV2FromJsonLd accepts a placeholder licenseIri") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         result <- service(
                     _.createValueV2FromJsonLd(
                       s"""
@@ -2020,7 +2028,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     },
     test("updateValueV2fromJsonLd accepts a placeholder licenseIri") {
       for {
-        _      <- configureSipiServiceMock
+        _      <- configureSipiServiceMock()
         result <- service(
                     _.updateValueV2fromJsonLd(
                       s"""
@@ -2048,7 +2056,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     test("createResourceRequestV2 accepts a placeholder licenseIri") {
       for {
         _      <- ZIO.serviceWithZIO[KnoraProjectRepo](_.save(TestDataFactory.someProject))
-        _      <- configureSipiServiceMockWithImageMime
+        _      <- configureSipiServiceMock()
         uuid   <- Random.nextUUID
         result <- service(
                     _.createResourceRequestV2(
@@ -2096,7 +2104,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     appConfigLayerWith(true),
@@ -2231,14 +2239,163 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     AppConfig.layer,
   )
 
+  private val valueIri = "http://rdfh.ch/0001/a-thing/values/mr9i2aUUJolv64V_9hYdTw"
+
+  private def valueRequest(valueType: String, fields: String*) =
+    s"""{
+       |  "@id": "http://rdfh.ch/0001/a-thing",
+       |  "@type": "ex:Thing",
+       |  "ex:hasValue": {
+       |    ${(Seq(s""""@id": "$valueIri"""", s""""@type": "ka:$valueType"""") ++ fields).mkString(", ")}
+       |  },
+       |  "@context": {
+       |    "ka": "http://api.knora.org/ontology/knora-api/v2#",
+       |    "ex": "http://0.0.0.0:3333/ontology/0001/anything/v2#",
+       |    "xsd": "http://www.w3.org/2001/XMLSchema#"
+       |  }
+       |}""".stripMargin
+
+  private def resourceRequest(valueType: String, fields: String*) =
+    s"""{
+       |  "@type": "ex:Thing",
+       |  "rdfs:label": "a thing",
+       |  "ka:attachedToProject": { "@id": "${TestDataFactory.someProject.id.value}" },
+       |  "ex:hasValue": { ${(s""""@type": "ka:$valueType"""" +: fields).mkString(", ")} },
+       |  "@context": {
+       |    "ka": "http://api.knora.org/ontology/knora-api/v2#",
+       |    "ex": "http://0.0.0.0:3333/ontology/0001/anything/v2#",
+       |    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+       |    "xsd": "http://www.w3.org/2001/XMLSchema#"
+       |  }
+       |}""".stripMargin
+
+  private def createResource(valueType: String, fields: String*) =
+    for {
+      _       <- ZIO.serviceWithZIO[KnoraProjectRepo](_.save(TestDataFactory.someProject).orDie)
+      uuid    <- Random.nextUUID
+      request <- service(
+                   _.createResourceRequestV2(
+                     resourceRequest(valueType, fields*),
+                     TestDataFactory.User.rootUser,
+                     uuid,
+                   ),
+                 )
+    } yield request
+  private def createValue(valueType: String, fields: String*) =
+    service(_.createValueV2FromJsonLd(valueRequest(valueType, fields*)))
+  private def updateValue(valueType: String, fields: String*) =
+    service(_.updateValueV2fromJsonLd(valueRequest(valueType, fields*)))
+
+  private def refusals(valueType: String, fields: String*) =
+    ZIO.foreach(
+      List(createResource(valueType, fields*), createValue(valueType, fields*), updateValue(valueType, fields*)),
+    )(_.either.map(_.left.toOption))
+
+  private def acceptances(valueType: String, fields: String*) =
+    createResource(valueType, fields*) *> createValue(valueType, fields*) *> updateValue(valueType, fields*)
+
+  private val permissions = """"ka:hasPermissions": "CR knora-admin:Creator""""
+
+  private def interval(start: String, end: String) = Seq(
+    s""""ka:intervalValueHasStart": { "@type": "xsd:decimal", "@value": "$start" }""",
+    s""""ka:intervalValueHasEnd": { "@type": "xsd:decimal", "@value": "$end" }""",
+  )
+
+  private val fileMimeTypes = Map(
+    "StillImageFileValue"       -> "image/jpx",
+    "StillImageVectorFileValue" -> "image/svg+xml",
+    "DocumentFileValue"         -> "application/pdf",
+    "TextFileValue"             -> "text/plain",
+    "AudioFileValue"            -> "audio/mpeg",
+    "MovingImageFileValue"      -> "video/mp4",
+    "ArchiveFileValue"          -> "application/zip",
+  )
+  private val filename = """"ka:fileValueHasFilename": "internalFilename.ext""""
+
+  private val valueChecksSuite = suite("values that no request may write")(
+    test("a file whose MIME type does not fit the type of the value") {
+      checkAll(Gen.fromIterable(for { (t, own) <- fileMimeTypes; (_, m) <- fileMimeTypes if m != own } yield (t, m))) {
+        case (valueType, mimeType) =>
+          configureSipiServiceMock(mimeType) *> refusals(valueType, filename)
+            .map(messages => assertTrue(messages.forall(_.exists(_.contains(s"has MIME type $mimeType")))))
+      }
+    },
+    test("a file whose MIME type fits the type of the value is accepted") {
+      checkAll(Gen.fromIterable(fileMimeTypes)) { case (valueType, mimeType) =>
+        configureSipiServiceMock(mimeType) *> acceptances(valueType, filename).as(assertCompletes)
+      }
+    },
+    test("an interval that starts or ends before 0") {
+      checkAll(Gen.fromIterable(List(("-1", "2"), ("-2", "-1"), ("0", "-0.5")))) { case (start, end) =>
+        refusals("IntervalValue", interval(start, end)*)
+          .map(messages => assertTrue(messages.forall(_.exists(_.contains("must not be negative")))))
+      }
+    },
+    test("an interval that ends before it starts") {
+      refusals("IntervalValue", interval("2.5", "2.4")*)
+        .map(messages => assertTrue(messages.forall(_.exists(_.contains("must not be before its start")))))
+    },
+    test("an interval that starts at 0 or ends when it starts is accepted") {
+      checkAll(Gen.fromIterable(List(("0", "0"), ("2.5", "2.5"), ("0", "7")))) { case (start, end) =>
+        acceptances("IntervalValue", interval(start, end)*).as(assertCompletes)
+      }
+    },
+    test("a color that is not a hexadecimal color code") {
+      checkAll(Gen.fromIterable(List("red", "", "ff3333", "#ff33", "#gg3333", "#ff333333", "#ff3333\\n"))) { color =>
+        refusals("ColorValue", s""""ka:colorValueAsColor": "$color"""")
+          .map(messages => assertTrue(messages.forall(_.exists(_.contains("Invalid color")))))
+      }
+    },
+    test("a hexadecimal color code of three or six digits is accepted") {
+      checkAll(Gen.fromIterable(List("#ff3333", "#FFF"))) { color =>
+        acceptances("ColorValue", s""""ka:colorValueAsColor": "$color"""").as(assertCompletes)
+      }
+    },
+  )
+
+  private val updateWithPermissionsSuite = suite("updateValueV2fromJsonLd with permissions")(
+    test("refuses invalid content") {
+      checkAll(
+        Gen.fromIterable(
+          List(
+            ("ColorValue", """"ka:colorValueAsColor": "red""""),
+            ("IntValue", """"ka:intValueAsInt": "many""""),
+            ("IntValue", """"ka:valueHasComment": "a comment""""),
+            ("IntValue", """"ka:decimalValueAsDecimal": { "@type": "xsd:decimal", "@value": "1.5" }"""),
+            ("TextValue", """"ka:valueAsString": """""),
+          ),
+        ),
+      ) { case (valueType, content) =>
+        updateValue(valueType, content, permissions).exit.map(actual => assert(actual)(fails(anything)))
+      }
+    },
+    test("changes only the permissions when no content is sent") {
+      val metadata = Seq(
+        s""""ka:newValueVersionIri": { "@id": "${valueIri}2" }""",
+        """"ka:valueCreationDate": { "@type": "xsd:dateTimeStamp", "@value": "2020-06-04T11:36:54.502951Z" }""",
+        """"ka:valueHasUUID": "mr9i2aUUJolv64V_9hYdTw"""",
+        """"ka:attachedToUser": { "@id": "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q" }""",
+        """"ka:userHasPermission": "CR"""",
+      )
+      for {
+        minimal <- updateValue("IntValue", permissions)
+        full    <- updateValue("IntValue", permissions +: metadata*)
+      } yield assert(List(minimal, full))(forall(isSubtype[UpdateValuePermissionsV2](anything)))
+    },
+    test("changes content and permissions when both are sent") {
+      updateValue("IntValue", """"ka:intValueAsInt": 4""", permissions)
+        .map(actual => assert(actual)(isSubtype[UpdateValueContentV2](anything)))
+    },
+  )
+
   val spec = suite("ApiComplexV2JsonLdRequestParser")(
-    knoraApiValueModelSuite.provide(
+    suite("values")(knoraApiValueModelSuite, valueChecksSuite, updateWithPermissionsSuite).provide(
       AdministrativePermissionRepoInMemory.layer,
       AdministrativePermissionService.layer,
       ApiComplexV2JsonLdRequestParser.layer,
@@ -2258,7 +2415,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
       PasswordService.layer,
       ProjectService.layer,
       SipiServiceMock.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyLayer,
       UserService.layer,
       AppConfig.layer,

@@ -13,42 +13,41 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object DeleteNodeQuery {
 
-  def buildForChildNode(nodeIri: ListIri, project: KnoraProject): Update = {
-    val graph = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-    val node  = Iri.unsafeFrom(nodeIri.value)
+  def deleteRootNode(nodeIri: ListIri, project: KnoraProject): Update =
     Update(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
-               |DELETE {
-               |  GRAPH $graph {
-               |    $node ?p ?o .
-               |    ?parentNode knora-base:hasSubListNode $node .
-               |  }
-               |}
-               |WHERE {
-               |  $node a knora-base:ListNode ;
-               |    ?p ?o .
-               |  ?parentNode a knora-base:ListNode ;
-               |    knora-base:hasSubListNode $node .
-               |}""".render,
+               |${deleteWithAllLevelsBelow(nodeIri, project)}""".render,
+    )
+
+  def deleteChildNode(nodeIri: ListIri, parentIri: ListIri, position: Int, project: KnoraProject): Update = {
+    val parent = Iri.unsafeFrom(parentIri.value)
+    Update(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |
+               |${deleteWithAllLevelsBelow(nodeIri, project)} ;
+               |
+               |${SiblingPositions.shift(graphOf(project), parent, position + 1, None, -1)}""".render,
     )
   }
 
-  def buildForRootNode(nodeIri: ListIri, project: KnoraProject): Update = {
-    val graph = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-    val node  = Iri.unsafeFrom(nodeIri.value)
-    Update(
-      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-               |
-               |DELETE {
-               |  GRAPH $graph {
-               |    $node ?p ?o .
-               |  }
-               |}
-               |WHERE {
-               |  $node a knora-base:ListNode ;
-               |    ?p ?o .
-               |}""".render,
-    )
+  private def graphOf(project: KnoraProject): Iri =
+    Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
+
+  private def deleteWithAllLevelsBelow(nodeIri: ListIri, project: KnoraProject): Fragment = {
+    val node = Iri.unsafeFrom(nodeIri.value)
+    sparql"""|WITH ${graphOf(project)}
+             |DELETE {
+             |  ?node ?p ?o .
+             |  ?parentNode knora-base:hasSubListNode $node .
+             |}
+             |WHERE {
+             |  $node knora-base:hasSubListNode* ?node .
+             |  ?node a knora-base:ListNode ;
+             |    ?p ?o .
+             |  OPTIONAL {
+             |    ?parentNode knora-base:hasSubListNode $node .
+             |  }
+             |}"""
   }
 }

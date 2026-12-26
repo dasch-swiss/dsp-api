@@ -128,28 +128,28 @@ describe('Check project admin existing resource functionality', () => {
     cy.log('new property value with comment has been removed');
   });
 
-  it.skip('ThingPicture resource should be deleted', () => {
+  it('ThingPicture resource should be deleted', () => {
     cy.intercept('POST', '**/resources/delete').as('resourceDeleteRequest');
     project0001Page.visitClass('ThingPicture');
     cy.get('[data-cy=resource-list-item]').contains(resourceToDelete.label).click();
     cy.get('[data-cy=resource-toolbar-more-button]').click();
-    cy.get('[data-cy=resource-toolbar-delete-resource-button]').click();
+    cy.get('[data-cy=resource-more-menu-delete-button]').click();
     cy.get('[data-cy=app-delete-resource-dialog-comment]').should('be.visible').type(faker.lorem.sentence());
     cy.get('[data-cy=app-delete-resource-dialog-button]').click();
     cy.wait('@resourceDeleteRequest').its('response.statusCode').should('eq', 200);
     cy.get('[data-cy=resource-list-item]').contains(resourceToDelete.label).should('not.exist');
   });
 
-  it.skip('ThingPicture resource should be erased', () => {
+  it('ThingPicture resource should be erased', () => {
     cy.intercept('POST', '**/resources/erase').as('resourceEraseRequest');
     project0001Page.visitClass('ThingPicture');
     cy.get('[data-cy=resource-list-item]').contains(resourceToErase.label).click();
     cy.get('[data-cy=resource-toolbar-more-button]').click();
-    cy.get('[data-cy=resource-toolbar-erase-resource-button]').click();
+    cy.get('[data-cy=resource-more-menu-erase-button]').click();
     cy.get('[data-cy=app-erase-resource-dialog-comment]').should('be.visible').type(faker.lorem.sentence());
     cy.get('[data-cy=app-erase-resource-dialog-button]').click();
     cy.wait('@resourceEraseRequest').its('response.statusCode').should('eq', 200);
     cy.get('[data-cy=resource-list-item]').contains(resourceToErase.label).should('not.exist');
+    cy.get('[data-cy=resource-header-label]').should('not.exist');
   });
-
 });

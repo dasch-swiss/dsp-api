@@ -9,7 +9,7 @@ import {
   output,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ReadResource } from '@dasch-swiss/dsp-js';
+import { Constants, ReadResource } from '@dasch-swiss/dsp-js';
 import { UserService } from '@dasch-swiss/vre/core/session';
 import {
   PropertyValuesComponent,
@@ -17,6 +17,7 @@ import {
   VALUE_ACTIONS_OPTIONS,
 } from '@dasch-swiss/vre/resource-editor/resource-editor';
 import { DspResource, filterUndefined, PropertyInfoValues } from '@dasch-swiss/vre/shared/app-common';
+import { map, merge } from 'rxjs';
 
 /**
  * One property of one resource, rendered in a table cell by mounting the viewer's own
@@ -61,6 +62,8 @@ export class TablePropertyCellComponent implements OnChanges, OnDestroy {
    */
   readonly resourceReloaded = output<ReadResource>();
 
+  readonly resourceDeleted = output<ReadResource>();
+
   /** Whether one of this cell's values is open in an editor, so the table can make room for it. */
   readonly editingChange = output<boolean>();
   private _editing = false;
@@ -81,10 +84,15 @@ export class TablePropertyCellComponent implements OnChanges, OnDestroy {
   constructor() {
     this._fetcher.resource$.pipe(filterUndefined(), takeUntilDestroyed()).subscribe(resource => {
       // Identity check: a reload always yields a resource this component has not seen, while announcing our own prime would echo the row back to the table.
-      if (resource.res !== this._primed) {
+      if (resource.res.type === Constants.DeletedResource) {
+        this.resourceDeleted.emit(resource.res);
+      } else if (resource.res !== this._primed) {
         this.resourceReloaded.emit(resource.res);
       }
     });
+    merge(this._fetcher.incomingResourceGone$, this._fetcher.erased$.pipe(map(() => this.dspResource().res)))
+      .pipe(takeUntilDestroyed())
+      .subscribe(resource => this.resourceDeleted.emit(resource));
   }
 
   protected onEditingChange(editing: boolean): void {

@@ -13,6 +13,7 @@ import {
   Component,
   ContentChild,
   DestroyRef,
+  ErrorHandler,
   EventEmitter,
   inject,
   Injector,
@@ -23,6 +24,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReadValue } from '@dasch-swiss/dsp-js';
 import { APIV2ApiService } from '@dasch-swiss/vre/3rd-party-services/open-api';
+import { isWriteOutcomeUnknown } from '@dasch-swiss/vre/core/error-handler';
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs/operators';
@@ -113,6 +115,7 @@ export class DraggableValueListComponent {
   private readonly _resourceFetcherService = inject(ResourceFetcherService);
   private readonly _notification = inject(NotificationService);
   private readonly _translateService = inject(TranslateService);
+  private readonly _errorHandler = inject(ErrorHandler);
   private readonly _cd = inject(ChangeDetectorRef);
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _injector = inject(Injector);
@@ -158,6 +161,10 @@ export class DraggableValueListComponent {
       .subscribe({
         next: () => this._resourceFetcherService.reload(),
         error: e => {
+          if (isWriteOutcomeUnknown(e)) {
+            this._errorHandler.handleError(e);
+            return;
+          }
           this.values = originalOrder;
           this.valuesChange.emit(originalOrder);
           this._cd.markForCheck();

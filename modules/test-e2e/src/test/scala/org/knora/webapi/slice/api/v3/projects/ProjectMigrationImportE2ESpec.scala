@@ -20,15 +20,25 @@ import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.`export`.domain.DataTaskId
 import org.knora.webapi.slice.`export`.domain.DataTaskStatus
+import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.api.v3.Conflict
+import org.knora.webapi.testservices.ResponseOps.*
+import org.knora.webapi.testservices.TestAdminApiClient
 import org.knora.webapi.testservices.TestApiClient
+import org.knora.webapi.testservices.TestDspIngestClient
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ProjectMigrationImportE2ESpec extends E2EZSpec {
 
-  override def rdfDataObjects: List[RdfDataObject] = incunabulaRdfOntologyAndData
+  override def rdfDataObjects: List[RdfDataObject] = incunabulaRdfOntologyAndData ++ List(
+    imagesRdfData,
+    RdfDataObject("test_data/project_ontologies/images-onto.ttl", "http://www.knora.org/ontology/00FF/images"),
+  )
 
   private val projectIri = incunabulaProjectIri.value
+
+  private val erasedProjectIri       = "http://rdfh.ch/projects/00FF"
+  private val erasedProjectShortcode = Shortcode.unsafeFrom("00FF")
 
   override val e2eSpec: Spec[env, Any] = suite("Project Migration Import E2E")(
     test("return Forbidden for project admin user") {
@@ -58,7 +68,7 @@ class ProjectMigrationImportE2ESpec extends E2EZSpec {
         result      <- {
                     for {
                       // Step 1: Trigger export of Incunabula
-                      exportStatus <- triggerExport(projectIri)
+                      exportStatus <- triggerExport(projectIri, includeAdmin = true)
                       exportId      = exportStatus.id
                       _            <- exportIdRef.set(Some(exportId))
 
@@ -113,7 +123,7 @@ class ProjectMigrationImportE2ESpec extends E2EZSpec {
         result      <- {
                     for {
                       // First, get a zip to import (use minimal approach — export then download)
-                      exportStatus <- triggerExport(projectIri)
+                      exportStatus <- triggerExport(projectIri, includeAdmin = true)
                       exportId      = exportStatus.id
                       _            <- exportIdRef.set(Some(exportId))
                       _            <- pollUntilCompleted(projectIri, exportId)
@@ -164,7 +174,7 @@ class ProjectMigrationImportE2ESpec extends E2EZSpec {
         result      <- {
                     for {
                       // Get a zip to import
-                      exportStatus <- triggerExport(projectIri)
+                      exportStatus <- triggerExport(projectIri, includeAdmin = true)
                       exportId      = exportStatus.id
                       _            <- exportIdRef.set(Some(exportId))
                       _            <- pollUntilCompleted(projectIri, exportId)
@@ -209,14 +219,77 @@ class ProjectMigrationImportE2ESpec extends E2EZSpec {
                   }
       } yield result
     },
+    test("an export without admin data cannot be imported; the error says how to get a complete one") {
+      for {
+        zipBytes <- withCompletedExport(projectIri, skipAssets = true)(downloadExport(projectIri, _))
+        result   <- importAndDelete(zipBytes)
+      } yield assertTrue(
+        result.status == DataTaskStatus.Failed,
+        result.includesAdmin.isEmpty,
+        result.errorMessage.exists(_.contains("made without admin data")),
+        result.errorMessage.exists(_.contains("includeAdmin=true")),
+      )
+    },
+    test("an erased project is restored by importing its export with admin data") {
+      def exported =
+        withCompletedExport(erasedProjectIri, skipAssets = true, includeAdmin = true)(
+          downloadExport(erasedProjectIri, _),
+        )
+      for {
+        zipBytes <- exported
+        before   <- readPayload(zipBytes)
+        erased   <- TestAdminApiClient.eraseProject(erasedProjectShortcode, rootUser)
+        gone     <- TestAdminApiClient.getProject(erasedProjectShortcode, rootUser)
+        imported <- importAndDelete(zipBytes, erasedProjectIri)
+        _        <- ZIO.foreachDiscard(imported.errorMessage)(e => ZIO.fail(new RuntimeException(s"Import failed: $e")))
+        after    <- exported.flatMap(readPayload)
+      } yield assertTrue(
+        erased.code == StatusCode.Ok,
+        gone.code == StatusCode.NotFound,
+        imported.status == DataTaskStatus.Completed,
+        after.keySet == before.keySet,
+        lines(after("rdf/data.nq")) == lines(before("rdf/data.nq")),
+        lines(after("rdf/admin.nq")) == lines(before("rdf/admin.nq")),
+        lines(after("rdf/permission.nq")) == lines(before("rdf/permission.nq")),
+      )
+    },
+    test("export, erase, import and export again give the same asset files, byte by byte") {
+      val exported =
+        withCompletedExport(erasedProjectIri, includeAdmin = true)(downloadExport(erasedProjectIri, _))
+      def assets(zipBytes: Array[Byte]) = readPayloadBytes(zipBytes).map(_.filter(_._1.startsWith("assets/")))
+      for {
+        uploaded <- ZIO.collectAll(List.fill(2)(TestDspIngestClient.createImageAsset(erasedProjectShortcode)))
+        zipBytes <- exported
+        before   <- assets(zipBytes)
+        _        <- TestAdminApiClient.eraseProject(erasedProjectShortcode, rootUser).flatMap(_.assert200)
+        imported <- importAndDelete(zipBytes, erasedProjectIri)
+        after    <- exported.flatMap(assets)
+      } yield assertTrue(
+        uploaded.forall(asset => before.keys.exists(_.endsWith(asset.internalFilename))),
+        imported.status == DataTaskStatus.Completed,
+        imported.errorMessage.isEmpty,
+        after == before,
+      )
+    },
   )
+
+  private def lines(nquads: String): Set[String] = nquads.linesIterator.filter(_.nonEmpty).toSet
+
+  private def importAndDelete(
+    zipBytes: Array[Byte],
+    iri: String = projectIri,
+  ): ZIO[TestApiClient, Throwable, DataTaskStatusResponse] =
+    ZIO.acquireReleaseWith(triggerImportWithCleanup(zipBytes, iri))(started => deleteImport(started.id))(started =>
+      pollImportUntilDone(started.id).retry(Schedule.spaced(500.millis) && Schedule.recurs(120)),
+    )
 
   private def triggerImportWithCleanup(
     zipBytes: Array[Byte],
+    iri: String = projectIri,
   ): ZIO[TestApiClient, Throwable, DataTaskStatusResponse] =
     TestApiClient
       .postBinary[DataTaskStatusResponse](
-        uri"/v3/projects/$projectIri/imports",
+        uri"/v3/projects/$iri/imports",
         zipBytes,
         MediaType.ApplicationZip,
         rootUser,
@@ -236,7 +309,7 @@ class ProjectMigrationImportE2ESpec extends E2EZSpec {
                      deleteImport(DataTaskId.unsafeFrom(id))
                  }
             r <- TestApiClient.postBinary[DataTaskStatusResponse](
-                   uri"/v3/projects/$projectIri/imports",
+                   uri"/v3/projects/$iri/imports",
                    zipBytes,
                    MediaType.ApplicationZip,
                    rootUser,

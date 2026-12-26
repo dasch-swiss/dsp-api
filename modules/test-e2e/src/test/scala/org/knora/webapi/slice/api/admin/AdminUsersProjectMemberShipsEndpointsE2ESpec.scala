@@ -25,6 +25,7 @@ import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.api.admin.service.UserRestService.UserResponse
 import org.knora.webapi.slice.common.domain.LanguageCode.DE
 import org.knora.webapi.testservices.ResponseOps.assert200
+import org.knora.webapi.testservices.TestAdminApiClient
 import org.knora.webapi.testservices.TestApiClient
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -104,6 +105,26 @@ class AdminUsersProjectMemberShipsEndpointsE2ESpec extends E2EZSpec {
           projectMemberships <- getProjectMemberships(newUser.userIri).flatMap(_.assert200)
         } yield assertTrue(projectMemberships.projects == Seq.empty)
       } @@ TestAspect.timeout(5.seconds) @@ TestAspect.flaky,
+      test("remove user from project which also removes them from the project's groups, also when added again") {
+        for {
+          newUser <- createNewUser
+          _       <- addUserToProject(newUser.userIri, imagesProjectExternal.id).flatMap(_.assert200)
+          _       <- TestAdminApiClient
+                 .addUserToGroup(newUser.userIri, imagesReviewerGroup.groupIri, rootUser)
+                 .flatMap(_.assert200)
+          before <- getGroupMemberships(newUser.userIri)
+
+          _            <- removeUserFromProject(newUser.userIri, imagesProjectExternal.id).flatMap(_.assert200)
+          afterRemoval <- getGroupMemberships(newUser.userIri)
+
+          _           <- addUserToProject(newUser.userIri, imagesProjectExternal.id).flatMap(_.assert200)
+          afterReturn <- getGroupMemberships(newUser.userIri)
+        } yield assertTrue(
+          before.map(_.groupIri) == Seq(imagesReviewerGroup.groupIri),
+          afterRemoval.isEmpty,
+          afterReturn.isEmpty,
+        )
+      },
     ),
     suite("used to query project admin group memberships")(
       test("return all projects the user is a member of the project admin group") {
@@ -185,6 +206,9 @@ class AdminUsersProjectMemberShipsEndpointsE2ESpec extends E2EZSpec {
           requestingUser,
         )
     }
+
+  private def getGroupMemberships(userIri: UserIri) =
+    TestAdminApiClient.getUserGroupMemberships(userIri, rootUser).flatMap(_.assert200).map(_.groups)
 
   private def getProjectAdminMemberships(userIri: UserIri, requestingUser: User = rootUser) =
     addLogTiming("GET project-admin-memberships") {

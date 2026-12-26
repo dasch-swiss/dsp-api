@@ -30,14 +30,8 @@ DSP-API is tested with [Apache Jena Fuseki](https://jena.apache.org/).
 
 ### Can a project use classes or properties defined in another project's ontology?
 
-DSP-API does not allow this to be done with project-specific ontologies.
-Each project must be free to change its own ontologies, but this is not possible
+DSP-API does not allow this. Each project must be free to change its own ontologies, but this is not possible
 if they have been used in ontologies or data created by other projects.
-
-However, an ontology can be defined as shared, meaning that it can be used by multiple
-projects, and that its creators promise not to change it in ways that could
-affect other ontologies or data that are based on it. See
-[Shared Ontologies](../02-dsp-ontologies/introduction.md#shared-ontologies) for details.
 
 ### Why doesn't DSP-API use `rdfs:domain` and `rdfs:range` for consistency checking?
 

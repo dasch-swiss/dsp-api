@@ -14,6 +14,7 @@ import dsp.errors.RequestRejectedException
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.OntologyConstants
+import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
@@ -37,9 +38,11 @@ trait KnoraResponseV2 {
     targetSchema: OntologySchema,
     schemaOptions: Set[Rendering],
     appConfig: AppConfig,
-  ): String
+  )(implicit stringFormatter: StringFormatter): String
 
-  def format(opts: KnoraResponseRenderer.FormatOptions, config: AppConfig): String =
+  def format(opts: KnoraResponseRenderer.FormatOptions, config: AppConfig)(implicit
+    stringFormatter: StringFormatter,
+  ): String =
     format(opts.rdfFormat, opts.schema, opts.rendering, config)
 }
 
@@ -53,7 +56,7 @@ trait KnoraJsonLDResponseV2 extends KnoraResponseV2 {
     targetSchema: OntologySchema,
     schemaOptions: Set[Rendering],
     appConfig: AppConfig,
-  ): String = {
+  )(implicit stringFormatter: StringFormatter): String = {
     val targetApiV2Schema = targetSchema match {
       case apiV2Schema: ApiV2Schema => apiV2Schema
       case InternalSchema           => throw AssertionException(s"Response cannot be returned in the internal schema")
@@ -114,7 +117,7 @@ trait KnoraTurtleResponseV2 extends KnoraResponseV2 {
     targetSchema: OntologySchema,
     schemaOptions: Set[Rendering],
     appConfig: AppConfig,
-  ): String = {
+  )(implicit stringFormatter: StringFormatter): String = {
     if (targetSchema != InternalSchema) {
       throw AssertionException(s"Response can be returned only in the internal schema")
     }

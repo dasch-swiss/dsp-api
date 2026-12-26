@@ -32,6 +32,11 @@ object ValuesValidator {
    */
   def canonicalDecimal(value: BigDecimal): String = value.bigDecimal.stripTrailingZeros.toPlainString
 
+  def validateInterval(start: BigDecimal, end: BigDecimal): Either[String, Unit] =
+    if (start < 0 || end < 0) Left(s"The start and the end of an interval must not be negative, got $start and $end")
+    else if (end < start) Left(s"The end of an interval must not be before its start, got $start and $end")
+    else Right(())
+
   def validateGeometryString(s: String): Option[String] = s.fromJson[Json].map(_ => s).toOption
 
   /**
@@ -46,14 +51,8 @@ object ValuesValidator {
    * @param s a string containing a hexadecimal color code.
    * @return  [[Option]] of [[String]].
    */
-  def validateColor(s: String): Option[String] = {
-    val colorRegex: Regex = "^#(?:[0-9a-fA-F]{3}){1,2}$".r
-
-    colorRegex.findFirstIn(s) match {
-      case Some(v) => Option(v)
-      case None    => None
-    }
-  }
+  def validateColor(s: String): Option[String] =
+    Option.when(s.matches("#(?:[0-9a-fA-F]{3}){1,2}"))(s)
 
   /**
    * Checks that the format of a date string is valid.

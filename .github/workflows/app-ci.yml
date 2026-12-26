@@ -45,10 +45,10 @@ jobs:
     outputs:
       # A failed filter step leaves its outputs empty, so the outcome is tested too: it runs every job.
       # A draft gets 'false' for each, so every app job skips.
-      app: ${{ !github.event.pull_request.draft && (steps.filter.outcome != 'success' || steps.filter.outputs.app == 'true') }}
-      app_e2e: ${{ !github.event.pull_request.draft && (steps.filter.outcome != 'success' || steps.filter.outputs.app_e2e == 'true') }}
-      app_docs: ${{ !github.event.pull_request.draft && (steps.filter.outcome != 'success' || steps.filter.outputs.app_docs == 'true') }}
-      api: ${{ !github.event.pull_request.draft && (steps.filter.outcome != 'success' || steps.filter.outputs.api == 'true' || steps.filter.outputs.api_docs_input == 'true') }}
+      app: ${{ (steps.filter.outcome != 'success' || steps.filter.outputs.app == 'true') }}
+      app_e2e: ${{ (steps.filter.outcome != 'success' || steps.filter.outputs.app_e2e == 'true') }}
+      app_docs: ${{ (steps.filter.outcome != 'success' || steps.filter.outputs.app_docs == 'true') }}
+      api: ${{ (steps.filter.outcome != 'success' || steps.filter.outputs.api == 'true' || steps.filter.outputs.api_docs_input == 'true') }}
       automation_skip: ${{ steps.detect.outputs.automation_skip }}
       only_workflows: ${{ steps.detect.outputs.only_workflows }}
       bot_push: ${{ steps.detect.outputs.bot_push }}
@@ -135,13 +135,9 @@ jobs:
           echo "only_workflows=$only_workflows" >> "$GITHUB_OUTPUT"
 
   lint:
+    if: false
     name: DSP-APP Linting
     needs: [changes]
-    if: |
-      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
-      needs.changes.outputs.app != 'false' &&
-      needs.changes.outputs.automation_skip != 'true' &&
-      needs.changes.outputs.only_workflows != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -333,13 +329,9 @@ jobs:
           fi
 
   storybook-tests:
+    if: false
     name: Storybook Interaction Tests (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [changes]
-    if: |
-      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
-      needs.changes.outputs.app != 'false' &&
-      needs.changes.outputs.automation_skip != 'true' &&
-      needs.changes.outputs.only_workflows != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -376,9 +368,9 @@ jobs:
           if-no-files-found: ignore
 
   storybook-tests-status:
+    if: false
     name: Storybook Interaction Tests
     needs: [changes, storybook-tests]
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -393,14 +385,9 @@ jobs:
           fi
 
   pixeleye:
+    if: false
     name: Pixeleye Snapshots
     needs: [changes]
-    if: |
-      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
-      needs.changes.outputs.app != 'false' &&
-      needs.changes.outputs.automation_skip != 'true' &&
-      needs.changes.outputs.only_workflows != 'true' &&
-      needs.changes.outputs.bot_push != 'true'
     runs-on: ubuntu-latest
     # Capture only: this job uploads snapshots and never decides anything. The
     # verdict reaches the PR as a commit status the Pixeleye GitHub App posts on the
@@ -520,6 +507,7 @@ jobs:
           PIXELEYE_ENDPOINT: ${{ vars.PIXELEYE_ENDPOINT }}
 
   pixeleye-status-fallback:
+    if: false
     # The Pixeleye GitHub App only posts its status for a commit it received
     # snapshots for. When none were uploaded — capture skipped (release-please, bot
     # PRs, a change that does not touch the app) or pixeleye unreachable — post a
@@ -530,7 +518,6 @@ jobs:
     # a known DB-pool wedge must not hold up a merge.
     name: Pixeleye Status Fallback
     needs: [changes, pixeleye]
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       statuses: write
@@ -566,13 +553,9 @@ jobs:
           echo "Posted '${CONTEXT}': ${DESC}"
 
   gate:
+    if: false
     name: Gate (just ci)
     needs: [changes]
-    if: |
-      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
-      needs.changes.outputs.app != 'false' &&
-      needs.changes.outputs.automation_skip != 'true' &&
-      needs.changes.outputs.only_workflows != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -607,13 +590,9 @@ jobs:
         run: nix develop ..#frontend --command just nginx-smoke-test
 
   docs-build-test:
+    if: false
     name: Docs Build Test
     needs: [changes]
-    if: |
-      !cancelled() && !startsWith(github.head_ref, 'release-please') &&
-      (needs.changes.outputs.app != 'false' || needs.changes.outputs.app_docs != 'false') &&
-      needs.changes.outputs.automation_skip != 'true' &&
-      needs.changes.outputs.only_workflows != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

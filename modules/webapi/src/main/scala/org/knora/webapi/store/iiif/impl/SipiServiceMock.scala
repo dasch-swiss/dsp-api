@@ -49,7 +49,8 @@ object SipiServiceMock {
     case GetFileMetadataFromDspIngest
     case GetTextFileRequest
 
-  private val defaultGetFileMetadataFromSipiTempResponse = FileMetadataSipiResponse(
+  val defaultFileMetadata = FileMetadataSipiResponse(
+    internalFilename = "testasset.jp2",
     originalFilename = Some("test2.tiff"),
     originalMimeType = Some("image/tiff"),
     internalMimeType = "image/jp2",
@@ -64,7 +65,7 @@ object SipiServiceMock {
     Ref
       .make[Map[SipiMockMethodName, Task[Object]]](
         Map(
-          GetFileMetadataFromDspIngest -> ZIO.succeed(defaultGetFileMetadataFromSipiTempResponse),
+          GetFileMetadataFromDspIngest -> ZIO.succeed(defaultFileMetadata),
         ),
       )
       .map(ref => SipiServiceMock(ref)),

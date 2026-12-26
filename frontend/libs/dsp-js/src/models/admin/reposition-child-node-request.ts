@@ -8,7 +8,7 @@ import { JsonObject, JsonProperty } from 'json2typescript';
 @JsonObject('RepositionChildNodeRequest')
 export class RepositionChildNodeRequest {
   /**
-   * The IRI of the parent node which the child node will be moved to.
+   * The IRI of the child node's current parent node.
    */
   @JsonProperty('parentNodeIri', String)
   parentNodeIri = '';

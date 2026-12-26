@@ -19,7 +19,7 @@ import zio.test.check
 
 import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.AdminConstants
 import org.knora.webapi.slice.admin.domain.model.Authorship
 import org.knora.webapi.slice.admin.domain.model.CopyrightHolder
@@ -234,6 +234,11 @@ class KnoraProjectRepoLiveSpec extends ZIOSpecDefault {
             project <- KnoraProjectRepo(_.findByShortcode(Shortcode.unsafeFrom("1234")))
           } yield assertTrue(project.isEmpty)
         },
+        test("return None for the blocked shortcode 0000") {
+          for {
+            project <- KnoraProjectRepo(_.findByShortcode(Shortcode.unsafeFrom("0000")))
+          } yield assertTrue(project.isEmpty)
+        },
         test("should find all built in projects") {
           check(Gen.fromIterable(builtInProjects)) { project =>
             for {
@@ -414,5 +419,10 @@ class KnoraProjectRepoLiveSpec extends ZIOSpecDefault {
         } yield assertTrue(canonical(query.sparql) == canonical(expected))
       },
     ),
-  ).provide(KnoraProjectRepoLive.layer, TriplestoreServiceInMemory.emptyLayer, CacheManager.layer, StringFormatter.test)
+  ).provide(
+    KnoraProjectRepoLive.layer,
+    TriplestoreServiceInMemory.emptyLayer,
+    CacheManager.layer,
+    TestStringFormatter.layer,
+  )
 }

@@ -129,18 +129,6 @@ export class ListsEndpointAdmin extends Endpoint {
   }
 
   /**
-   * Returns information about a list.
-   *
-   * @param iri The IRI of the list.
-   */
-  getListInfo(iri: string) {
-    return this.httpGet(`/infos/${encodeURIComponent(iri)}`).pipe(
-      map(ajaxResponse => ApiResponseData.fromAjaxResponse(ajaxResponse, ListInfoResponse, this.jsonConvert)),
-      catchError(error => this.handleError(error))
-    );
-  }
-
-  /**
    * Returns the parent node if an IRI of a child node is given.
    * Returns a deleted flag and IRI if an IRI of a root node is given.
    *
@@ -162,11 +150,10 @@ export class ListsEndpointAdmin extends Endpoint {
   }
 
   /**
-   * Move child node to a certain position in a list.
-   * Parent node IRI can be the same but only if the position is different.
+   * Move child node to another position among its siblings.
    *
    * @param iri The IRI of the list node to move.
-   * @param repositionRequest The parent node IRI and the position the child node should move to.
+   * @param repositionRequest The IRI of the child node's current parent and the position the child node should move to.
    */
   repositionChildNode(iri: string, repositionRequest: RepositionChildNodeRequest) {
     return this.httpPut(
