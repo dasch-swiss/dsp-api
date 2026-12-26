@@ -2251,11 +2251,13 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
   private def filenameInner(filename: String): String =
     s""""${knoraApi}fileValueHasFilename": { "@type": "${xsd}string", "@value": "$filename" }"""
 
-  private def ingestReports(filename: String) =
+  private def ingestReports(filename: String, internalMimeType: String) =
     ZIO.serviceWithZIO[SipiServiceMock](
       _.setReturnValue(
         SipiMockMethodName.GetFileMetadataFromDspIngest,
-        ZIO.succeed(SipiServiceMock.defaultFileMetadata.copy(internalFilename = filename)),
+        ZIO.succeed(
+          SipiServiceMock.defaultFileMetadata.copy(internalFilename = filename, internalMimeType = internalMimeType),
+        ),
       ),
     )
 
@@ -2277,13 +2279,13 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
       )
     },
     test("DocumentFileValue emits base fields + optional dimX/dimY and no pageCount") {
-      ingestReports("testasset.pdf") *> runTransformStage2(
+      ingestReports("testasset.pdf", "application/pdf") *> runTransformStage2(
         fileValueJsonLd("DocumentFileValue", filenameInner("testasset.pdf")),
         expectedStage2SingleValue(
           "testFile",
           "DocumentFileValue",
           s"""knora-base:internalFilename "testasset.pdf" ;
-             |     knora-base:internalMimeType "image/jp2" ;
+             |     knora-base:internalMimeType "application/pdf" ;
              |     knora-base:originalFilename "test2.tiff" ;
              |     knora-base:originalMimeType "image/tiff" ;
              |     knora-base:dimX             512 ;
@@ -2293,13 +2295,13 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
       )
     },
     test("AudioFileValue (Other) emits base fields only — no dimX/dimY/duration/fps") {
-      ingestReports("testasset.mp3") *> runTransformStage2(
+      ingestReports("testasset.mp3", "audio/mpeg") *> runTransformStage2(
         fileValueJsonLd("AudioFileValue", filenameInner("testasset.mp3")),
         expectedStage2SingleValue(
           "testFile",
           "AudioFileValue",
           s"""knora-base:internalFilename "testasset.mp3" ;
-             |     knora-base:internalMimeType "image/jp2" ;
+             |     knora-base:internalMimeType "audio/mpeg" ;
              |     knora-base:originalFilename "test2.tiff" ;
              |     knora-base:originalMimeType "image/tiff"""".stripMargin,
           "testasset.mp3",
@@ -2631,6 +2633,18 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
             message.contains(s"The filename 'testasset.pdf' of $valueIri2 is not"),
           ),
         )
+    },
+    test("a file whose MIME type does not fit the type of the value is rejected") {
+      checkAll(Gen.fromIterable(List("StillImageFileValue", "StillImageVectorFileValue"))) { valueType =>
+        for {
+          _    <- ingestReports("testasset.mp3", "audio/mpeg")
+          exit <- runTransformStage2Failure(fileValueJsonLd(valueType, filenameInner("testasset.mp3")))
+        } yield assertTrue(
+          messageOf(exit).contains(
+            s"The file 'testasset.mp3' of $valueIri has MIME type audio/mpeg, which is not supported for $valueType.",
+          ),
+        )
+      }
     },
     test("a DDDFileValue rejects the whole batch before any other file value is fetched") {
       // Hermetic rejection: assertNoInteraction fails on any ingest call, so a message of "not yet implemented"

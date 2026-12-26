@@ -162,6 +162,8 @@ The data import also validates against shapes generated from the project ontolog
 - a value of the wrong type for its property
 - a link to a resource of the wrong class
 - a list value whose node does not exist, is a root node, or is not in the list of the property
+- a color that is not a hexadecimal color code, or an interval that starts or ends before 0 or ends before it starts
+  (the same rules as for [creating a value](../api-v2/editing-values.md#creating-a-value))
 
 ### Files
 
@@ -170,10 +172,12 @@ The data import also validates against shapes generated from the project ontolog
 - a filename that is not exactly the `internalFilename` that the upload of the file returned
 - a file that several resources of the payload use
 - a file that already belongs to another resource, also if that resource is marked as deleted
+- a file that [does not fit the type of its value](../api-v2/editing-values.md#a-file-fits-the-type-of-its-value)
 
-The error message has one line for each filename that is wrong. If there is none, it has one line for each file that breaks
-one of the other two rules, followed by the SHACL report if the data has other problems.
-The line names the resources of the payload that use the file and the existing resources that it already belongs to.
+The error message has one line for each filename that is wrong and each file that does not fit its value. If there is
+none, it has one line for each file that several resources use or that belongs to another resource, followed by the
+SHACL report if the data has other problems. The line of such a file names the resources of the payload that use it and
+the existing resources that it already belongs to.
 The placeholder `urn:dasch:placeholder` and images on an external IIIF server are exempt.
 
 ### Shared ontologies

@@ -123,6 +123,9 @@ DSP-API answers `400 Bad Request` to these requests:
 - Deleting or erasing the last value of a property that the resource class requires.
   Values that are marked as deleted do not count.
 
+A [project data import](../03-endpoints/api-v3/project-data-import.md#import-validation) fails if its payload breaks one of
+the first three rules. A project migration does not check them.
+
 Existing data does not change. To change the comment of an existing value that breaks one of these rules, correct its content
 as well. Its permissions can be changed without that.
 
