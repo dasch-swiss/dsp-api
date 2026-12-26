@@ -55,11 +55,15 @@ class ValueChecksE2ESpec extends E2EZSpec {
   private def value(property: String, valueType: String, fields: String*) =
     s""""$property": { ${(s""""@type": "knora-api:$valueType"""" +: fields).mkString(", ")} }"""
 
-  private def valueId(iri: String)                                                                        = s""""@id": "$iri""""
-  private def integer(i: String)                                                                          = s""""knora-api:intValueAsInt": $i"""
-  private def color(code: String)                                                                         = s""""knora-api:colorValueAsColor": "$code""""
-  private def filename(name: String)                                                                      = s""""knora-api:fileValueHasFilename": "$name""""
-  private def linkTo(iri: String)                                                                         = s""""knora-api:linkValueHasTargetIri": { "@id": "$iri" }"""
+  private def valueId(iri: String)           = s""""@id": "$iri""""
+  private def integer(i: String)             = s""""knora-api:intValueAsInt": $i"""
+  private def color(code: String)            = s""""knora-api:colorValueAsColor": "$code""""
+  private def filename(name: String)         = s""""knora-api:fileValueHasFilename": "$name""""
+  private def linkTo(iri: String)            = s""""knora-api:linkValueHasTargetIri": { "@id": "$iri" }"""
+  private def interval(start: Any, end: Any) =
+    s""""knora-api:intervalValueHasStart": { "@type": "xsd:decimal", "@value": "$start" },
+       |"knora-api:intervalValueHasEnd": { "@type": "xsd:decimal", "@value": "$end" }""".stripMargin
+
   private def post(json: String): ZIO[TestApiClient, Throwable, Response[Either[String, JsonLDDocument]]] =
     TestApiClient.postJsonLdDocument(uri"/v2/resources", json, anythingUser1)
 
@@ -132,6 +136,31 @@ class ValueChecksE2ESpec extends E2EZSpec {
     },
   )
 
+  private val contentSuite = suite("an interval or a color")(
+    test("must be valid when a resource or a value is created and when a value is updated") {
+      checkAll(
+        Gen.fromIterable(
+          List(
+            ("Interval", "IntervalValue", interval(1, 2), interval(2, 1)),
+            ("Interval", "IntervalValue", interval(1, 1), interval(-1, 1)),
+            ("Color", "ColorValue", color("#ff3333"), color("red")),
+          ),
+        ),
+      ) { case (name, valueType, valid, invalid) =>
+        val property = s"anything:has$name"
+        for {
+          iri      <- create(resource(thing, value(property, valueType, valid)))
+          valueIri <- readValueIri(iri, s"${anything}has$name")
+          _        <- post(resource(thing, value(property, valueType, invalid))).flatMap(_.assert400)
+          _        <- createValue(edit(iri, thing, value(property, valueType, invalid))).flatMap(_.assert400)
+          _        <-
+            updateValue(edit(iri, thing, value(property, valueType, valueId(valueIri), invalid))).flatMap(_.assert400)
+          after <- readValueIri(iri, s"${anything}has$name")
+        } yield assertTrue(after == valueIri)
+      }
+    },
+  )
+
   private def region(picture: String) =
     resource(
       "knora-api:Region",
@@ -201,6 +230,7 @@ class ValueChecksE2ESpec extends E2EZSpec {
     suite("Checks of values:")(
       requiredValueSuite,
       fileSuite,
+      contentSuite,
       deletedResourceSuite,
     )
 }

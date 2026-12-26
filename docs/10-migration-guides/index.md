@@ -112,6 +112,9 @@ For more information, see [the documentation of file values](../03-endpoints/api
 
 DSP-API answers `400 Bad Request` to these requests:
 
+- Creating or updating a color whose `knora-api:colorValueAsColor` is not a hexadecimal color code of three or six digits,
+  such as `#ff3333`.
+- Creating or updating an interval that starts or ends before 0, or ends before it starts.
 - Creating or updating a file value whose file does not fit the type of the value.
 - Deleting or erasing the last value of a property that the resource class requires.
   Values that are marked as deleted do not count.
