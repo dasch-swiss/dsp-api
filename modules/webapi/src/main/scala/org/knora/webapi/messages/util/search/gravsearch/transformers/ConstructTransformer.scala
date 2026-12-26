@@ -7,13 +7,12 @@ package org.knora.webapi.messages.util.search.gravsearch.transformers
 
 import zio.*
 
-import org.knora.webapi.messages.SmartIri
+import scala.language.strictEquality
+
 import org.knora.webapi.messages.util.search.*
-import org.knora.webapi.slice.common.service.IriConverter
-final case class ConstructTransformer(
-  inferencer: OntologyInferencer,
-  iriConverter: IriConverter,
-) {
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.search.SparqlIri
+final case class ConstructTransformer(inferencer: OntologyInferencer) {
 
   /**
    * Transforms a CONSTRUCT query, by applying opimization and inference.
@@ -23,9 +22,9 @@ final case class ConstructTransformer(
    * @return the transformed query.
    */
   def transform(
-    inputQuery: ConstructQuery,
-    limitInferenceToOntologies: Option[Set[SmartIri]] = None,
-  ): Task[ConstructQuery] =
+    inputQuery: ConstructQuery[SparqlIri],
+    limitInferenceToOntologies: Option[Set[OntologyIri]] = None,
+  ): Task[ConstructQuery[SparqlIri]] =
     for {
       patterns <- optimizeAndTransformPatterns(inputQuery.whereClause.patterns, limitInferenceToOntologies)
     } yield inputQuery.copy(whereClause = WhereClause(patterns))
@@ -36,20 +35,20 @@ final case class ConstructTransformer(
    * are introduced only by the prequery generator. Ordering for the prequery lives in `PrequeryPatternOrdering`.
    */
   private def optimizeAndTransformPatterns(
-    patterns: Seq[QueryPattern],
-    limit: Option[Set[SmartIri]],
-  ): Task[Seq[QueryPattern]] = for {
+    patterns: Seq[QueryPattern[SparqlIri]],
+    limit: Option[Set[OntologyIri]],
+  ): Task[Seq[QueryPattern[SparqlIri]]] = for {
     optimisedPatterns <-
       ZIO.attempt(SparqlTransformer.optimiseIsDeletedWithFilter(patterns))
     transformedPatterns <- ZIO.foreach(optimisedPatterns)(transformPattern(_, limit))
   } yield transformedPatterns.flatten
 
   private def transformPattern(
-    pattern: QueryPattern,
-    limit: Option[Set[SmartIri]],
-  ): Task[Seq[QueryPattern]] =
+    pattern: QueryPattern[SparqlIri],
+    limit: Option[Set[OntologyIri]],
+  ): Task[Seq[QueryPattern[SparqlIri]]] =
     pattern match {
-      case statementPattern: StatementPattern =>
+      case statementPattern: StatementPattern[SparqlIri] =>
         inferencer.transformStatementInWhere(
           statementPattern = statementPattern,
           simulateInference = true,
@@ -60,19 +59,19 @@ final case class ConstructTransformer(
       case OptionalPattern(patterns)        => transformInner(patterns, limit, OptionalPattern.apply)
       case UnionPattern(blocks)             =>
         ZIO.foreach(blocks)(optimizeAndTransformPatterns(_, limit)).map(block => Seq(UnionPattern(block)))
-      case pattern: QueryPattern => ZIO.succeed(Seq(pattern))
+      case pattern: QueryPattern[SparqlIri] => ZIO.succeed(Seq(pattern))
     }
 
-  private def transformInner[Outer <: QueryPattern](
-    inner: Seq[QueryPattern],
-    limit: Option[Set[SmartIri]],
-    outer: Seq[QueryPattern] => Outer,
+  private def transformInner[Outer <: QueryPattern[SparqlIri]](
+    inner: Seq[QueryPattern[SparqlIri]],
+    limit: Option[Set[OntologyIri]],
+    outer: Seq[QueryPattern[SparqlIri]] => Outer,
   ): Task[Seq[Outer]] =
     ZIO.foreach(inner)(transformPattern(_, limit)).map(t => Seq(outer.apply(t.flatten)))
 
 }
 
 object ConstructTransformer {
-  val layer: URLayer[OntologyInferencer & IriConverter, ConstructTransformer] =
+  val layer: URLayer[OntologyInferencer, ConstructTransformer] =
     ZLayer.fromFunction(ConstructTransformer.apply)
 }

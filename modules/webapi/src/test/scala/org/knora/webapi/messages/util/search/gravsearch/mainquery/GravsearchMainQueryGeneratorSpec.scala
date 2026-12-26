@@ -17,16 +17,13 @@ import org.knora.webapi.MarkupRendering
 import org.knora.webapi.Rendering
 import org.knora.webapi.ServeStoredXml
 import org.knora.webapi.StandoffSelection
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.rdf.SparqlSelectResult
 import org.knora.webapi.messages.util.rdf.SparqlSelectResultBody
 import org.knora.webapi.messages.util.rdf.SparqlSelectResultHeader
 import org.knora.webapi.messages.util.rdf.VariableResultsRow
-import org.knora.webapi.messages.util.search.IriRef
 import org.knora.webapi.messages.util.search.QueryVariable
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.search.TestQueryIris.toDataIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchMainQueryGeneratorSpec extends ZIOSpecDefault {
@@ -38,8 +35,6 @@ class GravsearchMainQueryGeneratorSpec extends ZIOSpecDefault {
       SparqlSelectResultHeader(Seq(mainResourceVar.variableName)),
       SparqlSelectResultBody(values.map(v => VariableResultsRow(Map(mainResourceVar.variableName -> v)))),
     )
-
-  private given StringFormatter = TestStringFormatter.instance
 
   private def canonical(query: String): String = {
     val parsed = QueryFactory.create(query)
@@ -53,9 +48,9 @@ class GravsearchMainQueryGeneratorSpec extends ZIOSpecDefault {
   private def renderMainQuery(schemaOptions: Set[Rendering]): String =
     GravsearchMainQueryGenerator
       .createMainQuery(
-        Set(IriRef(mainResourceIri.toSmartIri)),
+        Set(mainResourceIri.toDataIri),
         Set.empty,
-        Set(valueIri),
+        Set(valueIri.toDataIri),
         StandoffSelection.from(ApiV2Complex, schemaOptions),
       )
       .toSparql

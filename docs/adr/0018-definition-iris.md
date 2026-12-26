@@ -127,7 +127,6 @@ Three facts limit the design:
   `rdfs` and `owl` in a CONSTRUCT clause.
 - Callers that take the schema from an IRI must pass it separately.
 - Migrating the ontology code, and the resource and graph messages, is a restructuring (point 4), not an exchange of types.
-  While Gravsearch is not migrated, it needs the API definitions converted back to `SmartIri`.
 - `CONTEXT.md` says that the written form of a definition IRI varies, not the IRI itself, and lists individuals. The plan in
   `MODULARIZATION-PLAN.md` stays as it is.
 - What `SmartIri` offers for data IRIs (project code, resource ID, standoff index) moves to `ResourceIri`, `ValueIri` and a type

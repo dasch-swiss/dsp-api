@@ -11,38 +11,37 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.IriRef
 import org.knora.webapi.messages.util.search.QueryVariable
 import org.knora.webapi.messages.util.search.StatementPattern
 import org.knora.webapi.messages.util.search.ValuesPattern
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.search.SparqlIri
+import org.knora.webapi.slice.search.TestQueryIris.toClassRef
+import org.knora.webapi.slice.search.TestQueryIris.toPropertyRef
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class OntologyInferencerE2ESpec extends E2EZSpec {
 
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-  private val ontologyInferencer           = ZIO.serviceWithZIO[OntologyInferencer]
+  private val ontologyInferencer = ZIO.serviceWithZIO[OntologyInferencer]
 
-  private val thingIRI         = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
-  private val blueThingIRI     = "http://www.knora.org/ontology/0001/anything#BlueThing".toSmartIri
-  private val hasOtherThingIRI = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri
-  private val hasTextIRI       = "http://www.knora.org/ontology/0001/anything#hasText".toSmartIri
+  private val thingIRI         = "http://www.knora.org/ontology/0001/anything#Thing".toClassRef
+  private val blueThingIRI     = "http://www.knora.org/ontology/0001/anything#BlueThing".toClassRef
+  private val hasOtherThingIRI = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toPropertyRef
+  private val hasTextIRI       = "http://www.knora.org/ontology/0001/anything#hasText".toPropertyRef
 
   override val e2eSpec = suite("OntologyInferencer")(
     suite("transformStatementInWhere")(
       test("not simulate any RDF inference for a class, if there are no known subclasses") {
         val typeStatement = StatementPattern(
           subj = QueryVariable("foo"),
-          pred = IriRef(OntologyConstants.Rdf.Type.toSmartIri),
+          pred = IriRef(KnownIris.Rdf.Type),
           obj = IriRef(blueThingIRI),
         )
         val expectedStatements = Seq(
           StatementPattern(
             subj = QueryVariable("foo"),
-            pred = IriRef(OntologyConstants.Rdf.Type.toSmartIri),
+            pred = IriRef(KnownIris.Rdf.Type),
             obj = IriRef(blueThingIRI),
           ),
         )
@@ -56,7 +55,7 @@ class OntologyInferencerE2ESpec extends E2EZSpec {
             pred = IriRef(hasTextIRI),
             obj = QueryVariable("text"),
           )
-        val expectedStatements: Seq[StatementPattern] = Seq(
+        val expectedStatements: Seq[StatementPattern[SparqlIri]] = Seq(
           StatementPattern(
             subj = QueryVariable(variableName = "foo"),
             pred = IriRef(
@@ -72,22 +71,22 @@ class OntologyInferencerE2ESpec extends E2EZSpec {
       test("create a values pattern to simulate RDF inference for a class, if there are known subclasses") {
         val typeStatement = StatementPattern(
           subj = QueryVariable("foo"),
-          pred = IriRef(OntologyConstants.Rdf.Type.toSmartIri),
+          pred = IriRef(KnownIris.Rdf.Type),
           obj = IriRef(thingIRI),
         )
         val expected = List(
           ValuesPattern(
             QueryVariable("foo__resTypes__5e1b183d"),
             Set(
-              IriRef("http://www.knora.org/ontology/0001/something#Something".toSmartIri),
-              IriRef("http://www.knora.org/ontology/0001/anything#BlueThing".toSmartIri),
-              IriRef("http://www.knora.org/ontology/0001/anything#Thing".toSmartIri),
-              IriRef("http://www.knora.org/ontology/0001/anything#ThingWithSeqnum".toSmartIri),
+              IriRef("http://www.knora.org/ontology/0001/something#Something".toClassRef),
+              IriRef("http://www.knora.org/ontology/0001/anything#BlueThing".toClassRef),
+              IriRef("http://www.knora.org/ontology/0001/anything#Thing".toClassRef),
+              IriRef("http://www.knora.org/ontology/0001/anything#ThingWithSeqnum".toClassRef),
             ),
           ),
           StatementPattern(
             QueryVariable("foo"),
-            IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
+            IriRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toClassRef),
             QueryVariable("foo__resTypes__5e1b183d"),
           ),
         )
@@ -109,9 +108,9 @@ class OntologyInferencerE2ESpec extends E2EZSpec {
           ValuesPattern(
             QueryVariable("foo__subProp__ff4c495b"),
             Set(
-              IriRef("http://www.knora.org/ontology/0001/something#hasOtherSomething".toSmartIri),
-              IriRef("http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri),
-              IriRef("http://www.knora.org/ontology/0001/anything#hasBlueThing".toSmartIri),
+              IriRef("http://www.knora.org/ontology/0001/something#hasOtherSomething".toPropertyRef),
+              IriRef("http://www.knora.org/ontology/0001/anything#hasOtherThing".toPropertyRef),
+              IriRef("http://www.knora.org/ontology/0001/anything#hasBlueThing".toPropertyRef),
             ),
           ),
           StatementPattern(QueryVariable("foo"), QueryVariable("foo__subProp__ff4c495b"), QueryVariable("text")),

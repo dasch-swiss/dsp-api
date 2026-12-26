@@ -5,13 +5,14 @@
 
 package org.knora.webapi.messages.util.search.gravsearch.transformers
 
+import scala.language.strictEquality
+
 import dsp.errors.AssertionException
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.*
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.search.SparqlIri
 
 object SparqlTransformer {
 
@@ -23,14 +24,14 @@ object SparqlTransformer {
    * @see [[createInferenceVariable]], which does not reuse this method because it is lossy (distinct
    *      inputs can escape to the same string) and gives no `VARNAME` guarantee for any entity kind.
    */
-  def escapeEntityForVariable(entity: Entity): String = {
+  def escapeEntityForVariable(entity: Entity[SparqlIri]): String = {
     val entityStr = entity match {
       case QueryVariable(varName)       => varName
-      case IriRef(iriLiteral, _)        => iriLiteral.toOntologySchema(InternalSchema).toString
+      case IriRef(iriLiteral, _)        => iriLiteral.value
       case XsdLiteral(stringLiteral, _) => stringLiteral
       case _: LuceneQueryArgs           =>
-        throw GravsearchException(s"A text:query object cannot name a variable: ${entity.toSparql}")
-      case _ => throw GravsearchException(s"A unique variable name could not be made for ${entity.toSparql}")
+        throw GravsearchException(s"A text:query object cannot name a variable: ${entity.asText}")
+      case _ => throw GravsearchException(s"A unique variable name could not be made for ${entity.asText}")
     }
 
     entityStr
@@ -45,7 +46,7 @@ object SparqlTransformer {
    * @param propertyIri the IRI of the property whose local part will be used to form the unique name.
    * @return a unique variable.
    */
-  def createUniqueVariableNameFromEntityAndProperty(base: Entity, propertyIri: IRI): QueryVariable = {
+  def createUniqueVariableNameFromEntityAndProperty(base: Entity[SparqlIri], propertyIri: IRI): QueryVariable = {
     val propertyHashIndex = propertyIri.lastIndexOf('#')
 
     if (propertyHashIndex > 0) {
@@ -63,7 +64,10 @@ object SparqlTransformer {
    * @param baseClassIri a base class of the entity's type.
    * @return a unique variable.
    */
-  def createUniqueVariableNameForEntityAndBaseClass(base: Entity, baseClassIri: IriRef): QueryVariable =
+  def createUniqueVariableNameForEntityAndBaseClass(
+    base: Entity[SparqlIri],
+    baseClassIri: IriRef[SparqlIri],
+  ): QueryVariable =
     QueryVariable(escapeEntityForVariable(base) + "__subClassOf__" + escapeEntityForVariable(baseClassIri))
 
   /**
@@ -73,7 +77,7 @@ object SparqlTransformer {
    * @param suffix        the suffix to be appended to the base name.
    * @return a unique variable.
    */
-  def createUniqueVariableFromStatement(baseStatement: StatementPattern, suffix: String): QueryVariable =
+  def createUniqueVariableFromStatement(baseStatement: StatementPattern[SparqlIri], suffix: String): QueryVariable =
     QueryVariable(
       escapeEntityForVariable(baseStatement.subj) + "__" + escapeEntityForVariable(
         baseStatement.pred,
@@ -86,7 +90,7 @@ object SparqlTransformer {
    * @param baseStatement the statement to be used to create the variable base name.
    * @return a unique variable for a link value.
    */
-  def createUniqueVariableFromStatementForLinkValue(baseStatement: StatementPattern): QueryVariable =
+  def createUniqueVariableFromStatementForLinkValue(baseStatement: StatementPattern[SparqlIri]): QueryVariable =
     createUniqueVariableFromStatement(baseStatement, "LinkValue")
 
   /**
@@ -103,11 +107,11 @@ object SparqlTransformer {
    *                   different `VALUES` blocks that can be derived from the same statement.
    * @return a deterministic, content-derived variable.
    */
-  def createInferenceVariable(statement: StatementPattern, kind: String): QueryVariable = {
+  def createInferenceVariable(statement: StatementPattern[SparqlIri], kind: String): QueryVariable = {
     val rawBase = statement.subj match {
       case QueryVariable(varName) => varName
       case IriRef(iri, _)         =>
-        val iriStr        = iri.toIri
+        val iriStr        = iri.value
         val lastSeparator = math.max(iriStr.lastIndexOf('#'), iriStr.lastIndexOf('/'))
         if (lastSeparator >= 0) iriStr.substring(lastSeparator + 1) else iriStr
       case other => other.toSparql
@@ -124,13 +128,13 @@ object SparqlTransformer {
    * [[org.knora.webapi.messages.util.search.gravsearch.prequery.AbstractPrequeryGenerator]], so both
    * emit the same AST shape and a change to how deletion is represented lives in one place.
    */
-  def notDeletedFilter(subj: Entity): FilterNotExistsPattern =
+  def notDeletedFilter(subj: Entity[SparqlIri]): FilterNotExistsPattern[SparqlIri] =
     FilterNotExistsPattern(
       Seq(
         StatementPattern(
           subj = subj,
-          pred = IriRef(SmartIris.KnoraBase.IsDeleted),
-          obj = XsdLiteral(value = "true", datatype = SmartIris.Xsd.Boolean),
+          pred = IriRef(KnownIris.KnoraBase.IsDeleted),
+          obj = XsdLiteral(value = "true", datatype = KnownIris.Xsd.Boolean),
         ),
       ),
     )
@@ -142,21 +146,22 @@ object SparqlTransformer {
    * @param patterns the block of patterns to be optimised.
    * @return the result of the optimisation.
    */
-  def optimiseIsDeletedWithFilter(patterns: Seq[QueryPattern]): Seq[QueryPattern] = {
+  def optimiseIsDeletedWithFilter(patterns: Seq[QueryPattern[SparqlIri]]): Seq[QueryPattern[SparqlIri]] = {
     // Separate the knora-base:isDeleted statements from the rest of the block.
-    val (isDeletedPatterns: Seq[QueryPattern], otherPatterns: Seq[QueryPattern]) = patterns.partition {
-      case StatementPattern(
-            _,
-            IriRef(SmartIri(OntologyConstants.KnoraBase.IsDeleted), _),
-            XsdLiteral("false", SmartIri(OntologyConstants.Xsd.Boolean)),
-          ) =>
-        true
-      case _ => false
-    }
+    val (isDeletedPatterns: Seq[QueryPattern[SparqlIri]], otherPatterns: Seq[QueryPattern[SparqlIri]]) =
+      patterns.partition {
+        case StatementPattern(
+              _,
+              IriRef(KnownIris.KnoraBase.IsDeleted, _),
+              XsdLiteral("false", KnownIris.Xsd.Boolean),
+            ) =>
+          true
+        case _ => false
+      }
 
     // Replace the knora-base:isDeleted statements with FILTER NOT EXISTS patterns.
-    val filterPatterns: Seq[FilterNotExistsPattern] = isDeletedPatterns.collect {
-      case statementPattern: StatementPattern => notDeletedFilter(statementPattern.subj)
+    val filterPatterns: Seq[FilterNotExistsPattern[SparqlIri]] = isDeletedPatterns.collect {
+      case statementPattern: StatementPattern[SparqlIri] => notDeletedFilter(statementPattern.subj)
     }
 
     otherPatterns ++ filterPatterns

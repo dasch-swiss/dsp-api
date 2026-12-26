@@ -7,40 +7,47 @@ package org.knora.webapi.messages.util.search.gravsearch.transformers
 
 import zio.*
 
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
+import scala.language.strictEquality
+
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.transformers.SparqlTransformer.*
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.search.SparqlIri
 
 class SelectTransformer(
   simulateInference: Boolean,
   inferencer: OntologyInferencer,
   mainRes: QueryVariable,
-) extends WhereTransformer {
+) extends WhereTransformer[SparqlIri] {
 
   override def enteringUnionBlock(): Task[Unit] = ZIO.unit
 
   override def leavingUnionBlock(): Task[Unit] = ZIO.unit
 
-  override def transformFilter(filterPattern: FilterPattern): Task[Seq[QueryPattern]] = ZIO.succeed(Seq(filterPattern))
+  override def transformFilter(filterPattern: FilterPattern[SparqlIri]): Task[Seq[QueryPattern[SparqlIri]]] =
+    ZIO.succeed(Seq(filterPattern))
 
   override def transformStatementInWhere(
-    statementPattern: StatementPattern,
+    statementPattern: StatementPattern[SparqlIri],
     inputOrderBy: Seq[OrderCriterion],
-    limitInferenceToOntologies: Option[Set[SmartIri]] = None,
-  ): Task[Seq[QueryPattern]] =
+    limitInferenceToOntologies: Option[Set[OntologyIri]] = None,
+  ): Task[Seq[QueryPattern[SparqlIri]]] =
     inferencer.transformStatementInWhere(
       statementPattern = statementPattern,
       simulateInference = simulateInference,
       limitInferenceToOntologies = limitInferenceToOntologies,
     )
 
-  override def optimiseQueryPatterns(patterns: Seq[QueryPattern]): Task[Seq[QueryPattern]] =
+  override def transformOther(pattern: QueryPattern[SparqlIri]): Task[Seq[QueryPattern[SparqlIri]]] =
+    ZIO.succeed(Seq(pattern))
+
+  override def optimiseQueryPatterns(patterns: Seq[QueryPattern[SparqlIri]]): Task[Seq[QueryPattern[SparqlIri]]] =
     ZIO.attempt(optimiseIsDeletedWithFilter(patterns))
 
-  def limitToProjectPattern(projectIri: SmartIri) = StatementPattern(
+  def limitToProjectPattern(projectIri: SparqlIri) = StatementPattern(
     subj = mainRes,
-    pred = IriRef(SmartIris.KnoraBase.AttachedToProject),
+    pred = IriRef(KnownIris.KnoraBase.AttachedToProject),
     obj = IriRef(projectIri),
   )
 }

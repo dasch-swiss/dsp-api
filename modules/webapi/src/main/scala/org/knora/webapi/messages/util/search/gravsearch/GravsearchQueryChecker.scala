@@ -7,6 +7,8 @@ package org.knora.webapi.messages.util.search.gravsearch
 
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.AssertionException
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
@@ -16,6 +18,7 @@ import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchEntityTy
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionResult
 import org.knora.webapi.messages.util.search.gravsearch.types.NonPropertyTypeInfo
 import org.knora.webapi.messages.util.search.gravsearch.types.PropertyTypeInfo
+import org.knora.webapi.slice.search.QueryIri
 
 object GravsearchQueryChecker {
 
@@ -29,7 +32,7 @@ object GravsearchQueryChecker {
    * @param inConstructClause    `true` if the statement is in the CONSTRUCT clause.
    */
   def checkStatement(
-    statementPattern: StatementPattern,
+    statementPattern: StatementPattern[QueryIri],
     querySchema: ApiV2Schema,
     typeInspectionResult: GravsearchTypeInspectionResult,
     inConstructClause: Boolean = false,
@@ -37,15 +40,15 @@ object GravsearchQueryChecker {
     // Check each entity in the statement.
     for (entity <- Seq(statementPattern.subj, statementPattern.pred, statementPattern.obj)) {
       entity match {
-        case iriRef: IriRef =>
-          if (iriRef.iri.isApiV2Schema(querySchema)) iriRef.iri
-          else throw GravsearchException(s"${iriRef.toSparql} is not in the correct schema")
+        case iriRef: IriRef[QueryIri] =>
+          if (!QueryIri.isInSchema(iriRef.iri, querySchema))
+            throw GravsearchException(s"${iriRef.asText} is not in the correct schema")
 
-          if (inConstructClause && iriRef.iri.toString.contains('#')) {
-            iriRef.iri.getOntologyFromEntity.toString match {
+          if (inConstructClause && iriRef.iri.value.contains('#')) {
+            iriRef.iri.value.takeWhile(_ != '#') match {
               case OntologyConstants.Rdf.RdfOntologyIri | OntologyConstants.Rdfs.RdfsOntologyIri |
                   OntologyConstants.Owl.OwlOntologyIri =>
-                throw GravsearchException(s"${iriRef.toSparql} is not allowed in a CONSTRUCT clause")
+                throw GravsearchException(s"${iriRef.asText} is not allowed in a CONSTRUCT clause")
 
               case _ => ()
             }
@@ -57,18 +60,18 @@ object GravsearchQueryChecker {
             case Some(typeInfo: GravsearchEntityTypeInfo) =>
               typeInfo match {
                 case propertyTypeInfo: PropertyTypeInfo =>
-                  if (propertyTypeInfo.objectTypeIri.isApiV2Schema(querySchema)) propertyTypeInfo.objectTypeIri
-                  else throw GravsearchException(s"${entity.toSparql} is not in the correct schema")
+                  if (!QueryIri.isInSchema(propertyTypeInfo.objectTypeIri, querySchema))
+                    throw GravsearchException(s"${entity.asText} is not in the correct schema")
 
                 case nonPropertyTypeInfo: NonPropertyTypeInfo =>
-                  if (nonPropertyTypeInfo.typeIri.isApiV2Schema(querySchema)) nonPropertyTypeInfo.typeIri
-                  else throw GravsearchException(s"${entity.toSparql} is not in the correct schema")
+                  if (!QueryIri.isInSchema(nonPropertyTypeInfo.typeIri, querySchema))
+                    throw GravsearchException(s"${entity.asText} is not in the correct schema")
 
                   // If it's a variable that doesn't represent a property, and we're using the complex schema and the statement
                   // is in the CONSTRUCT clause, check that it refers to a resource or value.
                   if (inConstructClause && querySchema == ApiV2Complex) {
                     if (!(nonPropertyTypeInfo.isResourceType || nonPropertyTypeInfo.isValueType)) {
-                      throw GravsearchException(s"${queryVar.toSparql} is not allowed in a CONSTRUCT clause")
+                      throw GravsearchException(s"${queryVar.asText} is not allowed in a CONSTRUCT clause")
                     }
                   }
               }
@@ -76,10 +79,10 @@ object GravsearchQueryChecker {
             case None => ()
           }
 
-        case xsdLiteral: XsdLiteral =>
+        case xsdLiteral: XsdLiteral[QueryIri] =>
           val literalOK: Boolean = if (inConstructClause) {
             // The only literal allowed in the CONSTRUCT clause is the boolean object of knora-api:isMainResource .
-            if (xsdLiteral.datatype.toString == OntologyConstants.Xsd.Boolean) {
+            if (xsdLiteral.datatype.value == OntologyConstants.Xsd.Boolean) {
               isMainResourcePredicate(statementPattern.pred)
             } else {
               false
@@ -89,7 +92,7 @@ object GravsearchQueryChecker {
           }
 
           if (!literalOK) {
-            throw GravsearchException(s"Statement not allowed in CONSTRUCT clause: ${statementPattern.toSparql.trim}")
+            throw GravsearchException(s"Statement not allowed in CONSTRUCT clause: ${statementPattern.asText.trim}")
           }
 
         case _ => ()
@@ -98,9 +101,9 @@ object GravsearchQueryChecker {
 
     // Check that the predicate is allowed in a Gravsearch query.
     statementPattern.pred match {
-      case iriRef: IriRef =>
-        if (forbiddenPredicates.contains(iriRef.iri.toString)) {
-          throw GravsearchException(s"Predicate ${iriRef.iri.toSparql} cannot be used in a Gravsearch query")
+      case iriRef: IriRef[QueryIri] =>
+        if (forbiddenPredicates.contains(iriRef.iri.value)) {
+          throw GravsearchException(s"Predicate ${iriRef.asText} cannot be used in a Gravsearch query")
         }
 
       case _ => ()
@@ -115,7 +118,7 @@ object GravsearchQueryChecker {
    * @param typeInspectionResult the type inspection result.
    */
   def checkConstructClause(
-    constructClause: ConstructClause,
+    constructClause: ConstructClause[QueryIri],
     typeInspectionResult: GravsearchTypeInspectionResult,
   ): Task[Unit] =
     for {
@@ -135,10 +138,10 @@ object GravsearchQueryChecker {
            )
     } yield ()
 
-  private def isMainResourcePredicate(entity: Entity): Boolean =
+  private def isMainResourcePredicate(entity: Entity[QueryIri]): Boolean =
     entity match {
       case IriRef(iri, _) =>
-        val iriStr = iri.toString
+        val iriStr = iri.value
         iriStr == OntologyConstants.KnoraApiV2Simple.IsMainResource ||
         iriStr == OntologyConstants.KnoraApiV2Complex.IsMainResource
       case _ => false
@@ -149,11 +152,11 @@ object GravsearchQueryChecker {
    * The object must be the boolean literal `true` and the subject a variable.
    */
   private def markedMainResourceVariable(
-    statementPattern: StatementPattern,
+    statementPattern: StatementPattern[QueryIri],
   ): Either[GravsearchException, QueryVariable] =
     statementPattern.obj match {
       case XsdLiteral(value, datatype)
-          if datatype.toString == OntologyConstants.Xsd.Boolean && value.toBooleanOption.contains(true) =>
+          if datatype.value == OntologyConstants.Xsd.Boolean && value.toBooleanOption.contains(true) =>
         statementPattern.subj match {
           case queryVariable: QueryVariable => Right(queryVariable)
           case _                            => Left(GravsearchException("The subject of knora-api:isMainResource must be a variable"))
@@ -165,7 +168,7 @@ object GravsearchQueryChecker {
    * Returns the variable that the CONSTRUCT clause marks with `knora-api:isMainResource true`.
    * Exactly one such variable is required.
    */
-  def mainResourceVariable(constructClause: ConstructClause): Either[GravsearchException, QueryVariable] =
+  def mainResourceVariable(constructClause: ConstructClause[QueryIri]): Either[GravsearchException, QueryVariable] =
     constructClause.statements
       .filter(statementPattern => isMainResourcePredicate(statementPattern.pred))
       .map(markedMainResourceVariable)
@@ -179,19 +182,14 @@ object GravsearchQueryChecker {
         else Right(vars.head)
       }
 
-  // Not QueryTraverser.visitWherePatterns: it does not descend into GroupPattern, SubSelectPattern or GraphPattern,
-  // so it would let a nested statement through.
-  private def containsMainResourceStatement(patterns: Seq[QueryPattern]): Boolean =
+  private def containsMainResourceStatement(patterns: Seq[QueryPattern[QueryIri]]): Boolean =
     patterns.exists {
-      case statementPattern: StatementPattern                   => isMainResourcePredicate(statementPattern.pred)
-      case GraphPattern(_, statementPattern)                    => isMainResourcePredicate(statementPattern.pred)
-      case UnionPattern(blocks)                                 => blocks.exists(containsMainResourceStatement)
-      case OptionalPattern(nested)                              => containsMainResourceStatement(nested)
-      case FilterNotExistsPattern(nested)                       => containsMainResourceStatement(nested)
-      case MinusPattern(nested)                                 => containsMainResourceStatement(nested)
-      case GroupPattern(nested)                                 => containsMainResourceStatement(nested)
-      case SubSelectPattern(_, nested)                          => containsMainResourceStatement(nested)
-      case _: FilterPattern | _: BindPattern | _: ValuesPattern => false
+      case statementPattern: StatementPattern[QueryIri]          => isMainResourcePredicate(statementPattern.pred)
+      case UnionPattern(blocks)                                  => blocks.exists(containsMainResourceStatement)
+      case OptionalPattern(nested)                               => containsMainResourceStatement(nested)
+      case FilterNotExistsPattern(nested)                        => containsMainResourceStatement(nested)
+      case MinusPattern(nested)                                  => containsMainResourceStatement(nested)
+      case _: FilterPattern[QueryIri] | _: BindPattern[QueryIri] => false
     }
 
   /**
@@ -200,15 +198,16 @@ object GravsearchQueryChecker {
    * WHERE clause and marks the same variable as the CONSTRUCT clause; any other use is rejected.
    */
   def removeMainResourceStatementsFromWhereClause(
-    query: ConstructQuery,
-  ): Either[GravsearchException, ConstructQuery] = {
+    query: ConstructQuery[QueryIri],
+  ): Either[GravsearchException, ConstructQuery[QueryIri]] = {
     val topLevelStatements = query.whereClause.patterns.collect {
-      case statementPattern: StatementPattern if isMainResourcePredicate(statementPattern.pred) => statementPattern
+      case statementPattern: StatementPattern[QueryIri] if isMainResourcePredicate(statementPattern.pred) =>
+        statementPattern
     }
     val otherPatterns = query.whereClause.patterns.filterNot(topLevelStatements.contains)
 
     def checkMarksSameVariable(constructVariable: QueryVariable)(
-      statementPattern: StatementPattern,
+      statementPattern: StatementPattern[QueryIri],
     ): Option[GravsearchException] =
       markedMainResourceVariable(statementPattern) match {
         case Left(error)                                                => Some(error)
@@ -216,8 +215,8 @@ object GravsearchQueryChecker {
         case Right(whereVariable)                                       =>
           Some(
             GravsearchException(
-              s"knora-api:isMainResource in the WHERE clause marks ${whereVariable.toSparql}, " +
-                s"but the CONSTRUCT clause marks ${constructVariable.toSparql} as the main resource",
+              s"knora-api:isMainResource in the WHERE clause marks ${whereVariable.asText}, " +
+                s"but the CONSTRUCT clause marks ${constructVariable.asText} as the main resource",
             ),
           )
       }

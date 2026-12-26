@@ -5,17 +5,19 @@
 
 package org.knora.webapi.messages.util.search.gravsearch.mainquery
 
+import scala.language.strictEquality
+
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.ErrorHandlingMap
 import org.knora.webapi.messages.util.rdf.SparqlSelectResult
 import org.knora.webapi.messages.util.rdf.VariableResultsRow
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.prequery.GravsearchToPrequeryTransformer
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.DataIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.search.SparqlIri
 
 object GravsearchMainQueryGenerator {
 
@@ -229,57 +231,57 @@ object GravsearchMainQueryGenerator {
    * @return the main [[ConstructQuery]] query to be executed.
    */
   def createMainQuery(
-    mainResourceIris: Set[IriRef],
-    dependentResourceIris: Set[IriRef],
-    valueObjectIris: Set[IRI],
+    mainResourceIris: Set[DataIri],
+    dependentResourceIris: Set[SparqlIri],
+    valueObjectIris: Set[DataIri],
     standoffSelection: StandoffSelection,
-  )(implicit stringFormatter: StringFormatter): ConstructQuery = {
+  ): ConstructQuery[SparqlIri] = {
     import GravsearchConstants.*
 
     // WHERE patterns for the main resource variable: check that main resource is a knora-base:Resource and that it is not marked as deleted
-    val wherePatternsForMainResource = Seq(
+    val wherePatternsForMainResource: Seq[QueryPattern[SparqlIri]] = Seq(
       ValuesPattern(
         mainResourceVar,
-        mainResourceIris,
+        mainResourceIris.map(IriRef(_)),
       ), // a ValuePattern that binds the main resources' IRIs to the main resource variable
       StatementPattern(
         subj = mainResourceVar,
-        pred = IriRef(SmartIris.Rdf.Type),
-        obj = IriRef(SmartIris.KnoraBase.Resource),
+        pred = IriRef(KnownIris.Rdf.Type),
+        obj = IriRef(KnownIris.KnoraBase.Resource),
       ),
       StatementPattern(
         subj = mainResourceVar,
-        pred = IriRef(SmartIris.KnoraBase.IsDeleted),
-        obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
+        pred = IriRef(KnownIris.KnoraBase.IsDeleted),
+        obj = XsdLiteral(value = "false", datatype = KnownIris.Xsd.Boolean),
       ),
     )
 
     // mark main resource variable in CONSTRUCT clause
-    val constructPatternsForMainResource = Seq(
+    val constructPatternsForMainResource: Seq[StatementPattern[SparqlIri]] = Seq(
       StatementPattern(
         subj = mainResourceVar,
-        pred = IriRef(SmartIris.KnoraBase.IsMainResource),
-        obj = XsdLiteral(value = "true", datatype = SmartIris.Xsd.Boolean),
+        pred = IriRef(KnownIris.KnoraBase.IsMainResource),
+        obj = XsdLiteral(value = "true", datatype = KnownIris.Xsd.Boolean),
       ),
     )
 
     // since a CONSTRUCT query returns a flat list of triples, we can handle main and dependent resources in the same way
 
     // WHERE patterns for direct statements about the main resource and dependent resources
-    val wherePatternsForMainAndDependentResources = Seq(
+    val wherePatternsForMainAndDependentResources: Seq[QueryPattern[SparqlIri]] = Seq(
       ValuesPattern(
         mainAndDependentResourceVar,
-        mainResourceIris ++ dependentResourceIris,
+        (dependentResourceIris ++ mainResourceIris).map(IriRef(_)),
       ), // a ValuePattern that binds the main and dependent resources' IRIs to a variable
       StatementPattern(
         subj = mainAndDependentResourceVar,
-        pred = IriRef(SmartIris.Rdf.Type),
-        obj = IriRef(SmartIris.KnoraBase.Resource),
+        pred = IriRef(KnownIris.Rdf.Type),
+        obj = IriRef(KnownIris.KnoraBase.Resource),
       ),
       StatementPattern(
         subj = mainAndDependentResourceVar,
-        pred = IriRef(SmartIris.KnoraBase.IsDeleted),
-        obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
+        pred = IriRef(KnownIris.KnoraBase.IsDeleted),
+        obj = XsdLiteral(value = "false", datatype = KnownIris.Xsd.Boolean),
       ),
       StatementPattern(
         subj = mainAndDependentResourceVar,
@@ -289,11 +291,11 @@ object GravsearchMainQueryGenerator {
     )
 
     // mark main and dependent resources as a knora-base:Resource in CONSTRUCT clause and return direct assertions about all resources
-    val constructPatternsForMainAndDependentResources = Seq(
+    val constructPatternsForMainAndDependentResources: Seq[StatementPattern[SparqlIri]] = Seq(
       StatementPattern(
         subj = mainAndDependentResourceVar,
-        pred = IriRef(SmartIris.Rdf.Type),
-        obj = IriRef(SmartIris.KnoraBase.Resource),
+        pred = IriRef(KnownIris.Rdf.Type),
+        obj = IriRef(KnownIris.KnoraBase.Resource),
       ),
       StatementPattern(
         subj = mainAndDependentResourceVar,
@@ -306,15 +308,15 @@ object GravsearchMainQueryGenerator {
       // value objects are to be queried
 
       val mainAndDependentResourcesValueObjectsValuePattern =
-        ValuesPattern(mainAndDependentResourceValueObject, valueObjectIris.map(iri => IriRef(iri.toSmartIri)))
+        ValuesPattern(mainAndDependentResourceValueObject, valueObjectIris.map(iri => IriRef(iri)))
 
       // WHERE patterns for statements about the main and dependent resources' values,
       // not including standoff markup in text values
-      val wherePatternsForMainAndDependentResourcesValues = Seq(
+      val wherePatternsForMainAndDependentResourcesValues: Seq[QueryPattern[SparqlIri]] = Seq(
         mainAndDependentResourcesValueObjectsValuePattern,
         StatementPattern(
           subj = mainAndDependentResourceVar,
-          pred = IriRef(SmartIris.KnoraBase.HasValue),
+          pred = IriRef(KnownIris.KnoraBase.HasValue),
           obj = mainAndDependentResourceValueObject,
         ),
         StatementPattern(
@@ -324,8 +326,8 @@ object GravsearchMainQueryGenerator {
         ),
         StatementPattern(
           subj = mainAndDependentResourceValueObject,
-          pred = IriRef(SmartIris.KnoraBase.IsDeleted),
-          obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
+          pred = IriRef(KnownIris.KnoraBase.IsDeleted),
+          obj = XsdLiteral(value = "false", datatype = KnownIris.Xsd.Boolean),
         ),
         StatementPattern(
           subj = mainAndDependentResourceValueObject,
@@ -336,16 +338,16 @@ object GravsearchMainQueryGenerator {
           CompareExpression(
             leftArg = mainAndDependentResourceValueObjectProp,
             operator = CompareExpressionOperator.NOT_EQUALS,
-            rightArg = IriRef(SmartIris.KnoraBase.ValueHasStandoff),
+            rightArg = IriRef(KnownIris.KnoraBase.ValueHasStandoff),
           ),
         ),
       )
 
       // return assertions about the main and dependent resources' values in CONSTRUCT clause
-      val constructPatternsForMainAndDependentResourcesValues = Seq(
+      val constructPatternsForMainAndDependentResourcesValues: Seq[StatementPattern[SparqlIri]] = Seq(
         StatementPattern(
           subj = mainAndDependentResourceVar,
-          pred = IriRef(SmartIris.KnoraBase.HasValue),
+          pred = IriRef(KnownIris.KnoraBase.HasValue),
           obj = mainAndDependentResourceValueObject,
         ),
         StatementPattern(
@@ -361,26 +363,26 @@ object GravsearchMainQueryGenerator {
       )
 
       // WHERE patterns for querying the first page of standoff in each text value
-      val wherePatternsForStandoff: Seq[QueryPattern] = if (standoffSelection.loadsStandoff) {
+      val wherePatternsForStandoff: Seq[QueryPattern[SparqlIri]] = if (standoffSelection.loadsStandoff) {
         Seq(
           mainAndDependentResourcesValueObjectsValuePattern,
         ) ++ StandoffLink.patterns(standoffSelection, mainAndDependentResourceValueObject, standoffNodeVar) ++ Seq(
           StatementPattern(subj = standoffNodeVar, pred = standoffPropVar, obj = standoffValueVar),
           StatementPattern(
             subj = standoffNodeVar,
-            pred = IriRef(SmartIris.KnoraBase.StandoffTagHasStartIndex),
+            pred = IriRef(KnownIris.KnoraBase.StandoffTagHasStartIndex),
             obj = standoffStartIndexVar,
           ),
           OptionalPattern(
             Seq(
               StatementPattern(
                 subj = standoffNodeVar,
-                pred = IriRef(SmartIris.KnoraBase.StandoffTagHasInternalReference),
+                pred = IriRef(KnownIris.KnoraBase.StandoffTagHasInternalReference),
                 obj = targetStandoffTagVar,
               ),
               StatementPattern(
                 subj = targetStandoffTagVar,
-                pred = IriRef(SmartIris.KnoraBase.StandoffTagHasOriginalXMLID),
+                pred = IriRef(KnownIris.KnoraBase.StandoffTagHasOriginalXMLID),
                 obj = targetOriginalXMLIDVar,
               ),
             ),
@@ -389,31 +391,31 @@ object GravsearchMainQueryGenerator {
             CompareExpression(
               leftArg = standoffStartIndexVar,
               operator = CompareExpressionOperator.GREATER_THAN_OR_EQUAL_TO,
-              rightArg = XsdLiteral(value = "0", datatype = SmartIris.Xsd.Integer),
+              rightArg = XsdLiteral(value = "0", datatype = KnownIris.Xsd.Integer),
             ),
           ),
         )
       } else {
-        Seq.empty[QueryPattern]
+        Seq.empty[QueryPattern[SparqlIri]]
       }
 
       // return standoff assertions
-      val constructPatternsForStandoff: Seq[StatementPattern] = if (standoffSelection.loadsStandoff) {
+      val constructPatternsForStandoff: Seq[StatementPattern[SparqlIri]] = if (standoffSelection.loadsStandoff) {
         Seq(
           StatementPattern(
             subj = mainAndDependentResourceValueObject,
-            pred = IriRef(SmartIris.KnoraBase.ValueHasStandoff),
+            pred = IriRef(KnownIris.KnoraBase.ValueHasStandoff),
             obj = standoffNodeVar,
           ),
           StatementPattern(subj = standoffNodeVar, pred = standoffPropVar, obj = standoffValueVar),
           StatementPattern(
             subj = standoffNodeVar,
-            pred = IriRef(SmartIris.KnoraBase.TargetHasOriginalXMLID),
+            pred = IriRef(KnownIris.KnoraBase.TargetHasOriginalXMLID),
             obj = targetOriginalXMLIDVar,
           ),
         )
       } else {
-        Seq.empty[StatementPattern]
+        Seq.empty[StatementPattern[SparqlIri]]
       }
 
       ConstructQuery(

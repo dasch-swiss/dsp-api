@@ -5,8 +5,9 @@
 
 package org.knora.webapi.messages.util.search.gravsearch.prequery
 
+import scala.language.strictEquality
+
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.prequery.RemoveEntitiesInferredFromProperty.removeEntitiesInferredFromProperty
 import org.knora.webapi.messages.util.search.gravsearch.prequery.RemoveRedundantKnoraApiResource.removeRedundantKnoraApiResource
@@ -14,6 +15,7 @@ import org.knora.webapi.messages.util.search.gravsearch.prequery.StatementsFirst
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionResult
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil
 import org.knora.webapi.messages.util.search.gravsearch.types.TypeableEntity
+import org.knora.webapi.slice.search.QueryIri
 
 /**
  * A feature factory that constructs Gravsearch query optimisation algorithms.
@@ -21,9 +23,9 @@ import org.knora.webapi.messages.util.search.gravsearch.types.TypeableEntity
 object GravsearchQueryOptimisation {
 
   def optimiseQueryPatterns(
-    patterns: Seq[QueryPattern],
+    patterns: Seq[QueryPattern[QueryIri]],
     typeInspectionResult: GravsearchTypeInspectionResult,
-  ): Seq[QueryPattern] = {
+  ): Seq[QueryPattern[QueryIri]] = {
     val removedRedundant = removeRedundantKnoraApiResource(patterns)
     val removedEntities  = removeEntitiesInferredFromProperty(removedRedundant, typeInspectionResult)
     val result           = statementsFirst(removedEntities)
@@ -40,13 +42,13 @@ private object RemoveRedundantKnoraApiResource {
   /**
    * If the specified statement has rdf:type with an IRI as object, returns that IRI, otherwise None.
    */
-  private def getObjOfRdfType(statementPattern: StatementPattern): Option[SmartIri] =
+  private def getObjOfRdfType(statementPattern: StatementPattern[QueryIri]): Option[QueryIri] =
     statementPattern.pred match {
-      case predicateIriRef: IriRef =>
-        if (predicateIriRef.iri.toString == OntologyConstants.Rdf.Type) {
+      case predicateIriRef: IriRef[QueryIri] =>
+        if (predicateIriRef.iri.value == OntologyConstants.Rdf.Type) {
           statementPattern.obj match {
-            case iriRef: IriRef => Some(iriRef.iri)
-            case _              => None
+            case iriRef: IriRef[QueryIri] => Some(iriRef.iri)
+            case _                        => None
           }
         } else {
           None
@@ -55,15 +57,15 @@ private object RemoveRedundantKnoraApiResource {
       case _ => None
     }
 
-  def removeRedundantKnoraApiResource(patterns: Seq[QueryPattern]): Seq[QueryPattern] = {
+  def removeRedundantKnoraApiResource(patterns: Seq[QueryPattern[QueryIri]]): Seq[QueryPattern[QueryIri]] = {
     // Make a Set of subjects that have rdf:type statements whose objects are not knora-api:Resource.
-    val rdfTypesBySubj: Set[Entity] = patterns
-      .foldLeft(Set.empty[Entity]) { case (acc, queryPattern: QueryPattern) =>
+    val rdfTypesBySubj: Set[Entity[QueryIri]] = patterns
+      .foldLeft(Set.empty[Entity[QueryIri]]) { case (acc, queryPattern: QueryPattern[QueryIri]) =>
         queryPattern match {
-          case statementPattern: StatementPattern =>
+          case statementPattern: StatementPattern[QueryIri] =>
             getObjOfRdfType(statementPattern) match {
               case Some(typeIri) =>
-                if (!OntologyConstants.KnoraApi.KnoraApiV2ResourceIris.contains(typeIri.toString)) {
+                if (!OntologyConstants.KnoraApi.KnoraApiV2ResourceIris.contains(typeIri.value)) {
                   acc + statementPattern.subj
                 } else {
                   acc
@@ -77,13 +79,13 @@ private object RemoveRedundantKnoraApiResource {
       }
 
     patterns.filterNot {
-      case statementPattern: StatementPattern =>
+      case statementPattern: StatementPattern[QueryIri] =>
         // If this statement has rdf:type knora-api:Resource, and we also have another rdf:type statement
         // with the same subject and a different type, remove this statement.
         getObjOfRdfType(statementPattern) match {
           case Some(typeIri) =>
             OntologyConstants.KnoraApi.KnoraApiV2ResourceIris
-              .contains(typeIri.toString) && rdfTypesBySubj.contains(statementPattern.subj)
+              .contains(typeIri.value) && rdfTypesBySubj.contains(statementPattern.subj)
 
           case None => false
         }
@@ -102,16 +104,16 @@ private object RemoveRedundantKnoraApiResource {
 private object RemoveEntitiesInferredFromProperty {
 
   def removeEntitiesInferredFromProperty(
-    patterns: Seq[QueryPattern],
+    patterns: Seq[QueryPattern[QueryIri]],
     typeInspectionResult: GravsearchTypeInspectionResult,
-  ): Seq[QueryPattern] = {
+  ): Seq[QueryPattern[QueryIri]] = {
 
     // Collect all entities which are used as subject or object of an OptionalPattern.
-    val optionalEntities: Seq[TypeableEntity] = patterns.collect { case optionalPattern: OptionalPattern =>
+    val optionalEntities: Seq[TypeableEntity] = patterns.collect { case optionalPattern: OptionalPattern[QueryIri] =>
       optionalPattern
     }.flatMap {
       _.patterns.flatMap {
-        case pattern: StatementPattern =>
+        case pattern: StatementPattern[QueryIri] =>
           GravsearchTypeInspectionUtil.maybeTypeableEntity(pattern.subj) ++ GravsearchTypeInspectionUtil
             .maybeTypeableEntity(pattern.obj)
 
@@ -122,12 +124,12 @@ private object RemoveEntitiesInferredFromProperty {
     // Remove statements whose predicate is rdf:type, type of subject is inferred from a property,
     // and the subject is not in optionalEntities.
     patterns.filterNot {
-      case statementPattern: StatementPattern =>
+      case statementPattern: StatementPattern[QueryIri] =>
         // Is the predicate an IRI?
         statementPattern.pred match {
-          case predicateIriRef: IriRef =>
+          case predicateIriRef: IriRef[QueryIri] =>
             // Yes. Is this an rdf:type statement?
-            if (predicateIriRef.iri.toString == OntologyConstants.Rdf.Type) {
+            if (predicateIriRef.iri.value == OntologyConstants.Rdf.Type) {
               // Yes. Is the subject a typeable entity?
               val subjectAsTypeableEntity: Option[TypeableEntity] =
                 GravsearchTypeInspectionUtil.maybeTypeableEntity(statementPattern.subj)
@@ -183,22 +185,22 @@ private object RemoveEntitiesInferredFromProperty {
  */
 private object StatementsFirst {
 
-  def statementsFirst(patterns: Seq[QueryPattern]): Seq[QueryPattern] = {
+  def statementsFirst(patterns: Seq[QueryPattern[QueryIri]]): Seq[QueryPattern[QueryIri]] = {
     val (statementPatterns, otherPatterns) = patterns.partition {
-      case _: StatementPattern => true
-      case _                   => false
+      case _: StatementPattern[QueryIri] => true
+      case _                             => false
     }
 
     val sortedOtherPatterns = otherPatterns.map {
-      case unionPattern: UnionPattern =>
+      case unionPattern: UnionPattern[QueryIri] =>
         UnionPattern(unionPattern.blocks.map(statementsFirst))
-      case optionalPattern: OptionalPattern =>
+      case optionalPattern: OptionalPattern[QueryIri] =>
         OptionalPattern(statementsFirst(optionalPattern.patterns))
-      case minusPattern: MinusPattern =>
+      case minusPattern: MinusPattern[QueryIri] =>
         MinusPattern(statementsFirst(minusPattern.patterns))
-      case filterNotExistsPattern: FilterNotExistsPattern =>
+      case filterNotExistsPattern: FilterNotExistsPattern[QueryIri] =>
         FilterNotExistsPattern(statementsFirst(filterNotExistsPattern.patterns))
-      case pattern: QueryPattern => pattern
+      case pattern: QueryPattern[QueryIri] => pattern
     }
 
     statementPatterns ++ sortedOtherPatterns

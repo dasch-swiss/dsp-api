@@ -7,18 +7,22 @@ package org.knora.webapi.messages.util.search
 
 import zio.*
 
+import scala.language.strictEquality
+
+import dsp.errors.AssertionException
 import dsp.errors.GravsearchOptimizationException
-import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.search.gravsearch.prequery.AbstractPrequeryGenerator
 import org.knora.webapi.messages.util.search.gravsearch.transformers.PrequeryPatternOrdering
 import org.knora.webapi.messages.util.search.gravsearch.transformers.SelectTransformer
+import org.knora.webapi.messages.util.search.gravsearch.transformers.SparqlIriTranslation
 import org.knora.webapi.messages.util.search.gravsearch.transformers.WhereTransformer
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
+import org.knora.webapi.slice.common.Value.StringValue
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.search.QueryIri
+import org.knora.webapi.slice.search.SparqlIri
 
 /**
  * A trait for classes that visit statements and filters in WHERE clauses, accumulating some result.
@@ -34,7 +38,7 @@ trait WhereVisitor[Acc] {
    * @param acc              the accumulator.
    * @return the accumulator.
    */
-  def visitStatementInWhere(statementPattern: StatementPattern, acc: Acc): Acc
+  def visitStatementInWhere(statementPattern: StatementPattern[QueryIri], acc: Acc): Acc
 
   /**
    * Visits a FILTER in a WHERE clause.
@@ -43,7 +47,7 @@ trait WhereVisitor[Acc] {
    * @param acc           the accumulator.
    * @return the accumulator.
    */
-  def visitFilter(filterPattern: FilterPattern, acc: Acc): Acc
+  def visitFilter(filterPattern: FilterPattern[QueryIri], acc: Acc): Acc
 }
 
 /**
@@ -54,14 +58,14 @@ trait WhereVisitor[Acc] {
  * @param orderBy           the ORDER BY criteria.
  */
 case class TransformedOrderBy(
-  statementPatterns: Seq[StatementPattern] = Vector.empty[StatementPattern],
+  statementPatterns: Seq[StatementPattern[SparqlIri]] = Vector.empty,
   orderBy: Seq[OrderCriterion] = Vector.empty[OrderCriterion],
 )
 
 /**
  * Assists in the transformation of CONSTRUCT queries by traversing the query, delegating work to a [[AbstractPrequeryGenerator]].
  */
-final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
+final class QueryTraverser {
 
   /**
    * Traverses a WHERE clause, delegating transformation tasks to a [[WhereTransformer]], and returns the transformed query patterns.
@@ -72,28 +76,28 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
    * @param limitInferenceToOntologies a set of ontology IRIs, to which the simulated inference will be limited. If `None`, all possible inference will be done.
    * @return the transformed query patterns.
    */
-  private def transformWherePatterns(
-    patterns: Seq[QueryPattern],
+  private def transformWherePatterns[I <: StringValue](
+    patterns: Seq[QueryPattern[I]],
     inputOrderBy: Seq[OrderCriterion],
-    whereTransformer: WhereTransformer,
-    limitInferenceToOntologies: Option[Set[SmartIri]],
-  ): Task[Seq[QueryPattern]] =
+    whereTransformer: WhereTransformer[I],
+    limitInferenceToOntologies: Option[Set[OntologyIri]],
+  ): Task[Seq[QueryPattern[SparqlIri]]] =
     for {
       // Optimization has to be called before WhereTransformer.transformStatementInWhere,
       // because optimisation might remove statements that would otherwise be expanded by transformStatementInWhere.
       optimisedPatterns   <- whereTransformer.optimiseQueryPatterns(patterns)
       transformedPatterns <- ZIO.foreach(optimisedPatterns) {
-                               case statementPattern: StatementPattern =>
+                               case statementPattern: StatementPattern[I] =>
                                  whereTransformer.transformStatementInWhere(
                                    statementPattern = statementPattern,
                                    inputOrderBy = inputOrderBy,
                                    limitInferenceToOntologies = limitInferenceToOntologies,
                                  )
 
-                               case filterPattern: FilterPattern =>
+                               case filterPattern: FilterPattern[I] =>
                                  whereTransformer.transformFilter(filterPattern)
 
-                               case filterNotExistsPattern: FilterNotExistsPattern =>
+                               case filterNotExistsPattern: FilterNotExistsPattern[I] =>
                                  transformWherePatterns(
                                    patterns = filterNotExistsPattern.patterns,
                                    whereTransformer = whereTransformer,
@@ -101,7 +105,7 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
                                    limitInferenceToOntologies = limitInferenceToOntologies,
                                  ).map(patterns => Seq(FilterNotExistsPattern(patterns)))
 
-                               case minusPattern: MinusPattern =>
+                               case minusPattern: MinusPattern[I] =>
                                  transformWherePatterns(
                                    patterns = minusPattern.patterns,
                                    whereTransformer = whereTransformer,
@@ -109,7 +113,7 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
                                    limitInferenceToOntologies = limitInferenceToOntologies,
                                  ).map(patterns => Seq(MinusPattern(patterns)))
 
-                               case optionalPattern: OptionalPattern =>
+                               case optionalPattern: OptionalPattern[I] =>
                                  transformWherePatterns(
                                    patterns = optionalPattern.patterns,
                                    whereTransformer = whereTransformer,
@@ -117,9 +121,9 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
                                    limitInferenceToOntologies = limitInferenceToOntologies,
                                  ).map(patterns => Seq(OptionalPattern(patterns)))
 
-                               case unionPattern: UnionPattern =>
-                                 val transformedBlocks: Seq[Task[Seq[QueryPattern]]] = unionPattern.blocks.map {
-                                   (blockPatterns: Seq[QueryPattern]) =>
+                               case unionPattern: UnionPattern[I] =>
+                                 val transformedBlocks: Seq[Task[Seq[QueryPattern[SparqlIri]]]] =
+                                   unionPattern.blocks.map { (blockPatterns: Seq[QueryPattern[I]]) =>
                                      whereTransformer
                                        .enteringUnionBlock()
                                        .zipRight(
@@ -133,17 +137,12 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
                                        .zipLeft(
                                          whereTransformer.leavingUnionBlock(),
                                        )
-                                 }
+                                   }
                                  ZIO.collectAll(transformedBlocks).map(blocks => Seq(UnionPattern(blocks)))
 
-                               case valuesPattern: ValuesPattern => ZIO.succeed(Seq(valuesPattern))
-
-                               case bindPattern: BindPattern => ZIO.succeed(Seq(bindPattern))
-
-                               // Opaque: rendered verbatim, never optimised or inference-expanded.
-                               case groupPattern: GroupPattern  => ZIO.succeed(Seq(groupPattern))
-                               case subSelect: SubSelectPattern => ZIO.succeed(Seq(subSelect))
-                               case graph: GraphPattern         => ZIO.succeed(Seq(graph))
+                               case other: (BindPattern[I] | ValuesPattern | GroupPattern | SubSelectPattern |
+                                     GraphPattern) =>
+                                 whereTransformer.transformOther(other)
                              }
     } yield transformedPatterns.flatten
 
@@ -156,37 +155,41 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
    * @tparam Acc the type of the accumulator.
    * @return the accumulator.
    */
-  def visitWherePatterns[Acc](patterns: Seq[QueryPattern], whereVisitor: WhereVisitor[Acc], initialAcc: Acc): Acc =
+  def visitWherePatterns[Acc](
+    patterns: Seq[QueryPattern[QueryIri]],
+    whereVisitor: WhereVisitor[Acc],
+    initialAcc: Acc,
+  ): Acc =
     patterns.foldLeft(initialAcc) {
-      case (acc, statementPattern: StatementPattern) =>
+      case (acc, statementPattern: StatementPattern[QueryIri]) =>
         whereVisitor.visitStatementInWhere(statementPattern, acc)
 
-      case (acc, filterPattern: FilterPattern) =>
+      case (acc, filterPattern: FilterPattern[QueryIri]) =>
         whereVisitor.visitFilter(filterPattern, acc)
 
-      case (acc, filterNotExistsPattern: FilterNotExistsPattern) =>
+      case (acc, filterNotExistsPattern: FilterNotExistsPattern[QueryIri]) =>
         visitWherePatterns(
           patterns = filterNotExistsPattern.patterns,
           whereVisitor = whereVisitor,
           initialAcc = acc,
         )
 
-      case (acc, minusPattern: MinusPattern) =>
+      case (acc, minusPattern: MinusPattern[QueryIri]) =>
         visitWherePatterns(
           patterns = minusPattern.patterns,
           whereVisitor = whereVisitor,
           initialAcc = acc,
         )
 
-      case (acc, optionalPattern: OptionalPattern) =>
+      case (acc, optionalPattern: OptionalPattern[QueryIri]) =>
         visitWherePatterns(
           patterns = optionalPattern.patterns,
           whereVisitor = whereVisitor,
           initialAcc = acc,
         )
 
-      case (acc, unionPattern: UnionPattern) =>
-        unionPattern.blocks.foldLeft(acc) { case (unionAcc, blockPatterns: Seq[QueryPattern]) =>
+      case (acc, unionPattern: UnionPattern[QueryIri]) =>
+        unionPattern.blocks.foldLeft(acc) { case (unionAcc, blockPatterns: Seq[QueryPattern[QueryIri]]) =>
           visitWherePatterns(
             patterns = blockPatterns,
             whereVisitor = whereVisitor,
@@ -206,20 +209,17 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
    * @param query the input query.
    * @return the [[StatementPattern]] containing the type definition, if one is found; None otherwise.
    */
-  private def findMainResourceType(query: ConstructQuery): Option[StatementPattern] =
-    for {
-      mainResourceTypeStatement <-
-        query.whereClause.patterns.collectFirst {
-          case stmt @ StatementPattern(QueryVariable(_), IriRef(pred, _), obj: IriRef)
-              if pred.toIri == OntologyConstants.Rdf.Type &&
-                obj.iri.toOntologySchema(InternalSchema).toIri != OntologyConstants.KnoraBase.Resource =>
-            stmt.copy(obj = obj.copy(iri = obj.iri.toOntologySchema(InternalSchema)))
-        }.orElse(query.whereClause.patterns.collectFirst {
-          case stmt @ StatementPattern(QueryVariable(_), IriRef(pred, _), obj: IriRef)
-              if pred.toIri == OntologyConstants.Rdf.Type =>
-            stmt.copy(obj = obj.copy(iri = obj.iri.toOntologySchema(InternalSchema)))
-        })
-    } yield mainResourceTypeStatement
+  private def findMainResourceType(query: ConstructQuery[QueryIri]): Option[StatementPattern[SparqlIri]] = {
+    val typeStatements = query.whereClause.patterns.collect {
+      case statement @ StatementPattern(QueryVariable(_), IriRef(pred, _), IriRef(_, _))
+          if pred.value == OntologyConstants.Rdf.Type =>
+        SparqlIriTranslation.toSparqlIris(statement)
+    }
+    typeStatements.find {
+      case StatementPattern(_, _, IriRef(iri, _)) => iri.value != OntologyConstants.KnoraBase.Resource
+      case _                                      => false
+    }.orElse(typeStatements.headOption)
+  }
 
   /**
    * Ensures that the query contains at least one pattern that is not a negation pattern (MINUS or FILTER NOT EXISTS).
@@ -230,9 +230,9 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
    * @return succeeds with a sequence of [[QueryPattern]]s or fails with a [[GravsearchOptimizationException]].
    */
   private def ensureNotOnlyNegationPatterns(
-    patterns: Seq[QueryPattern],
-    inputQuery: ConstructQuery,
-  ): Task[Seq[QueryPattern]] =
+    patterns: Seq[QueryPattern[SparqlIri]],
+    inputQuery: ConstructQuery[QueryIri],
+  ): Task[Seq[QueryPattern[SparqlIri]]] =
     patterns match {
       case MinusPattern(_) +: Nil =>
         ZIO
@@ -240,13 +240,13 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
           .mapBoth(
             _ =>
               GravsearchOptimizationException(
-                s"Query consisted only of a MINUS pattern after optimization, which always returns empty results. Query: ${inputQuery.toSparql}",
+                s"Query consisted only of a MINUS pattern after optimization, which always returns empty results. Query: ${inputQuery.asText}",
               ),
             { statement =>
               val notDeletedPattern = StatementPattern(
                 subj = statement.subj,
-                pred = IriRef(SmartIris.KnoraBase.IsDeleted),
-                obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
+                pred = IriRef(KnownIris.KnoraBase.IsDeleted),
+                obj = XsdLiteral(value = "false", datatype = KnownIris.Xsd.Boolean),
               )
               patterns.appendedAll(Seq(statement, notDeletedPattern))
             },
@@ -257,13 +257,13 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
           .mapBoth(
             _ =>
               GravsearchOptimizationException(
-                s"Query consisted only of a FILTER NOT EXISTS pattern after optimization, which always returns empty results. Query: ${inputQuery.toSparql}",
+                s"Query consisted only of a FILTER NOT EXISTS pattern after optimization, which always returns empty results. Query: ${inputQuery.asText}",
               ),
             { statement =>
               val notDeletedPattern = StatementPattern(
                 subj = statement.subj,
-                pred = IriRef(SmartIris.KnoraBase.IsDeleted),
-                obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
+                pred = IriRef(KnownIris.KnoraBase.IsDeleted),
+                obj = XsdLiteral(value = "false", datatype = KnownIris.Xsd.Boolean),
               )
               patterns.appendedAll(Seq(statement, notDeletedPattern))
             },
@@ -280,9 +280,9 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
    * @return the transformed query.
    */
   def transformConstructToSelect(
-    inputQuery: ConstructQuery,
+    inputQuery: ConstructQuery[QueryIri],
     transformer: AbstractPrequeryGenerator,
-    limitInferenceToOntologies: Option[Set[SmartIri]] = None,
+    limitInferenceToOntologies: Option[Set[OntologyIri]] = None,
   ): Task[SelectQuery] = for {
     transformedWherePatterns <- transformWherePatterns(
                                   patterns = inputQuery.whereClause.patterns,
@@ -309,16 +309,17 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
   def transformSelectToSelect(
     inputQuery: SelectQuery,
     transformer: SelectTransformer,
-    limitInferenceToOntologies: Option[Set[SmartIri]],
+    limitInferenceToOntologies: Option[Set[OntologyIri]],
     limitResultsToProject: Option[ProjectIri],
-  ): Task[SelectQuery] = {
-    val limitStatement = limitResultsToProject
-      .map(_.value.toSmartIri)
-      .map(transformer.limitToProjectPattern)
-      .toSeq
-    val patternsWithProjectLimit = inputQuery.whereClause.patterns ++ limitStatement
+  ): Task[SelectQuery] =
     for {
-      patterns <- transformWherePatterns(
+      limitStatement <- ZIO.foreach(limitResultsToProject)(projectIri =>
+                          ZIO
+                            .fromEither(SparqlIri.from(projectIri))
+                            .mapBoth(AssertionException(_), transformer.limitToProjectPattern),
+                        )
+      patternsWithProjectLimit = inputQuery.whereClause.patterns ++ limitStatement
+      patterns                <- transformWherePatterns(
                     patterns = patternsWithProjectLimit,
                     inputOrderBy = inputQuery.orderBy,
                     whereTransformer = transformer,
@@ -333,7 +334,6 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
       // the pipeline.
       whereClause = WhereClause(PrequeryPatternOrdering.order(patterns))
     } yield inputQuery.copy(fromClause = None, whereClause = whereClause)
-  }
 }
 
 object QueryTraverser {

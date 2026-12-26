@@ -7,13 +7,16 @@ package org.knora.webapi.messages.util.search.gravsearch.types
 
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.AssertionException
 import dsp.errors.GravsearchException
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.*
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.search.QueryIri
 
 /**
  * Utilities for Gravsearch type inspection.
@@ -23,7 +26,7 @@ object GravsearchTypeInspectionUtil {
   /**
    * A trait for case objects representing type annotation properties.
    */
-  sealed trait TypeAnnotationProperty
+  sealed trait TypeAnnotationProperty derives CanEqual
 
   /**
    * Contains instances of [[TypeAnnotationProperty]].
@@ -53,8 +56,8 @@ object GravsearchTypeInspectionUtil {
      * @return a [[TypeAnnotationProperty]], or `None` if the IRI does not correspond to a type
      *         annotation property.
      */
-    def fromIri(iri: SmartIri): Option[TypeAnnotationProperty] =
-      valueMap.get(iri.toString)
+    def fromIri(iri: QueryIri): Option[TypeAnnotationProperty] =
+      valueMap.get(iri.value)
 
     val allTypeAnnotationIris: Set[IRI] = valueMap.keySet.map(_.toString)
   }
@@ -62,8 +65,8 @@ object GravsearchTypeInspectionUtil {
   /**
    * The object types of resource metadata properties.
    */
-  val ResourceMetadataPropertyAxioms: Map[SmartIri, SmartIri] = Map(
-    SmartIris.Rdfs.Label -> SmartIris.Xsd.String,
+  val ResourceMetadataPropertyAxioms: Map[QueryIri, ExternalIri] = Map(
+    KnownIris.Rdfs.Label -> KnownIris.Xsd.String,
   )
 
   /**
@@ -135,7 +138,7 @@ object GravsearchTypeInspectionUtil {
    * @param entity a Gravsearch entity that is known to need type information.
    * @return a [[TypeableEntity]].
    */
-  def toTypeableEntity(entity: Entity): TypeableEntity =
+  def toTypeableEntity(entity: Entity[QueryIri]): TypeableEntity =
     maybeTypeableEntity(entity) match {
       case Some(typeableEntity) => typeableEntity
       case None                 => throw AssertionException(s"Entity cannot be typed: $entity")
@@ -147,11 +150,11 @@ object GravsearchTypeInspectionUtil {
    * @param entity the entity to be converted.
    * @return a [[TypeableEntity]], or `None` if the entity does not need type information.
    */
-  def maybeTypeableEntity(entity: Entity): Option[TypeableEntity] =
+  def maybeTypeableEntity(entity: Entity[QueryIri]): Option[TypeableEntity] =
     entity match {
-      case QueryVariable(variableName)                                    => Some(TypeableVariable(variableName))
-      case IriRef(iri, _) if !ApiV2NonTypeableIris.contains(iri.toString) => Some(TypeableIri(iri))
-      case _                                                              => None
+      case QueryVariable(variableName)                                 => Some(TypeableVariable(variableName))
+      case IriRef(iri, _) if !ApiV2NonTypeableIris.contains(iri.value) => Some(TypeableIri(iri))
+      case _                                                           => None
     }
 
   /**
@@ -161,7 +164,7 @@ object GravsearchTypeInspectionUtil {
    * @param entities the entities to be checked.
    * @return a sequence of typeable entities.
    */
-  def toTypeableEntities(entities: Seq[Entity]): Set[TypeableEntity] =
+  def toTypeableEntities(entities: Seq[Entity[QueryIri]]): Set[TypeableEntity] =
     entities.flatMap(entity => maybeTypeableEntity(entity)).toSet
 
   /**
@@ -170,15 +173,15 @@ object GravsearchTypeInspectionUtil {
    * @param statementPattern the statement pattern.
    * @return `true` if the statement pattern must represent a type annotation.
    */
-  def mustBeAnnotationStatement(statementPattern: StatementPattern): Boolean = {
+  def mustBeAnnotationStatement(statementPattern: StatementPattern[QueryIri]): Boolean = {
     // Does the statement have rdf:type knora-api:Resource (which is not necessarily a Gravsearch type annotation)?
     def hasRdfTypeKnoraApiResource: Boolean =
       statementPattern.pred match {
-        case predIriRef: IriRef =>
-          if (predIriRef.iri.toString == OntologyConstants.Rdf.Type) {
+        case predIriRef: IriRef[QueryIri] =>
+          if (predIriRef.iri.value == OntologyConstants.Rdf.Type) {
             statementPattern.obj match {
-              case objIriRef: IriRef =>
-                OntologyConstants.KnoraApi.KnoraApiV2ResourceIris.contains(objIriRef.iri.toString)
+              case objIriRef: IriRef[QueryIri] =>
+                OntologyConstants.KnoraApi.KnoraApiV2ResourceIris.contains(objIriRef.iri.value)
 
               case _ => false
             }
@@ -194,17 +197,17 @@ object GravsearchTypeInspectionUtil {
     canBeAnnotationStatement(statementPattern) && !hasRdfTypeKnoraApiResource
   }
 
-  def canBeAnnotationStatement(statementPattern: StatementPattern): Boolean = {
+  def canBeAnnotationStatement(statementPattern: StatementPattern[QueryIri]): Boolean = {
 
     /**
      * Returns `true` if an entity is an IRI representing a type that is valid for use in a type annotation.
      *
      * @param entity the entity to be checked.
      */
-    def isValidTypeInAnnotation(entity: Entity): Boolean =
+    def isValidTypeInAnnotation(entity: Entity[QueryIri]): Boolean =
       entity match {
-        case IriRef(objIri, _) if GravsearchAnnotationTypeIris.contains(objIri.toString) => true
-        case _                                                                           => false
+        case IriRef(objIri, _) if GravsearchAnnotationTypeIris.contains(objIri.value) => true
+        case _                                                                        => false
       }
 
     statementPattern.pred match {
@@ -242,27 +245,24 @@ object GravsearchTypeInspectionUtil {
    * @param whereClause the WHERE clause.
    * @return the same WHERE clause, minus any type annotations.
    */
-  def removeTypeAnnotations(whereClause: WhereClause): Task[WhereClause] = {
+  def removeTypeAnnotations(whereClause: WhereClause[QueryIri]): Task[WhereClause[QueryIri]] = {
     val patterns = whereClause.patterns.flatMap(transformPattern)
     ZIO.succeed(whereClause.copy(patterns = patterns))
   }
 
-  private def transformPattern(pattern: QueryPattern): Seq[QueryPattern] =
+  private def transformPattern(pattern: QueryPattern[QueryIri]): Seq[QueryPattern[QueryIri]] =
     pattern match {
-      case filterNotExistsPattern: FilterNotExistsPattern =>
+      case filterNotExistsPattern: FilterNotExistsPattern[QueryIri] =>
         Seq(FilterNotExistsPattern(filterNotExistsPattern.patterns.flatMap(transformPattern)))
-      case minusPattern: MinusPattern         => Seq(MinusPattern(minusPattern.patterns.flatMap(transformPattern)))
-      case optionalPattern: OptionalPattern   => Seq(OptionalPattern(optionalPattern.patterns.flatMap(transformPattern)))
-      case unionPattern: UnionPattern         => Seq(UnionPattern(unionPattern.blocks.map(_.flatMap(transformPattern))))
-      case filterPattern: FilterPattern       => Seq(filterPattern)
-      case valuesPattern: ValuesPattern       => Seq(valuesPattern)
-      case bindPattern: BindPattern           => Seq(bindPattern)
-      case statementPattern: StatementPattern =>
-        if (mustBeAnnotationStatement(statementPattern)) Seq.empty[QueryPattern]
+      case minusPattern: MinusPattern[QueryIri]       => Seq(MinusPattern(minusPattern.patterns.flatMap(transformPattern)))
+      case optionalPattern: OptionalPattern[QueryIri] =>
+        Seq(OptionalPattern(optionalPattern.patterns.flatMap(transformPattern)))
+      case unionPattern: UnionPattern[QueryIri] =>
+        Seq(UnionPattern(unionPattern.blocks.map(_.flatMap(transformPattern))))
+      case filterPattern: FilterPattern[QueryIri]       => Seq(filterPattern)
+      case bindPattern: BindPattern[QueryIri]           => Seq(bindPattern)
+      case statementPattern: StatementPattern[QueryIri] =>
+        if (mustBeAnnotationStatement(statementPattern)) Seq.empty[QueryPattern[QueryIri]]
         else Seq(statementPattern)
-      // Opaque: cannot contain a type annotation, and never appears before function expansion anyway.
-      case groupPattern: GroupPattern  => Seq(groupPattern)
-      case subSelect: SubSelectPattern => Seq(subSelect)
-      case graph: GraphPattern         => Seq(graph)
     }
 }

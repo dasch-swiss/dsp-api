@@ -11,9 +11,9 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
 import org.knora.webapi.messages.util.search.gravsearch.types.*
+import org.knora.webapi.slice.search.TestQueryIris
+import org.knora.webapi.slice.search.TestQueryIris.toApiRef
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
@@ -68,24 +68,23 @@ class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
     test("refine the inspected types for each typeableEntity") {
       for {
         typeInspectionRunner <- ZIO.service[InferringGravsearchTypeInspector]
-        parsedQuery           = GravsearchParser.parseQuery(queryRdfTypeRule)
+        parsedQuery           = TestQueryIris.parseQuery(queryRdfTypeRule)
         result               <- typeInspectionRunner.getUsageIndexAndEntityInfos(parsedQuery.whereClause)
         (_, entityInfo)       = result
         multipleDetectedTypes = IntermediateTypeInspectionResult(
                                   entities = Map(
                                     TypeableVariable(variableName = "letter") -> Set(
                                       NonPropertyTypeInfo(
-                                        typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+                                        typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
+                                        isResourceType = true,
+                                      ),
+                                      NonPropertyTypeInfo(
+                                        typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toApiRef,
                                         isResourceType = true,
                                       ),
                                       NonPropertyTypeInfo(
                                         typeIri =
-                                          "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
-                                        isResourceType = true,
-                                      ),
-                                      NonPropertyTypeInfo(
-                                        typeIri =
-                                          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toSmartIri,
+                                          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toApiRef,
                                         isResourceType = true,
                                       ),
                                     ),
@@ -94,7 +93,7 @@ class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
                                     TypeableVariable(variableName = "letter") -> Set(
                                       NonPropertyTypeInfo(
                                         typeIri =
-                                          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toSmartIri,
+                                          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toApiRef,
                                         isResourceType = true,
                                       ),
                                     ),
@@ -111,7 +110,7 @@ class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
           .contains(
             Set(
               NonPropertyTypeInfo(
-                typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+                typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
                 isResourceType = true,
               ),
             ),
@@ -122,30 +121,28 @@ class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
     test("sanitize inconsistent resource types that only have knora-base:Resource as base class in common") {
       for {
         typeInspectionRunner    <- ZIO.service[InferringGravsearchTypeInspector]
-        parsedQuery              = GravsearchParser.parseQuery(queryRdfTypeRule)
+        parsedQuery              = TestQueryIris.parseQuery(queryRdfTypeRule)
         result                  <- typeInspectionRunner.getUsageIndexAndEntityInfos(parsedQuery.whereClause)
         (usageIndex, entityInfo) = result
         inconsistentTypes        = IntermediateTypeInspectionResult(
                               entities = Map(
                                 TypeableVariable(variableName = "letter") -> Set(
                                   NonPropertyTypeInfo(
-                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
                                     isResourceType = true,
                                   ),
                                   NonPropertyTypeInfo(
-                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
                                     isResourceType = true,
                                   ),
                                 ),
                                 TypeableVariable(variableName = "linkingProp1") -> Set(
                                   PropertyTypeInfo(
-                                    objectTypeIri =
-                                      "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+                                    objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
                                     objectIsResourceType = true,
                                   ),
                                   PropertyTypeInfo(
-                                    objectTypeIri =
-                                      "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+                                    objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
                                     objectIsResourceType = true,
                                   ),
                                 ),
@@ -153,7 +150,7 @@ class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
                               entitiesInferredFromPropertyIris = Map(
                                 TypeableVariable(variableName = "letter") -> Set(
                                   NonPropertyTypeInfo(
-                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
                                     isResourceType = true,
                                   ),
                                 ),
@@ -172,14 +169,13 @@ class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
                            entities = Map(
                              TypeableVariable(variableName = "letter") -> Set(
                                NonPropertyTypeInfo(
-                                 typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+                                 typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toApiRef,
                                  isResourceType = true,
                                ),
                              ),
                              TypeableVariable(variableName = "linkingProp1") -> Set(
                                PropertyTypeInfo(
-                                 objectTypeIri =
-                                   "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+                                 objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toApiRef,
                                  objectIsResourceType = true,
                                ),
                              ),
@@ -187,7 +183,7 @@ class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
                            entitiesInferredFromPropertyIris = Map(
                              TypeableVariable(variableName = "letter") -> Set(
                                NonPropertyTypeInfo(
-                                 typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+                                 typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
                                  isResourceType = true,
                                ),
                              ),
@@ -198,18 +194,18 @@ class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
     test("sanitize inconsistent resource types that have common base classes other than knora-base:Resource") {
       for {
         typeInspectionRunner    <- ZIO.service[InferringGravsearchTypeInspector]
-        parsedQuery              = GravsearchParser.parseQuery(queryWithInconsistentTypes3)
+        parsedQuery              = TestQueryIris.parseQuery(queryWithInconsistentTypes3)
         result                  <- typeInspectionRunner.getUsageIndexAndEntityInfos(parsedQuery.whereClause)
         (usageIndex, entityInfo) = result
         inconsistentTypes        = IntermediateTypeInspectionResult(
                               entities = Map(
                                 TypeableVariable(variableName = "document") -> Set(
                                   NonPropertyTypeInfo(
-                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
                                     isResourceType = true,
                                   ),
                                   NonPropertyTypeInfo(
-                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#manuscript".toSmartIri,
+                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#manuscript".toApiRef,
                                     isResourceType = true,
                                   ),
                                 ),
@@ -217,7 +213,7 @@ class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
                               entitiesInferredFromPropertyIris = Map(
                                 TypeableVariable(variableName = "document") -> Set(
                                   NonPropertyTypeInfo(
-                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+                                    typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
                                     isResourceType = true,
                                   ),
                                 ),
@@ -236,7 +232,7 @@ class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
                            entities = Map(
                              TypeableVariable(variableName = "document") -> Set(
                                NonPropertyTypeInfo(
-                                 typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#writtenSource".toSmartIri,
+                                 typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#writtenSource".toApiRef,
                                  isResourceType = true,
                                ),
                              ),
@@ -244,7 +240,7 @@ class InferringGravsearchTypeInspectorE2ESpec extends E2EZSpec {
                            entitiesInferredFromPropertyIris = Map(
                              TypeableVariable(variableName = "document") -> Set(
                                NonPropertyTypeInfo(
-                                 typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+                                 typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
                                  isResourceType = true,
                                ),
                              ),

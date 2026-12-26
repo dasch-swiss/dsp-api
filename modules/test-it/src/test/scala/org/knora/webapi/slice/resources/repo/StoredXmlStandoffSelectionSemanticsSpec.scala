@@ -14,12 +14,9 @@ import java.time.Instant
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.StandoffSelection
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.FullTextMainQueryGenerator
-import org.knora.webapi.messages.util.search.IriRef
 import org.knora.webapi.messages.util.search.gravsearch.mainquery.GravsearchMainQueryGenerator
+import org.knora.webapi.slice.search.TestQueryIris.toDataIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
@@ -31,8 +28,6 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class StoredXmlStandoffSelectionSemanticsSpec extends E2EZSpec {
-
-  private given StringFormatter = TestStringFormatter.instance
 
   private val graph = "http://www.knora.org/data/0001/stored-xml-selection"
 
@@ -123,9 +118,9 @@ class StoredXmlStandoffSelectionSemanticsSpec extends E2EZSpec {
         Construct.gravsearch(
           GravsearchMainQueryGenerator
             .createMainQuery(
-              Set(IriRef(resource.toSmartIri)),
+              Set(resource.toDataIri),
               Set.empty,
-              Set(withXml, withoutXml),
+              Set(withXml.toDataIri, withoutXml.toDataIri),
               selection,
             )
             .toSparql,
@@ -136,7 +131,7 @@ class StoredXmlStandoffSelectionSemanticsSpec extends E2EZSpec {
       selection =>
         Construct(
           FullTextMainQueryGenerator
-            .createMainQuery(Set(resource), Set(withXml, withoutXml), selection)
+            .createMainQuery(Set(resource.toDataIri), Set(withXml.toDataIri, withoutXml.toDataIri), selection)
             .toSparql,
         ),
       linksFiltered = false,

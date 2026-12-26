@@ -14,23 +14,19 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.*
-import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
 import org.knora.webapi.messages.util.search.gravsearch.GravsearchQueryChecker
 import org.knora.webapi.messages.util.search.gravsearch.transformers.OntologyInferencer
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionRunner
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.search.TestQueryIris
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val inspectionRunner = ZIO.serviceWithZIO[GravsearchTypeInspectionRunner]
   private val queryTraverser   = ZIO.serviceWithZIO[QueryTraverser]
@@ -38,7 +34,7 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
   private def transformQuery(
     query: String,
   ): ZIO[AppConfig & QueryTraverser & GravsearchTypeInspectionRunner, Throwable, SelectQuery] = for {
-    query                <- ZIO.attempt(GravsearchParser.parseQuery(query))
+    query                <- ZIO.attempt(TestQueryIris.parseQuery(query))
     sanitizedWhereClause <- GravsearchTypeInspectionUtil.removeTypeAnnotations(query.whereClause)
     typeInspectionResult <- inspectionRunner(_.inspectTypes(query.whereClause))
     _                    <- GravsearchQueryChecker.checkConstructClause(query.constructClause, typeInspectionResult)
@@ -64,7 +60,7 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
     limitResultsToProject: Option[ProjectIri] = None,
   ): ZIO[
     AppConfig & QueryTraverser & GravsearchTypeInspectionRunner & OntologyInferencer & InferenceOptimizationService &
-      SmartIriOntologyRepo & KnoraProjectService,
+      OntologyRepo & KnoraProjectService,
     Throwable,
     SelectQuery,
   ] =
@@ -1200,11 +1196,11 @@ class GravsearchToPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
               StatementPattern(
                 subj = QueryVariable(variableName = "resource"),
                 pred = IriRef(
-                  iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
+                  iri = KnownIris.Rdf.Type,
                   propertyPathOperator = None,
                 ),
                 obj = IriRef(
-                  iri = "http://www.knora.org/ontology/knora-base#Resource".toSmartIri,
+                  iri = KnownIris.KnoraBase.Resource,
                   propertyPathOperator = None,
                 ),
               ),

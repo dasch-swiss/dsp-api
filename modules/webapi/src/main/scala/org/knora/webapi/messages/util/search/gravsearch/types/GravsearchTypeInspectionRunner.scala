@@ -7,9 +7,12 @@ package org.knora.webapi.messages.util.search.gravsearch.types
 
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.GravsearchException
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.util.search.*
+import org.knora.webapi.slice.search.QueryIri
 
 /**
  * Runs Gravsearch type inspection using one or more type inspector implementations.
@@ -22,7 +25,7 @@ final case class GravsearchTypeInspectionRunner(
     AnnotationReadingGravsearchTypeInspector(queryTraverser)
 
   private def typeInspectionPipeline(
-    whereClause: WhereClause,
+    whereClause: WhereClause[QueryIri],
     initial: IntermediateTypeInspectionResult,
   ) = for {
     annotatedTypes <- annotationReadingInspector.inspectTypes(initial, whereClause)
@@ -37,7 +40,7 @@ final case class GravsearchTypeInspectionRunner(
    * @param requestingUser the requesting user.
    * @return the result of the type inspection.
    */
-  def inspectTypes(whereClause: WhereClause): Task[GravsearchTypeInspectionResult] =
+  def inspectTypes(whereClause: WhereClause[QueryIri]): Task[GravsearchTypeInspectionResult] =
     for {
       // Get the set of typeable entities in the Gravsearch query.
       typeableEntities <- ZIO.attempt {
@@ -86,11 +89,11 @@ final case class GravsearchTypeInspectionRunner(
      * @return the accumulator.
      */
     override def visitStatementInWhere(
-      statementPattern: StatementPattern,
+      statementPattern: StatementPattern[QueryIri],
       acc: Set[TypeableEntity],
     ): Set[TypeableEntity] =
       statementPattern.pred match {
-        case iriRef: IriRef if iriRef.iri.toString == OntologyConstants.Rdf.Type =>
+        case iriRef: IriRef[QueryIri] if iriRef.iri.value == OntologyConstants.Rdf.Type =>
           // If the predicate is rdf:type, only the subject can be typeable.
           acc ++ GravsearchTypeInspectionUtil.toTypeableEntities(Seq(statementPattern.subj))
 
@@ -108,7 +111,7 @@ final case class GravsearchTypeInspectionRunner(
      * @param acc           the accumulator.
      * @return the accumulator.
      */
-    override def visitFilter(filterPattern: FilterPattern, acc: Set[TypeableEntity]): Set[TypeableEntity] =
+    override def visitFilter(filterPattern: FilterPattern[QueryIri], acc: Set[TypeableEntity]): Set[TypeableEntity] =
       visitFilterExpression(filterPattern.expression, acc)
 
     /**
@@ -118,15 +121,22 @@ final case class GravsearchTypeInspectionRunner(
      * @param acc              the accumulator.
      * @return the accumulator.
      */
-    private def visitFilterExpression(filterExpression: Expression, acc: Set[TypeableEntity]): Set[TypeableEntity] =
+    private def visitFilterExpression(
+      filterExpression: Expression[QueryIri],
+      acc: Set[TypeableEntity],
+    ): Set[TypeableEntity] =
       filterExpression match {
-        case compareExpr: CompareExpression =>
+        case compareExpr: CompareExpression[QueryIri] =>
           compareExpr match {
-            case CompareExpression(queryVariable: QueryVariable, _: CompareExpressionOperator.Value, iriRef: IriRef) =>
+            case CompareExpression(
+                  queryVariable: QueryVariable,
+                  _: CompareExpressionOperator.Value,
+                  iriRef: IriRef[QueryIri],
+                ) =>
               // A variable is compared to an IRI. The variable and the IRI are typeable.
               acc + TypeableVariable(queryVariable.variableName) + TypeableIri(iriRef.iri)
 
-            case CompareExpression(queryVariable: QueryVariable, _, _: XsdLiteral) =>
+            case CompareExpression(queryVariable: QueryVariable, _, _: XsdLiteral[QueryIri]) =>
               // A variable is compared to an XSD literal. The variable is typeable.
               acc + TypeableVariable(queryVariable.variableName)
 
@@ -135,21 +145,21 @@ final case class GravsearchTypeInspectionRunner(
               visitFilterExpression(compareExpr.rightArg, accFromLeft)
           }
 
-        case functionCallExpression: FunctionCallExpression =>
+        case functionCallExpression: FunctionCallExpression[QueryIri] =>
           // Function arguments that are variables or IRIs are typeable.
 
           val variableArguments: Seq[TypeableEntity] = functionCallExpression.args.collect {
             case queryVariable: QueryVariable => TypeableVariable(queryVariable.variableName)
-            case iriRef: IriRef               => TypeableIri(iriRef.iri)
+            case iriRef: IriRef[QueryIri]     => TypeableIri(iriRef.iri)
           }
 
           acc ++ variableArguments
 
-        case andExpr: AndExpression =>
+        case andExpr: AndExpression[QueryIri] =>
           val accFromLeft = visitFilterExpression(andExpr.leftArg, acc)
           visitFilterExpression(andExpr.rightArg, accFromLeft)
 
-        case orExpr: OrExpression =>
+        case orExpr: OrExpression[QueryIri] =>
           val accFromLeft = visitFilterExpression(orExpr.leftArg, acc)
           visitFilterExpression(orExpr.rightArg, accFromLeft)
 

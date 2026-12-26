@@ -5,11 +5,17 @@
 
 package org.knora.webapi.messages.util.search.gravsearch.prequery
 
+import scala.language.strictEquality
+
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.DataIri
+import org.knora.webapi.slice.common.iri.ExternalIri
 import org.knora.webapi.slice.search.DataGraphs
+import org.knora.webapi.slice.search.QueriedEntity
+import org.knora.webapi.slice.search.QueryIri
 
 /**
  * Infers the data graphs a Gravsearch Lucene lookup may be scoped to from the classes the main resource is typed with
@@ -24,7 +30,7 @@ object LuceneScopeInference {
    */
   val maxInferredGraphs = 5
 
-  enum Scope {
+  enum Scope derives CanEqual {
     case Unscoped
     case Graphs(graphs: DataGraphs)
 
@@ -46,7 +52,7 @@ object LuceneScopeInference {
     def matchesNothing: Boolean = scope == Scope.Empty
 
     /** The scope the prequery generator wraps lookups in; an empty scope has none (see [[matchesNothing]]). */
-    def luceneScope(inputWhere: Seq[QueryPattern]): Option[LuceneScope] = scope match {
+    def luceneScope(inputWhere: Seq[QueryPattern[QueryIri]]): Option[LuceneScope] = scope match {
       case Scope.Graphs(graphs)         => Some(LuceneScope(graphs, inputWhere))
       case Scope.Unscoped | Scope.Empty => None
     }
@@ -62,9 +68,9 @@ object LuceneScopeInference {
    * @param classGraph   the data graph of a class's project; `None` for a built-in or unknown class.
    */
   def infer(
-    inputWhere: Seq[QueryPattern],
+    inputWhere: Seq[QueryPattern[QueryIri]],
     mainResource: QueryVariable,
-    classGraph: SmartIri => Option[InternalIri],
+    classGraph: ClassRef => Option[InternalIri],
   ): Scope = {
     // None is unscoped; Some(empty) is the empty scope.
     def meet(a: Option[Set[InternalIri]], b: Option[Set[InternalIri]]): Option[Set[InternalIri]] =
@@ -107,8 +113,8 @@ object LuceneScopeInference {
     }
 
   /** Every class IRI whose project [[infer]] asks `classGraph` for. */
-  def mainResourceClasses(inputWhere: Seq[QueryPattern], mainResource: QueryVariable): Set[SmartIri] = {
-    def classes(r: Restriction): Set[SmartIri] = r match {
+  def mainResourceClasses(inputWhere: Seq[QueryPattern[QueryIri]], mainResource: QueryVariable): Set[ClassRef] = {
+    def classes(r: Restriction): Set[ClassRef] = r match {
       case Restriction.Unrestricted    => Set.empty
       case Restriction.OfClass(cls)    => Set(cls)
       case Restriction.AllOf(parts)    => parts.flatMap(classes).toSet
@@ -118,9 +124,9 @@ object LuceneScopeInference {
   }
 
   /** What the type statements on the main resource require of it, before its classes are resolved to graphs. */
-  private enum Restriction {
+  private enum Restriction derives CanEqual {
     case Unrestricted
-    case OfClass(cls: SmartIri)
+    case OfClass(cls: ClassRef)
 
     /** A group: every part holds. */
     case AllOf(parts: Seq[Restriction])
@@ -130,28 +136,31 @@ object LuceneScopeInference {
   }
 
   /** The one walk over the WHERE patterns both [[infer]] and [[mainResourceClasses]] read. */
-  private def restriction(inputWhere: Seq[QueryPattern], mainResource: QueryVariable): Restriction = {
-    def group(patterns: Seq[QueryPattern]): Restriction = Restriction.AllOf(patterns.map(pattern))
+  private def restriction(inputWhere: Seq[QueryPattern[QueryIri]], mainResource: QueryVariable): Restriction = {
+    def group(patterns: Seq[QueryPattern[QueryIri]]): Restriction = Restriction.AllOf(patterns.map(pattern))
 
-    def pattern(p: QueryPattern): Restriction = p match {
-      case statement: StatementPattern =>
+    def pattern(p: QueryPattern[QueryIri]): Restriction = p match {
+      case statement: StatementPattern[QueryIri] =>
         typedClass(statement, mainResource).fold(Restriction.Unrestricted)(Restriction.OfClass(_))
       case UnionPattern(blocks) => Restriction.AnyOf(blocks.map(group))
-      case GroupPattern(nested) => group(nested)
       // Exhaustive on purpose: a pattern that does not restrict the main resource's type must stay unscoped.
-      case _: OptionalPattern | _: MinusPattern | _: FilterNotExistsPattern | _: FilterPattern | _: BindPattern |
-          _: ValuesPattern | _: SubSelectPattern | _: GraphPattern =>
+      case _: OptionalPattern[QueryIri] | _: MinusPattern[QueryIri] | _: FilterNotExistsPattern[QueryIri] |
+          _: FilterPattern[QueryIri] | _: BindPattern[QueryIri] =>
         Restriction.Unrestricted
     }
 
     group(inputWhere)
   }
 
-  private def typedClass(statement: StatementPattern, mainResource: QueryVariable): Option[SmartIri] =
+  private def typedClass(statement: StatementPattern[QueryIri], mainResource: QueryVariable): Option[ClassRef] =
     statement match {
       case StatementPattern(subj, IriRef(pred, None), IriRef(cls, None))
-          if subj == mainResource && pred.toIri == OntologyConstants.Rdf.Type =>
-        Some(cls)
+          if subj == mainResource && pred.value == OntologyConstants.Rdf.Type =>
+        cls match {
+          case entity: QueriedEntity    => Some(entity.asClass)
+          case externalIri: ExternalIri => Some(externalIri)
+          case _: DataIri               => None
+        }
       case _ => None
     }
 }

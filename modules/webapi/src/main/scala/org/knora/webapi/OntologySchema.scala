@@ -148,7 +148,7 @@ object JsonLdRendering {
 /**
  * Which standoff of text values a resource query loads.
  */
-enum StandoffSelection {
+enum StandoffSelection derives CanEqual {
 
   /** No standoff is loaded. */
   case NoStandoff

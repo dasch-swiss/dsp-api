@@ -13,14 +13,15 @@ import dsp.errors.GravsearchException
 import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
+import org.knora.webapi.slice.search.TestQueryIris
+import org.knora.webapi.slice.search.TestQueryIris.toApiRef
+import org.knora.webapi.slice.search.TestQueryIris.toQueryIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
 
   private def inspectTypes(query: String) = for {
-    parsedQuery <- ZIO.attempt(GravsearchParser.parseQuery(query))
+    parsedQuery <- ZIO.attempt(TestQueryIris.parseQuery(query))
     result      <- ZIO.serviceWithZIO[GravsearchTypeInspectionRunner](_.inspectTypes(parsedQuery.whereClause))
   } yield result
 
@@ -72,42 +73,42 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
 
   private val typeInferenceResult1: GravsearchTypeInspectionResult = GravsearchTypeInspectionResult(
     entities = Map(
-      TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toSmartIri) -> PropertyTypeInfo(
-        objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+      TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toQueryIri) -> PropertyTypeInfo(
+        objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
         objectIsResourceType = true,
       ),
       TypeableVariable(variableName = "linkingProp1") -> PropertyTypeInfo(
-        objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+        objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
         objectIsResourceType = true,
       ),
       TypeableVariable(variableName = "date") -> NonPropertyTypeInfo(
-        typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toSmartIri,
+        typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toApiRef,
         isValueType = true,
       ),
-      TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toSmartIri) -> PropertyTypeInfo(
-        objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toSmartIri,
+      TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toQueryIri) -> PropertyTypeInfo(
+        objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toApiRef,
         objectIsValueType = true,
       ),
       TypeableIri(iri =
-        "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toSmartIri,
+        "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toQueryIri,
       ) -> PropertyTypeInfo(
-        objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+        objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
         objectIsValueType = true,
       ),
-      TypeableIri(iri = "http://rdfh.ch/0801/H7s3FmuWTkaCXa54eFANOA".toSmartIri) -> NonPropertyTypeInfo(
-        typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+      TypeableIri(iri = "http://rdfh.ch/0801/H7s3FmuWTkaCXa54eFANOA".toQueryIri) -> NonPropertyTypeInfo(
+        typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
         isResourceType = true,
       ),
       TypeableVariable(variableName = "name") -> NonPropertyTypeInfo(
-        typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+        typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
         isValueType = true,
       ),
       TypeableVariable(variableName = "letter") -> NonPropertyTypeInfo(
-        typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+        typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
         isResourceType = true,
       ),
-      TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri) -> PropertyTypeInfo(
-        objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+      TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri) -> PropertyTypeInfo(
+        objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
         objectIsResourceType = true,
       ),
     ),
@@ -119,24 +120,24 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
         entities = Map(
           TypeableVariable(variableName = "person") ->
             NonPropertyTypeInfo(
-              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
               isResourceType = true,
             ),
           TypeableVariable(variableName = "document") ->
             NonPropertyTypeInfo(
-              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#writtenSource".toSmartIri,
+              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#writtenSource".toApiRef,
               isResourceType = true,
             ),
-          TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri) ->
+          TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri) ->
             PropertyTypeInfo(
-              objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+              objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
               objectIsResourceType = true,
             ),
         ),
         entitiesInferredFromProperties = Map(
           TypeableVariable(variableName = "person") -> Set(
             NonPropertyTypeInfo(
-              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
               isResourceType = true,
             ),
           ),
@@ -173,42 +174,42 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
         entities = Map(
           TypeableVariable(variableName = "document") ->
             NonPropertyTypeInfo(
-              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toSmartIri,
+              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toApiRef,
               isResourceType = true,
             ),
           TypeableVariable(variableName = "familyName") ->
-            NonPropertyTypeInfo(typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri, isValueType = true),
+            NonPropertyTypeInfo(typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef, isValueType = true),
           TypeableVariable(variableName = "recipient") ->
             NonPropertyTypeInfo(
-              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
               isResourceType = true,
             ),
-          TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toSmartIri) ->
+          TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toQueryIri) ->
             PropertyTypeInfo(
-              objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+              objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
               objectIsResourceType = true,
             ),
-          TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toSmartIri) ->
+          TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toQueryIri) ->
             PropertyTypeInfo(
-              objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+              objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
               objectIsValueType = true,
             ),
         ),
         entitiesInferredFromProperties = Map(
           TypeableVariable(variableName = "document") -> Set(
             NonPropertyTypeInfo(
-              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toSmartIri,
+              typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#basicLetter".toApiRef,
               isResourceType = true,
             ),
           ),
           TypeableVariable(variableName = "familyName") ->
             Set(
-              NonPropertyTypeInfo(typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri, isValueType = true),
+              NonPropertyTypeInfo(typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef, isValueType = true),
             ),
           TypeableVariable(variableName = "recipient") ->
             Set(
               NonPropertyTypeInfo(
-                typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+                typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
                 isResourceType = true,
               ),
             ),
@@ -260,7 +261,7 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
             result.entities == typeInferenceResult1.entities,
             result.entitiesInferredFromProperties.contains(TypeableVariable("date")),
             result.entitiesInferredFromProperties.contains(
-              TypeableIri("http://rdfh.ch/0801/H7s3FmuWTkaCXa54eFANOA".toSmartIri),
+              TypeableIri("http://rdfh.ch/0801/H7s3FmuWTkaCXa54eFANOA".toQueryIri),
             ),
             !result.entitiesInferredFromProperties.contains(TypeableVariable("linkingProp1")),
           ),
@@ -377,45 +378,45 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
 
       val expected = Map(
         TypeableIri(iri =
-          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toQueryIri,
         ) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "linkingProp1") -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "date") -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toSmartIri,
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toApiRef,
           isValueType = true,
         ),
         TypeableIri(iri =
-          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toQueryIri,
         ) -> PropertyTypeInfo(
-          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toSmartIri,
+          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toApiRef,
           objectIsValueType = true,
         ),
         TypeableIri(iri =
-          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasFamilyName".toQueryIri,
         ) -> PropertyTypeInfo(
-          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           objectIsValueType = true,
         ),
-        TypeableIri(iri = "http://rdfh.ch/0801/H7s3FmuWTkaCXa54eFANOA".toSmartIri) -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+        TypeableIri(iri = "http://rdfh.ch/0801/H7s3FmuWTkaCXa54eFANOA".toQueryIri) -> NonPropertyTypeInfo(
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "name") -> NonPropertyTypeInfo(
-          typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           isValueType = true,
         ),
         TypeableVariable(variableName = "letter") -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
       )
@@ -443,35 +444,35 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableIri(iri =
-          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toQueryIri,
         ) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "linkingProp1") -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "date") -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toSmartIri,
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toApiRef,
           isValueType = true,
         ),
         TypeableIri(iri =
-          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#creationDate".toQueryIri,
         ) -> PropertyTypeInfo(
-          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toSmartIri,
+          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toApiRef,
           objectIsValueType = true,
         ),
-        TypeableIri(iri = "http://rdfh.ch/0801/H7s3FmuWTkaCXa54eFANOA".toSmartIri) -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+        TypeableIri(iri = "http://rdfh.ch/0801/H7s3FmuWTkaCXa54eFANOA".toQueryIri) -> NonPropertyTypeInfo(
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "letter") -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
       )
@@ -497,27 +498,27 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableIri(iri =
-          "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#title".toQueryIri,
         ) -> PropertyTypeInfo(
-          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           objectIsValueType = true,
         ),
         TypeableIri(iri =
-          "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pubdate".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#pubdate".toQueryIri,
         ) -> PropertyTypeInfo(
-          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toSmartIri,
+          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toApiRef,
           objectIsValueType = true,
         ),
         TypeableVariable(variableName = "book") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "pubdate") -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toSmartIri,
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Date".toApiRef,
           isValueType = true,
         ),
         TypeableVariable(variableName = "title") -> NonPropertyTypeInfo(
-          typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           isValueType = true,
         ),
       )
@@ -542,15 +543,15 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableVariable(variableName = "mainRes") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "titleProp") -> PropertyTypeInfo(
-          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           objectIsValueType = true,
         ),
         TypeableVariable(variableName = "propVal0") -> NonPropertyTypeInfo(
-          typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           isValueType = true,
         ),
       )
@@ -571,7 +572,7 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableVariable(variableName = "book") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           isResourceType = true,
         ),
       )
@@ -644,30 +645,30 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |}
           |""".stripMargin
       val expected = Map(
-        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasText".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://api.knora.org/ontology/knora-api/v2#TextValue".toSmartIri,
+        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasText".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://api.knora.org/ontology/knora-api/v2#TextValue".toApiRef,
           objectIsValueType = true,
         ),
         TypeableVariable(variableName = "text") -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/v2#TextValue".toSmartIri,
+          typeIri = "http://api.knora.org/ontology/knora-api/v2#TextValue".toApiRef,
           isValueType = true,
         ),
         TypeableVariable(variableName = "letter") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#letter".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#letter".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://rdfh.ch/biblio/up0Q0ZzPSLaULC2tlTs1sA".toSmartIri) -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/v2#Resource".toSmartIri,
+        TypeableIri(iri = "http://rdfh.ch/biblio/up0Q0ZzPSLaULC2tlTs1sA".toQueryIri) -> NonPropertyTypeInfo(
+          typeIri = "http://api.knora.org/ontology/knora-api/v2#Resource".toApiRef,
           isResourceType = true,
         ),
         TypeableIri(iri =
-          "http://api.knora.org/ontology/knora-api/v2#textValueHasStandoff".toSmartIri,
+          "http://api.knora.org/ontology/knora-api/v2#textValueHasStandoff".toQueryIri,
         ) -> PropertyTypeInfo(
-          objectTypeIri = "http://api.knora.org/ontology/knora-api/v2#StandoffTag".toSmartIri,
+          objectTypeIri = "http://api.knora.org/ontology/knora-api/v2#StandoffTag".toApiRef,
           objectIsStandoffTagType = true,
         ),
         TypeableVariable(variableName = "standoffLinkTag") -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/v2#StandoffLinkTag".toSmartIri,
+          typeIri = "http://api.knora.org/ontology/knora-api/v2#StandoffLinkTag".toApiRef,
           isStandoffTagType = true,
         ),
       )
@@ -737,115 +738,115 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableVariable(variableName = "book4") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "titleProp1") -> PropertyTypeInfo(
-          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           objectIsValueType = true,
         ),
         TypeableVariable(variableName = "page1") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "book1") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "titleProp2") -> PropertyTypeInfo(
-          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           objectIsValueType = true,
         ),
         TypeableVariable(variableName = "page3") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toApiRef,
           isResourceType = true,
         ),
         TypeableIri(iri =
-          "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#partOf".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#partOf".toQueryIri,
         ) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           objectIsResourceType = true,
         ),
-        TypeableIri(iri = "http://rdfh.ch/1749ad09ac06".toSmartIri) -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Region".toSmartIri,
+        TypeableIri(iri = "http://rdfh.ch/1749ad09ac06".toQueryIri) -> NonPropertyTypeInfo(
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Region".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "linkObj") -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "title2") -> NonPropertyTypeInfo(
-          typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           isValueType = true,
         ),
-        TypeableIri(iri = "http://rdfh.ch/52431ecfab06".toSmartIri) -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Region".toSmartIri,
+        TypeableIri(iri = "http://rdfh.ch/52431ecfab06".toQueryIri) -> NonPropertyTypeInfo(
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Region".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "title3") -> NonPropertyTypeInfo(
-          typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           isValueType = true,
         ),
-        TypeableIri(iri = "http://rdfh.ch/dc4e3c44ac06".toSmartIri) -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Region".toSmartIri,
+        TypeableIri(iri = "http://rdfh.ch/dc4e3c44ac06".toQueryIri) -> NonPropertyTypeInfo(
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Region".toApiRef,
           isResourceType = true,
         ),
         TypeableIri(iri =
-          "http://api.knora.org/ontology/knora-api/simple/v2#isRegionOf".toSmartIri,
+          "http://api.knora.org/ontology/knora-api/simple/v2#isRegionOf".toQueryIri,
         ) -> PropertyTypeInfo(
-          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Representation".toSmartIri,
+          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Representation".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "page2") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "page4") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://api.knora.org/ontology/knora-api/simple/v2#hasLinkTo".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+        TypeableIri(iri = "http://api.knora.org/ontology/knora-api/simple/v2#hasLinkTo".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "titleProp4") -> PropertyTypeInfo(
-          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           objectIsValueType = true,
         ),
-        TypeableIri(iri = "http://rdfh.ch/8d3d8f94ab06".toSmartIri) -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Region".toSmartIri,
+        TypeableIri(iri = "http://rdfh.ch/8d3d8f94ab06".toQueryIri) -> NonPropertyTypeInfo(
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Region".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "title1") -> NonPropertyTypeInfo(
-          typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           isValueType = true,
         ),
         TypeableVariable(variableName = "titleProp3") -> PropertyTypeInfo(
-          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           objectIsValueType = true,
         ),
         TypeableVariable(variableName = "linkProp2") -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toSmartIri,
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#page".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "partOfProp") -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "title4") -> NonPropertyTypeInfo(
-          typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           isValueType = true,
         ),
         TypeableVariable(variableName = "book3") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "linkProp1") -> PropertyTypeInfo(
-          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Region".toSmartIri,
+          objectTypeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Region".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "book2") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           isResourceType = true,
         ),
       )
@@ -866,11 +867,11 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableVariable(variableName = "book") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+        TypeableIri(iri = "http://www.w3.org/2000/01/rdf-schema#label".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           objectIsValueType = true,
         ),
       )
@@ -893,15 +894,15 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableVariable(variableName = "book") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+        TypeableIri(iri = "http://www.w3.org/2000/01/rdf-schema#label".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           objectIsValueType = true,
         ),
         TypeableVariable(variableName = "label") -> NonPropertyTypeInfo(
-          typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           isValueType = true,
         ),
       )
@@ -924,23 +925,23 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableVariable(variableName = "person2") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "person1") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "letter") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "prop") -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
-        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
       )
@@ -963,23 +964,23 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableVariable(variableName = "person2") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "person1") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasRecipient".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toSmartIri,
+        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasRecipient".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "letter") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#letter".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#letter".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "prop") -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toSmartIri,
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
       )
@@ -1004,29 +1005,29 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableIri(iri =
-          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toQueryIri,
         ) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "person2") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "person1") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://rdfh.ch/0801/F4n1xKa3TCiR4llJeElAGA".toSmartIri) -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+        TypeableIri(iri = "http://rdfh.ch/0801/F4n1xKa3TCiR4llJeElAGA".toQueryIri) -> NonPropertyTypeInfo(
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "letter") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
       )
@@ -1050,27 +1051,27 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableVariable(variableName = "person2") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasAuthor".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toSmartIri,
+        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasAuthor".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
         TypeableVariable(variableName = "person1") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasRecipient".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toSmartIri,
+        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/v2#hasRecipient".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
-        TypeableIri(iri = "http://rdfh.ch/0801/F4n1xKa3TCiR4llJeElAGA".toSmartIri) -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toSmartIri,
+        TypeableIri(iri = "http://rdfh.ch/0801/F4n1xKa3TCiR4llJeElAGA".toQueryIri) -> NonPropertyTypeInfo(
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#person".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "letter") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#letter".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/v2#letter".toApiRef,
           isResourceType = true,
         ),
       )
@@ -1092,19 +1093,19 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableVariable(variableName = "person") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           isResourceType = true,
         ),
         TypeableVariable(variableName = "document") -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toSmartIri,
+        TypeableIri(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#person".toApiRef,
           objectIsResourceType = true,
         ),
-        TypeableIri(iri = "http://rdfh.ch/0801/XNn6wanrTHWShGTjoULm5g".toSmartIri) -> NonPropertyTypeInfo(
-          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri,
+        TypeableIri(iri = "http://rdfh.ch/0801/XNn6wanrTHWShGTjoULm5g".toQueryIri) -> NonPropertyTypeInfo(
+          typeIri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toApiRef,
           isResourceType = true,
         ),
       )
@@ -1146,15 +1147,15 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |""".stripMargin
       val expected = Map(
         TypeableVariable(variableName = "book") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toApiRef,
           isResourceType = true,
         ),
-        TypeableIri(iri = "http://purl.org/dc/terms/title".toSmartIri) -> PropertyTypeInfo(
-          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+        TypeableIri(iri = "http://purl.org/dc/terms/title".toQueryIri) -> PropertyTypeInfo(
+          objectTypeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           objectIsValueType = true,
         ),
         TypeableVariable(variableName = "title") -> NonPropertyTypeInfo(
-          typeIri = "http://www.w3.org/2001/XMLSchema#string".toSmartIri,
+          typeIri = "http://www.w3.org/2001/XMLSchema#string".toApiRef,
           isValueType = true,
         ),
       )
@@ -1173,7 +1174,7 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
           |}""".stripMargin
       val expected = Map(
         TypeableVariable(variableName = "thing") -> NonPropertyTypeInfo(
-          typeIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          typeIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toApiRef,
           isResourceType = true,
         ),
       )
@@ -1278,7 +1279,7 @@ class GravsearchTypeInspectionRunnerSpec extends E2EZSpec {
             actual.entities
               .get(TypeableVariable("decimal"))
               .contains(
-                NonPropertyTypeInfo(typeIri = "http://www.w3.org/2001/XMLSchema#decimal".toSmartIri, isValueType = true),
+                NonPropertyTypeInfo(typeIri = "http://www.w3.org/2001/XMLSchema#decimal".toApiRef, isValueType = true),
               ),
           ),
         )

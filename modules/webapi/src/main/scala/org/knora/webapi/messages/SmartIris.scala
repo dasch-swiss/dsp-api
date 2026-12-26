@@ -6,9 +6,6 @@
 package org.knora.webapi.messages
 
 import dsp.constants.SalsahGui as SalsahGuiConstants
-import org.knora.webapi.ApiV2Complex
-import org.knora.webapi.ApiV2Schema
-import org.knora.webapi.ApiV2Simple
 import org.knora.webapi.IRI
 
 object SmartIris {
@@ -42,11 +39,7 @@ object SmartIris {
   }
 
   object Xsd {
-    val Boolean: SmartIri       = smartIri(OntologyConstants.Xsd.Boolean)
-    val DateTime: SmartIri      = smartIri(OntologyConstants.Xsd.DateTime)
     val DateTimeStamp: SmartIri = smartIri(OntologyConstants.Xsd.DateTimeStamp)
-    val Integer: SmartIri       = smartIri(OntologyConstants.Xsd.Integer)
-    val String: SmartIri        = smartIri(OntologyConstants.Xsd.String)
     val Uri: SmartIri           = smartIri(OntologyConstants.Xsd.Uri)
   }
 
@@ -88,7 +81,6 @@ object SmartIris {
     val HasSubListNode: SmartIri                  = smartIri(OntologyConstants.KnoraBase.HasSubListNode)
     val HasTextFileValue: SmartIri                = smartIri(OntologyConstants.KnoraBase.HasTextFileValue)
     val HasTextValueType: SmartIri                = smartIri(OntologyConstants.KnoraBase.HasTextValueType)
-    val HasValue: SmartIri                        = smartIri(OntologyConstants.KnoraBase.HasValue)
     val IntValue: SmartIri                        = smartIri(OntologyConstants.KnoraBase.IntValue)
     val InternalFilename: SmartIri                = smartIri(OntologyConstants.KnoraBase.InternalFilename)
     val InternalMimeType: SmartIri                = smartIri(OntologyConstants.KnoraBase.InternalMimeType)
@@ -123,7 +115,6 @@ object SmartIris {
     val PreviousValue: SmartIri                   = smartIri(OntologyConstants.KnoraBase.PreviousValue)
     val Region: SmartIri                          = smartIri(OntologyConstants.KnoraBase.Region)
     val RegionPreviewValue: SmartIri              = smartIri(OntologyConstants.KnoraBase.RegionPreviewValue)
-    val Resource: SmartIri                        = smartIri(OntologyConstants.KnoraBase.Resource)
     val ResourceProperty: SmartIri                = smartIri(OntologyConstants.KnoraBase.ResourceProperty)
     val StandoffTag: SmartIri                     = smartIri(OntologyConstants.KnoraBase.StandoffTag)
     val StandoffTagHasEnd: SmartIri               = smartIri(OntologyConstants.KnoraBase.StandoffTagHasEnd)
@@ -168,7 +159,6 @@ object SmartIris {
     val ValueHasMaxStandoffStartIndex: SmartIri = smartIri(OntologyConstants.KnoraBase.ValueHasMaxStandoffStartIndex)
     val ValueHasOrder: SmartIri                 = smartIri(OntologyConstants.KnoraBase.ValueHasOrder)
     val ValueHasRefCount: SmartIri              = smartIri(OntologyConstants.KnoraBase.ValueHasRefCount)
-    val ValueHasStandoff: SmartIri              = smartIri(OntologyConstants.KnoraBase.ValueHasStandoff)
     val ValueHasStartJDN: SmartIri              = smartIri(OntologyConstants.KnoraBase.ValueHasStartJDN)
     val ValueHasStartPrecision: SmartIri        = smartIri(OntologyConstants.KnoraBase.ValueHasStartPrecision)
     val ValueHasString: SmartIri                = smartIri(OntologyConstants.KnoraBase.ValueHasString)
@@ -183,21 +173,17 @@ object SmartIris {
     val AttachedToProject: SmartIri   = smartIri(OntologyConstants.KnoraApiV2Complex.AttachedToProject)
     val FileValue: SmartIri           = smartIri(OntologyConstants.KnoraApiV2Complex.FileValue)
     val KnoraApiOntologyIri: SmartIri = smartIri(OntologyConstants.KnoraApiV2Complex.KnoraApiOntologyIri)
-    val ObjectType: SmartIri          = smartIri(OntologyConstants.KnoraApiV2Complex.ObjectType)
     val Resource: SmartIri            = smartIri(OntologyConstants.KnoraApiV2Complex.Resource)
     val ResourceIcon: SmartIri        = smartIri(OntologyConstants.KnoraApiV2Complex.ResourceIcon)
     val StandoffTag: SmartIri         = smartIri(OntologyConstants.KnoraApiV2Complex.StandoffTag)
-    val SubjectType: SmartIri         = smartIri(OntologyConstants.KnoraApiV2Complex.SubjectType)
     val TextValue: SmartIri           = smartIri(OntologyConstants.KnoraApiV2Complex.TextValue)
   }
 
   object KnoraApiV2Simple {
     val File: SmartIri                = smartIri(OntologyConstants.KnoraApiV2Simple.File)
     val KnoraApiOntologyIri: SmartIri = smartIri(OntologyConstants.KnoraApiV2Simple.KnoraApiOntologyIri)
-    val ObjectType: SmartIri          = smartIri(OntologyConstants.KnoraApiV2Simple.ObjectType)
     val Resource: SmartIri            = smartIri(OntologyConstants.KnoraApiV2Simple.Resource)
     val ResourceIcon: SmartIri        = smartIri(OntologyConstants.KnoraApiV2Simple.ResourceIcon)
-    val SubjectType: SmartIri         = smartIri(OntologyConstants.KnoraApiV2Simple.SubjectType)
   }
 
   object Standoff {
@@ -213,22 +199,6 @@ object SmartIris {
     object External {
       val GuiAttribute: SmartIri   = smartIri(SalsahGuiConstants.External.GuiAttribute)
       val GuiElementProp: SmartIri = smartIri(SalsahGuiConstants.External.GuiElementProp)
-    }
-  }
-
-  object Fuseki {
-    val luceneQueryPredicate: SmartIri = smartIri(OntologyConstants.Fuseki.luceneQueryPredicate)
-  }
-
-  object KnoraApi {
-    def getSubjectTypePredicate(schema: ApiV2Schema): SmartIri = schema match {
-      case ApiV2Simple  => KnoraApiV2Simple.SubjectType
-      case ApiV2Complex => KnoraApiV2Complex.SubjectType
-    }
-
-    def getObjectTypePredicate(schema: ApiV2Schema): SmartIri = schema match {
-      case ApiV2Simple  => KnoraApiV2Simple.ObjectType
-      case ApiV2Complex => KnoraApiV2Complex.ObjectType
     }
   }
 }
