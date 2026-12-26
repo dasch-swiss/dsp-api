@@ -187,6 +187,13 @@ class FileUseServiceSpec extends ZIOSpecDefault {
         allowed <- write(one, image(renamed))
       } yield assertTrue(allowed)
     },
+    test("find the resources of many files at once") {
+      val unknown = List.tabulate(2500)(n => s"unknown-$n.jpx")
+      for {
+        _     <- store(one, file) *> store(another, file) *> storeOlderVersion(another, newer)
+        users <- ZIO.serviceWithZIO[FileUseService](_.resourcesUsing((file :: newer :: unknown).toSet))
+      } yield assertTrue(users == Map(file -> Set(one.value, another.value), newer -> Set(another.value)))
+    },
     test("give a file to only one of several simultaneous requests") {
       val resources = List.tabulate(5)(n => ResourceIri.unsafeFrom(s"http://rdfh.ch/0001/simultaneous-$n"))
       for {

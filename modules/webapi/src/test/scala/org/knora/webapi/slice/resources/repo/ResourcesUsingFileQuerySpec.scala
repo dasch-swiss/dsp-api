@@ -14,9 +14,9 @@ import org.knora.webapi.GoldenTest
 class ResourcesUsingFileQuerySpec extends ZIOSpecDefault with GoldenTest {
 
   override def spec: Spec[TestEnvironment, Any] = suite("ResourcesUsingFileQuery should")(
-    test("start from the filename, the most selective pattern") {
+    test("start from the filenames, the most selective pattern") {
       assertGolden(
-        ResourcesUsingFileQuery.build("3KtDiJm4XxY-1PUUCffsF4S.jpx").sparql,
+        ResourcesUsingFileQuery.build(List("3KtDiJm4XxY-1PUUCffsF4S.jpx", "1e9pDiEswJP-bTH4rX7X8pV.pdf")).sparql,
         "build",
       )
     },

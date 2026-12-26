@@ -37,6 +37,7 @@ final class ProjectDataImportService(
   ontologyRepo: OntologyRepo,
   transformer: OntologyTransformer,
   validator: ProjectMigrationImportValidator,
+  importedFileUse: ImportedFileUse,
   triplestore: TriplestoreService,
   slot: ImportSlot,
 ) { self =>
@@ -107,8 +108,11 @@ final class ProjectDataImportService(
                          .mapError(e => new RuntimeException(s"Transformation failed: ${e.message}"))
         _ <- ZIO.logInfo(s"$taskId: Transformed data to knora-base for project '${project.id}'")
 
-        _ <- validate(taskId, project, Path.fromJava(transformed), onBehalfOf)
-        _ <- ZIO.logInfo(s"$taskId: Validation passed for project '${project.id}'")
+        invalid      <- validate(taskId, project, Path.fromJava(transformed), onBehalfOf).either
+        fileProblems <- importedFileUse.problems(Path.fromJava(transformed))
+        problems      = fileProblems ++ invalid.left.toOption.map(_.getMessage)
+        _            <- ZIO.fail(new RuntimeException(problems.mkString("\n"))).when(problems.nonEmpty)
+        _            <- ZIO.logInfo(s"$taskId: Validation passed for project '${project.id}'")
 
         // Re-verify the create-only precondition immediately before the upload: the slot blocks concurrent imports
         // on this instance, so this narrows the race against writes outside the slot (other API paths, other
@@ -245,8 +249,8 @@ object ProjectDataImportService {
     } yield withinLimit
 
   val layer: URLayer[
-    ImportSlot & KnoraProjectService & OntologyRepo & OntologyTransformer & ProjectMigrationImportValidator &
-      TriplestoreService,
+    ImportSlot & ImportedFileUse & KnoraProjectService & OntologyRepo & OntologyTransformer &
+      ProjectMigrationImportValidator & TriplestoreService,
     ProjectDataImportService,
   ] = (ProjectDataImportStorageService.layer >+> FilesystemDataTaskPersistence.dataImportLayer) >>>
     ZLayer.derive[ProjectDataImportService]

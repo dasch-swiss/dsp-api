@@ -167,6 +167,19 @@ The presence of at least one project ontology is checked synchronously at trigge
 (`409 project_ontologies_missing`, see [Key Behaviors](#key-behaviors)). The task also re-checks it as a backstop
 before validation.
 
+### Files
+
+[A file belongs to one resource](../api-v2/editing-values.md#a-file-belongs-to-one-resource). The data import rejects:
+
+- a filename that is not exactly the `internalFilename` that the upload of the file returned
+- a file that several resources of the payload use
+- a file that already belongs to another resource, also if that resource is marked as deleted
+
+The error message has one line for each filename that is wrong. If there is none, it has one line for each file that breaks
+one of the other two rules, followed by the SHACL report if the data has other problems.
+The line names the resources of the payload that use the file and the existing resources that it already belongs to.
+The placeholder `urn:dasch:placeholder` and images on an external IIIF server are exempt.
+
 ## Typical Workflow
 
 ```bash
