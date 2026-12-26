@@ -105,7 +105,7 @@ final case class ValueRepo(triplestore: TriplestoreService) {
         triplestore.query,
       )
 
-  /* Deletes the subject/predicate/object triple pointed to by a LinkValue. */
+  /* Deletes the direct link of a LinkValue, unless another current LinkValue describes it too. */
   def eraseValueDirectLink(project: KnoraProject)(valueIri: ValueIri): Task[Unit] =
     triplestore
       .query(ValueQueries.eraseValueDirectLink(ProjectService.projectDataNamedGraphV2(project), valueIri))
