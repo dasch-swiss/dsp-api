@@ -228,6 +228,9 @@ For example:
 }
 ```
 
+A list value must use a node of the list that its property names,
+see [Creating a List Value](editing-values.md#creating-a-list-value).
+
 The response is a JSON-LD document containing a
 [preview](reading-and-searching-resources.md#get-the-preview-of-a-resource-by-iri)
 of the resource.

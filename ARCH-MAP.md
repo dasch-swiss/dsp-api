@@ -1060,8 +1060,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `docs/adr/0011-cross-context-access-ports-and-adapters.md`; the glossary is
         `docs/contexts/data-model/CONTEXT.md`.
 - **Depends on**: webapi-common, webapi-triplestore, webapi-admin (domain types such as `KnoraProject` and
-    `User`; `DoapResolverLive` calls `PermissionsResponder`), webapi-resources (`ValueRepo`, and `valuemessages`
-    types in `OntologyTransformer`; `DescriptionValuesContract` from the `DescriptionValues` gateway in
+    `User`; `DoapResolverLive` calls `PermissionsResponder`, `OntologyResponderV2` asks `ListsResponder` whether a
+    list exists), webapi-resources (`ValueRepo`, and `valuemessages` types in `OntologyTransformer`; `DescriptionValuesContract` from the `DescriptionValues` gateway in
     `slice/ontology/gateways` only, ADR-0011), webapi-standoff (`StandoffDataTypeClasses`, `StandoffTagUtilV2`,
     `StandoffMappingService`), webapi-sipi-client (`OntologyTransformer` only), webapi-app
     (`AppConfig`), webapi-api (inverted), webapi-fair (`FairClassesLive` implements the `FairClasses` port),

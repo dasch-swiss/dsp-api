@@ -19,6 +19,7 @@ import dsp.constants.SalsahGui
 import dsp.errors.*
 import dsp.valueobjects.Iri
 import dsp.valueobjects.Schema
+import org.knora.sparqlbuilder.sparql
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.E2EZSpec.failsWithMessageEqualTo
@@ -65,6 +66,7 @@ import org.knora.webapi.slice.ontology.domain.model.Cardinality.*
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 import org.knora.webapi.util.MutableTestIri
 import org.knora.webapi.util.OntologyTestHelper
 
@@ -174,6 +176,30 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
   val anythingHasStandoffLinkTo: IRI       = "http://api.knora.org/ontology/knora-api/v2#hasStandoffLinkTo"
   val knoraApiHasDescription: IRI          = "http://api.knora.org/ontology/knora-api/v2#hasDescription"
   val anythingHasStandoffLinkToValue: IRI  = "http://api.knora.org/ontology/knora-api/v2#hasStandoffLinkToValue"
+
+  private def listProperty(name: String, list: IRI): PropertyInfoContentV2 =
+    validPropertyInfo.copy(
+      propertyIri = anythingOntologyIri.makeEntityIri(name),
+      predicates = validPropertyInfo.predicates ++ Seq(
+        PredicateInfoV2(KA.ObjectType.toSmartIri, Seq(SmartIriLiteralV2(KA.ListValue.toSmartIri))),
+        PredicateInfoV2(
+          SalsahGui.External.GuiElementProp.toSmartIri,
+          Seq(SmartIriLiteralV2("http://api.knora.org/ontology/salsah-gui/v2#List".toSmartIri)),
+        ),
+        PredicateInfoV2(SalsahGui.External.GuiAttribute.toSmartIri, Seq(StringLiteralV2.from(s"hlist=<$list>"))),
+      ).map(predicate => predicate.predicateIri -> predicate),
+    )
+
+  private def nameList(property: String, list: IRI): ChangePropertyGuiElementRequest =
+    ChangePropertyGuiElementRequest(
+      propertyIri = anythingOntologyIri.makeProperty(property),
+      newGuiObject = Schema.GuiObject.unsafeFrom(
+        Set(Schema.GuiAttribute.unsafeFrom(s"hlist=<$list>")),
+        Schema.GuiElement.make("http://www.knora.org/ontology/salsah-gui#List").toOption,
+      ),
+      lastModificationDate = anythingLastModDate,
+      apiRequestID = randomUUID,
+    )
 
   private val validPropertyInfo: PropertyInfoContentV2 = PropertyInfoContentV2(
     propertyIri = anythingOntologyIri.makeEntityIri("hasNothingness"),
@@ -2950,6 +2976,64 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
         ),
       )
     },
+    suite("given a property that names a list")(
+      suite("not create or change it if the list")(
+        Seq(
+          "does not exist"          -> "http://rdfh.ch/lists/0001/no-such-list",
+          "is not a root node"      -> "http://rdfh.ch/lists/0001/treeList01",
+          "is not a valid list IRI" -> "http://example.org/list",
+        ).map { case (description, list) =>
+          test(description) {
+            for {
+              created <- asAnythingAdmin(
+                           _.createProperty(listProperty("hasNewListItem", list), anythingLastModDate, randomUUID, _),
+                         ).exit
+              changed <- asAnythingAdmin(_.changePropertyGuiElement(nameList("hasListItem", list), _)).exit
+              message  = s"<$list> is not the root node of an existing list."
+            } yield assert(created)(failsWithMessageEqualTo[BadRequestException](message)) &&
+              assert(changed)(failsWithMessageEqualTo[BadRequestException](message))
+          }
+        }*,
+      ),
+      test("create it if the list belongs to another project, and change it to a list of its own") {
+        for {
+          _ <- ZIO.serviceWithZIO[TriplestoreService](
+                 _.query(
+                   Update(
+                     sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+                              |INSERT DATA {
+                              |  GRAPH <http://www.knora.org/data/00FF/images> {
+                              |    <http://rdfh.ch/lists/00FF/73d0ec0302> a knora-base:ListNode ;
+                              |      knora-base:isRootNode true ;
+                              |      knora-base:attachedToProject <http://rdfh.ch/projects/00FF> .
+                              |  }
+                              |}""".render,
+                   ),
+                 ),
+               )
+          created <- asAnythingAdmin(
+                       _.createProperty(
+                         listProperty("hasNewListItem", "http://rdfh.ch/lists/00FF/73d0ec0302"),
+                         anythingLastModDate,
+                         randomUUID,
+                         _,
+                       ),
+                     )
+          _        = self.anythingLastModDate.updateFrom(created)
+          changed <- asAnythingAdmin(
+                       _.changePropertyGuiElement(nameList("hasNewListItem", "http://rdfh.ch/lists/0001/treeList"), _),
+                     )
+          _        = self.anythingLastModDate.updateFrom(changed)
+          deleted <-
+            asAnythingAdmin(
+              _.deleteProperty(anythingOntologyIri.makeProperty("hasNewListItem"), anythingLastModDate, randomUUID, _),
+            )
+          _ = self.anythingLastModDate.updateFrom(deleted)
+        } yield assertTrue(
+          changed.properties.head._2.entityInfoContent.listRootNode.contains("http://rdfh.ch/lists/0001/treeList"),
+        )
+      },
+    ),
     test("create a property anything:hasNothingness with knora-api:subjectType anything:Nothing") {
       val propertyIri         = anythingOntologyIri.makeEntityIri("hasNothingness")
       val propertyInfoContent = PropertyInfoContentV2(

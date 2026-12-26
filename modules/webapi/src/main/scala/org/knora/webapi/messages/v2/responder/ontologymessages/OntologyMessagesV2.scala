@@ -1621,6 +1621,10 @@ case class ClassInfoContentV2(
     copy(predicates = unescapePredicateObjects)
 }
 
+object PropertyInfoContentV2 {
+  private val HListAttribute = "^hlist=<(.+)>$".r
+}
+
 /**
  * Represents assertions about an RDF property.
  *
@@ -1710,6 +1714,14 @@ case class PropertyInfoContentV2(
       ontologySchema = targetSchema,
     )
   }
+
+  def listRootNode: Option[IRI] =
+    predicates
+      .get(SmartIris.SalsahGui.GuiAttribute)
+      .filter(_ =>
+        getPredicateIriObject(SmartIris.KnoraBase.ObjectClassConstraint).contains(SmartIris.KnoraBase.ListValue),
+      )
+      .flatMap(_.objects.collectFirst { case PlainStringLiteralV2(PropertyInfoContentV2.HListAttribute(root)) => root })
 
   override def getRdfType: SmartIri = {
     val propertyTypeSet: Seq[SmartIri] = getRdfTypes.filter { classType =>

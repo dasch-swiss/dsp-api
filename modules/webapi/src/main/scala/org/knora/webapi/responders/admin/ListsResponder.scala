@@ -1053,7 +1053,7 @@ final case class ListsResponder(
    * @param iri The [[ListIri]] of the node.
    * @return a [[Boolean]].
    */
-  private def rootNodeExists(iri: ListIri): Task[Boolean] = triplestore.query(ListNodeExistsQuery.rootNodeExists(iri))
+  def rootNodeExists(iri: ListIri): Task[Boolean] = triplestore.query(ListNodeExistsQuery.rootNodeExists(iri))
 
   /**
    * Helper method for checking if a list node name is not used in any list inside a project. Returns a 'TRUE' if the
