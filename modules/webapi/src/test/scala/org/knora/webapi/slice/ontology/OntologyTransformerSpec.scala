@@ -2251,6 +2251,14 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
   private def filenameInner(filename: String): String =
     s""""${knoraApi}fileValueHasFilename": { "@type": "${xsd}string", "@value": "$filename" }"""
 
+  private def ingestReports(filename: String) =
+    ZIO.serviceWithZIO[SipiServiceMock](
+      _.setReturnValue(
+        SipiMockMethodName.GetFileMetadataFromDspIngest,
+        ZIO.succeed(SipiServiceMock.defaultFileMetadata.copy(internalFilename = filename)),
+      ),
+    )
+
   private val fileValuesStage2 = suite("Stage 2 — file values")(
     test("StillImageFileValue emits base fields + dimX/dimY and drops fileValueHasFilename") {
       runTransformStage2(
@@ -2269,7 +2277,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
       )
     },
     test("DocumentFileValue emits base fields + optional dimX/dimY and no pageCount") {
-      runTransformStage2(
+      ingestReports("testasset.pdf") *> runTransformStage2(
         fileValueJsonLd("DocumentFileValue", filenameInner("testasset.pdf")),
         expectedStage2SingleValue(
           "testFile",
@@ -2285,7 +2293,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
       )
     },
     test("AudioFileValue (Other) emits base fields only — no dimX/dimY/duration/fps") {
-      runTransformStage2(
+      ingestReports("testasset.mp3") *> runTransformStage2(
         fileValueJsonLd("AudioFileValue", filenameInner("testasset.mp3")),
         expectedStage2SingleValue(
           "testFile",
@@ -2347,7 +2355,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     },
     test("optional ingest fields absent → no originalFilename/originalMimeType/dimX/dimY") {
       val minimalMeta = FileMetadataSipiResponse(
-        internalFilename = "unused",
+        internalFilename = "testasset.pdf",
         originalFilename = None,
         originalMimeType = None,
         internalMimeType = "application/pdf",
@@ -2400,7 +2408,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     },
     test("StillImageFileValue with no ingest width/height falls back to dimX/dimY 0") {
       val noDimsMeta = FileMetadataSipiResponse(
-        internalFilename = "unused",
+        internalFilename = "testasset.jp2",
         originalFilename = None,
         originalMimeType = None,
         internalMimeType = "image/jp2",
@@ -2593,6 +2601,36 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
                   ),
                 )
       } yield assertTrue(messageOf(exit).contains("Couldn't parse IRI"))
+    },
+    test("filenames that ingest does not report are rejected, all of them in one message") {
+      val jsonLd =
+        s"""
+           |[{
+           |    "@id": "$resourceIri",
+           |    "@type": "${onto}Example",
+           |    "rdfs:label": "test",
+           |    "${onto}testFile": {
+           |      "@id": "$valueIri",
+           |      "@type": "${knoraApi}StillImageFileValue",
+           |      ${filenameInner("testasset.jpx")}
+           |    },
+           |    "${onto}testDocument": {
+           |      "@id": "$valueIri2",
+           |      "@type": "${knoraApi}DocumentFileValue",
+           |      ${filenameInner("testasset.pdf")}
+           |    },
+           |    "@context": {
+           |       "rdfs": "http://www.w3.org/2000/01/rdf-schema#"
+           |    }
+           |}]""".stripMargin
+      runTransformStage2Failure(jsonLd)
+        .map(messageOf)
+        .map(message =>
+          assertTrue(
+            message.contains(s"The filename 'testasset.jpx' of $valueIri is not"),
+            message.contains(s"The filename 'testasset.pdf' of $valueIri2 is not"),
+          ),
+        )
     },
     test("a DDDFileValue rejects the whole batch before any other file value is fetched") {
       // Hermetic rejection: assertNoInteraction fails on any ingest call, so a message of "not yet implemented"

@@ -102,6 +102,8 @@ Before, several resources could name the same file.
 - A client that uses one file for several resources must upload it once for each of them.
 - A client that deletes a resource and creates it again must upload its file again:
   a resource that is marked as deleted keeps its files. An erased one does not.
+- A [project data import](../03-endpoints/api-v3/project-data-import.md#files) fails if its payload breaks one of these
+  rules, and names every resource concerned. A project migration does not check them.
 - Existing data does not change. Resources that already share a file keep it, and their values can be edited.
 
 For more information, see [the documentation of file values](../03-endpoints/api-v2/editing-values.md#a-file-belongs-to-one-resource).

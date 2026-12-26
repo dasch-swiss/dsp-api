@@ -374,6 +374,7 @@ To show the same file on two resources, upload it twice: each upload gets its ow
   Erasing a value frees the files of all its versions, erasing a value's history those of its older versions.
 - A resource can keep its file when its file value is updated, and can return to the file of an older version.
 - Resources that already share a file keep it, and their file values can be updated.
+- The [project data import](../api-v3/project-data-import.md#files) follows the same rules.
 - These rules do not apply to the placeholder `urn:dasch:placeholder` and to images on an external IIIF server.
 
 #### Still Images

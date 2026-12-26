@@ -1,8 +1,9 @@
 PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
 
-SELECT DISTINCT ?resource
+SELECT DISTINCT ?filename ?resource
 WHERE {
-  ?fileValue knora-base:internalFilename "3KtDiJm4XxY-1PUUCffsF4S.jpx" .
+  VALUES ?filename { "3KtDiJm4XxY-1PUUCffsF4S.jpx" "1e9pDiEswJP-bTH4rX7X8pV.pdf" }
+  ?fileValue knora-base:internalFilename ?filename .
   ?currentFileValue knora-base:previousValue* ?fileValue .
   ?resource ?prop ?currentFileValue ;
     knora-base:attachedToProject ?project .
