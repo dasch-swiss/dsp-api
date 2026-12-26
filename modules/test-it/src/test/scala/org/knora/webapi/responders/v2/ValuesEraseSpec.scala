@@ -10,6 +10,7 @@ import zio.*
 import zio.json.ast.*
 import zio.test.*
 
+import java.time.Instant
 import java.util.UUID
 import scala.annotation.unused
 import scala.collection.SortedSet
@@ -247,6 +248,28 @@ class ValuesEraseSpec extends E2EZSpec {
         eraseResult.left.toOption.map(_.getMessage) == Some("Erasing standoff text values with links is not supported"),
       )
     },
+    test("editing the comment of a LinkValue keeps its position") {
+      for {
+        res1   <- TestHelper.createResource
+        res2   <- TestHelper.createResource
+        res3   <- TestHelper.createResource
+        _      <- TestHelper.createLinkValue(res1, res2)
+        second <- TestHelper.createLinkValue(res1, res3)
+        edited <- TestHelper.updateLinkValue(second, res1, res3, "edited")
+        before <- TestHelper.objectsOf(second.iri, "valueHasOrder")
+        after  <- TestHelper.objectsOf(edited.iri, "valueHasOrder")
+      } yield assertTrue(before == Set("1"), after == Set("1"))
+    },
+    test("editing the comment of a LinkValue takes a custom creation date") {
+      val customDate = Instant.parse("2100-01-01T00:00:00Z")
+      for {
+        res1   <- TestHelper.createResource
+        res2   <- TestHelper.createResource
+        link   <- TestHelper.createLinkValue(res1, res2)
+        edited <- TestHelper.updateLinkValue(link, res1, res2, "edited", Some(customDate))
+        stored <- TestHelper.objectsOf(edited.iri, "valueCreationDate")
+      } yield assertTrue(stored.map(Instant.parse) == Set(customDate))
+    },
     test("erasing a soft-deleted value") {
       for {
         res1 <- TestHelper.createResource
@@ -365,6 +388,7 @@ final case class TestHelper(
     resource: ActiveResource,
     linkedResource: ActiveResource,
     newComment: String,
+    creationDate: Option[Instant] = None,
   ): ZIO[Any, Throwable, ActiveValue] =
     val hasOtherThingValue = resource.ontologyIri.makeProperty("hasOtherThingValue")
     val update             = UpdateValueContentV2(
@@ -373,6 +397,7 @@ final case class TestHelper(
       hasOtherThingValue.toComplexSchema,
       value.iri,
       LinkValueContentV2(ApiV2Complex, linkedResource.iri, comment = Some(newComment)),
+      valueCreationDate = creationDate,
     )
     for {
       response <- valuesResponder.updateValueV2(update, rootUser, UUID.randomUUID())
@@ -615,6 +640,11 @@ final case class TestHelper(
       value   <- ZIO.fromOption(deleted.headOption).orElseFail(IllegalStateException("Deleted link value not found"))
     } yield value
 
+  def objectsOf(valueIri: ValueIri, knoraBaseProperty: String): Task[Set[String]] =
+    getProjectTriples().map(_.toSet.collect {
+      case (s, p, o) if s == valueIri.value && p == s"http://www.knora.org/ontology/knora-base#$knoraBaseProperty" => o
+    })
+
   def describeWithOtherProperty(linkValue: ValueIri): Task[Unit] =
     val predicate = "http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate"
     triplestoreService.query(
@@ -708,8 +738,9 @@ object TestHelper {
     resource: ActiveResource,
     linkedResource: ActiveResource,
     newComment: String,
+    creationDate: Option[Instant] = None,
   ): ZIO[TestHelper, Throwable, ActiveValue] =
-    ZIO.serviceWithZIO[TestHelper](_.updateLinkValue(value, resource, linkedResource, newComment))
+    ZIO.serviceWithZIO[TestHelper](_.updateLinkValue(value, resource, linkedResource, newComment, creationDate))
 
   def eraseLinkValue(value: ValueModel, resource: ActiveResource): ZIO[TestHelper, Throwable, Unit] =
     ZIO.serviceWithZIO[TestHelper](_.eraseLinkValue(value, resource))
@@ -728,6 +759,9 @@ object TestHelper {
 
   def findDeletedLinkValue(resource: ActiveResource): ZIO[TestHelper, Throwable, DeletedValue] =
     ZIO.serviceWithZIO[TestHelper](_.findDeletedLinkValue(resource))
+
+  def objectsOf(valueIri: ValueIri, knoraBaseProperty: String): ZIO[TestHelper, Throwable, Set[String]] =
+    ZIO.serviceWithZIO[TestHelper](_.objectsOf(valueIri, knoraBaseProperty))
 
   def describeWithOtherProperty(linkValue: ValueIri): ZIO[TestHelper, Throwable, Unit] =
     ZIO.serviceWithZIO[TestHelper](_.describeWithOtherProperty(linkValue))

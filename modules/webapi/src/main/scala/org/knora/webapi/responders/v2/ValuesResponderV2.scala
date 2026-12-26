@@ -836,13 +836,15 @@ final class ValuesResponderV2(
             newValueIri(newValueVersionIri, resourceInfo.resourceIri),
           )
 
-        result <- ChangeLinkMetadataQuery.build(
-                    project = resourceInfo.projectADM,
-                    linkSourceIri = resourceInfo.resourceIri,
-                    linkUpdate = sparqlTemplateLinkUpdate,
-                    maybeComment = newLinkValue.comment,
-                  )
-        (currentTime, sparqlUpdate) = result
+        currentTime = valueCreationDate.getOrElse(Instant.now)
+
+        sparqlUpdate <- ChangeLinkMetadataQuery.build(
+                          project = resourceInfo.projectADM,
+                          linkSourceIri = resourceInfo.resourceIri,
+                          linkUpdate = sparqlTemplateLinkUpdate,
+                          maybeComment = newLinkValue.comment,
+                          currentTime = currentTime,
+                        )
 
         _ <- triplestoreService.query(sparqlUpdate)
       } yield UnverifiedValueV2(
