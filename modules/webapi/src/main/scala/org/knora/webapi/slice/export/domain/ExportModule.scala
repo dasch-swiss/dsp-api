@@ -12,6 +12,7 @@ import org.knora.webapi.slice.admin.domain.service.DspIngestClient
 import org.knora.webapi.slice.admin.domain.service.KnoraGroupService
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.KnoraUserService
+import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.OntologyTransformer
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
@@ -20,6 +21,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService
 object ExportModule {
   type Dependencies =
     // format: off
+    CacheManager &
     DspIngestClient &
     KnoraGroupService &
     KnoraProjectService &

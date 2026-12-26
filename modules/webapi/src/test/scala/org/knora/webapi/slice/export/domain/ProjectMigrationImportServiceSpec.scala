@@ -5,6 +5,9 @@
 
 package org.knora.webapi.slice.`export`.domain
 
+import org.apache.jena.riot.Lang
+import org.apache.jena.riot.RDFDataMgr
+import org.apache.jena.system.Txn
 import org.junit.runner.RunWith
 import zio.*
 import zio.nio.file.Files
@@ -32,14 +35,20 @@ import org.knora.webapi.KnoraBaseVersion
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.core.TestAppConfig
 import org.knora.webapi.http.version.BuildInfo
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
 import org.knora.webapi.slice.admin.domain.service.*
+import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoLive
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
 import org.knora.webapi.slice.common.domain.LanguageCode
+import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.store.triplestore.api.LateWrite
+import org.knora.webapi.store.triplestore.api.TestTripleStore
 import org.knora.webapi.store.triplestore.api.TriplestoreService
+import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
@@ -182,6 +191,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
   private def stubTriplestoreService(
     uploadedRef: Ref[Chunk[Byte]],
     beforeUpload: Ref[Task[Unit]],
+    save: Chunk[Byte] => Task[Unit],
   ): TriplestoreService =
     new TriplestoreService {
       import org.knora.webapi.messages.store.triplestoremessages.*
@@ -198,7 +208,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
         ZIO.die(new UnsupportedOperationException("not used in import tests"))
 
       override def uploadNQuads(stream: ZStream[Any, Throwable, Byte]): Task[Unit] =
-        beforeUpload.get.flatten *> stream.runCollect.flatMap(bytes => uploadedRef.set(bytes))
+        beforeUpload.get.flatten *> stream.runCollect.flatMap(bytes => uploadedRef.set(bytes) *> save(bytes))
 
       override def query(sparql: Ask): Task[Boolean]                       = ZIO.succeed(false)
       override def query(sparql: Construct): Task[SparqlConstructResponse] =
@@ -319,6 +329,9 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
   private def makeTestEnvWith(
     persistence: DataTaskPersistence,
     dspIngestClient: DspIngestClient = ingestWithoutAssets,
+    users: Option[KnoraUserRepo] = None,
+    caches: Option[CacheManager] = None,
+    save: Chunk[Byte] => Task[Unit] = _ => ZIO.unit,
   ): ZIO[Any, Nothing, TestEnv] = for {
     projectFindByIdRef        <- Ref.make[ProjectIri => Task[Option[KnoraProject]]](_ => ZIO.none)
     projectFindByShortcodeRef <- Ref.make[Shortcode => Task[Option[KnoraProject]]](_ => ZIO.none)
@@ -334,9 +347,9 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
     isOneDevice               <- Ref.make(false)
 
     projectRepo   = stubProjectRepo(projectFindByIdRef, projectFindByShortcodeRef)
-    userRepo      = stubUserRepo(userFindByIdRef, userFindByEmailRef, userFindByUsernameRef)
+    userRepo      = users.getOrElse(stubUserRepo(userFindByIdRef, userFindByEmailRef, userFindByUsernameRef))
     groupRepo     = stubGroupRepo(groupFindByIdRef, groupFindByNameRef)
-    triplestore   = stubTriplestoreService(uploadedBytesRef, beforeUpload)
+    triplestore   = stubTriplestoreService(uploadedBytesRef, beforeUpload, save)
     ontologyCache = stubOntologyCache(refreshCacheCalled)
     diskSpace     = new DiskSpace {
                   def usableBytes(path: Path): IO[IOException, Long] =
@@ -353,6 +366,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
     storage        = new ProjectMigrationStorageService()
 
     // Build the import service layer
+    cacheManager  <- ZIO.fromOption(caches).orElse(ZIO.service[CacheManager].provide(CacheManager.layer))
     slot          <- Ref.make(false).map(new ImportSlot(_))
     taskStateRef  <- Ref.make[Option[CurrentDataTask]](None)
     taskState      = new DataTaskState(taskStateRef, persistence)
@@ -370,6 +384,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
         ontologyCache,
         userService,
         slot,
+        cacheManager,
       )
   } yield TestEnv(
     service,
@@ -388,6 +403,92 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
     isOneDevice,
     slot,
     taskStateRef,
+  )
+
+  private val existingUser = KnoraUser(
+    id = UserIri.unsafeFrom("http://rdfh.ch/users/test001"),
+    username = Username.unsafeFrom("testImportUser"),
+    email = Email.unsafeFrom("test@example.com"),
+    familyName = FamilyName.unsafeFrom("Test"),
+    givenName = GivenName.unsafeFrom("User"),
+    password = PasswordHash.unsafeFrom("hashedpw"),
+    preferredLanguage = LanguageCode.EN,
+    status = UserStatus.Active,
+    isInProject = Chunk(TestDataFactory.someProject.id),
+    isInGroup = Chunk.empty,
+    isInSystemAdminGroup = SystemAdmin.IsNotSystemAdmin,
+    isInProjectAdminGroup = Chunk.empty,
+  )
+
+  private val userRepo = ZIO.serviceWithZIO[KnoraUserRepo]
+
+  private def saveQuads(nquads: Chunk[Byte]): RIO[TestTripleStore, Unit] =
+    TriplestoreServiceInMemory.getDataset.flatMap(dataset =>
+      ZIO.attempt(
+        Txn.executeWrite(
+          dataset,
+          () => RDFDataMgr.read(dataset, new ByteArrayInputStream(nquads.toArray), Lang.NQUADS),
+        ),
+      ),
+    )
+
+  private def importForCachedUser(save: Chunk[Byte] => RIO[TestTripleStore, Unit]) =
+    for {
+      caches <- ZIO.service[CacheManager]
+      users  <- ZIO.service[KnoraUserRepo]
+      store  <- ZIO.environment[TestTripleStore]
+      _      <- users.save(existingUser)
+      env    <- makeTestEnvWith(
+               noopPersistence,
+               users = Some(users),
+               caches = Some(caches),
+               save = bytes => users.findById(existingUser.id) *> save(bytes).provideEnvironment(store),
+             )
+      stream <- buildBagItZip()
+      task   <- env.service
+                .importDataExport(testProjectIri, testUser, stream)
+                .mapError(e => new IllegalStateException(e.toString))
+      result <- pollUntilDone(env.service, task.id).orElseFail(new IllegalStateException("The import did not end"))
+      _      <- cleanupImport(env, task.id)
+    } yield result
+
+  private val hasImportedMembership =
+    for {
+      looked  <- userRepo(_.findById(existingUser.id)).someOrFailException
+      users   <- ZIO.service[KnoraUserRepo]
+      _       <- KnoraUserService(users, null, null, null).updateUserStatus(looked, UserStatus.Inactive)
+      saved   <- userRepo(_.findByUsername(existingUser.username)).someOrFailException
+      expected = Set(TestDataFactory.someProject.id, testProjectIri)
+    } yield assertTrue(looked.isInProject.toSet == expected, saved.isInProject.toSet == expected, !saved.status.value)
+
+  private val cachedUserSuite = suite("an existing user who was cached before the import has the new memberships")(
+    test("after the import, and after a further update of the user") {
+      for {
+        result <- importForCachedUser(saveQuads)
+        user   <- hasImportedMembership
+      } yield assertTrue(result.isCompleted) && user
+    },
+    test("after an upload that was saved but failed") {
+      for {
+        result <- importForCachedUser(saveQuads(_) *> ZIO.fail(new RuntimeException("failed")))
+        user   <- hasImportedMembership
+      } yield assertTrue(result.isFailed) && user
+    },
+    test("after an upload that is saved only after the import has failed") {
+      for {
+        gate   <- Promise.make[Nothing, Unit]
+        result <- importForCachedUser(bytes => LateWrite.outlivingItsRequest(gate.await *> saveQuads(bytes)))
+        before <- userRepo(_.findById(existingUser.id)).someOrFailException
+        _      <- gate.succeed(())
+        user   <- AdminEntityLock.Users.run(ZIO.unit) *> hasImportedMembership
+      } yield assertTrue(result.isFailed, before.isInProject == existingUser.isInProject) && user
+    },
+  ).provide(
+    CacheManager.layer,
+    KnoraUserRepoLive.layer,
+    Scope.default,
+    TestStringFormatter.layer,
+    TriplestoreServiceInMemory.emptyLayer,
   )
 
   private val includedField = "Assets" -> "included"
@@ -1376,6 +1477,7 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
       }
     },
     assetsSuite,
+    cachedUserSuite,
     suite("idempotent user handling")(
       test("import with built-in SystemUser in admin.nq strips their triples and succeeds") {
         val adminWithBuiltIn =
