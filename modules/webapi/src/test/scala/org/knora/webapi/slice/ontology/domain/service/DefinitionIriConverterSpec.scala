@@ -207,7 +207,7 @@ class DefinitionIriConverterSpec extends ZIOSpecDefault {
     },
     test("every constant in SmartIris") {
       val iris = smartIriConstants.map(_.toString)
-      assertTrue(iris.size > 150, iris.filterNot(agreesWithSmartIri).isEmpty)
+      assertTrue(iris.size > 140, iris.filterNot(agreesWithSmartIri).isEmpty)
     },
     test("lower-case shortcodes in API IRIs, foreign hosts, and other vocabularies") {
       assertTrue(otherAcceptedIris.filterNot(agreesWithSmartIri).isEmpty)
@@ -313,7 +313,7 @@ class DefinitionIriConverterSpec extends ZIOSpecDefault {
       val iris =
         (smartIriConstants.map(_.toString) ++ entities.map(_._1) ++ OntologyConstants.CorrespondingIris.collect {
           case ((InternalSchema, _), renamed) => renamed.keys
-        }.flatten).distinct.flatMap(readClass(_).toOption).distinct
+        }.flatten).prepended(OntologyConstants.KnoraBase.ListNode).distinct.flatMap(readClass(_).toOption).distinct
 
       def notReadBack(schema: ApiV2Schema): Set[String] =
         iris.filterNot(iri => readClass(write(iri, schema)) == Right(iri)).map(_.toString).toSet

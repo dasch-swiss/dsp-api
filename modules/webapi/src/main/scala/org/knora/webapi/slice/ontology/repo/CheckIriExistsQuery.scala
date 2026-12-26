@@ -6,12 +6,9 @@
 package org.knora.webapi.slice.ontology.repo
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
 object CheckIriExistsQuery {
-
-  def build(iri: SmartIri): Ask = build(iri.toInternalSchema.toIri)
 
   def build(iri: String): Ask = {
     val subject = Iri.unsafeFrom(iri)

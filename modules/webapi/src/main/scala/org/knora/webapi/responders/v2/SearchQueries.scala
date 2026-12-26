@@ -5,9 +5,11 @@
 
 package org.knora.webapi.responders.v2
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
@@ -63,7 +65,7 @@ object SearchQueries {
   def selectCountByLabel(
     luceneQuery: FusekiLucenceQuery,
     dataGraphs: Option[DataGraphs],
-    limitToResourceClass: Option[ResourceClassIri],
+    limitToResourceClass: Option[ClassRef],
   ): Select =
     Select(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -73,7 +75,7 @@ object SearchQueries {
                |    ${labelLookupClause(luceneQuery, dataGraphs)}
                |    ?resource knora-base:creationDate ?resourceCreationDate .
                |    ${limitToResourceClass.whenSome(cls => sparql"""|?resource a ?resourceClass .
-                     |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.smartIri.toInternalSchema.toIri)} .""")}
+                     |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.value)} .""")}
                |    FILTER NOT EXISTS { ?resource knora-base:isDeleted true . }
                |}""".render,
     )
@@ -93,7 +95,7 @@ object SearchQueries {
   def constructSearchByLabel(
     luceneQuery: FusekiLucenceQuery,
     dataGraphs: Option[DataGraphs],
-    limitToResourceClass: Option[ResourceClassIri],
+    limitToResourceClass: Option[ClassRef],
     limit: Int,
     offset: Int,
   ): Construct =
@@ -121,7 +123,7 @@ object SearchQueries {
                |            ${labelLookupClause(luceneQuery, dataGraphs)}
                |            ?resource rdfs:label ?label .
                |            ${limitToResourceClass.whenSome(cls => sparql"""|?resource a ?resourceClass .
-                     |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.smartIri.toInternalSchema.toIri)} .""")}
+                     |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.value)} .""")}
                |            FILTER NOT EXISTS { ?resource knora-base:isDeleted true . }
                |        }
                |        ORDER BY ?resource

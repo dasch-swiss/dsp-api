@@ -16,9 +16,9 @@ import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermission.F
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
 import org.knora.webapi.slice.admin.repo.service.EntityWithId
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.repo.service.CrudRepository
 
 final case class DefaultObjectAccessPermission(
@@ -52,18 +52,18 @@ object DefaultObjectAccessPermission {
   }
   object ForWhat {
 
-    def apply(groupIri: GroupIri): ForWhat                                           = ForWhat.Group(groupIri)
-    def apply(resourceClassIri: ResourceClassIri): ForWhat                           = ForWhat.ResourceClass(resourceClassIri.toInternalIri)
-    def apply(propertyIri: PropertyIri): ForWhat                                     = ForWhat.Property(propertyIri.toInternalIri)
-    def apply(resourceClassIri: ResourceClassIri, propertyIri: PropertyIri): ForWhat =
-      ForWhat.ResourceClassAndProperty(resourceClassIri.toInternalIri, propertyIri.toInternalIri)
+    def apply(groupIri: GroupIri): ForWhat                                   = ForWhat.Group(groupIri)
+    def apply(resourceClassIri: ClassIri): ForWhat                           = ForWhat.ResourceClass(InternalIri(resourceClassIri.value))
+    def apply(propertyIri: PropertyIri): ForWhat                             = ForWhat.Property(InternalIri(propertyIri.value))
+    def apply(resourceClassIri: ClassIri, propertyIri: PropertyIri): ForWhat =
+      ForWhat.ResourceClassAndProperty(InternalIri(resourceClassIri.value), InternalIri(propertyIri.value))
 
     def fromIris(
       group: Option[GroupIri],
-      resourceClass: Option[ResourceClassIri],
+      resourceClass: Option[ClassIri],
       property: Option[PropertyIri],
     ): Either[String, ForWhat] =
-      from(group, resourceClass.map(_.toInternalIri), property.map(_.toInternalIri))
+      from(group, resourceClass.map(iri => InternalIri(iri.value)), property.map(iri => InternalIri(iri.value)))
 
     def from(
       group: Option[GroupIri],

@@ -62,7 +62,6 @@ import org.knora.webapi.slice.api.v3.projects.V3ProjectsEndpoints
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.domain.LanguageCode
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.JwtService
 import org.knora.webapi.slice.infrastructure.JwtServiceLive
@@ -312,7 +311,6 @@ class AuthenticatorLiveSpec extends ZIOSpecDefault {
     AuthenticatorLive.layer,
     CacheManager.layer,
     GroupService.layer,
-    IriConverter.layer,
     IriService.layer,
     JwtServiceLive.layer,
     KnoraGroupRepoLive.layer,

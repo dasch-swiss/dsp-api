@@ -7,10 +7,12 @@ package org.knora.webapi.slice.admin.domain.service
 
 import zio.*
 
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import scala.language.strictEquality
+
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 /**
  * Classification of ontology entities for the view-restrictions report.
@@ -43,17 +45,17 @@ object ViewRestrictionsClassification {
      * their own), standoff internal references, and `knora-base:hasStandoffLinkToValue`, which records
      * references inside text rather than a link a user created.
      */
-    def of(info: ReadPropertyInfoV2): Option[ValueKind] =
+    def of(info: PropertyInfo): Option[ValueKind] =
       if !isCounted(info) then None
       else if info.isLinkValueProp then Some(Link)
       else if info.isFileValueProp then Some(File)
       else Some(Plain)
 
-    private def isCounted(info: ReadPropertyInfoV2): Boolean =
+    private def isCounted(info: PropertyInfo): Boolean =
       info.isResourceProp && !info.isLinkProp && !info.isStandoffInternalReferenceProperty && !isStandoffLinkValue(info)
 
-    private def isStandoffLinkValue(info: ReadPropertyInfoV2): Boolean =
-      info.entityInfoContent.propertyIri.toString == OntologyConstants.KnoraBase.HasStandoffLinkToValue
+    private def isStandoffLinkValue(info: PropertyInfo): Boolean =
+      info.propertyIri == KnownIris.KnoraBase.HasStandoffLinkToValue
   }
 
   /**
@@ -66,10 +68,10 @@ object ViewRestrictionsClassification {
   object ProjectOntologyIndex {
 
     /** Indexes every ontology in the cache, so classes of any ontology are found. */
-    def load(ontologyRepo: SmartIriOntologyRepo): Task[ProjectOntologyIndex] =
+    def load(ontologyRepo: OntologyRepo): Task[ProjectOntologyIndex] =
       ontologyRepo.findAll().map(ontologies => from(ontologies.flatMap(_.classes.values)))
 
-    def from(classes: Iterable[ReadClassInfoV2]): ProjectOntologyIndex =
-      ProjectOntologyIndex(classes.filter(_.isResourceClass).map(_.entityInfoContent.classIri.toString).toSet)
+    def from(classes: Iterable[ClassInfo]): ProjectOntologyIndex =
+      ProjectOntologyIndex(classes.filter(_.isResourceClass).map(_.classIri.value).toSet)
   }
 }

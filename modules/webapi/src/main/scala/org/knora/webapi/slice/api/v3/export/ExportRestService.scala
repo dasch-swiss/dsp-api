@@ -8,20 +8,31 @@ package org.knora.webapi.slice.api.v3.`export`
 import sttp.capabilities.zio.ZioStreams
 import zio.*
 
+import scala.language.strictEquality
+
+import org.knora.webapi.ApiV2Complex
+import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.api.v3.*
 import org.knora.webapi.slice.api.v3.NotFound
+import org.knora.webapi.slice.api.v3.`export`.ExportRestService.NoShortcode
 import org.knora.webapi.slice.api.v3.export_.ExportService
+import org.knora.webapi.slice.api.v3.export_.ExportService.SelectedProperty
 import org.knora.webapi.slice.common.ResourceIri
-import org.knora.webapi.slice.common.service.IriConverter
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.OntologyOwner
+import org.knora.webapi.slice.ontology.api.RequestIris
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 final class ExportRestService(
-  iriConverter: IriConverter,
+  converter: DefinitionIriConverter,
   exportService: ExportService,
   projectService: KnoraProjectService,
-  ontologyService: SmartIriOntologyRepo,
+  ontologyRepo: OntologyRepo,
+  iris: RequestIris,
 ) {
   def exportResources(
     user: User,
@@ -29,21 +40,23 @@ final class ExportRestService(
     request: ExportRequest,
   ): IO[V3ErrorInfo, (String, ZioStreams.BinaryStream)] =
     for {
-      resourceClassIri <- iriConverter.asResourceClassIri(request.resourceClass).mapError(BadRequest(_))
-      shortcode        <- ZIO.fromEither(resourceClassIri.smartIri.getProjectShortcode).mapError(BadRequest(_))
-      properties       <- ZIO.foreach(request.selectedProperties)(iriConverter.asPropertyIri).mapError(BadRequest(_))
-      resourceIris     <- ZIO.foreach(request.resourceIris)(parseResourceIris)
+      classAndShortcode    <- readProjectClass(request.resourceClass)
+      (classIri, shortcode) = classAndShortcode
+      properties           <- ZIO.foreach(request.selectedProperties)(readProperty)
+      resourceIris         <- ZIO.foreach(request.resourceIris)(parseResourceIris)
 
       project <-
-        projectService.findByShortcode(shortcode).orDie.someOrFail(NotFound.resourceClass(resourceClassIri.toString))
-      ontologyIri = resourceClassIri.ontologyIri
-      _          <- ontologyService.findById(ontologyIri.smartIri).orDie.someOrFail(NotFound.ontology(ontologyIri.toString))
+        projectService.findByShortcode(shortcode).orDie.someOrFail(NotFound.resourceClass(request.resourceClass))
+      _ <- ontologyRepo
+             .findById(classIri.ontologyIri)
+             .orDie
+             .someOrFail(NotFound.ontology(request.resourceClass.takeWhile(_ != '#')))
 
       now    <- Clock.instant
       stream <- exportService
                   .exportResources(
                     project,
-                    resourceClassIri,
+                    classIri,
                     properties,
                     user,
                     request.language,
@@ -51,10 +64,33 @@ final class ExportRestService(
                     request.includeArkUrls,
                     resourceIris,
                   )
-                  .refineOrDie { case e: ExportService.ResourcesNotInClass => BadRequest(e.getMessage) }
+                  .refineOrDie { case e: ExportService.ResourcesNotInClass => notInClass(classIri, e.iris) }
       contentDisposition =
-        s"""attachment; filename="project_${shortcode.value}_resources_${resourceClassIri.name}_${now}.csv""""
+        s"""attachment; filename="project_${shortcode.value}_resources_${classIri.name}_${now}.csv""""
     } yield (contentDisposition, stream)
+
+  private def readProjectClass(iri: String): IO[BadRequest, (ClassIri, Shortcode)] =
+    ZIO
+      .fromEither(iris.classRef(iri).flatMap {
+        case classIri: ClassIri =>
+          classIri.ontologyIri.owner match {
+            case OntologyOwner.Project(shortcode) => Right((classIri, shortcode))
+            case OntologyOwner.BuiltIn            => Left(NoShortcode)
+          }
+        case _: ExternalIri => Left(NoShortcode)
+      })
+      .mapError(BadRequest(_))
+
+  private def readProperty(iri: String): IO[BadRequest, SelectedProperty] =
+    ZIO
+      .fromEither(iris.propertyWithSchema(iri))
+      .mapBoth(BadRequest(_), (propertyIri, _) => SelectedProperty(iri, propertyIri))
+
+  private def notInClass(classIri: ClassIri, resourceIris: Set[ResourceIri]): BadRequest =
+    BadRequest(
+      s"These resources are not resources of class ${converter.write(classIri, ApiV2Complex)}: " +
+        resourceIris.map(_.value).toList.sorted.mkString(", "),
+    )
 
   private def parseResourceIris(iris: List[String]): IO[BadRequest, Set[ResourceIri]] =
     if iris.size > ExportRequest.MaxResourceIris then
@@ -81,5 +117,7 @@ final class ExportRestService(
 }
 
 object ExportRestService {
+  private val NoShortcode = "No project shortcode in IRI"
+
   private[`export`] val layer = ZLayer.derive[ExportRestService]
 }

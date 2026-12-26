@@ -18,7 +18,6 @@ import dsp.errors.BadRequestException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.listsmessages.ChildNodeDeleteResponseADM
 import org.knora.webapi.messages.admin.responder.listsmessages.ListGetResponseADM
@@ -42,7 +41,6 @@ import org.knora.webapi.slice.common.api.ProjectAdminGrant
 import org.knora.webapi.slice.common.api.TestCandidates
 import org.knora.webapi.slice.common.domain.LanguageCode.EN
 import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoInMemory
 import org.knora.webapi.store.triplestore.api.TestTripleStore
@@ -52,8 +50,6 @@ import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ListNodeWritesSpec extends ZIOSpecDefault {
-
-  private given StringFormatter = TestStringFormatter.instance
 
   private final case class Entry(name: String, children: Entry*)
 
@@ -404,7 +400,6 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
       AppConfig.layer,
       CacheManager.layer,
       AuthorizationRestService.layer,
-      IriConverter.layer,
       IriService.layer,
       KnoraGroupRepoInMemory.layer,
       KnoraGroupService.layer,

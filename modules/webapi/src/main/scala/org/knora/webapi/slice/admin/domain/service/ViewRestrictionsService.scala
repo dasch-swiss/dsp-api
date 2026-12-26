@@ -19,7 +19,7 @@ import org.knora.webapi.slice.admin.repo.ViewRestrictionsRepo.RestrictedObjectRo
 import org.knora.webapi.slice.api.PageAndSize
 import org.knora.webapi.slice.api.PagedResponse
 import org.knora.webapi.slice.api.admin.ViewRestrictionsEndpoints.*
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 /**
  * Computes the "view restrictions" report for a project.
@@ -44,7 +44,7 @@ import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 final case class ViewRestrictionsService(
   private val repo: ViewRestrictionsRepo,
   private val rowCache: ViewRestrictionsRowCache,
-  private val ontologyRepo: SmartIriOntologyRepo,
+  private val ontologyRepo: OntologyRepo,
 ) {
 
   /**

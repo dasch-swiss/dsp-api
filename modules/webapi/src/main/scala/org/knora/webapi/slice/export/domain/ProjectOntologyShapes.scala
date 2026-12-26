@@ -15,15 +15,16 @@ import org.apache.jena.riot.RDFDataMgr
 import org.apache.jena.vocabulary.RDF
 
 import java.io.StringWriter
+import scala.language.strictEquality
 
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadOntologyV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.*
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.model.Ontology
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
 
 /**
  * Generates SHACL node shapes from the resource classes of the project ontologies, and the shape that restricts the
@@ -49,15 +50,15 @@ object ProjectOntologyShapes {
   private val OntologyIriPattern = "^http://www\\.knora\\.org/ontology/"
 
   /**
-   * @param ontologies the built-in and project ontologies in the internal schema.
+   * @param ontologies the built-in and project ontologies.
    * @return the shapes as Turtle.
    */
-  def generate(ontologies: List[ReadOntologyV2]): String = {
+  def generate(ontologies: List[Ontology]): String = {
     val propertyDefs = ontologies.flatMap(_.properties).toMap
     val classes      = shapedClasses(ontologies)
     val model        = ModelFactory.createDefaultModel()
     classes.foreach(addNodeShape(model, _, propertyDefs))
-    addResourceClassShape(model, classes.map(_.entityInfoContent.classIri.toString).sorted)
+    addResourceClassShape(model, classes.map(_.classIri.value).sorted)
     serialize(model)
   }
 
@@ -97,27 +98,29 @@ object ProjectOntologyShapes {
     ()
   }
 
-  private def shapedClasses(ontologies: List[ReadOntologyV2]): List[ReadClassInfoV2] =
+  private def shapedClasses(ontologies: List[Ontology]): List[ClassInfo] =
     ontologies
-      .filterNot(_.ontologyMetadata.ontologyIri.isKnoraBuiltInDefinitionIri)
+      .filterNot(_.ontologyIri.isBuiltIn)
       .flatMap(_.classes.values)
       .filter(_.isResourceClass)
 
   private def addNodeShape(
     model: Model,
-    classInfo: ReadClassInfoV2,
-    propertyDefs: Map[SmartIri, ReadPropertyInfoV2],
+    classInfo: ClassInfo,
+    propertyDefs: Map[PropertyIri, PropertyInfo],
   ): Unit = {
-    val classIri = classInfo.entityInfoContent.classIri.toString
+    val classIri = classInfo.classIri.value
     val shape    = model.createResource(s"${classIri}_GeneratedShape")
     shape.addProperty(RDF.`type`, sh("NodeShape"))
     shape.addProperty(shProp("target"), sparqlTarget(model, classIri))
     addClosedConstraint(model, shape, classInfo)
-    classInfo.allResourcePropertyCardinalities.toList
+    classInfo.allCardinalities.toList.collect {
+      case (propIri: PropertyIri, card) if classInfo.knoraResourceProperties.contains(propIri) => (propIri, card)
+    }
       .filterNot((propIri, _) => propertyDefs.get(propIri).exists(_.isLinkValueProp))
       .foreach { (propIri, card) =>
         shape.addProperty(shProp("property"), propertyShape(model, propIri, card, propertyDefs))
-        propertyDefs.get(propIri).flatMap(_.entityInfoContent.listRootNode).foreach { root =>
+        propertyDefs.get(propIri).flatMap(_.definition.listRootNode).foreach { root =>
           shape.addProperty(shProp("property"), listMembershipShape(model, propIri, root))
         }
       }
@@ -127,8 +130,8 @@ object ProjectOntologyShapes {
    * Closes the shape: besides `rdf:type` and every property with a cardinality on the class, including the system
    * properties inherited from `knora-base:Resource`, an instance may carry no other property.
    */
-  private def addClosedConstraint(model: Model, shape: Resource, classInfo: ReadClassInfoV2): Unit = {
-    val ignored = RDF.`type`.getURI :: classInfo.allCardinalities.keys.map(_.toString).toList
+  private def addClosedConstraint(model: Model, shape: Resource, classInfo: ClassInfo): Unit = {
+    val ignored = RDF.`type`.getURI :: classInfo.allCardinalities.keys.map(_.value).toList
     shape.addLiteral(shProp("closed"), model.createTypedLiteral("true", XSDDatatype.XSDboolean))
     shape.addProperty(
       shProp("ignoredProperties"),
@@ -145,26 +148,26 @@ object ProjectOntologyShapes {
 
   private def propertyShape(
     model: Model,
-    propIri: SmartIri,
+    propIri: PropertyIri,
     card: KnoraCardinalityInfo,
-    propertyDefs: Map[SmartIri, ReadPropertyInfoV2],
+    propertyDefs: Map[PropertyIri, PropertyInfo],
   ): Resource = {
-    val shape = model.createResource().addProperty(shProp("path"), model.createResource(propIri.toString))
+    val shape = model.createResource().addProperty(shProp("path"), model.createResource(propIri.value))
     addCounts(model, shape, card)
     propertyDefs.get(propIri).flatMap(objectClassConstraint).foreach { cls =>
-      shape.addProperty(shProp("class"), model.createResource(cls))
+      shape.addProperty(shProp("class"), model.createResource(cls.value))
     }
     shape
   }
 
   /** The property shape that requires every list node of a list property to belong to the list its `hlist` names. */
-  private def listMembershipShape(model: Model, propIri: SmartIri, rootNode: String): Resource =
+  private def listMembershipShape(model: Model, propIri: PropertyIri, rootNode: String): Resource =
     model
       .createResource()
       .addProperty(
         shProp("path"),
         model.createList(
-          model.createResource(propIri.toString),
+          model.createResource(propIri.value),
           model.createResource(Kb + "valueHasListNode"),
           model.createResource(Kb + "hasRootNode"),
         ),
@@ -192,8 +195,8 @@ object ProjectOntologyShapes {
     }
   }
 
-  private def objectClassConstraint(prop: ReadPropertyInfoV2): Option[String] =
-    prop.entityInfoContent.getPredicateIriObject(SmartIris.KnoraBase.ObjectClassConstraint).map(_.toString)
+  private def objectClassConstraint(prop: PropertyInfo): Option[ClassRef] =
+    prop.definition.objectClassConstraint
 
   private def serialize(model: Model): String = {
     val out = new StringWriter()

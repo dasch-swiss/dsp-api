@@ -57,20 +57,20 @@ import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.api.v2.VersionDate
 import org.knora.webapi.slice.api.v3.`export`.FileLink
 import org.knora.webapi.slice.api.v3.`export`.MetadataRecord
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.api.v3.export_.ExportService.SelectedProperty
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.domain.LanguageCode
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
 import org.knora.webapi.slice.common.service.ArkUrls
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.CsvService
 import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.resources.service.ReadResourcesServiceLive
@@ -86,17 +86,22 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
 
   given sf: StringFormatter = TestStringFormatter.instance
 
-  def resourceClassIri: ResourceClassIri =
-    ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#Class1")(using sf)
+  def resourceClassIri: ClassIri =
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#Class1")
 
-  def superClassIri: ResourceClassIri =
-    ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#SuperClass1")(using sf)
+  def superClassIri: ClassIri =
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#SuperClass1")
 
-  def footnoteClassIri: ResourceClassIri =
-    ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#FootnoteTestClass")(using sf)
+  def footnoteClassIri: ClassIri =
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#FootnoteTestClass")
 
-  def orderingTestClassIri: ResourceClassIri =
-    ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#OrderingTestClass")(using sf)
+  def orderingTestClassIri: ClassIri =
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#OrderingTestClass")
+
+  private def selected(name: String): SelectedProperty = {
+    val iri = s"http://www.knora.org/ontology/1612/Data#$name"
+    SelectedProperty(iri, PropertyIri.unsafeFrom(iri))
+  }
 
   val user       = TestDataFactory.User.rootUser
   val projectIri = ProjectIri.unsafeFrom("http://rdfh.ch/projects/Vk0NruDmRyeZCZvOVwXOnw")
@@ -238,11 +243,11 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                 project,
                 resourceClassIri,
                 List(
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#Place")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#LinkPropertyValue")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#TextParagraph")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#TextRich")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#FunkList")),
+                  selected("Place"),
+                  selected("LinkPropertyValue"),
+                  selected("TextParagraph"),
+                  selected("TextRich"),
+                  selected("FunkList"),
                 ),
                 user,
                 LanguageCode.EN,
@@ -265,11 +270,11 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                 project,
                 resourceClassIri,
                 List(
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#Place")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#LinkPropertyValue")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#TextParagraph")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#TextRich")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#FunkList")),
+                  selected("Place"),
+                  selected("LinkPropertyValue"),
+                  selected("TextParagraph"),
+                  selected("TextRich"),
+                  selected("FunkList"),
                 ),
                 user,
                 LanguageCode.DE,
@@ -313,11 +318,11 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                 project,
                 resourceClassIri,
                 List(
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#Place")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#LinkPropertyValue")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#TextParagraph")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#TextRich")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#FunkList")),
+                  selected("Place"),
+                  selected("LinkPropertyValue"),
+                  selected("TextParagraph"),
+                  selected("TextRich"),
+                  selected("FunkList"),
                 ),
                 user,
                 LanguageCode.EN,
@@ -341,7 +346,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
               .exportResources(
                 project,
                 resourceClassIri,
-                List(PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#Coordinates"))),
+                List(selected("Coordinates")),
                 user,
                 LanguageCode.EN,
                 includeIris = false,
@@ -366,7 +371,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                 project,
                 footnoteClassIri,
                 List(
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#TextRich")),
+                  selected("TextRich"),
                 ),
                 user,
                 LanguageCode.EN,
@@ -539,7 +544,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                     )
                     .exit
         } yield assertTrue(
-          exit == Exit.fail(ExportService.ResourcesNotInClass(orderingTestClassIri, Set(outsider))),
+          exit == Exit.fail(ExportService.ResourcesNotInClass(Set(outsider))),
         )
       },
       test("deleted values are excluded from the export") {
@@ -558,8 +563,8 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                 project,
                 resourceClassIri,
                 List(
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#LinkPropertyValue")),
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#TextParagraph")),
+                  selected("LinkPropertyValue"),
+                  selected("TextParagraph"),
                 ),
                 user,
                 LanguageCode.EN,
@@ -600,7 +605,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                 project,
                 resourceClassIri,
                 List(
-                  PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/1612/Data#LinkPropertyValue")),
+                  selected("LinkPropertyValue"),
                 ),
                 user,
                 LanguageCode.EN,
@@ -631,7 +636,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       emptyDataset,
       ExportService.layer,
       FindResourcesService.layer,
-      IriConverter.layer,
       KnoraProjectRepoLive.layer,
       KnoraProjectService.layer,
       LicenseRepo.layer,
@@ -658,15 +662,14 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       .toSeq
 
     val stubFindResources: FindResourcesService = new FindResourcesService {
-      def findResources(p: KnoraProject, c: Option[ResourceClassIri]): Task[Seq[ResourceIri]] =
+      def findResources(p: KnoraProject, c: Option[ClassIri]): Task[Seq[ResourceIri]] =
         ZIO.succeed(Seq.empty)
-      def findResourceIrisOrderedByLabel(p: KnoraProject, c: ResourceClassIri): Task[Seq[(ResourceIri, String)]] =
+      def findResourceIrisOrderedByLabel(p: KnoraProject, c: ClassIri): Task[Seq[(ResourceIri, String)]] =
         ZIO.succeed(fakeIris.map(iri => (iri, "")))
     }
 
     def mkExportService(
-      iriConverter: IriConverter,
-      ontologyRepo: SmartIriOntologyRepo,
+      ontologyRepo: OntologyRepo,
       readResources: ReadResourcesService,
       listsResponder: ListsResponder,
       csvService: CsvService,
@@ -675,7 +678,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       assetInfoService: AssetInfoService,
     ): ExportService =
       ExportService(
-        iriConverter,
         ontologyRepo,
         readResources,
         stubFindResources,
@@ -758,8 +760,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
         for {
           _              <- ZIO.serviceWithZIO[TriplestoreService](_.insertDataIntoTriplestore(dataSets.toList, false))
           project        <- ZIO.serviceWithZIO[KnoraProjectService](_.findById(projectIri)).map(_.get)
-          iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
+          ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -772,7 +773,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                       }
           exportService =
             mkExportService(
-              iriConverter,
               ontologyRepo,
               readStub,
               listsResponder,
@@ -792,8 +792,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
         for {
           _              <- ZIO.serviceWithZIO[TriplestoreService](_.insertDataIntoTriplestore(dataSets.toList, false))
           project        <- ZIO.serviceWithZIO[KnoraProjectService](_.findById(projectIri)).map(_.get)
-          iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
+          ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -805,7 +804,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                       }
           exportService =
             mkExportService(
-              iriConverter,
               ontologyRepo,
               readStub,
               listsResponder,
@@ -824,8 +822,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
         for {
           _              <- ZIO.serviceWithZIO[TriplestoreService](_.insertDataIntoTriplestore(dataSets.toList, false))
           project        <- ZIO.serviceWithZIO[KnoraProjectService](_.findById(projectIri)).map(_.get)
-          iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
+          ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -834,7 +831,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           readStub       <- mkReadStub((_, _) => ZIO.never)
           exportService   =
             mkExportService(
-              iriConverter,
               ontologyRepo,
               readStub,
               listsResponder,
@@ -857,16 +853,15 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
         // yielding a silently-truncated success instead of a 5xx.
         val failure                                    = new RuntimeException("setup failure")
         val failingFindResources: FindResourcesService = new FindResourcesService {
-          def findResources(p: KnoraProject, c: Option[ResourceClassIri]): Task[Seq[ResourceIri]] =
+          def findResources(p: KnoraProject, c: Option[ClassIri]): Task[Seq[ResourceIri]] =
             ZIO.succeed(Seq.empty)
-          def findResourceIrisOrderedByLabel(p: KnoraProject, c: ResourceClassIri): Task[Seq[(ResourceIri, String)]] =
+          def findResourceIrisOrderedByLabel(p: KnoraProject, c: ClassIri): Task[Seq[(ResourceIri, String)]] =
             ZIO.fail(failure)
         }
         for {
           _              <- ZIO.serviceWithZIO[TriplestoreService](_.insertDataIntoTriplestore(dataSets.toList, false))
           project        <- ZIO.serviceWithZIO[KnoraProjectService](_.findById(projectIri)).map(_.get)
-          iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
+          ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -875,7 +870,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           readStub       <- mkReadStub((_, _) => ZIO.never)
           exportService   =
             ExportService(
-              iriConverter,
               ontologyRepo,
               readStub,
               failingFindResources,
@@ -914,9 +908,9 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           )
 
         val legalFindResources: FindResourcesService = new FindResourcesService {
-          def findResources(p: KnoraProject, c: Option[ResourceClassIri]): Task[Seq[ResourceIri]] =
+          def findResources(p: KnoraProject, c: Option[ClassIri]): Task[Seq[ResourceIri]] =
             ZIO.succeed(Seq.empty)
-          def findResourceIrisOrderedByLabel(p: KnoraProject, c: ResourceClassIri): Task[Seq[(ResourceIri, String)]] =
+          def findResourceIrisOrderedByLabel(p: KnoraProject, c: ClassIri): Task[Seq[(ResourceIri, String)]] =
             ZIO.succeed(Seq((iri1, "Alice"), (iri2, "Bob")))
         }
 
@@ -928,8 +922,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                       dataLicense = Some(LicenseIri.CC_BY_4_0),
                       dataCopyrightHolder = Some(CopyrightHolder.unsafeFrom("University of Basel")),
                     )
-          iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
+          ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -947,7 +940,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                       )
           exportService =
             ExportService(
-              iriConverter,
               ontologyRepo,
               readStub,
               legalFindResources,
@@ -977,9 +969,9 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
         val iri = ResourceIri.from("http://rdfh.ch/0001/no-legal-1").fold(e => throw new RuntimeException(e), identity)
 
         val noLegalFindResources: FindResourcesService = new FindResourcesService {
-          def findResources(p: KnoraProject, c: Option[ResourceClassIri]): Task[Seq[ResourceIri]] =
+          def findResources(p: KnoraProject, c: Option[ClassIri]): Task[Seq[ResourceIri]] =
             ZIO.succeed(Seq.empty)
-          def findResourceIrisOrderedByLabel(p: KnoraProject, c: ResourceClassIri): Task[Seq[(ResourceIri, String)]] =
+          def findResourceIrisOrderedByLabel(p: KnoraProject, c: ClassIri): Task[Seq[(ResourceIri, String)]] =
             ZIO.succeed(Seq((iri, "NoLegal")))
         }
 
@@ -987,8 +979,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           _              <- ZIO.serviceWithZIO[TriplestoreService](_.insertDataIntoTriplestore(dataSets.toList, false))
           project        <- ZIO.serviceWithZIO[KnoraProjectService](_.findById(projectIri)).map(_.get)
           projectADM     <- ZIO.serviceWithZIO[ProjectService](_.findById(projectIri)).map(_.get)
-          iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
+          ontologyRepo   <- ZIO.service[OntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -1012,7 +1003,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           readStub     <- mkReadStub((_, _) => ZIO.succeed(ReadResourcesSequenceV2(Seq(resource))))
           exportService =
             ExportService(
-              iriConverter,
               ontologyRepo,
               readStub,
               noLegalFindResources,
@@ -1036,13 +1026,11 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       CacheManager.layer,
       CsvService.layer,
       emptyDataset,
-      IriConverter.layer,
       KnoraProjectRepoLive.layer,
       KnoraProjectService.layer,
       LicenseRepo.layer,
       OntologyCacheLive.layer,
       OntologyRepoLive.layer,
-      TestDefinitionIris.smartIriViewLayer,
       ProjectService.layer,
       TestStringFormatter.layer,
       ArkUrls.layer,
