@@ -62,7 +62,8 @@ final case class KnoraProjectService(
   def setResourceDescriptionsEnabled(project: KnoraProject, enabled: Boolean): Task[KnoraProject] =
     withProjectFromDb(project.id)(p => projectRepo.save(p.copy(resourceDescriptionsEnabled = enabled)))
 
-  def createProject(req: ProjectCreateRequest): Task[KnoraProject] = for {
+  def createProject(req: ProjectCreateRequest): Task[KnoraProject] = AdminEntityLock.Projects.run(for {
+    _            <- ZIO.foreachDiscard(req.id)(ensureIriIsUnique)
     _            <- ensureShortcodeIsUnique(req.shortcode)
     _            <- ensureShortnameIsUnique(req.shortname)
     descriptions <- toNonEmptyChunk(req.description)
@@ -91,7 +92,7 @@ final case class KnoraProjectService(
                 resourceDescriptionsEnabled = true,
               )
     project <- projectRepo.save(project)
-  } yield project
+  } yield project)
 
   private def withProjectFromDb[A](id: ProjectIri)(task: KnoraProject => Task[A]): Task[A] =
     projectRepo
@@ -104,6 +105,11 @@ final case class KnoraProjectService(
       .fail(new IllegalArgumentException("Descriptions may not be empty"))
       .when(descriptions.isEmpty)
       .as(NonEmptyChunk.fromIterable(descriptions.head, descriptions.tail))
+
+  private def ensureIriIsUnique(id: ProjectIri) =
+    ZIO
+      .fail(BadRequestException(s"IRI: '${id.value}' already exists, try another one."))
+      .whenZIO(projectRepo.existsById(id))
 
   private def ensureShortcodeIsUnique(shortcode: Shortcode) =
     projectRepo

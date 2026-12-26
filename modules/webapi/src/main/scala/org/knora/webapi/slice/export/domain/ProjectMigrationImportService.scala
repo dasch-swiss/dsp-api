@@ -5,10 +5,12 @@
 
 package org.knora.webapi.slice.`export`.domain
 
+import org.apache.jena.query.DatasetFactory
 import org.apache.jena.rdf.model.Model
 import org.apache.jena.rdf.model.Resource
 import org.apache.jena.rdf.model.ResourceFactory
 import org.apache.jena.riot.Lang
+import org.apache.jena.riot.RDFDataMgr
 import org.apache.jena.vocabulary.RDF
 import zio.*
 import zio.nio.file.Files
@@ -16,6 +18,7 @@ import zio.nio.file.Path
 import zio.stream.ZSink
 import zio.stream.ZStream
 
+import java.io.FileOutputStream
 import java.io.IOException
 import scala.jdk.CollectionConverters.*
 import scala.language.implicitConversions
@@ -38,6 +41,7 @@ import org.knora.webapi.slice.admin.domain.model.KnoraUser
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.admin.domain.model.Username
+import org.knora.webapi.slice.admin.domain.service.AdminEntityLock
 import org.knora.webapi.slice.admin.domain.service.DspIngestClient
 import org.knora.webapi.slice.admin.domain.service.KnoraGroupService
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
@@ -121,50 +125,22 @@ final class ProjectMigrationImportService(
                s"$taskId: Payload file validation passed for project '$projectIri', found: ${nqFiles.mkString(", ")}",
              )
 
-        _          <- ZIO.logInfo(s"$taskId: Starting admin data validation for project '$projectIri'")
-        adminNqPath = bagRoot / "data" / "rdf" / "admin.nq"
-        // First parse of admin.nq: validate project/group uniqueness before any further validation.
-        // This is intentionally separate from the second parse below because:
-        // 1. The placeholder scan must check the *original* admin.nq.
-        // 2. The second parse (prepareAdminModel) rewrites user triples, so it must run *after* validation.
-        // 3. Keeping them in separate scoped blocks lets Jena release the first dataset's memory.
-        shortcode <- ZIO.scoped {
-                       for {
-                         dataset   <- DatasetOps.from(adminNqPath, Lang.NQUADS)
-                         model      = dataset.getNamedModel(adminDataNamedGraph.value)
-                         shortcode <- validateProjectNotExists(bag, projectIri, model)
-                         _         <- ZIO.logInfo(s"$taskId: Project conflict checks passed for project '$projectIri'")
-                         _         <- validateGroupsNotExist(model)
-                         _         <- ZIO.logInfo(s"$taskId: Group conflict checks passed for project '$projectIri'")
-                       } yield shortcode
-                     }
-        _ <- ZIO.logInfo(s"$taskId: Admin data validation passed for project '$projectIri'")
-        _ <- dspIngestClient.ensureAssetsPlaceable(shortcode, projectIri).when(assets.isDefined)
+        _             <- ZIO.logInfo(s"$taskId: Starting admin data validation for project '$projectIri'")
+        adminNqPath    = bagRoot / "data" / "rdf" / "admin.nq"
+        checkConflicts = validateNoConflicts(taskId, bag, projectIri, adminNqPath)
+        shortcode     <- checkConflicts
+        _             <- ZIO.logInfo(s"$taskId: Admin data validation passed for project '$projectIri'")
+        _             <- dspIngestClient.ensureAssetsPlaceable(shortcode, projectIri).when(assets.isDefined)
 
         _ <- ZIO.logInfo(s"$taskId: Starting SHACL validation for project '$projectIri'")
         _ <- projectImportValidator.validate(ontologyFiles, dataFiles, projectIri, ImportMode.Migration)
         _ <- ZIO.logInfo(s"$taskId: SHACL validation passed for project '$projectIri'")
 
-        // Second parse of admin.nq: idempotent user handling rewrites user triples.
         _               <- ZIO.logInfo(s"$taskId: Starting user preparation for project '$projectIri'")
         rewrittenAdminNq = bagRoot / "data" / "rdf" / "admin-rewritten.nq"
-        _               <- ZIO.scoped {
-               for {
-                 dataset <- DatasetOps.from(adminNqPath, Lang.NQUADS)
-                 model    = dataset.getNamedModel(adminDataNamedGraph.value)
-                 _       <- prepareAdminModel(model, projectIri)
-                 _       <- ZIO.attempt {
-                        val outDataset = org.apache.jena.query.DatasetFactory.create()
-                        try {
-                          outDataset.addNamedModel(adminDataNamedGraph.value, model)
-                          val out = java.io.FileOutputStream(rewrittenAdminNq.toFile)
-                          try org.apache.jena.riot.RDFDataMgr.write(out, outDataset, org.apache.jena.riot.Lang.NQUADS)
-                          finally out.close()
-                        } finally outDataset.close()
-                      }
-               } yield ()
-             }
-        _ <- ZIO.logInfo(s"$taskId: User preparation completed for project '$projectIri'")
+        rewriteAdminData = rewriteUsers(adminNqPath, rewrittenAdminNq, projectIri)
+        _               <- rewriteAdminData
+        _               <- ZIO.logInfo(s"$taskId: User preparation completed for project '$projectIri'")
 
         // Replace admin.nq with rewritten version in the NQuad upload
         rewrittenDataFiles = dataFiles.map(p => if (p == adminNqPath) rewrittenAdminNq else p)
@@ -173,13 +149,50 @@ final class ProjectMigrationImportService(
         _ <- ZIO.foreachDiscard(assets)(placeAssets(taskId, projectIri, shortcode, _, tempDir))
 
         _ <- ZIO.logInfo(s"$taskId: Uploading RDF data to triplestore for project '$projectIri'")
-        _ <- uploadRdfDataToTriplestore(rewrittenNqFiles)
+        _ <- AdminEntityLock.runWithAll(
+               checkConflicts *> rewriteAdminData *> uploadRdfDataToTriplestore(rewrittenNqFiles),
+             )
         _ <- ZIO.logInfo(s"$taskId: RDF data uploaded to triplestore for project '$projectIri'")
         _ <- dspIngestClient
                .confirmAssets(shortcode, projectIri)
                .catchAll(e => ZIO.logErrorCause(s"$taskId: Could not delete the marker of the assets", Cause.fail(e)))
       } yield ()
     } *> state.complete(taskId).ignore *> ZIO.logInfo(s"$taskId: Import completed for project '$projectIri'")
+
+  private def validateNoConflicts(
+    taskId: DataTaskId,
+    bag: Bag,
+    projectIri: ProjectIri,
+    adminNq: Path,
+  ): Task[Shortcode] =
+    ZIO.scoped {
+      for {
+        dataset   <- DatasetOps.from(adminNq, Lang.NQUADS)
+        model      = dataset.getNamedModel(adminDataNamedGraph.value)
+        shortcode <- validateProjectNotExists(bag, projectIri, model)
+        _         <- ZIO.logInfo(s"$taskId: Project conflict checks passed for project '$projectIri'")
+        _         <- validateGroupsNotExist(model)
+        _         <- ZIO.logInfo(s"$taskId: Group conflict checks passed for project '$projectIri'")
+      } yield shortcode
+    }
+
+  private def rewriteUsers(adminNq: Path, rewrittenAdminNq: Path, projectIri: ProjectIri): Task[Unit] =
+    ZIO.scoped {
+      for {
+        dataset <- DatasetOps.from(adminNq, Lang.NQUADS)
+        model    = dataset.getNamedModel(adminDataNamedGraph.value)
+        _       <- prepareAdminModel(model, projectIri)
+        _       <- ZIO.attempt {
+               val outDataset = DatasetFactory.create()
+               try {
+                 outDataset.addNamedModel(adminDataNamedGraph.value, model)
+                 val out = FileOutputStream(rewrittenAdminNq.toFile)
+                 try RDFDataMgr.write(out, outDataset, Lang.NQUADS)
+                 finally out.close()
+               } finally outDataset.close()
+             }
+      } yield ()
+    }
 
   private def readBag(zip: Path, target: Path): ZIO[Scope, IOException | BagItError, (Bag, Path)] =
     for {

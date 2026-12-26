@@ -86,17 +86,7 @@ final class ProjectRestService(
    *                    can be found, if one was provided with the [[ProjectCreateRequest]]
    */
   def createProject(createReq: ProjectCreateRequest): Task[ProjectOperationResponseADM] = for {
-    _ <- ZIO.fail(BadRequestException("Project description is required.")).when(createReq.description.isEmpty)
-    _ <- ZIO
-           .fail(
-             BadRequestException(s"IRI: '${createReq.id.map(_.value).getOrElse("")}' already exists, try another one."),
-           )
-           .whenZIO(
-             createReq.id match {
-               case Some(id) => knoraProjectService.existsById(id)
-               case None     => ZIO.succeed(false)
-             },
-           )
+    _            <- ZIO.fail(BadRequestException("Project description is required.")).when(createReq.description.isEmpty)
     internal     <- projectService.createProject(createReq).map(ProjectOperationResponseADM.apply)
     knoraProject <- knoraProjectService
                       .findById(internal.project.id)
