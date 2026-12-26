@@ -171,6 +171,21 @@ Leaving out a property that is not used in data still removes it, and so does su
 for a class without data.
 See [the ontology documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
 
+### v41 to v42: A file belongs to one resource
+
+DSP-API answers `400 Bad Request` when a request to create a resource, or to create or update a value,
+names a file (`knora-api:fileValueHasFilename`) that belongs to another resource.
+Before, several resources could name the same file.
+
+- The filename must be exactly the `internalFilename` that the upload of the file returned; any other name is answered
+  with `400 Bad Request`. A resource can keep a filename that it already has.
+- A client that uses one file for several resources must upload it once for each of them.
+- A client that deletes a resource and creates it again must upload its file again:
+  a resource that is marked as deleted keeps its files. An erased one does not.
+- Existing data does not change. Resources that already share a file keep it, and their values can be edited.
+
+For more information, see [the documentation of file values](../03-endpoints/api-v2/editing-values.md#a-file-belongs-to-one-resource).
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.

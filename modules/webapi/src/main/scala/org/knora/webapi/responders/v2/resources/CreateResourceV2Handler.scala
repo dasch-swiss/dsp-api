@@ -56,6 +56,7 @@ import org.knora.webapi.slice.resources.repo.model.TypeSpecificValueInfo
 import org.knora.webapi.slice.resources.repo.model.TypeSpecificValueInfo.*
 import org.knora.webapi.slice.resources.repo.model.ValueInfo
 import org.knora.webapi.slice.resources.repo.service.ResourcesRepo
+import org.knora.webapi.slice.resources.service.FileUseService
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.resources.service.ValueContentValidator
 
@@ -71,6 +72,7 @@ final class CreateResourceV2Handler(
   readResources: ReadResourcesService,
   objectAccess: ObjectAccess,
   projects: KnoraProjectService,
+  fileUse: FileUseService,
 )(implicit val stringFormatter: StringFormatter) {
 
   /**
@@ -110,7 +112,12 @@ final class CreateResourceV2Handler(
         )
       resourceIri <- ZIO.fromEither(ResourceIri.from(resourceIriStr)).mapError(BadRequestException.apply)
       taskResult  <- IriLocker.runWithIriLock(request.apiRequestID, resourceIriStr)(
-                      makeTask(request, internalCreateResource, resourceIri),
+                      fileUse.withSoleUse(
+                        request.apiRequestID,
+                        grant.target.project.shortcode,
+                        resourceIri,
+                        internalCreateResource.flatValues.map(_.valueContent),
+                      )(makeTask(request, internalCreateResource, resourceIri)),
                     )
     } yield taskResult
 

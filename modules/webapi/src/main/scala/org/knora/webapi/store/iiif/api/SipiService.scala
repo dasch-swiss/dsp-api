@@ -16,6 +16,7 @@ import org.knora.webapi.store.iiif.errors.SipiException
 /**
  * Represents file metadata returned by Sipi.
  *
+ * @param internalFilename the name under which the file is stored.
  * @param originalFilename the file's original filename, if known.
  * @param originalMimeType the file's original MIME type.
  * @param internalMimeType the file's internal MIME type.
@@ -25,6 +26,7 @@ import org.knora.webapi.store.iiif.errors.SipiException
  * @param duration         the duration of the file in seconds, if applicable.
  */
 case class FileMetadataSipiResponse(
+  internalFilename: String,
   originalFilename: Option[String],
   originalMimeType: Option[String],
   internalMimeType: String,

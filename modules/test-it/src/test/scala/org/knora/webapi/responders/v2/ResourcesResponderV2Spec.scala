@@ -410,6 +410,13 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
   private var resourceToEraseLastModificationDate           = Instant.now
   private var standardMapping: Option[MappingXMLtoStandoff] = None
 
+  override protected def sipiServiceLayer = SipiServiceKnowingFiles.layer(
+    "IQUO3t1AABm-FSLC0vNvVpr.jp2",
+    "IQUO3t1AABm-TTTTTTTTTTT.jp2",
+    "IQUO3t1AABm-FSLC0vNvVpq.pdf",
+    "IQUO3t1AABm-FSLC0vNvVps.zip",
+  )
+
   override val rdfDataObjects: List[RdfDataObject] = List(
     RdfDataObject(
       path = "test_data/project_data/incunabula-data.ttl",
@@ -1136,7 +1143,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val inputResource = UploadFileRequest
           .make(
             fileType = FileType.DocumentFile(),
-            internalFilename = "IQUO3t1AABm-FSLC0vNvVpr.pdf",
+            internalFilename = "IQUO3t1AABm-FSLC0vNvVpq.pdf",
           )
           .toMessage(resourceIri = Some(resourceIri.value))
 

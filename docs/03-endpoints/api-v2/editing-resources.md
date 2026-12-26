@@ -235,6 +235,9 @@ The response is a JSON-LD document containing a
 [preview](reading-and-searching-resources.md#get-the-preview-of-a-resource-by-iri)
 of the resource.
 
+A file can belong to only one resource; a request that names a file of another resource is answered with
+`400 Bad Request`. See [A File Belongs to One Resource](editing-values.md#a-file-belongs-to-one-resource).
+
 ## Modifying a Resource's Values
 
 See [Creating and Editing Values](editing-values.md).
