@@ -27,7 +27,6 @@ import org.knora.webapi.slice.common.api.TestCandidates
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.common.iri.PropertyIri
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.domain.ClassInfoBuilder
 import org.knora.webapi.slice.ontology.domain.OntologyBuilder
@@ -435,7 +434,6 @@ class OntologyMappingRestServiceSpec extends ZIOSpecDefault {
       AppConfig.layer,
       AuthorizationRestService.layer,
       CacheManager.layer,
-      IriConverter.layer,
       IriService.layer,
       KnoraGroupRepoInMemory.layer,
       KnoraGroupService.layer,

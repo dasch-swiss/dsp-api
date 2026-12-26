@@ -656,6 +656,10 @@ object OntologyConstants {
     val ArchiveRepresentation: IRI     = KnoraApiV2PrefixExpansion + "ArchiveRepresentation"
     val XMLToStandoffMapping: IRI      = KnoraApiV2PrefixExpansion + "XMLToStandoffMapping"
     val ListNode: IRI                  = KnoraApiV2PrefixExpansion + "ListNode"
+    val ListNodePosition: IRI          = KnoraApiV2PrefixExpansion + "listNodePosition"
+    val HasRootNode: IRI               = KnoraApiV2PrefixExpansion + "hasRootNode"
+    val HasSubListNode: IRI            = KnoraApiV2PrefixExpansion + "hasSubListNode"
+    val IsRootNode: IRI                = KnoraApiV2PrefixExpansion + "isRootNode"
     val LinkObj: IRI                   = KnoraApiV2PrefixExpansion + "LinkObj"
 
     val IntBase: IRI      = KnoraApiV2PrefixExpansion + "IntBase"

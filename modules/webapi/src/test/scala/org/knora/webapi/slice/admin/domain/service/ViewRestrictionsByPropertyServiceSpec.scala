@@ -17,7 +17,7 @@ import org.knora.webapi.slice.admin.repo.ViewRestrictionsByPropertyRepo
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsRepo
 import org.knora.webapi.slice.api.PageAndSize
 import org.knora.webapi.slice.api.admin.ViewRestrictionsEndpoints.ValueItemType
-import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
+import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
@@ -72,7 +72,7 @@ class ViewRestrictionsByPropertyServiceSpec extends ZIOSpecDefault {
       ViewRestrictionsByPropertyService.layer,
       ViewRestrictionsByPropertyRepo.layer,
       ontologyCacheLayer,
-      TestDefinitionIris.smartIriViewLayer,
+      OntologyRepoLive.layer,
     )
 
   private val commonLayers = ZLayer.makeSome[Ref[Dataset], ViewRestrictionsByPropertyService](

@@ -12,7 +12,6 @@ import zio.stream.ZSink
 import zio.stream.ZStream
 
 import org.knora.webapi.messages.util.rdf.NQuads
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadOntologyV2
 import org.knora.webapi.slice.`export`.domain.ProjectMigrationImportValidator.ImportMode
 import org.knora.webapi.slice.admin.AdminConstants.adminDataNamedGraph
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
@@ -21,7 +20,8 @@ import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.ontology.ConversionContext
 import org.knora.webapi.slice.ontology.OntologyTransformer
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.ontology.domain.model.Ontology
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 /**
@@ -34,7 +34,7 @@ final class ProjectDataImportService(
   state: DataTaskState,
   storage: ProjectDataImportStorageService,
   projectService: KnoraProjectService,
-  ontologyRepo: SmartIriOntologyRepo,
+  ontologyRepo: OntologyRepo,
   transformer: OntologyTransformer,
   validator: ProjectMigrationImportValidator,
   importedFileUse: ImportedFileUse,
@@ -149,7 +149,7 @@ final class ProjectDataImportService(
     onBehalfOf: User,
   ): ZIO[Scope, Throwable, Unit] = for {
     projectOntologies <- ontologyRepo.findByProject(project)
-    graphs             = projectOntologies.map(_.ontologyMetadata.ontologyIri.toInternalIri)
+    graphs             = projectOntologies.map(it => InternalIri(it.ontologyIri.value))
     // Backstop for the synchronous `project_ontologies_missing` check in the RestService: defends against a project
     // whose ontologies vanish between trigger and validation. Message aligned with `V3ErrorCode.project_ontologies_missing`.
     _ <- ZIO
@@ -185,9 +185,9 @@ final class ProjectDataImportService(
     }
 
   /** The SHACL shapes of the project's resource classes, generated from the built-in and project ontologies. */
-  private def loadOntologyShapes(projectOntologies: List[ReadOntologyV2]): Task[String] =
+  private def loadOntologyShapes(projectOntologies: List[Ontology]): Task[String] =
     ontologyRepo.findAll().mapAttempt { all =>
-      val builtIn = all.filter(_.ontologyMetadata.ontologyIri.isKnoraBuiltInDefinitionIri).toList
+      val builtIn = all.filter(_.ontologyIri.isBuiltIn).toList
       ProjectOntologyShapes.generate(builtIn ++ projectOntologies)
     }
 
@@ -249,7 +249,7 @@ object ProjectDataImportService {
     } yield withinLimit
 
   val layer: URLayer[
-    ImportSlot & ImportedFileUse & KnoraProjectService & SmartIriOntologyRepo & OntologyTransformer &
+    ImportSlot & ImportedFileUse & KnoraProjectService & OntologyRepo & OntologyTransformer &
       ProjectMigrationImportValidator & TriplestoreService,
     ProjectDataImportService,
   ] = (ProjectDataImportStorageService.layer >+> FilesystemDataTaskPersistence.dataImportLayer) >>>

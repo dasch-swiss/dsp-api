@@ -38,6 +38,8 @@ import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ExactlyOne
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ZeroOrOne
 import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
@@ -107,7 +109,7 @@ final class CreateResourceV2Handler(
       _                      <- checkStandoffLinkTargets(internalCreateResource.flatValues, grant.caller)
       resourceIriStr         <-
         iriService.checkOrCreateEntityIri(
-          request.createResource.resourceIri.map(ri => stringFormatter.toSmartIri(ri.value)),
+          request.createResource.resourceIri.map(_.value),
           ResourceIri.makeNew(grant.target.project.shortcode).value,
         )
       resourceIri <- ZIO.fromEither(ResourceIri.from(resourceIriStr)).mapError(BadRequestException.apply)
@@ -188,18 +190,24 @@ final class CreateResourceV2Handler(
 
       _ <- checkListNodes(internalCreateResource.values, propertyEntityInfoResponse.propertyInfoMap)
 
+      classIri <-
+        ZIO.fromEither(ClassIri.from(internalCreateResource.resourceClassIri.toString)).mapError(BadRequestException(_))
+      propertyIris <- ZIO.foreach(internalCreateResource.values.keys.toList)(iri =>
+                        ZIO.fromEither(PropertyIri.from(iri.toString)).mapBoth(BadRequestException(_), iri -> _),
+                      )
+
       // Get the default permissions of the resource class.
       defaultResourcePermissions <- permissionsResponder.newResourceDefaultObjectAccessPermissions(
                                       createResourceRequestV2.createResource.projectADM.id,
-                                      internalCreateResource.resourceClassIri,
+                                      classIri,
                                       createResourceRequestV2.requestingUser,
                                     )
 
       // Get the default permissions of each property used.
       defaultPropertyPermissionsMap <- permissionsResponder.newValueDefaultObjectAccessPermissions(
                                          createResourceRequestV2.createResource.projectADM.id,
-                                         internalCreateResource.resourceClassIri,
-                                         internalCreateResource.values.keySet,
+                                         classIri,
+                                         propertyIris.map((_, propertyIri) => propertyIri).toSet,
                                          createResourceRequestV2.requestingUser,
                                        )
 
@@ -213,7 +221,9 @@ final class CreateResourceV2Handler(
           entityInfo = allEntityInfo,
           clientResourceIDs = Map.empty[IRI, String],
           defaultResourcePermissions = defaultResourcePermissions.permissionLiteral,
-          defaultPropertyPermissions = defaultPropertyPermissionsMap.map((k, v) => (k, v.permissionLiteral)),
+          defaultPropertyPermissions = propertyIris
+            .map((iri, propertyIri) => iri -> defaultPropertyPermissionsMap(propertyIri).permissionLiteral)
+            .toMap,
           creationDate = internalCreateResource.creationDate.getOrElse(Instant.now),
           requestingUser = createResourceRequestV2.requestingUser,
         )
@@ -390,7 +400,7 @@ final class CreateResourceV2Handler(
               ValuesResponderV2.makeNewValueUUID(valueToCreate.customValueIri, valueToCreate.customValueUUID)
             newValueIriStr <-
               iriService.checkOrCreateEntityIri(
-                valueToCreate.customValueIri,
+                valueToCreate.customValueIri.map(_.toString),
                 ValueIri.from(resourceIri, newValueUUID).value,
               )
             newValueIri <- ZIO.fromEither(ValueIri.from(newValueIriStr)).mapError(BadRequestException.apply)

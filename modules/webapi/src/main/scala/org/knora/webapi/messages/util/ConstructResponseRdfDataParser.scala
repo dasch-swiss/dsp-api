@@ -178,7 +178,7 @@ private[util] object ConstructResponseRdfDataParser {
     )
 
     val userPermission: Option[Permission.ObjectAccess] =
-      PermissionUtilADM.getUserPermissionFromConstructAssertionsADM(resourceIri.value, assertions, requestingUser)
+      PermissionUtilADM.getUserPermissionFromAssertionsADM(resourceIri.value, asStrings(assertions), requestingUser)
 
     resourceIri -> ResourceWithValueRdfData(
       resourceIri = resourceIri,
@@ -188,6 +188,9 @@ private[util] object ConstructResponseRdfDataParser {
       valuePropertyAssertions = valuePropertyToValueObject,
     )
   }
+
+  private def asStrings(assertions: ConstructPredicateObjects): Seq[(IRI, String)] =
+    assertions.toSeq.flatMap((predicate, objects) => objects.map(predicate.toString -> _.toString))
 
   /**
    * Converts a [[ConstructPredicateObjects]] to a map of property IRIs to sequences of value IRIs,
@@ -233,11 +236,11 @@ private[util] object ConstructResponseRdfDataParser {
           )
           .head
 
-        val maybeUserPermission = PermissionUtilADM.getUserPermissionFromConstructAssertionsADM(
+        val maybeUserPermission = PermissionUtilADM.getUserPermissionFromAssertionsADM(
           entityIri = valObjIri,
-          assertions = valueObjAssertions + (SmartIris.KnoraBase.AttachedToProject -> Seq(
-            resourceProjectLiteral,
-          )),
+          assertions = asStrings(
+            valueObjAssertions + (SmartIris.KnoraBase.AttachedToProject -> Seq(resourceProjectLiteral)),
+          ),
           requestingUser = requestingUser,
         )
 

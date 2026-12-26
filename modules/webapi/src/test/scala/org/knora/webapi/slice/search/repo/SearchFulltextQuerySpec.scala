@@ -15,12 +15,9 @@ import zio.test.*
 import dsp.errors.SparqlGenerationException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.GoldenTest
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.GroupConcat
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
@@ -29,16 +26,14 @@ import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
 @RunWith(classOf[DspZTestJUnitRunner])
 class SearchFulltextQuerySpec extends ZIOSpecDefault with GoldenTest {
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val searchTerms     = LuceneQueryString("test")
   private val anything        = InternalIri("http://www.knora.org/data/0001/anything")
   private val scopedToProject = Some(DataGraphs(anything))
   // Given out of IRI order, so the goldens also pin that the graphs render sorted.
   private val scopedToTwoProjects = Some(DataGraphs(InternalIri("http://www.knora.org/data/0803/incunabula"), anything))
   private val testResourceIri     =
-    ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing".toSmartIri)
-  private val testStandoffIri = "http://www.knora.org/ontology/standoff#StandoffBoldTag".toSmartIri
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
+  private val testStandoffIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffBoldTag")
   private val separator       = GroupConcat.Separator
 
   // `build` is effectful but pure for valid arguments; run it and compare the resulting query.

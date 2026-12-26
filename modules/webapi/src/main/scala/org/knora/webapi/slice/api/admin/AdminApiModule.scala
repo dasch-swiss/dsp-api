@@ -38,7 +38,6 @@ import org.knora.webapi.slice.api.admin.service.UserRestService
 import org.knora.webapi.slice.api.admin.service.ViewRestrictionsByPropertyRestService
 import org.knora.webapi.slice.api.admin.service.ViewRestrictionsRestService
 import org.knora.webapi.slice.common.api.*
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
@@ -65,7 +64,6 @@ object AdminApiModule { self =>
       KnoraResponseRenderer &
       KnoraUserService &
       KnoraUserToUserConverter &
-      IriConverter &
       DefinitionIriConverter &
       RequestIris &
       LegalInfoService &

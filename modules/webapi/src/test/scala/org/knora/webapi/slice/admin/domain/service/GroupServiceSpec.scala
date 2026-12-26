@@ -27,7 +27,6 @@ import org.knora.webapi.slice.admin.repo.LicenseRepo
 import org.knora.webapi.slice.admin.repo.service.KnoraGroupRepoInMemory
 import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoLive
 import org.knora.webapi.slice.common.domain.LanguageCode.EN
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
@@ -69,7 +68,6 @@ class GroupServiceSpec extends ZIOSpecDefault {
       AppConfig.layer,
       CacheManager.layer,
       GroupService.layer,
-      IriConverter.layer,
       IriService.layer,
       KnoraGroupRepoInMemory.layer,
       KnoraGroupService.layer,

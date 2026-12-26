@@ -7,11 +7,11 @@ package org.knora.webapi.slice.admin.repo
 
 import zio.*
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.rdf.VariableResultsRow
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsClassification.ValueKind
@@ -20,7 +20,9 @@ import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsIriNames.onto
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsByPropertyRepo.PropertyRow
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsByPropertyRepo.RestrictedPropertyValueRow
 import org.knora.webapi.slice.api.admin.ViewRestrictionsEndpoints.ValueItemType
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
@@ -44,7 +46,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlT
  */
 final case class ViewRestrictionsByPropertyRepo(
   private val triplestore: TriplestoreService,
-  private val ontologyRepo: SmartIriOntologyRepo,
+  private val ontologyRepo: OntologyRepo,
 ) {
 
   /**
@@ -59,7 +61,7 @@ final case class ViewRestrictionsByPropertyRepo(
   def projectValueProperties(projectIri: ProjectIri): Task[Seq[PropertyRow]] =
     for {
       own     <- ontologyRepo.findByProject(projectIri)
-      builtIn <- ontologyRepo.findById(SmartIris.KnoraBase.KnoraBaseOntologyIri).map(_.toList)
+      builtIn <- ontologyRepo.findById(KnownIris.KnoraBase.Ontology).map(_.toList)
       props    = (own ++ builtIn).flatMap(_.properties.values)
     } yield props
       // `ValueKind.of` decides the report's whole row set: a property it rejects is never counted and never
@@ -70,8 +72,8 @@ final case class ViewRestrictionsByPropertyRepo(
       .sortBy(r => (r.label, r.id))
 
   /** The display label is the property's IRI local name, as the class report labels its classes. */
-  private def toPropertyRow(info: ReadPropertyInfoV2): PropertyRow = {
-    val iri = info.entityInfoContent.propertyIri.toString
+  private def toPropertyRow(info: PropertyInfo): PropertyRow = {
+    val iri = info.propertyIri.value
     PropertyRow(
       id = iri,
       label = localName(iri),

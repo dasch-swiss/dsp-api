@@ -18,9 +18,11 @@ import dsp.errors.*
 import org.knora.webapi.*
 import org.knora.webapi.messages.*
 import org.knora.webapi.messages.IriConversions.*
+import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse.LiteralsBySubject
 import org.knora.webapi.messages.util.ErrorHandlingMap
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.slice.common.domain.LanguageCode
+import org.knora.webapi.slice.common.iri.PropertyRef
 
 /**
  * A response to a [[org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct]] query.
@@ -31,8 +33,15 @@ case class SparqlConstructResponse(statements: Map[IRI, Seq[(IRI, String)]], rdf
   def isEmpty: Boolean                                                                                       = statements.isEmpty
   def asExtended(implicit sf: StringFormatter): IO[DataConversionException, SparqlExtendedConstructResponse] =
     SparqlExtendedConstructResponse.make(rdfModel)
+  def literalsBySubject: IO[DataConversionException, LiteralsBySubject] =
+    SparqlExtendedConstructResponse.literalsBySubject(rdfModel)(
+      PropertyRef.from(_).fold(msg => throw DataConversionException(msg), identity),
+    )
 }
 object SparqlConstructResponse {
+  type LiteralsByProperty = Map[PropertyRef, Seq[LiteralV2]]
+  type LiteralsBySubject  = Map[SubjectV2, LiteralsByProperty]
+
   def make(rdfModel: RdfModel): SparqlConstructResponse = {
     val statementMap = mutable.Map.empty[IRI, Seq[(IRI, String)]]
     for (st: Statement <- rdfModel) {
@@ -64,9 +73,14 @@ object SparqlExtendedConstructResponse {
   def make(
     rdfModel: RdfModel,
   )(implicit sf: StringFormatter): IO[DataConversionException, SparqlExtendedConstructResponse] =
+    literalsBySubject(rdfModel)(_.toSmartIri).map(SparqlExtendedConstructResponse(_))
+
+  private[triplestoremessages] def literalsBySubject[P](rdfModel: RdfModel)(
+    toPredicate: IRI => P,
+  ): IO[DataConversionException, Map[SubjectV2, Map[P, Seq[LiteralV2]]]] =
     ZIO.attempt {
-      val statementMap  = mutable.Map.empty[SubjectV2, ConstructPredicateObjects]
-      val predicateIris = mutable.Map.empty[IRI, SmartIri]
+      val statementMap  = mutable.Map.empty[SubjectV2, Map[P, Seq[LiteralV2]]]
+      val predicateIris = mutable.Map.empty[IRI, P]
 
       for (st: Statement <- rdfModel) {
         val subject: SubjectV2 = st.subj match {
@@ -74,7 +88,7 @@ object SparqlExtendedConstructResponse {
           case blankNode: BlankNode => BlankNodeSubjectV2(blankNode.id)
         }
 
-        val predicateIri: SmartIri = predicateIris.getOrElseUpdate(st.pred.iri, st.pred.iri.toSmartIri)
+        val predicateIri: P = predicateIris.getOrElseUpdate(st.pred.iri, toPredicate(st.pred.iri))
 
         val objectLiteral: LiteralV2 = st.obj match {
           case iriNode: IriNode     => IriLiteralV2(value = iriNode.iri)
@@ -128,7 +142,7 @@ object SparqlExtendedConstructResponse {
             }
         }
 
-        val currentStatementsForSubject   = statementMap.getOrElse(subject, Map.empty[SmartIri, Seq[LiteralV2]])
+        val currentStatementsForSubject   = statementMap.getOrElse(subject, Map.empty[P, Seq[LiteralV2]])
         val currentStatementsForPredicate = currentStatementsForSubject.getOrElse(predicateIri, Seq.empty[LiteralV2])
 
         val updatedPredicateStatements = currentStatementsForPredicate :+ objectLiteral
@@ -137,7 +151,7 @@ object SparqlExtendedConstructResponse {
         statementMap += (subject -> updatedSubjectStatements)
       }
 
-      SparqlExtendedConstructResponse(statementMap.toMap)
+      statementMap.toMap
     }.foldZIO(
       err => ZIO.fail(DataConversionException(s"Couldn't parse Turtle document ${err.getMessage}")),
       ZIO.succeed(_),

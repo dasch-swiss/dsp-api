@@ -9,34 +9,13 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.ApiV2Simple
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class CheckIriExistsQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
-  private val testSmartIri: SmartIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
-
   override def spec: Spec[TestEnvironment, Any] = suite("CheckIriExistsQuerySpec")(
-    test("should produce correct ASK query with internal SmartIri input") {
-      val actual: Ask = CheckIriExistsQuery.build(testSmartIri.toInternalSchema)
-      assertTrue(actual.sparql == """ASK { <http://www.knora.org/ontology/0001/anything#Thing> ?p ?o . }""")
-    },
-    test("should produce correct ASK query with complex v2 SmartIri input") {
-      val actual: Ask = CheckIriExistsQuery.build(testSmartIri.toComplexSchema)
-      assertTrue(actual.sparql == """ASK { <http://www.knora.org/ontology/0001/anything#Thing> ?p ?o . }""")
-    },
-    test("should produce correct ASK query with simple v2 SmartIri input") {
-      val actual: Ask = CheckIriExistsQuery.build(testSmartIri.toOntologySchema(ApiV2Simple))
-      assertTrue(actual.sparql == """ASK { <http://www.knora.org/ontology/0001/anything#Thing> ?p ?o . }""")
-    },
-    test("should produce correct ASK query with String IRI input") {
+    test("should produce correct ASK query") {
       val testIri: String = "http://www.knora.org/ontology/knora-base#Resource"
       val actual: Ask     = CheckIriExistsQuery.build(testIri)
 

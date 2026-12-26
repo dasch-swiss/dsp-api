@@ -37,7 +37,6 @@ import org.knora.webapi.slice.api.admin.SparqlPassthroughEndpoints
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.Jwt
 import org.knora.webapi.slice.infrastructure.OtelSetup
@@ -182,7 +181,6 @@ object SparqlPassthroughTestEnv {
       AuthorizationRestService.layer,
       BaseEndpoints.layer,
       CacheManager.layer,
-      IriConverter.layer,
       IriService.layer,
       KnoraGroupRepoInMemory.layer,
       KnoraGroupService.layer,

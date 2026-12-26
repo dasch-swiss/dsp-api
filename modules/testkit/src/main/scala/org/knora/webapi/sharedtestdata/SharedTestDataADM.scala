@@ -763,11 +763,10 @@ object SharedTestDataADM {
    * FREETEST
    * **********************************
    */
-  val freetestOntologyIri: OntologyIri = OntologyIri.unsafeFrom(FREETEST_ONTOLOGY_IRI.toSmartIri)
 
   val freetestRdfData: RdfDataObject = RdfDataObject(
     path = "test_data/project_data/freetest-data.ttl",
-    name = freetestOntologyIri.toInternalSchema.toIri,
+    name = FREETEST_ONTOLOGY_IRI,
   )
   val freetestRdfOntology: RdfDataObject = RdfDataObject(
     path = "test_data/project_ontologies/freetest-onto.ttl",
