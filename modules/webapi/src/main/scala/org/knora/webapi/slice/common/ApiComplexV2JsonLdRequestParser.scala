@@ -22,6 +22,7 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.Sipi
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.*
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
+import org.knora.webapi.messages.OntologyConstants.Rdf
 import org.knora.webapi.messages.OntologyConstants.Rdfs
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
@@ -388,48 +389,22 @@ final case class ApiComplexV2JsonLdRequestParser(
                          resourceAuthorship,
                        )
       _ <- ensurePlaceholderAllowed(createResource.flatValues.map(_.valueContent))
-      _ <- checkMimeTypesForFileValueContents(createResource.flatValues)
+      _ <- ensureSupportedMimeTypes(createResource.flatValues.map(_.valueContent))
     } yield CreateResourceRequestV2(createResource, attachedToUser, uuid)
   }
 
-  private def checkMimeTypesForFileValueContents(
-    values: Iterable[CreateValueInNewResourceV2],
-  ): IO[String, Unit] = {
-    def failBadRequest(fvc: FileValueContentV2): IO[String, Unit] = {
-      val msg =
-        s"File ${fvc.fileValue.internalFilename} has MIME type ${fvc.fileValue.internalMimeType}, " +
-          s"which is not supported for ${fvc.getClass.getSimpleName}."
-      ZIO.fail(msg)
+  private def ensureSupportedMimeTypes(values: Iterable[ValueContentV2]): IO[String, Unit] =
+    ZIO.foreachDiscard(values) {
+      case fvc: FileValueContentV2 if !fvc.hasPlaceholderAsset =>
+        val mimeType = fvc.fileValue.internalMimeType
+        ZIO
+          .fail(
+            s"File ${fvc.fileValue.internalFilename} has MIME type $mimeType, " +
+              s"which is not supported for ${fvc.getClass.getSimpleName}.",
+          )
+          .unless(FileValueMimeTypes.isSupported(sipiConfig, fvc.valueType.toInternalSchema.toIri, mimeType))
+      case _ => ZIO.unit
     }
-    ZIO
-      .foreach(values) { value =>
-        value.valueContent match {
-          // Placeholder file values carry the sentinel MIME type and have no real asset on
-          // Sipi yet, so the per-type MIME check does not apply.
-          case fvc: FileValueContentV2 if fvc.hasPlaceholderAsset => ZIO.unit
-          case fileValueContent: StillImageFileValueContentV2     =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.imageMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case fileValueContent: DocumentFileValueContentV2 =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.documentMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case fileValueContent: ArchiveFileValueContentV2 =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.archiveMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case fileValueContent: TextFileValueContentV2 =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.textMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case fileValueContent: AudioFileValueContentV2 =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.audioMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case fileValueContent: MovingImageFileValueContentV2 =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.videoMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case _ => ZIO.unit
-        }
-      }
-      .unit
-  }
 
   private def validateNonNegativeOrder(order: Int): IO[String, Unit] =
     ZIO.fail(s"knora-api:valueHasOrder must be non-negative, got $order").when(order < 0).unit
@@ -561,6 +536,23 @@ final case class ApiComplexV2JsonLdRequestParser(
       )
       .unsome
 
+  private val valueMetadata = Set(
+    Rdf.Type,
+    HasPermissions,
+    UserHasPermission,
+    AttachedToUser,
+    ValueCreationDate,
+    ValueHasUUID,
+    ValueHasOrder,
+    NewValueVersionIri,
+    KA.ArkUrl,
+    KA.VersionArkUrl,
+    OrderIndexProperty,
+  )
+
+  private def hasContent(v: ValueResource): Boolean =
+    v.r.listProperties().asScala.exists(stmt => !valueMetadata.contains(stmt.predicateUri))
+
   def updateValueV2fromJsonLd(json: Json.Obj): IO[String, UpdateValueV2] =
     updateValueV2fromJsonLd(json.toJson)
 
@@ -576,24 +568,8 @@ final case class ApiComplexV2JsonLdRequestParser(
         newValueVersionIri    <- newValueVersionIri(v, valueIri)
         newValueVersionSmtIri <-
           ZIO.foreach(newValueVersionIri)(vi => converter.asSmartIri(vi.value).mapError(_.getMessage))
-        contentResult <- getValueContent(v, resourceIri.shortcode).either
-        valueContent   = contentResult.toOption
-        _             <- ensurePlaceholderAllowed(valueContent.toSeq)
-        updateValue   <- (valueContent, valuePermissions) match
-                         case (Some(valueContentV2), _) =>
-                           ZIO.succeed(
-                             UpdateValueContentV2(
-                               resourceIri,
-                               r.resourceClassSmartIri,
-                               v.propertySmartIri,
-                               valueIri,
-                               valueContentV2,
-                               valuePermissions,
-                               valueCreationDate,
-                               newValueVersionSmtIri,
-                             ),
-                           )
-                         case (_, Some(permissions)) =>
+        updateValue <- valuePermissions.filterNot(_ => hasContent(v)) match
+                         case Some(permissions) =>
                            ZIO.succeed(
                              UpdateValuePermissionsV2(
                                resourceIri,
@@ -606,7 +582,21 @@ final case class ApiComplexV2JsonLdRequestParser(
                                newValueVersionSmtIri,
                              ),
                            )
-                         case _ => ZIO.fail(contentResult.left.getOrElse("No value content or permissions provided"))
+                         case None =>
+                           for {
+                             valueContent <- getValueContent(v, resourceIri.shortcode)
+                             _            <- ensurePlaceholderAllowed(Seq(valueContent))
+                             _            <- ensureSupportedMimeTypes(Seq(valueContent))
+                           } yield UpdateValueContentV2(
+                             resourceIri,
+                             r.resourceClassSmartIri,
+                             v.propertySmartIri,
+                             valueIri,
+                             valueContent,
+                             valuePermissions,
+                             valueCreationDate,
+                             newValueVersionSmtIri,
+                           )
       } yield updateValue
     }
 
@@ -627,6 +617,7 @@ final case class ApiComplexV2JsonLdRequestParser(
         _                 <- ZIO.foreach(valueHasOrder)(validateNonNegativeOrder)
         valueContent      <- getValueContent(v, resourceIri.shortcode)
         _                 <- ensurePlaceholderAllowed(Seq(valueContent))
+        _                 <- ensureSupportedMimeTypes(Seq(valueContent))
       } yield CreateValueV2(
         resourceIri,
         r.resourceClassSmartIri,

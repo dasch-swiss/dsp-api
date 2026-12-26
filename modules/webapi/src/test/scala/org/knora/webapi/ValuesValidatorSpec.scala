@@ -105,6 +105,9 @@ class ValuesValidatorSpec extends ZIOSpecDefault {
       val res = ValuesValidator.validateColor("rgb(127,255,0)")
       assert(res)(isNone)
     },
+    test("not parse a hexadecimal color code that is followed by a line break") {
+      assertTrue(List("#ff3333\n", "#f33\r\n").flatMap(ValuesValidator.validateColor).isEmpty)
+    },
   )
 
   val dateSuite = suite("validateDate")(

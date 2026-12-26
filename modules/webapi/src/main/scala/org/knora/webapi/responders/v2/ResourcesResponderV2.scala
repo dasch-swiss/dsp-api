@@ -112,10 +112,15 @@ final class ResourcesResponderV2(
   }
 
   private def ensureClass(resource: ReadResourceV2, resourceClassIri: SmartIri): IO[BadRequestException, Unit] =
-    ZIO
-      .fail(BadRequestException(s"Resource <${resource.resourceIri}> is not a member of class <$resourceClassIri>"))
-      .when(resource.resourceClassIri != resourceClassIri.toOntologySchema(InternalSchema))
-      .unit
+    for {
+      _ <- ZIO
+             .fail(BadRequestException(s"Resource <${resource.resourceIri}> has been deleted"))
+             .when(resource.resourceClassIri == SmartIris.KnoraBase.DeletedResource)
+      _ <-
+        ZIO
+          .fail(BadRequestException(s"Resource <${resource.resourceIri}> is not a member of class <$resourceClassIri>"))
+          .when(resource.resourceClassIri != resourceClassIri.toOntologySchema(InternalSchema))
+    } yield ()
 
   /**
    * Updates a resources metadata.

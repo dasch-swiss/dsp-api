@@ -1625,6 +1625,7 @@ object IntervalValueContentV2 {
   def from(r: Resource): Either[String, IntervalValueContentV2] = for {
     intervalValueHasStart <- r.objectBigDecimal(IntervalValueHasStart)
     intervalValueHasEnd   <- r.objectBigDecimal(IntervalValueHasEnd)
+    _                     <- ValuesValidator.validateInterval(intervalValueHasStart, intervalValueHasEnd)
     comment               <- objectCommentOption(r)
   } yield IntervalValueContentV2(ApiV2Complex, intervalValueHasStart, intervalValueHasEnd, comment)
 
@@ -1799,8 +1800,11 @@ case class ColorValueContentV2(ontologySchema: OntologySchema, valueHasColor: St
  * Constructs [[ColorValueContentV2]] objects based on JSON-LD input.
  */
 object ColorValueContentV2 {
-  def from(r: Resource): Either[IRI, ColorValueContentV2] = for {
-    color   <- r.objectString(ColorValueAsColor)
+  def from(r: Resource): Either[String, ColorValueContentV2] = for {
+    colorStr <- r.objectString(ColorValueAsColor)
+    color    <- ValuesValidator
+               .validateColor(colorStr)
+               .toRight(s"Invalid color: '$colorStr' is not a hexadecimal color code such as #ff3333")
     comment <- objectCommentOption(r)
   } yield ColorValueContentV2(ApiV2Complex, color, comment)
 }

@@ -7,23 +7,28 @@ package org.knora.webapi.slice.resources.access
 
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 
 /** Integrity rules over the unfiltered resource, passed to [[Grant.verify]]; only their verdict leaves the package. */
 object IntegrityRules {
 
   /**
-   * A value of `property` may be removed unless it is the resource's only one and `cardinality` requires one. Every
-   * loaded value of the property counts, hidden and deleted ones included. Erasing only a value's history removes none.
+   * `value` may be removed unless it is the last value of `property` that is not deleted and `cardinality` requires
+   * one. Values hidden from the caller count, deleted ones do not. Erasing only a value's history removes none.
    */
   def valueRemovable(
     resource: ResourceIri,
     property: PropertyIri,
+    value: ValueIri,
     cardinality: Cardinality,
     onlyHistory: Boolean,
   ): Unfiltered => Option[IntegrityViolation] = { unfiltered =>
-    val loaded = unfiltered.resource.fold(0)(_.values.get(property.toInternalSchema).fold(0)(_.size))
-    Option.when(!onlyHistory && cardinality.min == 1 && loaded == 1)(
+    val current = unfiltered.resource.toList
+      .flatMap(_.values.getOrElse(property.toInternalSchema, Seq.empty))
+      .filter(_.deletionInfo.isEmpty)
+      .map(_.valueIri)
+    Option.when(!onlyHistory && cardinality.min == 1 && current == List(value))(
       IntegrityViolation.CardinalityViolated(resource, property),
     )
   }

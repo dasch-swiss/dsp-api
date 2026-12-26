@@ -113,6 +113,14 @@ value for the same resource and property already holds the same order integer.
 `PUT /v2/values/order` keeps these positions: it permutes the listed values among their own
 `knora-api:valueHasOrder` integers, gaps and duplicates included (see [Reordering Values](#reordering-values)).
 
+The content of a value must be valid for its type; otherwise DSP-API answers `400 Bad Request`. This also holds for
+values that are created with a resource and for updates of values. In particular:
+
+- The color of a `knora-api:ColorValue` is a hexadecimal color code of three or six digits, such as `#ff3333` or `#f33`.
+- The start and the end of a `knora-api:IntervalValue` are not negative, and the end is not before the start.
+  They can be equal.
+- The file of a file value [fits the type of the value](#a-file-fits-the-type-of-its-value).
+
 To create a value, the user must have **view and modify permission** on the containing resource.
 Anonymous callers are refused with 401 Unauthorized here and on every other value write (update, reorder, delete).
 A resource the user cannot view answers 403, and a user without modify permission gets 403 before the submitted
@@ -377,6 +385,14 @@ To show the same file on two resources, upload it twice: each upload gets its ow
 - The [project data import](../api-v3/project-data-import.md#files) follows the same rules.
 - These rules do not apply to the placeholder `urn:dasch:placeholder` and to images on an external IIIF server.
 
+#### A File Fits the Type of Its Value
+
+The MIME type of the file must be one that DSP-API supports for the type of the file value. For example, a
+`knora-api:StillImageFileValue` cannot name a PDF file. Otherwise DSP-API answers `400 Bad Request`, also when an
+existing file value is updated to another file.
+
+This rule does not apply to the placeholder `urn:dasch:placeholder` and to images on an external IIIF server.
+
 #### Still Images
 
 Still Image may be stored in SIPI or in an external IIIF server.
@@ -526,8 +542,8 @@ resubmit the existing value with the updated comment.
 Permissions can be specified by adding `knora-api:hasPermissions`. Otherwise, the new version has the same permissions
 as the previous one. To change the permissions on a value, the user must have **change rights permission** on the value.
 
-To update only the permissions on a value, submit it with the new permissions and with its `@id` and `@type` but without
-any other content, like this:
+To update only the permissions on a value, submit it with the new permissions and with its `@id` and `@type`, and nothing
+else, like this:
 
 ```json
 {
@@ -544,6 +560,17 @@ any other content, like this:
   }
 }
 ```
+
+Do not send the value back as it was read. DSP-API refuses this for several reasons:
+
+- The `knora-api:valueCreationDate` of an update must be later than the one of the current version.
+- A link that was read can have `knora-api:linkValueHasTarget`, but a request needs `knora-api:linkValueHasTargetIri`.
+- A text with a custom mapping can have `knora-api:textValueAsHtml`, which a request cannot use instead of
+  `knora-api:textValueAsXml`.
+
+Everything other than `@id`, `@type` and the metadata of the value (such as `knora-api:valueCreationDate` or
+`knora-api:newValueVersionIri`) is content, also a comment. If the request has content that is invalid or incomplete, DSP-API
+answers `400 Bad Request` and does not change the permissions either.
 
 To update a link, the user must have **modify permission** on the containing resource as well as on the value.
 Changing a link's target to a resource that the containing resource already links to through the same property is
@@ -675,6 +702,10 @@ before the submitted resource class and value type, so a resource the user canno
 value or type the request names, a value the user cannot view answers 404, the same as a value that does not exist,
 and a user with only restricted view permission on the resource or the value gets 403. A user who may delete the
 value gets 400 for a wrong resource class or value type.
+
+If the resource class requires the property (cardinality `1` or `1-n`), the last value cannot be marked as deleted, and it
+cannot be erased: DSP-API answers `400 Bad Request`. Values that are already marked as deleted do not count, but values
+hidden from the user do.
 
 ### Requesting Deleted Values
 

@@ -108,6 +108,32 @@ Before, several resources could name the same file.
 
 For more information, see [the documentation of file values](../03-endpoints/api-v2/editing-values.md#a-file-belongs-to-one-resource).
 
+### v41 to v42: Stricter checks of values
+
+DSP-API answers `400 Bad Request` to these requests:
+
+- Creating or updating a color whose `knora-api:colorValueAsColor` is not a hexadecimal color code of three or six digits,
+  such as `#ff3333`.
+- Creating or updating an interval that starts or ends before 0, or ends before it starts.
+- Creating or updating a file value whose file does not fit the type of the value.
+- Updating a value with new permissions and content that is invalid or incomplete.
+  To change only the permissions, send the value with its IRI, its type and `knora-api:hasPermissions`, and nothing else.
+  Do not send the value back as it was read. For example, `knora-api:linkValueHasTarget` of a link and
+  `knora-api:textValueAsHtml` of a text are not valid content in a request.
+- Deleting or erasing the last value of a property that the resource class requires.
+  Values that are marked as deleted do not count.
+
+A [project data import](../03-endpoints/api-v3/project-data-import.md#import-validation) fails if its payload breaks one of
+the first three rules. A project migration does not check them.
+
+Existing data does not change. To change the comment of an existing value that breaks one of these rules, correct its content
+as well. Its permissions can be changed without that.
+
+The message says that a resource is marked as deleted if this is why DSP-API refuses one of these requests: linking to the
+resource, using it in a region preview, changing its label, permissions or authorship, or deleting it again.
+
+For more information, see [the documentation of values](../03-endpoints/api-v2/editing-values.md#creating-a-value).
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.

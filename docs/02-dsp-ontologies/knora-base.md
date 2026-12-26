@@ -390,9 +390,9 @@ coordinates; for coordinates use `GeolocationValue`. Property:
 Represents a time interval, with precise start and end times on a timeline, e.g. relative to the beginning of an audio
 or video file. Properties:
 
-- `valueHasIntervalStart` (1): An `xsd:decimal` representing the start of the interval in seconds.
+- `valueHasIntervalStart` (1): An `xsd:decimal` representing the start of the interval in seconds. It is not negative.
 
-- `valueHasIntervalEnd` (1): An `xsd:decimal` representing the end of the interval in seconds.
+- `valueHasIntervalEnd` (1): An `xsd:decimal` representing the end of the interval in seconds. It is not before the start.
 
 ##### ListValue
 
