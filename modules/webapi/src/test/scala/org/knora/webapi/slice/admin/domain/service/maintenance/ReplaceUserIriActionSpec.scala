@@ -200,5 +200,5 @@ class ReplaceUserIriActionSpec extends ZIOSpecDefault {
     ReplaceUserIriAction.layer,
     TriplestoreServiceInMemory.emptyLayer,
     TestStringFormatter.layer,
-  )
+  ) @@ TestAspect.sequential
 }

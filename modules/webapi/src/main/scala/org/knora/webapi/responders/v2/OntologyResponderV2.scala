@@ -769,8 +769,8 @@ final class OntologyResponderV2(
   ): Task[ReadOntologyV2] = {
     val task = for {
       _          <- ensureOntologyBelongsToGrant(request.classInfoContent.resourceClassIri.ontologyIri, grant)
-      newModel   <- makeUpdatedClassModel(request)
-      validModel <- checkLastModificationDateAndCanCardinalitiesBeSet(request, newModel)
+      models     <- makeUpdatedClassModel(request)
+      validModel <- checkLastModificationDateAndCanCardinalitiesBeSet(request, models._1, models._2)
       response   <- replaceClassCardinalitiesInPersistence(request, validModel, grant.user)
     } yield response
     val classIriExternal    = request.classInfoContent.classIri
@@ -784,7 +784,9 @@ final class OntologyResponderV2(
   // Make an updated class definition.
   // Check that the new cardinalities are valid, and don't add any inherited cardinalities.
   // Check that the class definition doesn't refer to any non-shared ontologies in other projects.
-  private def makeUpdatedClassModel(request: ReplaceClassCardinalitiesRequestV2): Task[ReadClassInfoV2] =
+  private def makeUpdatedClassModel(
+    request: ReplaceClassCardinalitiesRequestV2,
+  ): Task[(ClassInfoContentV2, ReadClassInfoV2)] =
     for {
       newClassInfo       <- checkRdfTypeOfClassIsClass(request.classInfoContent.toOntologySchema(InternalSchema))
       classIriExternal    = newClassInfo.classIri
@@ -836,16 +838,19 @@ final class OntologyResponderV2(
       linkProperties      = propertyIrisOfAllCardinalitiesForClass.filter(OntologyHelpers.isLinkProp(_, cacheData))
       linkValueProperties = propertyIrisOfAllCardinalitiesForClass.filter(OntologyHelpers.isLinkValueProp(_, cacheData))
       fileValueProperties = propertyIrisOfAllCardinalitiesForClass.filter(OntologyHelpers.isFileValueProp(_, cacheData))
-    } yield ReadClassInfoV2(
-      entityInfoContent = newInternalClassDefWithLinkValueProps,
-      allBaseClasses = allBaseClassIris,
-      isResourceClass = true,
-      canBeInstantiated = true,
-      inheritedCardinalities = inheritedCardinalities,
-      knoraResourceProperties = knoraResourceProperties,
-      linkProperties = linkProperties,
-      linkValueProperties = linkValueProperties,
-      fileValueProperties = fileValueProperties,
+    } yield (
+      oldClassInfo,
+      ReadClassInfoV2(
+        entityInfoContent = newInternalClassDefWithLinkValueProps,
+        allBaseClasses = allBaseClassIris,
+        isResourceClass = true,
+        canBeInstantiated = true,
+        inheritedCardinalities = inheritedCardinalities,
+        knoraResourceProperties = knoraResourceProperties,
+        linkProperties = linkProperties,
+        linkValueProperties = linkValueProperties,
+        fileValueProperties = fileValueProperties,
+      ),
     )
 
   private def checkRdfTypeOfClassIsClass(classInfo: ClassInfoContentV2): Task[ClassInfoContentV2] =
@@ -860,6 +865,7 @@ final class OntologyResponderV2(
 
   private def checkLastModificationDateAndCanCardinalitiesBeSet(
     request: ReplaceClassCardinalitiesRequestV2,
+    oldClass: ClassInfoContentV2,
     newModel: ReadClassInfoV2,
   ): Task[ReadClassInfoV2] = {
     val classIriExternal     = request.classInfoContent.classIri
@@ -869,7 +875,29 @@ final class OntologyResponderV2(
     for {
       _ <- ontologyTriplestoreHelpers.checkOntologyLastModificationDate(ontologyIri, lastModificationDate)
       _ <- checkCanCardinalitiesBeSet(newModel.entityInfoContent).mapError(f => BadRequestException(f.mkString(" ")))
+      _ <- ensureNoUsedPropertyIsLeftOut(oldClass, newModel)
     } yield newModel
+  }
+
+  private def ensureNoUsedPropertyIsLeftOut(oldClass: ClassInfoContentV2, newModel: ReadClassInfoV2): Task[Unit] = {
+    val classIri = newModel.entityInfoContent.resourceClassIri
+    for {
+      cacheData <- ontologyCache.getCacheData
+      leftOut    =
+        (oldClass.directCardinalities.keySet -- newModel.allCardinalities.keySet)
+          .filterNot(OntologyHelpers.isLinkValueProp(_, cacheData))
+      used <- ZIO.filter(leftOut.toList)(p =>
+                cardinalityHandler.isPropertyUsedInResources(classIri, PropertyIri.unsafeFrom(p)),
+              )
+      _ <- ZIO
+             .fail(
+               BadRequestException(
+                 "Property is used in data. The cardinality cannot be deleted: " +
+                   used.map(_.toOntologySchema(ApiV2Complex)).mkString(", "),
+               ),
+             )
+             .when(used.nonEmpty)
+    } yield ()
   }
 
   private def checkCanCardinalitiesBeSet(

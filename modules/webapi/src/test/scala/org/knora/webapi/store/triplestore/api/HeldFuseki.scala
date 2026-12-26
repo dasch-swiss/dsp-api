@@ -11,13 +11,18 @@ import sttp.client4.SttpClientException
 import sttp.client4.httpclient.zio.HttpClientZioBackend
 import sttp.client4.testing.ResponseStub
 import sttp.model.StatusCode
+import sttp.model.Uri
 import zio.*
 
 import java.net.SocketException
+import java.nio.charset.StandardCharsets.UTF_8
 
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.Triplestore
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.store.triplestore.api.HeldFuseki.*
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.RawSparqlRequest
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 import org.knora.webapi.store.triplestore.impl.TriplestoreServiceLive
 import org.knora.webapi.store.triplestore.impl.TriplestoreWriteQueue
 
@@ -26,21 +31,34 @@ final class HeldFuseki private (
   committed: Ref[Chunk[String]],
   answers: Queue[Answer],
   taskAnswers: Queue[Answer],
-  readAnswer: Ref[Chunk[String] => String],
+  readAnswer: Ref[GenericRequest[?, ?] => Task[String]],
+  onCommit: Ref[String => Task[Unit]],
 ) {
   val receivedWrites: UIO[Chunk[String]]                      = received.get.map(_.map(_.body))
   val readTimeouts: UIO[Chunk[Duration]]                      = received.get.map(_.map(_.readTimeout))
   def awaitReceived(count: Int): UIO[Unit]                    = received.get.repeatUntil(_.size >= count).unit
   def answer(answer: Answer): UIO[Unit]                       = answers.offer(answer).unit
   def answerTaskCheck(answer: Answer): UIO[Unit]              = taskAnswers.offer(answer).unit
-  def answerReads(answer: Chunk[String] => String): UIO[Unit] = readAnswer.set(answer)
+  def answerReads(answer: Chunk[String] => String): UIO[Unit] = readAnswer.set(_ => committed.get.map(answer))
+
+  private def backedBy(store: TriplestoreServiceInMemory): UIO[Unit] =
+    onCommit.set(update => store.query(Update(update))) *>
+      readAnswer.set { request =>
+        val query = request.body match {
+          case StringBody(form, _, _) => Uri.unsafeParse(s"http://localhost?$form").params.get("query").getOrElse("")
+          case _                      => ""
+        }
+        store
+          .rawQuery(RawSparqlRequest(query, request.header("Accept"), Map.empty))
+          .mapBoth(e => new IllegalStateException(e.toString), answer => new String(answer.body, UTF_8))
+      }
 
   private def client(config: Triplestore, fuseki: FusekiAvailability, queue: TriplestoreWriteQueue) = {
     val backend = HttpClientZioBackend.stub.whenAnyRequest.thenRespondF { request =>
       val path = request.uri.path
       if (path.contains("tasks")) taskAnswers.take.flatMap(respond(request, _, """{"finished":"now"}"""))
       else if (path.lastOption.contains("query"))
-        readAnswer.get.zipWith(committed.get)(_(_)).map(ResponseStub.adjust(_))
+        readAnswer.get.flatMap(_(request)).map(ResponseStub.adjust(_))
       else {
         val body = request.body match {
           case StringBody(text, _, _) => text
@@ -48,7 +66,8 @@ final class HeldFuseki private (
         }
         received.update(_ :+ Write(body, Duration.fromScala(request.options.readTimeout))) *>
           answers.take.flatMap { answer =>
-            committed.update(_ :+ body).when(answer == Answer.Success) *> respond(request, answer, """{"taskId":"1"}""")
+            (onCommit.get.flatMap(_(body)) *> committed.update(_ :+ body)).when(answer == Answer.Success) *>
+              respond(request, answer, """{"taskId":"1"}""")
           }
       }
     }
@@ -82,8 +101,18 @@ object HeldFuseki {
         committed   <- Ref.make(Chunk.empty[String])
         answers     <- Queue.unbounded[Answer]
         taskAnswers <- Queue.unbounded[Answer]
-        readAnswer  <- Ref.make((_: Chunk[String]) => """{"head":{"vars":[]},"results":{"bindings":[]}}""")
-        held         = new HeldFuseki(received, committed, answers, taskAnswers, readAnswer)
+        readAnswer  <- Ref.make((_: GenericRequest[?, ?]) =>
+                        ZIO.succeed("""{"head":{"vars":[]},"results":{"bindings":[]}}"""): Task[String],
+                      )
+        onCommit <- Ref.make((_: String) => ZIO.unit: Task[Unit])
+        held      = new HeldFuseki(received, committed, answers, taskAnswers, readAnswer, onCommit)
       } yield ZEnvironment(held, held.client(config, fuseki, queue), queue)
+    }
+
+  val withDataLayer: ULayer[HeldFuseki & TriplestoreService & TriplestoreWriteQueue] =
+    layer.tap { env =>
+      ZIO
+        .serviceWithZIO[TriplestoreServiceInMemory](env.get[HeldFuseki].backedBy)
+        .provide(TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer)
     }
 }

@@ -13,6 +13,7 @@ import zio.ZIO
 import zio.ZLayer
 
 import dsp.errors.DuplicateValueException
+import dsp.errors.NotFoundException
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.Email
 import org.knora.webapi.slice.admin.domain.model.FamilyName
@@ -80,24 +81,37 @@ case class KnoraUserService(
     updateUser(knoraUser, theUpdate)
   }
 
-  private def updateUser(kUser: KnoraUser, update: UserChangeRequest): Task[KnoraUser] = {
-    val updatedUser = kUser.copy(
-      username = update.username.getOrElse(kUser.username),
-      email = update.email.getOrElse(kUser.email),
-      givenName = update.givenName.getOrElse(kUser.givenName),
-      familyName = update.familyName.getOrElse(kUser.familyName),
-      status = update.status.getOrElse(kUser.status),
-      password = update.passwordHash.getOrElse(kUser.password),
-      preferredLanguage = update.lang.getOrElse(kUser.preferredLanguage),
-      isInProject = update.projects.getOrElse(kUser.isInProject).distinct,
-      isInProjectAdminGroup = update.projectsAdmin.getOrElse(kUser.isInProjectAdminGroup).distinct,
-      isInGroup = update.groups.getOrElse(kUser.isInGroup).distinct,
-      isInSystemAdminGroup = update.systemAdmin.getOrElse(kUser.isInSystemAdminGroup),
+  private def updateUser(kUser: KnoraUser, update: UserChangeRequest): Task[KnoraUser] =
+    AdminEntityLock.Users.run(
+      ZIO.foreachDiscard(update.email)(ensureEmailDoesNotExist) *>
+        ZIO.foreachDiscard(update.username)(ensureUsernameDoesNotExist) *>
+        findCurrent(kUser).flatMap(current =>
+          userRepo.save(
+            current.copy(
+              username = update.username.getOrElse(current.username),
+              email = update.email.getOrElse(current.email),
+              givenName = update.givenName.getOrElse(current.givenName),
+              familyName = update.familyName.getOrElse(current.familyName),
+              status = update.status.getOrElse(current.status),
+              password = update.passwordHash.getOrElse(current.password),
+              preferredLanguage = update.lang.getOrElse(current.preferredLanguage),
+              isInSystemAdminGroup = update.systemAdmin.getOrElse(current.isInSystemAdminGroup),
+            ),
+          ),
+        ),
     )
-    ZIO.foreachDiscard(update.email)(ensureEmailDoesNotExist) *>
-      ZIO.foreachDiscard(update.username)(ensureUsernameDoesNotExist) *>
-      userRepo.save(updatedUser)
-  }
+
+  private def updateMemberships[E](kUser: KnoraUser)(change: KnoraUser => Either[E, KnoraUser]): IO[E, KnoraUser] =
+    updateMembershipsZIO(kUser)(current => ZIO.fromEither(change(current)))
+
+  private def updateMembershipsZIO[E](kUser: KnoraUser)(change: KnoraUser => IO[E, KnoraUser]): IO[E, KnoraUser] =
+    AdminEntityLock.Users
+      .run(findCurrent(kUser).flatMap(change(_).foldZIO(ZIO.left(_), userRepo.save(_).asRight)))
+      .orDie
+      .absolve
+
+  private def findCurrent(kUser: KnoraUser): Task[KnoraUser] =
+    userRepo.findById(kUser.id).someOrFail(NotFoundException(s"User with iri ${kUser.id.value} not found."))
 
   private def ensureEmailDoesNotExist(email: Email) =
     ZIO.whenZIO(userRepo.existsByEmail(email))(
@@ -112,13 +126,13 @@ case class KnoraUserService(
   def deleteUser(user: KnoraUser): UIO[KnoraUser] =
     updateUser(user, UserChangeRequest(status = Some(UserStatus.Inactive))).orDie
 
-  def createNewUser(req: UserCreateRequest): Task[KnoraUser] =
-    for {
-      _           <- ensureUsernameDoesNotExist(req.username)
-      _           <- ensureEmailDoesNotExist(req.email)
-      userIri     <- iriService.checkOrCreateNewUserIri(req.id)
-      passwordHash = passwordService.hashPassword(req.password)
-      newUser      = KnoraUser(
+  def createNewUser(req: UserCreateRequest): Task[KnoraUser] = {
+    val passwordHash = passwordService.hashPassword(req.password)
+    AdminEntityLock.Users.run(for {
+      _       <- ensureUsernameDoesNotExist(req.username)
+      _       <- ensureEmailDoesNotExist(req.email)
+      userIri <- iriService.checkOrCreateNewUserIri(req.id)
+      newUser  = KnoraUser(
                   userIri,
                   req.username,
                   req.email,
@@ -133,40 +147,47 @@ case class KnoraUserService(
                   Chunk.empty,
                 )
       userCreated <- userRepo.save(newUser)
-    } yield userCreated
+    } yield userCreated)
+  }
 
-  def addUserToGroup(user: KnoraUser, group: Group): IO[IsGroupMember, KnoraUser] = for {
-    _    <- ZIO.fail(IsGroupMember(user.id, group.groupIri)).when(user.isInGroup.contains(group.groupIri))
-    user <- updateUser(user, UserChangeRequest(groups = Some(user.isInGroup :+ group.groupIri))).orDie
-  } yield user
+  def addUserToGroup(user: KnoraUser, group: Group): IO[IsGroupMember, KnoraUser] =
+    updateMemberships(user)(current =>
+      Either.cond(
+        !current.isInGroup.contains(group.groupIri),
+        current.copy(isInGroup = current.isInGroup :+ group.groupIri),
+        IsGroupMember(user.id, group.groupIri),
+      ),
+    )
 
   def addUserToGroup(user: KnoraUser, group: KnoraGroup): UIO[KnoraUser] =
-    addUserToGroup(user, group.id)
-
-  private def addUserToGroup(user: KnoraUser, groupIri: GroupIri): UIO[KnoraUser] =
-    updateUser(user, UserChangeRequest(groups = Some(user.isInGroup :+ groupIri))).orDie
+    updateMemberships(user)(current => Right(current.copy(isInGroup = (current.isInGroup :+ group.id).distinct)))
 
   def removeUserFromGroup(user: User, group: Group): IO[NotGroupMember, KnoraUser] =
     userRepo.findById(user.userIri).someOrFailException.orDie.flatMap(removeUserFromGroup(_, group))
 
-  def removeUserFromGroup(user: KnoraUser, group: Group): IO[NotGroupMember, KnoraUser] = for {
-    _    <- ZIO.fail(NotGroupMember(user.id, group.groupIri)).unless(user.isInGroup.contains(group.groupIri))
-    user <- updateUser(user, UserChangeRequest(groups = Some(user.isInGroup.filterNot(_ == group.groupIri)))).orDie
-  } yield user
+  def removeUserFromGroup(user: KnoraUser, group: Group): IO[NotGroupMember, KnoraUser] =
+    updateMemberships(user)(current =>
+      Either.cond(
+        current.isInGroup.contains(group.groupIri),
+        current.copy(isInGroup = current.isInGroup.filterNot(_ == group.groupIri)),
+        NotGroupMember(user.id, group.groupIri),
+      ),
+    )
 
   def removeUsersFromKnoraGroup(users: Seq[KnoraUser], group: KnoraGroup): UIO[Unit] =
     ZIO.foreachDiscard(users)(removeUserFromKnoraGroup(_, group.id))
 
   def removeUserFromKnoraGroup(user: KnoraUser, groupIri: GroupIri): UIO[KnoraUser] =
-    userRepo.save(user.copy(isInGroup = user.isInGroup.filterNot(_ == groupIri))).orDie
+    updateMemberships(user)(current => Right(current.copy(isInGroup = current.isInGroup.filterNot(_ == groupIri))))
 
-  def addUserToProject(user: KnoraUser, project: KnoraProject): IO[IsProjectMember, KnoraUser] = for {
-    _    <- ZIO.fail(IsProjectMember(user.id, project.id)).when(user.isInProject.contains(project.id))
-    user <- addUserToProject(user, project.id)
-  } yield user
-
-  private def addUserToProject(user: KnoraUser, projectIri: ProjectIri): UIO[KnoraUser] =
-    updateUser(user, UserChangeRequest(projects = Some(user.isInProject :+ projectIri))).orDie
+  def addUserToProject(user: KnoraUser, project: KnoraProject): IO[IsProjectMember, KnoraUser] =
+    updateMemberships(user)(current =>
+      Either.cond(
+        !current.isInProject.contains(project.id),
+        current.copy(isInProject = current.isInProject :+ project.id),
+        IsProjectMember(user.id, project.id),
+      ),
+    )
 
   /**
    * Removes a user from a project, from its project admin group and from all groups that belong to the project.
@@ -181,19 +202,17 @@ case class KnoraUserService(
   def removeUsersFromProject(users: Seq[KnoraUser], project: KnoraProject): UIO[Unit] =
     ZIO.foreachDiscard(users)(removeUserFromProject(_, project.id).ignore)
 
-  private def removeUserFromProject(user: KnoraUser, iri: ProjectIri): IO[NotProjectMember, KnoraUser] = for {
-    _                    <- ZIO.fail(NotProjectMember(user.id, iri)).unless(user.isInProject.contains(iri))
-    projectGroups        <- groupRepo.findByProjectIri(iri).map(_.map(_.id)).orDie
-    memberOfProjects      = user.isInProject.filterNot(_ == iri)
-    adminMemberOfProjects = user.isInProjectAdminGroup.filterNot(_ == iri)
-    memberOfGroups        = user.isInGroup.filterNot(projectGroups.contains)
-    theChange             = UserChangeRequest(
-                  projects = Some(memberOfProjects),
-                  projectsAdmin = Some(adminMemberOfProjects),
-                  groups = Some(memberOfGroups),
-                )
-    user <- updateUser(user, theChange).orDie
-  } yield user
+  private def removeUserFromProject(user: KnoraUser, iri: ProjectIri): IO[NotProjectMember, KnoraUser] =
+    updateMembershipsZIO(user)(current =>
+      for {
+        _             <- ZIO.fail(NotProjectMember(user.id, iri)).unless(current.isInProject.contains(iri))
+        projectGroups <- groupRepo.findByProjectIri(iri).map(_.map(_.id)).orDie
+      } yield current.copy(
+        isInProject = current.isInProject.filterNot(_ == iri),
+        isInProjectAdminGroup = current.isInProjectAdminGroup.filterNot(_ == iri),
+        isInGroup = current.isInGroup.filterNot(projectGroups.contains),
+      ),
+    )
 
   /**
    * Adds a user to the project admin group of a project.
@@ -207,17 +226,11 @@ case class KnoraUserService(
     user: KnoraUser,
     project: KnoraProject,
   ): IO[IsProjectAdminMember | NotProjectMember, KnoraUser] =
-    addUserToProjectAsAdmin(user, project.id)
-
-  private def addUserToProjectAsAdmin(
-    user: KnoraUser,
-    projectIri: ProjectIri,
-  ): IO[IsProjectAdminMember | NotProjectMember, KnoraUser] = for {
-    _      <- ZIO.fail(IsProjectAdminMember(user.id, projectIri)).when(user.isInProjectAdminGroup.contains(projectIri))
-    _      <- ZIO.fail(NotProjectMember(user.id, projectIri)).unless(user.isInProject.contains(projectIri))
-    request = UserChangeRequest(projectsAdmin = Some((user.isInProjectAdminGroup :+ projectIri).distinct))
-    user   <- updateUser(user, request).orDie
-  } yield user
+    updateMemberships(user)(current =>
+      if (current.isInProjectAdminGroup.contains(project.id)) Left(IsProjectAdminMember(user.id, project.id))
+      else if (!current.isInProject.contains(project.id)) Left(NotProjectMember(user.id, project.id))
+      else Right(current.copy(isInProjectAdminGroup = current.isInProjectAdminGroup :+ project.id)),
+    )
 
   /**
    * Removes a user from the project admin group of a project.
@@ -230,15 +243,17 @@ case class KnoraUserService(
   def removeUserFromProjectAsAdmin(user: KnoraUser, project: KnoraProject): IO[NotProjectAdminMember, KnoraUser] =
     removeUserFromProjectIriAsAdmin(user, project.id)
 
-  def removeUsersFromProjectAsAdmin(users: Seq[KnoraUser], project: KnoraProject): IO[NotProjectAdminMember, Unit] =
-    ZIO.foreachDiscard(users)(removeUserFromProjectIriAsAdmin(_, project.id))
+  def removeUsersFromProjectAsAdmin(users: Seq[KnoraUser], project: KnoraProject): UIO[Unit] =
+    ZIO.foreachDiscard(users)(removeUserFromProjectIriAsAdmin(_, project.id).ignore)
 
   private def removeUserFromProjectIriAsAdmin(user: KnoraUser, projectIri: ProjectIri) =
-    for {
-      _        <- ZIO.fail(NotProjectAdminMember(user.id, projectIri)).unless(user.isInProjectAdminGroup.contains(projectIri))
-      theChange = UserChangeRequest(projectsAdmin = Some(user.isInProjectAdminGroup.filterNot(_ == projectIri)))
-      user     <- updateUser(user, theChange).orDie
-    } yield user
+    updateMemberships(user)(current =>
+      Either.cond(
+        current.isInProjectAdminGroup.contains(projectIri),
+        current.copy(isInProjectAdminGroup = current.isInProjectAdminGroup.filterNot(_ == projectIri)),
+        NotProjectAdminMember(user.id, projectIri),
+      ),
+    )
 
   def changePassword(knoraUser: KnoraUser, newPassword: Password): UIO[KnoraUser] = {
     val newPasswordHash = passwordService.hashPassword(newPassword)
@@ -256,9 +271,6 @@ object KnoraUserService {
     status: Option[UserStatus] = None,
     lang: Option[LanguageCode] = None,
     passwordHash: Option[PasswordHash] = None,
-    projects: Option[Chunk[ProjectIri]] = None,
-    projectsAdmin: Option[Chunk[ProjectIri]] = None,
-    groups: Option[Chunk[GroupIri]] = None,
     systemAdmin: Option[SystemAdmin] = None,
   )
 

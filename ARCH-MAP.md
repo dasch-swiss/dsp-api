@@ -638,7 +638,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `MetadataServerEndpoints` / `MetadataRestService`, `CsvRowBuilder` / `ColumnDef` in `MetadataEndpoints`,
     `Jwt` in `AuthenticationEndpointsV2` / `AuthenticationRestService`, `SanitizedSpan` in
     `SparqlPassthroughRestService`, stubs in `OpenApiSpecGenerator`), webapi-standoff (`CacheManager` in
-    `StandoffMappingService`), webapi-export (`CsvService`, `CsvRowBuilder`), webapi-search (`SanitizedSpan` in
+    `StandoffMappingService`), webapi-export (`CsvService`, `CsvRowBuilder`, `CacheManager`
+    in `ProjectMigrationImportService`), webapi-search (`SanitizedSpan` in
     `SearchResponderV2`), webapi-triplestore and webapi-sipi-client and webapi-fair (`TracingHttpClient`),
     webapi-app (`OtelSetup`, `InfrastructureModule`, `MetricsServer`), webapi-resources (test only:
     `CacheManager` in `ReadResourcesServiceLiveSpec`), ingest (test only: `IngestModuleSpec` and
@@ -667,8 +668,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `java.util.LinkedHashMap` of at most 1,000 entries by default. `CacheManager.clearAll()` is a second,
     wholesale writer of every cache created through it, and runs every hook registered with `onClearAll`
     (webapi-security's logged-out-token copy, webapi-standoff's two caches):
-    `StoreRestService.resetTriplestoreContent`, the maintenance action `ReplaceUserIriAction` and testkit's
-    `E2EZSpec` call it.
+    `StoreRestService.resetTriplestoreContent`, the maintenance action `ReplaceUserIriAction`,
+    `ProjectMigrationImportService` and testkit's `E2EZSpec` call it.
     - `MetricsServer` also serves the OpenAPI and Swagger docs UI on the same port as `/metrics`.
     - Specs in this slice: `CacheManagerSpec`, `LruCacheSpec`, `JwtServiceLiveSpec`, `ScopeSpec`;
         `SanitizedSpanSpec` lives in test-it. `CsvService` and `TracingHttpClient` have no dedicated spec.
@@ -996,9 +997,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `LruCache` instances `knoraProject`, `knoraUser`, `knoraGroup` via `EntityCache` / `CachingEntityRepo`,
         single writer each: `EntityCache`, whose writes evict before and after (and again when a write that outlived
         its caller ends), and whose reads cache only when
-        no write ran meanwhile; plus the wholesale `CacheManager.clearAll()` that `ReplaceUserIriAction` calls
-        after its update. `ProjectMigrationImportService` writes users in the admin graph without clearing them
-        (DEV-8599). `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory
+        no write ran meanwhile; plus the wholesale `CacheManager.clearAll()` that `ReplaceUserIriAction` and
+        webapi-export's `ProjectMigrationImportService` call after their update or upload, however it ends, and
+        again when a write that outlived them ends; both hold the lock on users until then.
+        `AssetPermissionsCache`, single writer. `ViewRestrictionsRowCache` (in-memory
         zio-cache of the report's count rows, 60-minute TTL), loaded only through `ViewRestrictionsRepo` and
         invalidated only by `ViewRestrictionsService.classSummaries`.
     - `responders/admin` is the legacy migration parking lot: `ListsResponder`, `PermissionsResponder`,
@@ -1685,8 +1687,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `DspIngestClient`, `ListsResponder`, `KnoraUserRepo.builtIn`), webapi-ontology (`OntologyRepo`, see the
     boundary rule on `ProjectOntologyShapes`; `OntologyCache`, `OntologyTransformer`, `ConversionContext`),
     webapi-triplestore, webapi-resources (`ReadResourcesService`, `ResourceMetadataRules`), webapi-standoff,
-    webapi-common (`ServiceName` for `TaskCreator`), webapi-infrastructure (`CsvService`), webapi-app
-    (`AppConfig`), webapi-api (inverted and cyclic), bagit,
+    webapi-common (`ServiceName` for `TaskCreator`), webapi-infrastructure (`CsvService`, `CacheManager`),
+    webapi-app (`AppConfig`), webapi-api (inverted and cyclic), bagit,
     shacl-validator, sparql-builder (`sparql"..."` in every query builder), ingest (in-process for
     `swiss.dasch.domain.AssetInfoService` and, through `DspIngestClient`, reading and placing a project's asset folder),
     build-toolchain.
