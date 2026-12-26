@@ -203,10 +203,12 @@ Earlier versions left these links in the triplestore. To remove them, operators 
 
 DSP-API answers `400 Bad Request` to these requests:
 
+- Creating or updating a file value whose file does not fit the type of the value.
 - Deleting or erasing the last value of a property that the resource class requires.
   Values that are marked as deleted do not count.
 
-Existing data does not change.
+Existing data does not change. To change the comment of an existing value that breaks one of these rules, correct its content
+as well. Its permissions can be changed without that.
 
 The message says that a resource is marked as deleted if this is why DSP-API refuses one of these requests: linking to the
 resource, using it in a region preview, changing its label, permissions or authorship, or deleting it again.

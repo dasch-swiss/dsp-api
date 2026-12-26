@@ -113,6 +113,11 @@ value for the same resource and property already holds the same order integer.
 `PUT /v2/values/order` keeps these positions: it permutes the listed values among their own
 `knora-api:valueHasOrder` integers, gaps and duplicates included (see [Reordering Values](#reordering-values)).
 
+The content of a value must be valid for its type; otherwise DSP-API answers `400 Bad Request`. This also holds for
+values that are created with a resource and for updates of values. In particular:
+
+- The file of a file value [fits the type of the value](#a-file-fits-the-type-of-its-value).
+
 To create a value, the user must have **view and modify permission** on the containing resource.
 Anonymous callers are refused with 401 Unauthorized here and on every other value write (update, reorder, delete).
 A resource the user cannot view answers 403, and a user without modify permission gets 403 before the submitted
@@ -403,6 +408,14 @@ To show the same file on two resources, upload it twice: each upload gets its ow
 - Resources that already share a file keep it, and their file values can be updated.
 - The [project data import](../api-v3/project-data-import.md#files) follows the same rules.
 - These rules do not apply to the placeholder `urn:dasch:placeholder` and to images on an external IIIF server.
+
+#### A File Fits the Type of Its Value
+
+The MIME type of the file must be one that DSP-API supports for the type of the file value. For example, a
+`knora-api:StillImageFileValue` cannot name a PDF file. Otherwise DSP-API answers `400 Bad Request`, also when an
+existing file value is updated to another file.
+
+This rule does not apply to the placeholder `urn:dasch:placeholder` and to images on an external IIIF server.
 
 #### Still Images
 

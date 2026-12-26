@@ -388,48 +388,22 @@ final case class ApiComplexV2JsonLdRequestParser(
                          resourceAuthorship,
                        )
       _ <- ensurePlaceholderAllowed(createResource.flatValues.map(_.valueContent))
-      _ <- checkMimeTypesForFileValueContents(createResource.flatValues)
+      _ <- ensureSupportedMimeTypes(createResource.flatValues.map(_.valueContent))
     } yield CreateResourceRequestV2(createResource, attachedToUser, uuid)
   }
 
-  private def checkMimeTypesForFileValueContents(
-    values: Iterable[CreateValueInNewResourceV2],
-  ): IO[String, Unit] = {
-    def failBadRequest(fvc: FileValueContentV2): IO[String, Unit] = {
-      val msg =
-        s"File ${fvc.fileValue.internalFilename} has MIME type ${fvc.fileValue.internalMimeType}, " +
-          s"which is not supported for ${fvc.getClass.getSimpleName}."
-      ZIO.fail(msg)
+  private def ensureSupportedMimeTypes(values: Iterable[ValueContentV2]): IO[String, Unit] =
+    ZIO.foreachDiscard(values) {
+      case fvc: FileValueContentV2 if !fvc.hasPlaceholderAsset =>
+        val mimeType = fvc.fileValue.internalMimeType
+        ZIO
+          .fail(
+            s"File ${fvc.fileValue.internalFilename} has MIME type $mimeType, " +
+              s"which is not supported for ${fvc.getClass.getSimpleName}.",
+          )
+          .unless(FileValueMimeTypes.isSupported(sipiConfig, fvc.valueType.toInternalSchema.toIri, mimeType))
+      case _ => ZIO.unit
     }
-    ZIO
-      .foreach(values) { value =>
-        value.valueContent match {
-          // Placeholder file values carry the sentinel MIME type and have no real asset on
-          // Sipi yet, so the per-type MIME check does not apply.
-          case fvc: FileValueContentV2 if fvc.hasPlaceholderAsset => ZIO.unit
-          case fileValueContent: StillImageFileValueContentV2     =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.imageMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case fileValueContent: DocumentFileValueContentV2 =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.documentMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case fileValueContent: ArchiveFileValueContentV2 =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.archiveMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case fileValueContent: TextFileValueContentV2 =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.textMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case fileValueContent: AudioFileValueContentV2 =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.audioMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case fileValueContent: MovingImageFileValueContentV2 =>
-            failBadRequest(fileValueContent)
-              .when(!sipiConfig.videoMimeTypes.contains(fileValueContent.fileValue.internalMimeType))
-          case _ => ZIO.unit
-        }
-      }
-      .unit
-  }
 
   private def validateNonNegativeOrder(order: Int): IO[String, Unit] =
     ZIO.fail(s"knora-api:valueHasOrder must be non-negative, got $order").when(order < 0).unit
@@ -579,6 +553,7 @@ final case class ApiComplexV2JsonLdRequestParser(
         contentResult <- getValueContent(v, resourceIri.shortcode).either
         valueContent   = contentResult.toOption
         _             <- ensurePlaceholderAllowed(valueContent.toSeq)
+        _             <- ensureSupportedMimeTypes(valueContent.toSeq)
         updateValue   <- (valueContent, valuePermissions) match
                          case (Some(valueContentV2), _) =>
                            ZIO.succeed(
@@ -627,6 +602,7 @@ final case class ApiComplexV2JsonLdRequestParser(
         _                 <- ZIO.foreach(valueHasOrder)(validateNonNegativeOrder)
         valueContent      <- getValueContent(v, resourceIri.shortcode)
         _                 <- ensurePlaceholderAllowed(Seq(valueContent))
+        _                 <- ensureSupportedMimeTypes(Seq(valueContent))
       } yield CreateValueV2(
         resourceIri,
         r.resourceClassSmartIri,

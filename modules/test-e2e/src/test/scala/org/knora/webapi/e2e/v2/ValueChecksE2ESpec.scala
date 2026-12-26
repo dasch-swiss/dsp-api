@@ -10,6 +10,7 @@ import sttp.client4.*
 import zio.*
 import zio.test.*
 
+import java.nio.file.Paths
 import scala.language.implicitConversions
 
 import org.knora.testrunner.DspZTestJUnitRunner
@@ -68,6 +69,7 @@ class ValueChecksE2ESpec extends E2EZSpec {
       .flatMap(created => ZIO.fromEither(created.body.getRequiredString(JsonLDKeywords.ID)))
 
   private def createValue(json: String) = TestApiClient.postJsonLd(uri"/v2/values", json, anythingUser1)
+  private def updateValue(json: String) = TestApiClient.putJsonLd(uri"/v2/values", json, anythingUser1)
   private def deleteValue(json: String) = TestApiClient.postJsonLd(uri"/v2/values/delete", json, anythingUser1)
   private def eraseValue(json: String)  = TestApiClient.postJsonLd(uri"/v2/values/erase", json, rootUser)
 
@@ -108,6 +110,25 @@ class ValueChecksE2ESpec extends E2EZSpec {
         after   <- readValueIri(iri, s"${anything}hasRequiredInteger")
         _       <- eraseValue(edit(iri, requiredThing, integerValueRef(first))).flatMap(_.assert200)
       } yield assertTrue(deleted.contains("cardinality"), erased.contains("cardinality"), after == last)
+    },
+  )
+
+  private val fileSuite = suite("a file")(
+    test("must fit the type of the value when the value is updated") {
+      val picture  = "anything:ThingPicture"
+      val property = "knora-api:hasStillImageFileValue"
+      for {
+        image <- TestDspIngestClient.createImageAsset(anythingShortcode).map(_.internalFilename)
+        pdf   <- TestDspIngestClient
+                 .uploadFile(Paths.get("test_data/test_route/files/minimal.pdf"), anythingShortcode)
+                 .map(_.internalFilename)
+        iri      <- create(resource(picture, value(property, "StillImageFileValue", filename(image))))
+        valueIri <- readValueIri(iri, s"${knoraApi}hasStillImageFileValue")
+        message  <-
+          updateValue(edit(iri, picture, value(property, "StillImageFileValue", valueId(valueIri), filename(pdf))))
+            .flatMap(_.assert400)
+        after <- readValueIri(iri, s"${knoraApi}hasStillImageFileValue")
+      } yield assertTrue(message.contains("has MIME type application/pdf"), after == valueIri)
     },
   )
 
@@ -179,6 +200,7 @@ class ValueChecksE2ESpec extends E2EZSpec {
   override val e2eSpec =
     suite("Checks of values:")(
       requiredValueSuite,
+      fileSuite,
       deletedResourceSuite,
     )
 }
