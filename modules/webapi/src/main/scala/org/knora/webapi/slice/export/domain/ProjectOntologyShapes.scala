@@ -16,11 +16,9 @@ import org.apache.jena.vocabulary.RDF
 
 import java.io.StringWriter
 
-import dsp.constants.SalsahGui
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadOntologyV2
@@ -36,9 +34,6 @@ object ProjectOntologyShapes {
   private val ShNs                       = "http://www.w3.org/ns/shacl#"
   private def sh(name: String): Resource = ResourceFactory.createResource(ShNs + name)
   private def shProp(name: String)       = ResourceFactory.createProperty(ShNs + name)
-
-  /** The gui attribute that names the list of a list property, e.g. `hlist=<http://rdfh.ch/lists/0001/abc>`. */
-  private val HListAttribute = "^hlist=<(.+)>$".r
 
   private val Kb = OntologyConstants.KnoraBase.KnoraBasePrefixExpansion
 
@@ -122,7 +117,7 @@ object ProjectOntologyShapes {
       .filterNot((propIri, _) => propertyDefs.get(propIri).exists(_.isLinkValueProp))
       .foreach { (propIri, card) =>
         shape.addProperty(shProp("property"), propertyShape(model, propIri, card, propertyDefs))
-        propertyDefs.get(propIri).flatMap(listRootNode).foreach { root =>
+        propertyDefs.get(propIri).flatMap(_.entityInfoContent.listRootNode).foreach { root =>
           shape.addProperty(shProp("property"), listMembershipShape(model, propIri, root))
         }
       }
@@ -183,14 +178,6 @@ object ProjectOntologyShapes {
         shProp("message"),
         s"Every value of <$propIri> must point to a list node of the list <$rootNode>",
       )
-
-  /** The root node IRI of the `hlist=<rootNodeIri>` gui attribute of a list property, if it has one. */
-  private def listRootNode(prop: ReadPropertyInfoV2): Option[String] =
-    if (objectClassConstraint(prop).contains(OntologyConstants.KnoraBase.ListValue))
-      prop.entityInfoContent.predicates.collect {
-        case (predIri, info) if predIri.toString == SalsahGui.GuiAttribute => info.objects
-      }.flatten.collectFirst { case PlainStringLiteralV2(HListAttribute(root)) => root }
-    else None
 
   private def addCounts(model: Model, shape: Resource, card: KnoraCardinalityInfo): Unit = {
     def count(name: String, n: Int): Unit = {

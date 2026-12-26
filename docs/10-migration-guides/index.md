@@ -102,6 +102,24 @@ To have a node under a different parent, create a new node there and delete the 
 
 For more information, see [the lists api documentation](../03-endpoints/api-admin/lists.md#repositioning-a-child-node).
 
+### v41 to v42: List values must belong to the list of their property
+
+A property for list values names its list in `salsah-gui:guiAttribute`, for example `hlist=<http://rdfh.ch/lists/0001/treeList>`.
+DSP-API now answers `400 Bad Request`
+
+- when a list value is created or changed, also as part of a new resource, and its node belongs to another list
+- when a property is created or its GUI attributes are changed, and `hlist` does not name the root node of an existing list
+- when such a request names more than one `hlist`
+- when such a request uses the internal predicates `http://www.knora.org/ontology/salsah-gui#guiElement` or `#guiAttribute`
+  instead of the external ones (`http://api.knora.org/ontology/salsah-gui/v2#…`)
+
+Existing values are not changed. A value with a node of another list can still be read,
+and its comment and permissions can be changed as long as its node stays the same.
+
+If a script gets this answer, send a node of the list that the property names, or correct the property's `hlist`.
+
+For more information, see [Creating a List Value](../03-endpoints/api-v2/editing-values.md#creating-a-list-value).
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.

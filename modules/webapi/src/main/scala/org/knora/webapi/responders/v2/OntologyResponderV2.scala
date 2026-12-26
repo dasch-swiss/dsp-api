@@ -17,15 +17,18 @@ import org.knora.webapi.*
 import org.knora.webapi.messages.*
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants.Rdfs
+import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.v2.responder.CanDoResponseV2
 import org.knora.webapi.messages.v2.responder.SuccessResponseV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
 import org.knora.webapi.responders.IriLocker
 import org.knora.webapi.responders.IriService
+import org.knora.webapi.responders.admin.ListsResponder
 import org.knora.webapi.responders.v2.ontology.CardinalityHandler
 import org.knora.webapi.responders.v2.ontology.OntologyHelpers
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
+import org.knora.webapi.slice.admin.domain.model.ListProperties.ListIri
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.api.v2.ontologies.AddCardinalitiesToClassRequestV2
 import org.knora.webapi.slice.api.v2.ontologies.CanDeleteCardinalitiesFromClassRequestV2
@@ -93,6 +96,7 @@ final class OntologyResponderV2(
   cardinalityHandler: CardinalityHandler,
   cardinalityService: CardinalityService,
   iriService: IriService,
+  listsResponder: ListsResponder,
   ontologyCache: OntologyCache,
   ontologyCacheHelpers: OntologyCacheHelpers,
   ontologyTriplestoreHelpers: OntologyTriplestoreHelpers,
@@ -1412,6 +1416,8 @@ final class OntologyResponderV2(
                ),
              )
 
+        _ <- ZIO.foreachDiscard(internalPropertyDef.listRootNode)(ensureListExists)
+
         // Add the property (and the link value property if needed) to the triplestore.
         query <- CreatePropertyQuery.build(internalPropertyDef, maybeLinkValuePropertyDef, lastModificationDate)
         _     <- save(query)
@@ -1440,6 +1446,16 @@ final class OntologyResponderV2(
                     )
     } yield taskResult
   }
+
+  private def ensureListExists(rootNode: IRI): Task[Unit] =
+    ZIO
+      .fail(BadRequestException(s"<$rootNode> is not the root node of an existing list."))
+      .unlessZIO(
+        ZIO
+          .fromEither(ListIri.from(rootNode))
+          .foldZIO(_ => ZIO.succeed(false), listsResponder.rootNodeExists),
+      )
+      .unit
 
   /**
    * Changes the values of `salsah-gui:guiElement` and `salsah-gui:guiAttribute` in a property definition.
@@ -1482,6 +1498,18 @@ final class OntologyResponderV2(
         } else {
           ZIO.none
         }
+
+      newGuiAttributes = PredicateInfoV2(
+                           SmartIris.SalsahGui.GuiAttribute,
+                           changePropertyGuiElementRequest.newGuiObject.guiAttributes.toSeq
+                             .map(attribute => StringLiteralV2.from(attribute.value)),
+                         )
+      currentProperty = currentReadPropertyInfo.entityInfoContent
+      newProperty     =
+        currentProperty.copy(predicates =
+          currentProperty.predicates + (newGuiAttributes.predicateIri -> newGuiAttributes),
+        )
+      _ <- ZIO.foreachDiscard(newProperty.listRootNode)(ensureListExists)
 
       // Do the update.
       currentTime     <- Clock.instant
