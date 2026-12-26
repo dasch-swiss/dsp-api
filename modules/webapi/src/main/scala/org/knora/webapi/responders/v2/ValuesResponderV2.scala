@@ -1211,6 +1211,9 @@ final class ValuesResponderV2(
       }
       .unit
 
+  private def isDeleted(resource: ReadResourceV2): Boolean =
+    resource.resourceClassIri.toInternalSchema == SmartIris.KnoraBase.DeletedResource
+
   /**
    * Checks that a link value points to a resource with the correct type for the link property's object class constraint.
    *
@@ -1248,7 +1251,10 @@ final class ValuesResponderV2(
         ZIO.when(!subClassResponse.isSubClass)(
           ZIO.fail(
             OntologyConstraintException(
-              s"Resource <${linkValueContent.referredResourceIri}> cannot be the target of property <$linkPropertyIri>, because it is not a member of class <$objectClassConstraint>",
+              if (isDeleted(resource))
+                s"Resource <${linkValueContent.referredResourceIri}> has been deleted and cannot be the target of property <$linkPropertyIri>"
+              else
+                s"Resource <${linkValueContent.referredResourceIri}> cannot be the target of property <$linkPropertyIri>, because it is not a member of class <$objectClassConstraint>",
             ),
           ),
         )
@@ -1377,7 +1383,10 @@ final class ValuesResponderV2(
         ZIO.when(!subClassResponse.isSubClass)(
           ZIO.fail(
             OntologyConstraintException(
-              s"Resource <${regionPreview.regionIri}> cannot be referenced by property <$propertyIri>, because it is not a member of class <$regionClass>",
+              if (isDeleted(resource))
+                s"Resource <${regionPreview.regionIri}> has been deleted and cannot be referenced by property <$propertyIri>"
+              else
+                s"Resource <${regionPreview.regionIri}> cannot be referenced by property <$propertyIri>, because it is not a member of class <$regionClass>",
             ),
           ),
         )
