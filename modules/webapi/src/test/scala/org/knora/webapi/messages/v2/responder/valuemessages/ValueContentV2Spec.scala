@@ -36,7 +36,8 @@ class ValueContentV2Spec extends ZIOSpecDefault {
     .parseJsonLD(s"{\"http://api.knora.org/ontology/knora-api/v2#fileValueHasFilename\" : \"$assetId.txt\"}")
     .body
 
-  private val expected      = FileMetadataSipiResponse(Some("origName"), None, "text/plain", None, None, None, None, None)
+  private val expected =
+    FileMetadataSipiResponse("name.txt", Some("origName"), None, "text/plain", None, None, None, None, None)
   private val shortcode0001 = KnoraProject.Shortcode.unsafeFrom("0001")
 
   private val invalidCombination =

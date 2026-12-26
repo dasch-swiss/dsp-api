@@ -82,6 +82,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
 
   private val givenFileInfo =
     FileMetadataSipiResponse(
+      "internalFilename",
       Some("originalFilename.orig"),
       Some("originalMimeType"),
       "internalMimeType",

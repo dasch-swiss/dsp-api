@@ -940,7 +940,8 @@ final class OntologyTransformer(
       // Reject unsupported classes before any fetch, so the rejection path stays hermetic (never calls ingest).
       _                <- ZIO.foreachDiscard(fileValues)(rejectUnsupportedFileValue(model, _))
       allowPlaceholder <- AppConfig.features(_.allowPlaceholder)
-      _                <- ZIO.foreachDiscard(fileValues)(convertFileValue(model, ctx, _, allowPlaceholder))
+      wrongNames       <- ZIO.foreach(fileValues)(convertFileValue(model, ctx, _, allowPlaceholder)).map(_.flatten)
+      _                <- ZIO.fail(new IllegalArgumentException(wrongNames.mkString("\n"))).when(wrongNames.nonEmpty)
     } yield ()
   }
 
@@ -964,28 +965,31 @@ final class OntologyTransformer(
       .map(_.getObject)
       .collect { case n if n.isURIResource => n.asResource.getURI }
 
-  /** Converts one file value: external values reproduce the create-path placeholders; the rest fetch from ingest. */
+  /**
+   * Converts one file value: external values reproduce the create-path placeholders; the rest fetch from ingest.
+   * Returns the problem if the filename is not the one that ingest reports.
+   */
   private def convertFileValue(
     model: Model,
     ctx: ConversionContext,
     v: Resource,
     allowPlaceholder: Boolean,
-  ): Task[Unit] =
+  ): Task[Option[String]] =
     for {
-      _ <- rejectPlaceholderLegalMetadata(model, v, allowPlaceholder)
-      _ <- typeIriOf(model, v) match {
-             case Some(KnoraBase.StillImageExternalFileValue) =>
-               ZIO.attempt(emitExternalFileValue(model, v))
-             case Some(cls) =>
-               ZIO.attempt(requireFilename(model, v)).flatMap { filename =>
-                 if (filename == PlaceholderIri.instance.value)
-                   convertPlaceholderFileValue(model, v, cls, allowPlaceholder)
-                 else convertIngestedFileValue(model, ctx, v, cls, filename)
-               }
-             case None =>
-               ZIO.fail(new IllegalArgumentException(s"FileValue $v has no rdf:type"))
-           }
-    } yield ()
+      _         <- rejectPlaceholderLegalMetadata(model, v, allowPlaceholder)
+      wrongName <- typeIriOf(model, v) match {
+                     case Some(KnoraBase.StillImageExternalFileValue) =>
+                       ZIO.attempt(emitExternalFileValue(model, v)).as(None)
+                     case Some(cls) =>
+                       ZIO.attempt(requireFilename(model, v)).flatMap { filename =>
+                         if (filename == PlaceholderIri.instance.value)
+                           convertPlaceholderFileValue(model, v, cls, allowPlaceholder).as(None)
+                         else convertIngestedFileValue(model, ctx, v, cls, filename)
+                       }
+                     case None =>
+                       ZIO.fail(new IllegalArgumentException(s"FileValue $v has no rdf:type"))
+                   }
+    } yield wrongName
 
   /**
    * Rejects a file value carrying the placeholder sentinel (`urn:dasch:placeholder`) in its legal metadata
@@ -1023,7 +1027,7 @@ final class OntologyTransformer(
     v: Resource,
     cls: String,
     filename: String,
-  ): Task[Unit] =
+  ): Task[Option[String]] =
     for {
       assetId <- ZIO.fromEither(AssetId.fromFilename(filename)).mapError(new IllegalArgumentException(_))
       meta    <- sipiService
@@ -1037,7 +1041,9 @@ final class OntologyTransformer(
                   case e => e
                 }
       _ <- ZIO.attempt(emitFileValue(model, v, cls, filename, meta))
-    } yield ()
+    } yield Option.when(meta.internalFilename != filename)(
+      s"The filename '$filename' of $v is not the internal filename that the upload of the file returned.",
+    )
 
   /**
    * Handles a file value that references the placeholder sentinel (`urn:dasch:placeholder`), mirroring the create
@@ -1059,7 +1065,7 @@ final class OntologyTransformer(
       )
     else {
       val placeholder = PlaceholderIri.instance.value
-      val meta        = FileMetadataSipiResponse(None, None, placeholder, None, None, None, None, None)
+      val meta        = FileMetadataSipiResponse(placeholder, None, None, placeholder, None, None, None, None, None)
       ZIO.attempt(emitFileValue(model, v, cls, placeholder, meta))
     }
 

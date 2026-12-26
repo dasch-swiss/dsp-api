@@ -1188,7 +1188,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     Model material that belongs elsewhere: list-node queries and standoff mapping queries.
 - **Key entities**: `ResourcesRepo`, `ResourcesRepoLive`, `ValueRepo`, `ReadResourcesService`,
     `ReadResourcesServiceLive`, `MetadataService`, `ResourceInfoRepo`, `ResourceInfoRepoLive`,
-    `ValueContentValidator`, `ResourcesResponderV2`, `ValuesResponderV2`, `CreateResourceV2Handler`,
+    `ValueContentValidator`, `FileUseService`, `ResourcesResponderV2`, `ValuesResponderV2`, `CreateResourceV2Handler`,
     `ResourceUtilV2`, `ReadResourceV2`, `ValueContentV2`, `TextValueShape`, `ResourceReadyToCreate`,
     `SparqlTemplateLinkUpdate`, `IiifImageRequestUrl`, `ValueHasXmlBackfillService`, `ValueHasXmlBackfillRepo`,
     `ValueHasXmlRenderer`, `ValueHasXmlBackfillQuery`, `StandoffLinkRefCountQuery`,
@@ -1256,6 +1256,11 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and link-target checks. Only Bulk Import's service identity (ADR-0014) may call it, and only with the id
         of a job whose payload passed whole-payload validation. Its interface and job-id check are open -
         enforcement: structure (the operation's authorization), not yet in code.
+    - Every v2 write that stores a file value runs inside `FileUseService.withSoleUse`, which locks the internal
+        filename and refuses a file of another resource, or a new filename that is not the one ingest reports;
+        Bulk Import checks the same for its whole payload (`ImportedFileUse`, `OntologyTransformer`), and project
+        migration is exempt - enforcement: static-analysis (`FileUseServiceSpec`, `ImportedFileUseSpec`,
+        `FileOfOneResourceE2ESpec`, `ProjectDataImportFilesE2ESpec`), review for a new write path.
     - Every write path that computes standoff link targets lifts the served-value failure of
         `TextValueContentV2.standoffLinkTagTargetResourceIris` through `StandoffLinkTargets` before any update -
         enforcement: review (banned-constructs row on `ServeStoredXml`) and static-analysis
@@ -1659,7 +1664,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `FilesystemDataTaskPersistence`, `CurrentDataTask`, `DataTaskId`, `DataTaskStatus`, `TaskCreator`,
     `AdminDataQuery`, `AdminUsersQuery`, `PermissionDataQuery`, `ReferencedUserIrisQuery`, `AdminModelScoping`,
     `ProjectDataGraphExistsQuery`, `ProjectListNodesQuery`, `ExportService`, `FindResourcesService`,
-    `FindResourcesQueries`, `ExportedResource`, `ImportSlot`, `ProjectOntologyShapes`
+    `FindResourcesQueries`, `ExportedResource`, `ImportSlot`, `ProjectOntologyShapes`, `ImportedFileUse`
 - **Public interface**: `ExportModule.layer`, providing `ProjectMigrationExportService &
     ProjectMigrationImportService & ProjectDataImportService`; `ExportApiModule.layer`, providing
     `ExportService`; the value types `DataTaskId`, `DataTaskStatus`, `CurrentDataTask`; the task error types
@@ -1685,8 +1690,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-admin (`KnoraProjectService`, `KnoraUserService`, `KnoraGroupService`, `ProjectService`,
     `DspIngestClient`, `ListsResponder`, `KnoraUserRepo.builtIn`), webapi-ontology (`OntologyRepo`, see the
     boundary rule on `ProjectOntologyShapes`; `OntologyCache`, `OntologyTransformer`, `ConversionContext`),
-    webapi-triplestore, webapi-resources (`ReadResourcesService`, `ResourceMetadataRules`), webapi-standoff,
-    webapi-common (`ServiceName` for `TaskCreator`), webapi-infrastructure (`CsvService`), webapi-app
+    webapi-triplestore, webapi-resources (`ReadResourcesService`, `ResourceMetadataRules`,
+    `FileUseService`), webapi-standoff, webapi-common (`ServiceName` for `TaskCreator`), webapi-infrastructure (`CsvService`), webapi-app
     (`AppConfig`), webapi-api (inverted and cyclic), bagit,
     shacl-validator, sparql-builder (`sparql"..."` in every query builder), ingest (in-process for
     `swiss.dasch.domain.AssetInfoService` and, through `DspIngestClient`, reading and placing a project's asset folder),
@@ -1735,6 +1740,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         generate the SHACL shapes of the bulk data import. The export slice already reads the ontology cache, so
         no contract or gateway exists (owner decision 2026-11-12) - enforcement: review. ADR-0016 plans to keep
         this validation but reach it through Data Model's contract.
+    - Second exception to the same decision: `ImportedFileUse` asks webapi-resources' `FileUseService` which
+        resources use the files of a bulk data import, so that the rule has one query - enforcement: review.
     - webapi-export must not import webapi-api - enforcement: docs-only. Currently violated by `ExportService`
         importing `slice.api.v3.export.{FileLink, LegalInfo, MetadataRecord}` and `Models.scala` importing
         `slice.api.admin.Codecs`, while webapi-api imports webapi-export back, forming a cycle.

@@ -163,6 +163,21 @@ The data import also validates against shapes generated from the project ontolog
 - a link to a resource of the wrong class
 - a list value whose node does not exist, is a root node, or is not in the list of the property
 
+### Files
+
+[A file belongs to one resource](../api-v2/editing-values.md#a-file-belongs-to-one-resource). The data import rejects:
+
+- a filename that is not exactly the `internalFilename` that the upload of the file returned
+- a file that several resources of the payload use
+- a file that already belongs to another resource, also if that resource is marked as deleted
+
+The error message has one line for each filename that is wrong. If there is none, it has one line for each file that breaks
+one of the other two rules, followed by the SHACL report if the data has other problems.
+The line names the resources of the payload that use the file and the existing resources that it already belongs to.
+The placeholder `urn:dasch:placeholder` and images on an external IIIF server are exempt.
+
+### Shared ontologies
+
 Shared ontologies are not supported. Resources of shared classes, and of project classes that subclass shared classes,
 fail validation.
 

@@ -91,6 +91,23 @@ a request that lacks one of them is answered with `400 Bad Request`.
 Use `GET /v2/ontologies/canreplacecardinalities/{classIri}?propertyIri={propertyIri}&newCardinality=[0-1|1|1-n|0-n]`
 as described [in the ontology documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
 
+### v41 to v42: A file belongs to one resource
+
+DSP-API answers `400 Bad Request` when a request to create a resource, or to create or update a value,
+names a file (`knora-api:fileValueHasFilename`) that belongs to another resource.
+Before, several resources could name the same file.
+
+- The filename must be exactly the `internalFilename` that the upload of the file returned; any other name is answered
+  with `400 Bad Request`. A resource can keep a filename that it already has.
+- A client that uses one file for several resources must upload it once for each of them.
+- A client that deletes a resource and creates it again must upload its file again:
+  a resource that is marked as deleted keeps its files. An erased one does not.
+- A [project data import](../03-endpoints/api-v3/project-data-import.md#files) fails if its payload breaks one of these
+  rules, and names every resource concerned. A project migration does not check them.
+- Existing data does not change. Resources that already share a file keep it, and their values can be edited.
+
+For more information, see [the documentation of file values](../03-endpoints/api-v2/editing-values.md#a-file-belongs-to-one-resource).
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.
