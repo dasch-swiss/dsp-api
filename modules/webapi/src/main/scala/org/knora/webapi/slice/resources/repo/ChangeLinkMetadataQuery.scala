@@ -5,7 +5,6 @@
 
 package org.knora.webapi.slice.resources.repo
 
-import zio.Clock
 import zio.IO
 import zio.ZIO
 
@@ -34,29 +33,29 @@ object ChangeLinkMetadataQuery {
    * @param linkSourceIri    the resource that is the source of the link
    * @param linkUpdate       a [[SparqlTemplateLinkUpdate]] specifying how to update the link value
    * @param maybeComment     an optional comment on the new link value
-   * @return a tuple of (timestamp used, SPARQL Update query)
+   * @param currentTime      the creation date of the new version and the last modification date of the resource
    */
   def build(
     project: Project,
     linkSourceIri: ResourceIri,
     linkUpdate: SparqlTemplateLinkUpdate,
     maybeComment: Option[String],
-  ): IO[SparqlGenerationException, (Instant, Update)] =
+    currentTime: Instant,
+  ): IO[SparqlGenerationException, Update] =
     for {
-      _   <- failIf(!linkUpdate.linkValueExists, "linkUpdate.linkValueExists must be true in this SPARQL template")
-      _   <- failIf(!linkUpdate.directLinkExists, "linkUpdate.directLinkExists must be true in this SPARQL template")
-      now <- Clock.instant
+      _ <- failIf(!linkUpdate.linkValueExists, "linkUpdate.linkValueExists must be true in this SPARQL template")
+      _ <- failIf(!linkUpdate.directLinkExists, "linkUpdate.directLinkExists must be true in this SPARQL template")
     } yield {
-      val dataGraph         = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-      val linkSource        = Iri.unsafeFrom(linkSourceIri.value)
-      val linkProperty      = Iri.unsafeFrom(linkUpdate.linkPropertyIri.toInternalSchema.toIri)
-      val linkValueProperty = Iri.unsafeFrom(linkUpdate.linkPropertyIri.toInternalSchema.toIri + "Value")
-      val linkTarget        = Iri.unsafeFrom(linkUpdate.linkTargetIri)
-      val newLinkValue      = Iri.unsafeFrom(linkUpdate.newLinkValueIri.value)
-      val newValueCreator   = Iri.unsafeFrom(linkUpdate.newLinkValueCreator)
-      val nowLiteral        = Literal.dateTime(now)
+      val dataGraph          = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
+      val linkSource         = Iri.unsafeFrom(linkSourceIri.value)
+      val linkProperty       = Iri.unsafeFrom(linkUpdate.linkPropertyIri.toInternalSchema.toIri)
+      val linkValueProperty  = Iri.unsafeFrom(linkUpdate.linkPropertyIri.toInternalSchema.toIri + "Value")
+      val linkTarget         = Iri.unsafeFrom(linkUpdate.linkTargetIri)
+      val newLinkValue       = Iri.unsafeFrom(linkUpdate.newLinkValueIri.value)
+      val newValueCreator    = Iri.unsafeFrom(linkUpdate.newLinkValueCreator)
+      val currentTimeLiteral = Literal.dateTime(currentTime)
 
-      val query = Update(
+      Update(
         sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                  |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                  |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
@@ -81,7 +80,8 @@ object ChangeLinkMetadataQuery {
                  |    $newLinkValue rdf:object $linkTarget .
                  |    $newLinkValue knora-base:valueHasString ${Literal.string(linkUpdate.linkTargetIri)} .
                  |    $newLinkValue knora-base:valueHasRefCount ${Literal.int(linkUpdate.newReferenceCount)} .
-                 |    $newLinkValue knora-base:valueCreationDate $nowLiteral .
+                 |    $newLinkValue knora-base:valueHasOrder ?order .
+                 |    $newLinkValue knora-base:valueCreationDate $currentTimeLiteral .
                  |    $newLinkValue knora-base:previousValue ?currentLinkValue .
                  |    $newLinkValue knora-base:valueHasUUID ?currentLinkUUID .
                  |    $newLinkValue knora-base:isDeleted false .
@@ -93,7 +93,7 @@ object ChangeLinkMetadataQuery {
                  |    # Attach the new LinkValue to its containing resource
                  |    $linkSource $linkValueProperty $newLinkValue .
                  |    # Update the link source's last modification date
-                 |    $linkSource knora-base:lastModificationDate $nowLiteral .
+                 |    $linkSource knora-base:lastModificationDate $currentTimeLiteral .
                  |  }
                  |}
                  |WHERE {
@@ -112,11 +112,10 @@ object ChangeLinkMetadataQuery {
                  |    knora-base:valueHasRefCount ${Literal.int(linkUpdate.currentReferenceCount)} ;
                  |    knora-base:isDeleted false ;
                  |    knora-base:valueHasUUID ?currentLinkUUID .
+                 |  OPTIONAL { ?currentLinkValue knora-base:valueHasOrder ?order . }
                  |  # Get the link source's last modification date, if it has one, so we can update it
                  |  OPTIONAL { $linkSource knora-base:lastModificationDate ?linkSourceLastModificationDate . }
                  |}""".render,
       )
-
-      (now, query)
     }
 }

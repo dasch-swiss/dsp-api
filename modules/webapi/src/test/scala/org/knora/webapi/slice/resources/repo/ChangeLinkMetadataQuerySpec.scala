@@ -79,14 +79,13 @@ class ChangeLinkMetadataQuerySpec extends ZIOSpecDefault {
     suite("build")(
       test("should produce correct query without comment") {
         for {
-          result <- TestClock.setTime(testCurrentTime) *>
-                      ChangeLinkMetadataQuery.build(
-                        testProject,
-                        testLinkSourceIri,
-                        createLinkUpdate(),
-                        None,
-                      )
-          (instant, query) = result
+          query <- ChangeLinkMetadataQuery.build(
+                     testProject,
+                     testLinkSourceIri,
+                     createLinkUpdate(),
+                     None,
+                     testCurrentTime,
+                   )
         } yield {
           val expected =
             """PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -102,6 +101,7 @@ class ChangeLinkMetadataQuerySpec extends ZIOSpecDefault {
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:object <http://rdfh.ch/0001/thing2> .
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasString "http://rdfh.ch/0001/thing2"^^xsd:string .
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasRefCount 1 .
+              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasOrder ?order .
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueCreationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:previousValue ?currentLinkValue .
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasUUID ?currentLinkUUID .
@@ -122,20 +122,20 @@ class ChangeLinkMetadataQuerySpec extends ZIOSpecDefault {
               |    knora-base:valueHasRefCount 1 ;
               |    knora-base:isDeleted false ;
               |    knora-base:valueHasUUID ?currentLinkUUID .
+              |OPTIONAL { ?currentLinkValue knora-base:valueHasOrder ?order . }
               |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin
-          assertTrue(instant == testCurrentTime) && assertTrue(canonical(query.sparql) == canonical(expected))
+          assertTrue(canonical(query.sparql) == canonical(expected))
         }
       },
       test("should produce correct query with comment") {
         for {
-          result <- TestClock.setTime(testCurrentTime) *>
-                      ChangeLinkMetadataQuery.build(
-                        testProject,
-                        testLinkSourceIri,
-                        createLinkUpdate(),
-                        Some("Updated metadata"),
-                      )
-          (instant, query) = result
+          query <- ChangeLinkMetadataQuery.build(
+                     testProject,
+                     testLinkSourceIri,
+                     createLinkUpdate(),
+                     Some("Updated metadata"),
+                     testCurrentTime,
+                   )
         } yield {
           val expected =
             """PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -151,6 +151,7 @@ class ChangeLinkMetadataQuerySpec extends ZIOSpecDefault {
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> rdf:object <http://rdfh.ch/0001/thing2> .
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasString "http://rdfh.ch/0001/thing2"^^xsd:string .
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasRefCount 1 .
+              |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasOrder ?order .
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueCreationDate "2024-01-15T10:30:00Z"^^xsd:dateTime .
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:previousValue ?currentLinkValue .
               |<http://rdfh.ch/0001/thing1/values/newLinkValue> knora-base:valueHasUUID ?currentLinkUUID .
@@ -172,8 +173,9 @@ class ChangeLinkMetadataQuerySpec extends ZIOSpecDefault {
               |    knora-base:valueHasRefCount 1 ;
               |    knora-base:isDeleted false ;
               |    knora-base:valueHasUUID ?currentLinkUUID .
+              |OPTIONAL { ?currentLinkValue knora-base:valueHasOrder ?order . }
               |OPTIONAL { <http://rdfh.ch/0001/thing1> knora-base:lastModificationDate ?linkSourceLastModificationDate . } }""".stripMargin
-          assertTrue(instant == testCurrentTime) && assertTrue(canonical(query.sparql) == canonical(expected))
+          assertTrue(canonical(query.sparql) == canonical(expected))
         }
       },
     ),
@@ -184,6 +186,7 @@ class ChangeLinkMetadataQuerySpec extends ZIOSpecDefault {
           testLinkSourceIri,
           createLinkUpdate(linkValueExists = false),
           None,
+          testCurrentTime,
         )
         assertZIO(effect.exit)(
           failsWithA[SparqlGenerationException] &&
@@ -196,6 +199,7 @@ class ChangeLinkMetadataQuerySpec extends ZIOSpecDefault {
           testLinkSourceIri,
           createLinkUpdate(directLinkExists = false),
           None,
+          testCurrentTime,
         )
         assertZIO(effect.exit)(
           failsWithA[SparqlGenerationException] &&
