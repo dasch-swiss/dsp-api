@@ -8,10 +8,12 @@ package org.knora.webapi.slice.ontology.repo
 import eu.timepit.refined.types.string.NonEmptyString
 import zio.*
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object CreateOntologyQuery {
@@ -22,7 +24,7 @@ object CreateOntologyQuery {
     ontologyLabel: String,
     ontologyComment: Option[NonEmptyString],
   ): UIO[(LastModificationDate, Update)] = LastModificationDate.instant.map { lmd =>
-    val ontology = Iri.unsafeFrom(ontologyIri.toInternalSchema.toIri)
+    val ontology = Iri.unsafeFrom(ontologyIri.value)
     val project  = Iri.unsafeFrom(projectIri.value)
     val label    = Literal.string(ontologyLabel)
     val comment  = ontologyComment.map(c => Literal.string(c.value))

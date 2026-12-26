@@ -9,18 +9,17 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.EntityIri
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.ReadIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class IsEntityUsedQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
-  private val testEntityIri: SmartIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
+  private val testEntityIri: ClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
 
   override def spec: Spec[TestEnvironment, Any] = suite("IsEntityUsedQuerySpec")(
     test("should produce correct ASK query without any filters") {
@@ -48,9 +47,9 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
              |}""".stripMargin,
       )
     },
-    test("should handle internal schema SmartIri") {
-      val internalIri: SmartIri = testEntityIri.toInternalSchema
-      val actual: Ask           = IsEntityUsedQuery.build(internalIri)
+    test("should handle internal definition IRI") {
+      val internalIri: EntityIri = testEntityIri
+      val actual: Ask            = IsEntityUsedQuery.build(internalIri)
       assertTrue(
         actual.sparql ==
           """|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -61,22 +60,26 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
              |}""".stripMargin,
       )
     },
-    test("should handle complex v2 schema SmartIri") {
-      val complexIri: SmartIri = testEntityIri.toComplexSchema
-      val actual: Ask          = IsEntityUsedQuery.build(complexIri)
+    test("should handle definition IRI read from the complex v2 schema") {
+      val converter = DefinitionIriConverter("0.0.0.0:3333")
+      val actual    = converter
+        .read("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing")
+        .map {
+          case ReadIri.Entity(ontologyIri, name, _) => Some(IsEntityUsedQuery.build(ClassIri(ontologyIri, name)))
+          case _                                    => None
+        }
       assertTrue(
-        actual.sparql ==
-          """|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-             |
-             |ASK
-             |WHERE {
-             |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
-             |}""".stripMargin,
+        actual.map(_.map(_.sparql)) == Right(Some("""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                                                     |
+                                                     |ASK
+                                                     |WHERE {
+                                                     |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
+                                                     |}""".stripMargin)),
       )
     },
     test("should handle IRI with special characters") {
-      val specialIri: SmartIri = "http://example.org/ontology/test-class-with-hyphen".toSmartIri
-      val actual: Ask          = IsEntityUsedQuery.build(specialIri)
+      val specialIri: ExternalIri = ExternalIri.unsafeFrom("http://example.org/ontology/test-class-with-hyphen")
+      val actual: Ask             = IsEntityUsedQuery.build(specialIri)
       assertTrue(
         actual.sparql ==
           """|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>

@@ -6,7 +6,6 @@
 package org.knora.webapi.messages.util
 
 import dsp.errors.InconsistentRepositoryDataException
-import org.knora.webapi.messages.SmartIri
 
 /**
  * Utility functions for working with ontology entities.
@@ -21,8 +20,8 @@ object OntologyUtil {
    * @param directRelations a map of entities to their direct base entities.
    * @return all the base entities of the specified entity hierarchically ordered.
    */
-  def getAllBaseDefs(iri: SmartIri, directRelations: Map[SmartIri, Set[SmartIri]]): Seq[SmartIri] = {
-    def getAllBaseDefsRec(initialIri: SmartIri, currentIri: SmartIri): Seq[SmartIri] =
+  def getAllBaseDefs[A](iri: A, directRelations: Map[A, Set[A]]): Seq[A] = {
+    def getAllBaseDefsRec(initialIri: A, currentIri: A): Seq[A] =
       directRelations.get(currentIri) match {
         case Some(baseDefs) =>
           val baseDefsSequence = baseDefs.toSeq
@@ -36,7 +35,7 @@ object OntologyUtil {
             }
           }
 
-        case None => Seq.empty[SmartIri]
+        case None => Seq.empty[A]
       }
 
     getAllBaseDefsRec(initialIri = iri, currentIri = iri)

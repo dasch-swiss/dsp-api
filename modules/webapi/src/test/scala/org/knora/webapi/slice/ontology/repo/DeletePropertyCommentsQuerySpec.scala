@@ -13,11 +13,8 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class DeletePropertyCommentsQuerySpec extends ZIOSpecDefault {
@@ -28,9 +25,7 @@ class DeletePropertyCommentsQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
-  private val testPropertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasName".toSmartIri)
+  private val testPropertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasName")
   private val testLmd         = LastModificationDate.from(Instant.parse("2024-01-15T10:30:00Z"))
 
   override def spec: Spec[TestEnvironment, Any] = suite("DeletePropertyCommentsSpec")(
@@ -57,7 +52,7 @@ class DeletePropertyCommentsQuerySpec extends ZIOSpecDefault {
     },
     test("should produce correct query for property with linkValueProperty") {
       val testLinkValuePropertyIri =
-        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasLinkValue".toSmartIri)
+        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasLinkValue")
 
       for {
         query   <- DeletePropertyCommentsQuery.build(testPropertyIri, Some(testLinkValuePropertyIri), testLmd)
@@ -82,7 +77,7 @@ class DeletePropertyCommentsQuerySpec extends ZIOSpecDefault {
     },
     test("should produce correct query for different ontology") {
       val differentPropertyIri =
-        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title".toSmartIri)
+        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title")
       val differentLmd = LastModificationDate.from(Instant.parse("2024-06-20T14:45:30Z"))
 
       for {

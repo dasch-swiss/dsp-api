@@ -3,7 +3,7 @@
 Rules for constructing typed IRI value objects (e.g. `ResourceIri`, `ValueIri`, `ProjectIri`, `UserIri`) from raw strings across the codebase.
 
 These rules are **universal** — they apply to v2, v3, admin, and any other API slice.
-For v3-specific endpoint wiring (how SmartIri-backed IRIs cross the HTTP boundary), see
+For v3-specific endpoint wiring (how ontology, class and property IRIs cross the HTTP boundary), see
 [v3-iri-handling.md](v3-iri-handling.md).
 
 ## The rules
@@ -107,7 +107,11 @@ private val resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing")
 assertTrue(actual.iri == ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"))
 ```
 
-### 7. For a fixed IRI, use `SmartIris`
+### 7. For a fixed IRI, use `KnownIris` or `SmartIris`
+
+Code that works with definition IRIs takes the IRIs of built-in classes and properties and of standard vocabularies from
+`KnownIris` (`slice/common/iri/KnownIris.scala`), where each has its type. The rest of this section is for code that still
+works with `SmartIri`.
 
 In main code, never convert a constant with `.toSmartIri`. The object `SmartIris` holds the IRIs of the built-in
 ontologies and the standard vocabularies as ready `SmartIri` values, so the code needs no `StringFormatter` for them.
@@ -123,15 +127,31 @@ OntologyConstants.KnoraBase.IsDeleted.toSmartIri
 SmartIris.KnoraBase.IsDeleted
 ```
 
-The two `KnoraBaseToApiV2…TransformationRules` are the exception: they convert their lists, and the strings they give
-to the builders, themselves, with the same `StringFormatter` as `SmartIris`.
+### 8. Compare definition IRIs so that the compiler can check it
+
+A file that uses the types of `slice/common/iri` imports `scala.language.strictEquality`. The compiler then refuses to
+compare a class with a property or with a string, also inside an `Option` or a collection. `Seq.contains` and
+`Option.contains` accept any type and are not checked.
+
+```scala
+// BAD — compiles with a property IRI, and is then always false
+baseClasses.contains(KnownIris.KnoraBase.Resource)
+
+// GOOD — for a Seq or an Option; a Set checks its argument in contains
+baseClasses.exists(_ == KnownIris.KnoraBase.Resource)
+```
+
+### 9. In a message for people, use the short name
+
+`iri.shortName` gives `0001/anything:Thing` or `knora-api:hasValue`. It needs no converter and no hostname. Data that
+clients evaluate contains the full IRI, written by `DefinitionIriConverter` at the API boundary.
 
 ## Summary by layer
 
 | Layer | Preferred | Error mapping |
 | --- | --- | --- |
 | Endpoint / RestService (v2) | `ResourceIri.from` | `BadRequestException` |
-| Endpoint / RestService (v3) | `ResourceIri.from` (or `IriConverter` for SmartIri-backed types) | `BadRequest` (v3 error model) |
+| Endpoint / RestService (v3) | `ResourceIri.from` (or `RequestIris` for ontology, class and property IRIs) | `BadRequest` (v3 error model) |
 | Responder | receive typed IRI; if unavoidable, `from` + `BadRequestException` | `BadRequestException` |
 | Service | receive typed IRI; if unavoidable, `from` + domain error | service's domain error ADT |
 | Repo (reading triplestore) | `ResourceIri.from` | `InconsistentRepositoryDataException` |
@@ -140,7 +160,7 @@ to the builders, themselves, with the same `StringFormatter` as `SmartIris`.
 
 ## Reference
 
-- [v3-iri-handling.md](v3-iri-handling.md) — v3 endpoint wiring, `IriDto`, `IriConverter`
+- [v3-iri-handling.md](v3-iri-handling.md) — v3 endpoint wiring, `IriDto`, `RequestIris`
 - [value-types.md](value-types.md) — `StringValue` / `Value[A]` pattern
 - `ResourceIri` — `slice/common/ResourceIri.scala`
 - `InconsistentRepositoryDataException` — `dsp/errors/Errors.scala`

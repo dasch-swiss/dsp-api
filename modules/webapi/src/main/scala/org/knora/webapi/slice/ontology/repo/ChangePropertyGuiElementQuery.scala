@@ -6,11 +6,12 @@
 package org.knora.webapi.slice.ontology.repo
 
 import java.time.Instant
+import scala.language.strictEquality
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.common.iri.EntityRef
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object ChangePropertyGuiElementQuery {
@@ -19,17 +20,17 @@ object ChangePropertyGuiElementQuery {
     ontologyIri: OntologyIri,
     propertyIri: PropertyIri,
     maybeLinkValuePropertyIri: Option[PropertyIri],
-    maybeNewGuiElement: Option[SmartIri],
+    maybeNewGuiElement: Option[EntityRef],
     newGuiAttributes: Set[String],
     lastModificationDate: Instant,
     currentTime: Instant,
   ): Update = {
-    val ontology = Iri.unsafeFrom(ontologyIri.toInternalSchema.toIri)
-    val property = Iri.unsafeFrom(propertyIri.toInternalSchema.toIri)
+    val ontology = Iri.unsafeFrom(ontologyIri.value)
+    val property = Iri.unsafeFrom(propertyIri.value)
     // A link property's link value property carries the same GUI element and attributes,
     // so it is cleared and re-set alongside the property itself.
-    val linkProperty  = maybeLinkValuePropertyIri.map(iri => Iri.unsafeFrom(iri.toInternalSchema.toIri))
-    val guiElement    = maybeNewGuiElement.map(iri => Iri.unsafeFrom(iri.toInternalSchema.toIri))
+    val linkProperty  = maybeLinkValuePropertyIri.map(iri => Iri.unsafeFrom(iri.value))
+    val guiElement    = maybeNewGuiElement.map(iri => Iri.unsafeFrom(iri.value))
     val guiAttributes = newGuiAttributes.toList.map(Literal.string)
     val previousDate  = Literal.dateTime(lastModificationDate)
     val currentDate   = Literal.dateTime(currentTime)

@@ -10,6 +10,8 @@ import zio.Task
 import zio.ZIO
 import zio.ZLayer
 
+import scala.language.strictEquality
+
 import dsp.errors.BadRequestException.invalidQueryParamValue
 import dsp.errors.NotFoundException
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.KnoraApiV2PrefixExpansion
@@ -22,11 +24,12 @@ import org.knora.webapi.responders.v2.ontology.OntologyHelpers
 import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityService.classIriKey
 import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityService.newCardinalityKey
 import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityService.propertyIriKey
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.ProjectAdminGrant
 import org.knora.webapi.slice.common.api.ProjectCandidate
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 import org.knora.webapi.slice.ontology.domain.service.CardinalityService
 import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanSetCardinalityCheckResult
@@ -36,17 +39,22 @@ final class RestCardinalityService(
   auth: AuthorizationRestService,
   cardinalityService: CardinalityService,
   iriConverter: IriConverter,
+  iris: RequestIris,
   ontologyRepo: OntologyRepo,
 ) {
 
   private val canSetResponsePrefix: String = s"${KnoraApiV2PrefixExpansion}canSetCardinality"
 
-  private def authorizeForClass(candidate: ProjectCandidate, classIri: ResourceClassIri): Task[ProjectAdminGrant] =
+  private def authorizeForClass(candidate: ProjectCandidate, classIri: ClassIri): Task[ProjectAdminGrant] =
     for {
-      _          <- OntologyHelpers.checkOntologyIriForUpdate(classIri.ontologyIri)
-      onto       <- ontologyRepo.findById(classIri.ontologyIri).someOrFail(NotFoundException.notfound(classIri.ontologyIri))
-      projectIri <- ZIO.fromOption(onto.projectIri).orElseFail(NotFoundException.notfound(onto.ontologyIri))
-      grant      <- auth.authorizeProjectAdminById(candidate, projectIri)
+      _    <- OntologyHelpers.checkOntologyIriForUpdate(classIri.ontologyIri)
+      onto <- ontologyRepo
+                .findById(classIri.ontologyIri)
+                .someOrFail(NotFoundException.notfound(classIri.ontologyIri))
+      projectIri <- ZIO
+                      .fromOption(onto.projectIri)
+                      .orElseFail(NotFoundException.notfound(onto.ontologyIri))
+      grant <- auth.authorizeProjectAdminById(candidate, projectIri)
     } yield grant
 
   def canSetCardinality(
@@ -56,12 +64,13 @@ final class RestCardinalityService(
     candidate: ProjectCandidate,
   ): Task[CanDoResponseV2] =
     for {
-      classIri       <- iriConverter.asResourceClassIri(classIri).orElseFail(invalidQueryParamValue(classIriKey))
+      classIri       <- ZIO.fromEither(iris.ofClass(classIri)).orElseFail(invalidQueryParamValue(classIriKey))
       _              <- authorizeForClass(candidate, classIri)
       newCardinality <- parseCardinality(cardinality).orElseFail(invalidQueryParamValue(newCardinalityKey))
-      propertyIri    <- iriConverter.asPropertyIri(propertyIri).orElseFail(invalidQueryParamValue(propertyIriKey))
-      result         <- cardinalityService.canSetCardinality(classIri, propertyIri, newCardinality)
-      response       <- toCanDoResponseV2(result)
+      propertyIri    <-
+        ZIO.fromEither(iris.propertyWithSchema(propertyIri)).mapBoth(_ => invalidQueryParamValue(propertyIriKey), _._1)
+      result   <- cardinalityService.canSetCardinality(classIri, propertyIri, newCardinality)
+      response <- toCanDoResponseV2(result)
     } yield response
 
   private def parseCardinality(cardinality: String): IO[Option[Nothing], Cardinality] =

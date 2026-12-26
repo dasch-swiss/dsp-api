@@ -10,9 +10,7 @@ import zio.ZIO
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheFake
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -24,13 +22,12 @@ class OntologyCacheFakeSpec extends ZIOSpecDefault {
       } yield assertTrue(actual == OntologyCacheFake.emptyData)
     }).provide(OntologyCacheFake.emptyCache),
     suite("with empty cache when setting new data")(test("should return set cache") {
-      val somePropertyIri = InternalIri("http://www.knora.org/ontology/knora-base#mappingHasXMLAttribute")
+      val somePropertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#mappingHasXMLAttribute")
+      val newData         = OntologyCacheFake.emptyData.copy(standoffProperties = Set(somePropertyIri))
       for {
-        someIri <- ZIO.serviceWithZIO[IriConverter](_.asInternalSmartIri(somePropertyIri))
-        newData  = OntologyCacheFake.emptyData.copy(standoffProperties = Set(someIri))
-        _       <- OntologyCacheFake.set(newData)
-        actual  <- ZIO.serviceWithZIO[OntologyCache](_.getCacheData)
+        _      <- OntologyCacheFake.set(newData)
+        actual <- ZIO.serviceWithZIO[OntologyCache](_.getCacheData)
       } yield assertTrue(actual == newData)
-    }).provide(OntologyCacheFake.emptyCache, IriConverter.layer, TestStringFormatter.layer),
+    }).provide(OntologyCacheFake.emptyCache),
   )
 }

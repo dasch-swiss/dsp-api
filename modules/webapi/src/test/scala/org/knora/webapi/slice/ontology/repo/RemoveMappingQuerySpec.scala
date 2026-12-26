@@ -10,10 +10,9 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.domain.model.OntologyMappingExternalIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -25,11 +24,9 @@ class RemoveMappingQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
-  private val ontologyIri                       = OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri)
-  private val classIri                          = ontologyIri.makeClass("Thing").smartIri
-  private val propertyIri                       = ontologyIri.makeProperty("hasName").smartIri
+  private val ontologyIri                       = OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything")
+  private val classIri                          = ClassIri.unsafeFrom(s"$ontologyIri#Thing")
+  private val propertyIri                       = PropertyIri.unsafeFrom(s"$ontologyIri#hasName")
   private val externalIri                       = OntologyMappingExternalIri.unsafeFrom("http://schema.org/Thing")
   private val propExtIri                        = OntologyMappingExternalIri.unsafeFrom("http://purl.org/dc/terms/title")
   override def spec: Spec[TestEnvironment, Any] = suite("RemoveMappingQuerySpec")(

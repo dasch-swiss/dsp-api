@@ -12,13 +12,10 @@ import zio.test.*
 import zio.test.Assertion.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.repo.service.PredicateRepositoryLive
 import org.knora.webapi.slice.resourceinfo.domain.IriTestConstants.Biblio
 import org.knora.webapi.slice.resourceinfo.domain.IriTestConstants.KnoraBase
@@ -28,8 +25,6 @@ import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class PredicateRepositoryLiveSpec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val usedOnce: String =
     s"""
@@ -65,7 +60,6 @@ class PredicateRepositoryLiveSpec extends ZIOSpecDefault {
        |""".stripMargin
 
   private val commonLayers = ZLayer.makeSome[Ref[Dataset], PredicateRepositoryLive](
-    IriConverter.layer,
     PredicateRepositoryLive.layer,
     TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,
@@ -79,7 +73,7 @@ class PredicateRepositoryLiveSpec extends ZIOSpecDefault {
             ZIO.serviceWithZIO[PredicateRepository](
               _.getCountForPropertyUsedNumberOfTimesWithClass(
                 toPropertyIri(Biblio.Property.hasTitle),
-                toResourceClassIri(Biblio.Class.Publication),
+                toClassIri(Biblio.Class.Publication),
               ),
             )
         } yield assertTrue(result == List.empty)
@@ -92,10 +86,10 @@ class PredicateRepositoryLiveSpec extends ZIOSpecDefault {
             ZIO.serviceWithZIO[PredicateRepository](
               _.getCountForPropertyUsedNumberOfTimesWithClass(
                 toPropertyIri(Biblio.Property.hasTitle),
-                toResourceClassIri(Biblio.Class.Publication),
+                toClassIri(Biblio.Class.Publication),
               ),
             )
-        } yield assertTrue(result == List((toResourceClassIri(InternalIri("http://aPublication")), 1)))
+        } yield assertTrue(result == List((InternalIri("http://aPublication"), 1)))
       },
     ).provide(commonLayers, datasetLayerFromTurtle(usedOnce)),
     suite("getCountForPropertyUseNumberOfTimesWithClass given used twice")(
@@ -105,15 +99,15 @@ class PredicateRepositoryLiveSpec extends ZIOSpecDefault {
             ZIO.serviceWithZIO[PredicateRepository](
               _.getCountForPropertyUsedNumberOfTimesWithClass(
                 toPropertyIri(Biblio.Property.hasTitle),
-                toResourceClassIri(Biblio.Class.Publication),
+                toClassIri(Biblio.Class.Publication),
               ),
             )
         } yield assert(result)(
           hasSameElements(
             List(
-              (toResourceClassIri(InternalIri("http://aPublicationWithZero")), 0),
-              (toResourceClassIri(InternalIri("http://aPublicationWithOne")), 1),
-              (toResourceClassIri(InternalIri("http://aPublicationWithTwo")), 2),
+              (InternalIri("http://aPublicationWithZero"), 0),
+              (InternalIri("http://aPublicationWithOne"), 1),
+              (InternalIri("http://aPublicationWithTwo"), 2),
             ),
           ),
         )
@@ -121,6 +115,6 @@ class PredicateRepositoryLiveSpec extends ZIOSpecDefault {
     ).provide(commonLayers, datasetLayerFromTurtle(usedTwice)),
   )
 
-  private def toPropertyIri(iri: InternalIri)      = PropertyIri.unsafeFrom(iri.value.toSmartIri)
-  private def toResourceClassIri(iri: InternalIri) = ResourceClassIri.unsafeFrom(iri.value.toSmartIri)
+  private def toPropertyIri(iri: InternalIri) = PropertyIri.unsafeFrom(iri.value)
+  private def toClassIri(iri: InternalIri)    = ClassIri.unsafeFrom(iri.value)
 }

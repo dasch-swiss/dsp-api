@@ -13,17 +13,15 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.PredicateInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.PropertyInfoContentV2
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.common.domain.LanguageCode.EN
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.model.IriObject
+import org.knora.webapi.slice.ontology.domain.model.Predicate
+import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -35,55 +33,51 @@ class CreatePropertyQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val testOntologyIri: OntologyIri =
-    OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri)
-  private val testPropertyIri: SmartIri =
-    testOntologyIri.makeProperty("hasTestProperty").smartIri
+    OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything")
+  private val testPropertyIri: PropertyIri =
+    PropertyIri.unsafeFrom(s"$testOntologyIri#hasTestProperty")
   private val testLastModificationDate: Instant =
     Instant.parse("2023-08-01T10:30:00Z")
 
-  val testPropertyDef = PropertyInfoContentV2(
+  val testPropertyDef = PropertyDefinition(
     propertyIri = testPropertyIri,
     predicates = Map(
-      "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri ->
-        PredicateInfoV2(
-          predicateIri = "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri,
+      KnownIris.Rdfs.Label ->
+        Predicate(
+          predicateIri = KnownIris.Rdfs.Label,
           objects = Seq(StringLiteralV2.from("""Test "Property"""", EN)),
         ),
-      "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri ->
-        PredicateInfoV2(
-          predicateIri = "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri,
+      KnownIris.Rdfs.Comment ->
+        Predicate(
+          predicateIri = KnownIris.Rdfs.Comment,
           objects = Seq(StringLiteralV2.from("""A test "property"""", EN)),
         ),
-      "http://www.knora.org/ontology/knora-base#objectType".toSmartIri ->
-        PredicateInfoV2(
-          predicateIri = "http://www.knora.org/ontology/knora-base#objectType".toSmartIri,
-          objects = Seq(SmartIriLiteralV2("http://www.knora.org/ontology/knora-base#TextValue".toSmartIri)),
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#objectType") ->
+        Predicate(
+          predicateIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#objectType"),
+          objects = Seq(IriObject(ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#TextValue"))),
         ),
-      "http://www.knora.org/ontology/knora-base#subjectType".toSmartIri ->
-        PredicateInfoV2(
-          predicateIri = "http://www.knora.org/ontology/knora-base#subjectType".toSmartIri,
-          objects = Seq(SmartIriLiteralV2("http://www.knora.org/ontology/knora-base#Resource".toSmartIri)),
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#subjectType") ->
+        Predicate(
+          predicateIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#subjectType"),
+          objects = Seq(IriObject(ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#Resource"))),
         ),
     ),
-    subPropertyOf = Set("http://www.knora.org/ontology/knora-base#hasValue".toSmartIri),
-    ontologySchema = InternalSchema,
+    subPropertyOf = Set(PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasValue")),
   )
 
   val testLinkValuePropertyDef = Some(
-    PropertyInfoContentV2(
-      propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasTestPropertyValue".toSmartIri,
+    PropertyDefinition(
+      propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasTestPropertyValue"),
       predicates = Map(
-        "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri ->
-          PredicateInfoV2(
-            predicateIri = "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri,
+        KnownIris.Rdfs.Label ->
+          Predicate(
+            predicateIri = KnownIris.Rdfs.Label,
             objects = Seq(StringLiteralV2.from("Test Property Value", EN)),
           ),
       ),
-      subPropertyOf = Set("http://www.knora.org/ontology/knora-base#hasLinkToValue".toSmartIri),
-      ontologySchema = InternalSchema,
+      subPropertyOf = Set(PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasLinkToValue")),
     ),
   )
 

@@ -10,18 +10,17 @@ import zio.*
 import java.time.Instant
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
 import org.knora.webapi.slice.ontology.repo.OntologyLiteralFragments.cardinalityTriples
 import org.knora.webapi.slice.ontology.repo.OntologyLiteralFragments.predicateTriples
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object CreateClassQuery {
 
-  def build(classDef: ClassInfoContentV2, lastModificationDate: Instant): UIO[Update] = Clock.instant.map { now =>
-    val ontologyIri  = ResourceClassIri.unsafeFrom(classDef.classIri).ontologyIri
-    val ontology     = Iri.unsafeFrom(ontologyIri.toInternalSchema.toIri)
-    val classIri     = Iri.unsafeFrom(classDef.classIri.toInternalSchema.toIri)
+  def build(classDef: ClassDefinition, lastModificationDate: Instant): UIO[Update] = Clock.instant.map { now =>
+    val ontologyIri  = classDef.classIri.ontologyIri
+    val ontology     = Iri.unsafeFrom(ontologyIri.value)
+    val classIri     = Iri.unsafeFrom(classDef.classIri.value)
     val previousDate = Literal.dateTime(lastModificationDate)
     val currentDate  = Literal.dateTime(now)
 
@@ -42,7 +41,7 @@ object CreateClassQuery {
                |  GRAPH $ontology {
                |    $ontology knora-base:lastModificationDate $currentDate .
                |    ${classDef.subClassOf.toSeq
-          .map(superClass => sparql"$classIri rdfs:subClassOf ${Iri.unsafeFrom(superClass.toInternalSchema.toIri)} .")
+          .map(superClass => sparql"$classIri rdfs:subClassOf ${Iri.unsafeFrom(superClass.value)} .")
           .joinLines}
                |    ${predicateTriples(classIri, classDef.predicates.values)}
                |    ${cardinalityTriples(classIri, classDef.directCardinalities)}

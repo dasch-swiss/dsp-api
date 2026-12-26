@@ -5,9 +5,11 @@
 
 package org.knora.webapi.slice.ontology.repo
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
 /**
@@ -24,9 +26,9 @@ object CountPropertyUsedWithClassQuery {
    * @param classIri    the IRI of the class to check instances of
    * @return a Select query
    */
-  def build(propertyIri: PropertyIri, classIri: ResourceClassIri): Select = {
-    val property = Iri.unsafeFrom(propertyIri.toInternalSchema.toIri)
-    val clazz    = Iri.unsafeFrom(classIri.toInternalSchema.toIri)
+  def build(propertyIri: PropertyIri, classIri: ClassIri): Select = {
+    val property = Iri.unsafeFrom(propertyIri.value)
+    val clazz    = Iri.unsafeFrom(classIri.value)
 
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>

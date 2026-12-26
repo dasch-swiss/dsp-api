@@ -15,13 +15,13 @@ import org.knora.webapi.slice.api.v3.NotFound
 import org.knora.webapi.slice.api.v3.export_.ExportService
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.service.IriConverter
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 
 final class ExportRestService(
   iriConverter: IriConverter,
   exportService: ExportService,
   projectService: KnoraProjectService,
-  ontologyService: OntologyRepo,
+  ontologyService: SmartIriOntologyRepo,
 ) {
   def exportResources(
     user: User,
@@ -34,9 +34,10 @@ final class ExportRestService(
       properties       <- ZIO.foreach(request.selectedProperties)(iriConverter.asPropertyIri).mapError(BadRequest(_))
       resourceIris     <- ZIO.foreach(request.resourceIris)(parseResourceIris)
 
-      project    <- projectService.findByShortcode(shortcode).orDie.someOrFail(NotFound(resourceClassIri))
+      project <-
+        projectService.findByShortcode(shortcode).orDie.someOrFail(NotFound.resourceClass(resourceClassIri.toString))
       ontologyIri = resourceClassIri.ontologyIri
-      _          <- ontologyService.findById(ontologyIri).orDie.someOrFail(NotFound(ontologyIri))
+      _          <- ontologyService.findById(ontologyIri.smartIri).orDie.someOrFail(NotFound.ontology(ontologyIri.toString))
 
       now    <- Clock.instant
       stream <- exportService

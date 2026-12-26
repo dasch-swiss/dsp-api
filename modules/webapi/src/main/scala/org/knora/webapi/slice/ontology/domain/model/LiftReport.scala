@@ -5,11 +5,13 @@
 
 package org.knora.webapi.slice.ontology.domain.model
 
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import scala.language.strictEquality
+
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.ontology.gateways.PlainTextValues
 
 /** How a description property is lifted to `knora-base:hasDescription`. */
-enum LiftMode {
+enum LiftMode derives CanEqual {
 
   /** The property's values move to `knora-base:hasDescription` and the property is removed. */
   case Fold
@@ -19,7 +21,7 @@ enum LiftMode {
 }
 
 /** A class whose cardinality on the lifted property goes, and the cardinality it had. */
-final case class RelaxedCardinality(classIri: ResourceClassIri, cardinality: String, guiOrder: Option[Int])
+final case class RelaxedCardinality(classIri: ClassIri, cardinality: String, guiOrder: Option[Int])
 
 /**
  * What a lift would do (dry run) or did (real run).

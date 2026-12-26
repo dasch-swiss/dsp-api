@@ -10,7 +10,7 @@ import zio.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 
 /**
  * Classification of ontology entities for the view-restrictions report.
@@ -66,7 +66,7 @@ object ViewRestrictionsClassification {
   object ProjectOntologyIndex {
 
     /** Indexes every ontology in the cache, so classes of any ontology are found. */
-    def load(ontologyRepo: OntologyRepo): Task[ProjectOntologyIndex] =
+    def load(ontologyRepo: SmartIriOntologyRepo): Task[ProjectOntologyIndex] =
       ontologyRepo.findAll().map(ontologies => from(ontologies.flatMap(_.classes.values)))
 
     def from(classes: Iterable[ReadClassInfoV2]): ProjectOntologyIndex =

@@ -11,11 +11,12 @@ import java.time.Instant
 import java.util.UUID
 import scala.collection.immutable.Seq
 import scala.language.implicitConversions
+import scala.language.strictEquality
 
 import org.knora.webapi.messages.store.triplestoremessages.LanguageTaggedStringLiteralV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
 
 /**
  * Requests a change in the metadata of an ontology.
@@ -37,12 +38,12 @@ case class ChangeOntologyMetadataRequestV2(
 /**
  * Requests the addition of a class to an ontology.
  *
- * @param classInfoContent     a [[ClassInfoContentV2]] containing the class definition.
+ * @param classDefinition     a [[ClassDefinition]] containing the class definition.
  * @param lastModificationDate the ontology's last modification date.
  * @param apiRequestID         the ID of the API request.
  */
 case class CreateClassRequestV2(
-  classInfoContent: ClassInfoContentV2,
+  classDefinition: ClassDefinition,
   lastModificationDate: Instant,
   apiRequestID: UUID,
 )
@@ -50,12 +51,12 @@ case class CreateClassRequestV2(
 /**
  * Requests the addition of cardinalities to a class.
  *
- * @param classInfoContent     a [[ClassInfoContentV2]] containing the class definition.
+ * @param classDefinition     a [[ClassDefinition]] containing the class definition.
  * @param lastModificationDate the ontology's last modification date.
  * @param apiRequestID         the ID of the API request.
  */
 case class AddCardinalitiesToClassRequestV2(
-  classInfoContent: ClassInfoContentV2,
+  classDefinition: ClassDefinition,
   lastModificationDate: Instant,
   apiRequestID: UUID,
 )
@@ -80,25 +81,25 @@ case class ChangePropertyLabelsOrCommentsRequestV2(
 /**
  * Requests the replacement of a class's cardinalities with new ones.
  *
- * @param classInfoContent     a [[ClassInfoContentV2]] containing the new cardinalities.
+ * @param classDefinition     a [[ClassDefinition]] containing the new cardinalities.
  * @param lastModificationDate the ontology's last modification date.
  * @param apiRequestID         the ID of the API request.
  */
 case class ChangeGuiOrderRequestV2(
-  classInfoContent: ClassInfoContentV2,
+  classDefinition: ClassDefinition,
   lastModificationDate: Instant,
   apiRequestID: UUID,
 )
 
 /**
- * Requests the replacement of a class's cardinalities with new ones. A successful response will be a [[ReadOntologyV2]].
+ * Requests the replacement of a class's cardinalities with new ones. A successful response will be a [[Ontology]].
  *
- * @param classInfoContent     a [[ClassInfoContentV2]] containing the new cardinalities.
+ * @param classDefinition     a [[ClassDefinition]] containing the new cardinalities.
  * @param lastModificationDate the ontology's last modification date.
  * @param apiRequestID         the ID of the API request.
  */
 case class ReplaceClassCardinalitiesRequestV2(
-  classInfoContent: ClassInfoContentV2,
+  classDefinition: ClassDefinition,
   lastModificationDate: Instant,
   apiRequestID: UUID,
 )

@@ -10,11 +10,8 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class CountPropertyUsedWithClassQuerySpec extends ZIOSpecDefault {
@@ -25,13 +22,11 @@ class CountPropertyUsedWithClassQuerySpec extends ZIOSpecDefault {
     parsed.toString
   }
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val testPropertyIri: PropertyIri =
-    PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText".toSmartIri)
+    PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText")
 
-  private val testClassIri: ResourceClassIri =
-    ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing".toSmartIri)
+  private val testClassIri: ClassIri =
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
 
   override def spec: Spec[TestEnvironment, Any] = suite("CountPropertyUsedWithClassQuerySpec")(
     test("should produce correct SELECT query counting property usage with class") {
@@ -52,9 +47,9 @@ class CountPropertyUsedWithClassQuerySpec extends ZIOSpecDefault {
     },
     test("should handle property and class from different ontologies") {
       val propertyIri =
-        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/images#hasTitle".toSmartIri)
+        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/images#hasTitle")
       val classIri =
-        ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/images#Image".toSmartIri)
+        ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/images#Image")
 
       val query  = CountPropertyUsedWithClassQuery.build(propertyIri, classIri)
       val actual = query.sparql
@@ -73,9 +68,9 @@ class CountPropertyUsedWithClassQuerySpec extends ZIOSpecDefault {
     },
     test("should handle knora-base property and class") {
       val propertyIri =
-        PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasComment".toSmartIri)
+        PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasComment")
       val classIri =
-        ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#Resource".toSmartIri)
+        ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#Resource")
 
       val query  = CountPropertyUsedWithClassQuery.build(propertyIri, classIri)
       val actual = query.sparql

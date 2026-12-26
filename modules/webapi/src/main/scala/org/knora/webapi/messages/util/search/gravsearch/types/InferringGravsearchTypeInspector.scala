@@ -19,18 +19,19 @@ import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.*
-import org.knora.webapi.messages.v2.responder.KnoraReadV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.EntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.slice.common.ResourceIri
-import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
+import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyCache
 
 /**
  * A Gravsearch type inspector that infers types, relying on information from the relevant ontologies.
  */
 final class InferringGravsearchTypeInspector(
-  ontologyCacheHelpers: OntologyCacheHelpers,
+  entityInfoService: SmartIriEntityInfoService,
+  ontologyCache: SmartIriOntologyCache,
   queryTraverser: QueryTraverser,
 ) {
 
@@ -880,22 +881,15 @@ final class InferringGravsearchTypeInspector(
       _          <- checkOtherClassIris(usageIndex.otherClassIris)
 
       // Ask the ontology responder about all the Knora class and property IRIs mentioned in the query.
-      initialEntityInfo <- ontologyCacheHelpers.getEntityInfoResponseV2(
+      initialEntityInfo <- entityInfoService.getEntityInfos(
                              classIris = usageIndex.knoraClassIris,
                              propertyIris = usageIndex.knoraPropertyIris,
                            )
 
-      // The ontology responder may return the requested information in the internal schema. Convert each entity
-      // definition back to the input schema.
-      initialEntityInfoInInputSchemas: EntityInfoGetResponseV2 = convertEntityInfoResponseToInputSchemas(
-                                                                   usageIndex = usageIndex,
-                                                                   entityInfo = initialEntityInfo,
-                                                                 )
-
       // Ask the ontology responder about all the Knora classes mentioned as subject or object types of the
       // properties returned.
 
-      subjectAndObjectTypes: Set[SmartIri] = initialEntityInfoInInputSchemas.propertyInfoMap.foldLeft(
+      subjectAndObjectTypes: Set[SmartIri] = initialEntityInfo.propertyInfoMap.foldLeft(
                                                Set.empty[SmartIri],
                                              ) { case (acc, (propertyIri, propertyDef)) =>
                                                val propertyIriSchema = propertyIri.getOntologySchema match {
@@ -925,74 +919,18 @@ final class InferringGravsearchTypeInspector(
                                                acc ++ maybeSubjectType ++ maybeObjectType
                                              }
 
-      additionalEntityInfo <- ontologyCacheHelpers.getEntityInfoResponseV2(classIris = subjectAndObjectTypes)
+      additionalEntityInfo <- entityInfoService.getEntityInfos(classIris = subjectAndObjectTypes)
 
       // Add the additional classes to the usage index.
       usageIndexWithAdditionalClasses = usageIndex.copy(
                                           knoraClassIris = usageIndex.knoraClassIris ++ subjectAndObjectTypes,
                                         )
 
-      // The ontology responder may return the requested information in the internal schema. Convert each entity
-      // definition back to the input schema.
-      additionalEntityInfoInInputSchemas = convertEntityInfoResponseToInputSchemas(
-                                             usageIndex = usageIndexWithAdditionalClasses,
-                                             entityInfo = additionalEntityInfo,
-                                           )
-
       // Combine all the entity info into one object.
-      allEntityInfo = initialEntityInfoInInputSchemas.copy(classInfoMap =
-                        initialEntityInfoInInputSchemas.classInfoMap ++ additionalEntityInfoInInputSchemas.classInfoMap,
-                      )
+      allEntityInfo =
+        initialEntityInfo.copy(classInfoMap = initialEntityInfo.classInfoMap ++ additionalEntityInfo.classInfoMap)
 
     } yield (usageIndexWithAdditionalClasses, allEntityInfo)
-
-  /**
-   * Given an [[EntityInfoGetResponseV2]], converts each class and property back to the input schema
-   * found in the usage index.
-   *
-   * @param usageIndex the usage index.
-   * @param entityInfo the [[EntityInfoGetResponseV2]] that was returned by the ontology responder.
-   * @return an [[EntityInfoGetResponseV2]] in which the classes and properties are represented in the schemas
-   *         found in the usage index.
-   */
-  private def convertEntityInfoResponseToInputSchemas(
-    usageIndex: UsageIndex,
-    entityInfo: EntityInfoGetResponseV2,
-  ): EntityInfoGetResponseV2 = {
-
-    /**
-     * Given a map of Knora class or property definitions, converts each one to the schema in which it was requested.
-     *
-     * @param inputEntityIris the IRIs of the entities that were requested.
-     * @param entityMap       a map of entity IRIs to entity definitions as returned by the ontology responder.
-     * @tparam C the entity definition type, which can be [[ReadClassInfoV2]] or [[ReadPropertyInfoV2]].
-     * @return a map of entity IRIs to entity definitions, with each IRI and definition represented in the
-     *         schema in which it was requested.
-     */
-    def toInputSchema[C <: KnoraReadV2[C]](
-      inputEntityIris: Set[SmartIri],
-      entityMap: Map[SmartIri, C],
-    ): Map[SmartIri, C] =
-      inputEntityIris.flatMap { inputEntityIri =>
-        val inputSchema = inputEntityIri.getOntologySchema.get match {
-          case apiV2Schema: ApiV2Schema => apiV2Schema
-          case _                        => throw GravsearchException(s"Invalid schema in IRI $inputEntityIri")
-        }
-
-        val maybeReadEntityInfo: Option[C] = entityMap.get(inputEntityIri).orElse {
-          entityMap.get(inputEntityIri.toOntologySchema(InternalSchema))
-        }
-
-        maybeReadEntityInfo.map { readEntityInfo =>
-          inputEntityIri -> readEntityInfo.toOntologySchema(inputSchema)
-        }
-      }.toMap
-
-    EntityInfoGetResponseV2(
-      classInfoMap = toInputSchema(usageIndex.knoraClassIris, entityInfo.classInfoMap),
-      propertyInfoMap = toInputSchema(usageIndex.knoraPropertyIris, entityInfo.propertyInfoMap),
-    )
-  }
 
   /**
    * Gets the iri of the type information.
@@ -1658,7 +1596,7 @@ final class InferringGravsearchTypeInspector(
    */
   private def checkOtherClassIris(otherClassIris: Set[SmartIri]): Task[Unit] =
     // classToSubclassLookup is keyed by every base class of a cached class, external ones such as foaf:Person included.
-    ontologyCacheHelpers.ontologyCache.getCacheData.flatMap { cacheData =>
+    ontologyCache.getCacheData.flatMap { cacheData =>
       ZIO.foreachDiscard(otherClassIris.find(iri => !cacheData.classToSubclassLookup.contains(iri))) { classIri =>
         ZIO.fail(GravsearchException(InferringGravsearchTypeInspector.notAClassOfThisServer(classIri)))
       }
