@@ -81,6 +81,8 @@ _Avoid_: Two public searches
   exactly one **Resource**.
 - A **Resource** is owned by exactly one **Project** and conforms to that Project's **Data Model**.
 - A **File Value** references an **Asset** but does not contain its bytes.
+- An **Asset** belongs to at most one **Resource**. The v2 API refuses a second one; project migration does not
+  check it, and older data has exceptions.
 - **Standoff markup** attaches to a Text **Value** and uses the **Standoff classes and mappings**
   defined by **Data Model**.
 - An **Object-access permission** on a **Resource** or **Value** is evaluated against a

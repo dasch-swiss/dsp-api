@@ -2347,6 +2347,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     },
     test("optional ingest fields absent → no originalFilename/originalMimeType/dimX/dimY") {
       val minimalMeta = FileMetadataSipiResponse(
+        internalFilename = "unused",
         originalFilename = None,
         originalMimeType = None,
         internalMimeType = "application/pdf",
@@ -2399,6 +2400,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     },
     test("StillImageFileValue with no ingest width/height falls back to dimX/dimY 0") {
       val noDimsMeta = FileMetadataSipiResponse(
+        internalFilename = "unused",
         originalFilename = None,
         originalMimeType = None,
         internalMimeType = "image/jp2",

@@ -14,12 +14,13 @@ import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.resources.repo.ResourceInfoRepoLive
 import org.knora.webapi.slice.resources.service.*
+import org.knora.webapi.store.iiif.api.SipiService
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 object ResourcesModule { self =>
   type Dependencies =
-    ArkUrls & IriConverter & KnoraProjectService & LegalInfoService & StringFormatter & TriplestoreService
-  type Provided = MetadataService & ResourceInfoRepoLive & ValueContentValidator
+    ArkUrls & IriConverter & KnoraProjectService & LegalInfoService & SipiService & StringFormatter & TriplestoreService
+  type Provided = FileUseService & MetadataService & ResourceInfoRepoLive & ValueContentValidator
   val layer: URLayer[Dependencies, Provided] =
-    MetadataService.layer >+> ResourceInfoRepoLive.layer >+> ValueContentValidator.layer
+    FileUseService.layer >+> MetadataService.layer >+> ResourceInfoRepoLive.layer >+> ValueContentValidator.layer
 }

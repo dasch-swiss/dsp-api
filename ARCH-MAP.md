@@ -1188,7 +1188,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     Model material that belongs elsewhere: list-node queries and standoff mapping queries.
 - **Key entities**: `ResourcesRepo`, `ResourcesRepoLive`, `ValueRepo`, `ReadResourcesService`,
     `ReadResourcesServiceLive`, `MetadataService`, `ResourceInfoRepo`, `ResourceInfoRepoLive`,
-    `ValueContentValidator`, `ResourcesResponderV2`, `ValuesResponderV2`, `CreateResourceV2Handler`,
+    `ValueContentValidator`, `FileUseService`, `ResourcesResponderV2`, `ValuesResponderV2`, `CreateResourceV2Handler`,
     `ResourceUtilV2`, `ReadResourceV2`, `ValueContentV2`, `TextValueShape`, `ResourceReadyToCreate`,
     `SparqlTemplateLinkUpdate`, `IiifImageRequestUrl`, `ValueHasXmlBackfillService`, `ValueHasXmlBackfillRepo`,
     `ValueHasXmlRenderer`, `ValueHasXmlBackfillQuery`, `StandoffLinkRefCountQuery`,
@@ -1256,6 +1256,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         and link-target checks. Only Bulk Import's service identity (ADR-0014) may call it, and only with the id
         of a job whose payload passed whole-payload validation. Its interface and job-id check are open -
         enforcement: structure (the operation's authorization), not yet in code.
+    - Every v2 write that stores a file value runs inside `FileUseService.withSoleUse`, which locks the internal
+        filename and refuses a file of another resource, or a new filename that is not the one ingest reports;
+        project migration does not go through it - enforcement: `FileUseServiceSpec` and `FileOfOneResourceE2ESpec` for today's three writes, review for a new one.
     - Every write path that computes standoff link targets lifts the served-value failure of
         `TextValueContentV2.standoffLinkTagTargetResourceIris` through `StandoffLinkTargets` before any update -
         enforcement: review (banned-constructs row on `ServeStoredXml`) and static-analysis

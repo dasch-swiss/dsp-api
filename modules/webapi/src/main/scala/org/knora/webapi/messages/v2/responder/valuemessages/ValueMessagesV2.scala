@@ -737,6 +737,7 @@ object ValueContentV2 {
     FileInfo(
       PlaceholderIri.instance.value,
       FileMetadataSipiResponse(
+        internalFilename = PlaceholderIri.instance.value,
         originalFilename = None,
         originalMimeType = None,
         internalMimeType = PlaceholderIri.instance.value,
@@ -2223,6 +2224,7 @@ object StillImageExternalFileValueContentV2 {
   val fakeInfo: FileInfo = FileInfo(
     "internalFilename",
     FileMetadataSipiResponse(
+      "internalFilename",
       Some("originalFilename"),
       Some("originalMimeType"),
       "internalMimeType",

@@ -1059,7 +1059,7 @@ final class OntologyTransformer(
       )
     else {
       val placeholder = PlaceholderIri.instance.value
-      val meta        = FileMetadataSipiResponse(None, None, placeholder, None, None, None, None, None)
+      val meta        = FileMetadataSipiResponse(placeholder, None, None, placeholder, None, None, None, None, None)
       ZIO.attempt(emitFileValue(model, v, cls, placeholder, meta))
     }
 

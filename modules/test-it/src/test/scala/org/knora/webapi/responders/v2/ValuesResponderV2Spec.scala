@@ -68,6 +68,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
   private def asInstanceOf[A](value: Any)(implicit tag: ClassTag[A]): IO[AssertionException, A] =
     ZIO.succeed(value).collect(AssertionException(s"Expected value to be of type $tag")) { case v: A => v }
 
+  override protected def sipiServiceLayer = SipiServiceKnowingFiles.layer(
+    "updated-filename.jp2",
+    "back-to-internal.jp2",
+    "vector-image.svg",
+    "back-to-internal-from-vector.jp2",
+  )
+
   override val rdfDataObjects = List(
     RdfDataObject(
       path = "test_data/project_ontologies/freetest-onto.ttl",

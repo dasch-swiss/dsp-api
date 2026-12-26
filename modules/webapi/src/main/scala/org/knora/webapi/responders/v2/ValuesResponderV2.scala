@@ -63,6 +63,7 @@ import org.knora.webapi.slice.resources.repo.DeleteLinkQuery
 import org.knora.webapi.slice.resources.repo.DeleteValueQuery
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 import org.knora.webapi.slice.resources.repo.service.ValueRepo
+import org.knora.webapi.slice.resources.service.FileUseService
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.resources.service.ValueContentValidator
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -82,6 +83,7 @@ final class ValuesResponderV2(
   valueValidator: ValueContentValidator,
   readResources: ReadResourcesService,
   objectAccess: ObjectAccess,
+  fileUse: FileUseService,
 ) {
 
   /**
@@ -107,7 +109,15 @@ final class ValuesResponderV2(
       property    <- ZIO.fromEither(PropertyIri.from(valueToCreate.propertyIri)).mapError(BadRequestException.apply)
       permissions <- ZIO.foreach(valueToCreate.permissions)(permissionUtilADM.validatePermissions)
       response    <- objectAccess.within(requestingUser, apiRequestID, CreateValue(valueToCreate.resourceIri, property))(
-                    createValue(valueToCreate, property, adjustedProperty, permissions, _),
+                    grant =>
+                      fileUse.withSoleUse(
+                        apiRequestID,
+                        grant.target.resource.projectADM.shortcode,
+                        valueToCreate.resourceIri,
+                        Seq(valueToCreate.valueContent),
+                      )(
+                        createValue(valueToCreate, property, adjustedProperty, permissions, grant),
+                      ),
                   )
     } yield response
 
@@ -453,8 +463,15 @@ final class ValuesResponderV2(
       permissions <- ZIO.foreach(content.permissions)(permissionUtilADM.validatePermissions)
       change       = permissions.fold(PermissionsChange.Unchanged)(PermissionsChange.To(_))
       request      = UpdateValue(content.resourceIri, property, content.valueIri, change)
-      response    <- objectAccess.within(requestingUser, apiRequestId, request)(
-                    updateValueContent(content, property, adjustedProperty, _),
+      response    <- objectAccess.within(requestingUser, apiRequestId, request)(grant =>
+                    fileUse.withSoleUse(
+                      apiRequestId,
+                      grant.target.resource.projectADM.shortcode,
+                      content.resourceIri,
+                      Seq(content.valueContent),
+                    )(
+                      updateValueContent(content, property, adjustedProperty, grant),
+                    ),
                   )
     } yield response
 

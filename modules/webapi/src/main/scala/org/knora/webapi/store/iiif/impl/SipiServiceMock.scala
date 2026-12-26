@@ -50,6 +50,7 @@ object SipiServiceMock {
     case GetTextFileRequest
 
   private val defaultGetFileMetadataFromSipiTempResponse = FileMetadataSipiResponse(
+    internalFilename = "test2.jp2",
     originalFilename = Some("test2.tiff"),
     originalMimeType = Some("image/tiff"),
     internalMimeType = "image/jp2",
