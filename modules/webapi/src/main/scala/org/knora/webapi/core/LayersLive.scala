@@ -63,6 +63,7 @@ import org.knora.webapi.slice.resources.repo.service.ValueHasXmlBackfillRepo
 import org.knora.webapi.slice.resources.repo.service.ValueHasXmlBackfillRepoLive
 import org.knora.webapi.slice.resources.service.DescriptionValuesContractLive
 import org.knora.webapi.slice.resources.service.FairResourcesLive
+import org.knora.webapi.slice.resources.service.LinksToErasedResourcesService
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.resources.service.ReadResourcesServiceLive
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
@@ -122,6 +123,7 @@ object LayersLive { self =>
     SecurityModule.Provided &
     SipiService &
     StandoffLinkRefCountRepo &
+    LinksToErasedResourcesService &
     StandoffLinkRefCountService &
     StandoffMappingService &
     StandoffResponderV2 &
@@ -203,6 +205,7 @@ object LayersLive { self =>
       SecurityModule.layer,
       sipiServiceLayer,
       StandoffLinkRefCountRepoLive.layer,
+      LinksToErasedResourcesService.layer,
       StandoffLinkRefCountService.layer,
       StandoffMappingServiceLive.layer,
       StandoffResponderV2.layer,

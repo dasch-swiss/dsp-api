@@ -81,7 +81,12 @@ class StandoffLinkRefCountQuerySemanticsSpec extends E2EZSpec {
 
   private val otherSource = named("other-source")
 
-  private def seeded(triples: String*): RIO[TriplestoreService, Seq[Row]] = {
+  private val targetExists = s"<$target> a <http://www.knora.org/ontology/0001/anything#Thing> ."
+
+  private def seeded(triples: String*): RIO[TriplestoreService, Seq[Row]] =
+    seededWithoutTarget(targetExists +: triples*)
+
+  private def seededWithoutTarget(triples: String*): RIO[TriplestoreService, Seq[Row]] = {
     val iriOfGraph = Iri.unsafeFrom(graph)
     for {
       _      <- triplestore(_.query(Update(s"DROP SILENT GRAPH <$graph>")))
@@ -117,6 +122,19 @@ class StandoffLinkRefCountQuerySemanticsSpec extends E2EZSpec {
                   directLink,
                 )
       } yield assertTrue(rows.isEmpty)
+    },
+    test("a link tag to a target that no longer exists is no mismatch") {
+      for {
+        rows <- seededWithoutTarget(textValue("tv1", Seq(target)))
+      } yield assertTrue(rows.isEmpty)
+    },
+    test("a link tag to a target that exists only in another graph is reported") {
+      val otherGraph = "http://www.knora.org/data/0001/refcount-other"
+      for {
+        _    <- triplestore(_.query(Update(s"INSERT DATA { GRAPH <$otherGraph> { $targetExists } }")))
+        rows <- seededWithoutTarget(textValue("tv1", Seq(target)))
+                  .ensuring(triplestore(_.query(Update(s"DROP SILENT GRAPH <$otherGraph>"))).orDie)
+      } yield assertTrue(rows == Seq(row(None, None, "1", "false")))
     },
     test("a deleted link value with count 0, attached and without a direct link, is consistent") {
       for {

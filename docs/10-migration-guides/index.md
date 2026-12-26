@@ -188,6 +188,17 @@ Before, several resources could name the same file.
 
 For more information, see [the documentation of file values](../03-endpoints/api-v2/editing-values.md#a-file-belongs-to-one-resource).
 
+### v41 to v42: Erasing a resource erases the links to it
+
+When a resource is erased, the links to it that are left in other resources are erased too, with all their versions:
+links marked as deleted, and links of resources marked as deleted.
+Older versions of the other resources are then returned without these links.
+Links that are in use still prevent erasing.
+See [Erasing a Resource from the Triplestore](../03-endpoints/api-v2/editing-resources.md#erasing-a-resource-from-the-triplestore).
+
+Earlier versions left these links in the triplestore. To remove them, operators can run the action
+[Remove links to erased resources](../03-endpoints/api-admin/maintenance.md#remove-links-to-erased-resources) once.
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.
