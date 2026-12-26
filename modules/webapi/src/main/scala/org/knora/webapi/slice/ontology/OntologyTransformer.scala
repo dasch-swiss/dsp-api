@@ -43,6 +43,7 @@ import scala.jdk.CollectionConverters.*
 import dsp.errors.NotFoundException
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.config.AppConfig
+import org.knora.webapi.config.Sipi
 import org.knora.webapi.messages.Geolocation
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
@@ -64,6 +65,7 @@ import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraUserRepo
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
+import org.knora.webapi.slice.common.FileValueMimeTypes
 import org.knora.webapi.slice.common.PlaceholderIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
@@ -940,8 +942,9 @@ final class OntologyTransformer(
       // Reject unsupported classes before any fetch, so the rejection path stays hermetic (never calls ingest).
       _                <- ZIO.foreachDiscard(fileValues)(rejectUnsupportedFileValue(model, _))
       allowPlaceholder <- AppConfig.features(_.allowPlaceholder)
-      wrongNames       <- ZIO.foreach(fileValues)(convertFileValue(model, ctx, _, allowPlaceholder)).map(_.flatten)
-      _                <- ZIO.fail(new IllegalArgumentException(wrongNames.mkString("\n"))).when(wrongNames.nonEmpty)
+      sipiConfig       <- AppConfig.config(_.sipi)
+      problems         <- ZIO.foreach(fileValues)(convertFileValue(model, ctx, _, allowPlaceholder, sipiConfig)).map(_.flatten)
+      _                <- ZIO.fail(new IllegalArgumentException(problems.mkString("\n"))).when(problems.nonEmpty)
     } yield ()
   }
 
@@ -967,29 +970,30 @@ final class OntologyTransformer(
 
   /**
    * Converts one file value: external values reproduce the create-path placeholders; the rest fetch from ingest.
-   * Returns the problem if the filename is not the one that ingest reports.
+   * Returns the problem if the filename is not the one that ingest reports or the file does not fit the value.
    */
   private def convertFileValue(
     model: Model,
     ctx: ConversionContext,
     v: Resource,
     allowPlaceholder: Boolean,
+    sipiConfig: Sipi,
   ): Task[Option[String]] =
     for {
-      _         <- rejectPlaceholderLegalMetadata(model, v, allowPlaceholder)
-      wrongName <- typeIriOf(model, v) match {
-                     case Some(KnoraBase.StillImageExternalFileValue) =>
-                       ZIO.attempt(emitExternalFileValue(model, v)).as(None)
-                     case Some(cls) =>
-                       ZIO.attempt(requireFilename(model, v)).flatMap { filename =>
-                         if (filename == PlaceholderIri.instance.value)
-                           convertPlaceholderFileValue(model, v, cls, allowPlaceholder).as(None)
-                         else convertIngestedFileValue(model, ctx, v, cls, filename)
-                       }
-                     case None =>
-                       ZIO.fail(new IllegalArgumentException(s"FileValue $v has no rdf:type"))
-                   }
-    } yield wrongName
+      _       <- rejectPlaceholderLegalMetadata(model, v, allowPlaceholder)
+      problem <- typeIriOf(model, v) match {
+                   case Some(KnoraBase.StillImageExternalFileValue) =>
+                     ZIO.attempt(emitExternalFileValue(model, v)).as(None)
+                   case Some(cls) =>
+                     ZIO.attempt(requireFilename(model, v)).flatMap { filename =>
+                       if (filename == PlaceholderIri.instance.value)
+                         convertPlaceholderFileValue(model, v, cls, allowPlaceholder).as(None)
+                       else convertIngestedFileValue(model, ctx, v, cls, filename, sipiConfig)
+                     }
+                   case None =>
+                     ZIO.fail(new IllegalArgumentException(s"FileValue $v has no rdf:type"))
+                 }
+    } yield problem
 
   /**
    * Rejects a file value carrying the placeholder sentinel (`urn:dasch:placeholder`) in its legal metadata
@@ -1027,6 +1031,7 @@ final class OntologyTransformer(
     v: Resource,
     cls: String,
     filename: String,
+    sipiConfig: Sipi,
   ): Task[Option[String]] =
     for {
       assetId <- ZIO.fromEither(AssetId.fromFilename(filename)).mapError(new IllegalArgumentException(_))
@@ -1041,9 +1046,16 @@ final class OntologyTransformer(
                   case e => e
                 }
       _ <- ZIO.attempt(emitFileValue(model, v, cls, filename, meta))
-    } yield Option.when(meta.internalFilename != filename)(
-      s"The filename '$filename' of $v is not the internal filename that the upload of the file returned.",
-    )
+    } yield Option
+      .when(meta.internalFilename != filename)(
+        s"The filename '$filename' of $v is not the internal filename that the upload of the file returned.",
+      )
+      .orElse(
+        Option.unless(FileValueMimeTypes.isSupported(sipiConfig, cls, meta.internalMimeType))(
+          s"The file '$filename' of $v has MIME type ${meta.internalMimeType}, " +
+            s"which is not supported for ${cls.stripPrefix(KnoraBase.KnoraBasePrefixExpansion)}.",
+        ),
+      )
 
   /**
    * Handles a file value that references the placeholder sentinel (`urn:dasch:placeholder`), mirroring the create
