@@ -1037,6 +1037,43 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
         } yield assertTrue(result.status == DataTaskStatus.Failed)
       }
     },
+    test("fails before the upload when a username was taken while the import was being prepared") {
+      ZIO.scoped {
+        for {
+          env     <- makeTestEnv
+          lookups <- Ref.make(0)
+          _       <- env.userFindByUsernameRef.set(_ =>
+                 lookups.getAndUpdate(_ + 1).map(n => Option.when(n > 0)(TestDataFactory.User.testUser)),
+               )
+          stream   <- buildBagItZip()
+          task     <- env.service.importDataExport(testProjectIri, testUser, stream)
+          result   <- pollUntilDone(env.service, task.id)
+          uploaded <- env.uploadedBytesRef.get
+          _        <- cleanupImport(env, task.id)
+        } yield assertTrue(result.status == DataTaskStatus.Failed, uploaded.isEmpty)
+      }
+    },
+    test("users, groups and projects cannot be created while the data is uploaded") {
+      ZIO.scoped {
+        for {
+          env       <- makeTestEnv
+          uploading <- Promise.make[Nothing, Unit]
+          release   <- Promise.make[Nothing, Unit]
+          _         <- env.beforeUpload.set(uploading.succeed(()) *> release.await)
+          stream    <- buildBagItZip()
+          task      <- env.service.importDataExport(testProjectIri, testUser, stream)
+          _         <- uploading.await
+          created   <- Ref.make(Set.empty[AdminEntityLock])
+          creates   <- ZIO.foreach(AdminEntityLock.values.toList)(it => it.run(created.update(_ + it)).fork)
+          _         <- ZIO.sleep(300.millis)
+          during    <- created.get
+          _         <- release.succeed(())
+          _         <- ZIO.foreachDiscard(creates)(_.join)
+          result    <- pollUntilDone(env.service, task.id)
+          _         <- cleanupImport(env, task.id)
+        } yield assertTrue(during.isEmpty, result.status == DataTaskStatus.Completed)
+      }
+    },
     test("rejects existing group by IRI") {
       ZIO.scoped {
         for {

@@ -215,6 +215,29 @@ application-level locks allows us to do pre-update checks in their own
 transactions, and finally to do the SPARQL update in its own
 transaction.
 
+Names that must be unique need a lock that all requests for the same kind
+of entity share, because two new entities have different IRIs.
+`AdminEntityLock` has one lock each for users, groups and projects:
+
+- A user, group or project is created, and a user's IRI is replaced, while
+  the lock is held from the check whether the name or IRI is free until the
+  entity is saved.
+- Every update of a user or a group reads the entity again while it holds the
+  lock, changes only the fields that the request is about, and saves it. A
+  save writes the whole entity, so an update must never save a copy that was
+  read before the lock was taken.
+- An update of a project takes no lock, because its shortcode and shortname
+  cannot be changed.
+
+The import of a project (`ProjectMigrationImportService`) creates all three
+kinds, so it is the exception to the rule of one lock: it repeats its checks
+and uploads the data while it holds all three locks. These checks cover the
+IRI and shortcode of the project, the IRIs of its groups, and the IRI,
+username and email address of its users.
+
+No other code may take a second lock while it holds one of these, and code
+that holds one must not call a method that takes the same one.
+
 ### Ensuring Data Consistency
 
 Knora enforces consistency constraints using three redundant mechanisms:

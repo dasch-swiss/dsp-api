@@ -90,8 +90,12 @@ A read may be repeated after the wait. A write should be checked by reading the 
 The triplestore saves one change at a time, so DSP-API lines changes up and sends them one after the other. Reads are
 not held up by this. An ordinary change waits up to 20 seconds for its turn (configurable); an import or a maintenance
 operation waits up to an hour. A change also waits up to 15 seconds for a resource, an ontology, the lists or the
-permissions that another request is changing. If its turn does not come in time, the change is not sent, and the
-request is answered with a `503`:
+permissions that another request is changing. Creating or changing a user waits in the same way for any other request that
+creates or changes a user; the same holds for groups, and for creating projects. If its turn does not come in time, the
+change is not sent, and the request is answered with a `503`. A project migration import saves all its data as one
+change: while it uploads, changes to users, groups and projects are refused with this `503`, for as long as that takes.
+
+The headers and the body of the `503` say whether something may have been saved:
 
 - If the request has saved nothing so far, the answer carries `Retry-After: 5` and `DSP-Not-Processed: true`. It can be
   repeated as it is.
@@ -147,14 +151,16 @@ saved, so check before repeating the request.
 
 The change is usually saved a little later. Until the triplestore is done with it, the resource, the ontology, the lists
 or the permissions the request was changing stay locked: another change to them is refused with the `503` above. A
-changed ontology is read in its old state until then, and normally in its new state afterwards. Users, groups and
-projects have no such lock: a create that is repeated there too early may make a duplicate.
+changed ontology is read in its old state until then, and normally in its new state afterwards.
 
-A program that creates many resources, for example a migration, should send its own resource IRI (`@id`) with each
-create request, see [Creating a Resource](api-v2/editing-resources.md#creating-a-resource). A create that ended with a
-`504` can then simply be repeated: while the first one still runs, the repetition is refused with a `503` and
-`DSP-Not-Processed: true`, and once it has been saved, the repetition is refused because the resource exists. Without an
-own IRI, the repetition can create the resource a second time.
+The same holds for creating or changing a user or a group and for creating a project: until the triplestore is done,
+another request of this kind is refused with the `503` above, also when it is about a different user, group or project.
+Afterwards, a repeated create is refused with a `400` if the first one was saved, because the name is taken, and it is
+carried out if the first one was not saved. A project whose create ended this way may exist without its default
+permissions, which are saved after the project itself, so check them as well.
+
+A resource create whose outcome is unknown must be checked before it is repeated: DSP-API cannot tell the repetition from
+a request for a second, equal resource, so it can create the resource a second time.
 
 A bulk edit of the V3 API reports these cases per change instead. A change whose outcome is unknown says so in
 its message; a change that was not sent is reported as not saved. The changes after it are not tried and are reported as

@@ -97,7 +97,7 @@ class ProjectEraseServiceSpec extends ZIOSpecDefault {
         keptAssetsAreSafe(keepAssets = false)
       },
     ).provide(testLayer(allowEraseProjects = false), Scope.default),
-  )
+  ) @@ TestAspect.sequential
 
   private final class NoDefaultObjectAccessPermissions(entities: Ref[Chunk[DefaultObjectAccessPermission]])
       extends AbstractInMemoryCrudRepository[DefaultObjectAccessPermission, PermissionIri](entities, _.id)

@@ -73,6 +73,14 @@ class KnoraUserServiceSpec extends ZIOSpecDefault {
         saved           <- repo.saved.get
       } yield assertTrue(saved == Chunk(withoutProject(member), withoutProject(secondMember)))
     },
+    test("removing a member from a project also ends the roles they got after they were looked up") {
+      for {
+        (service, repo) <- setup
+        lookedUp         = member.copy(isInProjectAdminGroup = Chunk.empty, isInGroup = Chunk.empty)
+        actual          <- service.removeUserFromProject(lookedUp, project)
+        saved           <- repo.saved.get
+      } yield assertTrue(actual == withoutProject(member), saved == Chunk(withoutProject(member)))
+    },
     test("adding a former member to the project again does not restore their groups") {
       for {
         (service, _) <- setup
@@ -83,5 +91,5 @@ class KnoraUserServiceSpec extends ZIOSpecDefault {
         actual.isInGroup == Chunk(otherProjectGroup.id),
       )
     },
-  )
+  ) @@ TestAspect.sequential
 }

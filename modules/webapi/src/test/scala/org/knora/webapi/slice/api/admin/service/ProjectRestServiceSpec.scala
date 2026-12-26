@@ -177,7 +177,7 @@ class ProjectRestServiceSpec extends ZIOSpecDefault {
     TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     emptyOntologyCache,
-  ) @@ TestAspect.timeout(60.seconds)
+  ) @@ TestAspect.sequential @@ TestAspect.timeout(60.seconds)
 }
 
 private final case class HeldTriplestore(triplestore: TriplestoreService)
