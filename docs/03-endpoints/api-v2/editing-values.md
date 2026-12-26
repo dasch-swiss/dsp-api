@@ -704,6 +704,10 @@ value or type the request names, a value the user cannot view answers 404, the s
 and a user with only restricted view permission on the resource or the value gets 403. A user who may delete the
 value gets 400 for a wrong resource class or value type.
 
+If the resource class requires the property (cardinality `1` or `1-n`), the last value cannot be marked as deleted, and it
+cannot be erased: DSP-API answers `400 Bad Request`. Values that are already marked as deleted do not count, but values
+hidden from the user do.
+
 ### Requesting Deleted Values
 
 Values marked as deleted are not found in search queries. But when requesting a resource that has deleted values, these

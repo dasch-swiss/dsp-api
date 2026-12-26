@@ -1,0 +1,106 @@
+/*
+ * Copyright © 2021 - 2026 Swiss National Data and Service Center for the Humanities and/or DaSCH Service Platform contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package org.knora.webapi.e2e.v2
+
+import org.junit.runner.RunWith
+import sttp.client4.*
+import zio.*
+import zio.test.*
+
+import scala.language.implicitConversions
+
+import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.E2EZSpec
+import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
+import org.knora.webapi.messages.util.rdf.JsonLDDocument
+import org.knora.webapi.messages.util.rdf.JsonLDKeywords
+import org.knora.webapi.messages.util.rdf.JsonLDObject
+import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
+import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.testservices.ResponseOps.*
+import org.knora.webapi.testservices.TestApiClient
+import org.knora.webapi.testservices.TestResourcesApiClient
+
+@RunWith(classOf[DspZTestJUnitRunner])
+class ValueChecksE2ESpec extends E2EZSpec {
+
+  override def rdfDataObjects: List[RdfDataObject] = List(anythingRdfData)
+
+  private val knoraApi = "http://api.knora.org/ontology/knora-api/v2#"
+  private val anything = "http://0.0.0.0:3333/ontology/0001/anything/v2#"
+
+  private val context =
+    s""""@context": {
+       |  "knora-api": "$knoraApi",
+       |  "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+       |  "xsd": "http://www.w3.org/2001/XMLSchema#",
+       |  "anything": "$anything"
+       |}""".stripMargin
+
+  private def resource(resourceClass: String, properties: String*) =
+    s"""{ "@type": "$resourceClass",
+       |  "knora-api:attachedToProject": { "@id": "http://rdfh.ch/projects/$anythingShortcode" },
+       |  "rdfs:label": "a resource",
+       |  ${properties.map(_ + ",").mkString("\n")}
+       |  $context }""".stripMargin
+
+  private def edit(iri: String, resourceClass: String, properties: String*) =
+    s"""{ "@id": "$iri", "@type": "$resourceClass", ${properties.map(_ + ",").mkString(" ")} $context }"""
+
+  private def value(property: String, valueType: String, fields: String*) =
+    s""""$property": { ${(s""""@type": "knora-api:$valueType"""" +: fields).mkString(", ")} }"""
+
+  private def valueId(iri: String) = s""""@id": "$iri""""
+  private def integer(i: String)   = s""""knora-api:intValueAsInt": $i"""
+
+  private def post(json: String): ZIO[TestApiClient, Throwable, Response[Either[String, JsonLDDocument]]] =
+    TestApiClient.postJsonLdDocument(uri"/v2/resources", json, anythingUser1)
+
+  private def create(json: String) =
+    post(json)
+      .flatMap(_.assert200)
+      .flatMap(created => ZIO.fromEither(created.body.getRequiredString(JsonLDKeywords.ID)))
+
+  private def createValue(json: String) = TestApiClient.postJsonLd(uri"/v2/values", json, anythingUser1)
+  private def deleteValue(json: String) = TestApiClient.postJsonLd(uri"/v2/values/delete", json, anythingUser1)
+  private def eraseValue(json: String)  = TestApiClient.postJsonLd(uri"/v2/values/erase", json, rootUser)
+
+  private def read(iri: String): ZIO[TestResourcesApiClient, Any, JsonLDDocument] =
+    TestResourcesApiClient.getResource(ResourceIri.unsafeFrom(iri), anythingAdminUser).flatMap(_.assert200)
+
+  private def readValue(iri: String, property: String): ZIO[TestResourcesApiClient, Any, JsonLDObject] =
+    read(iri).flatMap(doc => ZIO.fromEither(doc.body.getRequiredObject(property)))
+
+  private def readValueIri(iri: String, property: String) =
+    readValue(iri, property).flatMap(v => ZIO.fromEither(v.getRequiredString(JsonLDKeywords.ID)))
+
+  private val requiredInteger = "anything:hasRequiredInteger"
+  private val requiredThing   = "anything:ThingWithRequiredInt"
+
+  private def integerValueRef(iri: String) = value(requiredInteger, "IntValue", valueId(iri))
+
+  private val requiredValueSuite = suite("the last value of a required property")(
+    test("can be neither deleted nor erased, and deleted values do not count") {
+      for {
+        iri   <- create(resource(requiredThing, value(requiredInteger, "IntValue", integer("1"))))
+        first <- readValueIri(iri, s"${anything}hasRequiredInteger")
+        _     <-
+          createValue(edit(iri, requiredThing, value(requiredInteger, "IntValue", integer("2")))).flatMap(_.assert200)
+        _       <- deleteValue(edit(iri, requiredThing, integerValueRef(first))).flatMap(_.assert200)
+        last    <- readValueIri(iri, s"${anything}hasRequiredInteger")
+        deleted <- deleteValue(edit(iri, requiredThing, integerValueRef(last))).flatMap(_.assert400)
+        erased  <- eraseValue(edit(iri, requiredThing, integerValueRef(last))).flatMap(_.assert400)
+        after   <- readValueIri(iri, s"${anything}hasRequiredInteger")
+        _       <- eraseValue(edit(iri, requiredThing, integerValueRef(first))).flatMap(_.assert200)
+      } yield assertTrue(deleted.contains("cardinality"), erased.contains("cardinality"), after == last)
+    },
+  )
+
+  override val e2eSpec =
+    suite("Checks of values:")(
+      requiredValueSuite,
+    )
+}
