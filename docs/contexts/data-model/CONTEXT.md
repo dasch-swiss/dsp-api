@@ -23,7 +23,7 @@ evolution rules, separate from the instance data that conforms to it.
   `slice/resources` do not change that ownership.
 - Standoff classes and XML mappings are definitions and belong here. Standoff markup on a Text Value
   belongs to Resources & Values.
-- Schema-variant Definition IRIs and their conversion belong here, not in a global identifier
+- Definition IRIs and the conversion of their written forms belong here, not in a global identifier
   module.
 - Data Model declares the `InstanceUsage` gateway in its own `gateways` package and implements it by
   calling Resources & Values' contract

@@ -186,8 +186,9 @@ Two IRI families must be explicit:
 
 - **Data IRI**: schema-invariant identifiers such as Resource, Value, Project, User, Group, List,
   and Permission IRIs. Schema conversion is unavailable.
-- **Definition IRI**: schema-variant Data Model identifiers such as Class, Property, and Data Model
-  IRIs. Data Model owns their conversion.
+- **Definition IRI**: identifiers of Data Model entities: Data Model, Class, Property, and Individual IRIs (GUI elements).
+  The identifier itself has no schema; its written form varies with the schema, and Data Model owns that conversion
+  ([ADR-0018](docs/adr/0018-definition-iris.md)).
 
 Identifier value types such as `ProjectIri`, `UserIri`, and `ResourceIri` mean the same thing
 everywhere, so they are shared concepts and live in the shared kernel, the Foundation primitives
@@ -291,7 +292,7 @@ IRI.
 _Avoid_: Definition IRI
 
 **Definition IRI**:
-A schema-variant identifier for a Data Model entity, with internal and public forms.
+An identifier for a Data Model entity, internal and without a schema. Its written form varies with the schema.
 _Avoid_: Generic Data IRI
 
 **Schema**:
@@ -364,7 +365,7 @@ Port ownership describes dependency direction.
 
 ### Shared relationships
 
-- A **Definition IRI** may convert between Schemas; a **Data IRI** may not.
+- A **Definition IRI** is written differently in each Schema; a **Data IRI** is not.
 - Context-specific RDF meaning remains in a **context-owned RDF adapter** even when several adapters
   use the same **RDF platform**.
 
