@@ -1010,6 +1010,7 @@ final class ValuesResponderV2(
              IntegrityRules.valueRemovable(
                removal.resourceIri,
                removal.propertyIri,
+               removal.valueIri,
                cardinalityInfo.cardinality,
                onlyHistory,
              ),

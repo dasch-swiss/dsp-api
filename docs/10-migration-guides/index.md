@@ -108,6 +108,17 @@ Before, several resources could name the same file.
 
 For more information, see [the documentation of file values](../03-endpoints/api-v2/editing-values.md#a-file-belongs-to-one-resource).
 
+### v41 to v42: Stricter checks of values
+
+DSP-API answers `400 Bad Request` to these requests:
+
+- Deleting or erasing the last value of a property that the resource class requires.
+  Values that are marked as deleted do not count.
+
+Existing data does not change.
+
+For more information, see [the documentation of values](../03-endpoints/api-v2/editing-values.md#creating-a-value).
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.
