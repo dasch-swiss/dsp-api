@@ -116,6 +116,9 @@ value for the same resource and property already holds the same order integer.
 The content of a value must be valid for its type; otherwise DSP-API answers `400 Bad Request`. This also holds for
 values that are created with a resource and for updates of values. In particular:
 
+- The color of a `knora-api:ColorValue` is a hexadecimal color code of three or six digits, such as `#ff3333` or `#f33`.
+- The start and the end of a `knora-api:IntervalValue` are not negative, and the end is not before the start.
+  They can be equal.
 - The file of a file value [fits the type of the value](#a-file-fits-the-type-of-its-value).
 
 To create a value, the user must have **view and modify permission** on the containing resource.

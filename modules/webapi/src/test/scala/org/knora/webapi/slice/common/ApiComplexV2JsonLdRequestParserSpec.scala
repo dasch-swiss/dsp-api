@@ -321,7 +321,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                         |    "@type": "ka:IntervalValue",
                         |    "ka:intervalValueHasStart": {
                         |       "@type": "xsd:decimal",
-                        |       "@value": 4
+                        |       "@value": 1.5
                         |    },
                         |    "ka:intervalValueHasEnd": {
                         |       "@type": "xsd:decimal",
@@ -337,7 +337,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                     ),
                   )
       } yield assertTrue(
-        actual.valueContent == IntervalValueContentV2(ApiV2Complex, BigDecimal(4), BigDecimal(2), None),
+        actual.valueContent == IntervalValueContentV2(ApiV2Complex, BigDecimal(1.5), BigDecimal(2), None),
       )
     },
     test("should parse TimeValueContentV2") {
@@ -486,7 +486,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                  |  "ex:hasOtherThingValue" : {
                  |    "@id" : "http://rdfh.ch/0001/a-thing/values/mr9i2aUUJolv64V_9hYdTw",
                  |    "@type" : "ka:ColorValue",
-                 |    "ka:colorValueAsColor" : "red"
+                 |    "ka:colorValueAsColor" : "#ff3333"
                  |  },
                  |  "@context": {
                  |    "ka": "http://api.knora.org/ontology/knora-api/v2#",
@@ -496,7 +496,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                  |}""".stripMargin,
             ),
           )
-      } yield assertTrue(actual.valueContent == ColorValueContentV2(ApiV2Complex, "red", None))
+      } yield assertTrue(actual.valueContent == ColorValueContentV2(ApiV2Complex, "#ff3333", None))
     },
     test("should parse a placeholder StillImageFileValue without calling Sipi") {
       for {
@@ -2299,6 +2299,11 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
   private def acceptances(valueType: String, fields: String*) =
     createResource(valueType, fields*) *> createValue(valueType, fields*) *> updateValue(valueType, fields*)
 
+  private def interval(start: String, end: String) = Seq(
+    s""""ka:intervalValueHasStart": { "@type": "xsd:decimal", "@value": "$start" }""",
+    s""""ka:intervalValueHasEnd": { "@type": "xsd:decimal", "@value": "$end" }""",
+  )
+
   private val fileMimeTypes = Map(
     "StillImageFileValue"       -> "image/jpx",
     "StillImageVectorFileValue" -> "image/svg+xml",
@@ -2321,6 +2326,32 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     test("a file whose MIME type fits the type of the value is accepted") {
       checkAll(Gen.fromIterable(fileMimeTypes)) { case (valueType, mimeType) =>
         configureSipiServiceMock(mimeType) *> acceptances(valueType, filename).as(assertCompletes)
+      }
+    },
+    test("an interval that starts or ends before 0") {
+      checkAll(Gen.fromIterable(List(("-1", "2"), ("-2", "-1"), ("0", "-0.5")))) { case (start, end) =>
+        refusals("IntervalValue", interval(start, end)*)
+          .map(messages => assertTrue(messages.forall(_.exists(_.contains("must not be negative")))))
+      }
+    },
+    test("an interval that ends before it starts") {
+      refusals("IntervalValue", interval("2.5", "2.4")*)
+        .map(messages => assertTrue(messages.forall(_.exists(_.contains("must not be before its start")))))
+    },
+    test("an interval that starts at 0 or ends when it starts is accepted") {
+      checkAll(Gen.fromIterable(List(("0", "0"), ("2.5", "2.5"), ("0", "7")))) { case (start, end) =>
+        acceptances("IntervalValue", interval(start, end)*).as(assertCompletes)
+      }
+    },
+    test("a color that is not a hexadecimal color code") {
+      checkAll(Gen.fromIterable(List("red", "", "ff3333", "#ff33", "#gg3333", "#ff333333", "#ff3333\\n"))) { color =>
+        refusals("ColorValue", s""""ka:colorValueAsColor": "$color"""")
+          .map(messages => assertTrue(messages.forall(_.exists(_.contains("Invalid color")))))
+      }
+    },
+    test("a hexadecimal color code of three or six digits is accepted") {
+      checkAll(Gen.fromIterable(List("#ff3333", "#FFF"))) { color =>
+        acceptances("ColorValue", s""""ka:colorValueAsColor": "$color"""").as(assertCompletes)
       }
     },
   )
