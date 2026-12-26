@@ -22,6 +22,7 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.Sipi
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.*
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
+import org.knora.webapi.messages.OntologyConstants.Rdf
 import org.knora.webapi.messages.OntologyConstants.Rdfs
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
@@ -535,6 +536,23 @@ final case class ApiComplexV2JsonLdRequestParser(
       )
       .unsome
 
+  private val valueMetadata = Set(
+    Rdf.Type,
+    HasPermissions,
+    UserHasPermission,
+    AttachedToUser,
+    ValueCreationDate,
+    ValueHasUUID,
+    ValueHasOrder,
+    NewValueVersionIri,
+    KA.ArkUrl,
+    KA.VersionArkUrl,
+    OrderIndexProperty,
+  )
+
+  private def hasContent(v: ValueResource): Boolean =
+    v.r.listProperties().asScala.exists(stmt => !valueMetadata.contains(stmt.predicateUri))
+
   def updateValueV2fromJsonLd(json: Json.Obj): IO[String, UpdateValueV2] =
     updateValueV2fromJsonLd(json.toJson)
 
@@ -550,25 +568,8 @@ final case class ApiComplexV2JsonLdRequestParser(
         newValueVersionIri    <- newValueVersionIri(v, valueIri)
         newValueVersionSmtIri <-
           ZIO.foreach(newValueVersionIri)(vi => converter.asSmartIri(vi.value).mapError(_.getMessage))
-        contentResult <- getValueContent(v, resourceIri.shortcode).either
-        valueContent   = contentResult.toOption
-        _             <- ensurePlaceholderAllowed(valueContent.toSeq)
-        _             <- ensureSupportedMimeTypes(valueContent.toSeq)
-        updateValue   <- (valueContent, valuePermissions) match
-                         case (Some(valueContentV2), _) =>
-                           ZIO.succeed(
-                             UpdateValueContentV2(
-                               resourceIri,
-                               r.resourceClassSmartIri,
-                               v.propertySmartIri,
-                               valueIri,
-                               valueContentV2,
-                               valuePermissions,
-                               valueCreationDate,
-                               newValueVersionSmtIri,
-                             ),
-                           )
-                         case (_, Some(permissions)) =>
+        updateValue <- valuePermissions.filterNot(_ => hasContent(v)) match
+                         case Some(permissions) =>
                            ZIO.succeed(
                              UpdateValuePermissionsV2(
                                resourceIri,
@@ -581,7 +582,21 @@ final case class ApiComplexV2JsonLdRequestParser(
                                newValueVersionSmtIri,
                              ),
                            )
-                         case _ => ZIO.fail(contentResult.left.getOrElse("No value content or permissions provided"))
+                         case None =>
+                           for {
+                             valueContent <- getValueContent(v, resourceIri.shortcode)
+                             _            <- ensurePlaceholderAllowed(Seq(valueContent))
+                             _            <- ensureSupportedMimeTypes(Seq(valueContent))
+                           } yield UpdateValueContentV2(
+                             resourceIri,
+                             r.resourceClassSmartIri,
+                             v.propertySmartIri,
+                             valueIri,
+                             valueContent,
+                             valuePermissions,
+                             valueCreationDate,
+                             newValueVersionSmtIri,
+                           )
       } yield updateValue
     }
 
