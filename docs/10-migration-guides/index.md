@@ -98,6 +98,17 @@ The route `GET /admin/projects/iri/{projectIri}/AllData` has been removed.
 To export a project, a system administrator can use the v3 project export,
 as described in the [project migration documentation](../03-endpoints/api-v3/project-migration.md).
 
+### v41 to v42: Replacing the cardinalities of a class
+
+`PUT /v2/ontologies/cardinalities` answers `400 Bad Request` if the request leaves out a property
+that resources of the class, or of one of its subclasses, use.
+Before, the property was removed from the class although there were values for it.
+
+Submit all properties that the class is to keep.
+Leaving out a property that is not used in data still removes it, and so does submitting no properties
+for a class without data.
+See [the ontology documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.
