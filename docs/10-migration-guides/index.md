@@ -91,6 +91,17 @@ a request that lacks one of them is answered with `400 Bad Request`.
 Use `GET /v2/ontologies/canreplacecardinalities/{classIri}?propertyIri={propertyIri}&newCardinality=[0-1|1|1-n|0-n]`
 as described [in the ontology documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
 
+### v41 to v42: Erasing a resource erases the links to it
+
+When a resource is erased, the links to it that are left in other resources are erased too, with all their versions:
+links marked as deleted, and links of resources marked as deleted.
+Older versions of the other resources are then returned without these links.
+Links that are in use still prevent erasing.
+See [Erasing a Resource from the Triplestore](../03-endpoints/api-v2/editing-resources.md#erasing-a-resource-from-the-triplestore).
+
+Earlier versions left these links in the triplestore. To remove them, operators can run the action
+[Remove links to erased resources](../03-endpoints/api-admin/maintenance.md#remove-links-to-erased-resources) once.
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.

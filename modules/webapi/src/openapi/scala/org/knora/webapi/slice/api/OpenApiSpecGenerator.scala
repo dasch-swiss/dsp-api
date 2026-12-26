@@ -72,6 +72,7 @@ import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.resources.domain.ResourceInfoRepo
 import org.knora.webapi.slice.resources.repo.service.ResourcesRepo
+import org.knora.webapi.slice.resources.service.LinksToErasedResourcesService
 import org.knora.webapi.slice.resources.service.MetadataService
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
@@ -179,6 +180,7 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         stubLayer[ProjectEraseService],
         stubLayer[ProjectExportService],
         stubLayer[ProjectService],
+        stubLayer[LinksToErasedResourcesService],
         stubLayer[StandoffLinkRefCountService],
         stubLayer[Tracing],
         stubLayer[TriplestoreService],

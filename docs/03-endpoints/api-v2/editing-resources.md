@@ -450,7 +450,21 @@ An anonymous request is refused with 401. A resource IRI whose project is unknow
 
 A resource cannot be erased if any other resource has a link to it. Any such links must first be changed or marked as
 deleted (see [Updating a Value](editing-values.md#updating-a-value) and
-[Deleting a Value](editing-values.md#deleting-a-value)). Then, when the resource is erased, the deleted link values that
-referred to it will also be erased.
+[Deleting a Value](editing-values.md#deleting-a-value)). A link of a resource that is itself marked as deleted does not
+prevent erasing.
+
+When the resource is erased, the links to it that are left in other resources are erased too, with all their versions:
+
+- links that are marked as deleted
+- links of resources that are marked as deleted, together with the direct link
+
+An older version of such a resource is then returned without the link.
+
+Text is never changed. An older version of a text, or the text of a deleted resource, can still hold a link to the
+erased resource. It stays readable, and the link keeps the IRI of the erased resource, which no longer exists.
+A region preview that is marked as deleted, or that belongs to a deleted resource, stays readable in the same way.
+
+Links to resources that were erased by an older version of DSP-API can be removed with a
+[maintenance action](../api-admin/maintenance.md#remove-links-to-erased-resources).
 
 This operation cannot be undone (except by restoring the repository from a backup), so use it with care.

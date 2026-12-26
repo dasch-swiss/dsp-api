@@ -723,7 +723,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `core/RequestGate.scala`, `core/DspApiServer.scala`), observability (remote-owned:
     `fuseki_request_duration_*`), testkit, test-it, test-e2e. `RequestWrites` is used by `RequestGate`, `IriLocker`,
     `EntityCache`, `OntologyCache`, `ReplaceUserIriAction`, `LoggedOutTokensLive`, `ProjectRestService`,
-    `MaintenanceRestService`, `ImportSlot` and `ValueHasXmlBackfillService`; `WriteFailure` by
+    `MaintenanceRestService`, `ImportSlot`, `ValueHasXmlBackfillService` and
+    `LinksToErasedResourcesService`; `WriteFailure` by
     `BaseEndpoints`, `DspApiServer`, `BatchEditService` and `StandoffResponderV2`. Today every webapi domain component is in effect an
     RDF-platform user; ADR-0011 narrows this so each context queries only its own graphs (Search, for one, is to
     reach Resources & Values through a contract instead).
@@ -1193,7 +1194,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `SparqlTemplateLinkUpdate`, `IiifImageRequestUrl`, `ValueHasXmlBackfillService`, `ValueHasXmlBackfillRepo`,
     `ValueHasXmlRenderer`, `ValueHasXmlBackfillQuery`, `StandoffLinkRefCountQuery`,
     `StandoffLinkRefCountRepo`, `StandoffLinkRefCountRepoLive`, `StandoffLinkRefCountMismatch`,
-    `StandoffLinkRefCountService`, `StandoffLink`, `StandoffLinkTargets`, `Geolocation`, `Crs`, `CanDoResponseV2`,
+    `StandoffLinkRefCountService`, `LinksToErasedResourcesService`, `RemoveLinksToResourceQuery`,
+    `StandoffLink`, `StandoffLinkTargets`, `Geolocation`, `Crs`, `CanDoResponseV2`,
     `GetResourceInfoQuery`, `ResourceMetadataRules`, `FairResourcesLive`, `BatchEditService`, `BatchEdit`,
     `BatchEditOutcome`, the object-access gate in `slice/resources/access` (`ObjectAccess`, `AccessRequest`,
     `Grant`, `AccessDecision`, `ObjectLoader`, `IntegrityRules`, `LinkValueWrites`, `ReorderSlots`)
@@ -1309,14 +1311,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `ReadResourcesServiceLive.layer`, `ResourceUtilV2.layer`, `ResourcesResponderV2.layer`,
         `ValuesResponderV2.layer`, `CreateResourceV2Handler.layer`, `ValueHasXmlBackfillRepoLive.layer`,
         `ValueHasXmlBackfillService.layer`, `ValueHasXmlRendererLive.layer`,
-        `StandoffLinkRefCountRepoLive.layer`, `StandoffLinkRefCountService.layer`, `ObjectAccess.layer`,
-        `ObjectLoader.layer` and `FairResourcesLive.layer` are listed individually in `core/LayersLive.scala`.
+        `StandoffLinkRefCountRepoLive.layer`, `StandoffLinkRefCountService.layer`,
+        `LinksToErasedResourcesService.layer`, `ObjectAccess.layer`, `ObjectLoader.layer` and `FairResourcesLive.layer` are listed individually in `core/LayersLive.scala`.
 - **Durable state**:
     - The project data named graph in Fuseki holding resource and value triples, multi-writer with no single
         owner. Inside: `ResourcesRepoLive.createNewResource`, `ValueRepo` (`createValue`, `updateValue`,
         `eraseValue`, `eraseValueDirectLink`, `reorderValues`, `updateValuePermissions`), `ResourcesResponderV2` via
         `ChangeResourceMetadataQuery`, `ChangeResourceAuthorshipQuery`, `DeleteResourceQuery` and
-        `EraseResourceQuery`, and `ValuesResponderV2` via `CreateLinkQuery`, `DeleteLinkQuery`,
+        `EraseResourceQuery`, `LinksToErasedResourcesService` via `RemoveLinksToResourceQuery`, and `ValuesResponderV2` via `CreateLinkQuery`, `DeleteLinkQuery`,
         `DeleteValueQuery`, `ChangeLinkTargetQuery` and `ChangeLinkMetadataQuery`. Outside:
         `ListsResponder`, `StandoffResponderV2`, `ProjectDataImportService.uploadNQuads` and
         `ProjectMigrationImportService` (whole-graph upload, ADR-0011 decision 10) (webapi-export),
@@ -1344,6 +1346,12 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         values only. For text values, `TextValueContentV2.isServedFromStore` owns the link-target computation:
         the accessors `standoffLinkTagIriAttributes` and `standoffLinkTagTargetResourceIris` fail for a served
         value.
+    - Invariant of links to an erased resource: erasing a resource removes the links to it that are left in other
+        resources, with all their versions (`EraseResourceQuery`). The action `remove-links-to-erased-resources`
+        (`LinksToErasedResourcesService`) does the same for resources erased earlier; both use
+        `RemoveLinksToResourceQuery`. `DirectLinkPatterns` finds the direct link of a link value, by its
+        `rdf:predicate` or by the property that holds it, here and in `ValueRepo.eraseValueDirectLink`. Links in texts and region previews stay. Guards: `EraseResourceLinksE2ESpec`,
+        `MaintenanceRemoveLinksToErasedResourcesE2ESpec`, `LinksToErasedResourcesServiceSpec`.
     - Invariant of the standoff link reference count: the count equals the number of current, not deleted text
         values of the source with at least one standoff link tag to the target; the direct `hasStandoffLinkTo`
         exists exactly when that number is above zero; a link value deleted at zero is consistent.
@@ -2392,8 +2400,8 @@ status: planned
 - **Depends on**: build-toolchain; testkit, test scope only (`//modules/test-runner` in `:test`). No other
     inventory component; zero main-source deps, with RDF4J's `sparqlbuilder` present only as a test-scope
     escaping oracle.
-- **Used by**: 115 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (50: 46 files under
-    `slice/resources/repo`, plus `ReorderSlots`, `MetadataService`, `StandoffLink` and `DescriptionValuesContractLive`), webapi-ontology (29
+- **Used by**: 118 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (53: 48 files under
+    `slice/resources/repo`, plus `ReorderSlots`, `MetadataService`, `StandoffLink`, `LinksToErasedResourcesService` and `DescriptionValuesContractLive`), webapi-ontology (29
     files under `slice/ontology/repo`), webapi-admin (18: permission and legal-info services,
     `ProjectExportService`, the `ReplaceUserIri*` and `TopLeftCorrectionAction` maintenance actions, the `slice/admin/repo` queries and
     `*RepoLive` repos), webapi-triplestore (`TriplestoreService`, `TriplestoreServiceLive` and `RepositoryUpdater`), webapi-export
@@ -2630,12 +2638,12 @@ status: planned
     `OntologiesEndpointsE2ESpec`, `ResourcesRouteV2E2ESpec`, `SearchEndpointsGetSearchE2ESpec`,
     `SearchEndpointsPostGravsearchE2ESpec`, `SegmentE2EZSpec`, `SearchE2EZSpec`,
     `KnoraSipiIntegrationV2ITSpec`, `StandoffEndpointsE2ESpec`, `LegalInfoE2ESpec`, `ResourcesInfoE2ESpec`,
-    `KnoraBaseJsonModels`, `ValueHasXmlTestSupport`, `ProjectExportTestSupport`, `EndpointPolicyE2ESpec`,
+    `KnoraBaseJsonModels`, `ValueHasXmlTestSupport`, `LinkTestSupport`, `ProjectExportTestSupport`, `EndpointPolicyE2ESpec`,
     `AuthorizationMatrixE2ESpec`, `BulkImportParityE2ESpec`, `BulkImportParityFakeSipiService`,
     `ManagementEndpointsE2ESpec`, `RawHeadOnlyPost`, `ValuesEndpointsE2ESpec`,
     `StandoffLinkRefCountScenariosE2ESpec`, `FairEndpointsE2ESpec`, `IngestEndpointsE2ESpec`, `ProjectEraseIT`
 - **Public interface**: none. A leaf test target with no downstream dependents; each spec is a
-    `class extends E2EZSpec` annotated `@RunWith(classOf[DspZTestJUnitRunner])` (81 classes; no spec
+    `class extends E2EZSpec` annotated `@RunWith(classOf[DspZTestJUnitRunner])` (85 classes; no spec
     extends `ZIOSpecDefault`).
 - **Local-context kit**:
     - `modules/test-e2e/BUILD.bazel`

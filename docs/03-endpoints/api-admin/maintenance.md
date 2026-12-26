@@ -82,9 +82,9 @@ backfill again.
 ## Check standoff link reference counts
 
 `POST /admin/maintenance/check-standoff-link-ref-counts` compares the stored `knora-base:valueHasRefCount` of every
-standoff link value with the number of current text values that link to the target. The check runs on every project of the
-server, in the background, on the API instance that receives the request. It only logs. It never writes. The request has
-no body.
+standoff link value with the number of current text values that link to the target. Targets that do not exist in
+any graph are skipped. The check runs on every project of the server, in the background, on the API instance that
+receives the request. It only logs. It never writes. The request has no body.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" \
@@ -120,6 +120,66 @@ A project whose check fails does not stop the next project.
 
 The check logs resource IRIs, counts and error classes. It never logs text, XML or error messages,
 because these can repeat user text.
+
+## Remove links to erased resources
+
+Erasing a resource also erases the links to it that are left in other resources. Older versions of DSP-API left them in
+the triplestore. `POST /admin/maintenance/remove-links-to-erased-resources` removes them from every project of the
+server, in the background, on the API instance that receives the request. The request has no body.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" \
+  https://api.example.org/admin/maintenance/remove-links-to-erased-resources
+```
+
+| Situation | Status |
+| --- | --- |
+| The removal started | `202` |
+| Not a `SystemAdmin` | `403` |
+| A removal already runs on this API instance | `409` |
+
+The response does not wait for the run. There is no status endpoint: the result goes to the log.
+
+### What the removal changes
+
+A link is removed with all its versions when its target does not exist in any graph, and one of these holds:
+
+- The link is marked as deleted.
+- The resource that has the link is marked as deleted. The direct link is removed too.
+
+A link that is not deleted, of a resource that is not deleted, stays and is logged as a warning. It needs a decision by
+someone who knows the data. Links inside texts and region previews stay as well.
+
+The removal cannot be undone, except by restoring a backup. It is safe to run again: a second run finds nothing to
+remove. An interrupted run leaves no half-removed link, because all links to one target are removed in one update.
+
+### When the removal fails
+
+When the removal fails for one target, the links to that target may still be there. The run goes on with the next target
+and the next project. The failed target is logged and counted in `targetsFailed`, and its project in `projectsFailed`.
+When the search in a project fails, the project is counted in `projectsFailed`, and the counts of what was removed
+before stay in the summary.
+
+A failure does no harm to the data. Run the action again: it only does what is left. If the same target fails again,
+look for the error of the triplestore in the log.
+
+### Log lines of the removal
+
+Every line of a project carries the annotation `shortcode`.
+
+| Level | Line |
+| --- | --- |
+| `INFO` | `removal of links to erased resources requested: user=<user IRI>`, written by the request, without annotation |
+| `INFO` | `removal of links to erased resources started: targets=<count>` |
+| `INFO` | `removing link to erased resource: source=<resource IRI> property=<property IRI> linkValue=<value IRI> target=<resource IRI> versions=<count>`, written before the link is removed |
+| `WARN` | `links to a missing resource kept: target=<resource IRI>` |
+| `ERROR` | `removal of links to erased resource <resource IRI> failed with <error class>`, when one target fails |
+| `INFO` | `removal of links to erased resources finished: targets=<count> targetsFailed=0 links=<count> targetsKept=<count>` |
+| `ERROR` | The same line when `targetsFailed > 0` |
+| `ERROR` | `removal of links to erased resources failed with <error class>`, when the search in the project fails |
+| `INFO` | `removal of links to erased resources of all projects finished: projects=70 projectsFailed=0 targets=0 targetsFailed=0 links=0 targetsKept=0` |
+| `WARN` | The same summary line when `targetsKept > 0` |
+| `ERROR` | The same summary line when `projectsFailed > 0` |
 
 ## Lift a description property
 
