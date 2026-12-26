@@ -1287,7 +1287,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `OntologyModule` (wires `ValueRepo.layer`).
     - `slice/resources/repo` holds only Resource and Value queries; list-node and standoff-mapping queries
         belong to the Data Model context - enforcement: docs-only. Currently violated by
-        `CreateListNodeQuery`, `DeleteNodeQuery`, `UpdateListInfoQuery`, `UpdateNodePositionQuery`,
+        `CreateListNodeQuery`, `DeleteNodeQuery`, `UpdateListInfoQuery`, `UpdateNodePositionQuery`, `SiblingPositions`,
         `GetListNodeQuery` (also used in-component by `ResourceUtilV2`),
         `GetListNodeWithChildrenQuery`, `GetParentNodeQuery`,
         `IsListInUseQuery`, `ListNodeExistsQuery`, `AskListNameInProjectExistsQuery`,
