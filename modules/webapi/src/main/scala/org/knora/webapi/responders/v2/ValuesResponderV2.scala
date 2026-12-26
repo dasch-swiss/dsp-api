@@ -899,10 +899,10 @@ final class ValuesResponderV2(
             _           <- failBadRequestForStandoffWithLinks(value)
             allPrevious <- valueRepo.findAllPrevious(value.valueIri)
             isLink       = cond(value) { case _: ReadLinkValueV2 => true }
-            erased       = if (onlyHistory) List() else List(value.valueIri)
-            _           <- ZIO.foreachDiscard(allPrevious.reverse ++ erased) { erasedIri =>
-                   ZIO.when(isLink)(valueRepo.eraseValueDirectLink(grant.project)(erasedIri)) *>
-                     valueRepo.eraseValue(grant.project)(erasedIri)
+            _           <- ZIO.foreachDiscard(allPrevious.reverse)(valueRepo.eraseValue(grant.project))
+            _           <- ZIO.unless(onlyHistory) {
+                   ZIO.when(isLink)(valueRepo.eraseValueDirectLink(grant.project)(value.valueIri)) *>
+                     valueRepo.eraseValue(grant.project)(value.valueIri)
                  }
           } yield ()
         }
