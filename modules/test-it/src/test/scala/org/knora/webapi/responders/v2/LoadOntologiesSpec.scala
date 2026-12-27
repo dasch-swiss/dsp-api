@@ -19,7 +19,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService
 @RunWith(classOf[DspZTestJUnitRunner])
 class LoadOntologiesSpec extends E2EZSpec {
 
-  private val INVALID_ONTO_NAME = "http://www.knora.org/ontology/invalid"
+  private val INVALID_ONTO_NAME = "http://www.knora.org/ontology/0001/invalid"
 
   private def resetRepositoryAndLoadDataIntoCache(
     rdfDataObjs: List[RdfDataObject],

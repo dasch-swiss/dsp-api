@@ -10,30 +10,31 @@ import org.eclipse.rdf4j.model.vocabulary.RDFS
 
 import java.time.Instant
 import java.util.UUID
+import scala.language.strictEquality
 
 import dsp.valueobjects.Schema
 import org.knora.webapi.messages.store.triplestoremessages.LanguageTaggedStringLiteralV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.PropertyInfoContentV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
-import org.knora.webapi.slice.common.KnoraIris
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
 
 /**
  * Requests a check if the user can remove class's cardinalities. A successful response will be a [[CanDoResponseV2]].
  *
- * @param classInfoContent     a [[ClassInfoContentV2]] containing the cardinalities to be removed.
+ * @param classDefinition     a [[ClassDefinition]] containing the cardinalities to be removed.
  * @param lastModificationDate the ontology's last modification date.
  * @param apiRequestID         the ID of the API request.
  */
 final case class CanDeleteCardinalitiesFromClassRequestV2(
-  classInfoContent: ClassInfoContentV2,
+  classDefinition: ClassDefinition,
   lastModificationDate: Instant,
   apiRequestID: UUID,
 )
 
 /**
- * Requests that a class's labels or comments are changed. A successful response will be a [[ReadOntologyV2]].
+ * Requests that a class's labels or comments are changed. A successful response will be a [[Ontology]].
  *
  * @param classIri             the IRI of the property.
  * @param predicateToUpdate    `rdfs:label` or `rdfs:comment`.
@@ -42,7 +43,7 @@ final case class CanDeleteCardinalitiesFromClassRequestV2(
  * @param apiRequestID         the ID of the API request.
  */
 case class ChangeClassLabelsOrCommentsRequestV2(
-  classIri: ResourceClassIri,
+  classIri: ClassIri,
   predicateToUpdate: LabelOrComment,
   newObjects: Seq[LanguageTaggedStringLiteralV2],
   lastModificationDate: Instant,
@@ -58,14 +59,14 @@ case class ChangeClassLabelsOrCommentsRequestV2(
  * @param apiRequestID         the ID of the API request.
  */
 case class ChangePropertyGuiElementRequest(
-  propertyIri: KnoraIris.PropertyIri,
+  propertyIri: PropertyIri,
   newGuiObject: Schema.GuiObject,
   lastModificationDate: Instant,
   apiRequestID: UUID,
 )
 
 /**
- * Requests the creation of an empty ontology. A successful response will be a [[ReadOntologyV2]].
+ * Requests the creation of an empty ontology. A successful response will be a [[Ontology]].
  *
  * @param ontologyName   the name of the ontology to be created.
  * @param projectIri     the IRI of the project that the ontology will belong to.
@@ -82,32 +83,32 @@ case class CreateOntologyRequestV2(
 )
 
 /**
- * Requests the addition of a property to an ontology. A successful response will be a [[ReadOntologyV2]].
+ * Requests the addition of a property to an ontology. A successful response will be a [[Ontology]].
  *
- * @param propertyInfoContent  an [[PropertyInfoContentV2]] containing the property definition.
+ * @param propertyDefinition  a [[PropertyDefinition]] containing the property definition.
  * @param lastModificationDate the ontology's last modification date.
  * @param apiRequestID         the ID of the API request.
  */
 case class CreatePropertyRequestV2(
-  propertyInfoContent: PropertyInfoContentV2,
+  propertyDefinition: PropertyDefinition,
   lastModificationDate: Instant,
   apiRequestID: UUID,
 )
 
 /**
- * Requests the removal of a class's cardinalities. A successful response will be a [[ReadOntologyV2]].
+ * Requests the removal of a class's cardinalities. A successful response will be a [[Ontology]].
  *
- * @param classInfoContent     a [[ClassInfoContentV2]] containing the cardinalities to be removed.
+ * @param classDefinition     a [[ClassDefinition]] containing the cardinalities to be removed.
  * @param lastModificationDate the ontology's last modification date.
  * @param apiRequestID         the ID of the API request.
  */
 final case class DeleteCardinalitiesFromClassRequestV2(
-  classInfoContent: ClassInfoContentV2,
+  classDefinition: ClassDefinition,
   lastModificationDate: Instant,
   apiRequestID: UUID,
 )
 
-enum LabelOrComment {
+enum LabelOrComment derives CanEqual {
   case Label
   case Comment
 

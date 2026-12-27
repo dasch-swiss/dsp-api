@@ -35,12 +35,13 @@ import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo
 import org.knora.webapi.slice.admin.domain.service.KnoraUserRepo
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.service.IriConverter
-import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.access.AccessRequest.ChangeValueRights
 import org.knora.webapi.slice.resources.access.AccessRequest.CreateValue
 import org.knora.webapi.slice.resources.access.AccessRequest.DeleteValue
@@ -72,9 +73,8 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 final class ValuesResponderV2(
   iriConverter: IriConverter,
   iriService: IriService,
-  ontologyCacheHelpers: OntologyCacheHelpers,
-  ontologyRepo: OntologyRepo,
-  ontologyResponder: OntologyResponderV2,
+  entityInfoService: SmartIriEntityInfoService,
+  ontologyRepo: SmartIriOntologyRepo,
   permissionUtilADM: PermissionUtilADM,
   permissionsResponder: PermissionsResponder,
   resourceUtilV2: ResourceUtilV2,
@@ -104,7 +104,6 @@ final class ValuesResponderV2(
                             valueToCreate.propertyIri,
                             valueToCreate.valueContent.valueType,
                             "created",
-                            requestingUser,
                           )
       property    <- ZIO.fromEither(PropertyIri.from(valueToCreate.propertyIri)).mapError(BadRequestException.apply)
       permissions <- ZIO.foreach(valueToCreate.permissions)(permissionUtilADM.validatePermissions)
@@ -145,18 +144,13 @@ final class ValuesResponderV2(
              )
              .when(resource.resourceClassIri != valueToCreate.resourceClassIri.toOntologySchema(InternalSchema))
 
-      classInfoResponse <-
-        ontologyCacheHelpers.getClassDefinitionsFromOntologyV2(
-          classIris = Set(resource.resourceClassIri),
-          allLanguages = false,
-          requestingUser = grant.caller,
-        )
+      classInfos <- entityInfoService.getEntityInfos(classIris = Set(resource.resourceClassIri)).map(_.classInfoMap)
 
       // The resource class must have a cardinality for the submitted property.
       cardinalityInfo <-
         ZIO
           .fromOption(
-            classInfoResponse.classes
+            classInfos
               .get(resource.resourceClassIri)
               .flatMap(_.allCardinalities.get(submittedInternalPropertyIri)),
           )
@@ -442,7 +436,7 @@ final class ValuesResponderV2(
     apiRequestId: UUID,
   ): Task[UpdateValueResponseV2] =
     for {
-      adjustedProperty <- writableProperty(updateValue.propertyIri, updateValue.valueType, "updated", requestingUser)
+      adjustedProperty <- writableProperty(updateValue.propertyIri, updateValue.valueType, "updated")
       property         <- ZIO.fromEither(PropertyIri.from(updateValue.propertyIri)).mapError(BadRequestException.apply)
       response         <- updateValue match {
                     case content: UpdateValueContentV2 =>
@@ -499,17 +493,12 @@ final class ValuesResponderV2(
     propertyIri: SmartIri,
     valueType: SmartIri,
     verb: String,
-    requestingUser: User,
   ): Task[ReadPropertyInfoV2] =
     for {
       submittedInternalPropertyIri <- ZIO.attempt(propertyIri.toInternalSchema)
-      propertyInfoResponse         <- ontologyResponder.getPropertyDefinitionsFromOntologyV2(
-                                propertyIris = Set(submittedInternalPropertyIri),
-                                allLanguages = false,
-                                requestingUser = requestingUser,
-                              )
-      submittedPropertyInfo = propertyInfoResponse.properties(submittedInternalPropertyIri)
-      _                    <- {
+      propertyInfos                <- entityInfoService.getEntityInfos(propertyIris = Set(submittedInternalPropertyIri))
+      submittedPropertyInfo         = propertyInfos.propertyInfoMap(submittedInternalPropertyIri)
+      _                            <- {
         val msg =
           s"Invalid property <${submittedPropertyInfo.entityInfoContent.propertyIri.toComplexSchema}>." +
             s" Use a link value property to submit a link."
@@ -997,7 +986,7 @@ final class ValuesResponderV2(
           .when(value.valueContent.valueType != removal.valueTypeIri.toOntologySchema(InternalSchema))
       cardinalityInfo <-
         ontologyRepo
-          .findClassBy(resource.resourceClassIri.toInternalIri)
+          .findClassBy(ResourceClassIri.unsafeFrom(resource.resourceClassIri))
           .someOrFail(NotFoundException(s"Resource class not found: ${resource.resourceClassIri}"))
           .flatMap(c =>
             ZIO
@@ -1242,15 +1231,14 @@ final class ValuesResponderV2(
       // If we get a resource, we know the user has permission to view it.
       resource <- resourcePreviewResponse.toResource(linkValueContent.referredResourceIri)
 
-      // Ask the ontology responder whether the resource's class is a subclass of the link property's object class constraint.
-      subClassResponse <- ontologyResponder.checkSubClassV2(
-                            subClassIri = resource.resourceClassIri,
-                            superClassIri = objectClassConstraint,
-                          )
+      isSubClass <- entityInfoService.isSubClass(
+                      subClassIri = resource.resourceClassIri,
+                      superClassIri = objectClassConstraint,
+                    )
 
       // If it isn't, fail with an exception.
       _ <-
-        ZIO.when(!subClassResponse.isSubClass)(
+        ZIO.when(!isSubClass)(
           ZIO.fail(
             OntologyConstraintException(
               if (isDeleted(resource))
@@ -1278,14 +1266,14 @@ final class ValuesResponderV2(
     ZIO
       .unless(objectClassConstraint == valueContent.valueType) {
         for {
-          subClassResponse <- ontologyResponder.checkSubClassV2(
-                                subClassIri = valueContent.valueType,
-                                superClassIri = objectClassConstraint,
-                              )
+          isSubClass <- entityInfoService.isSubClass(
+                          subClassIri = valueContent.valueType,
+                          superClassIri = objectClassConstraint,
+                        )
 
           // If it isn't, fail with an exception.
           _ <-
-            ZIO.when(!subClassResponse.isSubClass) {
+            ZIO.when(!isSubClass) {
               ZIO.fail(
                 OntologyConstraintException(
                   s"A value of type <${valueContent.valueType}> cannot be the target of property <$propertyIri>, because it is not a member of class <$objectClassConstraint>",
@@ -1375,14 +1363,14 @@ final class ValuesResponderV2(
                                    targetSchema = ApiV2Complex,
                                    requestingUser = requestingUser,
                                  )
-      resource         <- resourcePreviewResponse.toResource(regionPreview.regionIri)
-      regionClass       = SmartIris.KnoraBase.Region
-      subClassResponse <- ontologyResponder.checkSubClassV2(
-                            subClassIri = resource.resourceClassIri.toOntologySchema(InternalSchema),
-                            superClassIri = regionClass,
-                          )
+      resource   <- resourcePreviewResponse.toResource(regionPreview.regionIri)
+      regionClass = SmartIris.KnoraBase.Region
+      isSubClass <- entityInfoService.isSubClass(
+                      subClassIri = resource.resourceClassIri.toOntologySchema(InternalSchema),
+                      superClassIri = regionClass,
+                    )
       _ <-
-        ZIO.when(!subClassResponse.isSubClass)(
+        ZIO.when(!isSubClass)(
           ZIO.fail(
             OntologyConstraintException(
               if (isDeleted(resource))

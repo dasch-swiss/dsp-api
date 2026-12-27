@@ -59,8 +59,8 @@ import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.SanitizedSpan
-import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.repo.GetResourcesByClassInProjectPrequery
 import org.knora.webapi.slice.resources.repo.SearchResultResourcesQuery
 import org.knora.webapi.slice.search.DataGraphs
@@ -359,7 +359,7 @@ final class SearchResponderV2Live(
   triplestore: TriplestoreService,
   fulltextBreadthGuard: FulltextBreadthGuard,
   constructResponseUtilV2: ConstructResponseUtilV2,
-  ontologyCacheHelpers: OntologyCacheHelpers,
+  entityInfoService: SmartIriEntityInfoService,
   queryTraverser: QueryTraverser,
   sparqlTransformerLive: OntologyInferencer,
   gravsearchTypeInspectionRunner: GravsearchTypeInspectionRunner,
@@ -367,7 +367,7 @@ final class SearchResponderV2Live(
   override protected val stringFormatter: StringFormatter,
   iriConverter: IriConverter,
   constructTransformer: ConstructTransformer,
-  ontologyRepo: OntologyRepo,
+  ontologyRepo: SmartIriOntologyRepo,
   projectDataGraphs: ProjectDataGraphs,
   override protected val tracing: Tracing,
 ) extends SearchResponderV2 {
@@ -1172,7 +1172,7 @@ final class SearchResponderV2Live(
 
     for {
       // Get information about the resource class, and about the ORDER BY property if specified.
-      entityInfoResponse <- ontologyCacheHelpers.getEntityInfoResponseV2(
+      entityInfoResponse <- entityInfoService.getEntityInfos(
                               classIris = Set(internalClassIri),
                               propertyIris = maybeInternalOrderByPropertyIri.toSet,
                             )
@@ -1212,8 +1212,8 @@ final class SearchResponderV2Live(
                                           // Get the value class that's the object of the knora-base:objectClassConstraint of the ORDER BY property.
                                           val orderByValueType: SmartIri =
                                             internalOrderByPropertyDef.entityInfoContent
-                                              .requireIriObject(
-                                                SmartIris.KnoraBase.ObjectClassConstraint,
+                                              .getIriObject(SmartIris.KnoraBase.ObjectClassConstraint)
+                                              .getOrElse(
                                                 throw InconsistentRepositoryDataException(
                                                   s"Property <$internalOrderByPropertyIri> has no knora-base:objectClassConstraint",
                                                 ),
@@ -1876,7 +1876,7 @@ object SearchResponderV2Live {
    * back to an unscoped search.
    */
   def withSearchScope[A](
-    ontologyRepo: OntologyRepo,
+    ontologyRepo: SmartIriOntologyRepo,
     port: ProjectDataGraphs,
     limitToProject: Option[ProjectIri],
     limitToResourceClass: Option[ResourceClassIri],
@@ -1909,7 +1909,7 @@ object SearchResponderV2Live {
    * [[LuceneScopeInference.combine]].
    */
   def deriveLuceneScope(
-    ontologyRepo: OntologyRepo,
+    ontologyRepo: SmartIriOntologyRepo,
     port: ProjectDataGraphs,
     limitToProject: Option[ProjectIri],
     constructClause: ConstructClause,
@@ -1937,7 +1937,7 @@ object SearchResponderV2Live {
    * a project's class lies in that project's data graph: creating a resource with a class of another project's
    * ontology is refused (`CreateResourceV2Handler`).
    */
-  def classProject(ontologyRepo: OntologyRepo, classIri: SmartIri): Task[Option[ProjectIri]] =
+  def classProject(ontologyRepo: SmartIriOntologyRepo, classIri: SmartIri): Task[Option[ProjectIri]] =
     if (!classIri.isKnoraEntityIri || classIri.isKnoraBuiltInDefinitionIri)
       ZIO.none
     else

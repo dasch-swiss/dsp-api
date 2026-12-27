@@ -36,7 +36,6 @@ import org.knora.webapi.slice.api.v3.Forbidden
 import org.knora.webapi.slice.api.v3.V3ErrorCode
 import org.knora.webapi.slice.api.v3.V3ErrorInfo
 import org.knora.webapi.slice.common.domain.ServiceName
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.OtelSetup
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoInMemory
 import org.knora.webapi.slice.security.ExportCaller
@@ -488,7 +487,6 @@ class V3ProjectsRestServiceSpec extends ZIOSpecDefault {
     KnoraProjectRepoInMemory.layer,
     LicenseRepo.layer,
     OntologyRepoInMemory.emptyLayer,
-    IriConverter.layer,
     TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     OtelSetup.stdOut,

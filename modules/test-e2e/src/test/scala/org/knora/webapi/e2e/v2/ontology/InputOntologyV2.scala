@@ -64,33 +64,15 @@ enum InputOntologyParsingModeV2 {
  * @param classes          information about classes in the ontology.
  * @param properties       information about properties in the ontology.
  * @param individuals      information about OWL named individuals in the ontology.
+ * @param datatypes        the datatypes that classes of the ontology define.
  */
 case class InputOntologyV2(
   ontologyMetadata: OntologyMetadataV2,
   classes: Map[SmartIri, ClassInfoContentV2] = Map.empty[SmartIri, ClassInfoContentV2],
   properties: Map[SmartIri, PropertyInfoContentV2] = Map.empty[SmartIri, PropertyInfoContentV2],
   individuals: Map[SmartIri, IndividualInfoContentV2] = Map.empty[SmartIri, IndividualInfoContentV2],
+  datatypes: Map[SmartIri, DatatypeInfoV2] = Map.empty,
 ) {
-
-  /**
-   * Converts this [[InputOntologyV2]] to the specified Knora API v2 schema.
-   *
-   * @param targetSchema the target schema.
-   * @return the converted [[InputOntologyV2]].
-   */
-  def toOntologySchema(targetSchema: ApiV2Schema): InputOntologyV2 =
-    InputOntologyV2(
-      ontologyMetadata = ontologyMetadata.toOntologySchema(targetSchema),
-      classes = classes.map { case (classIri, classInfoContent) =>
-        classIri.toOntologySchema(targetSchema) -> classInfoContent.toOntologySchema(targetSchema)
-      },
-      properties = properties.map { case (propertyIri, propertyInfoContent) =>
-        propertyIri.toOntologySchema(targetSchema) -> propertyInfoContent.toOntologySchema(targetSchema)
-      },
-      individuals = individuals.map { case (individualIri, individualInfoContent) =>
-        individualIri.toOntologySchema(targetSchema) -> individualInfoContent.toOntologySchema(targetSchema)
-      },
-    )
 
   /**
    * Undoes the SPARQL-escaping of predicate objects. This method is meant to be used in tests after an update, when the
@@ -102,18 +84,33 @@ case class InputOntologyV2(
    */
   def unescape: InputOntologyV2 =
     InputOntologyV2(
-      ontologyMetadata = ontologyMetadata.unescape,
+      ontologyMetadata = ontologyMetadata.copy(
+        label = ontologyMetadata.label.map(Iri.fromSparqlEncodedString),
+        comment = ontologyMetadata.comment.map(s => NonEmptyString.unsafeFrom(Iri.fromSparqlEncodedString(s.value))),
+      ),
       classes = classes.map { case (classIri, classDef) =>
-        classIri -> classDef.unescape
+        classIri -> classDef.copy(predicates = unescape(classDef.predicates))
       },
       properties = properties.map { case (propertyIri, propertyDef) =>
-        propertyIri -> propertyDef.unescape
+        propertyIri -> propertyDef.copy(predicates = unescape(propertyDef.predicates))
       },
       individuals = individuals.map { case (individualIri, individualDef) =>
-        individualIri -> individualDef.unescape
+        individualIri -> individualDef.copy(predicates = unescape(individualDef.predicates))
       },
+      datatypes = datatypes,
     )
+
+  private def unescape(predicates: Map[SmartIri, PredicateInfoV2]): Map[SmartIri, PredicateInfoV2] =
+    predicates.map { (predicateIri, predicateInfo) =>
+      predicateIri -> predicateInfo.copy(objects = predicateInfo.objects.map {
+        case LanguageTaggedStringLiteralV2(str, lang) => StringLiteralV2.from(Iri.fromSparqlEncodedString(str), lang)
+        case PlainStringLiteralV2(str)                => PlainStringLiteralV2(Iri.fromSparqlEncodedString(str))
+        case other                                    => other
+      })
+    }
 }
+
+final case class DatatypeInfoV2(onDatatype: SmartIri, pattern: Option[String] = None)
 
 /**
  * Processes JSON-LD received either from the client or from the API server. This is intended to support
@@ -194,6 +191,13 @@ object InputOntologyV2 {
             classInfoContent.classIri -> classInfoContent
         }.toMap
 
+        val datatypes: Map[SmartIri, DatatypeInfoV2] = entitiesWithTypes.collect {
+          case (jsonLDObj, entityType) if OntologyConstants.ClassTypes.contains(entityType.toString) =>
+            ClassInfoContentV2Builder
+              .datatypeFromJsonLDObject(jsonLDObj)
+              .map(jsonLDObj.requireStringWithValidation(JsonLDKeywords.ID, stringFormatter.toSmartIriWithErr) -> _)
+        }.flatten.toMap
+
         val properties: Map[SmartIri, PropertyInfoContentV2] = entitiesWithTypes.collect {
           case (jsonLDObj, entityType) if OntologyConstants.PropertyTypes.contains(entityType.toString) =>
             val propertyInfoContent = PropertyInfoContentV2Builder.fromJsonLDObject(jsonLDObj, parsingMode)
@@ -226,6 +230,7 @@ object InputOntologyV2 {
           classes = classes,
           properties = properties,
           individuals = individuals,
+          datatypes = datatypes,
         )
 
       case None =>
@@ -238,6 +243,18 @@ object InputOntologyV2 {
    * Can read a [[ClassInfoContentV2]] from JSON-LD.
    */
   object ClassInfoContentV2Builder {
+
+    def datatypeFromJsonLDObject(jsonLDClassDef: JsonLDObject): Option[DatatypeInfoV2] =
+      jsonLDClassDef.maybeIriInObject(OntologyConstants.Owl.OnDatatype, stringFormatter.toSmartIriWithErr).map {
+        (onDatatype: SmartIri) =>
+          val pattern: Option[String] = jsonLDClassDef
+            .getObject(OntologyConstants.Owl.WithRestrictions)
+            .fold(e => throw BadRequestException(e), identity)
+            .map(
+              _.getRequiredString(OntologyConstants.Xsd.Pattern).fold(msg => throw BadRequestException(msg), identity),
+            )
+          DatatypeInfoV2(onDatatype, pattern)
+      }
 
     // The predicates that are allowed in a class definition that is read from JSON-LD representing client input.
     private val AllowedJsonLDClassPredicatesInClientInput = Set(
@@ -397,22 +414,8 @@ object InputOntologyV2 {
           case None => (Set.empty[SmartIri], Map.empty[SmartIri, KnoraCardinalityInfo])
         }
 
-      // If this is a custom datatype, get its definition.
-      val datatypeInfo: Option[DatatypeInfoV2] =
-        jsonLDClassDef.maybeIriInObject(OntologyConstants.Owl.OnDatatype, stringFormatter.toSmartIriWithErr).map {
-          (onDatatype: SmartIri) =>
-            val pattern: Option[String] = jsonLDClassDef
-              .getObject(OntologyConstants.Owl.WithRestrictions)
-              .fold(e => throw BadRequestException(e), identity)
-              .map(
-                _.getRequiredString(OntologyConstants.Xsd.Pattern).fold(msg => throw BadRequestException(msg), identity),
-              )
-            DatatypeInfoV2(onDatatype, pattern)
-        }
-
       ClassInfoContentV2(
         classIri = classIri,
-        datatypeInfo = datatypeInfo,
         predicates = predicatesFromJsonLDObject(filteredClassDef),
         directCardinalities = directCardinalities,
         subClassOf = subClassOf,

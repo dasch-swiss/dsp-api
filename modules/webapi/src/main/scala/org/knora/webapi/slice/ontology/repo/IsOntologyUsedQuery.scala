@@ -5,18 +5,23 @@
 
 package org.knora.webapi.slice.ontology.repo
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.DefinitionIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
 object IsOntologyUsedQuery {
 
   def build(
-    ontologyNamedGraphIri: SmartIri,
-    classIris: Set[SmartIri],
-    propertyIris: Set[SmartIri],
+    ontologyIri: OntologyIri,
+    classIris: Set[ClassIri],
+    propertyIris: Set[PropertyIri],
   ): Select = {
-    val ontologyGraph = internalIri(ontologyNamedGraphIri)
+    val ontologyGraph = internalIri(ontologyIri)
     val usages        =
       propertyIris.toList.map(internalIri).flatMap { property =>
         List(sparql"?s $property ?o .", referencedInOtherOntology(property, ontologyGraph))
@@ -42,5 +47,5 @@ object IsOntologyUsedQuery {
              |}
              |FILTER(?g != $ontologyGraph)"""
 
-  private def internalIri(iri: SmartIri): Iri = Iri.unsafeFrom(iri.toInternalSchema.toIri)
+  private def internalIri(iri: DefinitionIri): Iri = Iri.unsafeFrom(iri.value)
 }

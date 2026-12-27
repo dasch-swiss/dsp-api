@@ -18,28 +18,26 @@ import java.util.UUID
 import scala.collection.immutable.Seq
 import scala.jdk.CollectionConverters.*
 import scala.language.implicitConversions
+import scala.language.strictEquality
 
 import dsp.constants.SalsahGui
 import dsp.valueobjects.Schema.GuiObject
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.store.triplestoremessages.BooleanLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.LanguageTaggedStringLiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.OntologyLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
-import org.knora.webapi.messages.v2.responder.ontologymessages.PredicateInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.PropertyInfoContentV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.LanguageCode
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.DefinitionRef
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.common.jena.DatasetOps
 import org.knora.webapi.slice.common.jena.DatasetOps.*
 import org.knora.webapi.slice.common.jena.JenaConversions.given_Conversion_String_Property
@@ -47,12 +45,20 @@ import org.knora.webapi.slice.common.jena.ModelOps
 import org.knora.webapi.slice.common.jena.ModelOps.*
 import org.knora.webapi.slice.common.jena.ResourceOps.*
 import org.knora.webapi.slice.common.jena.StatementOps.*
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.IriObject
+import org.knora.webapi.slice.ontology.domain.model.Predicate
+import org.knora.webapi.slice.ontology.domain.model.PredicateObject
+import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 
-final class OntologyV2RequestParser(iriConverter: IriConverter) {
+final class OntologyV2RequestParser(iris: RequestIris, converter: DefinitionIriConverter) {
 
-  private final case class OntologyMetadata(
+  private def show(iri: DefinitionRef): String = converter.write(iri, ApiV2Complex).value
+
+  private final case class RequestedOntology(
     ontologyIri: OntologyIri,
     label: Option[String],
     comment: Option[NonEmptyString],
@@ -65,7 +71,7 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
   ): IO[String, ChangeOntologyMetadataRequestV2] = ZIO.scoped {
     for {
       model <- ModelOps.fromJsonLd(jsonLd)
-      meta  <- extractOntologyMetadata(model)
+      meta  <- extractRequestedOntology(model)
     } yield ChangeOntologyMetadataRequestV2(
       meta.ontologyIri,
       meta.label,
@@ -75,14 +81,14 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
     )
   }
 
-  private def extractOntologyMetadata(m: Model): ZIO[Scope, String, OntologyMetadata] =
+  private def extractRequestedOntology(m: Model): ZIO[Scope, String, RequestedOntology] =
     for {
       r                    <- ZIO.fromEither(m.singleRootResource)
       ontologyIri          <- uriAsOntologyIri(r)
       label                <- ZIO.fromEither(r.objectStringOption(RDFS.label))
       comment              <- ZIO.fromEither(ontologyRdfsComment(r))
       lastModificationDate <- ZIO.fromEither(r.objectInstant(KA.LastModificationDate))
-    } yield OntologyMetadata(ontologyIri, label, comment, lastModificationDate)
+    } yield RequestedOntology(ontologyIri, label, comment, lastModificationDate)
 
   private def ontologyRdfsComment(r: Resource): Either[String, Option[NonEmptyString]] = r
     .objectStringOption(RDFS.comment, s => NonEmptyString.from(s).left.map(_ => "Ontology comment may not be empty"))
@@ -90,8 +96,7 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
   private def uriAsOntologyIri(r: Resource): ZIO[Scope, String, OntologyIri] = ZIO
     .fromOption(r.uri)
     .orElseFail("No IRI found")
-    .flatMap(iriConverter.asSmartIri(_).mapError(_.getMessage))
-    .flatMap(sIri => ZIO.fromEither(OntologyIri.fromApiV2Complex(sIri)))
+    .flatMap(iri => ZIO.fromEither(iris.complexOntology(iri)))
 
   def createOntologyRequestV2(
     jsonLd: String,
@@ -121,14 +126,14 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
     ZIO.scoped {
       for {
         ds        <- DatasetOps.fromJsonLd(jsonLd)
-        meta      <- extractOntologyMetadata(ds.defaultModel)
+        meta      <- extractRequestedOntology(ds.defaultModel)
         classInfo <- extractClassInfo(ds, meta)
         _         <-
           ZIO
             .fail(
-              s"Ontology for class '${classInfo.classIri.toString}' does not match ontology ${meta.ontologyIri.toString}",
+              s"Ontology for class '${classInfo.classIri.shortName}' does not match ontology ${meta.ontologyIri.shortName}",
             )
-            .unless(meta.ontologyIri.smartIri == classInfo.classIri.getOntologyFromEntity)
+            .unless(meta.ontologyIri == classInfo.classIri.ontologyIri)
       } yield CreateClassRequestV2(
         classInfo,
         meta.lastModificationDate,
@@ -136,21 +141,20 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
       )
     }
 
-  private def extractClassInfo(ds: Dataset, meta: OntologyMetadata): ZIO[Scope, String, ClassInfoContentV2] =
+  private def extractClassInfo(ds: Dataset, meta: RequestedOntology): ZIO[Scope, String, ClassDefinition] =
     for {
-      classModel    <- ZIO.fromOption(ds.namedModel(meta.ontologyIri.toString)).orElseFail("No class definition found")
+      classModel    <- ZIO.fromOption(ds.namedModel(show(meta.ontologyIri))).orElseFail("No class definition found")
       r             <- ZIO.fromEither(classModel.singleRootResource)
       classIri      <- extractClassIri(r)
       predicates    <- extractPredicates(r)
       cardinalities <- extractCardinalities(r)
-      datatypeInfo   = None
-      subClasses    <- extractSubClasses(r).map(_.map(_.smartIri))
-    } yield ClassInfoContentV2(classIri.smartIri, predicates, cardinalities, datatypeInfo, subClasses, ApiV2Complex)
+      subClasses    <- extractSubClasses(r)
+    } yield ClassDefinition(classIri, predicates, cardinalities, subClasses)
 
-  private def extractClassIri(r: Resource): ZIO[Scope, String, ResourceClassIri] =
-    ZIO.fromOption(r.uri).orElseFail("No class IRI found").flatMap(iriConverter.asResourceClassIriApiV2Complex)
+  private def extractClassIri(r: Resource): ZIO[Scope, String, ClassIri] =
+    ZIO.fromOption(r.uri).orElseFail("No class IRI found").flatMap(iri => ZIO.fromEither(iris.complexClass(iri)))
 
-  private def extractPredicates(r: Resource): ZIO[Scope, String, Map[SmartIri, PredicateInfoV2]] =
+  private def extractPredicates(r: Resource): ZIO[Scope, String, Map[PropertyRef, Predicate]] =
     val propertyIter: Map[String, List[Statement]] = r
       .listProperties()
       .asScala
@@ -164,15 +168,16 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
   private def extractPredicateInfo(
     iri: String,
     stmts: List[Statement],
-  ): ZIO[Scope, String, (SmartIri, PredicateInfoV2)] =
+  ): ZIO[Scope, String, (PropertyRef, Predicate)] =
     for {
-      propertyIri <- iriConverter.asSmartIri(iri).mapError(_.getMessage)
-      objects     <- ZIO.foreach(stmts)(asOntologyLiteralV2)
-    } yield (propertyIri, PredicateInfoV2(propertyIri, objects))
+      propertyIri <- ZIO.fromEither(iris.propertyRef(iri))
+      objects     <- ZIO.foreach(stmts)(asPredicateObject(propertyIri, _))
+    } yield (propertyIri, Predicate(propertyIri, objects))
 
-  private def asOntologyLiteralV2(stmt: Statement): ZIO[Scope, String, OntologyLiteralV2] =
+  private def asPredicateObject(predicateIri: PropertyRef, stmt: Statement): ZIO[Scope, String, PredicateObject] =
     stmt.getObject match
-      case res: Resource    => iriConverter.asSmartIri(res.getURI).mapBoth(_.getMessage, SmartIriLiteralV2.apply)
+      case res: Resource =>
+        ZIO.fromEither(iris.classRef(res.getURI).flatMap(ref => Predicate.iriObject(predicateIri, ref.value)))
       case literal: Literal =>
         literal.getValue match
           case str: String =>
@@ -183,12 +188,12 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
           case b: java.lang.Boolean => ZIO.succeed(BooleanLiteralV2(b))
           case _                    => ZIO.fail(s"Unsupported literal type: ${literal.getValue.getClass}")
 
-  private def extractSubClasses(r: Resource): ZIO[Scope, String, Set[ResourceClassIri]] = {
+  private def extractSubClasses(r: Resource): ZIO[Scope, String, Set[ClassRef]] = {
     val subclasses: Set[String] = r.listProperties(RDFS.subClassOf).asScala.flatMap(_.objectAsUri.toOption).toSet
-    ZIO.foreach(subclasses)(iriConverter.asResourceClassIri)
+    ZIO.foreach(subclasses)(iri => ZIO.fromEither(iris.classRef(iri)))
   }
 
-  private def extractCardinalities(r: Resource): ZIO[Scope, String, Map[SmartIri, KnoraCardinalityInfo]] = {
+  private def extractCardinalities(r: Resource): ZIO[Scope, String, Map[PropertyRef, KnoraCardinalityInfo]] = {
     val cardinalities: Either[String, Map[String, KnoraCardinalityInfo]] =
       r.listProperties(RDFS.subClassOf)
         .asScala
@@ -213,7 +218,7 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
 
     ZIO
       .fromEither(cardinalities)
-      .flatMap(ZIO.foreach(_) { case (key, value) => iriConverter.asPropertyIri(key).map(p => (p.smartIri, value)) })
+      .flatMap(ZIO.foreach(_) { case (key, value) => ZIO.fromEither(iris.propertyRef(key)).map(_ -> value) })
   }
 
   private def asKnoraCardinalityResource(stmt: Statement): Option[Resource] =
@@ -244,14 +249,15 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
     ZIO.scoped {
       for {
         ds        <- DatasetOps.fromJsonLd(jsonLd)
-        meta      <- extractOntologyMetadata(ds.defaultModel)
+        meta      <- extractRequestedOntology(ds.defaultModel)
         classInfo <- extractClassInfo(ds, meta)
-        classIri  <- ZIO.fromEither(ResourceClassIri.fromApiV2Complex(classInfo.classIri))
+        classIri   = classInfo.classIri
         preds      = classInfo.predicates.filter { case (iri, _) =>
-                  iri.toIri == RDFS.label.toString || iri.toIri == RDFS.comment.toString
+                  iri == KnownIris.Rdfs.Label || iri == KnownIris.Rdfs.Comment
                 }
-        _              <- ZIO.fail(s"Class '${classIri.toString}' does not have any updates").unless(preds.nonEmpty)
-        _              <- ZIO.fail(s"Class '$classIri may only label or comment to update").unless(preds.size == 1)
+        _ <- ZIO.fail(s"Class '${classIri.shortName}' does not have any updates").unless(preds.nonEmpty)
+        _ <-
+          ZIO.fail(s"Class '${classIri.shortName}' may only have a label or comment to update").unless(preds.size == 1)
         labelOrComment <- ZIO
                             .fromOption(LabelOrComment.fromString(preds.keys.head.toString))
                             .orElseFail(s"Invalid predicate: ${preds.keys.head}")
@@ -309,13 +315,13 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
   private def constructClassRelatedRequest[A](
     jsonLd: String,
     apiRequestId: UUID,
-    f: (ClassInfoContentV2, Instant, UUID) => A,
-    checkConstraints: (OntologyMetadata, ClassInfoContentV2) => IO[String, Unit] = (_, _) => ZIO.unit,
+    f: (ClassDefinition, Instant, UUID) => A,
+    checkConstraints: (RequestedOntology, ClassDefinition) => IO[String, Unit] = (_, _) => ZIO.unit,
   ): IO[String, A] =
     ZIO.scoped {
       for {
         ds        <- DatasetOps.fromJsonLd(jsonLd)
-        meta      <- extractOntologyMetadata(ds.defaultModel)
+        meta      <- extractRequestedOntology(ds.defaultModel)
         classInfo <- extractClassInfo(ds, meta)
         _         <- checkConstraints(meta, classInfo)
       } yield f(classInfo, meta.lastModificationDate, apiRequestId)
@@ -325,9 +331,10 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
     ZIO.scoped {
       for {
         ds           <- DatasetOps.fromJsonLd(jsonLd)
-        meta         <- extractOntologyMetadata(ds.defaultModel)
-        propertyInfo <- extractPropertyInfo(ds, meta)
-        guiObject    <- sanityCheckCreate(propertyInfo)
+        meta         <- extractRequestedOntology(ds.defaultModel)
+        r            <- extractPropertyResource(ds, meta)
+        propertyInfo <- extractPropertyInfo(r)
+        guiObject    <- sanityCheckCreate(r, propertyInfo)
       } yield CreatePropertyRequestV2(
         withGuiAttributes(propertyInfo, guiObject),
         meta.lastModificationDate,
@@ -335,90 +342,87 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
       )
     }
 
-  private def withGuiAttributes(propertyInfo: PropertyInfoContentV2, guiObject: GuiObject): PropertyInfoContentV2 = {
+  private def withGuiAttributes(propertyInfo: PropertyDefinition, guiObject: GuiObject): PropertyDefinition = {
     val attributes = guiObject.guiAttributes.toSeq.map(attribute => StringLiteralV2.from(attribute.value))
-    val predicate  = SmartIris.SalsahGui.External.GuiAttribute
+    val predicate  = KnownIris.SalsahGui.GuiAttribute
     propertyInfo.copy(predicates =
       propertyInfo.predicates - predicate ++
-        Option.when(attributes.nonEmpty)(predicate -> PredicateInfoV2(predicate, attributes)),
+        Option.when(attributes.nonEmpty)(predicate -> Predicate(predicate, attributes)),
     )
   }
 
-  private def extractPropertyInfo(ds: Dataset, meta: OntologyMetadata): ZIO[Scope, String, PropertyInfoContentV2] =
+  private def extractPropertyResource(ds: Dataset, meta: RequestedOntology): ZIO[Scope, String, Resource] =
+    ZIO
+      .fromOption(ds.namedModel(show(meta.ontologyIri)))
+      .orElseFail("No property definition found")
+      .flatMap(model => ZIO.fromEither(model.singleRootResource))
+
+  private def extractPropertyInfo(r: Resource): ZIO[Scope, String, PropertyDefinition] =
     for {
-      classModel    <- ZIO.fromOption(ds.namedModel(meta.ontologyIri.toString)).orElseFail("No property definition found")
-      r             <- ZIO.fromEither(classModel.singleRootResource)
       propertyIri   <- extractPropertyIri(r)
       predicates    <- extractPredicates(r)
-      subPropertyOf <- extractSubPropertyOf(r).map(_.map(_.smartIri))
-
-      propertyInfo = PropertyInfoContentV2(propertyIri.smartIri, predicates, subPropertyOf, ApiV2Complex)
-    } yield propertyInfo
+      subPropertyOf <- extractSubPropertyOf(r)
+    } yield PropertyDefinition(propertyIri, predicates, subPropertyOf)
 
   private def extractPropertyIri(r: Resource): ZIO[Scope, String, PropertyIri] =
-    ZIO.fromOption(r.uri).orElseFail("No property IRI found").flatMap(iriConverter.asPropertyIriApiV2Complex)
+    ZIO.fromOption(r.uri).orElseFail("No property IRI found").flatMap(iri => ZIO.fromEither(iris.complexProperty(iri)))
 
-  private def extractSubPropertyOf(r: Resource): ZIO[Scope, String, Set[ResourceClassIri]] = {
-    val subclasses: Set[String] = r.listProperties(RDFS.subPropertyOf).asScala.flatMap(_.objectAsUri.toOption).toSet
-    ZIO.foreach(subclasses)(iriConverter.asResourceClassIri)
+  private def extractSubPropertyOf(r: Resource): ZIO[Scope, String, Set[PropertyRef]] = {
+    val superProperties: Set[String] =
+      r.listProperties(RDFS.subPropertyOf).asScala.flatMap(_.objectAsUri.toOption).toSet
+    ZIO.foreach(superProperties)(iri => ZIO.fromEither(iris.propertyRef(iri)))
   }
 
-  private def sanityCheckCreate(propertyInfo: PropertyInfoContentV2): ZIO[Scope, String, GuiObject] = for {
+  private def sanityCheckCreate(r: Resource, propertyInfo: PropertyDefinition): ZIO[Scope, String, GuiObject] = for {
     _ <- ZIO.fail("No predicates found").when(propertyInfo.predicates.isEmpty)
 
-    isPropertyIri    = Validation.fromEither(PropertyIri.from(propertyInfo.propertyIri))
     validSubjectType =
-      propertyInfo.getIriObject(SmartIris.KnoraApiV2Complex.SubjectType) match
+      singleUri(r, KA.SubjectType) match
         case None    => Validation.succeed(None)
         case Some(t) => isApiV2ComplexEntityIri(t, "Invalid knora-api:subjectType").map(Some(_))
     hasObjectType =
-      propertyInfo.getIriObject(SmartIris.KnoraApiV2Complex.ObjectType) match
+      singleUri(r, KA.ObjectType) match
         case None    => Validation.fail("Missing knora-api:objectType")
         case Some(t) => isApiV2ComplexEntityIri(t, "Invalid knora-api:objectType")
     subPropertyOfNotEmpty =
       propertyInfo.subPropertyOf match
         case set if set.isEmpty => Validation.fail("SuperProperties cannot be empty")
         case _                  => Validation.succeed(())
-    subjectClassConstraintIsIri =
-      propertyInfo.predicates.get(SmartIris.KnoraBase.SubjectClassConstraint) match
-        case None             => Validation.succeed(())
-        case Some(predicates) => ensureSingleIri(predicates.objects, "knora-base:subjectClassConstraint")
     labelsAreValid =
-      propertyInfo.predicates.get(SmartIris.Rdfs.Label) match
+      propertyInfo.predicates.get(KnownIris.Rdfs.Label) match
         case None       => Validation.fail("Missing rdfs:label")
         case Some(info) => ensureOnlyStringLiteralsWithLanguage(info.objects, "rdfs:label")
     commentIsValid =
-      propertyInfo.predicates.get(SmartIris.Rdfs.Comment) match
+      propertyInfo.predicates.get(KnownIris.Rdfs.Comment) match
         case None       => Validation.succeed(())
         case Some(info) => ensureOnlyStringLiteralsWithLanguage(info.objects, "rdfs:comment")
-    guiObjectValid = ensureValidGuiObject(propertyInfo.predicates)
+    guiObjectValid = ensureValidGuiObject(r, propertyInfo.predicates)
 
     guiObject <- Validation
                    .validate(
-                     isPropertyIri,
                      validSubjectType,
                      hasObjectType,
                      subPropertyOfNotEmpty,
-                     subjectClassConstraintIsIri,
                      labelsAreValid,
                      commentIsValid,
                      guiObjectValid,
                    )
-                   .map(_._8)
+                   .map(_._6)
                    .toZIO
   } yield guiObject
 
-  private def isApiV2ComplexEntityIri(s: SmartIri, failMsg: String): Validation[String, SmartIri] =
-    if s.isKnoraApiV2EntityIri && s.isApiV2ComplexSchema then Validation.succeed(s)
-    else Validation.fail(s"$failMsg: ${s.toComplexSchema.toIri}")
+  private def singleUri(r: Resource, property: String): Option[String] =
+    r.listProperties(property).asScala.toList match
+      case List(stmt) => stmt.objectAsUri.toOption
+      case _          => None
 
-  private def ensureSingleIri(literals: Seq[OntologyLiteralV2], prop: String): Validation[String, SmartIri] =
-    literals match
-      case Seq(SmartIriLiteralV2(iri)) => Validation.succeed(iri)
-      case _                           => Validation.fail(s"$prop: Expected single IRI, got: ${literals.mkString(", ")}")
+  private def isApiV2ComplexEntityIri(iri: String, failMsg: String): Validation[String, Unit] =
+    iris.complexClass(iri) match
+      case Right(_) => Validation.succeed(())
+      case Left(_)  => Validation.fail(s"$failMsg: ${iris.classRef(iri).fold(_ => iri, _.shortName)}")
 
   private def ensureOnlyStringLiteralsWithLanguage(
-    literals: Seq[OntologyLiteralV2],
+    literals: Seq[PredicateObject],
     prop: String,
   ): Validation[String, Seq[LanguageTaggedStringLiteralV2]] =
     ensureOnlyStringLiterals(literals, prop).flatMap(ensureOnlyLanguageTaggedStringLiterals)
@@ -431,7 +435,7 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
       case withoutLang => Validation.fail(s"String literals without language: ${withoutLang.mkString(", ")}")
 
   private def ensureOnlyStringLiterals(
-    literals: Seq[OntologyLiteralV2],
+    literals: Seq[PredicateObject],
     prop: String,
   ): Validation[String, Seq[StringLiteralV2]] = {
     val nonStringLiterals = literals.filter(pred => !pred.isInstanceOf[StringLiteralV2])
@@ -440,26 +444,27 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
   }
 
   private def ensureValidGuiObject(
-    predicates: Map[SmartIri, PredicateInfoV2],
+    r: Resource,
+    predicates: Map[PropertyRef, Predicate],
   ): Validation[String, GuiObject] = {
-    val guiElement    = predicates.get(SmartIris.SalsahGui.External.GuiElementProp)
+    val guiElement    = predicates.get(KnownIris.SalsahGui.GuiElementProp)
     val guiElementVal = guiElement match
       case None       => Validation.succeed(())
       case Some(info) =>
         info.objects.head match
-          case _: SmartIriLiteralV2 => Validation.succeed(())
-          case other                => Validation.fail(s"Unexpected object for salsah-gui:guiElement: $other")
+          case _: IriObject => Validation.succeed(())
+          case other        => Validation.fail(s"Unexpected object for salsah-gui:guiElement: $other")
 
-    val guiAttributes   = predicates.get(SmartIris.SalsahGui.External.GuiAttribute).map(_.objects).getOrElse(Seq.empty)
+    val guiAttributes   = predicates.get(KnownIris.SalsahGui.GuiAttribute).map(_.objects).getOrElse(Seq.empty)
     val guiAttributeVal = ensureOnlyStringLiterals(guiAttributes, "salsah-gui:guiAttribute")
 
     val guiAttrStr    = guiAttributes.collect { case sl: StringLiteralV2 => sl.value }.toSet
     val guiElementStr =
-      guiElement.flatMap(_.objects.headOption).collect { case SmartIriLiteralV2(value) => value.toInternalSchema.toIri }
+      guiElement.flatMap(_.objects.headOption).collect { case IriObject(iri) => iri.value }
     val validGui   = GuiObject.makeFromStrings(guiAttrStr, guiElementStr).mapError(_.getMessage)
     val noInternal = Validation
-      .fromPredicateWith("Unexpected internal salsah-gui predicate")(predicates)(
-        _.keySet.intersect(Set(SmartIris.SalsahGui.GuiElementProp, SmartIris.SalsahGui.GuiAttribute)).isEmpty,
+      .fromPredicateWith("Unexpected internal salsah-gui predicate")(r)(it =>
+        !List(SalsahGui.GuiElementProp, SalsahGui.GuiAttribute).exists(it.hasProperty(_)),
       )
     Validation.validate(guiElementVal, guiAttributeVal, noInternal, validGui).map { case (_, _, _, gui) => gui }
   }
@@ -470,13 +475,13 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
   ): IO[String, ChangePropertyGuiElementRequest] = ZIO.scoped {
     for {
       ds           <- DatasetOps.fromJsonLd(jsonLd)
-      meta         <- extractOntologyMetadata(ds.defaultModel)
-      propertyInfo <- extractPropertyInfo(ds, meta)
-      propertyIri  <- ZIO.fromEither(PropertyIri.from(propertyInfo.propertyIri))
+      meta         <- extractRequestedOntology(ds.defaultModel)
+      r            <- extractPropertyResource(ds, meta)
+      propertyInfo <- extractPropertyInfo(r)
 
-      guiElement          <- ensureValidGuiObject(propertyInfo.predicates).toZIO
+      guiElement          <- ensureValidGuiObject(r, propertyInfo.predicates).toZIO
       lastModificationDate = meta.lastModificationDate
-    } yield ChangePropertyGuiElementRequest(propertyIri, guiElement, lastModificationDate, apiRequestId)
+    } yield ChangePropertyGuiElementRequest(propertyInfo.propertyIri, guiElement, lastModificationDate, apiRequestId)
   }
 
   def changePropertyLabelsOrCommentsRequestV2(
@@ -485,14 +490,13 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
   ): IO[String, ChangePropertyLabelsOrCommentsRequestV2] = ZIO.scoped {
     for {
       ds                          <- DatasetOps.fromJsonLd(jsonLd)
-      meta                        <- extractOntologyMetadata(ds.defaultModel)
-      propertyInfo                <- extractPropertyInfo(ds, meta)
-      propertyIri                 <- ZIO.fromEither(PropertyIri.from(propertyInfo.propertyIri))
+      meta                        <- extractRequestedOntology(ds.defaultModel)
+      propertyInfo                <- extractPropertyResource(ds, meta).flatMap(extractPropertyInfo)
       what                        <- labelOrComment(propertyInfo.predicates).toZIO
       (labelOrComment, newObjects) = what
       newValues                   <- ensureOnlyLanguageTaggedStringLiterals(newObjects).toZIO
     } yield ChangePropertyLabelsOrCommentsRequestV2(
-      propertyIri,
+      propertyInfo.propertyIri,
       labelOrComment,
       newValues,
       meta.lastModificationDate,
@@ -501,9 +505,9 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
   }
 
   private def labelOrComment(
-    predicates: Map[SmartIri, PredicateInfoV2],
+    predicates: Map[PropertyRef, Predicate],
   ): Validation[String, (LabelOrComment, Seq[StringLiteralV2])] =
-    (predicates.get(SmartIris.Rdfs.Label), predicates.get(SmartIris.Rdfs.Comment)) match {
+    (predicates.get(KnownIris.Rdfs.Label), predicates.get(KnownIris.Rdfs.Comment)) match {
       case (Some(label), None) =>
         ensureOnlyStringLiteralsWithLanguage(label.objects, "rdfs:label").map((LabelOrComment.Label, _))
       case (None, Some(comment)) =>

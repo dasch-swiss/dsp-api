@@ -5,13 +5,15 @@
 
 package org.knora.webapi.slice.ontology.repo
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object DeleteOntologyQuery {
   def build(ontologyIri: OntologyIri): Update = {
-    val ontologyGraph = Iri.unsafeFrom(ontologyIri.toInternalSchema.toIri)
+    val ontologyGraph = Iri.unsafeFrom(ontologyIri.value)
     Update(
       sparql"""|DELETE {
                |  GRAPH $ontologyGraph { ?s ?p ?o . }

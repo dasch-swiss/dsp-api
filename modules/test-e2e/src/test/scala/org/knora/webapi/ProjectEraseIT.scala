@@ -222,7 +222,7 @@ class ProjectEraseIT extends E2EZSpec {
                        _.authorizeProjectAdminById(TestCandidates.of(rootUser), project.id),
                      )
             onto                <- ZIO.serviceWithZIO[OntologyResponderV2](_.createOntology(req, grant))
-            ontologyGraphName    = onto.ontologies.head.ontologyIri.toInternalIri
+            ontologyGraphName    = InternalIri(onto.ontologyIri.value)
             ontologyGraphExists <- doesGraphExist(ontologyGraphName)
 
             // when

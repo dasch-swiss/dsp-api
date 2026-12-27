@@ -7,21 +7,27 @@ package org.knora.webapi.slice.api.v3.ontology
 
 import zio.*
 
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadOntologyV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
+import scala.language.strictEquality
+
+import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.responders.IriLocker
 import org.knora.webapi.slice.api.v2.IriDto
 import org.knora.webapi.slice.api.v3.*
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.api.ProjectAdminGrant
 import org.knora.webapi.slice.common.api.ProjectCandidate
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.DefinitionRef
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.api.RequestIris
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.model.Ontology
 import org.knora.webapi.slice.ontology.domain.model.OntologyMappingExternalIri
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.domain.service.ReadIri
 import org.knora.webapi.slice.ontology.repo.AddMappingQuery
 import org.knora.webapi.slice.ontology.repo.MappingPredicate
 import org.knora.webapi.slice.ontology.repo.RemoveMappingQuery
@@ -31,7 +37,8 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 final class OntologyMappingRestService(
   auth: V3Authorizer,
-  iriConverter: IriConverter,
+  iris: RequestIris,
+  converter: DefinitionIriConverter,
   ontologyRepo: OntologyRepo,
   ontologyCache: OntologyCache,
   triplestore: TriplestoreService,
@@ -39,8 +46,10 @@ final class OntologyMappingRestService(
 
   private val MaxMappingsPerRequest = 100
 
-  private val rdfsLabel   = SmartIris.Rdfs.Label
-  private val rdfsComment = SmartIris.Rdfs.Comment
+  private def show(iri: DefinitionRef): String = converter.write(iri, ApiV2Complex).value
+
+  private val rdfsLabel   = KnownIris.Rdfs.Label
+  private val rdfsComment = KnownIris.Rdfs.Comment
 
   /** PUT class mapping */
   def putClassMapping(
@@ -62,8 +71,8 @@ final class OntologyMappingRestService(
             BadRequest(s"'mappings' must contain at most $MaxMappingsPerRequest IRIs (got ${request.mappings.size})."),
           )
           .unless(request.mappings.size <= MaxMappingsPerRequest)
-      ontologyIri <- iriConverter.asOntologyIriApiV2Complex(ontologyIriDto.value).mapError(BadRequest(_))
-      classIri    <- iriConverter.asResourceClassIriApiV2Complex(classIriDto.value).mapError(BadRequest(_))
+      ontologyIri <- ZIO.fromEither(iris.complexOntology(ontologyIriDto.value)).mapError(BadRequest(_))
+      classIri    <- ZIO.fromEither(iris.complexClass(classIriDto.value)).mapError(BadRequest(_))
       ontology    <- lookupOntology(ontologyIri)
       _           <- authorizeByProject(candidate, ontology)
       _           <- ZIO.fail(classNotFound(classIri, ontologyIri)).unless(classIri.ontologyIri == ontologyIri)
@@ -80,15 +89,16 @@ final class OntologyMappingRestService(
                                     ),
                                   )
                     update <-
-                      AddMappingQuery.build(ontologyIri, classIri.smartIri, MappingPredicate.SubClassOf, mappings)
-                    _ <- ontologyCache
-                           .refreshAfter(triplestore.query(update))
-                           .tapError(e =>
-                             ZIO.logError(
-                               s"PUT class mapping failed for $classIri in $ontologyIri: ${e.getMessage}",
-                             ),
-                           )
-                           .orDie
+                      AddMappingQuery.build(ontologyIri, classIri, MappingPredicate.SubClassOf, mappings)
+                    _ <-
+                      ontologyCache
+                        .refreshAfter(triplestore.query(update))
+                        .tapError(e =>
+                          ZIO.logError(
+                            s"PUT class mapping failed for ${show(classIri)} in ${show(ontologyIri)}: ${e.getMessage}",
+                          ),
+                        )
+                        .orDie
                     r <- buildClassResponse(ontologyIri, classIri)
                   yield r)
     } yield response
@@ -98,29 +108,30 @@ final class OntologyMappingRestService(
     candidate: ProjectCandidate,
   )(ontologyIriDto: IriDto, classIriDto: IriDto, mappingIriDto: IriDto): IO[V3ErrorInfo, ClassMappingResponse] =
     for {
-      ontologyIri <- iriConverter.asOntologyIriApiV2Complex(ontologyIriDto.value).mapError(BadRequest(_))
-      classIri    <- iriConverter.asResourceClassIriApiV2Complex(classIriDto.value).mapError(BadRequest(_))
+      ontologyIri <- ZIO.fromEither(iris.complexOntology(ontologyIriDto.value)).mapError(BadRequest(_))
+      classIri    <- ZIO.fromEither(iris.complexClass(classIriDto.value)).mapError(BadRequest(_))
       ontology    <- lookupOntology(ontologyIri)
       _           <- authorizeByProject(candidate, ontology)
       _           <- ZIO.fail(classNotFound(classIri, ontologyIri)).unless(classIri.ontologyIri == ontologyIri)
       // lookupClass and IRI validation all run inside the lock so
       // the entity-existence check and validation snapshot are atomic with the write.
-      response <- withOntologyLock(for
-                    _      <- lookupClass(classIri, ontologyIri)
-                    extIri <- validateExternalIri(mappingIriDto.value)
-                                .mapError(detail => BadRequest(detail.code, detail.message, detail.details))
-                    update <-
-                      RemoveMappingQuery.build(ontologyIri, classIri.smartIri, MappingPredicate.SubClassOf, extIri)
-                    _ <- ontologyCache
-                           .refreshAfter(triplestore.query(update))
-                           .tapError(e =>
-                             ZIO.logError(
-                               s"DELETE class mapping failed for $classIri in $ontologyIri: ${e.getMessage}",
-                             ),
-                           )
-                           .orDie
-                    r <- buildClassResponse(ontologyIri, classIri)
-                  yield r)
+      response <-
+        withOntologyLock(for
+          _      <- lookupClass(classIri, ontologyIri)
+          extIri <- validateExternalIri(mappingIriDto.value)
+                      .mapError(detail => BadRequest(detail.code, detail.message, detail.details))
+          update <-
+            RemoveMappingQuery.build(ontologyIri, classIri, MappingPredicate.SubClassOf, extIri)
+          _ <- ontologyCache
+                 .refreshAfter(triplestore.query(update))
+                 .tapError(e =>
+                   ZIO.logError(
+                     s"DELETE class mapping failed for ${show(classIri)} in ${show(ontologyIri)}: ${e.getMessage}",
+                   ),
+                 )
+                 .orDie
+          r <- buildClassResponse(ontologyIri, classIri)
+        yield r)
     } yield response
 
   /** PUT property mapping */
@@ -143,35 +154,36 @@ final class OntologyMappingRestService(
             BadRequest(s"'mappings' must contain at most $MaxMappingsPerRequest IRIs (got ${request.mappings.size})."),
           )
           .unless(request.mappings.size <= MaxMappingsPerRequest)
-      ontologyIri <- iriConverter.asOntologyIriApiV2Complex(ontologyIriDto.value).mapError(BadRequest(_))
-      propertyIri <- iriConverter.asPropertyIriApiV2Complex(propertyIriDto.value).mapError(BadRequest(_))
+      ontologyIri <- ZIO.fromEither(iris.complexOntology(ontologyIriDto.value)).mapError(BadRequest(_))
+      propertyIri <- ZIO.fromEither(iris.complexProperty(propertyIriDto.value)).mapError(BadRequest(_))
       ontology    <- lookupOntology(ontologyIri)
       _           <- authorizeByProject(candidate, ontology)
       _           <- ZIO.fail(propertyNotFound(propertyIri, ontologyIri)).unless(propertyIri.ontologyIri == ontologyIri)
       // lookupProperty and IRI validation all run inside the lock so
       // the entity-existence check and validation snapshot are atomic with the write.
-      response <- withOntologyLock(for
-                    _        <- lookupProperty(propertyIri, ontologyIri)
-                    mappings <- ZIO
-                                  .validate(request.mappings)(validateExternalIri)
-                                  .mapError(errors =>
-                                    BadRequest(
-                                      s"${errors.size} mapping IRI(s) failed validation.",
-                                      Chunk.fromIterable(errors),
-                                    ),
-                                  )
-                    update <-
-                      AddMappingQuery.build(ontologyIri, propertyIri.smartIri, MappingPredicate.SubPropertyOf, mappings)
-                    _ <- ontologyCache
-                           .refreshAfter(triplestore.query(update))
-                           .tapError(e =>
-                             ZIO.logError(
-                               s"PUT property mapping failed for $propertyIri in $ontologyIri: ${e.getMessage}",
-                             ),
-                           )
-                           .orDie
-                    r <- buildPropertyResponse(ontologyIri, propertyIri)
-                  yield r)
+      response <-
+        withOntologyLock(for
+          _        <- lookupProperty(propertyIri, ontologyIri)
+          mappings <- ZIO
+                        .validate(request.mappings)(validateExternalIri)
+                        .mapError(errors =>
+                          BadRequest(
+                            s"${errors.size} mapping IRI(s) failed validation.",
+                            Chunk.fromIterable(errors),
+                          ),
+                        )
+          update <-
+            AddMappingQuery.build(ontologyIri, propertyIri, MappingPredicate.SubPropertyOf, mappings)
+          _ <- ontologyCache
+                 .refreshAfter(triplestore.query(update))
+                 .tapError(e =>
+                   ZIO.logError(
+                     s"PUT property mapping failed for ${show(propertyIri)} in ${show(ontologyIri)}: ${e.getMessage}",
+                   ),
+                 )
+                 .orDie
+          r <- buildPropertyResponse(ontologyIri, propertyIri)
+        yield r)
     } yield response
 
   /** DELETE property mapping */
@@ -183,30 +195,31 @@ final class OntologyMappingRestService(
     mappingIriDto: IriDto,
   ): IO[V3ErrorInfo, PropertyMappingResponse] =
     for {
-      ontologyIri <- iriConverter.asOntologyIriApiV2Complex(ontologyIriDto.value).mapError(BadRequest(_))
-      propertyIri <- iriConverter.asPropertyIriApiV2Complex(propertyIriDto.value).mapError(BadRequest(_))
+      ontologyIri <- ZIO.fromEither(iris.complexOntology(ontologyIriDto.value)).mapError(BadRequest(_))
+      propertyIri <- ZIO.fromEither(iris.complexProperty(propertyIriDto.value)).mapError(BadRequest(_))
       ontology    <- lookupOntology(ontologyIri)
       _           <- authorizeByProject(candidate, ontology)
       _           <- ZIO.fail(propertyNotFound(propertyIri, ontologyIri)).unless(propertyIri.ontologyIri == ontologyIri)
       // lookupProperty and IRI validation all run inside the lock so
       // the entity-existence check and validation snapshot are atomic with the write.
-      response <- withOntologyLock(for
-                    _      <- lookupProperty(propertyIri, ontologyIri)
-                    extIri <- validateExternalIri(mappingIriDto.value)
-                                .mapError(detail => BadRequest(detail.code, detail.message, detail.details))
-                    update <-
-                      RemoveMappingQuery
-                        .build(ontologyIri, propertyIri.smartIri, MappingPredicate.SubPropertyOf, extIri)
-                    _ <- ontologyCache
-                           .refreshAfter(triplestore.query(update))
-                           .tapError(e =>
-                             ZIO.logError(
-                               s"DELETE property mapping failed for $propertyIri in $ontologyIri: ${e.getMessage}",
-                             ),
-                           )
-                           .orDie
-                    r <- buildPropertyResponse(ontologyIri, propertyIri)
-                  yield r)
+      response <-
+        withOntologyLock(for
+          _      <- lookupProperty(propertyIri, ontologyIri)
+          extIri <- validateExternalIri(mappingIriDto.value)
+                      .mapError(detail => BadRequest(detail.code, detail.message, detail.details))
+          update <-
+            RemoveMappingQuery
+              .build(ontologyIri, propertyIri, MappingPredicate.SubPropertyOf, extIri)
+          _ <- ontologyCache
+                 .refreshAfter(triplestore.query(update))
+                 .tapError(e =>
+                   ZIO.logError(
+                     s"DELETE property mapping failed for ${show(propertyIri)} in ${show(ontologyIri)}: ${e.getMessage}",
+                   ),
+                 )
+                 .orDie
+          r <- buildPropertyResponse(ontologyIri, propertyIri)
+        yield r)
     } yield response
 
   /** Runs [[action]] inside the ontology-cache lock, escalating lock failures to defects. */
@@ -220,24 +233,31 @@ final class OntologyMappingRestService(
 
   private def validateExternalIri(iriStr: String): IO[ErrorDetail, OntologyMappingExternalIri] =
     ZIO
-      .fromEither(OntologyMappingExternalIri.from(iriStr))
+      .fromEither(OntologyMappingExternalIri.from(iriStr).flatMap(notOwnDefinition))
       .mapError(msg => ErrorDetail(V3ErrorCode.invalid_ontology_mapping_iri, msg, Map("iri" -> iriStr)))
 
-  private def lookupOntology(ontologyIri: OntologyIri): IO[NotFound, ReadOntologyV2] =
-    // Repository failures are infrastructure errors; escalate to fiber defect (HTTP 500).
-    ontologyRepo.findById(ontologyIri).orDie.someOrFail(NotFound(ontologyIri))
+  private def notOwnDefinition(iri: OntologyMappingExternalIri): Either[String, OntologyMappingExternalIri] =
+    converter.read(iri.value) match {
+      case Right(ReadIri.External(_)) => Right(iri)
+      case Left(msg)                  => Left(msg)
+      case _                          => Left(s"OntologyMappingExternalIri must not be an IRI of this server: ${iri.value}")
+    }
 
-  private def lookupClass(classIri: ResourceClassIri, ontologyIri: OntologyIri): IO[NotFound, ReadClassInfoV2] =
+  private def lookupOntology(ontologyIri: OntologyIri): IO[NotFound, Ontology] =
+    // Repository failures are infrastructure errors; escalate to fiber defect (HTTP 500).
+    ontologyRepo.findById(ontologyIri).orDie.someOrFail(NotFound.ontology(show(ontologyIri)))
+
+  private def lookupClass(classIri: ClassIri, ontologyIri: OntologyIri): IO[NotFound, ClassInfo] =
     // Repository failures are infrastructure errors; escalate to fiber defect (HTTP 500).
     ontologyRepo.findClassBy(classIri).orDie.someOrFail(classNotFound(classIri, ontologyIri))
 
-  private def lookupProperty(propertyIri: PropertyIri, ontologyIri: OntologyIri): IO[NotFound, ReadPropertyInfoV2] =
+  private def lookupProperty(propertyIri: PropertyIri, ontologyIri: OntologyIri): IO[NotFound, PropertyInfo] =
     // Repository failures are infrastructure errors; escalate to fiber defect (HTTP 500).
     ontologyRepo.findProperty(propertyIri).orDie.someOrFail(propertyNotFound(propertyIri, ontologyIri))
 
   private def authorizeByProject(
     candidate: ProjectCandidate,
-    ontology: ReadOntologyV2,
+    ontology: Ontology,
   ): IO[V3ErrorInfo, ProjectAdminGrant] =
     ontology.projectIri match {
       case None             => ZIO.fail(Forbidden("Cannot modify a system ontology."))
@@ -245,12 +265,12 @@ final class OntologyMappingRestService(
         auth.authorizeProjectAdminById(candidate, projectIri)
     }
 
-  private def classNotFound(classIri: ResourceClassIri, ontologyIri: OntologyIri): NotFound = {
+  private def classNotFound(classIri: ClassIri, ontologyIri: OntologyIri): NotFound = {
     val code: V3ErrorCode.NotFounds = V3ErrorCode.class_not_found
     NotFound(
       code,
-      code.template.replace("{id}", classIri.toString).replace("{ontologyIri}", ontologyIri.toString),
-      Map("id" -> classIri.toString, "ontologyIri" -> ontologyIri.toString),
+      code.template.replace("{id}", show(classIri)).replace("{ontologyIri}", show(ontologyIri)),
+      Map("id" -> show(classIri), "ontologyIri" -> show(ontologyIri)),
     )
   }
 
@@ -258,8 +278,8 @@ final class OntologyMappingRestService(
     val code: V3ErrorCode.NotFounds = V3ErrorCode.property_not_found
     NotFound(
       code,
-      code.template.replace("{id}", propertyIri.toString).replace("{ontologyIri}", ontologyIri.toString),
-      Map("id" -> propertyIri.toString, "ontologyIri" -> ontologyIri.toString),
+      code.template.replace("{id}", show(propertyIri)).replace("{ontologyIri}", show(ontologyIri)),
+      Map("id" -> show(propertyIri), "ontologyIri" -> show(ontologyIri)),
     )
   }
 
@@ -267,29 +287,29 @@ final class OntologyMappingRestService(
   private def resolveOntologyAndLmd(ontologyIri: OntologyIri): UIO[java.time.Instant] =
     ontologyRepo
       .findById(ontologyIri)
-      .someOrFail(new RuntimeException(s"Ontology $ontologyIri missing from cache after update"))
+      .someOrFail(new RuntimeException(s"Ontology ${show(ontologyIri)} missing from cache after update"))
       .orDie
       .flatMap { ontology =>
-        val lmdOpt = ontology.ontologyMetadata.lastModificationDate
+        val lmdOpt = ontology.metadata.lastModificationDate
         ZIO
-          .logWarning(s"Ontology $ontologyIri has no lastModificationDate; returning Instant.EPOCH")
+          .logWarning(s"Ontology ${show(ontologyIri)} has no lastModificationDate; returning Instant.EPOCH")
           .unless(lmdOpt.isDefined)
           .as(lmdOpt.getOrElse(java.time.Instant.EPOCH))
       }
 
-  private def buildClassResponse(ontologyIri: OntologyIri, classIri: ResourceClassIri): UIO[ClassMappingResponse] =
+  private def buildClassResponse(ontologyIri: OntologyIri, classIri: ClassIri): UIO[ClassMappingResponse] =
     for {
       lmd       <- resolveOntologyAndLmd(ontologyIri)
       classInfo <- ontologyRepo
                      .findClassBy(classIri)
-                     .someOrFail(new RuntimeException(s"Class $classIri missing from cache after update"))
+                     .someOrFail(new RuntimeException(s"Class ${show(classIri)} missing from cache after update"))
                      .orDie
     } yield ClassMappingResponse(
-      classIri = classIri.toComplexSchema.toIri,
-      ontologyIri = ontologyIri.toComplexSchema.toIri,
-      subClassOf = classInfo.entityInfoContent.subClassOf.toList.map(_.toComplexSchema.toIri).sorted,
-      label = classInfo.entityInfoContent.predicates.get(rdfsLabel).flatMap(LanguageStringDto.from).toList,
-      comment = classInfo.entityInfoContent.predicates.get(rdfsComment).flatMap(LanguageStringDto.from).toList,
+      classIri = show(classIri),
+      ontologyIri = show(ontologyIri),
+      subClassOf = classInfo.definition.subClassOf.toList.map(show).sorted,
+      label = classInfo.definition.predicates.get(rdfsLabel).flatMap(LanguageStringDto.from).toList,
+      comment = classInfo.definition.predicates.get(rdfsComment).flatMap(LanguageStringDto.from).toList,
       lastModificationDate = lmd,
     )
 
@@ -299,16 +319,17 @@ final class OntologyMappingRestService(
   ): UIO[PropertyMappingResponse] =
     for {
       lmd          <- resolveOntologyAndLmd(ontologyIri)
-      propertyInfo <- ontologyRepo
-                        .findProperty(propertyIri)
-                        .someOrFail(new RuntimeException(s"Property $propertyIri missing from cache after update"))
-                        .orDie
+      propertyInfo <-
+        ontologyRepo
+          .findProperty(propertyIri)
+          .someOrFail(new RuntimeException(s"Property ${show(propertyIri)} missing from cache after update"))
+          .orDie
     } yield PropertyMappingResponse(
-      propertyIri = propertyIri.toComplexSchema.toIri,
-      ontologyIri = ontologyIri.toComplexSchema.toIri,
-      subPropertyOf = propertyInfo.entityInfoContent.subPropertyOf.toList.map(_.toComplexSchema.toIri).sorted,
-      label = propertyInfo.entityInfoContent.predicates.get(rdfsLabel).flatMap(LanguageStringDto.from).toList,
-      comment = propertyInfo.entityInfoContent.predicates.get(rdfsComment).flatMap(LanguageStringDto.from).toList,
+      propertyIri = show(propertyIri),
+      ontologyIri = show(ontologyIri),
+      subPropertyOf = propertyInfo.definition.subPropertyOf.toList.map(show).sorted,
+      label = propertyInfo.definition.predicates.get(rdfsLabel).flatMap(LanguageStringDto.from).toList,
+      comment = propertyInfo.definition.predicates.get(rdfsComment).flatMap(LanguageStringDto.from).toList,
       lastModificationDate = lmd,
     )
 }

@@ -33,7 +33,7 @@ import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.AtLeastOne
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ExactlyOne
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ZeroOrOne
-import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoService
+import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoService
 
 trait StandoffTagUtilV2 {
 

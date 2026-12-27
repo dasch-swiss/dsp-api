@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.knora.webapi.slice.ontology.domain.service
+package org.knora.webapi.slice.ontology.smartiri
 
 import zio.*
 
@@ -13,7 +13,6 @@ import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.util.ErrorHandlingMap
 import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
-import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 
 /**
  * Standoff callers depend on this rather than on `OntologyResponderV2`, so they need only the ontology
@@ -31,7 +30,7 @@ trait StandoffEntityInfoService {
   ): Task[StandoffEntityInfoGetResponseV2]
 }
 
-final class StandoffEntityInfoServiceLive(ontologyCache: OntologyCache) extends StandoffEntityInfoService {
+final class StandoffEntityInfoServiceLive(ontologyCache: SmartIriOntologyCache) extends StandoffEntityInfoService {
 
   override def getStandoffEntityInfoResponseV2(
     standoffClassIris: Set[SmartIri],
@@ -93,6 +92,6 @@ final class StandoffEntityInfoServiceLive(ontologyCache: OntologyCache) extends 
 }
 
 object StandoffEntityInfoServiceLive {
-  val layer: URLayer[OntologyCache, StandoffEntityInfoService] =
+  val layer: URLayer[SmartIriOntologyCache, StandoffEntityInfoService] =
     ZLayer.derive[StandoffEntityInfoServiceLive]
 }

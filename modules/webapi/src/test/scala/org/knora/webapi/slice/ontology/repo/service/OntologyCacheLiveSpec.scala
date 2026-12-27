@@ -14,11 +14,10 @@ import java.time.Instant
 
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.repo.ReparentDescriptionPropertyQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
@@ -40,20 +39,18 @@ class OntologyCacheLiveSpec extends ZIOSpecDefault {
     ),
   )
 
-  private given StringFormatter = TestStringFormatter.instance
-
   // The stored date ends in a zero, which the store returns as 00.12Z.
   private val liftOntology = RdfDataObject(
     path = "test_data/project_ontologies/lift-description-onto.ttl",
     name = "http://www.knora.org/ontology/0001/liftdesc",
   )
-  private val liftOntologyIri = OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/liftdesc/v2".toSmartIri)
+  private val liftOntologyIri = OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/liftdesc")
   private val liftDate        = Instant.parse("2026-12-01T10:00:00.120Z")
 
   private def loadFailureAfterReparent(property: String, date: Instant) =
     for {
       _      <- ZIO.serviceWithZIO[TriplestoreService](_.resetTripleStoreContent(List(liftOntology)))
-      update <- ReparentDescriptionPropertyQuery.build(liftOntologyIri.makeProperty(property), date)
+      update <- ReparentDescriptionPropertyQuery.build(PropertyIri.unsafeFrom(s"$liftOntologyIri#$property"), date)
       result <- ZIO.serviceWithZIO[OntologyCache](_.loadFailureAfter(liftOntologyIri, update))
     } yield result
 

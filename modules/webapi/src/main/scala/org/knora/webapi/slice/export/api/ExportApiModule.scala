@@ -18,6 +18,7 @@ import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CsvService
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
@@ -33,6 +34,7 @@ object ExportApiModule { self =>
     KnoraProjectService &
     ListsResponder &
     OntologyRepo &
+    SmartIriOntologyRepo &
     ReadResourcesService &
     TriplestoreService
     // format: on

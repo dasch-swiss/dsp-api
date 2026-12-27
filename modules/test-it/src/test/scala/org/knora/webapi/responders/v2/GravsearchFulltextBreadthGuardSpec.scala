@@ -30,8 +30,8 @@ import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.ProjectDataGraphsLive
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.service.IriConverter
-import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.slice.search.FulltextBreadthGuard
 import org.knora.webapi.slice.search.FulltextBreadthGuard.BreadthKey
@@ -103,9 +103,9 @@ class GravsearchFulltextBreadthGuardSpec extends E2EZSpec {
   private val unscopedProbe = SearchFulltextQuery.buildProbe(LuceneQueryString(term), None, None)
 
   // What SearchResponderV2Live needs from the spec environment besides the guard double.
-  private type ResponderDeps = AppConfig & TriplestoreService & ConstructResponseUtilV2 & OntologyCacheHelpers &
+  private type ResponderDeps = AppConfig & TriplestoreService & ConstructResponseUtilV2 & SmartIriEntityInfoService &
     QueryTraverser & OntologyInferencer & GravsearchTypeInspectionRunner & InferenceOptimizationService &
-    StringFormatter & IriConverter & OntologyRepo & KnoraProjectService & Tracing
+    StringFormatter & IriConverter & SmartIriOntologyRepo & KnoraProjectService & Tracing
 
   private def responderWith(probe: BreadthKey => Task[Long]) =
     for {

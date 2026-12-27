@@ -12,13 +12,12 @@ import zio.ZIO
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.ontology.domain.ClassInfoBuilder
+import org.knora.webapi.slice.ontology.domain.OntologyBuilder
 import org.knora.webapi.slice.ontology.domain.OntologyCacheDataBuilder
-import org.knora.webapi.slice.ontology.domain.ReadClassInfoV2Builder
-import org.knora.webapi.slice.ontology.domain.ReadOntologyV2Builder
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.resourceinfo.domain.IriTestConstants.Anything
 import org.knora.webapi.slice.resourceinfo.domain.IriTestConstants.Biblio
@@ -26,47 +25,44 @@ import org.knora.webapi.slice.resourceinfo.domain.IriTestConstants.Biblio
 @RunWith(classOf[DspZTestJUnitRunner])
 class OntologyRepoLiveSpec extends ZIOSpecDefault {
 
-  private val sf = TestStringFormatter.instance
+  private val anUnknownInternalOntologyIri = OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything")
+  private val anUnknownClassIri            = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
 
-  private val anUnknownInternalOntologyIri = InternalIri("http://www.knora.org/ontology/0001/anything")
-  private val anUnknownClassIri            = InternalIri("http://www.knora.org/ontology/0001/anything#Thing")
-
-  private val aKnownClassIri: InternalIri   = InternalIri("http://www.knora.org/ontology/0001/gizmo#Gizmo")
-  private val aKnownClassSmartIri: SmartIri = sf.toSmartIri(aKnownClassIri.value)
-  private val ontologySmartIri: SmartIri    = aKnownClassSmartIri.getOntologyFromEntity
+  private val aKnownClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/gizmo#Gizmo")
+  private val ontologyIri    = aKnownClassIri.ontologyIri
 
   // accessor
-  private def findById(id: InternalIri)                    = ZIO.serviceWithZIO[OntologyRepo](_.findById(id))
-  private def findAll()                                    = ZIO.serviceWithZIO[OntologyRepo](_.findAll())
-  private def findClassBy(classIri: InternalIri)           = ZIO.serviceWithZIO[OntologyRepo](_.findClassBy(classIri))
-  private def findAllSuperClassesBy(classIri: InternalIri) =
+  private def findById(id: OntologyIri)                 = ZIO.serviceWithZIO[OntologyRepo](_.findById(id))
+  private def findAll()                                 = ZIO.serviceWithZIO[OntologyRepo](_.findAll())
+  private def findClassBy(classIri: ClassIri)           = ZIO.serviceWithZIO[OntologyRepo](_.findClassBy(classIri))
+  private def findAllSuperClassesBy(classIri: ClassIri) =
     ZIO.serviceWithZIO[OntologyRepo](_.findAllSuperClassesBy(classIri))
-  private def findAllSubclassesBy(classIri: InternalIri) =
+  private def findAllSubclassesBy(classIri: ClassIri) =
     ZIO.serviceWithZIO[OntologyRepo](_.findAllSubclassesBy(classIri))
 
   val spec: Spec[TestEnvironment & Scope, Any] =
     suite("OntologyRepoLive")(
-      suite("findOntologyBy(InternalIri)")(
+      suite("findOntologyBy(OntologyIri)")(
         test("when searching for unknown iri => return None") {
           for {
             actual <- findById(anUnknownInternalOntologyIri)
           } yield assertTrue(actual.isEmpty)
         },
-        test("when searching for known iri => return Some(ReadOntology)") {
-          val cacheData = OntologyCacheDataBuilder.builder(ontologySmartIri).build
+        test("when searching for known iri => return Some(Ontology)") {
+          val cacheData = OntologyCacheDataBuilder.builder(ontologyIri).build
           for {
             _      <- OntologyCacheFake.set(cacheData)
-            actual <- findById(ontologySmartIri.toInternalIri)
-          } yield assertTrue(actual == cacheData.ontologies.get(ontologySmartIri))
+            actual <- findById(ontologyIri)
+          } yield assertTrue(actual == cacheData.ontologies.get(ontologyIri))
         },
       ),
-      suite("findClassBy(InternalIri)")(
-        test("when searching for a known iri => return Some(ReadClassInfoV2])") {
-          val knownClass = ReadClassInfoV2Builder.builder(aKnownClassIri).build
+      suite("findClassBy(ClassIri)")(
+        test("when searching for a known iri => return Some(ClassInfo)") {
+          val knownClass = ClassInfoBuilder.builder(aKnownClassIri).build
           val data       = OntologyCacheDataBuilder.builder
             .addOntology(
-              ReadOntologyV2Builder
-                .builder(ontologySmartIri)
+              OntologyBuilder
+                .builder(ontologyIri)
                 .addClassInfo(knownClass),
             )
             .build
@@ -88,7 +84,7 @@ class OntologyRepoLiveSpec extends ZIOSpecDefault {
           } yield assertTrue(actual.isEmpty)
         },
         test("given cache has an ontology => return List of ontologies") {
-          val ontology  = ReadOntologyV2Builder.builder(ontologySmartIri).build
+          val ontology  = OntologyBuilder.builder(ontologyIri).build
           val cacheData = OntologyCacheDataBuilder.builder.addOntology(ontology).build
           for {
             _      <- OntologyCacheFake.set(cacheData)
@@ -100,31 +96,31 @@ class OntologyRepoLiveSpec extends ZIOSpecDefault {
         test("findAllSubclassesBy is empty if no subclasses on class") {
           val data = OntologyCacheDataBuilder.builder
             .addOntology(
-              ReadOntologyV2Builder
+              OntologyBuilder
                 .builder(Biblio.Ontology)
-                .addClassInfo(ReadClassInfoV2Builder.builder(Biblio.Class.Publication))
-                .addClassInfo(ReadClassInfoV2Builder.builder(Biblio.Class.Article)),
+                .addClassInfo(ClassInfoBuilder.builder(Biblio.Class.Publication))
+                .addClassInfo(ClassInfoBuilder.builder(Biblio.Class.Article)),
             )
           for {
             _      <- OntologyCacheFake.set(data.build)
-            actual <- findAllSubclassesBy(Biblio.Class.Publication)
+            actual <- findAllSubclassesBy(ClassIri.unsafeFrom(Biblio.Class.Publication.value))
           } yield assertTrue(actual.isEmpty)
         },
         test("findAllSubclassesBy multiple levels up across ontologies") {
-          val anythingOntologyDefinition = ReadOntologyV2Builder
+          val anythingOntologyDefinition = OntologyBuilder
             .builder(Anything.Ontology)
-            .addClassInfo(ReadClassInfoV2Builder.builder(Anything.Class.Thing))
-          val biblioOntologyDefinition = ReadOntologyV2Builder
+            .addClassInfo(ClassInfoBuilder.builder(Anything.Class.Thing))
+          val biblioOntologyDefinition = OntologyBuilder
             .builder(Biblio.Ontology)
-            .addClassInfo(ReadClassInfoV2Builder.builder(Biblio.Class.Publication))
+            .addClassInfo(ClassInfoBuilder.builder(Biblio.Class.Publication))
             .addClassInfo(
-              ReadClassInfoV2Builder
+              ClassInfoBuilder
                 .builder(Biblio.Class.Article) // subclass Article should be found
                 .addSuperClass(Biblio.Class.Publication)
                 .addSuperClass(Anything.Class.Thing), // no subclass of Publication; Thing should NOT be found
             )
             .addClassInfo(
-              ReadClassInfoV2Builder
+              ClassInfoBuilder
                 .builder(
                   Biblio.Class.JournalArticle,
                 ) // subclass JournalArticle should be found, is subclass of Article which is subclass of Publication
@@ -135,8 +131,8 @@ class OntologyRepoLiveSpec extends ZIOSpecDefault {
             .addOntology(biblioOntologyDefinition)
           for {
             _         <- OntologyCacheFake.set(data.build)
-            actual    <- findAllSubclassesBy(Biblio.Class.Publication)
-            actualIris = actual.map(_.entityInfoContent.classIri.toInternalIri)
+            actual    <- findAllSubclassesBy(ClassIri.unsafeFrom(Biblio.Class.Publication.value))
+            actualIris = actual.map(it => InternalIri(it.classIri.value))
           } yield assertTrue(actualIris == List(Biblio.Class.Article, Biblio.Class.JournalArticle))
         },
       ),
@@ -144,31 +140,31 @@ class OntologyRepoLiveSpec extends ZIOSpecDefault {
         test("findAllSuperClassesBy is empty if no superclasses on class") {
           val data = OntologyCacheDataBuilder.builder
             .addOntology(
-              ReadOntologyV2Builder
+              OntologyBuilder
                 .builder(Biblio.Ontology)
-                .addClassInfo(ReadClassInfoV2Builder.builder(Biblio.Class.Publication))
-                .addClassInfo(ReadClassInfoV2Builder.builder(Biblio.Class.Article)),
+                .addClassInfo(ClassInfoBuilder.builder(Biblio.Class.Publication))
+                .addClassInfo(ClassInfoBuilder.builder(Biblio.Class.Article)),
             )
           for {
             _      <- OntologyCacheFake.set(data.build)
-            actual <- findAllSuperClassesBy(Biblio.Class.Article)
+            actual <- findAllSuperClassesBy(ClassIri.unsafeFrom(Biblio.Class.Article.value))
           } yield assertTrue(actual.isEmpty)
         },
         test("findAllSuperClassesBy multiple levels up across ontologies") {
-          val anythingOntologyDefinition = ReadOntologyV2Builder
+          val anythingOntologyDefinition = OntologyBuilder
             .builder(Anything.Ontology)
-            .addClassInfo(ReadClassInfoV2Builder.builder(Anything.Class.Thing))
-          val biblioOntologyDefinition = ReadOntologyV2Builder
+            .addClassInfo(ClassInfoBuilder.builder(Anything.Class.Thing))
+          val biblioOntologyDefinition = OntologyBuilder
             .builder(Biblio.Ontology)
-            .addClassInfo(ReadClassInfoV2Builder.builder(Biblio.Class.Publication))
+            .addClassInfo(ClassInfoBuilder.builder(Biblio.Class.Publication))
             .addClassInfo(
-              ReadClassInfoV2Builder
+              ClassInfoBuilder
                 .builder(Biblio.Class.Article)
                 .addSuperClass(Biblio.Class.Publication) // super-class Publication should be found
                 .addSuperClass(Anything.Class.Thing),    // super-class Thing should be found, defined in another ontology
             )
             .addClassInfo(
-              ReadClassInfoV2Builder
+              ClassInfoBuilder
                 .builder(Biblio.Class.JournalArticle)
                 .addSuperClass(Biblio.Class.Article), // super-class Article should be found
             )
@@ -177,10 +173,10 @@ class OntologyRepoLiveSpec extends ZIOSpecDefault {
             .addOntology(biblioOntologyDefinition)
           for {
             _         <- OntologyCacheFake.set(data.build)
-            actual    <- findAllSuperClassesBy(Biblio.Class.JournalArticle)
-            actualIris = actual.map(_.entityInfoContent.classIri.toInternalIri)
+            actual    <- findAllSuperClassesBy(ClassIri.unsafeFrom(Biblio.Class.JournalArticle.value))
+            actualIris = actual.map(it => InternalIri(it.classIri.value))
           } yield assertTrue(actualIris == List(Biblio.Class.Article, Anything.Class.Thing, Biblio.Class.Publication))
         },
       ),
-    ).provide(OntologyRepoLive.layer, OntologyCacheFake.emptyCache, IriConverter.layer, TestStringFormatter.layer)
+    ).provide(OntologyRepoLive.layer, OntologyCacheFake.emptyCache)
 }

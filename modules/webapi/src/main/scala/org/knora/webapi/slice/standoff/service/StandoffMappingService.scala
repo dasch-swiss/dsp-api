@@ -29,7 +29,7 @@ import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.AtLeastOne
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ExactlyOne
-import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoService
+import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoService
 import org.knora.webapi.slice.resources.repo.GetMappingQuery
 import org.knora.webapi.slice.resources.repo.model.MappingElement
 import org.knora.webapi.slice.resources.repo.model.MappingStandoffDatatypeClass

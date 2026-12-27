@@ -22,6 +22,8 @@ import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.*
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.*
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.ontology.api.ApiOntologyRules
 import org.knora.webapi.testservices.ResponseOps.assert200
 import org.knora.webapi.testservices.TestApiClient
 
@@ -285,14 +287,14 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
     // that are converted to custom datatypes in the simple schema, so we first need to check
     // if we're talking about one of those.
     if (classIri.isKnoraApiV2EntityIri) {
-      val objectTypeInternal = classIri.toOntologySchema(InternalSchema)
+      val objectTypeInternal = ClassIri.unsafeFrom(classIri.toOntologySchema(InternalSchema).toString)
 
       classIri.getOntologySchema.get match {
         case ApiV2Simple =>
           if (OntologyConstants.KnoraApiV2Simple.KnoraDatatypes.contains(classIri.toString)) {
             // It's a custom data type.
             true
-          } else if (!KnoraBaseToApiV2SimpleTransformationRules.internalClassesToRemove.contains(objectTypeInternal)) {
+          } else if (!ApiOntologyRules.of(ApiV2Simple).internalClassesToRemove.contains(objectTypeInternal)) {
             // It isn't a custom data type, and isn't one of the classes removed from the schema.
             true
           } else {
@@ -301,7 +303,7 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
           }
 
         case ApiV2Complex =>
-          if (!KnoraBaseToApiV2ComplexTransformationRules.internalClassesToRemove.contains(objectTypeInternal)) {
+          if (!ApiOntologyRules.of(ApiV2Complex).internalClassesToRemove.contains(objectTypeInternal)) {
             // It isn't one of the classes removed from the schema.
             true
           } else {

@@ -4,12 +4,14 @@
  */
 
 package org.knora.webapi.slice.ontology.domain.model
+
 import sttp.tapir.Schema
 import zio.json.*
 
+import scala.language.strictEquality
+
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
 
 enum RepresentationClass(val iri: Option[String]):
   case ArchiveRepresentation     extends RepresentationClass(Some(KnoraBase.ArchiveRepresentation))
@@ -25,7 +27,5 @@ object RepresentationClass {
   given JsonCodec[RepresentationClass] = DeriveJsonCodec.gen[RepresentationClass]
   given Schema[RepresentationClass]    = Schema.derivedEnumeration[RepresentationClass].defaultStringBased
 
-  def from(iri: ResourceClassIri): Option[RepresentationClass] = from(iri.smartIri)
-  def from(iri: SmartIri): Option[RepresentationClass]         =
-    RepresentationClass.values.find(_.iri.contains(iri.toInternalSchema.toIri))
+  def from(iri: ClassIri): Option[RepresentationClass] = RepresentationClass.values.find(_.iri.contains(iri.value))
 }

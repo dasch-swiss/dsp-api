@@ -7,9 +7,11 @@ package org.knora.webapi.slice.ontology.repo
 
 import zio.*
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 object DeletePropertyCommentsQuery {
   def build(
@@ -17,9 +19,9 @@ object DeletePropertyCommentsQuery {
     linkValuePropertyIri: Option[PropertyIri],
     lmd: LastModificationDate,
   ): UIO[String] = Clock.instant.map { now =>
-    val ontology          = Iri.unsafeFrom(propertyIri.ontologyIri.toInternalSchema.toIri)
-    val property          = Iri.unsafeFrom(propertyIri.toInternalSchema.toIri)
-    val linkValueProperty = linkValuePropertyIri.map(iri => Iri.unsafeFrom(iri.toInternalSchema.toIri))
+    val ontology          = Iri.unsafeFrom(propertyIri.ontologyIri.value)
+    val property          = Iri.unsafeFrom(propertyIri.value)
+    val linkValueProperty = linkValuePropertyIri.map(iri => Iri.unsafeFrom(iri.value))
     val previousDate      = Literal.dateTime(lmd.value)
     val currentDate       = Literal.dateTime(now)
 

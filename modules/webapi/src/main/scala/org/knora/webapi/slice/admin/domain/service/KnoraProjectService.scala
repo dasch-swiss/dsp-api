@@ -163,7 +163,7 @@ final case class KnoraProjectService(
     ProjectService.projectDataNamedGraphV2(project)
 
   def getOntologyGraphsForProject(project: KnoraProject): Task[List[InternalIri]] =
-    ontologyRepo.findByProject(project.id).map(_.map(_.ontologyMetadata.ontologyIri.toInternalIri))
+    ontologyRepo.findByProject(project.id).map(_.map(it => InternalIri(it.ontologyIri.value)))
 
   def addCopyrightHolders(project: ProjectIri, addThese: Set[CopyrightHolder]): Task[KnoraProject] =
     withProjectFromDb(project) { project =>

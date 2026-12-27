@@ -11,16 +11,11 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.OntologyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class CreateOntologyQuerySpec extends ZIOSpecDefault {
-
-  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private def canonical(query: String): String = {
     val update = UpdateFactory.create(query)
@@ -28,7 +23,7 @@ class CreateOntologyQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
-  private val ontologyIri     = OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything".toSmartIri)
+  private val ontologyIri     = OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything")
   private val projectIri      = ProjectIri.unsafeFrom("http://rdfh.ch/projects/0001")
   private val ontologyLabel   = "The anything ontology"
   private val ontologyComment = Some(NonEmptyString.unsafeFrom("A test ontology"))

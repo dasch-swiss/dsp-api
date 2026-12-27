@@ -18,7 +18,7 @@ import org.knora.webapi.messages.util.search.gravsearch.transformers.OntologyInf
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionRunner
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchToCountPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTest {
@@ -29,7 +29,7 @@ class GravsearchToCountPrequeryTransformerE2ESpec extends E2EZSpec with GoldenTe
     limitResultsToProject: Option[ProjectIri] = None,
   ): ZIO[
     AppConfig & QueryTraverser & GravsearchTypeInspectionRunner & OntologyInferencer & InferenceOptimizationService &
-      OntologyRepo & KnoraProjectService,
+      SmartIriOntologyRepo & KnoraProjectService,
     Throwable,
     SelectQuery,
   ] =
