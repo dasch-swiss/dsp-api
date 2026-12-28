@@ -26,7 +26,8 @@ See [Configuration changes](#configuration-changes) for what happens when the fi
 | Variable | Description | Default |
 | --- | --- | --- |
 | `ADMIN_PASSWORD` | Fuseki admin password | value from `shiro.ini` |
-| `JVM_ARGS` | JVM heap and flags | `-Xmx4G` |
+| `JVM_ARGS` | JVM heap and flags. `-XX:MaxDirectMemorySize=512m` is added if not given, see [Memory](#memory) | `-Xmx4G` |
+| `MALLOC_MMAP_THRESHOLD_` | glibc's mmap threshold in bytes, see [Memory](#memory) | `131072` |
 | `REBUILD_INDEX_OF_DATASET` | Dataset name to rebuild Lucene index for | unset |
 | `REBUILD_INDEX_MARKER_FILE` | File whose presence (content: dataset name) triggers a one-off rebuild | unset |
 | `SKIP_AUTO_INDEX_REBUILD` | `true`: install a changed `dsp-repo.ttl` without rebuilding the index | unset |
@@ -81,3 +82,22 @@ release/git version. There is no separate Fuseki workflow.
 
 To build + load it locally: `just docker-build-fuseki-image` (loads `:latest`). To publish manually:
 `just docker-publish-fuseki-image` (needs Docker Hub credentials).
+
+## Memory
+
+Fuseki gives every HTTP response, a healthcheck ping included, a new 5 MB direct (off-heap) buffer: Jena sets
+Jetty's output buffer to 5 MB (`FusekiSystemConstants.jettyOutputBufferSize`), and Jetty pools buffers only up
+to 64 KiB. Two settings keep that from growing the process until the container's memory limit kills it:
+
+- `-XX:MaxDirectMemorySize=512m` (appended to `JVM_ARGS`). The native memory of a buffer is freed only after a
+  garbage collection finds it unreachable, and without this flag up to the heap size (`-Xmx`) of dead buffers may
+  pile up first. Reaching the cap makes the JVM run a full garbage collection (`System.gc()`) to free them, so do
+  not add `-XX:+DisableExplicitGC`. At most one buffer is in use per request thread (18 with Fuseki's default of
+  20 Jetty threads, about 90 MB); a larger thread pool needs a cap of at least 5 MB per thread.
+- `MALLOC_MMAP_THRESHOLD_=131072`. glibc serves an allocation of at least this many bytes with its own `mmap` and
+  returns it to the kernel when it is freed. By default glibc raises the threshold to the size of each such
+  block that is freed, so after the first 5 MB buffer it serves the following ones from its heaps and keeps their
+  memory after they are freed. Setting the threshold turns that adjustment off.
+
+Both can be overridden: set `-XX:MaxDirectMemorySize` in `JVM_ARGS`, or `MALLOC_MMAP_THRESHOLD_` in the
+container's environment.
