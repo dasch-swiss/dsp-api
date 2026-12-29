@@ -150,10 +150,11 @@ export class ListsEndpointAdmin extends Endpoint {
   }
 
   /**
-   * Move child node to another position among its siblings.
+   * Move child node to another position among its siblings, or to another parent node in the same list.
+   * If the parent node stays the same, the position must be different.
    *
    * @param iri The IRI of the list node to move.
-   * @param repositionRequest The IRI of the child node's current parent and the position the child node should move to.
+   * @param repositionRequest The parent node IRI and the position the child node should move to.
    */
   repositionChildNode(iri: string, repositionRequest: RepositionChildNodeRequest) {
     return this.httpPut(
