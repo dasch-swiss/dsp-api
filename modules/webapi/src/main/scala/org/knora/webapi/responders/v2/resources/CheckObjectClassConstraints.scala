@@ -60,20 +60,21 @@ object CheckObjectClassConstraints {
               linkTargetClass     = linkTargetClasses(linkValueContentV2.referredResourceIri.value)
               linkTargetClassInfo = entityInfo.classInfoMap(linkTargetClass)
               _                  <-
+                ZIO
+                  .fail(targetDeleted(resourceIdForErrorMsg, linkValueContentV2.referredResourceIri, propertyIri))
+                  .when(linkTargetClass == SmartIris.KnoraBase.DeletedResource)
+              _ <-
                 ZIO.when(!linkTargetClassInfo.allBaseClasses.exists(objectConstraints.contains)) {
                   // No. If the target resource already exists, use its IRI in the error message.
                   // Otherwise, use the client's ID for the resource.
                   ZIO.fail(
-                    if (linkTargetClass == SmartIris.KnoraBase.DeletedResource)
-                      targetDeleted(resourceIdForErrorMsg, linkValueContentV2.referredResourceIri, propertyIri)
-                    else
-                      propertyInvalid(
-                        resourceIdForErrorMsg,
-                        linkValueContentV2,
-                        clientResourceIDs,
-                        propertyIri,
-                        objectConstraints,
-                      ),
+                    propertyInvalid(
+                      resourceIdForErrorMsg,
+                      linkValueContentV2,
+                      clientResourceIDs,
+                      propertyIri,
+                      objectConstraints,
+                    ),
                   )
                 }
             } yield ()

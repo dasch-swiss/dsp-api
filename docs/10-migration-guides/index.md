@@ -213,12 +213,19 @@ DSP-API answers `400 Bad Request` to these requests:
   `knora-api:textValueAsHtml` of a text are not valid content in a request.
 - Deleting or erasing the last value of a property that the resource class requires.
   Values that are marked as deleted do not count.
+- Linking to a resource that is marked as deleted, with a link value or in a text, when a resource or a value is created or
+  updated. Before, some of these requests were answered with `200 OK`: a new resource was stored with the link, but a new or
+  changed value was not stored.
 
 A [project data import](../03-endpoints/api-v3/project-data-import.md#import-validation) fails if its payload breaks one of
 the first three rules. A project migration does not check them.
 
 Existing data does not change. To change the comment of an existing value that breaks one of these rules, correct its content
 as well. Its permissions can be changed without that.
+
+A link that was there before its target was marked as deleted stays. As before, such a link value can be deleted, but not
+changed, not even its comment or permissions. A text with such a link can still be edited as long as it keeps the link, but the
+link cannot be added to another text.
 
 The message says that a resource is marked as deleted if this is why DSP-API refuses one of these requests: linking to the
 resource, using it in a region preview, changing its label, permissions or authorship, or deleting it again.
