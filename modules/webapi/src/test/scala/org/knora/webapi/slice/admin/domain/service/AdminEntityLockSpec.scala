@@ -15,7 +15,6 @@ import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.*
@@ -469,6 +468,5 @@ class AdminEntityLockSpec extends ZIOSpecDefault {
     OntologyRepoLive.layer,
     PasswordService.layer,
     ReplaceUserIriAction.layer,
-    TestStringFormatter.layer,
   ) @@ TestAspect.sequential @@ TestAspect.timeout(60.seconds)
 }

@@ -370,8 +370,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     (`ServiceName`), webapi-sipi-client (`dsp.errors` in `SipiServiceLive` and `SipiException`), ingest
     (`IngestServerEndpoints` uses `ClosesOnUnreadBody`), testkit, test-it, test-e2e, bulk-import (planned, ADR-0016).
     Every slice's main sources import it. Files under `modules/webapi` (main and test) naming each, by word match:
-    `StringFormatter` 202, `dsp.errors` 189, `OntologyConstants` 137, `KnoraIris` 125, `SmartIri` 120, `InternalIri` 95,
-    `IriConverter` 68, `dsp.valueobjects` 61, `LanguageCode` 42.
+    `dsp.errors` 212, `OntologyConstants` 131, `InternalIri` 90, `StringFormatter` 70, `dsp.valueobjects` 65, `LanguageCode` 45,
+    `SmartIri` 44, `KnoraIris` 37, `IriConverter` 23.
 - **Boundary rules**:
     - The foundation must not import Projects, Identity and Access, Data Model, Resources, HTTP delivery,
         responders or application composition (MODULARIZATION-PLAN.md Phase 1 gate) - enforcement: docs-only.
@@ -1108,8 +1108,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - A running server writes to ontology graphs only inside `OntologyCache.refreshAfter`, which also refreshes the
         cache when the outcome of the write is unknown; only the startup (`Db`) calls `refreshCache` directly -
         enforcement: review; the late refresh itself is covered by `OntologyCacheRefreshAfterSpec`.
-    - `slice/ontology/smartiri` is a `SmartIri` view of the ontology cache for resources, values and standoff, and for
-        the parts of search that hand over to them, until they use the typed IRIs. It is rebuilt with every cache refresh and holds no state of its own - enforcement:
+    - `slice/ontology/smartiri` is a `SmartIri` view of the ontology cache for creating and editing resources and values and for
+        standoff, until they use the typed IRIs. It is rebuilt with every cache refresh and holds no state of its own - enforcement:
         review; code inside webapi-ontology does not read it, except `StandoffEntityInfoServiceLive`.
     - Outside callers use `OntologyRepo`, `OntologyCache` or `OntologyCacheHelpers`, never
         `slice.ontology.repo.*Query` classes - enforcement: docs-only. Currently violated by
@@ -1541,10 +1541,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `MainQueryResultProcessor`), the SPARQL conventions in `CONVENTIONS.md` and
         `docs/development/sparql-queries.md`, and the target shape for cross-context access in
         `docs/adr/0011-cross-context-access-ports-and-adapters.md` are load-bearing but do not fit in seven files.
-- **Depends on**: webapi-common (`StringFormatter`, `SmartIri`, `ConstructResponseUtilV2`,
-    `ConstructResponseRdfData`, `KnoraIris`, `dsp.errors.*`), webapi-ontology
-    (`OntologyRepo`, `OntologyCacheHelpers`, `OntologyCache`, `ApiEntityService`, `DefinitionIriConverter`,
-    `ReadClassInfoV2`, `ReadPropertyInfoV2`),
+- **Depends on**: webapi-common (`ConstructResponseUtilV2`,
+    `ConstructResponseRdfData`, `slice/common/iri`, `KnoraIris`, `dsp.errors.*`), webapi-ontology
+    (`OntologyRepo`, `OntologyCacheHelpers`, `OntologyCache`, `ApiEntityService`, `DefinitionIriConverter`),
     webapi-resources (`GetResourcesByClassInProjectPrequery`, `SearchResultResourcesQuery`,
     `resourcemessages`, `StandoffLink` in three query generators), webapi-admin (`ProjectService`, `User`, `ProjectIri`,
     `Shortcode`), webapi-standoff (`StandoffTagUtilV2`), webapi-triplestore, webapi-infrastructure (`SanitizedSpan`),
@@ -3172,7 +3171,7 @@ These have no `Paths` of their own; their files belong to the component named in
 - **`AppConfig`** (webapi-app): about 60 main-source files import `org.knora.webapi.config`, 40 of them under
     `slice/`. It is the one edge from nearly every slice back into application composition that the target
     rule tolerates.
-- **`StringFormatter` and `SmartIri`** (webapi-common): 184 and 195 importing files. `StringFormatter` mixes
+- **`StringFormatter` and `SmartIri`** (webapi-common): about 25 importing main-source files each. `StringFormatter` mixes
     validation, identifiers and schema-aware `SmartIri` behavior. `SmartIri` is explicitly a temporary
     compatibility implementation per `CONTEXT.md`.
 - **`OntologyConstants`** (webapi-common): 144 importing files, mixing generic RDF vocabulary with

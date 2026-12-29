@@ -14,13 +14,12 @@ import org.knora.webapi.config.KnoraApi
 import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.StillImageExternalFileValueContentV2
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.fair.ports.FairFileKind
 import org.knora.webapi.slice.fair.ports.FairFileValue
 import org.knora.webapi.slice.fair.ports.FairResource
 import org.knora.webapi.slice.fair.ports.FairResources
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.domain.ResourceMetadataRules
 
 /**
@@ -28,17 +27,13 @@ import org.knora.webapi.slice.resources.domain.ResourceMetadataRules
  */
 final case class FairResourcesLive(
   readResources: ReadResourcesService,
-  iriConverter: IriConverter,
+  converter: DefinitionIriConverter,
   knoraApi: KnoraApi,
 ) extends FairResources {
 
   // A missing, deleted or hidden resource is the same answer to an anonymous reader: there is nothing to show.
   override def readAsAnonymous(iri: ResourceIri): Task[Option[FairResource]] =
     for {
-      descriptionProperty <- ZIO
-                               .foreach(ResourceMetadataRules.descriptionPropertyIri(iri.shortcode))(
-                                 iriConverter.asPropertyIri(_).mapError(new IllegalArgumentException(_)),
-                               )
       read <- readResources
                 .readResourcesSequence(
                   Seq(iri),
@@ -54,25 +49,26 @@ final case class FairResourcesLive(
                 }
     } yield read
       .flatMap(_.resources.headOption)
-      .map(FairResourcesLive.toFairResource(_, descriptionProperty, knoraApi.externalKnoraApiBaseUrl))
+      .map(FairResourcesLive.toFairResource(_, converter, knoraApi.externalKnoraApiBaseUrl))
 }
 
 object FairResourcesLive {
 
   def toFairResource(
     r: ReadResourceV2,
-    descriptionProperty: Option[PropertyIri],
+    converter: DefinitionIriConverter,
     apiExternalBaseUrl: String,
   ): FairResource =
     FairResource(
       iri = r.resourceIri,
       label = r.label,
-      classIri = r.resourceClassIri.toComplexSchema.toString,
+      classIri = converter.write(r.resourceClassIri, ApiV2Complex).value,
       userPermission = r.userPermission,
       creationDate = r.creationDate,
       lastModificationDate = r.lastModificationDate,
       authorship = r.resourceAuthorship.map(_.value).toList,
-      description = descriptionProperty
+      description = ResourceMetadataRules
+        .descriptionPropertyIri(r.resourceIri.shortcode)
         .flatMap(p => r.findValues(p).headOption)
         .map(_.valueContent.valueHasString)
         .filter(_.trim.nonEmpty),

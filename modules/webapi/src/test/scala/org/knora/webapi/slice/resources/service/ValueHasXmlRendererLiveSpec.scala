@@ -15,7 +15,6 @@ import dsp.errors.InconsistentRepositoryDataException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.LiteralV2
@@ -24,6 +23,7 @@ import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInf
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -59,7 +59,7 @@ class ValueHasXmlRendererLiveSpec extends ZIOSpecDefault {
 
   private def tagUtil(tags: Vector[StandoffTagV2]): StandoffTagUtilV2 = new StandoffTagUtilV2 {
     override def createStandoffTagsV2FromConstructResults(
-      standoffAssertions: Map[IRI, Map[SmartIri, LiteralV2]],
+      standoffAssertions: Map[IRI, Map[PropertyRef, LiteralV2]],
       requestingUser: User,
     ): Task[Vector[StandoffTagV2]] = ZIO.die(new NotImplementedError)
 

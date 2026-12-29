@@ -20,7 +20,6 @@ import scala.jdk.CollectionConverters.*
 
 import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
@@ -70,7 +69,7 @@ object InsertValueQueryBuilderTestSupport {
           propertyIri = testPropertyIri,
           newValueIri = testValueIri,
           newUuidOrCurrentIri = newUuidOrCurrentIri,
-          valueInitial = value,
+          value = value,
           linkUpdates = linkUpdates,
           valueCreator = testUserIri,
           valuePermissions = testPermissions,
@@ -81,7 +80,6 @@ object InsertValueQueryBuilderTestSupport {
 
     def createTextValue(withComment: Boolean = false, withLanguage: Boolean = false): TextValueContentV2 =
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("Test text value"),
         textValueType = TextValueType.UnformattedText,
         valueHasLanguage = Option.when(withLanguage)("en"),
@@ -92,7 +90,6 @@ object InsertValueQueryBuilderTestSupport {
 
     def createTextValueWithUndefinedType: TextValueContentV2 =
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("Test text value"),
         textValueType = TextValueType.UndefinedTextType,
         valueHasLanguage = None,
@@ -103,42 +100,36 @@ object InsertValueQueryBuilderTestSupport {
 
     def createIntegerValue(withComment: Boolean = false): IntegerValueContentV2 =
       IntegerValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasInteger = 42,
         comment = Option.when(withComment)("Test integer comment"),
       )
 
     def createDecimalValue(withComment: Boolean = false): DecimalValueContentV2 =
       DecimalValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasDecimal = BigDecimal("3.14159"),
         comment = Option.when(withComment)("Test decimal comment"),
       )
 
     def createDecimalValueScientific: DecimalValueContentV2 =
       DecimalValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasDecimal = BigDecimal("1E2"),
         comment = None,
       )
 
     def createBooleanValue(withComment: Boolean = false): BooleanValueContentV2 =
       BooleanValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasBoolean = true,
         comment = Option.when(withComment)("Test boolean comment"),
       )
 
     def createUriValue(withComment: Boolean = false): UriValueContentV2 =
       UriValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasUri = "https://example.com/test",
         comment = Option.when(withComment)("Test URI comment"),
       )
 
     def createDateValue(withComment: Boolean = false): DateValueContentV2 =
       DateValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasStartJDN = 2460189,
         valueHasEndJDN = 2460189,
         valueHasStartPrecision = DatePrecisionDay,
@@ -149,14 +140,12 @@ object InsertValueQueryBuilderTestSupport {
 
     def createColorValue(withComment: Boolean = false): ColorValueContentV2 =
       ColorValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasColor = "#FF0000",
         comment = Option.when(withComment)("Test color comment"),
       )
 
     def createGeomValue(withComment: Boolean = false): GeomValueContentV2 =
       GeomValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasGeometry =
           """|
              |{"type":"rectangle","lineColor":"#FF0000","lineWidth":2,"points":[{"x":0.08098591549295775,"y":0.16741071428571427},{"x":0.7394366197183099,"y":0.7299107142857143}],"original_index":0}
@@ -166,7 +155,6 @@ object InsertValueQueryBuilderTestSupport {
 
     def createIntervalValue(withComment: Boolean = false): IntervalValueContentV2 =
       IntervalValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasIntervalStart = BigDecimal("0.0"),
         valueHasIntervalEnd = BigDecimal("100.0"),
         comment = Option.when(withComment)("Test interval comment"),
@@ -174,21 +162,18 @@ object InsertValueQueryBuilderTestSupport {
 
     def createTimeValue(withComment: Boolean = false): TimeValueContentV2 =
       TimeValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasTimeStamp = Instant.parse("2023-08-01T14:30:00Z"),
         comment = Option.when(withComment)("Test time comment"),
       )
 
     def createGeonameValue(withComment: Boolean = false): GeonameValueContentV2 =
       GeonameValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasGeonameCode = "2661604",
         comment = Option.when(withComment)("Test geoname comment"),
       )
 
     def createHierarchicalListValue(withComment: Boolean = false): HierarchicalListValueContentV2 =
       HierarchicalListValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasListNode = "http://rdfh.ch/lists/0001/treeList03",
         listNodeLabel = Some("Test List Node"),
         comment = Option.when(withComment)("Test list comment"),
@@ -215,7 +200,6 @@ object InsertValueQueryBuilderTestSupport {
       )
 
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("Bold text with standoff"),
         textValueType = TextValueType.FormattedText,
         valueHasLanguage = None,
@@ -238,7 +222,6 @@ object InsertValueQueryBuilderTestSupport {
       )
 
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("Custom-mapped text"),
         textValueType = TextValueType.CustomFormattedText(InternalIri(OntologyConstants.KnoraBase.TEIMapping)),
         valueHasLanguage = None,
@@ -276,7 +259,6 @@ object InsertValueQueryBuilderTestSupport {
       )
 
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("Link text with standoff link"),
         textValueType = TextValueType.FormattedText,
         valueHasLanguage = None,
@@ -303,7 +285,6 @@ object InsertValueQueryBuilderTestSupport {
 
     def createTextValueWithStoredXml: TextValueContentV2 =
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("zeta 42 omega"),
         textValueType = TextValueType.FormattedText,
         valueHasLanguage = None,
@@ -379,7 +360,6 @@ object InsertValueQueryBuilderTestSupport {
         ),
       )
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("Complex nested italic bold"),
         textValueType = TextValueType.FormattedText,
         valueHasLanguage = None,
@@ -420,7 +400,6 @@ object InsertValueQueryBuilderTestSupport {
         ),
       )
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("Text bold text and italic text end"),
         textValueType = TextValueType.FormattedText,
         valueHasLanguage = None,
@@ -458,7 +437,6 @@ object InsertValueQueryBuilderTestSupport {
         ),
       )
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("Bold text italic text"),
         textValueType = TextValueType.FormattedText,
         valueHasLanguage = None,
@@ -495,7 +473,6 @@ object InsertValueQueryBuilderTestSupport {
         ),
       )
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("42 is the answer here"),
         textValueType = TextValueType.FormattedText,
         valueHasLanguage = None,
@@ -532,7 +509,6 @@ object InsertValueQueryBuilderTestSupport {
         ),
       )
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("2023-08-01 is the date"),
         textValueType = TextValueType.FormattedText,
         valueHasLanguage = None,
@@ -544,7 +520,6 @@ object InsertValueQueryBuilderTestSupport {
 
     def createTextValueWithEmptyString(): TextValueContentV2 =
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some(""),
         textValueType = TextValueType.UnformattedText,
         valueHasLanguage = None,
@@ -555,7 +530,6 @@ object InsertValueQueryBuilderTestSupport {
 
     def createTextValueWithUnicode(): TextValueContentV2 =
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("Zürich 🇨🇭 Test with émojis and àccénts"),
         textValueType = TextValueType.UnformattedText,
         valueHasLanguage = Some("de"),
@@ -566,7 +540,6 @@ object InsertValueQueryBuilderTestSupport {
 
     def createTextValueWithVeryLongString(): TextValueContentV2 =
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("A" * 10000),
         textValueType = TextValueType.UnformattedText,
         valueHasLanguage = None,
@@ -577,49 +550,42 @@ object InsertValueQueryBuilderTestSupport {
 
     def createIntegerValueWithMaxValue(): IntegerValueContentV2 =
       IntegerValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasInteger = Int.MaxValue,
         comment = None,
       )
 
     def createIntegerValueWithMinValue(): IntegerValueContentV2 =
       IntegerValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasInteger = Int.MinValue,
         comment = None,
       )
 
     def createDecimalValueWithZero(): DecimalValueContentV2 =
       DecimalValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasDecimal = BigDecimal("0.0"),
         comment = None,
       )
 
     def createDecimalValueWithVeryPrecise(): DecimalValueContentV2 =
       DecimalValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasDecimal = BigDecimal("3.141592653589793238462643383279502884197169399375105820974944592307816406286"),
         comment = None,
       )
 
     def createUriValueWithSpecialChars(): UriValueContentV2 =
       UriValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasUri = "https://example.com/path?query=test&param=value#fragment",
         comment = None,
       )
 
     def createColorValueWithTransparent(): ColorValueContentV2 =
       ColorValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasColor = "#00000000",
         comment = None,
       )
 
     def createIntervalValueWithZeroRange(): IntervalValueContentV2 =
       IntervalValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasIntervalStart = BigDecimal("50.0"),
         valueHasIntervalEnd = BigDecimal("50.0"),
         comment = None,
@@ -627,7 +593,6 @@ object InsertValueQueryBuilderTestSupport {
 
     def createTextValueWithSparqlInjection(): TextValueContentV2 =
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some(
           """'; DELETE DATA { ?s ?p ?o } ; INSERT DATA { <http://malicious.com/resource> <http://malicious.com/property> "injected" } ; SELECT * WHERE { ?s ?p ?o } #""",
         ),
@@ -640,7 +605,6 @@ object InsertValueQueryBuilderTestSupport {
 
     def createTextValueWithQuotesAndNewlines(): TextValueContentV2 =
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("""Text with "quotes" and 'apostrophes' and
         newlines and \n escaped chars"""),
         textValueType = TextValueType.UnformattedText,
@@ -652,7 +616,6 @@ object InsertValueQueryBuilderTestSupport {
 
     def createTextValueWithControlChars(): TextValueContentV2 =
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("Text with\ttabs\rand\ncarriage\u0000returns\u001fand control chars"),
         textValueType = TextValueType.UnformattedText,
         valueHasLanguage = None,
@@ -663,14 +626,12 @@ object InsertValueQueryBuilderTestSupport {
 
     def createUriValueWithSparqlKeywords(): UriValueContentV2 =
       UriValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasUri = "http://example.com/SELECT?WHERE=FILTER&INSERT=DELETE",
         comment = None,
       )
 
     def createTextValueWithCommentInjection(): TextValueContentV2 =
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some("Normal text"),
         textValueType = TextValueType.UnformattedText,
         valueHasLanguage = None,
@@ -681,21 +642,18 @@ object InsertValueQueryBuilderTestSupport {
 
     def createGeonameValueWithMaliciousCode(): GeonameValueContentV2 =
       GeonameValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasGeonameCode = """2661604'; DELETE WHERE { ?s ?p ?o } ; INSERT DATA { <hack> <prop> "bad" } #""",
         comment = None,
       )
 
     def createUriValueWithDataUri(): UriValueContentV2 =
       UriValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasUri = "data:text/plain;base64,U0VMRUNUICoKV0hFUkUgeyA/cyA/cCA/byB9", // "SELECT * WHERE { ?s ?p ?o }"
         comment = None,
       )
 
     def createStillImageExternalFileValue(): StillImageExternalFileValueContentV2 =
       StillImageExternalFileValueContentV2(
-        ontologySchema = ApiV2Complex,
         fileValue = FileValueV2(
           internalFilename = "internalFilename.jpg",
           internalMimeType = "image/jpeg",

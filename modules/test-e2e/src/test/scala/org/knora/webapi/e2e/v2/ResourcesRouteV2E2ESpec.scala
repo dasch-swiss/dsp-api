@@ -443,6 +443,13 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         parsedExpectedJsonLD  = JsonLDUtil.parseJsonLD(expectedAnswerJSONLD)
       } yield assertTrue(parsedReceivedJsonLD == parsedExpectedJsonLD)
     },
+    test("not accept a graph request that excludes something other than a property") {
+      val resourceIri = "http://rdfh.ch/0001/start"
+      val ontologyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2"
+      for {
+        _ <- TestApiClient.getJsonLd(uri"/v2/graph/$resourceIri?excludeProperty=$ontologyIri").flatMap(_.assert400)
+      } yield assertCompletes
+    },
     test("return a resource as TEI, given its text property in either API schema") {
       val resourceIri    = "http://rdfh.ch/0001/thing_with_richtext_with_markup"
       val textProperties = Seq(
@@ -507,6 +514,29 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         expectedAnswerJSONLD <- readFile("BooksFromIncunabula.jsonld")
         _                    <- ZIO.attempt(compareJSONLDForResourcesResponse(expectedAnswerJSONLD, responseAsString))
       } yield assertCompletes
+    },
+    test("not return resources from a project for something other than a class and a property of dsp-api") {
+      val book     = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book"
+      val title    = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#title"
+      val ontology = "http://0.0.0.0:3333/ontology/0803/incunabula/v2"
+      val external = "http://www.w3.org/2000/01/rdf-schema#label"
+      val requests = Seq(ontology -> title, external -> title, book -> ontology, book -> external)
+      for {
+        messages <- ZIO.foreach(requests) { (resourceClass, orderByProperty) =>
+                      TestApiClient
+                        .getJsonLd(
+                          uri"/v2/resources?resourceClass=$resourceClass&orderByProperty=$orderByProperty&page=0",
+                          SharedTestDataADM.incunabulaProjectAdminUser,
+                          _.header("x-knora-accept-project", SharedTestDataADM.incunabulaProject.id.value),
+                        )
+                        .flatMap(_.assert400)
+                    }
+      } yield assertTrue(
+        messages
+          .zip(Seq(ontology, external, ontology, external))
+          .filterNot((message, iri) => message.contains(iri))
+          .isEmpty,
+      )
     },
     test("create a resource with values") {
       val createResourceWithValues: String =

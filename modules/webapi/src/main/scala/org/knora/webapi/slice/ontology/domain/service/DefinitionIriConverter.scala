@@ -108,6 +108,9 @@ final class DefinitionIriConverter(projectOntologiesHost: String) {
 }
 
 object DefinitionIriConverter {
+  def of(config: AppConfig): DefinitionIriConverter =
+    DefinitionIriConverter(config.knoraApi.externalOntologyIriHostAndPort)
+
   private val renamedEntities: Map[String, (OntologyIri, Option[EntityName])] = for {
     ((_, targetSchema), renamed) <- CorrespondingIris if targetSchema == InternalSchema
     (apiIri, internalIri)        <- renamed
@@ -115,5 +118,5 @@ object DefinitionIriConverter {
   } yield apiIri -> target
 
   val layer: URLayer[AppConfig, DefinitionIriConverter] =
-    ZLayer.fromFunction((config: AppConfig) => DefinitionIriConverter(config.knoraApi.externalOntologyIriHostAndPort))
+    ZLayer.fromFunction(of(_))
 }

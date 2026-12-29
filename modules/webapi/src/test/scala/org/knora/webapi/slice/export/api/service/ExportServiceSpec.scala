@@ -33,7 +33,6 @@ import org.knora.webapi.Rendering
 import org.knora.webapi.StandoffSelection
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
@@ -695,7 +694,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
         new ReadResourcesService {
           def readResourcesSequence(
             resourceIris: Seq[ResourceIri],
-            propertyIri: Option[SmartIri] = None,
+            propertyIri: Option[PropertyIri] = None,
             valueUuid: Option[java.util.UUID] = None,
             preview: Boolean = false,
             targetSchema: ApiV2Schema,
@@ -703,12 +702,12 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
             withDeleted: Boolean = true,
             standoff: StandoffSelection = StandoffSelection.NoStandoff,
             skipRetrievalChecks: Boolean = false,
-            standoffTagFilter: Option[SmartIri] = None,
+            standoffTagFilter: Option[ClassIri] = None,
           ): Task[ReadResourcesSequenceV2] =
             counter.getAndUpdate(_ + 1).flatMap(n => onCall(n, resourceIris))
           def readResourcesSequencePar(
             resourceIris: Seq[ResourceIri],
-            propertyIri: Option[SmartIri] = None,
+            propertyIri: Option[PropertyIri] = None,
             valueUuid: Option[java.util.UUID] = None,
             preview: Boolean = false,
             targetSchema: ApiV2Schema,
@@ -716,18 +715,18 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
             withDeleted: Boolean = true,
             standoff: StandoffSelection = StandoffSelection.NoStandoff,
             skipRetrievalChecks: Boolean = false,
-            standoffTagFilter: Option[SmartIri] = None,
+            standoffTagFilter: Option[ClassIri] = None,
           ): Task[ReadResourcesSequenceV2] = null
           def getResources(
             resourceIris: Seq[ResourceIri],
-            propertyIri: Option[SmartIri] = None,
+            propertyIri: Option[PropertyIri] = None,
             targetSchema: ApiV2Schema,
             schemaOptions: Set[Rendering],
             requestingUser: User,
           ): Task[ReadResourcesSequenceV2] = null
           def getResourcesWithDeletedResource(
             resourceIris: Seq[ResourceIri],
-            propertyIri: Option[SmartIri] = None,
+            propertyIri: Option[PropertyIri] = None,
             valueUuid: Option[java.util.UUID] = None,
             versionDate: Option[VersionDate] = None,
             withDeleted: Boolean = true,
@@ -894,7 +893,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           ReadResourceV2(
             resourceIri = iri,
             label = label,
-            resourceClassIri = sf.toSmartIri("http://www.knora.org/ontology/1612/Data#Class1"),
+            resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#Class1"),
             attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
             projectADM = projectADM,
             permissions = "V knora-admin:UnknownUser|M knora-admin:ProjectMember",
@@ -988,7 +987,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           resource        = ReadResourceV2(
                        resourceIri = iri,
                        label = "NoLegal",
-                       resourceClassIri = sf.toSmartIri("http://www.knora.org/ontology/1612/Data#Class1"),
+                       resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#Class1"),
                        attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
                        projectADM = projectADM,
                        permissions = "V knora-admin:UnknownUser|M knora-admin:ProjectMember",

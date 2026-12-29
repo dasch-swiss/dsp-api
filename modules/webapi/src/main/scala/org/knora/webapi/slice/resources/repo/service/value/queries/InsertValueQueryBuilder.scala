@@ -10,7 +10,6 @@ import java.util.UUID
 
 import dsp.valueobjects.UuidUtil
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.OntologyConstants.Xsd
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.ValuesValidator
@@ -28,15 +27,14 @@ object InsertValueQueryBuilder {
     propertyIri: SmartIri,
     newValueIri: InternalIri,
     newUuidOrCurrentIri: Either[UUID, InternalIri],
-    valueInitial: ValueContentV2,
+    value: ValueContentV2,
     linkUpdates: Seq[SparqlTemplateLinkUpdate],
     valueCreator: InternalIri,
     valuePermissions: String,
     creationDate: Instant,
     valueHasOrder: Option[Int] = None,
   ): Update = {
-    val value        = valueInitial.toOntologySchema(InternalSchema)
-    val valueType    = value.valueType.toIri
+    val valueType    = value.valueType.value
     val resource     = Iri.unsafeFrom(resourceIri.value)
     val property     = Iri.unsafeFrom(propertyIri.toIri)
     val newValue     = Iri.unsafeFrom(newValueIri.value)

@@ -68,7 +68,6 @@ class TextValueContentV2Spec extends ZIOSpecDefault {
     textValueType: TextValueType = TextValueType.FormattedText,
   ): TextValueContentV2 =
     TextValueContentV2(
-      ontologySchema = ApiV2Complex,
       maybeValueHasString = Some(testText),
       textValueType = textValueType,
       standoff = standoff,

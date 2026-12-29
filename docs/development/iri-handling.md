@@ -131,7 +131,8 @@ SmartIris.KnoraBase.IsDeleted
 
 A file that uses the types of `slice/common/iri` imports `scala.language.strictEquality`. The compiler then refuses to
 compare a class with a property or with a string, also inside an `Option` or a collection. `Seq.contains` and
-`Option.contains` accept any type and are not checked.
+`Option.contains` accept any type and are not checked. Files that also compare types without `CanEqual`, such as
+`Instant`, cannot import it yet; take extra care there.
 
 ```scala
 // BAD — compiles with a property IRI, and is then always false

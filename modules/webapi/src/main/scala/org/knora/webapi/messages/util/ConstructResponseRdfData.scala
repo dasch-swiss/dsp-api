@@ -6,18 +6,21 @@
 package org.knora.webapi.messages.util
 
 import java.time.Instant
+import scala.language.strictEquality
 import scala.reflect.ClassTag
 
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.store.triplestoremessages.*
-import org.knora.webapi.messages.store.triplestoremessages.SparqlExtendedConstructResponse.ConstructPredicateObjects
+import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse.LiteralsByProperty
 import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.MappingXMLtoStandoff
 import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyRef
 
 /**
  * Data model produced by `ConstructResponseUtilV2.splitMainResourcesAndValueRdfData` and consumed by the
@@ -31,27 +34,24 @@ object ConstructResponseRdfData {
    */
   type RdfResources = Map[ResourceIri, ResourceWithValueRdfData]
 
-  /**
-   * A map of subject IRIs to [[ConstructPredicateObjects]] instances.
-   */
-  type Statements         = Map[IRI, ConstructPredicateObjects]
-  type ResourceStatements = Map[ResourceIri, ConstructPredicateObjects]
+  type Statements         = Map[IRI, LiteralsByProperty]
+  type ResourceStatements = Map[ResourceIri, LiteralsByProperty]
 
   /**
    * A flattened map of predicates to objects. This assumes that each predicate has
    * only one object.
    */
-  type PredicateObjects = Map[SmartIri, Seq[LiteralV2]]
+  type PredicateObjects = Map[PropertyRef, Seq[LiteralV2]]
 
   /**
    * A map of subject IRIs to flattened maps of predicates to objects.
    */
-  type FlatStatements = Map[IRI, Map[SmartIri, LiteralV2]]
+  type FlatStatements = Map[IRI, Map[PropertyRef, LiteralV2]]
 
   /**
    * A map of property IRIs to value RDF data.
    */
-  type RdfPropertyValues = Map[SmartIri, Seq[ValueRdfData]]
+  type RdfPropertyValues = Map[PropertyIri, Seq[ValueRdfData]]
 
   /**
    * Makes an empty instance of [[RdfResources]].
@@ -83,15 +83,15 @@ object ConstructResponseRdfData {
      */
     val assertions: PredicateObjects
 
-    private def maybeSingleAs[A <: LiteralV2](predicateIri: SmartIri)(implicit tag: ClassTag[A]): Option[A] =
+    private def maybeSingleAs[A <: LiteralV2](predicateIri: PropertyRef)(implicit tag: ClassTag[A]): Option[A] =
       maybeAs[A](predicateIri).flatMap(_.headOption)
 
-    private def requireSingleAs[A <: LiteralV2](predicateIri: SmartIri)(implicit tag: ClassTag[A]): A =
+    private def requireSingleAs[A <: LiteralV2](predicateIri: PropertyRef)(implicit tag: ClassTag[A]): A =
       maybeSingleAs(predicateIri).getOrElse(
         throw InconsistentRepositoryDataException(s"Subject $subjectIri does not have predicate $predicateIri"),
       )
 
-    private def maybeAs[A <: LiteralV2](predicateIri: SmartIri)(implicit tag: ClassTag[A]): Option[Seq[A]] =
+    private def maybeAs[A <: LiteralV2](predicateIri: PropertyRef)(implicit tag: ClassTag[A]): Option[Seq[A]] =
       assertions
         .get(predicateIri)
         .map(
@@ -107,82 +107,82 @@ object ConstructResponseRdfData {
     /**
      * Returns the optional string object of the specified predicate. Throws an exception if the object is not a string.
      */
-    def maybeStringObject(predicateIri: SmartIri): Option[String] =
+    def maybeStringObject(predicateIri: PropertyRef): Option[String] =
       maybeSingleAs[StringLiteralV2](predicateIri).map(_.value)
 
-    def maybeStringListObject(predicateIri: SmartIri): Option[Seq[String]] =
+    def maybeStringListObject(predicateIri: PropertyRef): Option[Seq[String]] =
       maybeAs[StringLiteralV2](predicateIri).map(_.map(_.value))
 
     /**
      * Returns the required string object of the specified predicate. Throws an exception if the object is not found or
      * is not a string.
      */
-    def requireStringObject(predicateIri: SmartIri): String =
+    def requireStringObject(predicateIri: PropertyRef): String =
       requireSingleAs[StringLiteralV2](predicateIri).value
 
     /**
      * Returns the optional IRI object of the specified predicate. Throws an exception if the object is not an IRI.
      */
-    def maybeIriObject(predicateIri: SmartIri): Option[IRI] =
+    def maybeIriObject(predicateIri: PropertyRef): Option[IRI] =
       maybeSingleAs[IriLiteralV2](predicateIri).map(_.value)
 
     /**
      * Returns the required IRI object of the specified predicate. Throws an exception if the object is not found or
      * is not an IRI.
      */
-    def requireIriObject(predicateIri: SmartIri): IRI =
+    def requireIriObject(predicateIri: PropertyRef): IRI =
       requireSingleAs[IriLiteralV2](predicateIri).value
 
     /**
      * Returns the optional integer object of the specified predicate. Throws an exception if the object is not an integer.
      */
-    def maybeIntObject(predicateIri: SmartIri): Option[Int] =
+    def maybeIntObject(predicateIri: PropertyRef): Option[Int] =
       maybeSingleAs[IntLiteralV2](predicateIri).map(_.value)
 
     /**
      * Returns the required integer object of the specified predicate. Throws an exception if the object is not found or
      * is not an integer.
      */
-    def requireIntObject(predicateIri: SmartIri): Int =
+    def requireIntObject(predicateIri: PropertyRef): Int =
       requireSingleAs[IntLiteralV2](predicateIri).value
 
     /**
      * Returns the optional boolean object of the specified predicate. Throws an exception if the object is not a boolean.
      */
-    def maybeBooleanObject(predicateIri: SmartIri): Option[Boolean] =
+    def maybeBooleanObject(predicateIri: PropertyRef): Option[Boolean] =
       maybeSingleAs[BooleanLiteralV2](predicateIri).map(_.value)
 
     /**
      * Returns the required boolean object of the specified predicate. Throws an exception if the object is not found or
      * is not a boolean value.
      */
-    def requireBooleanObject(predicateIri: SmartIri): Boolean =
+    def requireBooleanObject(predicateIri: PropertyRef): Boolean =
       requireSingleAs[BooleanLiteralV2](predicateIri).value
 
     /**
      * Returns the optional decimal object of the specified predicate. Throws an exception if the object is not a decimal.
      */
-    def maybeDecimalObject(predicateIri: SmartIri): Option[BigDecimal] =
+    def maybeDecimalObject(predicateIri: PropertyRef): Option[BigDecimal] =
       maybeSingleAs[DecimalLiteralV2](predicateIri).map(_.value)
 
     /**
      * Returns the required decimal object of the specified predicate. Throws an exception if the object is not found or
      * is not a decimal value.
      */
-    def requireDecimalObject(predicateIri: SmartIri): BigDecimal =
+    def requireDecimalObject(predicateIri: PropertyRef): BigDecimal =
       requireSingleAs[DecimalLiteralV2](predicateIri).value
 
     /**
      * Returns the optional timestamp object of the specified predicate. Throws an exception if the object is not a timestamp.
      */
-    def maybeDateTimeObject(predicateIri: SmartIri): Option[Instant] =
+    def maybeDateTimeObject(predicateIri: PropertyRef): Option[Instant] =
       maybeSingleAs[DateTimeLiteralV2](predicateIri).map(_.value)
 
     /**
      * Returns the required timestamp object of the specified predicate. Throws an exception if the object is not found or
      * is not a timestamp value.
      */
-    def requireDateTimeObject(predicateIri: SmartIri): Instant =
+    def requireDateTimeObject(predicateIri: PropertyRef): Instant =
       requireSingleAs[DateTimeLiteralV2](predicateIri).value
   }
 
@@ -199,7 +199,7 @@ object ConstructResponseRdfData {
    */
   case class ValueRdfData(
     valueIri: ValueIri,
-    valueObjectClass: SmartIri,
+    valueObjectClass: ClassIri,
     nestedResource: Option[ResourceWithValueRdfData] = None,
     isIncomingLink: Boolean = false,
     userPermission: Permission.ObjectAccess,

@@ -7,12 +7,13 @@ package org.knora.webapi.slice.resources.access
 
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.BadRequestException
 import dsp.errors.InconsistentRepositoryDataException
 import dsp.errors.NotFoundException
 import org.knora.webapi.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
@@ -21,6 +22,7 @@ import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourcesSequ
 import org.knora.webapi.responders.v2.SearchResponderV2
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.PropertyIri as DefinitionPropertyIri
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.search.repo.GetResourceWithSpecifiedPropertiesGravsearchQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -48,13 +50,16 @@ final class ObjectLoader(
 
   /** The resource with its values of one property, deleted values included; `None` for a missing resource. */
   private[access] def withProperty(resourceIri: ResourceIri, property: PropertyIri): Task[Option[ReadResourceV2]] =
-    withValues(resourceIri, Some(property.toInternalSchema))
+    ZIO
+      .fromEither(property.toDefinitionIri)
+      .mapError(BadRequestException(_))
+      .flatMap(it => withValues(resourceIri, Some(it)))
 
   /** The resource with all its values, deleted values included; `None` for a missing resource. */
   private[access] def withAllValues(resourceIri: ResourceIri): Task[Option[ReadResourceV2]] =
     withValues(resourceIri, None)
 
-  private def withValues(resourceIri: ResourceIri, property: Option[SmartIri]) =
+  private def withValues(resourceIri: ResourceIri, property: Option[DefinitionPropertyIri]) =
     orMissing(
       resourceIri,
       readResources.getResources(

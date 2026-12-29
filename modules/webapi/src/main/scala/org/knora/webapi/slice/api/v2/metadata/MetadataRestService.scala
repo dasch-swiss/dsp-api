@@ -26,13 +26,13 @@ import org.knora.webapi.slice.api.v2.metadata.ExportFormat
 import org.knora.webapi.slice.api.v2.metadata.ExportFormat.*
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.ProjectCandidate
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CsvService
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.resources.service.MetadataService
 
 final class MetadataRestService(
   auth: AuthorizationRestService,
-  iriConverter: IriConverter,
+  requestIris: RequestIris,
   metadataService: MetadataService,
   csvService: CsvService,
 ) {
@@ -47,8 +47,10 @@ final class MetadataRestService(
     format: ExportFormat,
     classIris: List[IriDto],
   ): IO[RequestRejectedException, (MediaType, String, String)] = for {
-    grant  <- auth.authorizeProjectAdminByShortcode(candidate, shortcode)
-    iris   <- ZIO.foreach(classIris.map(_.value))(iriConverter.asResourceClassIri).mapError(BadRequestException.apply)
+    grant <- auth.authorizeProjectAdminByShortcode(candidate, shortcode)
+    iris  <- ZIO
+              .foreach(classIris)(it => ZIO.fromEither(requestIris.classRef(it.value)))
+              .mapError(BadRequestException.apply)
     data   <- metadataService.getResourcesMetadata(grant.project, iris).orDie
     result <- format match {
                 case JSON => ZIO.succeed(data.toJson)

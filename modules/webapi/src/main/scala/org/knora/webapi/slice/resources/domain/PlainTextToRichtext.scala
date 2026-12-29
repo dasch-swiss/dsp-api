@@ -7,7 +7,6 @@ package org.knora.webapi.slice.resources.domain
 
 import scala.util.Try
 
-import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2.TextWithStandoffTagsV2
@@ -63,7 +62,6 @@ object PlainTextToRichtext {
   )(implicit stringFormatter: StringFormatter): Either[String, TextValueContentV2] =
     toTextWithStandoff(text, mapping).map { converted =>
       TextValueContentV2(
-        ontologySchema = ApiV2Complex,
         maybeValueHasString = Some(converted.text),
         textValueType = TextValueType.FormattedText,
         valueHasLanguage = language,

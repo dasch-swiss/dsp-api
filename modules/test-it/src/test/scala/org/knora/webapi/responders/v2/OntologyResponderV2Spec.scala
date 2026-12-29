@@ -4622,7 +4622,6 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
                         "http://0.0.0.0:3333/ontology/0001/freetest/v2#hasBlueTestIntProp".toSmartIri -> Seq(
                           CreateValueInNewResourceV2(
                             valueContent = IntegerValueContentV2(
-                              ontologySchema = ApiV2Complex,
                               valueHasInteger = 5,
                               comment = Some("this is the number five"),
                             ),

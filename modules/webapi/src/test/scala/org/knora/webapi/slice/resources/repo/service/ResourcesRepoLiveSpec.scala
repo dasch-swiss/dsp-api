@@ -20,16 +20,15 @@ import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionDay
 import org.knora.webapi.messages.v2.responder.valuemessages.FileValueV2
 import org.knora.webapi.slice.admin.domain.service.ProjectService
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.resources.repo.model.FormattedTextValueType
 import org.knora.webapi.slice.resources.repo.model.ResourceReadyToCreate
 import org.knora.webapi.slice.resources.repo.model.StandoffAttribute
@@ -466,7 +465,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
 
   def spec: Spec[Environment & (TestEnvironment & Scope), Any] =
     suite("ResourcesRepoLiveSpec")(
-      tests.provide(TestStringFormatter.layer),
+      tests,
       countByResourceClassesSuite,
     )
 
@@ -1410,24 +1409,20 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
     val project      = TestDataFactory.someProject
     val dataGraphIri = ProjectService.projectDataNamedGraphV2(project).value
 
-    def classIri(iri: String)(implicit sf: StringFormatter): ResourceClassIri = ResourceClassIri.unsafeFrom(iri)
-
     suite("countByResourceClasses")(
       test("should return zero counts when no resources exist") {
         for {
-          sf     <- ZIO.service[StringFormatter]
           _      <- TestTripleStore.setEmptyDataset()
           repo   <- ZIO.service[ResourcesRepoLive]
           counts <- repo.countByResourceClasses(
-                      List(classIri("http://www.knora.org/ontology/0001/anything#Thing")(using sf)),
+                      List(ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")),
                       project,
                     )
-        } yield assertTrue(counts == Map(classIri("http://www.knora.org/ontology/0001/anything#Thing")(using sf) -> 0))
+        } yield assertTrue(counts == Map(ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing") -> 0))
       },
       test("should not count deleted resources") {
         for {
-          sf <- ZIO.service[StringFormatter]
-          _  <- TestTripleStore.setDatasetFromTriG(
+          _ <- TestTripleStore.setDatasetFromTriG(
                  s"""
                     | @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
                     | @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -1451,14 +1446,13 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
                     |""".stripMargin,
                )
           repo   <- ZIO.service[ResourcesRepoLive]
-          thing   = classIri("http://www.knora.org/ontology/0001/anything#Thing")(using sf)
+          thing   = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
           counts <- repo.countByResourceClasses(List(thing), project)
         } yield assertTrue(counts.getOrElse(thing, 0) == 2)
       },
       test("should count resources grouped by type") {
         for {
-          sf <- ZIO.service[StringFormatter]
-          _  <- TestTripleStore.setDatasetFromTriG(
+          _ <- TestTripleStore.setDatasetFromTriG(
                  s"""
                     | @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
                     | @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -1482,8 +1476,8 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
                     |""".stripMargin,
                )
           repo    <- ZIO.service[ResourcesRepoLive]
-          thing    = classIri("http://www.knora.org/ontology/0001/anything#Thing")(using sf)
-          subThing = classIri("http://www.knora.org/ontology/0001/anything#SubThing")(using sf)
+          thing    = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
+          subThing = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#SubThing")
           counts  <- repo.countByResourceClasses(List(thing, subThing), project)
         } yield assertTrue(
           counts.getOrElse(thing, 0) == 1,
@@ -1505,7 +1499,7 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
     )
   }
 
-  val tests: Spec[StringFormatter, Nothing] =
+  val tests: Spec[Any, Nothing] =
     suite("ResourcesRepoLiveSpec")(
       createResourceWithoutValuesTest,
       createResourceWithAuthorshipTest,

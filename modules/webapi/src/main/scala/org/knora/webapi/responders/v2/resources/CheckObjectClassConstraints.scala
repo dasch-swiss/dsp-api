@@ -22,7 +22,7 @@ object CheckObjectClassConstraints {
    * Checks that values to be created in a new resource are compatible with the object class constraints
    * of the resource's properties.
    *
-   * @param values                a map of property IRIs to values to be created (in the internal schema).
+   * @param values                a map of property IRIs to values to be created.
    * @param linkTargetClasses     a map of resources that are link targets to the IRIs of those resource's classes.
    * @param entityInfo            an [[EntityInfoGetResponseV2]] containing definitions of the classes that all the link targets
    *                              belong to.
@@ -86,7 +86,7 @@ object CheckObjectClassConstraints {
             // directly (the objectClassConstraint of isRegionPreviewOf).
             for {
               _ <-
-                ZIO.when(!objectConstraints.contains(rpvc.valueType)) {
+                ZIO.when(!objectConstraints.exists(_.toString == rpvc.valueType.value)) {
                   propertyRequiresValue(resourceIdForErrorMsg, propertyIri, objectConstraints)
                 }
               regionClass     = SmartIris.KnoraBase.Region
@@ -107,7 +107,7 @@ object CheckObjectClassConstraints {
 
           case other: ValueContentV2 =>
             // It's not a link value. Check that its type is equal to the property's object class constraint.
-            ZIO.when(!objectConstraints.contains(other.valueType)) {
+            ZIO.when(!objectConstraints.exists(_.toString == other.valueType.value)) {
               propertyRequiresValue(resourceIdForErrorMsg, propertyIri, objectConstraints)
             }
         }

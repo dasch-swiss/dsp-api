@@ -11,7 +11,6 @@ import zio.test.*
 import java.util.UUID
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
@@ -36,7 +35,6 @@ class ValueContentValidatorSpec extends ZIOSpecDefault {
 
   private def linkValue(attributes: StandoffTagAttributeV2*): TextValueContentV2 =
     TextValueContentV2(
-      ontologySchema = ApiV2Complex,
       maybeValueHasString = Some(text),
       textValueType = TextValueType.FormattedText,
       standoff = Vector(

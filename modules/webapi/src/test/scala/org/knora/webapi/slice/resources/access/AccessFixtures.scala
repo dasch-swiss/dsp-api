@@ -9,12 +9,7 @@ import java.time.Instant
 import java.util.UUID
 
 import org.knora.webapi.IRI
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.TestDataFactory
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.DeletionInfo
@@ -27,19 +22,19 @@ import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 /** Resources and values as the gate's loader returns them: every object carries the `SystemUser` maximum. */
 object AccessFixtures {
-
-  private given StringFormatter = TestStringFormatter.instance
 
   val project    = TestDataFactory.someProjectADM
   val projectIri = project.id.value
 
   val resourceIri: ResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/loaded-resource")
-  val hasInteger: SmartIri     = "http://www.knora.org/ontology/0001/anything#hasInteger".toSmartIri
-  val hasOtherThing: SmartIri  = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri
-  val hasOtherThingValue       = "http://www.knora.org/ontology/0001/anything#hasOtherThingValue".toSmartIri
+  val hasInteger               = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
+  val hasOtherThing            = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing")
+  val hasOtherThingValue       = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThingValue")
   private val loadedLevel      = Permission.ObjectAccess.ChangeRights
   private val anyone: IRI      = "http://rdfh.ch/users/someone-else"
   private val created          = Instant.parse("2026-01-01T00:00:00Z")
@@ -55,11 +50,11 @@ object AccessFixtures {
       ),
     )
 
-  def resource(values: Map[SmartIri, Seq[ReadValueV2]], literal: String = "M knora-admin:ProjectMember") =
+  def resource(values: Map[PropertyIri, Seq[ReadValueV2]], literal: String = "M knora-admin:ProjectMember") =
     ReadResourceV2(
       resourceIri = resourceIri,
       label = "loaded",
-      resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+      resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
       attachedToUser = anyone,
       projectADM = project,
       permissions = literal,
@@ -79,7 +74,7 @@ object AccessFixtures {
       userPermission = loadedLevel,
       valueCreationDate = created,
       valueHasUUID = UUID.randomUUID(),
-      valueContent = IntegerValueContentV2(InternalSchema, 1),
+      valueContent = IntegerValueContentV2(1),
       previousValueIri = None,
       deletionInfo = None,
     )
@@ -100,7 +95,6 @@ object AccessFixtures {
       valueCreationDate = created,
       valueHasUUID = UUID.randomUUID(),
       valueContent = LinkValueContentV2(
-        InternalSchema,
         target,
         nestedResource = targetLiteral.map(l => resource(Map.empty, l).copy(resourceIri = target)),
       ),

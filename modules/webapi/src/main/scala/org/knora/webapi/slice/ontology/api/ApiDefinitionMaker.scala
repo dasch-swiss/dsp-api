@@ -23,7 +23,6 @@ import org.knora.webapi.slice.common.iri.EntityIri
 import org.knora.webapi.slice.common.iri.EntityRef
 import org.knora.webapi.slice.common.iri.ExternalIri
 import org.knora.webapi.slice.common.iri.KnownIris
-import org.knora.webapi.slice.common.iri.OntologyOwner
 import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.ontology.domain.model.ClassInfo
 import org.knora.webapi.slice.ontology.domain.model.IndividualDefinition
@@ -33,6 +32,7 @@ import org.knora.webapi.slice.ontology.domain.model.Predicate
 import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
 import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.OntologyPrefixes
 
 final class ApiDefinitionMaker(converter: DefinitionIriConverter) {
 
@@ -178,14 +178,7 @@ final class ApiDefinitionMaker(converter: DefinitionIriConverter) {
       case _: ExternalIri => false
     }
     val ontologies = refs.toSet.collect { case iri: EntityIri if isWrittenAsApiIri(iri) => iri.ontologyIri }
-    (ontologies -- ontologiesWithoutPrefix).map { iri =>
-      val label    = iri.name.asExternal.value
-      val codePart = iri.owner match {
-        case OntologyOwner.BuiltIn            => ""
-        case OntologyOwner.Project(shortcode) => s"p$shortcode-"
-      }
-      OntologyPrefix(label, s"$codePart$label", s"${converter.write(iri, schema)}#")
-    }
+    (ontologies -- ontologiesWithoutPrefix).map(OntologyPrefixes.of(_, schema, converter))
   }
 }
 

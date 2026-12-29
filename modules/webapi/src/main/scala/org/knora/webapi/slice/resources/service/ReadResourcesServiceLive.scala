@@ -31,6 +31,8 @@ import org.knora.webapi.slice.admin.domain.model.LegalInfo
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.api.v2.VersionDate
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.repo.GetResourcePropertiesAndValuesQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
@@ -38,7 +40,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlT
 trait ReadResourcesService {
   def readResourcesSequence(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     valueUuid: Option[UUID] = None,
     preview: Boolean = false,
     targetSchema: ApiV2Schema,
@@ -46,12 +48,12 @@ trait ReadResourcesService {
     withDeleted: Boolean = true,
     standoff: StandoffSelection = StandoffSelection.NoStandoff,
     skipRetrievalChecks: Boolean = false,
-    standoffTagFilter: Option[SmartIri] = None,
+    standoffTagFilter: Option[ClassIri] = None,
   ): Task[ReadResourcesSequenceV2]
 
   def readResourcesSequencePar(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     valueUuid: Option[UUID] = None,
     preview: Boolean = false,
     targetSchema: ApiV2Schema,
@@ -59,12 +61,12 @@ trait ReadResourcesService {
     withDeleted: Boolean = true,
     standoff: StandoffSelection = StandoffSelection.NoStandoff,
     skipRetrievalChecks: Boolean = false,
-    standoffTagFilter: Option[SmartIri] = None,
+    standoffTagFilter: Option[ClassIri] = None,
   ): Task[ReadResourcesSequenceV2]
 
   def getResources(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     targetSchema: ApiV2Schema,
     schemaOptions: Set[Rendering],
     requestingUser: User,
@@ -72,7 +74,7 @@ trait ReadResourcesService {
 
   def getResourcesWithDeletedResource(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     valueUuid: Option[UUID] = None,
     versionDate: Option[VersionDate] = None,
     withDeleted: Boolean = true,
@@ -123,7 +125,7 @@ final case class ReadResourcesServiceLive(
     extends ReadResourcesService {
   private def readResourcesSequence_(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     valueUuid: Option[UUID] = None,
     preview: Boolean = false,
     targetSchema: ApiV2Schema,
@@ -135,7 +137,7 @@ final case class ReadResourcesServiceLive(
     markDeletions: Boolean = false,
     showDeletedValues: Boolean = false,
     skipRetrievalChecks: Boolean = false,
-    standoffTagFilter: Option[SmartIri] = None,
+    standoffTagFilter: Option[ClassIri] = None,
     augmentPreviews: Boolean = true,
   ): Task[ReadResourcesSequenceV2] =
     if (resourceIris.isEmpty)
@@ -159,7 +161,7 @@ final case class ReadResourcesServiceLive(
                 )
                 .copy(timeout = if (standoff.loadsStandoff) SparqlTimeout.Maintenance else SparqlTimeout.Standard),
             )
-            .flatMap(_.asExtended)
+            .flatMap(_.literalsBySubject)
             .flatMap(constructResponseUtilV2.splitMainResourcesAndValueRdfData(_, requestingUser))
 
         mappings <-
@@ -209,7 +211,7 @@ final case class ReadResourcesServiceLive(
 
   def readResourcesSequencePar(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     valueUuid: Option[UUID] = None,
     preview: Boolean = false,
     targetSchema: ApiV2Schema,
@@ -217,7 +219,7 @@ final case class ReadResourcesServiceLive(
     withDeleted: Boolean = true,
     standoff: StandoffSelection = StandoffSelection.NoStandoff,
     skipRetrievalChecks: Boolean = false,
-    standoffTagFilter: Option[SmartIri] = None,
+    standoffTagFilter: Option[ClassIri] = None,
   ): Task[ReadResourcesSequenceV2] =
     ZIO
       .foreachPar(Chunk.fromIterable(resourceIris).grouped(500).map(_.toSeq).toArray) { resourceIris =>
@@ -291,7 +293,7 @@ final case class ReadResourcesServiceLive(
   /** The fields computed on read for a single region preview. */
   private final case class RegionPreviewComputed(
     regionLabel: String,
-    regionResourceClassIri: SmartIri,
+    regionResourceClassIri: ClassIri,
     cropUrl: Option[String],
     thumbnailUrl: Option[String],
     highlightBox: Option[HighlightBox],
@@ -424,7 +426,7 @@ final case class ReadResourcesServiceLive(
 
   def readResourcesSequence(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     valueUuid: Option[UUID] = None,
     preview: Boolean = false,
     targetSchema: ApiV2Schema,
@@ -432,7 +434,7 @@ final case class ReadResourcesServiceLive(
     withDeleted: Boolean = true,
     standoff: StandoffSelection = StandoffSelection.NoStandoff,
     skipRetrievalChecks: Boolean = false,
-    standoffTagFilter: Option[SmartIri] = None,
+    standoffTagFilter: Option[ClassIri] = None,
   ): Task[ReadResourcesSequenceV2] =
     readResourcesSequence_(
       resourceIris,
@@ -455,7 +457,7 @@ final case class ReadResourcesServiceLive(
 
   def getResources(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     targetSchema: ApiV2Schema,
     schemaOptions: Set[Rendering],
     requestingUser: User,
@@ -472,7 +474,7 @@ final case class ReadResourcesServiceLive(
 
   def getResourcesWithDeletedResource(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     valueUuid: Option[UUID] = None,
     versionDate: Option[VersionDate] = None,
     withDeleted: Boolean = true,

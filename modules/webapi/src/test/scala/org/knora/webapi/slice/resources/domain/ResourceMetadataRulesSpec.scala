@@ -12,9 +12,6 @@ import java.time.Instant
 import java.util.UUID
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.*
@@ -26,20 +23,20 @@ import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ResourceMetadataRulesSpec extends ZIOSpecDefault {
 
-  private given sf: StringFormatter = TestStringFormatter.instance
-
   private def fileValue(name: String): FileValueV2 = FileValueV2(name, "image/jp2")
 
   private def textContent: TextValueContentV2 =
-    TextValueContentV2(InternalSchema, Some("hello"), TextValueType.UnformattedText)
+    TextValueContentV2(Some("hello"), TextValueType.UnformattedText)
 
   private def stillImage: StillImageFileValueContentV2 =
-    StillImageFileValueContentV2(InternalSchema, fileValue("AbC123.jp2"), 10, 10)
+    StillImageFileValueContentV2(fileValue("AbC123.jp2"), 10, 10)
 
   private def readValue(n: Int, content: ValueContentV2): ReadValueV2 =
     ReadOtherValueV2(
@@ -69,12 +66,12 @@ class ResourceMetadataRulesSpec extends ZIOSpecDefault {
       enabledLicenses = Set.empty,
     )
     val values = contents.zipWithIndex.map { (c, i) =>
-      sf.toSmartIri(s"http://www.knora.org/ontology/0001/anything#prop$i") -> Seq(readValue(i, c))
+      PropertyIri.unsafeFrom(s"http://www.knora.org/ontology/0001/anything#prop$i") -> Seq(readValue(i, c))
     }.toMap
     ReadResourceV2(
       resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/res"),
       label = "Res",
-      resourceClassIri = sf.toSmartIri("http://www.knora.org/ontology/0001/anything#Thing"),
+      resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
       attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
       projectADM = project,
       permissions = "V knora-admin:UnknownUser",
@@ -92,13 +89,13 @@ class ResourceMetadataRulesSpec extends ZIOSpecDefault {
       test("returns the configured property for known projects, matching the shortcode case-insensitively") {
         assertTrue(
           ResourceMetadataRules.descriptionPropertyIri(Shortcode.unsafeFrom("0803")) ==
-            Some("http://www.knora.org/ontology/0803/incunabula#description"),
+            Some(PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#description")),
           ResourceMetadataRules.descriptionPropertyIri(Shortcode.unsafeFrom("081c")) ==
-            Some("http://www.knora.org/ontology/081C/hdm#hasDescription"),
+            Some(PropertyIri.unsafeFrom("http://www.knora.org/ontology/081C/hdm#hasDescription")),
           ResourceMetadataRules.descriptionPropertyIri(Shortcode.unsafeFrom("0868")) ==
-            Some("http://www.knora.org/ontology/0868/SolarEclipses#hasDescription"),
+            Some(PropertyIri.unsafeFrom("http://www.knora.org/ontology/0868/SolarEclipses#hasDescription")),
           ResourceMetadataRules.descriptionPropertyIri(Shortcode.unsafeFrom("1612")) ==
-            Some("http://www.knora.org/ontology/1612/Data#TextShort"),
+            Some(PropertyIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#TextShort")),
         )
       },
       test("returns None for an unknown project") {
@@ -112,24 +109,23 @@ class ResourceMetadataRulesSpec extends ZIOSpecDefault {
           ResourceMetadataRules.typeOfData(stillImage) == Some("Image"),
           ResourceMetadataRules.typeOfData(
             StillImageExternalFileValueContentV2(
-              InternalSchema,
               fv,
               IiifImageRequestUrl.unsafeFrom("https://iiif.example.org/image.jp2/full/max/0/default.jpg"),
             ),
           ) == Some("Image"),
-          ResourceMetadataRules.typeOfData(MovingImageFileValueContentV2(InternalSchema, fv)) == Some("Audiovisual"),
-          ResourceMetadataRules.typeOfData(AudioFileValueContentV2(InternalSchema, fv)) == Some("Sound"),
-          ResourceMetadataRules.typeOfData(TextFileValueContentV2(InternalSchema, fv)) == Some("Text"),
+          ResourceMetadataRules.typeOfData(MovingImageFileValueContentV2(fv)) == Some("Audiovisual"),
+          ResourceMetadataRules.typeOfData(AudioFileValueContentV2(fv)) == Some("Sound"),
+          ResourceMetadataRules.typeOfData(TextFileValueContentV2(fv)) == Some("Text"),
           ResourceMetadataRules.typeOfData(textContent) == Some("Text"),
-          ResourceMetadataRules.typeOfData(IntegerValueContentV2(InternalSchema, 1)) == None,
+          ResourceMetadataRules.typeOfData(IntegerValueContentV2(1)) == None,
         )
       },
       test("typeOfDataOf takes the first mapped value of the resource") {
         assertTrue(
-          ResourceMetadataRules.typeOfDataOf(resource(IntegerValueContentV2(InternalSchema, 1), stillImage)) == Some(
+          ResourceMetadataRules.typeOfDataOf(resource(IntegerValueContentV2(1), stillImage)) == Some(
             "Image",
           ),
-          ResourceMetadataRules.typeOfDataOf(resource(IntegerValueContentV2(InternalSchema, 1))) == None,
+          ResourceMetadataRules.typeOfDataOf(resource(IntegerValueContentV2(1))) == None,
         )
       },
     ),

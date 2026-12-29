@@ -41,7 +41,7 @@ final case class ValueInfo(
   comment: Option[String],
 )
 
-enum FormattedTextValueType {
+enum FormattedTextValueType derives CanEqual {
   case StandardMapping
   case CustomMapping(mappingIri: InternalIri)
 }

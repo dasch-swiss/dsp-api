@@ -16,7 +16,6 @@ import org.knora.webapi.*
 import org.knora.webapi.SchemaRendering.apiV2SchemaWithOption
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.util.*
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.messages.v2.responder.CanDoResponseV2
@@ -36,7 +35,13 @@ import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.api.ProjectAdminGrant
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.access.AccessRequest.DeleteResource
 import org.knora.webapi.slice.resources.access.AccessRequest.UpdateResource
 import org.knora.webapi.slice.resources.access.Grant
@@ -115,11 +120,11 @@ final class ResourcesResponderV2(
     for {
       _ <- ZIO
              .fail(BadRequestException(s"Resource <${resource.resourceIri}> has been deleted"))
-             .when(resource.resourceClassIri == SmartIris.KnoraBase.DeletedResource)
+             .when(resource.resourceClassIri == KnownIris.KnoraBase.DeletedResource)
       _ <-
         ZIO
           .fail(BadRequestException(s"Resource <${resource.resourceIri}> is not a member of class <$resourceClassIri>"))
-          .when(resource.resourceClassIri != resourceClassIri.toOntologySchema(InternalSchema))
+          .when(resource.resourceClassIri.value != resourceClassIri.toOntologySchema(InternalSchema).toString)
     } yield ()
 
   /**
@@ -155,8 +160,9 @@ final class ResourcesResponderV2(
     for {
       _                <- ensureClass(resource, request.resourceClassIri)
       _                <- ensureNoConflictingChange(resource, request.maybeLastModificationDate)
-      resourceClassIri <- iriConverter.asResourceClassIri(resource.resourceClassIri).mapError(BadRequestException.apply)
-      lmdAndUpdate     <- ChangeResourceMetadataQuery.build(
+      resourceClassIri <-
+        iriConverter.asResourceClassIri(resource.resourceClassIri.value).mapError(BadRequestException.apply)
+      lmdAndUpdate <- ChangeResourceMetadataQuery.build(
                         grant.project,
                         resource.resourceIri,
                         resourceClassIri,
@@ -231,8 +237,9 @@ final class ResourcesResponderV2(
     for {
       _                <- ensureClass(resource, request.resourceClassIri)
       _                <- ensureNoConflictingChange(resource, request.maybeLastModificationDate)
-      resourceClassIri <- iriConverter.asResourceClassIri(resource.resourceClassIri).mapError(BadRequestException.apply)
-      lmdAndUpdate     <- ChangeResourceAuthorshipQuery.build(
+      resourceClassIri <-
+        iriConverter.asResourceClassIri(resource.resourceClassIri.value).mapError(BadRequestException.apply)
+      lmdAndUpdate <- ChangeResourceAuthorshipQuery.build(
                         grant.project,
                         resource.resourceIri,
                         resourceClassIri,
@@ -395,7 +402,7 @@ final class ResourcesResponderV2(
 
   def getResourcesWithDeletedResource(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     valueUuid: Option[UUID] = None,
     versionDate: Option[VersionDate] = None,
     withDeleted: Boolean = true,
@@ -451,13 +458,13 @@ final class ResourcesResponderV2(
 
       resource: ReadResourceV2 <- resources.toResource(gravsearchTemplateIri)
 
-      _ <- ZIO.when(resource.resourceClassIri.toString != OntologyConstants.KnoraBase.TextRepresentation) {
+      _ <- ZIO.when(resource.resourceClassIri.value != OntologyConstants.KnoraBase.TextRepresentation) {
              val msg = s"Resource $gravsearchTemplateIri is not a Gravsearch template (text file expected)"
              ZIO.fail(BadRequestException(msg))
            }
 
       valueAndContent <-
-        resource.values.get(SmartIris.KnoraBase.HasTextFileValue) match {
+        resource.values.get(KnownIris.KnoraBase.HasTextFileValue) match {
           case Some(singleValue :: Nil) =>
             singleValue match {
               case value: ReadValueV2 =>
@@ -516,14 +523,17 @@ final class ResourcesResponderV2(
    */
   def getResourceAsTeiV2(
     resourceIri: ResourceIri,
-    textProperty: SmartIri,
+    textProperty: PropertyRef,
     mappingIri: Option[IRI],
     gravsearchTemplateIri: Option[ResourceIri],
     headerXSLTIri: Option[String],
     requestingUser: User,
   ): Task[ResourceTEIGetResponseV2] = {
-    val internalTextProperty = textProperty.toInternalSchema
-    val writtenTextProperty  = internalTextProperty.toComplexSchema
+    val writtenTextProperty = DefinitionIriConverter.of(appConfig).write(textProperty, ApiV2Complex)
+    val maybeTextProperty   = textProperty match {
+      case propertyIri: PropertyIri => Some(propertyIri)
+      case _: ExternalIri           => None
+    }
 
     /**
      * Extract the text value to be converted to TEI/XML.
@@ -532,10 +542,10 @@ final class ResourcesResponderV2(
      * @return a [[TextValueContentV2]] representing the text value to be converted to TEI/XML.
      */
     def getTextValueFromReadResource(readResource: ReadResourceV2): Task[TextValueContentV2] =
-      readResource.values.get(internalTextProperty) match {
-        case Some(valObjs: Seq[ReadValueV2]) if valObjs.size == 1 =>
+      maybeTextProperty.fold(Seq.empty)(readResource.findValues) match {
+        case Seq(textValue) =>
           // make sure that the property has one instance and that it is of type TextValue and that is has standoff (markup)
-          valObjs.head.valueContent match {
+          textValue.valueContent match {
             case textValWithStandoff: TextValueContentV2 if textValWithStandoff.standoff.nonEmpty =>
               ZIO.succeed(textValWithStandoff)
             case _ =>
@@ -552,8 +562,8 @@ final class ResourcesResponderV2(
      * @param values the values to be processed.
      * @return the resource's values with date values converted to Gregorian.
      */
-    def convertDateToGregorian(values: Map[SmartIri, Seq[ReadValueV2]]): Map[SmartIri, Seq[ReadValueV2]] =
-      values.map { case (propIri: SmartIri, valueObjs: Seq[ReadValueV2]) =>
+    def convertDateToGregorian(values: Map[PropertyIri, Seq[ReadValueV2]]): Map[PropertyIri, Seq[ReadValueV2]] =
+      values.map { case (propIri, valueObjs) =>
         propIri -> valueObjs.map {
           case valueObj @ (readNonLinkValueV2: ReadOtherValueV2) =>
             readNonLinkValueV2.valueContent match {
@@ -645,7 +655,7 @@ final class ResourcesResponderV2(
         )
 
       // get all the metadata but the text property for the TEI header
-      headerResource = resource.copy(values = convertDateToGregorian(resource.values - internalTextProperty))
+      headerResource = resource.copy(values = convertDateToGregorian(resource.values -- maybeTextProperty))
 
       // get the XSL transformation for the TEI header
       headerXSLT <- headerXSLTIri match {
@@ -726,10 +736,11 @@ final class ResourcesResponderV2(
     resourceIri: ResourceIri,
     depth: Int,
     dir: GraphDirection,
-    excludeProperty: Option[SmartIri],
+    excludeProperty: Option[PropertyRef],
     requestingUser: User,
   ): Task[GraphDataGetResponseV2] = {
-    val excludePropertyInternal = excludeProperty.map(_.toOntologySchema(InternalSchema))
+    def parsed[A](iri: Either[String, A]): A =
+      iri.fold(msg => throw InconsistentRepositoryDataException(msg), identity)
 
     /**
      * The internal representation of a node returned by a SPARQL query generated by the `getGraphData` template.
@@ -743,7 +754,7 @@ final class ResourcesResponderV2(
      */
     case class QueryResultNode(
       nodeIri: IRI,
-      nodeClass: SmartIri,
+      nodeClass: ClassIri,
       nodeLabel: String,
       nodeCreator: IRI,
       nodeProject: IRI,
@@ -765,7 +776,7 @@ final class ResourcesResponderV2(
       linkValueIri: IRI,
       sourceNodeIri: IRI,
       targetNodeIri: IRI,
-      linkProp: SmartIri,
+      linkProp: PropertyIri,
       linkValueCreator: IRI,
       sourceNodeProject: IRI,
       linkValuePermissions: String,
@@ -805,7 +816,7 @@ final class ResourcesResponderV2(
                         GetGraphDataQuery.buildTraversal(
                           startNode.nodeIri,
                           outbound,
-                          excludePropertyInternal,
+                          excludeProperty,
                           appConfig.v2.graphRoute.maxGraphBreadth,
                         ),
                       ),
@@ -824,7 +835,7 @@ final class ResourcesResponderV2(
 
               QueryResultNode(
                 nodeIri = rowMap("node"),
-                nodeClass = rowMap("nodeClass").toSmartIri,
+                nodeClass = parsed(ClassIri.from(rowMap("nodeClass"))),
                 nodeLabel = rowMap("nodeLabel"),
                 nodeCreator = rowMap("nodeCreator"),
                 nodeProject = rowMap("nodeProject"),
@@ -862,7 +873,7 @@ final class ResourcesResponderV2(
                 linkValueIri = rowMap("linkValue"),
                 sourceNodeIri = if (outbound) startNode.nodeIri else nodeIri,
                 targetNodeIri = if (outbound) nodeIri else startNode.nodeIri,
-                linkProp = rowMap("linkProp").toSmartIri,
+                linkProp = parsed(PropertyIri.from(rowMap("linkProp"))),
                 linkValueCreator = rowMap("linkValueCreator"),
                 sourceNodeProject = if (outbound) startNode.nodeProject else rowMap("nodeProject"),
                 linkValuePermissions = rowMap("linkValuePermissions"),
@@ -952,7 +963,7 @@ final class ResourcesResponderV2(
 
       startNode: QueryResultNode = QueryResultNode(
                                      nodeIri = firstRowMap("node"),
-                                     nodeClass = firstRowMap("nodeClass").toSmartIri,
+                                     nodeClass = parsed(ClassIri.from(firstRowMap("nodeClass"))),
                                      nodeLabel = firstRowMap("nodeLabel"),
                                      nodeCreator = firstRowMap("nodeCreator"),
                                      nodeProject = firstRowMap("nodeProject"),
@@ -1034,7 +1045,6 @@ final class ResourcesResponderV2(
     } yield GraphDataGetResponseV2(
       nodes = resultNodes,
       edges = resultEdges,
-      ontologySchema = InternalSchema,
     )
   }
 
@@ -1142,7 +1152,7 @@ final class ResourcesResponderV2(
                         )
 
       resource     <- searchResponse.toResource(resourceIri)
-      incomingLinks = resource.values.getOrElse(SmartIris.KnoraBase.HasIncomingLinkValue, Seq.empty)
+      incomingLinks = resource.values.getOrElse(KnownIris.KnoraBase.HasIncomingLinkValue, Seq.empty)
 
       representations: Seq[ReadResourceV2] = incomingLinks.collect { case readLinkValueV2: ReadLinkValueV2 =>
                                                readLinkValueV2.valueContent.nestedResource
@@ -1172,7 +1182,7 @@ final class ResourcesResponderV2(
             ZIO
               .fromOption(
                 representation.values
-                  .get(SmartIris.KnoraBase.HasStillImageFileValue)
+                  .get(KnownIris.KnoraBase.HasStillImageFileValue)
                   .flatMap(_.headOption),
               )
               .orElseFail {
@@ -1468,8 +1478,8 @@ final class ResourcesResponderV2(
   ): Task[Seq[ResourceAndValueHistoryEvent]] = {
 
     /** returns the values of the resource which have the given version date. */
-    def findValuesWithGivenVersionDate(values: Map[SmartIri, Seq[ReadValueV2]]): Map[SmartIri, ReadValueV2] =
-      values.foldLeft(Map.empty[SmartIri, ReadValueV2]) { case (acc, (propIri, readValue)) =>
+    def findValuesWithGivenVersionDate(values: Map[PropertyIri, Seq[ReadValueV2]]): Map[PropertyIri, ReadValueV2] =
+      values.foldLeft(Map.empty[PropertyIri, ReadValueV2]) { case (acc, (propIri, readValue)) =>
         val valuesWithGivenVersion: Seq[ReadValueV2] =
           readValue.filter(readValue =>
             readValue.valueCreationDate == versionHist.versionDate || readValue.deletionInfo.exists(deleteInfo =>
@@ -1559,7 +1569,7 @@ final class ResourcesResponderV2(
    * @return (eventType, update event request body)
    */
   private def getValueUpdateEventType(
-    propertyIri: SmartIri,
+    propertyIri: PropertyIri,
     currentVersionOfValue: ReadValueV2,
     allResourceVersions: Seq[(ResourceHistoryEntry, ReadResourceV2)],
     resourceAtGivenTime: ReadResourceV2,

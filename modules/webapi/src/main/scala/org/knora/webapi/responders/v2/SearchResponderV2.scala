@@ -16,13 +16,12 @@ import dsp.errors.AssertionException
 import dsp.errors.BadRequestException
 import dsp.errors.GravsearchException
 import dsp.errors.InconsistentRepositoryDataException
+import dsp.errors.NotFoundException
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.*
+import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse.LiteralsByProperty
 import org.knora.webapi.messages.util.ConstructResponseRdfData
 import org.knora.webapi.messages.util.ConstructResponseRdfData.MainResourcesAndValueRdfData
 import org.knora.webapi.messages.util.ConstructResponseRdfData.MappingAndXSLTransformation
@@ -50,8 +49,6 @@ import org.knora.webapi.messages.util.search.gravsearch.transformers.OntologyInf
 import org.knora.webapi.messages.util.search.gravsearch.transformers.SelectTransformer
 import org.knora.webapi.messages.util.search.gravsearch.types.*
 import org.knora.webapi.messages.v2.responder.KnoraJsonLDResponseV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.User
@@ -64,10 +61,10 @@ import org.knora.webapi.slice.common.iri.ExternalIri
 import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.common.iri.OntologyOwner
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.infrastructure.SanitizedSpan
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
-import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
 import org.knora.webapi.slice.resources.repo.GetResourcesByClassInProjectPrequery
 import org.knora.webapi.slice.resources.repo.SearchResultResourcesQuery
 import org.knora.webapi.slice.search.DataGraphs
@@ -353,21 +350,10 @@ trait SearchResponderV2 {
     requestingUser: User,
   ): Task[ReadResourcesSequenceV2]
 
-  /**
-   * Requests resources of the specified class from the specified project.
-   *
-   * @param projectIri       the IRI of the project.
-   * @param resourceClass    the IRI of the resource class, in the complex schema.
-   * @param orderByProperty  the IRI of the property that the resources are to be ordered by, in the complex schema.
-   * @param page             the page number of the results page to be returned.
-   * @param schemaAndOptions the schema of the response and schema options submitted with the request.
-   * @param requestingUser   the user making the request.
-   * @return a [[ReadResourcesSequenceV2]].
-   */
   def searchResourcesByProjectAndClassV2(
     projectIri: ProjectIri,
-    resourceClass: SmartIri,
-    orderByProperty: Option[SmartIri],
+    resourceClass: ClassIri,
+    orderByProperty: Option[PropertyIri],
     page: Int,
     schemaAndOptions: SchemaRendering,
     requestingUser: User,
@@ -379,20 +365,16 @@ final class SearchResponderV2Live(
   triplestore: TriplestoreService,
   fulltextBreadthGuard: FulltextBreadthGuard,
   constructResponseUtilV2: ConstructResponseUtilV2,
-  entityInfoService: SmartIriEntityInfoService,
   queryTraverser: QueryTraverser,
   sparqlTransformerLive: OntologyInferencer,
   gravsearchTypeInspectionRunner: GravsearchTypeInspectionRunner,
   inferenceOptimizationService: InferenceOptimizationService,
-  stringFormatter: StringFormatter,
   override protected val definitionIriConverter: DefinitionIriConverter,
   constructTransformer: ConstructTransformer,
   ontologyRepo: OntologyRepo,
   projectDataGraphs: ProjectDataGraphs,
   override protected val tracing: Tracing,
 ) extends SearchResponderV2 {
-
-  private implicit val sf: StringFormatter = stringFormatter
 
   private def stillImageRepresentationsPreQueryBuilder(resourceIri: ResourceIri, offset: RuntimeFlags = 0) =
     s"""
@@ -824,7 +806,7 @@ final class SearchResponderV2Live(
 
           for {
             query          <- constructTransformer.transform(mainQuery).map(_.toSparql)
-            searchResponse <- triplestore.query(Construct.gravsearch(query)).flatMap(_.asExtended)
+            searchResponse <- triplestore.query(Construct.gravsearch(query)).flatMap(_.literalsBySubject)
             // separate resources and value objects
             queryResultsSep <- constructResponseUtilV2.splitMainResourcesAndValueRdfData(searchResponse, requestingUser)
           } yield queryResultsSep
@@ -1112,7 +1094,7 @@ final class SearchResponderV2Live(
               )
             mainQueryResponse <-
               stageSpan("gravsearch.mainquery.execute")(
-                triplestore.query(Construct.gravsearch(mainQuerySparql)).flatMap(_.asExtended),
+                triplestore.query(Construct.gravsearch(mainQuerySparql)).flatMap(_.literalsBySubject),
               )
 
             result <-
@@ -1166,51 +1148,36 @@ final class SearchResponderV2Live(
     } yield apiResponse
   }
 
-  /**
-   * Requests resources of the specified class from the specified project.
-   *
-   * @param projectIri      the IRI of the project.
-   * @param resourceClass   the IRI of the resource class, in the complex schema.
-   * @param orderByProperty the IRI of the property that the resources are to be ordered by, in the complex schema.
-   * @param page            the page number of the results page to be returned.
-   * @param schemaAndOptions    the schema of the response and schema options submitted with the request.
-   * @param requestingUser  the user making the request.
-   * @return a [[ReadResourcesSequenceV2]].
-   */
   override def searchResourcesByProjectAndClassV2(
     projectIri: ProjectIri,
-    resourceClass: SmartIri,
-    orderByProperty: Option[SmartIri],
+    resourceClass: ClassIri,
+    orderByProperty: Option[PropertyIri],
     page: Int,
     schemaAndOptions: SchemaRendering,
     requestingUser: User,
-  ): Task[ReadResourcesSequenceV2] = {
-    val internalClassIri                                  = resourceClass.toOntologySchema(InternalSchema)
-    val maybeInternalOrderByPropertyIri: Option[SmartIri] =
-      orderByProperty.map(_.toOntologySchema(InternalSchema))
-
+  ): Task[ReadResourcesSequenceV2] =
     for {
       // Get information about the resource class, and about the ORDER BY property if specified.
-      entityInfoResponse <- entityInfoService.getEntityInfos(
-                              classIris = Set(internalClassIri),
-                              propertyIris = maybeInternalOrderByPropertyIri.toSet,
-                            )
-
-      classDef: ReadClassInfoV2 = entityInfoResponse.classInfoMap(internalClassIri)
+      maybeClassInfo           <- ontologyRepo.findClassBy(resourceClass)
+      maybeOrderByPropertyInfo <- ZIO.foreach(orderByProperty)(ontologyRepo.findProperty).map(_.flatten)
+      notFound                  = Option.when(maybeClassInfo.isEmpty)(resourceClass) ++
+                   orderByProperty.filter(_ => maybeOrderByPropertyInfo.isEmpty)
+      classInfo <- ZIO
+                     .fromOption(maybeClassInfo.filter(_ => notFound.isEmpty))
+                     .orElseFail(
+                       NotFoundException(s"Some requested entities were not found: ${notFound.mkString(", ")}"),
+                     )
 
       // If an ORDER BY property was specified, determine which subproperty of knora-base:valueHas to use to get the
       // literal value to sort by.
       maybeOrderByValuePredicate <- ZIO.attempt {
-                                      maybeInternalOrderByPropertyIri match {
-                                        case Some(internalOrderByPropertyIri) =>
-                                          val internalOrderByPropertyDef: ReadPropertyInfoV2 =
-                                            entityInfoResponse.propertyInfoMap(
-                                              internalOrderByPropertyIri,
-                                            )
+                                      maybeOrderByPropertyInfo match {
+                                        case Some(orderByPropertyInfo) =>
+                                          val orderByPropertyIri = orderByPropertyInfo.propertyIri
 
                                           // Ensure that the ORDER BY property is one that we can sort by.
                                           if (
-                                            !internalOrderByPropertyDef.isResourceProp || internalOrderByPropertyDef.isLinkProp || internalOrderByPropertyDef.isLinkValueProp || internalOrderByPropertyDef.isFileValueProp
+                                            !orderByPropertyInfo.isResourceProp || orderByPropertyInfo.isLinkProp || orderByPropertyInfo.isLinkValueProp || orderByPropertyInfo.isFileValueProp
                                           ) {
                                             throw BadRequestException(
                                               s"Cannot sort by property <$orderByProperty>",
@@ -1219,8 +1186,8 @@ final class SearchResponderV2Live(
 
                                           // Ensure that the resource class has a cardinality on the ORDER BY property.
                                           if (
-                                            !classDef.knoraResourceProperties.contains(
-                                              internalOrderByPropertyIri,
+                                            !classInfo.knoraResourceProperties.contains(
+                                              orderByPropertyIri,
                                             )
                                           ) {
                                             throw BadRequestException(
@@ -1229,12 +1196,11 @@ final class SearchResponderV2Live(
                                           }
 
                                           // Get the value class that's the object of the knora-base:objectClassConstraint of the ORDER BY property.
-                                          val orderByValueType: SmartIri =
-                                            internalOrderByPropertyDef.entityInfoContent
-                                              .getIriObject(SmartIris.KnoraBase.ObjectClassConstraint)
+                                          val orderByValueType =
+                                            orderByPropertyInfo.definition.objectClassConstraint
                                               .getOrElse(
                                                 throw InconsistentRepositoryDataException(
-                                                  s"Property <$internalOrderByPropertyIri> has no knora-base:objectClassConstraint",
+                                                  s"Property <$orderByPropertyIri> has no knora-base:objectClassConstraint",
                                                 ),
                                               )
 
@@ -1242,22 +1208,22 @@ final class SearchResponderV2Live(
                                           val orderByValuePredicate =
                                             orderByValueType.toString match {
                                               case OntologyConstants.KnoraBase.IntValue =>
-                                                SmartIris.KnoraBase.ValueHasInteger
+                                                KnownIris.KnoraBase.ValueHasInteger
                                               case OntologyConstants.KnoraBase.DecimalValue =>
-                                                SmartIris.KnoraBase.ValueHasDecimal
+                                                KnownIris.KnoraBase.ValueHasDecimal
                                               case OntologyConstants.KnoraBase.BooleanValue =>
-                                                SmartIris.KnoraBase.ValueHasBoolean
+                                                KnownIris.KnoraBase.ValueHasBoolean
                                               case OntologyConstants.KnoraBase.DateValue =>
-                                                SmartIris.KnoraBase.ValueHasStartJDN
+                                                KnownIris.KnoraBase.ValueHasStartJDN
                                               case OntologyConstants.KnoraBase.ColorValue =>
-                                                SmartIris.KnoraBase.ValueHasColor
+                                                KnownIris.KnoraBase.ValueHasColor
                                               case OntologyConstants.KnoraBase.GeonameValue =>
-                                                SmartIris.KnoraBase.ValueHasGeonameCode
+                                                KnownIris.KnoraBase.ValueHasGeonameCode
                                               case OntologyConstants.KnoraBase.IntervalValue =>
-                                                SmartIris.KnoraBase.ValueHasIntervalStart
+                                                KnownIris.KnoraBase.ValueHasIntervalStart
                                               case OntologyConstants.KnoraBase.UriValue =>
-                                                SmartIris.KnoraBase.ValueHasUri
-                                              case _ => SmartIris.KnoraBase.ValueHasString
+                                                KnownIris.KnoraBase.ValueHasUri
+                                              case _ => KnownIris.KnoraBase.ValueHasString
                                             }
 
                                           Some(orderByValuePredicate)
@@ -1269,8 +1235,8 @@ final class SearchResponderV2Live(
       // Do a SELECT prequery to get the IRIs of the requested page of resources.
       prequery = GetResourcesByClassInProjectPrequery.build(
                    projectIri = projectIri.value,
-                   resourceClassIri = internalClassIri,
-                   maybeOrderByProperty = maybeInternalOrderByPropertyIri,
+                   resourceClassIri = resourceClass,
+                   maybeOrderByProperty = orderByProperty,
                    maybeOrderByValuePredicate = maybeOrderByValuePredicate,
                    limit = appConfig.v2.resourcesSequence.resultsPerPage,
                    offset = page * appConfig.v2.resourcesSequence.resultsPerPage,
@@ -1293,7 +1259,7 @@ final class SearchResponderV2Live(
             SearchResultResourcesQuery.build(mainResourceIris, standoffSelection)
 
           for {
-            resourceRequestResponse <- triplestore.query(resourceRequestSparql).flatMap(_.asExtended)
+            resourceRequestResponse <- triplestore.query(resourceRequestSparql).flatMap(_.literalsBySubject)
 
             // separate resources and values
             mainResourcesAndValueRdfData <- constructResponseUtilV2.splitMainResourcesAndValueRdfData(
@@ -1326,7 +1292,6 @@ final class SearchResponderV2Live(
           ZIO.succeed(ReadResourcesSequenceV2(Vector.empty[ReadResourceV2]))
         }
     } yield apiResponse
-  }
 
   override def searchResourcesByLabelCountV2(
     searchValue: String,
@@ -1441,20 +1406,20 @@ final class SearchResponderV2Live(
     val searchResourceByLabelSparql =
       SearchQueries.constructSearchByLabel(searchTerm, dataGraphs, limitToResourceClass, searchLimit, searchOffset)
     for {
-      searchResourceByLabelResponse <- triplestore.query(searchResourceByLabelSparql).flatMap(_.asExtended)
+      searchResourceByLabelResponse <- triplestore.query(searchResourceByLabelSparql).flatMap(_.literalsBySubject)
 
       // collect the IRIs of main resources returned
       mainResourceIris <- ZIO.attempt {
-                            searchResourceByLabelResponse.statements.foldLeft(Set.empty[IRI]) {
+                            searchResourceByLabelResponse.foldLeft(Set.empty[IRI]) {
                               case (
                                     acc: Set[IRI],
-                                    (subject: SubjectV2, assertions: Map[SmartIri, Seq[LiteralV2]]),
+                                    (subject: SubjectV2, assertions: LiteralsByProperty),
                                   ) =>
                                 // check if the assertions represent a main resource and include its IRI if so
                                 val subjectIsMainResource: Boolean =
                                   assertions
                                     .getOrElse(
-                                      SmartIris.KnoraBase.IsMainResource,
+                                      KnownIris.KnoraBase.IsMainResource,
                                       Seq.empty,
                                     )
                                     .headOption match {

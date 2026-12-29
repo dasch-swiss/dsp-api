@@ -11,17 +11,13 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GetGraphDataQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val testStartNodeIri   = "http://rdfh.ch/0001/start"
-  private val testExcludePropIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri
+  private val testExcludePropIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing")
   private val testLimit          = 50
 
   private def algebra(query: String): String = Algebra.compile(QueryFactory.create(query)).toString

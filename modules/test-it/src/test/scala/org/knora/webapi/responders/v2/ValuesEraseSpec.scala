@@ -16,10 +16,10 @@ import scala.annotation.unused
 import scala.collection.SortedSet
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceRequestV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateValueInNewResourceV2
@@ -33,8 +33,10 @@ import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.common.ApiComplexV2JsonLdRequestParser
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.PropertyIri as DefinitionPropertyIri
 import org.knora.webapi.slice.resources.repo.service.ActiveValue
 import org.knora.webapi.slice.resources.repo.service.DeletedValue
 import org.knora.webapi.slice.resources.repo.service.ResourceModel.ActiveResource
@@ -80,14 +82,14 @@ class ValuesEraseSpec extends E2EZSpec {
         for {
           ontologyIri          <- ZIO.serviceWith[TestHelper](_.ontologyIri)
           hasRequiredIntegerIri = ontologyIri.makeProperty("hasRequiredInteger").toComplexSchema
-          integerValue          = IntegerValueContentV2(ApiV2Complex, 765)
+          integerValue          = IntegerValueContentV2(765)
           resourceWVals        <-
             TestHelper.createResourceWithClass(
               "ThingWithRequiredInt",
               Map(hasRequiredIntegerIri -> Seq(CreateValueInNewResourceV2(integerValue))),
             )
-          requiredIntIri <-
-            ZIO.serviceWith[TestHelper](_.toSmartIri("http://www.knora.org/ontology/0001/anything#hasRequiredInteger"))
+          requiredIntIri =
+            DefinitionPropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasRequiredInteger")
           val1    = resourceWVals.values(requiredIntIri).head
           res1    = resourceWVals.resource
           val2   <- TestHelper.updateIntegerValue(val1, res1, 567, Some("hasRequiredInteger"))
@@ -291,6 +293,15 @@ class ValuesEraseSpec extends E2EZSpec {
   ).provideSomeAuto(TestHelper.layer, ValueRepo.layer)
 }
 
+extension (resource: ActiveResource) {
+  def submittedClassIri: ResourceClassIri =
+    ResourceClassIri.unsafeFrom(TestStringFormatter.instance.toSmartIri(resource.resourceClassIri.value))
+  def submittedProperty(name: String): PropertyIri =
+    OntologyIri
+      .unsafeFrom(TestStringFormatter.instance.toSmartIri(resource.resourceClassIri.ontologyIri.value))
+      .makeProperty(name)
+}
+
 final case class TestHelper(
   knoraProjectService: KnoraProjectService,
   projectService: ProjectService,
@@ -368,14 +379,14 @@ final case class TestHelper(
     right: ActiveResource,
     comment: Option[String] = None,
   ): ZIO[Any, Throwable, ActiveValue] =
-    val propertyIri = left.ontologyIri.makeProperty("hasOtherThingValue")
+    val propertyIri = left.submittedProperty("hasOtherThingValue")
     for {
       uuid     <- Random.nextUUID
       createVal = CreateValueV2(
                     left.iri,
-                    left.resourceClassIri.toComplexSchema,
+                    left.submittedClassIri.toComplexSchema,
                     propertyIri.toComplexSchema,
-                    LinkValueContentV2(ApiV2Complex, right.iri, comment = comment),
+                    LinkValueContentV2(right.iri, comment = comment),
                   )
       value <- valuesResponder.createValueV2(createVal, rootUser, uuid)
       value <- valueRepo
@@ -390,13 +401,13 @@ final case class TestHelper(
     newComment: String,
     creationDate: Option[Instant] = None,
   ): ZIO[Any, Throwable, ActiveValue] =
-    val hasOtherThingValue = resource.ontologyIri.makeProperty("hasOtherThingValue")
+    val hasOtherThingValue = resource.submittedProperty("hasOtherThingValue")
     val update             = UpdateValueContentV2(
       resource.iri,
-      resource.resourceClassIri.toComplexSchema,
+      resource.submittedClassIri.toComplexSchema,
       hasOtherThingValue.toComplexSchema,
       value.iri,
-      LinkValueContentV2(ApiV2Complex, linkedResource.iri, comment = Some(newComment)),
+      LinkValueContentV2(linkedResource.iri, comment = Some(newComment)),
       valueCreationDate = creationDate,
     )
     for {
@@ -407,14 +418,14 @@ final case class TestHelper(
     } yield updated
 
   def createIntegerValue(resource: ActiveResource): Task[ActiveValue] =
-    val hasInteger = resource.ontologyIri.makeProperty("hasInteger")
+    val hasInteger = resource.submittedProperty("hasInteger")
     for {
       uuid     <- Random.nextUUID
       createVal = CreateValueV2(
                     resource.iri,
-                    resource.resourceClassIri.toComplexSchema,
+                    resource.submittedClassIri.toComplexSchema,
                     hasInteger.toComplexSchema,
-                    IntegerValueContentV2(ApiV2Complex, 1, None),
+                    IntegerValueContentV2(1, None),
                   )
       value <- valuesResponder.createValueV2(createVal, rootUser, uuid)
       value <- valueRepo
@@ -423,14 +434,14 @@ final case class TestHelper(
     } yield value
 
   def createRequiredIntegerValue(resource: ActiveResource): Task[ActiveValue] =
-    val hasInteger = resource.ontologyIri.makeProperty("hasRequiredInteger")
+    val hasInteger = resource.submittedProperty("hasRequiredInteger")
     for {
       uuid     <- Random.nextUUID
       createVal = CreateValueV2(
                     resource.iri,
-                    resource.resourceClassIri.toComplexSchema,
+                    resource.submittedClassIri.toComplexSchema,
                     hasInteger.toComplexSchema,
-                    IntegerValueContentV2(ApiV2Complex, 1, None),
+                    IntegerValueContentV2(1, None),
                   )
       value <- valuesResponder.createValueV2(createVal, rootUser, uuid)
       value <- valueRepo
@@ -444,13 +455,13 @@ final case class TestHelper(
     newValue: Int,
     propName: Option[String] = None,
   ): ZIO[Any, Throwable, ActiveValue] =
-    val hasInteger = resource.ontologyIri.makeProperty(propName.getOrElse("hasInteger"))
+    val hasInteger = resource.submittedProperty(propName.getOrElse("hasInteger"))
     val update     = UpdateValueContentV2(
       resource.iri,
-      resource.resourceClassIri.toComplexSchema,
+      resource.submittedClassIri.toComplexSchema,
       hasInteger.toComplexSchema,
       value.iri,
-      IntegerValueContentV2(ApiV2Complex, newValue, None),
+      IntegerValueContentV2(newValue, None),
     )
     for {
       response <- valuesResponder.updateValueV2(update, rootUser, UUID.randomUUID())
@@ -462,8 +473,8 @@ final case class TestHelper(
   def deleteIntegerValue(value: ActiveValue, resource: ActiveResource): ZIO[Any, Throwable, ValueModel] =
     val delete = DeleteValueV2(
       resource.iri,
-      resource.resourceClassIri,
-      resource.ontologyIri.makeProperty("hasInteger"),
+      resource.submittedClassIri,
+      resource.submittedProperty("hasInteger"),
       value.iri,
       value.valueClass.value.toSmartIri,
       None,
@@ -482,8 +493,8 @@ final case class TestHelper(
   ): ZIO[Any, Throwable, Unit] =
     val erase = EraseValueV2(
       resource.iri,
-      resource.resourceClassIri,
-      resource.ontologyIri.makeProperty(propName.getOrElse("hasInteger")),
+      resource.submittedClassIri,
+      resource.submittedProperty(propName.getOrElse("hasInteger")),
       value.iri,
       value.valueClass.value.toSmartIri,
       UUID.randomUUID(),
@@ -553,8 +564,8 @@ final case class TestHelper(
   def eraseTextValue(value: ActiveValue, resource: ActiveResource): ZIO[Any, Throwable, Unit] =
     val erase = EraseValueV2(
       resource.iri,
-      resource.resourceClassIri,
-      resource.ontologyIri.makeProperty("hasText"),
+      resource.submittedClassIri,
+      resource.submittedProperty("hasText"),
       value.iri,
       value.valueClass.value.toSmartIri,
       UUID.randomUUID(),
@@ -568,8 +579,8 @@ final case class TestHelper(
   def eraseLinkValue(value: ValueModel, resource: ActiveResource): ZIO[Any, Throwable, Unit] =
     val erase = EraseValueV2(
       resource.iri,
-      resource.resourceClassIri,
-      resource.ontologyIri.makeProperty("hasOtherThingValue"),
+      resource.submittedClassIri,
+      resource.submittedProperty("hasOtherThingValue"),
       value.iri,
       value.valueClass.value.toSmartIri,
       UUID.randomUUID(),
@@ -583,8 +594,8 @@ final case class TestHelper(
   def eraseLinkValueHistory(value: ActiveValue, resource: ActiveResource): ZIO[Any, Throwable, Unit] =
     val erase = EraseValueHistoryV2(
       resource.iri,
-      resource.resourceClassIri,
-      resource.ontologyIri.makeProperty("hasOtherThingValue"),
+      resource.submittedClassIri,
+      resource.submittedProperty("hasOtherThingValue"),
       value.iri,
       value.valueClass.value.toSmartIri,
       UUID.randomUUID(),
@@ -602,8 +613,8 @@ final case class TestHelper(
   ): ZIO[Any, Throwable, Unit] =
     val erase = EraseValueHistoryV2(
       resource.iri,
-      resource.resourceClassIri,
-      resource.ontologyIri.makeProperty(propName.getOrElse("hasInteger")),
+      resource.submittedClassIri,
+      resource.submittedProperty(propName.getOrElse("hasInteger")),
       value.iri,
       value.valueClass.value.toSmartIri,
       UUID.randomUUID(),
@@ -619,8 +630,8 @@ final case class TestHelper(
   def deleteLinkValue(value: ActiveValue, resource: ActiveResource): ZIO[Any, Throwable, ValueModel] =
     val delete = DeleteValueV2(
       resource.iri,
-      resource.resourceClassIri,
-      resource.ontologyIri.makeProperty("hasOtherThingValue"),
+      resource.submittedClassIri,
+      resource.submittedProperty("hasOtherThingValue"),
       value.iri,
       value.valueClass.value.toSmartIri,
       None,
@@ -634,8 +645,9 @@ final case class TestHelper(
 
   def findDeletedLinkValue(resource: ActiveResource): Task[DeletedValue] =
     for {
-      values  <- resourceRepo.findValues(resource.iri)
-      iris     = values.getOrElse(resource.ontologyIri.makeProperty("hasOtherThingValue"), Seq.empty)
+      values <- resourceRepo.findValues(resource.iri)
+      iris    =
+        resource.ontologyIri.makeProperty("hasOtherThingValue").fold(_ => Seq.empty, values.getOrElse(_, Seq.empty))
       deleted <- ZIO.foreach(iris)(valueRepo.findDeletedById).map(_.flatten)
       value   <- ZIO.fromOption(deleted.headOption).orElseFail(IllegalStateException("Deleted link value not found"))
     } yield value
@@ -709,7 +721,7 @@ final case class TestHelper(
     uuid     <- Random.nextUUID
     deleteReq = DeleteOrEraseResourceRequestV2(
                   resourceIri = resource.iri,
-                  resourceClassIri = resource.resourceClassIri.toComplexSchema,
+                  resourceClassIri = resource.submittedClassIri.toComplexSchema,
                   maybeDeleteComment = Some("Test deletion for value erase test"),
                   maybeLastModificationDate = resource.lastModificationDate,
                   requestingUser = rootUser,
@@ -718,9 +730,9 @@ final case class TestHelper(
     _ <- resourcesResponderV2.markResourceAsDeletedV2(deleteReq)
   } yield ()
 
-  def findValues(iri: ResourceIri): Task[Map[PropertyIri, Seq[ValueIri]]] = resourceRepo.findValues(iri)
+  def findValues(iri: ResourceIri): Task[Map[DefinitionPropertyIri, Seq[ValueIri]]] = resourceRepo.findValues(iri)
 
-  def findLinks(iri: ResourceIri): Task[Map[PropertyIri, Seq[ResourceIri]]] = resourceRepo.findLinks(iri)
+  def findLinks(iri: ResourceIri): Task[Map[DefinitionPropertyIri, Seq[ResourceIri]]] = resourceRepo.findLinks(iri)
 }
 
 object TestHelper {
@@ -809,10 +821,10 @@ object TestHelper {
   def findValue(valueIri: ValueIri): ZIO[TestHelper, Throwable, Option[ValueModel]] =
     ZIO.serviceWithZIO[TestHelper](_.findValue(valueIri))
 
-  def findValues(iri: ResourceIri): ZIO[TestHelper, Throwable, Map[PropertyIri, Seq[ValueIri]]] =
+  def findValues(iri: ResourceIri): ZIO[TestHelper, Throwable, Map[DefinitionPropertyIri, Seq[ValueIri]]] =
     ZIO.serviceWithZIO[TestHelper](_.findValues(iri))
 
-  def findLinks(iri: ResourceIri): ZIO[TestHelper, Throwable, Map[PropertyIri, Seq[ResourceIri]]] =
+  def findLinks(iri: ResourceIri): ZIO[TestHelper, Throwable, Map[DefinitionPropertyIri, Seq[ResourceIri]]] =
     ZIO.serviceWithZIO[TestHelper](_.findLinks(iri))
 
   def createResource: ZIO[TestHelper, Throwable, ActiveResource] =
@@ -843,7 +855,7 @@ object TestHelper {
   def deleteResource(resource: ActiveResource): ZIO[TestHelper, Throwable, Unit] =
     ZIO.serviceWithZIO[TestHelper](_.deleteResource(resource))
 
-  final case class ResourceWithValues(resource: ActiveResource, values: Map[SmartIri, Seq[ActiveValue]])
+  final case class ResourceWithValues(resource: ActiveResource, values: Map[DefinitionPropertyIri, Seq[ActiveValue]])
 
   type Triple = (String, String, String)
 

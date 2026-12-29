@@ -5,7 +5,6 @@
 
 package org.knora.webapi.models.filemodels
 
-import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
@@ -101,7 +100,6 @@ object FileModelUtil {
     fileType match {
       case FileType.DocumentFile(pageCount, dimX, dimY) =>
         DocumentFileValueContentV2(
-          ontologySchema = ApiV2Complex,
           fileValue = FileValueV2(
             internalFilename = internalFilename,
             internalMimeType = internalMimeType.getOrElse("application/pdf"),
@@ -118,7 +116,6 @@ object FileModelUtil {
         )
       case FileType.StillImageFile(dimX, dimY) =>
         StillImageFileValueContentV2(
-          ontologySchema = ApiV2Complex,
           fileValue = FileValueV2(
             internalFilename = internalFilename,
             internalMimeType = internalMimeType.getOrElse("image/jp2"),
@@ -134,7 +131,6 @@ object FileModelUtil {
         )
       case FileType.StillImageExternalFile(externalUrl) =>
         StillImageExternalFileValueContentV2(
-          ontologySchema = ApiV2Complex,
           fileValue = FileValueV2(
             internalFilename = internalFilename,
             internalMimeType = internalMimeType.getOrElse("image/jp2"),
@@ -149,7 +145,6 @@ object FileModelUtil {
         )
       case FileType.StillImageVectorFile =>
         StillImageVectorFileValueContentV2(
-          ontologySchema = ApiV2Complex,
           fileValue = FileValueV2(
             internalFilename = internalFilename,
             internalMimeType = internalMimeType.getOrElse("image/svg+xml"),
@@ -163,7 +158,6 @@ object FileModelUtil {
         )
       case FileType.MovingImageFile(_, _) =>
         MovingImageFileValueContentV2(
-          ontologySchema = ApiV2Complex,
           fileValue = FileValueV2(
             internalFilename = internalFilename,
             internalMimeType = internalMimeType.get,
@@ -176,7 +170,6 @@ object FileModelUtil {
         )
       case FileType.TextFile =>
         TextFileValueContentV2(
-          ontologySchema = ApiV2Complex,
           fileValue = FileValueV2(
             internalFilename = internalFilename,
             internalMimeType = internalMimeType.get,
@@ -189,7 +182,6 @@ object FileModelUtil {
         )
       case FileType.AudioFile =>
         AudioFileValueContentV2(
-          ontologySchema = ApiV2Complex,
           fileValue = FileValueV2(
             internalFilename = internalFilename,
             internalMimeType = internalMimeType.get,
@@ -202,7 +194,6 @@ object FileModelUtil {
         )
       case FileType.ArchiveFile =>
         ArchiveFileValueContentV2(
-          ontologySchema = ApiV2Complex,
           fileValue = FileValueV2(
             internalFilename = internalFilename,
             internalMimeType = internalMimeType.getOrElse("application/zip"),

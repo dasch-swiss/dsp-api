@@ -12,7 +12,6 @@ import java.util.UUID
 
 import dsp.errors.BadRequestException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
@@ -43,24 +42,23 @@ class FileUseServiceSpec extends ZIOSpecDefault {
     override def getTextFileRequest(fileUrl: String, senderName: String) = ZIO.dieMessage("not used")
   })
 
-  private def image(filename: String) = StillImageFileValueContentV2(ApiV2Complex, stored(filename), 1, 1)
+  private def image(filename: String) = StillImageFileValueContentV2(stored(filename), 1, 1)
 
   private def stored(filename: String) = FileValueV2(filename, "image/jp2")
 
   private def external(filename: String) = StillImageExternalFileValueContentV2(
-    ApiV2Complex,
     stored(filename),
     IiifImageRequestUrl.unsafeFrom("https://iiif.example.org/image/abc/full/max/0/default.jpg"),
   )
 
   private def everyKindOfFile(filename: String): List[FileValueContentV2] = List(
     image(filename),
-    StillImageVectorFileValueContentV2(ApiV2Complex, stored(filename)),
-    DocumentFileValueContentV2(ApiV2Complex, stored(filename), None, None, None),
-    ArchiveFileValueContentV2(ApiV2Complex, stored(filename)),
-    TextFileValueContentV2(ApiV2Complex, stored(filename)),
-    AudioFileValueContentV2(ApiV2Complex, stored(filename)),
-    MovingImageFileValueContentV2(ApiV2Complex, stored(filename)),
+    StillImageVectorFileValueContentV2(stored(filename)),
+    DocumentFileValueContentV2(stored(filename), None, None, None),
+    ArchiveFileValueContentV2(stored(filename)),
+    TextFileValueContentV2(stored(filename)),
+    AudioFileValueContentV2(stored(filename)),
+    MovingImageFileValueContentV2(stored(filename)),
   )
 
   private def insert(triples: String): RIO[TriplestoreService, Unit] =

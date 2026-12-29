@@ -9,7 +9,6 @@ import scala.language.strictEquality
 
 import dsp.errors.AssertionException
 import org.knora.webapi.*
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.util.ConstructResponseRdfData
 import org.knora.webapi.messages.util.ConstructResponseRdfData.RdfPropertyValues
 import org.knora.webapi.messages.util.ConstructResponseRdfData.RdfResources
@@ -110,7 +109,7 @@ object MainQueryResultProcessor {
        */
       def traverseAndFilterValues(values: ResourceWithValueRdfData): RdfPropertyValues =
         values.valuePropertyAssertions.foldLeft(ConstructResponseRdfData.emptyRdfPropertyValues) {
-          case (acc, (propIri: SmartIri, values: Seq[ValueRdfData])) =>
+          case (acc, (propIri, values)) =>
             // filter values for the current resource
             val valuesFiltered: Seq[ValueRdfData] = values.filter { (valueObj: ValueRdfData) =>
               // only return those value objects whose Iris are contained in valueObjIrisRequestedForRes

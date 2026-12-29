@@ -8,10 +8,6 @@ package org.knora.webapi.responders.v2
 import java.time.Instant
 
 import dsp.valueobjects.UuidUtil
-import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.CalendarNameJulian
 import org.knora.webapi.messages.util.DatePrecisionYear
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
@@ -20,10 +16,10 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM
 import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 object ResourcesResponseCheckerV2SpecFullData {
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
   // one title is missing
   val expectedReadResourceV2ForReiseInsHeiligelandWrong: ReadResourceV2 = ReadResourceV2(
     label = "Reise ins Heilige Land",
@@ -32,14 +28,13 @@ object ResourcesResponseCheckerV2SpecFullData {
       "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
     userPermission = Permission.ObjectAccess.ChangeRights,
     attachedToUser = "http://rdfh.ch/users/91e19f1e01",
-    resourceClassIri = "http://www.knora.org/ontology/0803/incunabula#book".toSmartIri,
+    resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
     projectADM = SharedTestDataADM.incunabulaProject,
     creationDate = Instant.parse("2016-03-02T15:05:21Z"),
     values = Map(
-      "http://www.knora.org/ontology/0803/incunabula#physical_desc".toSmartIri -> Vector(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#physical_desc") -> Vector(
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Extent: 1 Bd.; Dimensions: f\u00B0"),
@@ -57,10 +52,9 @@ object ResourcesResponseCheckerV2SpecFullData {
           deletionInfo = None,
         ),
       ),
-      "http://www.knora.org/ontology/0803/incunabula#citation".toSmartIri -> Vector(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#citation") -> Vector(
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Van der Haegen I: 9,14"),
@@ -79,7 +73,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Goff M165"),
@@ -98,7 +91,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("C 3833"),
@@ -117,7 +109,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Klebs 651.2"),
@@ -136,7 +127,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Schr 4799"),
@@ -155,7 +145,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Schramm XXI p. 9 & 26"),
@@ -174,7 +163,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("FairMur(G) 283"),
@@ -193,7 +181,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("IBP 3556"),
@@ -212,7 +199,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Borm 1751"),
@@ -230,10 +216,9 @@ object ResourcesResponseCheckerV2SpecFullData {
           deletionInfo = None,
         ),
       ),
-      "http://www.knora.org/ontology/0803/incunabula#publisher".toSmartIri -> Vector(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#publisher") -> Vector(
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Bernhard Richel"),
@@ -251,10 +236,9 @@ object ResourcesResponseCheckerV2SpecFullData {
           deletionInfo = None,
         ),
       ),
-      "http://www.knora.org/ontology/0803/incunabula#hasAuthor".toSmartIri -> Vector(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#hasAuthor") -> Vector(
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Jean Mandeville"),
@@ -271,10 +255,9 @@ object ResourcesResponseCheckerV2SpecFullData {
           deletionInfo = None,
         ),
       ),
-      "http://www.knora.org/ontology/0803/incunabula#book_comment".toSmartIri -> Vector(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment") -> Vector(
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Katalogaufnahme anhand ISTC und v.d.Haegen"),
@@ -292,10 +275,9 @@ object ResourcesResponseCheckerV2SpecFullData {
           deletionInfo = None,
         ),
       ),
-      "http://www.knora.org/ontology/0803/incunabula#url".toSmartIri -> Vector(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#url") -> Vector(
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some(
@@ -315,10 +297,9 @@ object ResourcesResponseCheckerV2SpecFullData {
           deletionInfo = None,
         ),
       ),
-      "http://www.knora.org/ontology/0803/incunabula#note".toSmartIri -> Vector(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#note") -> Vector(
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("deutsch von Otto von Diemeringen"),
@@ -337,7 +318,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Rubr. mit Init. J zu Beginn"),
@@ -356,7 +336,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Holzschnitte nicht koloriert"),
@@ -375,7 +354,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Besitzervermerke: Kartause, H. Zscheckenb\u00FCrlin"),
@@ -394,7 +372,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some(
@@ -414,10 +391,9 @@ object ResourcesResponseCheckerV2SpecFullData {
           deletionInfo = None,
         ),
       ),
-      "http://www.knora.org/ontology/0803/incunabula#location".toSmartIri -> Vector(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#location") -> Vector(
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Basel UB, Sign: Aleph D III 13:1"),
@@ -435,10 +411,9 @@ object ResourcesResponseCheckerV2SpecFullData {
           deletionInfo = None,
         ),
       ),
-      "http://www.knora.org/ontology/0803/incunabula#publoc".toSmartIri -> Vector(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#publoc") -> Vector(
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Basel"),
@@ -456,12 +431,11 @@ object ResourcesResponseCheckerV2SpecFullData {
           deletionInfo = None,
         ),
       ),
-      "http://www.knora.org/ontology/0803/incunabula#pubdate".toSmartIri -> Vector(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#pubdate") -> Vector(
         ReadOtherValueV2(
           valueContent = DateValueContentV2(
             valueHasEndJDN = 2262358,
             valueHasStartJDN = 2261994,
-            ontologySchema = InternalSchema,
             valueHasStartPrecision = DatePrecisionYear,
             valueHasCalendar = CalendarNameJulian,
             comment = None,
@@ -478,10 +452,9 @@ object ResourcesResponseCheckerV2SpecFullData {
           deletionInfo = None,
         ),
       ),
-      "http://www.knora.org/ontology/0803/incunabula#title".toSmartIri -> Vector(
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title") -> Vector(
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Reise ins Heilige Land"),
@@ -500,7 +473,6 @@ object ResourcesResponseCheckerV2SpecFullData {
         ),
         ReadTextValueV2(
           valueContent = TextValueContentV2(
-            ontologySchema = InternalSchema,
             valueHasLanguage = None,
             comment = None,
             maybeValueHasString = Some("Reysen und wanderschafften durch das Gelobte Land"),

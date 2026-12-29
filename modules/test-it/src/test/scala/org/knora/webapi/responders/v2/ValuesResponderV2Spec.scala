@@ -40,6 +40,8 @@ import org.knora.webapi.slice.common.KnoraIris.*
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri
+import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.search.TestQueryIris
 import org.knora.webapi.slice.search.repo.GetResourceWithSpecifiedPropertiesGravsearchQuery
@@ -209,14 +211,18 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       schema        = SchemaRendering.apiV2SchemaWithOption(MarkupRendering.Xml)
       searchResult <- searchResponder(_.gravsearchV2(query, schema, requestingUser))
       result       <- searchResult.toResource(ResourceIri.unsafeFrom(resourceIri))
-    } yield result.toOntologySchema(ApiV2Complex)
+    } yield result
   }
 
+  private def valuesOf(resource: ReadResourceV2, propertyIri: SmartIri): Seq[ReadValueV2] =
+    PropertyIri.unsafeFrom(propertyIri).toDefinitionIri.fold(msg => throw AssertionException(msg), resource.findValues)
+
   private def getValuesFromResource(resource: ReadResourceV2, propertyIriInResult: SmartIri): Seq[ReadValueV2] =
-    resource.values.getOrElse(
-      propertyIriInResult,
-      throw AssertionException(s"Resource <${resource.resourceIri}> does not have property <$propertyIriInResult>"),
-    )
+    valuesOf(resource, propertyIriInResult) match {
+      case Seq() =>
+        throw AssertionException(s"Resource <${resource.resourceIri}> does not have property <$propertyIriInResult>")
+      case values => values
+    }
 
   private def getValueFromResource(
     resource: ReadResourceV2,
@@ -233,6 +239,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         ),
       )
   }
+
+  private val DeletedValueProperty = iri.PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.DeletedValue)
 
   private def checkValueIsDeleted(
     resourceIri: ResourceIri,
@@ -256,7 +264,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     _ <- ZIO.fail(AssertionException("resource was deleted")).when(resource.deletionInfo.nonEmpty)
 
     deletedValues = resource.values.getOrElse(
-                      OntologyConstants.KnoraBase.DeletedValue.toSmartIri,
+                      DeletedValueProperty,
                       throw AssertionException(
                         s"Resource <$resourceIri> does not have any deleted values, even though value <$valueIri>==  deleted.",
                       ),
@@ -413,7 +421,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceIri,
           Anything.thingClass.smartIri,
           propertyIri,
-          IntegerValueContentV2(ApiV2Complex, intValue),
+          IntegerValueContentV2(intValue),
         )
         for {
           maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri, anythingUser1)
@@ -454,7 +462,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                            resourceClassIri = Anything.thingClass.smartIri,
                            propertyIri = propertyIri,
                            valueIri = intValueIri.asValueIri,
-                           valueContent = IntegerValueContentV2(ApiV2Complex, intValue),
+                           valueContent = IntegerValueContentV2(intValue),
                          )
           updateValueResponse <- valuesResponder(_.updateValueV2(updateParams, anythingUser1, randomUUID))
           _                    = intValueIri.set(updateValueResponse.valueIri)
@@ -490,7 +498,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceIri,
           "http://0.0.0.0:3333/ontology/0001/freetest/v2#FreetestWithAPropertyFromAnythingOntology".toSmartIri,
           propertyIri,
-          IntegerValueContentV2(ApiV2Complex, intValue),
+          IntegerValueContentV2(intValue),
         )
         for {
           maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri, anythingUser1)
@@ -518,7 +526,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/freetest/v2#FreetestWithAPropertyFromAnythingOntology".toSmartIri,
           propertyIri,
           intValueIriForFreetest.asValueIri,
-          IntegerValueContentV2(ApiV2Complex, intValue),
+          IntegerValueContentV2(intValue),
         )
         for {
           // Get the value before update.
@@ -592,7 +600,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
-          valueContent = IntegerValueContentV2(ApiV2Complex, intValue, Some(comment)),
+          valueContent = IntegerValueContentV2(intValue, Some(comment)),
         )
 
         // Get the value before update.
@@ -642,7 +650,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
-          valueContent = IntegerValueContentV2(ApiV2Complex, intValue, Some(comment)),
+          valueContent = IntegerValueContentV2(intValue, Some(comment)),
         )
 
         // Get the value before update.
@@ -690,7 +698,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = propertyIri,
           valueContent = IntegerValueContentV2(
-            ontologySchema = ApiV2Complex,
             valueHasInteger = intValue,
             comment = Some(comment),
           ),
@@ -728,7 +735,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                                        resourceClassIri = Anything.thingClass.smartIri,
                                        propertyIri = propertyIri,
                                        valueContent = IntegerValueContentV2(
-                                         ontologySchema = ApiV2Complex,
                                          valueHasInteger = intValue,
                                        ),
                                        permissions = Some(permissions),
@@ -759,7 +765,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceIri = aThingIri,
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = Anything.hasInteger.smartIri,
-          valueContent = IntegerValueContentV2(ApiV2Complex, 2),
+          valueContent = IntegerValueContentV2(2),
           permissions = Some("CR knora-admin:ProjectMember"),
         )
         valuesResponder(_.createValueV2(createValueParams, anythingAdminUser, randomUUID)).as(assertCompletes)
@@ -775,7 +781,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = propertyIri,
           valueContent = IntegerValueContentV2(
-            ontologySchema = ApiV2Complex,
             valueHasInteger = intValue,
           ),
           permissions = Some(permissions),
@@ -794,7 +799,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceIri = resourceIri,
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = propertyIri,
-          valueContent = IntegerValueContentV2(ApiV2Complex, intValue),
+          valueContent = IntegerValueContentV2(intValue),
           permissions = Some(permissions),
         )
         valuesResponder(
@@ -813,7 +818,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceIri = resourceIri,
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = propertyIri,
-          valueContent = IntegerValueContentV2(ApiV2Complex, intValue),
+          valueContent = IntegerValueContentV2(intValue),
           valueUUID = Some(valueUUID),
           valueCreationDate = Some(valueCreationDate),
         )
@@ -849,7 +854,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = propertyIri,
           valueIri = intValueForRsyncIri.asValueIri,
-          valueContent = IntegerValueContentV2(ApiV2Complex, intValue),
+          valueContent = IntegerValueContentV2(intValue),
           valueCreationDate = Some(valueCreationDate),
         )
         valuesResponder(_.updateValueV2(updateValueParams, anythingUser1, randomUUID)).exit.map(err =>
@@ -874,7 +879,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                   propertyIri = propertyIri,
                   valueIri = intValueForRsyncIri.asValueIri,
                   valueContent = IntegerValueContentV2(
-                    ontologySchema = ApiV2Complex,
                     valueHasInteger = intValue,
                   ),
                   valueCreationDate = Some(valueCreationDate),
@@ -909,7 +913,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = propertyIri,
           valueIri = intValueForRsyncIri.asValueIri,
-          valueContent = IntegerValueContentV2(ApiV2Complex, intValue),
+          valueContent = IntegerValueContentV2(intValue),
           newValueVersionIri = Some(newValueVersionIri.value.toSmartIri),
         )
 
@@ -941,7 +945,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceIri = resourceIri,
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = propertyIri,
-          valueContent = IntegerValueContentV2(ApiV2Complex, intValue),
+          valueContent = IntegerValueContentV2(intValue),
         )
         valuesResponder(_.createValueV2(createParams, incunabulaMemberUser, randomUUID)).exit.map { actual =>
           assert(actual)(failsWithA[ForbiddenException])
@@ -957,7 +961,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = propertyIri,
           valueIri = firstIntValueVersionIri.asValueIri,
-          valueContent = IntegerValueContentV2(ApiV2Complex, intValue),
+          valueContent = IntegerValueContentV2(intValue),
         )
         valuesResponder(_.updateValueV2(updateParams, anythingUser1, randomUUID)).exit
           .map(actual => assert(actual)(failsWithA[NotFoundException]))
@@ -972,7 +976,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
-          valueContent = IntegerValueContentV2(ApiV2Complex, intValue),
+          valueContent = IntegerValueContentV2(intValue),
         )
         valuesResponder(_.updateValueV2(updateParams, incunabulaMemberUser, randomUUID)).exit
           .map(actual => assert(actual)(failsWithA[ForbiddenException]))
@@ -989,7 +993,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
           valueContent = IntegerValueContentV2(
-            ontologySchema = ApiV2Complex,
             valueHasInteger = intValue,
           ),
           permissions = Some(permissions),
@@ -1026,7 +1029,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
           valueContent = IntegerValueContentV2(
-            ontologySchema = ApiV2Complex,
             valueHasInteger = intValue,
           ),
           permissions = Some(permissions),
@@ -1046,7 +1048,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
           valueContent = IntegerValueContentV2(
-            ontologySchema = ApiV2Complex,
             valueHasInteger = intValue,
           ),
           permissions = Some(permissions),
@@ -1066,7 +1067,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
           valueContent = IntegerValueContentV2(
-            ontologySchema = ApiV2Complex,
             valueHasInteger = intValue,
           ),
           permissions = Some(permissions),
@@ -1251,7 +1251,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       resourceIri = aThingIri,
       resourceClassIri = Anything.thingClass.smartIri,
       propertyIri = Anything.hasRegionPreview.smartIri,
-      valueContent = RegionPreviewValueContentV2(ApiV2Complex, target),
+      valueContent = RegionPreviewValueContentV2(target),
     )
 
     // The reject-create tests run before the successful create so that aThing has no preview yet; a failed create
@@ -1295,7 +1295,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceClassIri = Anything.thingClass.smartIri,
           propertyIri = Anything.hasRegionPreview.smartIri,
           valueIri = regionPreviewValueIri.asValueIri,
-          valueContent = RegionPreviewValueContentV2(ApiV2Complex, aThingIri),
+          valueContent = RegionPreviewValueContentV2(aThingIri),
         )
         valuesResponder(_.updateValueV2(updateParams, anythingUser1, randomUUID)).exit
           .map(err => assert(err)(failsWithA[OntologyConstraintException]))
@@ -1322,7 +1322,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some(valueHasString),
           textValueType = TextValueType.UnformattedText,
         ),
@@ -1352,7 +1351,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some(valueHasString),
           comment = Some(valueHasComment),
           textValueType = TextValueType.UnformattedText,
@@ -1384,7 +1382,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some(valueHasString),
           standoff = sampleStandoff,
           mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -1423,7 +1420,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
         valueContent = DecimalValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasDecimal = valueHasDecimal,
         ),
       )
@@ -1452,7 +1448,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
         valueContent = TimeValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasTimeStamp = valueHasTimeStamp,
         ),
       )
@@ -1476,7 +1471,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
 
       val submittedValueContent = DateValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasCalendar = CalendarNameGregorian,
         valueHasStartJDN = 2264907,
         valueHasStartPrecision = DatePrecisionYear,
@@ -1520,7 +1514,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
         valueContent = BooleanValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasBoolean = valueHasBoolean,
         ),
       )
@@ -1552,7 +1545,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
         valueContent = GeomValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasGeometry = valueHasGeometry,
         ),
       )
@@ -1582,7 +1574,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
         valueContent = IntervalValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasIntervalStart = valueHasIntervalStart,
           valueHasIntervalEnd = valueHasIntervalEnd,
         ),
@@ -1614,7 +1605,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceIri = resourceIri,
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
-        valueContent = HierarchicalListValueContentV2(ApiV2Complex, valueHasListNode, None, None),
+        valueContent = HierarchicalListValueContentV2(valueHasListNode, None, None),
       )
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri, anythingUser1)
@@ -1640,7 +1631,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceIri = resourceIri,
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
-        valueContent = HierarchicalListValueContentV2(ApiV2Complex, valueHasListNode, None, None),
+        valueContent = HierarchicalListValueContentV2(valueHasListNode, None, None),
       )
       valuesResponder(_.createValueV2(createParams, anythingUser1, randomUUID)).exit
         .map(actual => assert(actual)(failsWithA[NotFoundException]))
@@ -1650,8 +1641,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceIri = aThingIri,
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri,
-        valueContent =
-          HierarchicalListValueContentV2(ApiV2Complex, "http://rdfh.ch/lists/0001/otherTreeList01", None, None),
+        valueContent = HierarchicalListValueContentV2("http://rdfh.ch/lists/0001/otherTreeList01", None, None),
       )
       valuesResponder(_.createValueV2(createParams, anythingUser1, randomUUID)).exit
         .map(assert(_)(failsWithA[BadRequestException]))
@@ -1665,7 +1655,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceIri = resourceIri,
         resourceClassIri = resourceClassIri,
         propertyIri = propertyIri,
-        valueContent = HierarchicalListValueContentV2(ApiV2Complex, valueHasListNode, None, None),
+        valueContent = HierarchicalListValueContentV2(valueHasListNode, None, None),
       )
       valuesResponder(_.createValueV2(createParams, anythingUser1, randomUUID)).exit
         .map(actual => assert(actual)(failsWithA[BadRequestException]))
@@ -1680,7 +1670,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
         valueContent = ColorValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasColor = valueHasColor,
         ),
       )
@@ -1709,7 +1698,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
         valueContent = UriValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasUri = valueHasUri,
         ),
       )
@@ -1738,7 +1726,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
         valueContent = GeonameValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasGeonameCode = valueHasGeonameCode,
         ),
       )
@@ -1766,7 +1753,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceIri = resourceIri,
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
-        valueContent = GeolocationValueContentV2(ontologySchema = ApiV2Complex, valueHasGeolocation = literal),
+        valueContent = GeolocationValueContentV2(valueHasGeolocation = literal),
       )
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri, anythingUser1)
@@ -1803,7 +1790,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
             resourceIri = resourceIri,
             resourceClassIri = Anything.thingClass.smartIri,
             propertyIri = propertyIri,
-            valueContent = GeolocationValueContentV2(ontologySchema = ApiV2Complex, valueHasGeolocation = literal),
+            valueContent = GeolocationValueContentV2(valueHasGeolocation = literal),
           )
           for {
             maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri, anythingUser1)
@@ -1831,7 +1818,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = linkValuePropertyIri,
         resourceClassIri = KA.LinkObj.toSmartIri,
         valueContent = LinkValueContentV2(
-          ontologySchema = ApiV2Complex,
           referredResourceIri = zeitgloeckleinIri,
         ),
       )
@@ -1862,7 +1848,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceIri = resourceIri,
         resourceClassIri = KA.LinkObj.toSmartIri,
         propertyIri = linkPropertyIri,
-        valueContent = LinkValueContentV2(ApiV2Complex, zeitgloeckleinIri),
+        valueContent = LinkValueContentV2(zeitgloeckleinIri),
       )
       valuesResponder(_.createValueV2(createParams, incunabulaMemberUser, randomUUID)).exit
         .map(actual => assert(actual)(failsWithA[BadRequestException]))
@@ -1873,7 +1859,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
         propertyIri = KA.HasStandoffLinkToValue.toSmartIri,
         valueContent = LinkValueContentV2(
-          ontologySchema = ApiV2Complex,
           referredResourceIri = generationeIri,
         ),
       )
@@ -1889,7 +1874,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceIri = resourceIri,
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
-        valueContent = IntegerValueContentV2(ApiV2Complex, intValue),
+        valueContent = IntegerValueContentV2(intValue),
       )
       valuesResponder(_.createValueV2(createParams, anythingUser1, randomUUID)).exit
         .map(actual => assert(actual)(failsWithA[NotFoundException]))
@@ -1904,7 +1889,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some(valueHasString),
           textValueType = TextValueType.UnformattedText,
         ),
@@ -1922,7 +1906,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
         propertyIri = propertyIri,
         valueContent = IntegerValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasInteger = intValue,
         ),
       )
@@ -1938,7 +1921,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some("this is not a date"),
           textValueType = TextValueType.UnformattedText,
         ),
@@ -1956,7 +1938,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#page".toSmartIri,
         propertyIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#partOfValue".toSmartIri,
         valueContent = LinkValueContentV2(
-          ontologySchema = ApiV2Complex,
           referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0803/e41ab5695c"),
         ),
       )
@@ -1972,7 +1953,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#page".toSmartIri,
         propertyIri = "http://www.knora.org/ontology/0803/incunabula#seqnum".toSmartIri,
         valueContent = IntegerValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasInteger = 1,
         ),
       )
@@ -2018,7 +1998,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some(valueHasString),
           standoff = standoff,
           mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -2101,7 +2080,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some(valueHasString),
           standoff = standoff,
           mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -2160,7 +2138,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = propertyIri,
         valueIri = zeitgloeckleinCommentWithoutStandoffIri.asValueIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some(valueHasString),
           textValueType = TextValueType.UnformattedText,
         ),
@@ -2189,7 +2166,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri,
         valueIri = zeitgloeckleinCommentWithStandoffIri.asValueIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some("ignored"),
           standoff = standoffTags,
           mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -2216,7 +2192,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = propertyIri,
         valueIri = zeitgloeckleinCommentWithStandoffIri.asValueIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some(valueHasString),
           standoff = standoffTags,
           mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -2270,7 +2245,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some(valueHasString),
           standoff = sampleStandoff,
           mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -2308,7 +2282,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = propertyIri,
         valueIri = zeitgloeckleinSecondCommentWithStandoffIri.asValueIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some(valueHasString),
           standoff = sampleStandoffModified,
           mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -2347,7 +2320,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = propertyIri,
         valueIri = decimalValueIri.asValueIri,
         valueContent = DecimalValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasDecimal = valueHasDecimal,
         ),
       )
@@ -2377,7 +2349,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = propertyIri,
         valueIri = timeValueIri.asValueIri,
         valueContent = TimeValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasTimeStamp = valueHasTimeStamp,
         ),
       )
@@ -2401,7 +2372,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
 
       val submittedValueContent = DateValueContentV2(
-        ontologySchema = ApiV2Complex,
         valueHasCalendar = CalendarNameGregorian,
         valueHasStartJDN = 2264908,
         valueHasStartPrecision = DatePrecisionYear,
@@ -2448,7 +2418,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = propertyIri,
         valueIri = booleanValueIri.asValueIri,
         valueContent = BooleanValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasBoolean = valueHasBoolean,
         ),
       )
@@ -2479,7 +2448,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = propertyIri,
         valueIri = geometryValueIri.asValueIri,
         valueContent = GeomValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasGeometry = valueHasGeometry,
         ),
       )
@@ -2510,7 +2478,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = propertyIri,
         valueIri = intervalValueIri.asValueIri,
         valueContent = IntervalValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasIntervalStart = valueHasIntervalStart,
           valueHasIntervalEnd = valueHasIntervalEnd,
         ),
@@ -2543,7 +2510,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
         valueIri = listValueIri.asValueIri,
-        valueContent = HierarchicalListValueContentV2(ApiV2Complex, valueHasListNode, None, None),
+        valueContent = HierarchicalListValueContentV2(valueHasListNode, None, None),
       )
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri, anythingUser1)
@@ -2570,8 +2537,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                 resourceClassIri = Anything.thingClass.smartIri,
                 propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri,
                 valueIri = listValueIri.asValueIri,
-                valueContent =
-                  HierarchicalListValueContentV2(ApiV2Complex, s"http://rdfh.ch/lists/0001/$node", None, comment),
+                valueContent = HierarchicalListValueContentV2(s"http://rdfh.ch/lists/0001/$node", None, comment),
               ),
               anythingUser1,
               randomUUID,
@@ -2612,7 +2578,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
         valueIri = listValueIri.asValueIri,
-        valueContent = HierarchicalListValueContentV2(ApiV2Complex, valueHasListNode, None, None),
+        valueContent = HierarchicalListValueContentV2(valueHasListNode, None, None),
       )
       valuesResponder(_.updateValueV2(updateParams, anythingUser1, randomUUID)).exit
         .map(actual => assert(actual)(failsWithA[NotFoundException]))
@@ -2628,7 +2594,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = propertyIri,
         valueIri = colorValueIri.asValueIri,
         valueContent = ColorValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasColor = valueHasColor,
         ),
       )
@@ -2658,7 +2623,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = propertyIri,
         valueIri = uriValueIri.asValueIri,
         valueContent = UriValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasUri = valueHasUri,
         ),
       )
@@ -2688,7 +2652,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = propertyIri,
         valueIri = geonameValueIri.asValueIri,
         valueContent = GeonameValueContentV2(
-          ontologySchema = ApiV2Complex,
           valueHasGeonameCode = valueHasGeonameCode,
         ),
       )
@@ -2716,7 +2679,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = Anything.thingClass.smartIri,
         propertyIri = propertyIri,
         valueIri = geolocationValueIri.asValueIri,
-        valueContent = GeolocationValueContentV2(ontologySchema = ApiV2Complex, valueHasGeolocation = literal),
+        valueContent = GeolocationValueContentV2(valueHasGeolocation = literal),
       )
       for {
         updateValueResponse  <- valuesResponder(_.updateValueV2(updateParams, anythingUser1, randomUUID))
@@ -2746,7 +2709,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = linkValuePropertyIri,
         valueIri = linkValueIri.asValueIri,
         valueContent = LinkValueContentV2(
-          ontologySchema = ApiV2Complex,
           referredResourceIri = generationeIri,
         ),
       )
@@ -2784,7 +2746,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = linkValuePropertyIri,
         valueIri = linkValueIri.asValueIri,
         valueContent = LinkValueContentV2(
-          ontologySchema = ApiV2Complex,
           referredResourceIri = generationeIri,
           comment = Some(comment),
         ),
@@ -2822,7 +2783,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = linkValuePropertyIri,
         valueIri = linkValueIri.asValueIri,
         valueContent = LinkValueContentV2(
-          ontologySchema = ApiV2Complex,
           referredResourceIri = generationeIri,
           comment = Some(comment),
         ),
@@ -2859,7 +2819,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = linkValuePropertyIri,
         resourceClassIri = KA.LinkObj.toSmartIri,
         valueContent = LinkValueContentV2(
-          ontologySchema = ApiV2Complex,
           referredResourceIri = zeitgloeckleinIri,
           comment = Some(comment),
         ),
@@ -2890,7 +2849,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIri = KA.HasStandoffLinkToValue.toSmartIri,
         valueIri = zeitgloeckleinCommentWithStandoffIri.asValueIri,
         valueContent = LinkValueContentV2(
-          ontologySchema = ApiV2Complex,
           referredResourceIri = generationeIri,
         ),
       )
@@ -2972,7 +2930,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         valueIri = stillImageFileValueIri.asValueIri,
         // Submit a TextValue but the stored value is a StillImageFileValue
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some("this is not an image"),
           textValueType = TextValueType.UnformattedText,
         ),
@@ -2997,7 +2954,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                          propertyIri,
                          stillImageFileValueIri.asValueIri,
                          StillImageExternalFileValueContentV2(
-                           ontologySchema = ApiV2Complex,
                            fileValue = FileValueV2(
                              internalFilename = "external.jpg",
                              internalMimeType = "image/jpeg",
@@ -3082,7 +3038,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                          propertyIri,
                          stillImageFileValueIri.asValueIri,
                          StillImageVectorFileValueContentV2(
-                           ontologySchema = ApiV2Complex,
                            fileValue = FileValueV2(
                              internalFilename = internalFilename,
                              internalMimeType = internalMimeType,
@@ -3188,7 +3143,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                       propertyIrisForGravsearch = Seq(KA.HasStandoffLinkTo.toSmartIri),
                       requestingUser = incunabulaMemberUser,
                     )
-      } yield assertTrue(!resource.values.contains(KA.HasStandoffLinkToValue.toSmartIri))
+      } yield assertTrue(resource.findValues(KnownIris.KnoraBase.HasStandoffLinkToValue).isEmpty)
     },
     test("delete a link between two resources") {
       val resourceIri          = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
@@ -3252,7 +3207,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                 resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
                 propertyIri = propertyIri,
                 valueContent = IntegerValueContentV2(
-                  ontologySchema = ApiV2Complex,
                   valueHasInteger = 5,
                   comment = Some("this is the number five"),
                 ),
@@ -3288,7 +3242,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                    resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
                    propertyIri = propertyIri,
                    valueContent = IntegerValueContentV2(
-                     ontologySchema = ApiV2Complex,
                      valueHasInteger = 5,
                      comment = Some("this is the number five"),
                    ),
@@ -3325,7 +3278,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                    resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
                    propertyIri = propertyIri,
                    valueContent = IntegerValueContentV2(
-                     ontologySchema = ApiV2Complex,
                      valueHasInteger = 5,
                      comment = Some("this is the number five"),
                    ),
@@ -3347,7 +3299,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         resourceClassIri = resourceClassIri,
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some("Comment 1 for UUID checking"),
           standoff = sampleStandoffWithLink(aThingIri.value, textLength = 27),
           mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -3366,9 +3317,9 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                               requestingUser = anythingUser1,
                             )
         // Get the UUIDs of the text value and of the standoff link value.
-        textValue1                 = resourceVersion1.values(propertyIri).head
+        textValue1                 = valuesOf(resourceVersion1, propertyIri).head
         standoffLinkValueVersion1 <-
-          asInstanceOf[ReadLinkValueV2](resourceVersion1.values(KA.HasStandoffLinkToValue.toSmartIri).head)
+          asInstanceOf[ReadLinkValueV2](resourceVersion1.findValues(KnownIris.KnoraBase.HasStandoffLinkToValue).head)
         standoffLinkValueVersion1ValueUuid <- getValueUUID(standoffLinkValueVersion1.valueIri)
         // Create a second text value with the same standoff link.
         createValueResponse2 <-
@@ -3379,7 +3330,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                 resourceClassIri = resourceClassIri,
                 propertyIri = propertyIri,
                 valueContent = TextValueContentV2(
-                  ontologySchema = ApiV2Complex,
                   maybeValueHasString = Some("Comment 2 for UUID checking"),
                   standoff = sampleStandoffWithLink(aThingIri.value, textLength = 27),
                   mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -3400,14 +3350,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                               requestingUser = anythingUser1,
                             )
         // Get the second text value's UUID.
-        textValue2Version1 = resourceVersion2
-                               .values(propertyIri)
+        textValue2Version1 = valuesOf(resourceVersion2, propertyIri)
                                .find(_.valueIri == createValueResponse2.valueIri)
                                .getOrElse(throw AssertionException("Value not found"))
         textValue2Version1ValueUuid <- getValueUUID(textValue2Version1.valueIri)
         // We should have a new version of the standoff link value, containing the UUID that was in the previous version.
         standoffLinkValueVersion2: ReadLinkValueV2 = resourceVersion2
-                                                       .values(KA.HasStandoffLinkToValue.toSmartIri)
+                                                       .findValues(KnownIris.KnoraBase.HasStandoffLinkToValue)
                                                        .head
                                                        .asInstanceOf[ReadLinkValueV2]
         // Update the second text value.
@@ -3420,7 +3369,6 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                 propertyIri = propertyIri,
                 valueIri = createValueResponse2.valueIri,
                 valueContent = TextValueContentV2(
-                  ontologySchema = ApiV2Complex,
                   maybeValueHasString = Some("Comment 3 for UUID checking"),
                   standoff = sampleStandoffWithLink(aThingIri.value, textLength = 27),
                   mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -3443,8 +3391,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                             )
 
         // We should now have a new version of the second text value, containing the UUID that was in the previous version.
-        textValue2Version2 = resourceVersion3
-                               .values(propertyIri)
+        textValue2Version2 = valuesOf(resourceVersion3, propertyIri)
                                .find(_.valueIri == updateValueResponse.valueIri)
                                .getOrElse(throw AssertionException("Value not found"))
         standoffLinkValueVersion2ValueUuid     <- getValueUUID(standoffLinkValueVersion2.valueIri)
@@ -3471,7 +3418,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         textValue2Version1ValueUuidAfterUpdate.isEmpty,
         // We should not have a new version of the standoff link value.
         resourceVersion3
-          .values(KA.HasStandoffLinkToValue.toSmartIri)
+          .findValues(KnownIris.KnoraBase.HasStandoffLinkToValue)
           .head
           .valueIri == standoffLinkValueVersion2.valueIri,
       )

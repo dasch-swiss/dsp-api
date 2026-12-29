@@ -10,7 +10,6 @@ import zio.test.*
 import zio.test.Assertion.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.v2.responder.valuemessages.FileValueV2
 import org.knora.webapi.messages.v2.responder.valuemessages.TextFileValueContentV2
 import org.knora.webapi.slice.common.PlaceholderIri
@@ -25,7 +24,7 @@ class GravsearchTemplateValidationSpec extends ZIOSpecDefault {
     ValueIri.unsafeFrom("http://rdfh.ch/0001/a-thing/values/mr9i2aUUJolv64V_9hYdTw")
 
   private def textContent(filename: String, mime: String): TextFileValueContentV2 =
-    TextFileValueContentV2(ApiV2Complex, FileValueV2(filename, mime), None)
+    TextFileValueContentV2(FileValueV2(filename, mime), None)
 
   def spec = suite("ResourcesResponderV2.validateGravsearchTemplate")(
     test("accepts a real text/plain template") {

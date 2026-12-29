@@ -7,9 +7,11 @@ package org.knora.webapi
 
 import zio.json.JsonCodec
 
+import scala.language.strictEquality
+
 import org.knora.webapi.JsonLdRendering.Flat
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.slice.api.admin.Codecs.TapirCodec
+import org.knora.webapi.slice.common.iri.ClassIri
 
 /**
  * Indicates the schema that a Knora ontology or ontology entity conforms to
@@ -175,7 +177,7 @@ object StandoffSelection {
   def from(
     targetSchema: ApiV2Schema,
     schemaOptions: Set[Rendering],
-    standoffTagFilter: Option[SmartIri] = None,
+    standoffTagFilter: Option[ClassIri] = None,
   ): StandoffSelection =
     if (!SchemaOptions.queryStandoffWithTextValues(targetSchema, schemaOptions)) NoStandoff
     else if (standoffTagFilter.isDefined) AllStandoff

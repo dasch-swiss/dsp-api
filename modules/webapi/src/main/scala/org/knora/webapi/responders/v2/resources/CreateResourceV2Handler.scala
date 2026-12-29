@@ -14,6 +14,7 @@ import dsp.errors.*
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
 import org.knora.webapi.messages.*
+import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionType
 import org.knora.webapi.messages.util.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.EntityInfoGetResponseV2
@@ -412,7 +413,6 @@ final class CreateResourceV2Handler(
             valueInfo <-
               valueToCreate.valueContent match
                 case DateValueContentV2(
-                      _,
                       valueHasStartJDN,
                       valueHasEndJDN,
                       valueHasStartPrecision,
@@ -443,45 +443,45 @@ final class CreateResourceV2Handler(
                         mappingIri,
                       )
                   }
-                case IntegerValueContentV2(_, valueHasInteger, _) =>
+                case IntegerValueContentV2(valueHasInteger, _) =>
                   ZIO.succeed(IntegerValueInfo(valueHasInteger))
-                case DecimalValueContentV2(_, valueHasDecimal, _) =>
+                case DecimalValueContentV2(valueHasDecimal, _) =>
                   ZIO.succeed(DecimalValueInfo(valueHasDecimal))
-                case BooleanValueContentV2(_, valueHasBoolean, _) =>
+                case BooleanValueContentV2(valueHasBoolean, _) =>
                   ZIO.succeed(BooleanValueInfo(valueHasBoolean))
-                case GeomValueContentV2(_, valueHasGeometry, _) =>
+                case GeomValueContentV2(valueHasGeometry, _) =>
                   ZIO.succeed(GeomValueInfo(valueHasGeometry))
-                case IntervalValueContentV2(_, valueHasIntervalStart, valueHasIntervalEnd, _) =>
+                case IntervalValueContentV2(valueHasIntervalStart, valueHasIntervalEnd, _) =>
                   ZIO.succeed(IntervalValueInfo(valueHasIntervalStart, valueHasIntervalEnd))
-                case TimeValueContentV2(_, valueHasTimeStamp, _) =>
+                case TimeValueContentV2(valueHasTimeStamp, _) =>
                   ZIO.succeed(TimeValueInfo(valueHasTimeStamp))
-                case HierarchicalListValueContentV2(_, valueHasListNode, _, _) =>
+                case HierarchicalListValueContentV2(valueHasListNode, _, _) =>
                   ZIO.succeed(HierarchicalListValueInfo(InternalIri(valueHasListNode)))
-                case ColorValueContentV2(_, valueHasColor, _) =>
+                case ColorValueContentV2(valueHasColor, _) =>
                   ZIO.succeed(ColorValueInfo(valueHasColor))
-                case UriValueContentV2(_, valueHasUri, _) =>
+                case UriValueContentV2(valueHasUri, _) =>
                   ZIO.succeed(UriValueInfo(valueHasUri))
-                case GeonameValueContentV2(_, valueHasGeonameCode, _) =>
+                case GeonameValueContentV2(valueHasGeonameCode, _) =>
                   ZIO.succeed(GeonameValueInfo(valueHasGeonameCode))
-                case GeolocationValueContentV2(_, valueHasGeolocation, _) =>
+                case GeolocationValueContentV2(valueHasGeolocation, _) =>
                   ZIO.succeed(GeolocationValueInfo(valueHasGeolocation))
-                case StillImageFileValueContentV2(_, fileValue, dimX, dimY, _) =>
+                case StillImageFileValueContentV2(fileValue, dimX, dimY, _) =>
                   ZIO.succeed(StillImageFileValueInfo(fileValue, dimX, dimY))
-                case StillImageExternalFileValueContentV2(_, fileValue, externalUrl, _) =>
+                case StillImageExternalFileValueContentV2(fileValue, externalUrl, _) =>
                   ZIO.succeed(StillImageExternalFileValueInfo(fileValue, externalUrl.value.toString))
-                case DocumentFileValueContentV2(_, fileValue, pageCount, dimX, dimY, _) =>
+                case DocumentFileValueContentV2(fileValue, pageCount, dimX, dimY, _) =>
                   ZIO.succeed(DocumentFileValueInfo(fileValue = fileValue, dimX, dimY, pageCount))
-                case ArchiveFileValueContentV2(_, fileValue, _) =>
+                case ArchiveFileValueContentV2(fileValue, _) =>
                   ZIO.succeed(OtherFileValueInfo(fileValue))
-                case TextFileValueContentV2(_, fileValue, _) =>
+                case TextFileValueContentV2(fileValue, _) =>
                   ZIO.succeed(OtherFileValueInfo(fileValue))
-                case AudioFileValueContentV2(_, fileValue, _) =>
+                case AudioFileValueContentV2(fileValue, _) =>
                   ZIO.succeed(OtherFileValueInfo(fileValue))
-                case StillImageVectorFileValueContentV2(_, fileValue, _) =>
+                case StillImageVectorFileValueContentV2(fileValue, _) =>
                   ZIO.succeed(OtherFileValueInfo(fileValue))
-                case MovingImageFileValueContentV2(_, fileValue, _) =>
+                case MovingImageFileValueContentV2(fileValue, _) =>
                   ZIO.succeed(OtherFileValueInfo(fileValue))
-                case LinkValueContentV2(_, referredResourceIri, _, _, _, _) =>
+                case LinkValueContentV2(referredResourceIri, _, _, _, _) =>
                   ZIO.succeed(LinkValueInfo(InternalIri(referredResourceIri.value)))
                 case rpvc: RegionPreviewValueContentV2 =>
                   ZIO.succeed(RegionPreviewValueInfo(InternalIri(rpvc.regionIri.value)))
@@ -604,7 +604,7 @@ final class CreateResourceV2Handler(
       // Make a map of the IRIs of existing target resources to their class IRIs.
       classesOfExistingTargets: Map[IRI, SmartIri] =
         existingTargets.resources
-          .map(resource => resource.resourceIri.value -> resource.resourceClassIri)
+          .map(resource => resource.resourceIri.value -> resource.resourceClassIri.value.toSmartIri)
           .toMap
     } yield classesOfNewTargets ++ classesOfExistingTargets
   }

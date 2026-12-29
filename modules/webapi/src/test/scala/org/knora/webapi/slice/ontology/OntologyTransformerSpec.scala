@@ -1681,7 +1681,6 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
         acceptStandoffLinksToClientIDs = false,
       )(using TestStringFormatter.instance)
     val textValue = TextValueContentV2(
-      ontologySchema = InternalSchema,
       maybeValueHasString = Some(tws.text),
       textValueType = TextValueType.FormattedText,
       standoff = tws.standoffTagV2,

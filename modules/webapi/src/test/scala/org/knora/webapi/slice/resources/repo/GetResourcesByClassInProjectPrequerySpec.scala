@@ -10,9 +10,8 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault {
@@ -23,12 +22,10 @@ class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault {
     parsed.toString
   }
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val testProjectIri       = "http://rdfh.ch/projects/0001"
-  private val testResourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
-  private val testOrderByProperty  = "http://www.knora.org/ontology/0001/anything#hasInteger".toSmartIri
-  private val testValuePredicate   = "http://www.knora.org/ontology/knora-base#valueHasInteger".toSmartIri
+  private val testResourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
+  private val testOrderByProperty  = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
+  private val testValuePredicate   = PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#valueHasInteger")
 
   override def spec: Spec[Any, Nothing] = suite("GetResourcesByClassInProjectPrequery")(
     test("build without orderByProperty should produce the expected SPARQL query") {

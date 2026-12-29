@@ -16,7 +16,6 @@ import java.util.concurrent.atomic.AtomicReference
 
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.rdf.JsonLD
 import org.knora.webapi.messages.util.search.ConstructQuery
@@ -30,6 +29,7 @@ import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.FormatOptions
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.search.QueryIri
@@ -51,7 +51,7 @@ final class ServingProbe {
   val readResources: ReadResourcesService = new UnusedReadResourcesService {
     override def getResourcesWithDeletedResource(
       resourceIris: Seq[ResourceIri],
-      propertyIri: Option[SmartIri],
+      propertyIri: Option[PropertyIri],
       valueUuid: Option[UUID],
       versionDate: Option[VersionDate],
       withDeleted: Boolean,
@@ -187,8 +187,8 @@ class ProbeSearchResponder(probe: ServingProbe) extends SearchResponderV2 {
   ): Task[ReadResourcesSequenceV2] = unused
   def searchResourcesByProjectAndClassV2(
     projectIri: ProjectIri,
-    resourceClass: SmartIri,
-    orderByProperty: Option[SmartIri],
+    resourceClass: ClassIri,
+    orderByProperty: Option[PropertyIri],
     page: Int,
     schemaAndOptions: SchemaRendering,
     requestingUser: User,
@@ -201,7 +201,7 @@ class UnusedReadResourcesService extends ReadResourcesService {
 
   def readResourcesSequence(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri],
+    propertyIri: Option[PropertyIri],
     valueUuid: Option[UUID],
     preview: Boolean,
     targetSchema: ApiV2Schema,
@@ -209,11 +209,11 @@ class UnusedReadResourcesService extends ReadResourcesService {
     withDeleted: Boolean,
     standoff: StandoffSelection,
     skipRetrievalChecks: Boolean,
-    standoffTagFilter: Option[SmartIri],
+    standoffTagFilter: Option[ClassIri],
   ): Task[ReadResourcesSequenceV2] = unused
   def readResourcesSequencePar(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri],
+    propertyIri: Option[PropertyIri],
     valueUuid: Option[UUID],
     preview: Boolean,
     targetSchema: ApiV2Schema,
@@ -221,18 +221,18 @@ class UnusedReadResourcesService extends ReadResourcesService {
     withDeleted: Boolean,
     standoff: StandoffSelection,
     skipRetrievalChecks: Boolean,
-    standoffTagFilter: Option[SmartIri],
+    standoffTagFilter: Option[ClassIri],
   ): Task[ReadResourcesSequenceV2] = unused
   def getResources(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri],
+    propertyIri: Option[PropertyIri],
     targetSchema: ApiV2Schema,
     schemaOptions: Set[Rendering],
     requestingUser: User,
   ): Task[ReadResourcesSequenceV2] = unused
   def getResourcesWithDeletedResource(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri],
+    propertyIri: Option[PropertyIri],
     valueUuid: Option[UUID],
     versionDate: Option[VersionDate],
     withDeleted: Boolean,

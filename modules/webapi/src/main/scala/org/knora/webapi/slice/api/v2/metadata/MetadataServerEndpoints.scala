@@ -10,8 +10,8 @@ import zio.*
 
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.BaseEndpoints
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CsvService
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.resources.service.MetadataService
 
 final class MetadataServerEndpoints(endpoints: MetadataEndpoints, restService: MetadataRestService) {
@@ -21,7 +21,7 @@ final class MetadataServerEndpoints(endpoints: MetadataEndpoints, restService: M
 }
 object MetadataServerEndpoints {
 
-  type Dependencies = AuthorizationRestService & BaseEndpoints & IriConverter & MetadataService & CsvService
+  type Dependencies = AuthorizationRestService & BaseEndpoints & MetadataService & CsvService & RequestIris
 
   type Provided = MetadataServerEndpoints
 

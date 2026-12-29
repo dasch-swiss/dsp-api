@@ -17,7 +17,6 @@ import java.util.UUID
 import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
@@ -38,6 +37,7 @@ import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.FormatOptions
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.resources.repo.service.ValueRepo
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
@@ -320,7 +320,7 @@ object ServeStoredXmlParitySpec {
     ZIO.serviceWithZIO[SearchResponderV2](f)
 
   private def searchByClass(s: SchemaRendering) = {
-    val thing = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
+    val thing = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
     // The class has more instances than one page; walk the pages so that the created resources are included.
     ZIO
       .foreach(0 to 3)(page => search(_.searchResourcesByProjectAndClassV2(projectIri, thing, None, page, s, rootUser)))

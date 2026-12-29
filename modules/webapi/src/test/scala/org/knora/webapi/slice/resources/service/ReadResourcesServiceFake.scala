@@ -10,17 +10,18 @@ import zio.*
 import java.util.UUID
 
 import org.knora.webapi.*
-import org.knora.webapi.messages.*
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourcesSequenceV2
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.api.v2.VersionDate
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 final case class ReadResourcesServiceFake(readResources: Seq[ReadResourceV2]) extends ReadResourcesService {
   def readResourcesSequence(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     valueUuid: Option[UUID] = None,
     preview: Boolean = false,
     targetSchema: ApiV2Schema,
@@ -28,13 +29,13 @@ final case class ReadResourcesServiceFake(readResources: Seq[ReadResourceV2]) ex
     withDeleted: Boolean = true,
     standoff: StandoffSelection = StandoffSelection.NoStandoff,
     skipRetrievalChecks: Boolean = false,
-    standoffTagFilter: Option[SmartIri] = None,
+    standoffTagFilter: Option[ClassIri] = None,
   ): Task[ReadResourcesSequenceV2] =
     ZIO.succeed(ReadResourcesSequenceV2(readResources, Set.empty, false))
 
   def readResourcesSequencePar(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     valueUuid: Option[UUID] = None,
     preview: Boolean = false,
     targetSchema: ApiV2Schema,
@@ -42,12 +43,12 @@ final case class ReadResourcesServiceFake(readResources: Seq[ReadResourceV2]) ex
     withDeleted: Boolean = true,
     standoff: StandoffSelection = StandoffSelection.NoStandoff,
     skipRetrievalChecks: Boolean = false,
-    standoffTagFilter: Option[SmartIri] = None,
+    standoffTagFilter: Option[ClassIri] = None,
   ): Task[ReadResourcesSequenceV2] = null
 
   def getResources(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     targetSchema: ApiV2Schema,
     schemaOptions: Set[Rendering],
     requestingUser: User,
@@ -55,7 +56,7 @@ final case class ReadResourcesServiceFake(readResources: Seq[ReadResourceV2]) ex
 
   def getResourcesWithDeletedResource(
     resourceIris: Seq[ResourceIri],
-    propertyIri: Option[SmartIri] = None,
+    propertyIri: Option[PropertyIri] = None,
     valueUuid: Option[UUID] = None,
     versionDate: Option[VersionDate] = None,
     withDeleted: Boolean = true,

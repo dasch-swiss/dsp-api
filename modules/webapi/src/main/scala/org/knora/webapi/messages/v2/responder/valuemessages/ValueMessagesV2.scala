@@ -16,6 +16,7 @@ import java.net.URI
 import java.time.Instant
 import java.util.UUID
 import scala.language.implicitConversions
+import scala.language.strictEquality
 import scala.util.Try
 
 import dsp.errors.AssertionException
@@ -29,7 +30,6 @@ import org.knora.webapi.messages.Geolocation
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.*
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.util.*
@@ -58,10 +58,13 @@ import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.common.jena.JenaConversions.given
 import org.knora.webapi.slice.common.jena.ResourceOps.*
 import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.store.iiif.api.FileMetadataSipiResponse
@@ -81,7 +84,7 @@ private def objectCommentOption(r: Resource): Either[String, Option[String]] = r
  */
 case class CreateValueResponseV2(
   valueIri: ValueIri,
-  valueType: SmartIri,
+  valueType: ClassIri,
   valueUUID: UUID,
   valueCreationDate: Instant,
   projectADM: Project,
@@ -100,9 +103,11 @@ case class CreateValueResponseV2(
       body = JsonLDObject(
         Map(
           JsonLDKeywords.ID   -> JsonLDString(valueIri.value),
-          JsonLDKeywords.TYPE -> JsonLDString(valueType.toOntologySchema(ApiV2Complex).toString),
-          ValueHasUUID        -> JsonLDString(UuidUtil.base64Encode(valueUUID)),
-          ValueCreationDate   -> JsonLDUtil.datatypeValueToJsonLDObject(
+          JsonLDKeywords.TYPE -> JsonLDString(
+            DefinitionIriConverter.of(appConfig).write(valueType, ApiV2Complex).value,
+          ),
+          ValueHasUUID      -> JsonLDString(UuidUtil.base64Encode(valueUUID)),
+          ValueCreationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
             value = valueCreationDate.toString,
             datatype = OntologyConstants.Xsd.DateTimeStamp,
           ),
@@ -125,7 +130,7 @@ case class CreateValueResponseV2(
  * @param valueUUID  the value's UUID.
  * @param projectADM the project in which the value was updated.
  */
-case class UpdateValueResponseV2(valueIri: ValueIri, valueType: SmartIri, valueUUID: UUID, projectADM: Project)
+case class UpdateValueResponseV2(valueIri: ValueIri, valueType: ClassIri, valueUUID: UUID, projectADM: Project)
     extends KnoraJsonLDResponseV2
     with UpdateResultInProject {
   override def toJsonLDDocument(
@@ -141,8 +146,10 @@ case class UpdateValueResponseV2(valueIri: ValueIri, valueType: SmartIri, valueU
       body = JsonLDObject(
         Map(
           JsonLDKeywords.ID   -> JsonLDString(valueIri.value),
-          JsonLDKeywords.TYPE -> JsonLDString(valueType.toOntologySchema(ApiV2Complex).toString),
-          ValueHasUUID        -> JsonLDString(UuidUtil.base64Encode(valueUUID)),
+          JsonLDKeywords.TYPE -> JsonLDString(
+            DefinitionIriConverter.of(appConfig).write(valueType, ApiV2Complex).value,
+          ),
+          ValueHasUUID -> JsonLDString(UuidUtil.base64Encode(valueUUID)),
         ),
       ),
       context = JsonLDUtil.makeContext(
@@ -295,13 +302,6 @@ sealed trait ReadValueV2 {
   def deletionInfo: Option[DeletionInfo]
 
   /**
-   * Converts this value to the specified ontology schema.
-   *
-   * @param targetSchema the schema that the value should be converted to.
-   */
-  def toOntologySchema(targetSchema: ApiV2Schema): ReadValueV2
-
-  /**
    * Converts this value to JSON-LD.
    *
    * @param targetSchema the target schema.
@@ -332,11 +332,13 @@ sealed trait ReadValueV2 {
 
             val requiredMetadata = Map(
               JsonLDKeywords.ID   -> JsonLDString(valueIri.value),
-              JsonLDKeywords.TYPE -> JsonLDString(valueContent.valueType.toString),
-              AttachedToUser      -> JsonLDUtil.iriToJsonLDObject(attachedToUser),
-              HasPermissions      -> JsonLDString(permissions),
-              UserHasPermission   -> JsonLDString(userPermission.toString),
-              ValueCreationDate   -> JsonLDUtil.datatypeValueToJsonLDObject(
+              JsonLDKeywords.TYPE -> JsonLDString(
+                DefinitionIriConverter.of(appConfig).write(valueContent.valueType, ApiV2Complex).value,
+              ),
+              AttachedToUser    -> JsonLDUtil.iriToJsonLDObject(attachedToUser),
+              HasPermissions    -> JsonLDString(permissions),
+              UserHasPermission -> JsonLDString(userPermission.toString),
+              ValueCreationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
                 value = valueCreationDate.toString,
                 datatype = OntologyConstants.Xsd.DateTimeStamp,
               ),
@@ -386,7 +388,7 @@ sealed trait ReadValueV2 {
       userPermission = this.userPermission,
       valueCreationDate = this.valueCreationDate,
       valueHasUUID = this.valueHasUUID,
-      valueContent = DeletedValueContentV2(InternalSchema),
+      valueContent = DeletedValueContentV2(),
       previousValueIri = this.previousValueIri,
       deletionInfo = this.deletionInfo,
     )
@@ -422,16 +424,6 @@ case class ReadTextValueV2(
   previousValueIri: Option[ValueIri],
   deletionInfo: Option[DeletionInfo],
 ) extends ReadValueV2
-    with KnoraReadV2[ReadTextValueV2] {
-
-  /**
-   * Converts this value to the specified ontology schema.
-   *
-   * @param targetSchema the target schema.
-   */
-  override def toOntologySchema(targetSchema: ApiV2Schema): ReadTextValueV2 =
-    copy(valueContent = valueContent.toOntologySchema(targetSchema))
-}
 
 /**
  * A link value as read from the triplestore.
@@ -461,16 +453,6 @@ case class ReadLinkValueV2(
   previousValueIri: Option[ValueIri] = None,
   deletionInfo: Option[DeletionInfo],
 ) extends ReadValueV2
-    with KnoraReadV2[ReadLinkValueV2] {
-
-  /**
-   * Converts this value to the specified ontology schema.
-   *
-   * @param targetSchema the target schema.
-   */
-  override def toOntologySchema(targetSchema: ApiV2Schema): ReadLinkValueV2 =
-    copy(valueContent = valueContent.toOntologySchema(targetSchema))
-}
 
 /**
  * A non-text, non-link value as read from the triplestore.
@@ -497,16 +479,6 @@ case class ReadOtherValueV2(
   previousValueIri: Option[ValueIri],
   deletionInfo: Option[DeletionInfo],
 ) extends ReadValueV2
-    with KnoraReadV2[ReadOtherValueV2] {
-
-  /**
-   * Converts this value to the specified ontology schema.
-   *
-   * @param targetSchema the target schema.
-   */
-  override def toOntologySchema(targetSchema: ApiV2Schema): ReadOtherValueV2 =
-    copy(valueContent = valueContent.toOntologySchema(targetSchema))
-}
 
 /**
  * Represents a Knora value to be created in an existing resource.
@@ -560,8 +532,6 @@ sealed trait UpdateValueV2 {
    * A custom value creation date.
    */
   val valueCreationDate: Option[Instant]
-
-  def valueType: SmartIri
 }
 
 /**
@@ -588,9 +558,7 @@ case class UpdateValueContentV2(
   permissions: Option[String] = None,
   valueCreationDate: Option[Instant] = None,
   newValueVersionIri: Option[SmartIri] = None,
-) extends UpdateValueV2 {
-  override def valueType: SmartIri = valueContent.valueType
-}
+) extends UpdateValueV2
 
 /**
  * New permissions for a value.
@@ -638,12 +606,12 @@ case class UnverifiedValueV2(
 /**
  * The content of the value of a Knora property.
  */
-sealed trait ValueContentV2 extends KnoraContentV2[ValueContentV2] with WithAsIs[ValueContentV2] {
+sealed trait ValueContentV2 extends WithAsIs[ValueContentV2] {
 
   /**
    * The IRI of the value type.
    */
-  def valueType: SmartIri
+  def valueType: ClassIri
 
   /**
    * The string representation of this `ValueContentV2`.
@@ -654,13 +622,6 @@ sealed trait ValueContentV2 extends KnoraContentV2[ValueContentV2] with WithAsIs
    * a comment on this [[ValueContentV2]], if any.
    */
   def comment: Option[String]
-
-  /**
-   * Converts this value to the specified ontology schema.
-   *
-   * @param targetSchema the target schema.
-   */
-  def toOntologySchema(targetSchema: OntologySchema): ValueContentV2
 
   /**
    * A representation of the `ValueContentV2` as a [[JsonLDValue]].
@@ -761,7 +722,6 @@ object ValueContentV2 {
  * @param comment                a comment on this [[DateValueContentV2]], if any.
  */
 case class DateValueContentV2(
-  ontologySchema: OntologySchema,
   valueHasStartJDN: Int,
   valueHasEndJDN: Int,
   valueHasStartPrecision: DatePrecisionV2,
@@ -769,8 +729,7 @@ case class DateValueContentV2(
   valueHasCalendar: CalendarNameV2,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.DateValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.DateValue
 
   private lazy val asCalendarDateRange: CalendarDateRangeV2 = {
     val startCalendarDate = CalendarDateV2.fromJulianDayNumber(
@@ -794,8 +753,6 @@ case class DateValueContentV2(
   // We compute valueHasString instead of taking it from the triplestore, because the
   // string literal in the triplestore isn't in API v2 format.
   override lazy val valueHasString: String = asCalendarDateRange.toString
-
-  override def toOntologySchema(targetSchema: OntologySchema): DateValueContentV2 = copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -854,7 +811,6 @@ object DateValueContentV2 {
     val (startJDN: Int, endJDN: Int)   = dateRange.toJulianDayRange
 
     DateValueContentV2(
-      ontologySchema = ApiV2Simple,
       valueHasStartJDN = startJDN,
       valueHasEndJDN = endJDN,
       valueHasStartPrecision = dateRange.startCalendarDate.precision,
@@ -893,7 +849,6 @@ object DateValueContentV2 {
 
       comment <- objectCommentOption(r)
     } yield DateValueContentV2(
-      ApiV2Complex,
       startJdn,
       endJdn,
       dateRange.startCalendarDate.precision,
@@ -918,7 +873,7 @@ case class CreateStandoffTagV2InTriplestore(
   endParentIri: Option[IRI] = None,
 )
 
-enum TextValueType {
+enum TextValueType derives CanEqual {
   case UnformattedText
   case FormattedText
   case CustomFormattedText(mappingIri: InternalIri)
@@ -960,7 +915,6 @@ object TextValueType {
  *                            It takes precedence over XML rebuilt from `standoff`.
  */
 case class TextValueContentV2(
-  ontologySchema: OntologySchema,
   maybeValueHasString: Option[String],
   textValueType: TextValueType,
   valueHasLanguage: Option[String] = None,
@@ -972,8 +926,7 @@ case class TextValueContentV2(
   storedXml: Option[String] = None,
 ) extends ValueContentV2 { self =>
 
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.TextValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.TextValue
 
   /**
    * True for a value served from its stored XML: `storedXml` is set and `standoff` is empty (see the class Scaladoc).
@@ -1052,8 +1005,6 @@ case class TextValueContentV2(
         str <- maybeValueHasString
         m   <- mapping
       } yield StandoffTagUtilV2.convertStandoffTagV2ToXML(str, standoff, m)
-
-  override def toOntologySchema(targetSchema: OntologySchema): TextValueContentV2 = copy(ontologySchema = targetSchema)
 
   private def missingMapping: BadRequestException =
     BadRequestException("Cannot render standoff as XML without a mapping")
@@ -1266,7 +1217,6 @@ object TextValueContentV2 {
       case (Some(valueAsString), None, None) => // Text without standoff.
         ZIO.succeed(
           TextValueContentV2(
-            ontologySchema = ApiV2Complex,
             maybeValueHasString = Some(valueAsString),
             valueHasLanguage = maybeValueHasLanguage,
             textValueType = TextValueType.UnformattedText,
@@ -1291,7 +1241,6 @@ object TextValueContentV2 {
               TextValueType.CustomFormattedText(InternalIri(mappingResponse.mappingIri.value))
             }
         } yield TextValueContentV2(
-          ontologySchema = ApiV2Complex,
           maybeValueHasString = Some(textWithStandoffTags.text),
           textValueType = textType,
           valueHasLanguage = maybeValueHasLanguage,
@@ -1346,15 +1295,10 @@ object TextValueContentV2 {
  * @param valueHasInteger the integer value.
  * @param comment         a comment on this [[IntegerValueContentV2]], if any.
  */
-case class IntegerValueContentV2(ontologySchema: OntologySchema, valueHasInteger: Int, comment: Option[String] = None)
-    extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.IntValue.toOntologySchema(ontologySchema)
+case class IntegerValueContentV2(valueHasInteger: Int, comment: Option[String] = None) extends ValueContentV2 {
+  override def valueType: ClassIri = KnownIris.KnoraBase.IntValue
 
   override lazy val valueHasString: String = valueHasInteger.toString
-
-  override def toOntologySchema(targetSchema: OntologySchema): IntegerValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -1382,7 +1326,7 @@ object IntegerValueContentV2 {
     for {
       intValue <- r.objectInt(IntValueAsInt)
       comment  <- objectCommentOption(r)
-    } yield IntegerValueContentV2(ApiV2Complex, intValue, comment)
+    } yield IntegerValueContentV2(intValue, comment)
 }
 
 /**
@@ -1393,17 +1337,12 @@ object IntegerValueContentV2 {
  * @param comment         a comment on this [[DecimalValueContentV2]], if any.
  */
 case class DecimalValueContentV2(
-  ontologySchema: OntologySchema,
   valueHasDecimal: BigDecimal,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.DecimalValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.DecimalValue
 
   override lazy val valueHasString: String = ValuesValidator.canonicalDecimal(valueHasDecimal)
-
-  override def toOntologySchema(targetSchema: OntologySchema): DecimalValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -1436,7 +1375,7 @@ object DecimalValueContentV2 {
     for {
       decimalValue <- r.objectBigDecimal(DecimalValueAsDecimal)
       comment      <- objectCommentOption(r)
-    } yield DecimalValueContentV2(ApiV2Complex, decimalValue, comment)
+    } yield DecimalValueContentV2(decimalValue, comment)
 }
 
 /**
@@ -1446,17 +1385,12 @@ object DecimalValueContentV2 {
  * @param comment         a comment on this [[BooleanValueContentV2]], if any.
  */
 case class BooleanValueContentV2(
-  ontologySchema: OntologySchema,
   valueHasBoolean: Boolean,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.BooleanValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.BooleanValue
 
   override lazy val valueHasString: String = valueHasBoolean.toString
-
-  override def toOntologySchema(targetSchema: OntologySchema): BooleanValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -1482,7 +1416,7 @@ object BooleanValueContentV2 {
   def from(r: Resource): Either[String, BooleanValueContentV2] = for {
     bool    <- r.objectBoolean(BooleanValueAsBoolean)
     comment <- objectCommentOption(r)
-  } yield BooleanValueContentV2(ApiV2Complex, bool, comment)
+  } yield BooleanValueContentV2(bool, comment)
 }
 
 /**
@@ -1491,14 +1425,10 @@ object BooleanValueContentV2 {
  * @param valueHasGeometry JSON representing a 2D geometrical shape.
  * @param comment          a comment on this [[GeomValueContentV2]], if any.
  */
-case class GeomValueContentV2(ontologySchema: OntologySchema, valueHasGeometry: String, comment: Option[String] = None)
-    extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.GeomValue.toOntologySchema(ontologySchema)
+case class GeomValueContentV2(valueHasGeometry: String, comment: Option[String] = None) extends ValueContentV2 {
+  override def valueType: ClassIri = KnownIris.KnoraBase.GeomValue
 
   override def valueHasString: String = valueHasGeometry
-
-  override def toOntologySchema(targetSchema: OntologySchema): GeomValueContentV2 = copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -1532,7 +1462,7 @@ object GeomValueContentV2 {
     geomStr <- r.objectString(GeometryValueAsGeometry)
     geom    <- ValuesValidator.validateGeometryString(geomStr).toRight(s"Invalid geometry string: $geomStr")
     comment <- objectCommentOption(r)
-  } yield GeomValueContentV2(ApiV2Complex, geom, comment)
+  } yield GeomValueContentV2(geom, comment)
 
   final case class Point(x: Double, y: Double)
   // Models the region geometry stored as a JSON string in `knora-base:valueHasGeometry`, e.g.
@@ -1570,19 +1500,14 @@ object GeomValueContentV2 {
  * @param comment               a comment on this [[IntervalValueContentV2]], if any.
  */
 case class IntervalValueContentV2(
-  ontologySchema: OntologySchema,
   valueHasIntervalStart: BigDecimal,
   valueHasIntervalEnd: BigDecimal,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.IntervalValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.IntervalValue
 
   override lazy val valueHasString: String =
     s"${ValuesValidator.canonicalDecimal(valueHasIntervalStart)} - ${ValuesValidator.canonicalDecimal(valueHasIntervalEnd)}"
-
-  override def toOntologySchema(targetSchema: OntologySchema): IntervalValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -1627,7 +1552,7 @@ object IntervalValueContentV2 {
     intervalValueHasEnd   <- r.objectBigDecimal(IntervalValueHasEnd)
     _                     <- ValuesValidator.validateInterval(intervalValueHasStart, intervalValueHasEnd)
     comment               <- objectCommentOption(r)
-  } yield IntervalValueContentV2(ApiV2Complex, intervalValueHasStart, intervalValueHasEnd, comment)
+  } yield IntervalValueContentV2(intervalValueHasStart, intervalValueHasEnd, comment)
 
 }
 
@@ -1638,16 +1563,12 @@ object IntervalValueContentV2 {
  * @param comment           a comment on this [[TimeValueContentV2]], if any.
  */
 case class TimeValueContentV2(
-  ontologySchema: OntologySchema,
   valueHasTimeStamp: Instant,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.TimeValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.TimeValue
 
   override lazy val valueHasString: String = s"$valueHasTimeStamp"
-
-  override def toOntologySchema(targetSchema: OntologySchema): TimeValueContentV2 = copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -1685,7 +1606,7 @@ object TimeValueContentV2 {
   def from(r: Resource): Either[String, TimeValueContentV2] = for {
     timeStamp <- r.objectInstant(TimeValueAsTimeStamp)
     comment   <- objectCommentOption(r)
-  } yield TimeValueContentV2(ApiV2Complex, timeStamp, comment)
+  } yield TimeValueContentV2(timeStamp, comment)
 }
 
 /**
@@ -1696,18 +1617,13 @@ object TimeValueContentV2 {
  * @param comment          a comment on this [[HierarchicalListValueContentV2]], if any.
  */
 case class HierarchicalListValueContentV2(
-  ontologySchema: OntologySchema,
   valueHasListNode: IRI,
   listNodeLabel: Option[String],
   comment: Option[String],
 ) extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.ListValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.ListValue
 
   override def valueHasString: String = valueHasListNode
-
-  override def toOntologySchema(targetSchema: OntologySchema): HierarchicalListValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -1753,7 +1669,7 @@ object HierarchicalListValueContentV2 {
     _        <- ZIO
            .fail(s"List node IRI <$listNode> is not a Knora data IRI")
            .unlessZIO(converter.isKnoraDataIri(listNode).mapError(_.getMessage))
-  } yield HierarchicalListValueContentV2(ApiV2Complex, listNode, None, comment)
+  } yield HierarchicalListValueContentV2(listNode, None, comment)
 }
 
 /**
@@ -1762,14 +1678,10 @@ object HierarchicalListValueContentV2 {
  * @param valueHasColor a hexadecimal string containing the RGB color value
  * @param comment       a comment on this [[ColorValueContentV2]], if any.
  */
-case class ColorValueContentV2(ontologySchema: OntologySchema, valueHasColor: String, comment: Option[String] = None)
-    extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.ColorValue.toOntologySchema(ontologySchema)
+case class ColorValueContentV2(valueHasColor: String, comment: Option[String] = None) extends ValueContentV2 {
+  override def valueType: ClassIri = KnownIris.KnoraBase.ColorValue
 
   override def valueHasString: String = valueHasColor
-
-  override def toOntologySchema(targetSchema: OntologySchema): ColorValueContentV2 = copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -1806,7 +1718,7 @@ object ColorValueContentV2 {
                .validateColor(colorStr)
                .toRight(s"Invalid color: '$colorStr' is not a hexadecimal color code such as #ff3333")
     comment <- objectCommentOption(r)
-  } yield ColorValueContentV2(ApiV2Complex, color, comment)
+  } yield ColorValueContentV2(color, comment)
 }
 
 /**
@@ -1815,14 +1727,10 @@ object ColorValueContentV2 {
  * @param valueHasUri the URI value.
  * @param comment     a comment on this [[UriValueContentV2]], if any.
  */
-case class UriValueContentV2(ontologySchema: OntologySchema, valueHasUri: String, comment: Option[String] = None)
-    extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.UriValue.toOntologySchema(ontologySchema)
+case class UriValueContentV2(valueHasUri: String, comment: Option[String] = None) extends ValueContentV2 {
+  override def valueType: ClassIri = KnownIris.KnoraBase.UriValue
 
   override def valueHasString: String = valueHasUri
-
-  override def toOntologySchema(targetSchema: OntologySchema): UriValueContentV2 = copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -1858,7 +1766,7 @@ object UriValueContentV2 {
   def from(r: Resource): Either[String, UriValueContentV2] = for {
     uri     <- r.objectDataType(UriValueAsUri, OntologyConstants.Xsd.Uri)
     comment <- objectCommentOption(r)
-  } yield UriValueContentV2(ApiV2Complex, uri, comment)
+  } yield UriValueContentV2(uri, comment)
 }
 
 /**
@@ -1868,17 +1776,12 @@ object UriValueContentV2 {
  * @param comment             a comment on this [[GeonameValueContentV2]], if any.
  */
 case class GeonameValueContentV2(
-  ontologySchema: OntologySchema,
   valueHasGeonameCode: String,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.GeonameValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.GeonameValue
 
   override def valueHasString: String = valueHasGeonameCode
-
-  override def toOntologySchema(targetSchema: OntologySchema): GeonameValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -1914,7 +1817,7 @@ object GeonameValueContentV2 {
   def from(r: Resource): Either[String, GeonameValueContentV2] = for {
     geonameCode <- r.objectString(GeonameValueAsGeonameCode)
     comment     <- objectCommentOption(r)
-  } yield GeonameValueContentV2(ApiV2Complex, geonameCode, comment)
+  } yield GeonameValueContentV2(geonameCode, comment)
 }
 
 /**
@@ -1929,12 +1832,10 @@ object GeonameValueContentV2 {
  * @param comment             a comment on this [[GeolocationValueContentV2]], if any.
  */
 case class GeolocationValueContentV2(
-  ontologySchema: OntologySchema,
   valueHasGeolocation: String,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.GeolocationValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.GeolocationValue
 
   /**
    * The bare space-separated coordinates, without the CRS prefix or the geometry wrapper. The Fuseki
@@ -1942,9 +1843,6 @@ case class GeolocationValueContentV2(
    * `POINT(8.55 47.37)` as `point(8.55` and `47.37)`, and a search for `47.37` would match nothing.
    */
   override def valueHasString: String = Geolocation.decompose(valueHasGeolocation).coordinates
-
-  override def toOntologySchema(targetSchema: OntologySchema): GeolocationValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -1991,7 +1889,7 @@ object GeolocationValueContentV2 {
     comment     <- objectCommentOption(r)
     // Stored with the CRS prefix made explicit, so no stored value is ambiguous, and with the
     // ordinates exactly as submitted, so decimal precision survives.
-  } yield GeolocationValueContentV2(ApiV2Complex, geolocation.toStoredLiteral, comment)
+  } yield GeolocationValueContentV2(geolocation.toStoredLiteral, comment)
 }
 
 /**
@@ -2107,19 +2005,14 @@ sealed trait FileValueContentV2 extends ValueContentV2 {
  * @param comment   a comment on this `StillImageFileValueContentV2`, if any.
  */
 case class StillImageFileValueContentV2(
-  ontologySchema: OntologySchema,
   fileValue: FileValueV2,
   dimX: Int,
   dimY: Int,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.StillImageFileValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.StillImageFileValue
 
   override def valueHasString: String = fileValue.internalFilename
-
-  override def toOntologySchema(targetSchema: OntologySchema): StillImageFileValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   def makeFileUrl(projectADM: Project, url: String): String =
     fileUrlOrPlaceholder(s"$url/${projectADM.shortcode}/${fileValue.internalFilename}/full/max/0/default.jpg")
@@ -2163,7 +2056,6 @@ object StillImageFileValueContentV2 {
     meta       = fileInfo.metadata
     fileValue <- FileValueV2.makeNew(r, fileInfo)
   } yield StillImageFileValueContentV2(
-    ApiV2Complex,
     fileValue,
     meta.width.getOrElse(0),
     meta.height.getOrElse(0),
@@ -2178,18 +2070,13 @@ object StillImageFileValueContentV2 {
  * @param comment   a comment on this `StillImageFileValueContentV2`, if any.
  */
 case class StillImageExternalFileValueContentV2(
-  ontologySchema: OntologySchema,
   fileValue: FileValueV2,
   externalUrl: IiifImageRequestUrl,
   comment: Option[IRI] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.StillImageExternalFileValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.StillImageExternalFileValue
 
   override def valueHasString: String = fileValue.internalFilename
-
-  override def toOntologySchema(targetSchema: OntologySchema): StillImageExternalFileValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   def makeFileUrl: String = externalUrl.value.toString
 
@@ -2244,7 +2131,7 @@ object StillImageExternalFileValueContentV2 {
     iifUrl         <- IiifImageRequestUrl.from(externalUrlStr)
     comment        <- objectCommentOption(r)
     fileValue      <- FileValueV2.makeNew(r, fakeInfo)
-  } yield StillImageExternalFileValueContentV2(ApiV2Complex, fileValue, iifUrl, comment)
+  } yield StillImageExternalFileValueContentV2(fileValue, iifUrl, comment)
 }
 
 /**
@@ -2254,17 +2141,12 @@ object StillImageExternalFileValueContentV2 {
  * @param comment   a comment on this `StillImageVectorFileValueContentV2`, if any.
  */
 case class StillImageVectorFileValueContentV2(
-  ontologySchema: OntologySchema,
   fileValue: FileValueV2,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.StillImageVectorFileValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.StillImageVectorFileValue
 
   override def valueHasString: String = fileValue.internalFilename
-
-  override def toOntologySchema(targetSchema: OntologySchema): StillImageVectorFileValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -2295,7 +2177,7 @@ object StillImageVectorFileValueContentV2 {
   def from(r: Resource, info: FileInfo): Either[String, StillImageVectorFileValueContentV2] = for {
     comment   <- objectCommentOption(r)
     fileValue <- FileValueV2.makeNew(r, info)
-  } yield StillImageVectorFileValueContentV2(ApiV2Complex, fileValue, comment)
+  } yield StillImageVectorFileValueContentV2(fileValue, comment)
 }
 
 /**
@@ -2308,20 +2190,15 @@ object StillImageVectorFileValueContentV2 {
  * @param comment   a comment on this `DocumentFileValueContentV2`, if any.
  */
 case class DocumentFileValueContentV2(
-  ontologySchema: OntologySchema,
   fileValue: FileValueV2,
   pageCount: Option[Int],
   dimX: Option[Int],
   dimY: Option[Int],
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.DocumentFileValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.DocumentFileValue
 
   override def valueHasString: String = fileValue.internalFilename
-
-  override def toOntologySchema(targetSchema: OntologySchema): DocumentFileValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -2356,17 +2233,12 @@ case class DocumentFileValueContentV2(
  * @param comment   a comment on this `ArchiveFileValueContentV2`, if any.
  */
 case class ArchiveFileValueContentV2(
-  ontologySchema: OntologySchema,
   fileValue: FileValueV2,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.ArchiveFileValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.ArchiveFileValue
 
   override def valueHasString: String = fileValue.internalFilename
-
-  override def toOntologySchema(targetSchema: OntologySchema): ArchiveFileValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -2401,7 +2273,7 @@ object DocumentFileValueContentV2 {
     comment   <- objectCommentOption(r)
     fileValue <- FileValueV2.makeNew(r, info)
     meta       = info.metadata
-  } yield DocumentFileValueContentV2(ApiV2Complex, fileValue, meta.numpages, meta.width, meta.height, comment)
+  } yield DocumentFileValueContentV2(fileValue, meta.numpages, meta.width, meta.height, comment)
 }
 
 /**
@@ -2411,7 +2283,7 @@ object ArchiveFileValueContentV2 {
   def from(r: Resource, info: FileInfo): Either[String, ArchiveFileValueContentV2] = for {
     comment   <- objectCommentOption(r)
     fileValue <- FileValueV2.makeNew(r, info)
-  } yield ArchiveFileValueContentV2(ApiV2Complex, fileValue, comment)
+  } yield ArchiveFileValueContentV2(fileValue, comment)
 }
 
 /**
@@ -2421,17 +2293,12 @@ object ArchiveFileValueContentV2 {
  * @param comment   a comment on this [[TextFileValueContentV2]], if any.
  */
 case class TextFileValueContentV2(
-  ontologySchema: OntologySchema,
   fileValue: FileValueV2,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.TextFileValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.TextFileValue
 
   override def valueHasString: String = fileValue.internalFilename
-
-  override def toOntologySchema(targetSchema: OntologySchema): TextFileValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -2462,7 +2329,7 @@ object TextFileValueContentV2 {
   def from(r: Resource, info: FileInfo): Either[String, TextFileValueContentV2] = for {
     comment   <- objectCommentOption(r)
     fileValue <- FileValueV2.makeNew(r, info)
-  } yield TextFileValueContentV2(ApiV2Complex, fileValue, comment)
+  } yield TextFileValueContentV2(fileValue, comment)
 }
 
 /**
@@ -2472,17 +2339,12 @@ object TextFileValueContentV2 {
  * @param comment a comment on this [[AudioFileValueContentV2]], if any.
  */
 case class AudioFileValueContentV2(
-  ontologySchema: OntologySchema,
   fileValue: FileValueV2,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.AudioFileValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.AudioFileValue
 
   override def valueHasString: String = fileValue.internalFilename
-
-  override def toOntologySchema(targetSchema: OntologySchema): AudioFileValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -2513,7 +2375,7 @@ object AudioFileValueContentV2 {
   def from(r: Resource, info: FileInfo): Either[String, AudioFileValueContentV2] = for {
     comment   <- objectCommentOption(r)
     fileValue <- FileValueV2.makeNew(r, info)
-  } yield AudioFileValueContentV2(ApiV2Complex, fileValue, comment)
+  } yield AudioFileValueContentV2(fileValue, comment)
 }
 
 /**
@@ -2523,17 +2385,12 @@ object AudioFileValueContentV2 {
  * @param comment a comment on this [[MovingImageFileValueContentV2]], if any.
  */
 case class MovingImageFileValueContentV2(
-  ontologySchema: OntologySchema,
   fileValue: FileValueV2,
   comment: Option[String] = None,
 ) extends FileValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.MovingImageFileValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.MovingImageFileValue
 
   override def valueHasString: String = fileValue.internalFilename
-
-  override def toOntologySchema(targetSchema: OntologySchema): MovingImageFileValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -2566,7 +2423,7 @@ object MovingImageFileValueContentV2 {
   def from(r: Resource, info: FileInfo): Either[String, MovingImageFileValueContentV2] = for {
     comment   <- objectCommentOption(r)
     fileValue <- FileValueV2.makeNew(r, info)
-  } yield MovingImageFileValueContentV2(ApiV2Complex, fileValue, comment)
+  } yield MovingImageFileValueContentV2(fileValue, comment)
 }
 
 /**
@@ -2581,33 +2438,15 @@ object MovingImageFileValueContentV2 {
  * @param comment                a comment on the link.
  */
 case class LinkValueContentV2(
-  ontologySchema: OntologySchema,
   referredResourceIri: ResourceIri,
   referredResourceExists: Boolean = true,
   isIncomingLink: Boolean = false,
   nestedResource: Option[ReadResourceV2] = None,
   comment: Option[String] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.LinkValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.LinkValue
 
   override def valueHasString: String = referredResourceIri.value
-
-  override def toOntologySchema(targetSchema: OntologySchema): LinkValueContentV2 = {
-    val convertedNestedResource = nestedResource.map { nested =>
-      val targetApiSchema: ApiV2Schema = targetSchema match {
-        case apiSchema: ApiV2Schema => apiSchema
-        case _                      => throw AssertionException(s"Can't convert a nested resource to $targetSchema")
-      }
-
-      nested.toOntologySchema(targetApiSchema)
-    }
-
-    copy(
-      ontologySchema = targetSchema,
-      nestedResource = convertedNestedResource,
-    )
-  }
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -2671,7 +2510,7 @@ object LinkValueContentV2 {
              .fail(s"Link target IRI <$targetIri> is not a Knora data IRI")
              .unlessZIO(converter.isKnoraDataIri(targetIri).mapError(_.getMessage))
       resourceIri <- ZIO.fromEither(ResourceIri.from(targetIri))
-    } yield LinkValueContentV2(ApiV2Complex, referredResourceIri = resourceIri, comment = comment)
+    } yield LinkValueContentV2(referredResourceIri = resourceIri, comment = comment)
 }
 
 /**
@@ -2682,7 +2521,7 @@ object LinkValueContentV2 {
  * @param label            the still image's `rdfs:label`.
  * @param resourceClassIri the still image's resource class IRI (needed to render `@type`).
  */
-final case class FullImageIdentity(iri: String, label: String, resourceClassIri: SmartIri)
+final case class FullImageIdentity(iri: String, label: String, resourceClassIri: ClassIri)
 
 /**
  * The region's bounding box as IIIF percentages in the range 0..100, pre-scaled to 6 decimals so the
@@ -2701,7 +2540,6 @@ final case class HighlightBox(x: BigDecimal, y: BigDecimal, w: BigDecimal, h: Bi
  * geometry (rectangle/polygon from the vertices, circle/ellipse from centre ± radius); like `thumbnailUrl`,
  * `fullImage`, and `legalInfo` they are present whenever the region carries a geometry.
  *
- * @param ontologySchema         the ontology schema.
  * @param regionIri              the IRI of the Region resource this value points to.
  * @param comment                a comment on this [[RegionPreviewValueContentV2]], if any.
  * @param regionLabel            the region's `rdfs:label`, computed at read time.
@@ -2715,11 +2553,10 @@ final case class HighlightBox(x: BigDecimal, y: BigDecimal, w: BigDecimal, h: Bi
  * @param legalInfo              the still image's copyright/authorship/license metadata, computed at read time.
  */
 case class RegionPreviewValueContentV2(
-  ontologySchema: OntologySchema,
   regionIri: ResourceIri,
   comment: Option[String] = None,
   regionLabel: Option[String] = None,
-  regionResourceClassIri: Option[SmartIri] = None,
+  regionResourceClassIri: Option[ClassIri] = None,
   cropUrl: Option[String] = None,
   thumbnailUrl: Option[String] = None,
   highlightBox: Option[HighlightBox] = None,
@@ -2727,13 +2564,9 @@ case class RegionPreviewValueContentV2(
   fullImage: Option[FullImageIdentity] = None,
   legalInfo: Option[LegalInfo] = None,
 ) extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.RegionPreviewValue.toOntologySchema(ontologySchema)
+  override def valueType: ClassIri = KnownIris.KnoraBase.RegionPreviewValue
 
   override def valueHasString: String = regionIri.value
-
-  override def toOntologySchema(targetSchema: OntologySchema): RegionPreviewValueContentV2 =
-    copy(ontologySchema = targetSchema)
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,
@@ -2744,6 +2577,7 @@ case class RegionPreviewValueContentV2(
     val xsdAnyURI  = OntologyConstants.Xsd.Uri
     val xsdDecimal = OntologyConstants.Xsd.Decimal
 
+    def writeClass(iri: ClassIri): String                 = DefinitionIriConverter.of(appConfig).write(iri, targetSchema).value
     def mkString(sv: StringValue): JsonLDString           = JsonLDString(sv.value)
     def mkStringArray(vs: List[StringValue]): JsonLDArray = JsonLDArray(vs.map(mkString))
     def mkId(sv: StringValue): JsonLDObject               = JsonLDObject(Map("@id" -> JsonLDString(sv.value)))
@@ -2754,7 +2588,7 @@ case class RegionPreviewValueContentV2(
       JsonLDObject(
         Map(
           "@id"                        -> JsonLDString(fi.iri),
-          "@type"                      -> JsonLDString(fi.resourceClassIri.toOntologySchema(targetSchema).toString),
+          "@type"                      -> JsonLDString(writeClass(fi.resourceClassIri)),
           OntologyConstants.Rdfs.Label -> JsonLDString(fi.label),
         ),
       )
@@ -2773,7 +2607,7 @@ case class RegionPreviewValueContentV2(
       if (targetSchema == ApiV2Complex)
         JsonLDObject(
           Map[IRI, JsonLDValue]("@id" -> JsonLDString(regionIri.value))
-            ++ regionResourceClassIri.map(c => "@type" -> JsonLDString(c.toOntologySchema(targetSchema).toString))
+            ++ regionResourceClassIri.map(c => "@type" -> JsonLDString(writeClass(c)))
             ++ regionLabel.map(l => OntologyConstants.Rdfs.Label -> JsonLDString(l)),
         )
       else JsonLDUtil.iriToJsonLDObject(regionIri.value)
@@ -2827,22 +2661,16 @@ object RegionPreviewValueContentV2 {
       regionIriStr <- r.objectUri(IsRegionPreviewOf)
       comment      <- objectCommentOption(r)
       regionIri    <- ResourceIri.from(regionIriStr)
-    } yield RegionPreviewValueContentV2(ApiV2Complex, regionIri, comment = comment)
+    } yield RegionPreviewValueContentV2(regionIri, comment = comment)
 }
 
 /**
  * Generic representation of a deleted value.
  *
- * @param ontologySchema the ontology schema
  * @param comment        optional comment
  */
-case class DeletedValueContentV2(ontologySchema: OntologySchema, comment: Option[String] = None)
-    extends ValueContentV2 {
-  override def valueType: SmartIri =
-    SmartIris.KnoraBase.DeletedValue.toOntologySchema(ontologySchema)
-
-  override def toOntologySchema(targetSchema: OntologySchema): DeletedValueContentV2 =
-    copy(ontologySchema = targetSchema)
+case class DeletedValueContentV2(comment: Option[String] = None) extends ValueContentV2 {
+  override def valueType: ClassIri = KnownIris.KnoraBase.DeletedValue
 
   override def toJsonLDValue(
     targetSchema: ApiV2Schema,

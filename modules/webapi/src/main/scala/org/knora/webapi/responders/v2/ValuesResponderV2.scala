@@ -42,6 +42,7 @@ import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri as PermissionPropertyIri
 import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.domain.service.SmartIriBridge
 import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
 import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.access.AccessRequest.ChangeValueRights
@@ -86,7 +87,15 @@ final class ValuesResponderV2(
   readResources: ReadResourcesService,
   objectAccess: ObjectAccess,
   fileUse: FileUseService,
+  bridge: SmartIriBridge,
 ) {
+
+  private def complex(iri: ClassIri): SmartIri = bridge.toSmartIri(iri).toComplexSchema
+
+  private def submittedType(updateValue: UpdateValueV2): SmartIri = updateValue match {
+    case content: UpdateValueContentV2    => complex(content.valueContent.valueType)
+    case rights: UpdateValuePermissionsV2 => rights.valueType
+  }
 
   /**
    * Creates a new value in an existing resource, inside the object-access gate.
@@ -104,7 +113,7 @@ final class ValuesResponderV2(
     for {
       adjustedProperty <- writableProperty(
                             valueToCreate.propertyIri,
-                            valueToCreate.valueContent.valueType,
+                            complex(valueToCreate.valueContent.valueType),
                             "created",
                           )
       property    <- ZIO.fromEither(PropertyIri.from(valueToCreate.propertyIri)).mapError(BadRequestException.apply)
@@ -134,8 +143,9 @@ final class ValuesResponderV2(
     grant: Grant[ValueToCreate],
   ): Task[CreateValueResponseV2] = {
     val resource                      = grant.target.resource
+    val resourceClassIri              = bridge.toSmartIri(resource.resourceClassIri)
     val submittedInternalPropertyIri  = property.toInternalSchema
-    val submittedInternalValueContent = valueToCreate.valueContent.toOntologySchema(InternalSchema)
+    val submittedInternalValueContent = valueToCreate.valueContent
     for {
       _ <- valueValidator.validate(valueToCreate).mapError(BadRequestException.apply)
       _ <- ZIO
@@ -144,22 +154,21 @@ final class ValuesResponderV2(
                  s"The rdf:type of resource <${valueToCreate.resourceIri}> is not <${valueToCreate.resourceClassIri}>",
                ),
              )
-             .when(resource.resourceClassIri != valueToCreate.resourceClassIri.toOntologySchema(InternalSchema))
+             .when(resourceClassIri != valueToCreate.resourceClassIri.toOntologySchema(InternalSchema))
 
-      classInfos <- entityInfoService.getEntityInfos(classIris = Set(resource.resourceClassIri)).map(_.classInfoMap)
+      classInfos <- entityInfoService.getEntityInfos(classIris = Set(resourceClassIri)).map(_.classInfoMap)
 
       // The resource class must have a cardinality for the submitted property.
       cardinalityInfo <-
         ZIO
           .fromOption(
             classInfos
-              .get(resource.resourceClassIri)
+              .get(resourceClassIri)
               .flatMap(_.allCardinalities.get(submittedInternalPropertyIri)),
           )
           .orElseFail(
             BadRequestException(
-              s"Resource <${valueToCreate.resourceIri}> belongs to class <${resource.resourceClassIri
-                  .toOntologySchema(ApiV2Complex)}>, which has no cardinality for property <${valueToCreate.propertyIri}>",
+              s"Resource <${valueToCreate.resourceIri}> belongs to class <${complex(resource.resourceClassIri)}>, which has no cardinality for property <${valueToCreate.propertyIri}>",
             ),
           )
 
@@ -177,13 +186,12 @@ final class ValuesResponderV2(
            }
       _ <- grant.verify(IntegrityRules.valueAddable(resource.resourceIri, property, cardinalityInfo.cardinality))
 
-      classIri    <- ZIO.fromEither(ClassIri.from(resource.resourceClassIri.toString)).mapError(BadRequestException(_))
       propertyIri <- ZIO
                        .fromEither(PermissionPropertyIri.from(submittedInternalPropertyIri.toString))
                        .mapError(BadRequestException(_))
       defaultValuePermissions <- permissionsResponder.newValueDefaultObjectAccessPermissions(
                                    resource.projectADM.id,
-                                   classIri,
+                                   resource.resourceClassIri,
                                    propertyIri,
                                    grant.caller,
                                  )
@@ -443,7 +451,7 @@ final class ValuesResponderV2(
     apiRequestId: UUID,
   ): Task[UpdateValueResponseV2] =
     for {
-      adjustedProperty <- writableProperty(updateValue.propertyIri, updateValue.valueType, "updated")
+      adjustedProperty <- writableProperty(updateValue.propertyIri, submittedType(updateValue), "updated")
       property         <- ZIO.fromEither(PropertyIri.from(updateValue.propertyIri)).mapError(BadRequestException.apply)
       response         <- updateValue match {
                     case content: UpdateValueContentV2 =>
@@ -549,7 +557,7 @@ final class ValuesResponderV2(
   ): Task[UpdateValueResponseV2] = {
     val resource                      = grant.target.resource
     val currentValue                  = grant.target.value
-    val submittedInternalValueContent = updateValue.valueContent.toOntologySchema(InternalSchema)
+    val submittedInternalValueContent = updateValue.valueContent
     val newValueVersionPermissions    = grant.target.permissions match {
       case PermissionsChange.To(literal) => literal
       case PermissionsChange.Unchanged   => currentValue.permissions
@@ -616,15 +624,15 @@ final class ValuesResponderV2(
 
   /** The checks of a value update on the grant's target; they run inside the gate, after its decision. */
   private def checkUpdateTarget(updateValue: UpdateValueV2, resource: ReadResourceV2, currentValue: ReadValueV2) = {
-    val submittedInternalValueType = updateValue.valueType.toInternalSchema
-    val isSameType                 = currentValue.valueContent.valueType == submittedInternalValueType
+    val submittedInternalType = submittedType(updateValue).toInternalSchema.toString
+    val isSameType            = currentValue.valueContent.valueType.value == submittedInternalType
     // Cross-type updates are intentionally allowed between all three still-image subtypes
     // (raster, IIIF external, and vector/SVG), since they all represent the same resource
     // and differ only in storage/delivery method.
     val isStillImageTypes =
       Set(
-        submittedInternalValueType.toInternalIri.value,
-        currentValue.valueContent.valueType.toInternalIri.value,
+        submittedInternalType,
+        currentValue.valueContent.valueType.value,
       ).subsetOf(Set(StillImageExternalFileValue, StillImageFileValue, StillImageVectorFileValue))
     for {
       _ <- {
@@ -632,13 +640,13 @@ final class ValuesResponderV2(
           s"The rdf:type of resource <${updateValue.resourceIri.value}> is not <${updateValue.resourceClassIri}>"
         ZIO
           .fail(BadRequestException(msg))
-          .when(resource.resourceClassIri != updateValue.resourceClassIri.toInternalSchema)
+          .when(resource.resourceClassIri.value != updateValue.resourceClassIri.toInternalSchema.toString)
       }
       _ <-
         ZIO.unless(isSameType || isStillImageTypes)(
           ZIO.fail(
             BadRequestException(
-              s"Value <${updateValue.valueIri}> has type <${currentValue.valueContent.valueType.toOntologySchema(ApiV2Complex)}>, but the submitted type was <${updateValue.valueType}>",
+              s"Value <${updateValue.valueIri}> has type <${complex(currentValue.valueContent.valueType)}>, but the submitted type was <${submittedType(updateValue)}>",
             ),
           ),
         )
@@ -659,7 +667,7 @@ final class ValuesResponderV2(
    *
    * @param grant              the gate's grant; its target holds the resource and the current value version.
    * @param propertyIri        the IRI of the property that points to the value.
-   * @param newValueVersion    a [[ValueContentV2]] representing the new value version, in the internal schema.
+   * @param newValueVersion    a [[ValueContentV2]] representing the new value version.
    * @param valuePermissions   the literal that should be used as the object of the new value's `knora-base:hasPermissions` predicate.
    * @param valueCreationDate  a custom value creation date.
    * @param newValueVersionIri an optional IRI to be used for the new value version.
@@ -994,7 +1002,7 @@ final class ValuesResponderV2(
                  s"Resource <${removal.resourceIri}> does not belong to class <${removal.resourceClassIri}>",
                ),
              )
-             .when(resource.resourceClassIri != removal.resourceClassIri.toInternalSchema)
+             .when(resource.resourceClassIri.value != removal.resourceClassIri.toInternalSchema.toString)
       _ <-
         ZIO
           .fail(
@@ -1002,17 +1010,17 @@ final class ValuesResponderV2(
               s"Value <${removal.valueIri}> in resource <${removal.resourceIri}> is not of type <${removal.valueTypeIri}>",
             ),
           )
-          .when(value.valueContent.valueType != removal.valueTypeIri.toOntologySchema(InternalSchema))
+          .when(value.valueContent.valueType.value != removal.valueTypeIri.toOntologySchema(InternalSchema).toString)
       cardinalityInfo <-
         ontologyRepo
-          .findClassBy(ResourceClassIri.unsafeFrom(resource.resourceClassIri))
+          .findClassBy(ResourceClassIri.unsafeFrom(bridge.toSmartIri(resource.resourceClassIri)))
           .someOrFail(NotFoundException(s"Resource class not found: ${resource.resourceClassIri}"))
           .flatMap(c =>
             ZIO
               .fromOption(c.allCardinalities.get(removal.propertyIri.toInternalSchema))
               .orElseFail(
                 InconsistentRepositoryDataException(
-                  s"Resource <${removal.resourceIri}> belongs to class <${resource.resourceClassIri.toComplexSchema}>, which has no cardinality for property <${removal.propertyIri}>",
+                  s"Resource <${removal.resourceIri}> belongs to class <${complex(resource.resourceClassIri)}>, which has no cardinality for property <${removal.propertyIri}>",
                 ),
               ),
           )
@@ -1254,7 +1262,7 @@ final class ValuesResponderV2(
           .when(StandoffLinkTargets.isDeleted(resource))
 
       isSubClass <- entityInfoService.isSubClass(
-                      subClassIri = resource.resourceClassIri,
+                      subClassIri = bridge.toSmartIri(resource.resourceClassIri),
                       superClassIri = objectClassConstraint,
                     )
 
@@ -1283,10 +1291,10 @@ final class ValuesResponderV2(
   ): Task[Unit] =
     // Is the value type the same as the property's object class constraint?
     ZIO
-      .unless(objectClassConstraint == valueContent.valueType) {
+      .unless(objectClassConstraint.toString == valueContent.valueType.value) {
         for {
           isSubClass <- entityInfoService.isSubClass(
-                          subClassIri = valueContent.valueType,
+                          subClassIri = bridge.toSmartIri(valueContent.valueType),
                           superClassIri = objectClassConstraint,
                         )
 
@@ -1385,7 +1393,7 @@ final class ValuesResponderV2(
       resource   <- resourcePreviewResponse.toResource(regionPreview.regionIri)
       regionClass = SmartIris.KnoraBase.Region
       isSubClass <- entityInfoService.isSubClass(
-                      subClassIri = resource.resourceClassIri.toOntologySchema(InternalSchema),
+                      subClassIri = bridge.toSmartIri(resource.resourceClassIri),
                       superClassIri = regionClass,
                     )
       _ <-

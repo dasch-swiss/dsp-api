@@ -18,7 +18,6 @@ import zio.test.Assertion.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.core.TestAppConfig
@@ -240,7 +239,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                         |}""".stripMargin,
                     ),
                   )
-      } yield assertTrue(actual.valueContent == IntegerValueContentV2(ApiV2Complex, 4, None))
+      } yield assertTrue(actual.valueContent == IntegerValueContentV2(4, None))
     },
     test("should parse DecimalValueContentV2") {
       for {
@@ -264,7 +263,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                         |}""".stripMargin,
                     ),
                   )
-      } yield assertTrue(actual.valueContent == DecimalValueContentV2(ApiV2Complex, BigDecimal(4), None))
+      } yield assertTrue(actual.valueContent == DecimalValueContentV2(BigDecimal(4), None))
     },
     test("should parse BooleanValueContentV2") {
       for {
@@ -288,7 +287,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                         |}""".stripMargin,
                     ),
                   )
-      } yield assertTrue(actual.valueContent == BooleanValueContentV2(ApiV2Complex, true, None))
+      } yield assertTrue(actual.valueContent == BooleanValueContentV2(true, None))
     },
     test("should parse GeomValueContentV2") {
       for {
@@ -309,7 +308,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                         |}""".stripMargin,
                     ),
                   )
-      } yield assertTrue(actual.valueContent == GeomValueContentV2(ApiV2Complex, "{}", None))
+      } yield assertTrue(actual.valueContent == GeomValueContentV2("{}", None))
     },
     test("should parse IntervalValueContentV2") {
       for {
@@ -338,7 +337,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                     ),
                   )
       } yield assertTrue(
-        actual.valueContent == IntervalValueContentV2(ApiV2Complex, BigDecimal(1.5), BigDecimal(2), None),
+        actual.valueContent == IntervalValueContentV2(BigDecimal(1.5), BigDecimal(2), None),
       )
     },
     test("should parse TimeValueContentV2") {
@@ -364,7 +363,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                     ),
                   )
       } yield assertTrue(
-        actual.valueContent == TimeValueContentV2(ApiV2Complex, Instant.parse("2020-06-04T11:36:54.502951Z"), None),
+        actual.valueContent == TimeValueContentV2(Instant.parse("2020-06-04T11:36:54.502951Z"), None),
       )
     },
     test("should parse LinkValueContentV2") {
@@ -393,7 +392,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
           )
       } yield assertTrue(
         actual.valueContent == LinkValueContentV2(
-          ApiV2Complex,
           referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/CNhWoNGGT7iWOrIwxsEqvA"),
           comment = None,
         ),
@@ -448,7 +446,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
             ),
           )
       } yield assertTrue(
-        actual.valueContent == UriValueContentV2(ApiV2Complex, "http://rdfh.ch/0001/CNhWoNGGT7iWOrIwxsEqvA", None),
+        actual.valueContent == UriValueContentV2("http://rdfh.ch/0001/CNhWoNGGT7iWOrIwxsEqvA", None),
       )
     },
     test("should parse GeonameValueContentV2") {
@@ -473,7 +471,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                  |}""".stripMargin,
             ),
           )
-      } yield assertTrue(actual.valueContent == GeonameValueContentV2(ApiV2Complex, "foo", None))
+      } yield assertTrue(actual.valueContent == GeonameValueContentV2("foo", None))
     },
     test("should parse ColorValue") {
       for {
@@ -497,7 +495,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                  |}""".stripMargin,
             ),
           )
-      } yield assertTrue(actual.valueContent == ColorValueContentV2(ApiV2Complex, "#ff3333", None))
+      } yield assertTrue(actual.valueContent == ColorValueContentV2("#ff3333", None))
     },
     test("should parse a placeholder StillImageFileValue without calling Sipi") {
       for {
@@ -523,7 +521,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                   )
       } yield assertTrue(
         actual.valueContent == StillImageFileValueContentV2(
-          ApiV2Complex,
           FileValueV2("urn:dasch:placeholder", "urn:dasch:placeholder", None, None),
           0,
           0,
@@ -556,7 +553,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
           )
       } yield assertTrue(
         actual.valueContent == StillImageFileValueContentV2(
-          ApiV2Complex,
           expectedFileValue,
           givenFileInfo.width.getOrElse(throw new Exception("width is missing")),
           givenFileInfo.height.getOrElse(throw new Exception("height is missing")),
@@ -594,7 +590,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
           )
       } yield assertTrue(
         actual.valueContent == StillImageFileValueContentV2(
-          ApiV2Complex,
           expectedFileValue.copy(
             copyrightHolder = Some(CopyrightHolder.unsafeFrom("Jane Doe")),
             authorship = Some(List(Authorship.unsafeFrom("Author McAuthorface"), Authorship.unsafeFrom("Mr. Smith"))),
@@ -631,7 +626,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
           )
       } yield assertTrue(
         actual.valueContent == StillImageExternalFileValueContentV2(
-          ApiV2Complex,
           FileValueV2(
             "internalFilename",
             "internalMimeType",
@@ -668,7 +662,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
           )
       } yield assertTrue(
         actual.valueContent == StillImageVectorFileValueContentV2(
-          ApiV2Complex,
           expectedFileValue.copy(internalMimeType = "image/svg+xml"),
           None,
         ),
@@ -698,7 +691,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                   )
       } yield assertTrue(
         actual.valueContent == DocumentFileValueContentV2(
-          ApiV2Complex,
           expectedFileValue.copy(internalMimeType = "application/pdf"),
           givenFileInfo.numpages,
           givenFileInfo.width,
@@ -731,7 +723,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                   )
       } yield assertTrue(
         actual.valueContent == TextFileValueContentV2(
-          ApiV2Complex,
           expectedFileValue.copy(internalMimeType = "text/plain"),
           None,
         ),
@@ -761,7 +752,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                   )
       } yield assertTrue(
         actual.valueContent == AudioFileValueContentV2(
-          ApiV2Complex,
           expectedFileValue.copy(internalMimeType = "audio/mpeg"),
           None,
         ),
@@ -791,7 +781,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                   )
       } yield assertTrue(
         actual.valueContent == MovingImageFileValueContentV2(
-          ApiV2Complex,
           expectedFileValue.copy(internalMimeType = "video/mp4"),
           None,
         ),
@@ -821,7 +810,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                   )
       } yield assertTrue(
         actual.valueContent == ArchiveFileValueContentV2(
-          ApiV2Complex,
           expectedFileValue.copy(internalMimeType = "application/zip"),
           None,
         ),
@@ -852,7 +840,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                   )
       } yield assertTrue(
         actual.valueContent == HierarchicalListValueContentV2(
-          ApiV2Complex,
           "http://rdfh.ch/0001/CNhWoNGGT7iWOrIwxsEqvA",
           None,
           None,
@@ -890,7 +877,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                   )
       } yield assertTrue(
         actual.valueContent == DateValueContentV2(
-          ApiV2Complex,
           2264568,
           2265264,
           DatePrecisionDay,
@@ -922,7 +908,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
             resourceClassIri = sf.toSmartIri("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing"),
             propertyIri = sf.toSmartIri("http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"),
             valueContent = TextValueContentV2(
-              ontologySchema = ApiV2Complex,
               maybeValueHasString = Some("This is English"),
               textValueType = UnformattedText,
               valueHasLanguage = Some("en"),
@@ -962,7 +947,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                   )
       } yield assertTrue(
         actual.valueContent == RegionPreviewValueContentV2(
-          ApiV2Complex,
           ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-region"),
           None,
         ),
@@ -992,7 +976,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                   )
       } yield assertTrue(
         actual.valueContent == RegionPreviewValueContentV2(
-          ApiV2Complex,
           ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-region"),
           comment = Some("a region preview comment"),
         ),
