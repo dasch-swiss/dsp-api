@@ -7,10 +7,14 @@ package org.knora.webapi.responders.v2
 
 import zio.*
 
+import dsp.errors.BadRequestException
 import dsp.errors.ForbiddenException
+import dsp.errors.NotFoundException
+import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.util.PermissionUtilADM
+import org.knora.webapi.messages.v2.responder.ontologymessages.PropertyInfoContentV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
 import org.knora.webapi.slice.admin.domain.model.ListProperties.ListIri
@@ -89,28 +93,29 @@ final case class ResourceUtilV2(triplestore: TriplestoreService, sipiService: Si
       .unit
   }
 
-  /**
-   * Checks whether a list node exists and if is a root node.
-   *
-   * @param nodeIri the IRI of the list node.
-   * @return [[Task]] of Either None for nonexistent, true for root and false for child node.
-   */
-  def checkListNodeExistsAndIsRootNode(nodeIri: IRI): Task[Either[Option[Nothing], Boolean]] =
+  def checkListNode(nodeIri: IRI, properties: Iterable[PropertyInfoContentV2]): Task[Unit] =
     for {
-      statements <-
-        triplestore.query(GetListNodeQuery.build(ListIri.unsafeFrom(nodeIri))).map(_.statements)
-      maybeList =
-        if (statements.nonEmpty) {
-          val isRootNode: Boolean =
-            statements.map { case (_, predicates) =>
-              predicates.exists { case (predicate, _) => predicate == OntologyConstants.KnoraBase.IsRootNode }
-            }.head
-          Right(isRootNode)
-        } else {
-          Left(None)
-        }
-
-    } yield maybeList
+      listIri    <- ZIO.fromEither(ListIri.from(nodeIri)).mapError(e => BadRequestException(s"<$nodeIri>: $e"))
+      statements <- triplestore.query(GetListNodeQuery.build(listIri)).map(_.statements.values.flatten.toMap)
+      _          <- ZIO
+             .fail(NotFoundException(s"<$nodeIri> does not exist or is not a ListNode."))
+             .when(statements.isEmpty)
+      _ <- ZIO
+             .fail(BadRequestException(s"<$nodeIri> is a root node. Root nodes cannot be set as values."))
+             .when(statements.contains(OntologyConstants.KnoraBase.IsRootNode))
+      _ <- ZIO.foreachDiscard(properties)(property =>
+             ZIO.foreachDiscard(property.listRootNode)(root =>
+               ZIO
+                 .fail(
+                   BadRequestException(
+                     s"<$nodeIri> does not belong to the list <$root>, which the property " +
+                       s"<${property.propertyIri.toOntologySchema(ApiV2Complex)}> names.",
+                   ),
+                 )
+                 .unless(statements.get(OntologyConstants.KnoraBase.HasRootNode).contains(root)),
+             ),
+           )
+    } yield ()
 }
 
 object ResourceUtilV2 {

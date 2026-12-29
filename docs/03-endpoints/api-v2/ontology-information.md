@@ -1658,6 +1658,10 @@ take required or optional attributes, which are provided as objects of
 `salsah-gui:guiAttribute`; see [The SALSAH GUI Ontology](../../02-dsp-ontologies/salsah-gui.md)
 for details.
 
+If the property's `knora-api:objectType` is `knora-api:ListValue` and a `guiAttribute` names a list (`hlist=<LIST_IRI>`),
+that list must exist and `LIST_IRI` must be the IRI of its root node. Otherwise, the response is `400 Bad Request`.
+A property can name only one list.
+
 A successful response will be a JSON-LD document providing the new
 property definition (but not any of the other entities in the ontology).
 
@@ -1795,6 +1799,10 @@ HTTP PUT to http://host/v2/ontologies/properties/guielement
 
 To remove the values of `salsah-gui:guiElement` and `salsah-gui:guiAttribute` from
 the property definition, submit the request without those predicates.
+
+For a property whose `knora-api:objectType` is `knora-api:ListValue`, a `guiAttribute` of the form `hlist=<LIST_IRI>` must
+name the root node of an existing list. Otherwise, the response is `400 Bad Request`. A property can name only one list.
+Naming a different list does not change the existing values of the property.
 
 ### Adding Cardinalities to a Class
 

@@ -117,6 +117,7 @@ uses this element must also contain this `guiAttribute` predicate:
 
 `"hlist=<LIST_IRI>"`, where `LIST_IRI` is the IRI of a
 `knora-base:ListNode` that is the root node of a hierarchical list.
+The values of the property must be nodes of this list, but not its root node.
 
 ### Pulldown
 
@@ -127,6 +128,7 @@ property definition that uses this element must also contain this
 
 `"hlist=<LIST_IRI>"`, where `LIST_IRI` is the IRI of a
 `knora-base:ListNode` that is the root node of a hierarchical list.
+The values of the property must be nodes of this list, but not its root node.
 
 ### Radio
 
@@ -137,6 +139,7 @@ definition that uses this element must also contain this
 
 `"hlist=<LIST_IRI>"`, where `LIST_IRI` is the IRI of a
 `knora-base:ListNode` that is the root node of a hierarchical list.
+The values of the property must be nodes of this list, but not its root node.
 
 ### RegionPreview
 

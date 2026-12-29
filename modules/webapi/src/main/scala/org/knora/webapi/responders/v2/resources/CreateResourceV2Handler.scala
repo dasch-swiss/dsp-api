@@ -19,6 +19,7 @@ import org.knora.webapi.messages.util.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.EntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
+import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
@@ -156,7 +157,6 @@ final class CreateResourceV2Handler(
         ZIO
           .fail(DuplicateValueException(s"Resource IRI: '$resourceIri' already exists."))
           .whenZIO(iriService.checkIriExists(resourceIri.value))
-      _ <- checkListNodes(internalCreateResource.flatValues)
 
       // Get the class IRIs of all the link targets in the request.
       linkTargetClasses <- getLinkTargetClasses(
@@ -185,6 +185,8 @@ final class CreateResourceV2Handler(
                         classInfoMap = resourceClassEntityInfoResponse.classInfoMap,
                         propertyInfoMap = propertyEntityInfoResponse.propertyInfoMap,
                       )
+
+      _ <- checkListNodes(internalCreateResource.values, propertyEntityInfoResponse.propertyInfoMap)
 
       // Get the default permissions of the resource class.
       defaultResourcePermissions <- permissionsResponder.newResourceDefaultObjectAccessPermissions(
@@ -632,42 +634,18 @@ final class CreateResourceV2Handler(
     } yield ()
   }
 
-  /**
-   * Given a sequence of values to be created in a new resource, checks the existence of the list nodes referred to
-   * in list values.
-   *
-   * @param values         the values to be checked.
-   */
-  private def checkListNodes(values: Iterable[CreateValueInNewResourceV2]): Task[Unit] = {
-    val listNodesThatShouldExist: Set[IRI] = values.foldLeft(Set.empty[IRI]) {
-      case (acc: Set[IRI], valueToCreate: CreateValueInNewResourceV2) =>
-        valueToCreate.valueContent match {
-          case hierarchicalListValueContentV2: HierarchicalListValueContentV2 =>
-            acc + hierarchicalListValueContentV2.valueHasListNode
-          case _ => acc
-        }
+  private def checkListNodes(
+    values: Map[SmartIri, Seq[CreateValueInNewResourceV2]],
+    propertyInfos: Map[SmartIri, ReadPropertyInfoV2],
+  ): Task[Unit] = {
+    val propertiesByListNode = values.toSeq.flatMap { case (property, propertyValues) =>
+      propertyValues.map(_.valueContent).collect { case list: HierarchicalListValueContentV2 =>
+        list.valueHasListNode -> property
+      }
+    }.groupMap(_._1)(_._2)
+    ZIO.foreachDiscard(propertiesByListNode) { case (listNode, properties) =>
+      resourceUtilV2.checkListNode(listNode, properties.distinct.flatMap(propertyInfos.get).map(_.entityInfoContent))
     }
-
-    ZIO
-      .collectAll(
-        listNodesThatShouldExist.map { listNodeIri =>
-          for {
-            checkNode <- resourceUtilV2.checkListNodeExistsAndIsRootNode(listNodeIri)
-            _         <-
-              checkNode match {
-                // it doesn't have isRootNode property - it's a child node
-                case Right(false) => ZIO.unit
-                // it does have isRootNode property - it's a root node
-                case Right(true) =>
-                  ZIO.fail(BadRequestException(s"<$listNodeIri> is a root node. Root nodes cannot be set as values."))
-                // it doesn't exists or isn't valid list
-                case Left(_) =>
-                  ZIO.fail(NotFoundException(s"<$listNodeIri> does not exist, or is not a ListNode."))
-              }
-          } yield ()
-        }.toSeq,
-      )
-      .unit
   }
 
   /**
