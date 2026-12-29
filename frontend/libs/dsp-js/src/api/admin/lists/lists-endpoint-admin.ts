@@ -150,8 +150,8 @@ export class ListsEndpointAdmin extends Endpoint {
   }
 
   /**
-   * Move child node to a certain position in a list.
-   * Parent node IRI can be the same but only if the position is different.
+   * Move child node to another position among its siblings, or to another parent node in the same list.
+   * If the parent node stays the same, the position must be different.
    *
    * @param iri The IRI of the list node to move.
    * @param repositionRequest The parent node IRI and the position the child node should move to.

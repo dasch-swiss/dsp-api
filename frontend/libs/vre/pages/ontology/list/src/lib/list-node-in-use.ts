@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
  * property takes its values from it. The API's message names the node by its IRI, so the caller says it with the
  * node's label instead.
  *
- * The API gives no error code for this, so the match is on the words "in use", which both of its refusals carry
+ * The API gives no error code for this, so the match is on the words "in use", which its refusal carries
  * (`ListsResponder.deleteListItemRequestADM`). Should that wording change, the refusal reaches the global error
  * handler with the API's text, as before.
  */
