@@ -186,23 +186,63 @@ class UpdateListEndpointsE2ESpec extends E2EZSpec {
           .map(_.node)
           .map(node => assertTrue(node.id == parentNodeIri.value))
       },
-      test("return bad request when the given parent is not the child node's current parent") {
-        val currentParentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
-        val otherParentIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
-        val nodeIri          = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList015")
-        val currentChildren  = TestApiClient
-          .getJson[ListNodeGetResponseADM](uri"/admin/lists/$currentParentIri", anythingAdminUser)
+      test("update parent and position of the child node") {
+        val parentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
+        val nodeIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList015")
+        TestApiClient
+          .putJson[NodePositionChangeResponseADM, ListChangePositionRequest](
+            uri"/admin/lists/$nodeIri/position",
+            ListChangePositionRequest(Position.unsafeFrom(2), parentIri),
+            anythingAdminUser,
+          )
           .flatMap(_.assert200)
-          .map(_.node.children.map(child => (child.id, child.position)))
+          .map(_.node)
+          .map(node =>
+            assertTrue(
+              node.id == parentIri.value,
+              node.children.find(_.id == nodeIri.value).map(_.position).contains(2),
+            ),
+          )
+      },
+      test("reposition child node to end of another parent's children") {
+        val parentIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
+        val nodeIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList014")
+        TestApiClient
+          .putJson[NodePositionChangeResponseADM, ListChangePositionRequest](
+            uri"/admin/lists/$nodeIri/position",
+            ListChangePositionRequest(Position.unsafeFrom(-1), parentIri),
+            anythingAdminUser,
+          )
+          .flatMap(_.assert200)
+          .map(_.node)
+          .map(node =>
+            assertTrue(
+              node.id == parentIri.value,
+              node.children.maxBy(_.position).id == nodeIri.value,
+            ),
+          )
+      },
+      test("return bad request when the given parent belongs to another list") {
+        val parentIri    = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList")
+        val otherListIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/treeList")
+        val nodeIri      = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList015")
+        val children     = TestApiClient
+          .getJson[ListGetResponseADM](uri"/admin/lists/$parentIri", anythingAdminUser)
+          .flatMap(_.assert200)
+          .map(_.list.children.map(child => (child.id, child.position)))
         for {
-          before   <- currentChildren
+          before   <- children
           response <- TestApiClient.putJson[NodePositionChangeResponseADM, ListChangePositionRequest](
                         uri"/admin/lists/$nodeIri/position",
-                        ListChangePositionRequest(Position.unsafeFrom(2), otherParentIri),
+                        ListChangePositionRequest(Position.unsafeFrom(0), otherListIri),
                         anythingAdminUser,
                       )
-          after <- currentChildren
-        } yield assertTrue(response.code == StatusCode.BadRequest, before.nonEmpty, after == before)
+          after <- children
+        } yield assertTrue(
+          response.code == StatusCode.BadRequest,
+          before.map(_._1).contains(nodeIri.value),
+          after == before,
+        )
       },
     ),
     suite("updating basic list information")(

@@ -19,7 +19,8 @@
 - `PUT: /admin/lists/<listItemIri>/name` : update the name of the node (root or child)
 - `PUT: /admin/lists/<listItemIri>/labels` : update labels of the node (root or child)
 - `PUT: /admin/lists/<listItemIri>/comments` : update comments of the node (root or child)
-- `PUT: /admin/lists/<nodeIri>/position` : update position of a child node among its siblings
+- `PUT: /admin/lists/<nodeIri>/position` : update position of a child node among its siblings,
+  or move it to another parent node in the same list
 
 - `DELETE: /admin/lists/<listItemIri>` : delete a list (i.e. root node) or a child node
   with all levels below it, if not used
@@ -292,10 +293,10 @@ There is no need to specify the project IRI because it is automatically extracte
 
 ### Repositioning a child node
 
-The position of an existing child node among its siblings can be updated.
-The IRI of its current parent node and the new position must be given in the request body.
-A node cannot be moved to a different parent node:
-if `parentNodeIri` is not the node's current parent, the request answers 400 and nothing is changed.
+An existing child node can be repositioned among its siblings, or moved to another parent node in the same list.
+The IRI of the parent node and the new position must be given in the request body.
+
+#### Within the current parent node
 
 Suppose a parent node `parentNode1` has five children in positions 0-4. To change the position of its child node
 `childNode4` from its original position 3 to position 1, the request body is:
@@ -312,10 +313,37 @@ in the request body cannot be the same as the child node's original position. If
 be moved to the end of the children list, and its siblings will be shifted to the left. The maximum permitted position is
 the number of children minus one, i.e. in this example 4.
 
+#### To another parent node
+
+To move `childNode4` to another parent node `parentNode2`, give the IRI of the new parent node. It can be the root node or
+any other node of the same list, except the node itself and the nodes below it:
+
+```json
+   {
+      "parentNodeIri": "<parentNode2-IRI>",
+      "position": 3
+  }
+```
+
+The node is moved together with all nodes below it. Its old siblings after it are shifted to the left, unless another one
+has the same position as the node. Its new siblings from the given position on are shifted to the right.
+
+The maximum permitted position is the number of children of the new parent node: if `parentNode2` has 3 children in
+positions 0-2, `childNode4` can be put in position 0-3. If `position: -1` is given, the node is put behind all children of
+the new parent node.
+
+The request answers 400, and nothing is changed, if the new parent node
+
+- is the node itself or a node on any level below it,
+- belongs to another list, in the same project or in another one,
+- does not exist.
+
+#### Permission and response
+
 Values less than -1 are not permitted for parameter `position`.
 
 - Required permission: SystemAdmin / ProjectAdmin of the node's project
-- Response: returns the updated parent node with all its children.
+- Response: returns the given parent node with all its children.
 - Put `/admin/lists/<nodeIri>/position`
 
 ### Delete a list or a node

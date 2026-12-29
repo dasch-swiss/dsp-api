@@ -59,5 +59,17 @@ class ListQueriesSpec extends ZIOSpecDefault {
              |}""".stripMargin,
       )
     },
+    test("a node exists in a branch when it is the top node of the branch or on any level below it") {
+      val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/a-node")
+      assertTrue(
+        ListNodeExistsQuery.nodeExistsInBranch(nodeIri, listIri).sparql ==
+          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |
+             |ASK
+             |WHERE {
+             |  <http://rdfh.ch/lists/0001/a-node> ^knora-base:hasSubListNode* <http://rdfh.ch/lists/0001/a-list> .
+             |}""".stripMargin,
+      )
+    },
   )
 }

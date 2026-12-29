@@ -131,14 +131,19 @@ The route `GET /admin/projects/iri/{projectIri}/AllData` has been removed.
 To export a project, a system administrator can use the v3 project export,
 as described in the [project migration documentation](../03-endpoints/api-v3/project-migration.md).
 
-### v41 to v42: List nodes keep their parent
+### v41 to v42: List nodes only move within their list
 
-`PUT /admin/lists/{nodeIri}/position` only changes the position of a list node among its siblings.
-It no longer moves a node to a different parent, in the same list or in another one.
-A request whose `parentNodeIri` is not the node's current parent is answered with `400 Bad Request`, and nothing is changed.
+`PUT /admin/lists/{nodeIri}/position` still changes the position of a list node or moves it to another parent.
+DSP-API now answers `400 Bad Request`, and changes nothing, if the `parentNodeIri`
 
-Requests that reorder nodes under the same parent stay the same: send the current parent as `parentNodeIri`.
-To have a node under a different parent, create a new node there and delete the old one, if it is not in use.
+- belongs to another list than the node, in the same project or in another one;
+  a parent in another project was answered with `403 Forbidden` before,
+- is the node itself or a node on any level below it.
+
+The request format stays the same. With `position: -1`, a node that gets a new parent is put behind all children of that
+parent, also if their positions have gaps.
+
+To have a node in another list, create a new node there and delete the old one, if it is not in use.
 
 For more information, see [the lists api documentation](../03-endpoints/api-admin/lists.md#repositioning-a-child-node).
 

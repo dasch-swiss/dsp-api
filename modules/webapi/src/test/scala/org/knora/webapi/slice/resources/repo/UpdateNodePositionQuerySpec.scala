@@ -40,8 +40,26 @@ class UpdateNodePositionQuerySpec extends ZIOSpecDefault {
     Set.empty,
   )
 
-  private val node   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/node")
-  private val parent = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/parent")
+  private val node      = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/node")
+  private val parent    = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/parent")
+  private val newParent = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/new-parent")
+
+  private val makeRoom =
+    """WITH <http://www.knora.org/data/0001/anything>
+      |DELETE { ?sibling knora-base:listNodePosition ?position . }
+      |INSERT { ?sibling knora-base:listNodePosition ?shiftedPosition . }
+      |WHERE { <http://rdfh.ch/lists/0001/new-parent> knora-base:hasSubListNode ?sibling .
+      |?sibling knora-base:listNodePosition ?position .
+      |FILTER(?position >= 3)
+      |BIND(?position + 1 AS ?shiftedPosition) } ;
+      |WITH <http://www.knora.org/data/0001/anything>
+      |DELETE { <http://rdfh.ch/lists/0001/parent> knora-base:hasSubListNode <http://rdfh.ch/lists/0001/node> .
+      |  <http://rdfh.ch/lists/0001/node> knora-base:listNodePosition ?o . }
+      |INSERT { <http://rdfh.ch/lists/0001/new-parent> knora-base:hasSubListNode <http://rdfh.ch/lists/0001/node> .
+      |  <http://rdfh.ch/lists/0001/node> knora-base:listNodePosition 3 . }
+      |WHERE { <http://rdfh.ch/lists/0001/parent> knora-base:hasSubListNode <http://rdfh.ch/lists/0001/node> .
+      |  <http://rdfh.ch/lists/0001/node> a knora-base:ListNode ;
+      |    knora-base:listNodePosition ?o . }""".stripMargin
 
   override def spec: Spec[TestEnvironment, Any] = suite("UpdateNodePositionQuerySpec")(
     test("should shift the siblings in between to the left when the node moves to the right") {
@@ -83,6 +101,35 @@ class UpdateNodePositionQuerySpec extends ZIOSpecDefault {
             |INSERT { <http://rdfh.ch/lists/0001/node> knora-base:listNodePosition 0 . }
             |WHERE { <http://rdfh.ch/lists/0001/node> a knora-base:ListNode ;
             |    knora-base:listNodePosition ?o . }""".stripMargin,
+        ),
+      )
+    },
+    test("should close the gap at the old parent and make room at the new one when the parent changes") {
+      val actual = UpdateNodePositionQuery
+        .buildForNewParent(testProject, node, parent, newParent, Some(1), Position.unsafeFrom(3))
+        .sparql
+      assertTrue(
+        canonical(actual) == canonical(
+          s"""PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |WITH <http://www.knora.org/data/0001/anything>
+             |DELETE { ?sibling knora-base:listNodePosition ?position . }
+             |INSERT { ?sibling knora-base:listNodePosition ?shiftedPosition . }
+             |WHERE { <http://rdfh.ch/lists/0001/parent> knora-base:hasSubListNode ?sibling .
+             |?sibling knora-base:listNodePosition ?position .
+             |FILTER(?position >= 2)
+             |BIND(?position + -1 AS ?shiftedPosition) } ;
+             |$makeRoom""".stripMargin,
+        ),
+      )
+    },
+    test("should leave the old siblings when the parent changes and there is no gap to close") {
+      val actual = UpdateNodePositionQuery
+        .buildForNewParent(testProject, node, parent, newParent, None, Position.unsafeFrom(3))
+        .sparql
+      assertTrue(
+        canonical(actual) == canonical(
+          s"""PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |$makeRoom""".stripMargin,
         ),
       )
     },

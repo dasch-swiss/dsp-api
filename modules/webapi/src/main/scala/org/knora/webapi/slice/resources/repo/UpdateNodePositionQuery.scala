@@ -46,4 +46,43 @@ object UpdateNodePositionQuery {
                |}""".render,
     )
   }
+
+  def buildForNewParent(
+    project: KnoraProject,
+    nodeIri: ListIri,
+    currentParentIri: ListIri,
+    newParentIri: ListIri,
+    freedPosition: Option[Int],
+    newPosition: Position,
+  ): Update = {
+    val graph         = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
+    val node          = Iri.unsafeFrom(nodeIri.value)
+    val currentParent = Iri.unsafeFrom(currentParentIri.value)
+    val newParent     = Iri.unsafeFrom(newParentIri.value)
+    val position      = newPosition.value
+    Update(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |
+               |${freedPosition.whenSome(freed =>
+          sparql"${SiblingPositions.shift(graph, currentParent, freed + 1, None, -1)} ;",
+        )}
+               |
+               |${SiblingPositions.shift(graph, newParent, position, None, 1)} ;
+               |
+               |WITH $graph
+               |DELETE {
+               |  $currentParent knora-base:hasSubListNode $node .
+               |  $node knora-base:listNodePosition ?o .
+               |}
+               |INSERT {
+               |  $newParent knora-base:hasSubListNode $node .
+               |  $node knora-base:listNodePosition ${Literal.int(position)} .
+               |}
+               |WHERE {
+               |  $currentParent knora-base:hasSubListNode $node .
+               |  $node a knora-base:ListNode ;
+               |    knora-base:listNodePosition ?o .
+               |}""".render,
+    )
+  }
 }

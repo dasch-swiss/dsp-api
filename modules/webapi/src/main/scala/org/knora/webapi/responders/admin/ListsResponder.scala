@@ -444,7 +444,15 @@ final case class ListsResponder(
      *                   of SPARQL query results representing that node's children.
      * @return a [[ListChildNodeADM]].
      */
-    def createChildNode(nodeIri: IRI, statements: Seq[(SubjectV2, Map[SmartIri, Seq[LiteralV2]])]): ListChildNodeADM = {
+    def createChildNode(
+      nodeIri: IRI,
+      statements: Seq[(SubjectV2, Map[SmartIri, Seq[LiteralV2]])],
+      ancestors: Set[IRI] = Set.empty,
+    ): ListChildNodeADM = {
+      if (ancestors.contains(nodeIri)) {
+        throw InconsistentRepositoryDataException(s"List node $nodeIri is stored below itself.")
+      }
+
       val propsMap: Map[SmartIri, Seq[LiteralV2]] = statements.filter(_._1 == IriSubjectV2(nodeIri)).head._2
 
       val hasRootNode: IRI = propsMap
@@ -478,7 +486,7 @@ final case class ListsResponder(
           if (!shallow) {
             // if not shallow then get the children of this node
             iris.map { iri =>
-              createChildNode(iri.toString, statements)
+              createChildNode(iri.toString, statements, ancestors + nodeIri)
             }
           } else {
             // if shallow, then we don't need the children
@@ -507,14 +515,14 @@ final case class ListsResponder(
 
       startNodePropsMap = statements.filter(_._1 == IriSubjectV2(ofNodeIri.value)).head._2
 
-      children = startNodePropsMap.get(SmartIris.KnoraBase.HasSubListNode) match {
-                   case Some(iris: Seq[LiteralV2]) =>
-                     iris.map { iri =>
-                       createChildNode(iri.toString, statements)
-                     }
+      children <- ZIO.attempt(startNodePropsMap.get(SmartIris.KnoraBase.HasSubListNode) match {
+                    case Some(iris: Seq[LiteralV2]) =>
+                      iris.map { iri =>
+                        createChildNode(iri.toString, statements)
+                      }
 
-                   case None => Seq.empty[ListChildNodeADM]
-                 }
+                    case None => Seq.empty[ListChildNodeADM]
+                  })
 
       sortedChildren = children.sortBy(_.position) map (_.sorted)
 
@@ -558,7 +566,7 @@ final case class ListsResponder(
             case Some(pos) if pos > size =>
               ZIO.fail(BadRequestException(s"Invalid position given $pos, maximum allowed position is = $size."))
             case Some(pos) if pos >= 0 => ZIO.succeed(pos)
-            case _                     => ZIO.succeed(parentListNode.children.map(_.position + 1).fold(size)(_ max _))
+            case _                     => ZIO.succeed(positionBehindAll(parentListNode.children))
           }
         }
       } yield (Some(position), Some(getRootNodeIri(parentListNode)))
@@ -606,6 +614,9 @@ final case class ListsResponder(
       _ <- triplestore.query(query)
     } yield newListNodeIri
   }
+
+  private def positionBehindAll(siblings: Seq[ListChildNodeADM]): Int =
+    siblings.map(_.position + 1).fold(siblings.size)(_ max _)
 
   /**
    * Creates a list.
@@ -799,15 +810,17 @@ final case class ListsResponder(
     )
 
   /**
-   * Changes the position of a node among its siblings.
+   * Changes the position of a node among its siblings, or moves it with all nodes below it to another parent in the
+   * same list.
    *
    * @param nodeIri                   the node's IRI.
-   * @param changeNodePositionRequest the new position and the node's current parent.
+   * @param changeNodePositionRequest the new position and the node's current or new parent.
    * @param grant                     the grant for the node's project.
    * @param apiRequestID              the unique api request ID.
    * @return a [[NodePositionChangeResponseADM]]
    *         Fails with a [[ForbiddenException]] in the case that the node does not belong to the grant's project.
-   *         Fails with a [[BadRequestException]] in the case that the given parent is not the node's current parent.
+   *         Fails with a [[BadRequestException]] in the case that the given parent does not exist, belongs to another list,
+   *         or is the node itself or a node below it.
    *         Fails with a [[UpdateNotPerformedException]] in the case something else went wrong, and the change could not be performed.
    */
   def nodePositionChangeRequest(
@@ -818,14 +831,13 @@ final case class ListsResponder(
   ): Task[NodePositionChangeResponseADM] = {
 
     /**
-     * Checks if the given position is in range: from 0 to the number of children - 1, or -1 for the last position.
+     * Checks if the given position is in range: from 0 to the highest allowed one, or -1 for the last position.
      *
-     * @param parentNode the parent of the node.
+     * @param maxPosition the highest allowed position.
      * @return [[Unit]]
      *         fails with a [[BadRequestException]] if given position is out of range.
      */
-    def isNewPositionValid(parentNode: ListNodeADM): Task[Unit] = {
-      val maxPosition = parentNode.children.size - 1
+    def isNewPositionValid(maxPosition: Int): Task[Unit] = {
       ZIO
         .fail(s"Invalid position given, maximum allowed position is = $maxPosition.")
         .when(changeNodePositionRequest.position > maxPosition) *>
@@ -899,7 +911,7 @@ final case class ListsResponder(
         parentNode <-
           listNodeGetADM(parentIri, shallow = true)
             .someOrFail(BadRequestException(s"The parent node $parentIri could node be found, report this as a bug."))
-        _             <- isNewPositionValid(parentNode)
+        _             <- isNewPositionValid(parentNode.children.size - 1)
         parentChildren = parentNode.children
         currPosition   = node.position
 
@@ -923,6 +935,40 @@ final case class ListsResponder(
              )
       } yield newPosition
 
+    def updateParentAndPosition(
+      node: ListChildNodeADM,
+      currentParentIri: ListIri,
+      newParentIri: ListIri,
+      givenPosition: Int,
+      project: KnoraProject,
+    ): Task[Int] = {
+      def refuse(reason: String) =
+        ZIO.fail(BadRequestException(s"Node $nodeIri cannot be moved to $newParentIri, because $reason."))
+      for {
+        newSiblings <- listNodeGetADM(newParentIri, shallow = true)
+                         .someOrElseZIO(refuse("that parent was not found"))
+                         .map(_.children)
+        _ <- refuse("that is the node itself or a node below it")
+               .whenZIO(triplestore.query(ListNodeExistsQuery.nodeExistsInBranch(newParentIri, nodeIri)))
+        _ <- refuse("that parent belongs to another list")
+               .unlessZIO(triplestore.query(ListNodeExistsQuery.nodeExistsInBranch(newParentIri, node.rootNodeIri)))
+        _          <- isNewPositionValid(newSiblings.size)
+        newPosition = if (givenPosition == -1) positionBehindAll(newSiblings) else givenPosition
+        siblings   <- getChildren(currentParentIri, shallow = true).map(_.filterNot(_.listIri == nodeIri))
+        freed       = Option.unless(siblings.exists(_.position == node.position))(node.position)
+        _          <- triplestore.query(
+               UpdateNodePositionQuery.buildForNewParent(
+                 project,
+                 nodeIri,
+                 currentParentIri,
+                 newParentIri,
+                 freed,
+                 Position.unsafeFrom(newPosition),
+               ),
+             )
+      } yield newPosition
+    }
+
     val updateTask =
       for {
         _      <- ensureNodeBelongsToGrant(nodeIri, grant)
@@ -932,16 +978,11 @@ final case class ListsResponder(
                   .map(_.collect { case child: ListChildNodeADM => child })
                   .someOrFail(BadRequestException(s"Update of position is only allowed for child nodes!"))
 
-        parentIri <- getParentNodeIRI(nodeIri)
-        _         <- ZIO
-               .fail(BadRequestException(s"The parent node of $nodeIri is $parentIri and cannot be changed."))
-               .when(parentIri != changeNodePositionRequest.parentNodeIri)
-        newPosition <- updatePosition(
-                         node = node,
-                         parentIri = parentIri,
-                         givenPosition = changeNodePositionRequest.position.value,
-                         project,
-                       )
+        parentIri    <- getParentNodeIRI(nodeIri)
+        newParentIri  = changeNodePositionRequest.parentNodeIri
+        givenPosition = changeNodePositionRequest.position.value
+        newPosition  <- if (parentIri == newParentIri) updatePosition(node, parentIri, givenPosition, project)
+                       else updateParentAndPosition(node, parentIri, newParentIri, givenPosition, project)
         /* Verify that the node position and parent children position were updated */
         parentNode <- verifyParentChildrenUpdate(newPosition)
       } yield NodePositionChangeResponseADM(node = parentNode)

@@ -15,6 +15,7 @@ import java.lang.reflect.Proxy
 import java.util.UUID
 
 import dsp.errors.BadRequestException
+import dsp.errors.InconsistentRepositoryDataException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
@@ -22,8 +23,11 @@ import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.listsmessages.ChildNodeDeleteResponseADM
 import org.knora.webapi.messages.admin.responder.listsmessages.ListGetResponseADM
+import org.knora.webapi.messages.admin.responder.listsmessages.ListNodeGetResponseADM
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.responders.IriService
+import org.knora.webapi.slice.admin.domain.model.KnoraProject
+import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.ListProperties.Labels
 import org.knora.webapi.slice.admin.domain.model.ListProperties.ListIri
 import org.knora.webapi.slice.admin.domain.model.ListProperties.Position
@@ -59,7 +63,8 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
 
   private type Write = (ListsResponder, ProjectAdminGrant) => Task[Any]
 
-  private val project = TestDataFactory.someProject
+  private val project      = TestDataFactory.someProject
+  private val otherProject = project.copy(id = ProjectIri.unsafeFrom("http://rdfh.ch/projects/0002"))
 
   private def iri(name: String): ListIri = ListIri.unsafeFrom(s"http://rdfh.ch/lists/0001/node-$name")
 
@@ -77,9 +82,12 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
        |""".stripMargin
 
   private def vocabulary(name: String, entries: (Entry, Int)*): String =
+    vocabularyOf(project, name, entries*)
+
+  private def vocabularyOf(owner: KnoraProject, name: String, entries: (Entry, Int)*): String =
     s"""<${iri(name)}> a knora-base:ListNode ;
        |  knora-base:isRootNode true ;
-       |  knora-base:attachedToProject <${project.id}> ;
+       |  knora-base:attachedToProject <${owner.id}> ;
        |  rdfs:label "$name"@en .
        |${childLinks(name, entries)}
        |${entries.map(entryTriples(name, _, _)).mkString("\n")}
@@ -141,12 +149,14 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
   private def canDelete(entry: String) =
     ZIO.serviceWithZIO[ListsResponder](_.canDeleteList(iri(entry))).map(_.canDeleteList)
 
-  private def entriesOf(vocabulary: String) =
-    ZIO.serviceWithZIO[ListsResponder](_.listGetRequestADM(iri(vocabulary))).map {
-      case ListGetResponseADM(list) =>
-        list.children.map(child => (child.labels.stringLiterals.map(_.value).mkString, child.position)).toList
-      case other => throw new AssertionError(s"$vocabulary is not a vocabulary: $other")
-    }
+  private def entriesOf(parent: String) =
+    ZIO
+      .serviceWithZIO[ListsResponder](_.listGetRequestADM(iri(parent)))
+      .map {
+        case ListGetResponseADM(list)     => list.children
+        case ListNodeGetResponseADM(node) => node.children
+      }
+      .map(_.map(child => (child.labels.stringLiterals.map(_.value).mkString, child.position)).toList)
 
   private def beforeUpdate(store: TriplestoreService, action: UIO[Any]): TriplestoreService = {
     val handler: InvocationHandler = (_, method, args) => {
@@ -170,7 +180,7 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
           _.copy(triplestore = beforeUpdate(store, paused.succeed(()) *> resume.await)),
         )
       firstFiber  <- write((_, grant) => first(pausedResponder, grant)).fork
-      _           <- paused.await
+      _           <- paused.await.race(firstFiber.await.unit)
       secondFiber <- write(second).fork
       _           <- secondFiber.await.unit.race(TestClock.sleeps.repeatUntil(_.nonEmpty).unit)
       _           <- resume.succeed(())
@@ -219,29 +229,200 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
         }
       }*,
     ),
-    suite("is refused without a change when the given parent is not the current one")(
+  )
+
+  private val twoBranches = vocabulary(
+    "voc",
+    Entry("old", Entry("o0"), Entry("x", Entry("x1", Entry("x11")), Entry("x2")), Entry("o2")) -> 0,
+    Entry("new", Entry("n0"), Entry("n1"), Entry("n2"))                                        -> 1,
+    Entry("last")                                                                              -> 2,
+  )
+
+  private val movesToAnotherParent = suite("moving an entry to another parent")(
+    suite("shifts the new siblings, closes the gap among the old ones and keeps the entries below it")(
       Seq(
-        "a sibling"                      -> "b",
-        "another vocabulary"             -> "other",
-        "an entry of another vocabulary" -> "x",
-        "an entry that does not exist"   -> "missing",
-        "the entry itself"               -> "a",
-        "an entry directly below it"     -> "a1",
-        "an entry two levels below it"   -> "a11",
-      ).map { case (description, parent) =>
+        ("at the start", 0, inOrder("x", "n0", "n1", "n2")),
+        ("in the middle", 1, inOrder("n0", "x", "n1", "n2")),
+        ("at the end", 3, inOrder("n0", "n1", "n2", "x")),
+        ("last, given as -1", -1, inOrder("n0", "n1", "n2", "x")),
+      ).map { case (description, position, expected) =>
         test(description) {
           for {
-            _ <- store(
-                   vocabulary("voc", Entry("a", Entry("a1", Entry("a11"))) -> 0, Entry("b") -> 1),
-                   vocabulary("other", Entry("x")                          -> 0),
-                 )
-            before <- statements
-            exit   <- write(move("a", -1, parent)).exit
-            after  <- statements
-          } yield assert(exit)(failsWithA[BadRequestException]) && assertTrue(after == before)
+            _           <- store(twoBranches)
+            _           <- write(move("x", position, "new"))
+            newSiblings <- entriesOf("new")
+            oldSiblings <- entriesOf("old")
+            top         <- entriesOf("voc")
+            below       <- entriesOf("x")
+            twoBelow    <- entriesOf("x1")
+          } yield assertTrue(
+            newSiblings == expected,
+            oldSiblings == inOrder("o0", "o2"),
+            top == inOrder("old", "new", "last"),
+            below == inOrder("x1", "x2"),
+            twoBelow == inOrder("x11"),
+          )
         }
       }*,
     ),
+    test("moves it to the root") {
+      for {
+        _           <- store(twoBranches)
+        _           <- write(move("x", 1, "voc"))
+        newSiblings <- entriesOf("voc")
+        oldSiblings <- entriesOf("old")
+      } yield assertTrue(
+        newSiblings == inOrder("old", "x", "new", "last"),
+        oldSiblings == inOrder("o0", "o2"),
+      )
+    },
+    test("moves it from the root") {
+      for {
+        _           <- store(twoBranches)
+        _           <- write(move("old", 2, "new"))
+        newSiblings <- entriesOf("new")
+        oldSiblings <- entriesOf("voc")
+      } yield assertTrue(
+        newSiblings == inOrder("n0", "n1", "old", "n2"),
+        oldSiblings == inOrder("new", "last"),
+      )
+    },
+    test("moves it below an entry that has none yet") {
+      for {
+        _           <- store(twoBranches)
+        _           <- write(move("x", 0, "last"))
+        newSiblings <- entriesOf("last")
+      } yield assertTrue(newSiblings == inOrder("x"))
+    },
+    test("returns the new parent with all levels below it") {
+      for {
+        _        <- store(twoBranches)
+        response <- write((responder, grant) =>
+                      responder.nodePositionChangeRequest(
+                        iri("x"),
+                        ListChangePositionRequest(Position.unsafeFrom(0), iri("new")),
+                        grant,
+                        UUID.randomUUID,
+                      ),
+                    )
+      } yield assertTrue(
+        response.node.id == iri("new").value,
+        response.node.children.head.children.map(_.listIri) == Seq(iri("x1"), iri("x2")),
+        response.node.children.head.children.head.children.map(_.listIri) == Seq(iri("x11")),
+      )
+    },
+    suite("gives it a position of its own when those of the new siblings have gaps or duplicates")(
+      Seq(
+        ("before a gap", Seq("a" -> 2, "b" -> 3), 1, Set("p" -> 0, "x" -> 1, "a" -> 3, "b" -> 4)),
+        ("last behind a gap", Seq("a" -> 2, "b" -> 3), -1, Set("p" -> 0, "a" -> 2, "b" -> 3, "x" -> 4)),
+        ("before a duplicate", Seq("a" -> 1, "b" -> 1), 1, Set("p" -> 0, "x" -> 1, "a" -> 2, "b" -> 2)),
+        ("last behind a duplicate", Seq("a" -> 1, "b" -> 1), -1, Set("p" -> 0, "a" -> 1, "b" -> 1, "x" -> 3)),
+      ).map { case (description, siblings, position, expected) =>
+        test(description) {
+          for {
+            _ <- store(
+                   vocabulary(
+                     "voc",
+                     (Entry("p", Entry("x")) -> 0) +: siblings.map((name, at) => Entry(name) -> at)*,
+                   ),
+                 )
+            _       <- write(move("x", position, "voc"))
+            entries <- entriesOf("voc")
+          } yield assertTrue(entries.toSet == expected)
+        }
+      }*,
+    ),
+    suite("gives no two old siblings the same position when those have gaps or duplicates")(
+      Seq(
+        ("closing its own place next to a gap", Seq("x" -> 2, "a" -> 3, "b" -> 5), Set("p" -> 0, "a" -> 2, "b" -> 4)),
+        (
+          "leaving the others when one shares its position",
+          Seq("x" -> 1, "a" -> 1, "b" -> 2),
+          Set("p" -> 0, "a" -> 1, "b" -> 2),
+        ),
+      ).map { case (description, siblings, expected) =>
+        test(description) {
+          for {
+            _ <-
+              store(vocabulary("voc", (Entry("p") -> 0) +: siblings.map((name, at) => Entry(name) -> at)*))
+            _       <- write(move("x", 0, "p"))
+            entries <- entriesOf("voc")
+            moved   <- entriesOf("p")
+          } yield assertTrue(entries.toSet == expected, moved == inOrder("x"))
+        }
+      }*,
+    ),
+    test("moves it back to its own vocabulary when it is stored in another one") {
+      for {
+        _ <- store(
+               vocabulary("voc", Entry("a")   -> 0),
+               vocabulary("other", Entry("b") -> 0),
+               entryTriples("voc", Entry("x"), 1),
+               childLinks("other", Seq(Entry("x") -> 1)),
+             )
+        _           <- write(move("x", 0, "voc"))
+        newSiblings <- entriesOf("voc")
+        oldSiblings <- entriesOf("other")
+      } yield assertTrue(newSiblings == inOrder("x", "a"), oldSiblings == inOrder("b"))
+    },
+    suite("is refused without a change when the parent is")(
+      Seq(
+        ("the entry itself", "x", "the node itself or a node below it"),
+        ("an entry directly below it", "x1", "the node itself or a node below it"),
+        ("an entry two levels below it", "x11", "the node itself or a node below it"),
+        ("another vocabulary", "other", "belongs to another list"),
+        ("an entry of another vocabulary", "y", "belongs to another list"),
+        ("a vocabulary of another project", "foreign", "belongs to another list"),
+        ("an entry of another project", "z", "belongs to another list"),
+        ("an entry that does not exist", "missing", "was not found"),
+      ).map { case (description, parent, reason) =>
+        test(description) {
+          for {
+            _ <- store(
+                   twoBranches,
+                   vocabulary("other", Entry("y")                   -> 0),
+                   vocabularyOf(otherProject, "foreign", Entry("z") -> 0),
+                 )
+            before <- statements
+            exit   <- write(move("x", -1, parent)).exit
+            after  <- statements
+          } yield assert(exit)(fails(isSubtype[BadRequestException](hasMessage(containsString(reason))))) &&
+            assertTrue(after == before)
+        }
+      }*,
+    ),
+    test("is refused without a change when the position is higher than the number of new siblings") {
+      for {
+        _      <- store(twoBranches)
+        before <- statements
+        exit   <- write(move("x", 4, "new")).exit
+        after  <- statements
+      } yield assert(exit)(
+        fails(isSubtype[BadRequestException](hasMessage(containsString("maximum allowed position is = 3")))),
+      ) && assertTrue(after == before)
+    },
+  )
+
+  private val entryBelowItself = suite("when an entry is stored below itself")(
+    test("reading all levels fails") {
+      for {
+        _    <- store(vocabulary("voc", Entry("a", Entry("b")) -> 0), childLinks("b", Seq(Entry("a") -> 0)))
+        exit <- entriesOf("voc").exit
+      } yield assert(exit)(failsWithA[InconsistentRepositoryDataException])
+    },
+    test("it can be moved to the root") {
+      for {
+        _ <- store(
+               vocabulary("voc", Entry("other") -> 0),
+               entryTriples("voc", Entry("a", Entry("b")), 0),
+               childLinks("b", Seq(Entry("a") -> 0)),
+             )
+        _       <- write(move("a", -1, "voc"))
+        entries <- entriesOf("voc")
+        below   <- entriesOf("a")
+        twoDown <- entriesOf("b")
+      } yield assertTrue(entries == inOrder("other", "a"), below == inOrder("b"), twoDown.isEmpty)
+    },
   )
 
   private val fourLevels =
@@ -338,9 +519,10 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
 
   private val singleUpdate = suite("changes the entry and its siblings in one update")(
     Seq[(String, Write)](
-      "moving"   -> move("n1", 6, "voc"),
-      "deleting" -> delete("n1"),
-      "creating" -> create("new", 1, "voc"),
+      "moving"                   -> move("n1", 6, "voc"),
+      "moving to another parent" -> move("n1", 0, "n4"),
+      "deleting"                 -> delete("n1"),
+      "creating"                 -> create("new", 1, "voc"),
     ).map { case (description, change) =>
       test(description) {
         for {
@@ -362,6 +544,15 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
         _       <- secondWhileFirstIsWriting(move("n1", 6, "voc"), move("n0", 7, "voc"))
         entries <- entriesOf("voc")
       } yield assertTrue(entries == inOrder("n2", "n3", "n4", "n5", "n6", "n1", "n7", "n0"))
+    },
+    test("a move below an entry that is being moved below the first one") {
+      for {
+        _       <- store(eightEntries)
+        exit    <- secondWhileFirstIsWriting(move("n1", 0, "n2"), move("n2", 0, "n1")).exit
+        entries <- entriesOf("voc")
+        below   <- entriesOf("n2")
+      } yield assert(exit)(failsWithA[BadRequestException]) &&
+        assertTrue(entries == inOrder("n0", "n2", "n3", "n4", "n5", "n6", "n7"), below == inOrder("n1"))
     },
     test("a deletion during a move") {
       for {
@@ -395,6 +586,8 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
 
   override val spec: Spec[Any, Any] = suite("Writes to vocabulary entries")(
     moves,
+    movesToAnotherParent,
+    entryBelowItself,
     deletions,
     creations,
     singleUpdate,
