@@ -91,6 +91,22 @@ a request that lacks one of them is answered with `400 Bad Request`.
 Use `GET /v2/ontologies/canreplacecardinalities/{classIri}?propertyIri={propertyIri}&newCardinality=[0-1|1|1-n|0-n]`
 as described [in the ontology documentation](../03-endpoints/api-v2/ontology-information.md#pre-update-checks).
 
+### v41 to v42: List nodes only move within their list
+
+`PUT /admin/lists/{nodeIri}/position` still changes the position of a list node or moves it to another parent.
+DSP-API now answers `400 Bad Request`, and changes nothing, if the `parentNodeIri`
+
+- belongs to another list than the node, in the same project or in another one;
+  a parent in another project was answered with `403 Forbidden` before,
+- is the node itself or a node on any level below it.
+
+The request format stays the same. With `position: -1`, a node that gets a new parent is put behind all children of that
+parent, also if their positions have gaps.
+
+To have a node in another list, create a new node there and delete the old one, if it is not in use.
+
+For more information, see [the lists api documentation](../03-endpoints/api-admin/lists.md#repositioning-a-child-node).
+
 ### v41 to v42: Repositories older than knora-base v60
 
 DSP-API no longer changes existing data at startup.

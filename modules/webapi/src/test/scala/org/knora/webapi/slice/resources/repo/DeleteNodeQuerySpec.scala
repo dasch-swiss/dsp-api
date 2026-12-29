@@ -42,8 +42,8 @@ class DeleteNodeQuerySpec extends ZIOSpecDefault {
   private val testNodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/test-node")
 
   override def spec: Spec[TestEnvironment, Any] = suite("DeleteNodeQuerySpec")(
-    test("should delete the node, all nodes below it and the link from its parent") {
-      val actual = DeleteNodeQuery.build(testNodeIri, testProject).sparql
+    test("should delete a root node, all nodes below it and the link from its parent") {
+      val actual = DeleteNodeQuery.deleteRootNode(testNodeIri, testProject).sparql
       assertTrue(
         canonical(actual) == canonical(
           """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -57,13 +57,37 @@ class DeleteNodeQuerySpec extends ZIOSpecDefault {
         ),
       )
     },
+    test("should also shift the siblings after a child node to the left") {
+      val actual = DeleteNodeQuery
+        .deleteChildNode(testNodeIri, ListIri.unsafeFrom("http://rdfh.ch/lists/0001/parent"), 2, testProject)
+        .sparql
+      assertTrue(
+        canonical(actual) == canonical(
+          """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+            |WITH <http://www.knora.org/data/0001/anything>
+            |DELETE { ?node ?p ?o .
+            |?parentNode knora-base:hasSubListNode <http://rdfh.ch/lists/0001/test-node> . }
+            |WHERE { <http://rdfh.ch/lists/0001/test-node> knora-base:hasSubListNode* ?node .
+            |?node a knora-base:ListNode ;
+            |    ?p ?o .
+            |OPTIONAL { ?parentNode knora-base:hasSubListNode <http://rdfh.ch/lists/0001/test-node> . } } ;
+            |WITH <http://www.knora.org/data/0001/anything>
+            |DELETE { ?sibling knora-base:listNodePosition ?position . }
+            |INSERT { ?sibling knora-base:listNodePosition ?shiftedPosition . }
+            |WHERE { <http://rdfh.ch/lists/0001/parent> knora-base:hasSubListNode ?sibling .
+            |?sibling knora-base:listNodePosition ?position .
+            |FILTER(?position >= 3)
+            |BIND(?position + -1 AS ?shiftedPosition) }""".stripMargin,
+        ),
+      )
+    },
     test("should delete from the graph of the given project") {
       val otherProject = testProject.copy(
         shortcode = Shortcode.unsafeFrom("0803"),
         shortname = Shortname.unsafeFrom("incunabula"),
       )
       val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0803/book-list-node")
-      val actual  = DeleteNodeQuery.build(nodeIri, otherProject).sparql
+      val actual  = DeleteNodeQuery.deleteRootNode(nodeIri, otherProject).sparql
       assertTrue(
         canonical(actual) == canonical(
           """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>

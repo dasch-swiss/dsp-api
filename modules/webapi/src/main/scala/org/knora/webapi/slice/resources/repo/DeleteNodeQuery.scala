@@ -13,25 +13,41 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object DeleteNodeQuery {
 
-  def build(nodeIri: ListIri, project: KnoraProject): Update = {
-    val graph = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-    val node  = Iri.unsafeFrom(nodeIri.value)
+  def deleteRootNode(nodeIri: ListIri, project: KnoraProject): Update =
     Update(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
-               |WITH $graph
-               |DELETE {
-               |  ?node ?p ?o .
-               |  ?parentNode knora-base:hasSubListNode $node .
-               |}
-               |WHERE {
-               |  $node knora-base:hasSubListNode* ?node .
-               |  ?node a knora-base:ListNode ;
-               |    ?p ?o .
-               |  OPTIONAL {
-               |    ?parentNode knora-base:hasSubListNode $node .
-               |  }
-               |}""".render,
+               |${deleteWithAllLevelsBelow(nodeIri, project)}""".render,
     )
+
+  def deleteChildNode(nodeIri: ListIri, parentIri: ListIri, position: Int, project: KnoraProject): Update = {
+    val parent = Iri.unsafeFrom(parentIri.value)
+    Update(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |
+               |${deleteWithAllLevelsBelow(nodeIri, project)} ;
+               |
+               |${SiblingPositions.shift(graphOf(project), parent, position + 1, None, -1)}""".render,
+    )
+  }
+
+  private def graphOf(project: KnoraProject): Iri =
+    Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
+
+  private def deleteWithAllLevelsBelow(nodeIri: ListIri, project: KnoraProject): Fragment = {
+    val node = Iri.unsafeFrom(nodeIri.value)
+    sparql"""|WITH ${graphOf(project)}
+             |DELETE {
+             |  ?node ?p ?o .
+             |  ?parentNode knora-base:hasSubListNode $node .
+             |}
+             |WHERE {
+             |  $node knora-base:hasSubListNode* ?node .
+             |  ?node a knora-base:ListNode ;
+             |    ?p ?o .
+             |  OPTIONAL {
+             |    ?parentNode knora-base:hasSubListNode $node .
+             |  }
+             |}"""
   }
 }
