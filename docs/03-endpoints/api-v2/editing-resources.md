@@ -436,6 +436,9 @@ cardinality, marking `B` as deleted will not violate the cardinality.
 The reason for this design is that `A` and `B` might be in different projects, and each project must retain control of
 its resources and be able to mark them as deleted, even if they are used by another project.
 
+A new link to a resource that is marked as deleted is refused with `400 Bad Request`, also when a resource is created. For
+links that were there before, see [Updating a Value](editing-values.md#updating-a-value).
+
 ## Erasing a Resource from the Triplestore
 
 Normally, resources are not actually removed from the triplestore; they are only marked as deleted (see

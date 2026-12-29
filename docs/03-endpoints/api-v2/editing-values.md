@@ -165,7 +165,7 @@ resources is `anything:hasOtherThing`, we can create a link like this:
 As with ordinary values, permissions on links can be specified by adding `knora-api:hasPermissions`.
 
 If the resource already links to the target through the same link property, the request is rejected with
-`400 Bad Request`.
+`400 Bad Request`. The same happens if the target is [marked as deleted](editing-resources.md#requesting-deleted-resources).
 
 The response is a JSON-LD document containing:
 
@@ -288,6 +288,8 @@ This document can then be embedded in a JSON-LD request, using the predicate `kn
 ```
 
 Note that quotation marks and line breaks in the XML must be escaped, and that the IRI of the mapping must be provided.
+
+A text cannot link to a resource that is marked as deleted: DSP-API answers `400 Bad Request`.
 
 #### Creating a Text Value with a Custom Mapping
 
@@ -603,6 +605,10 @@ answers `400 Bad Request` and does not change the permissions either.
 To update a link, the user must have **modify permission** on the containing resource as well as on the value.
 Changing a link's target to a resource that the containing resource already links to through the same property is
 rejected with `400 Bad Request`.
+
+A link cannot be changed to a resource that is marked as deleted, and an update of a text cannot add a link to one, even if
+another text of the resource has this link: DSP-API answers `400 Bad Request`. A link that was there before its target was
+marked as deleted stays, but it cannot be changed. A text with such a link can still be edited as long as it keeps the link.
 
 To update a value and give it a custom timestamp, add `knora-api:valueCreationDate` (an
 [xsd:dateTimeStamp](https://www.w3.org/TR/xmlschema11-2/#dateTimeStamp)).
