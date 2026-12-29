@@ -522,6 +522,8 @@ final class ResourcesResponderV2(
     headerXSLTIri: Option[String],
     requestingUser: User,
   ): Task[ResourceTEIGetResponseV2] = {
+    val internalTextProperty = textProperty.toInternalSchema
+    val writtenTextProperty  = internalTextProperty.toComplexSchema
 
     /**
      * Extract the text value to be converted to TEI/XML.
@@ -530,17 +532,18 @@ final class ResourcesResponderV2(
      * @return a [[TextValueContentV2]] representing the text value to be converted to TEI/XML.
      */
     def getTextValueFromReadResource(readResource: ReadResourceV2): Task[TextValueContentV2] =
-      readResource.values.get(textProperty) match {
+      readResource.values.get(internalTextProperty) match {
         case Some(valObjs: Seq[ReadValueV2]) if valObjs.size == 1 =>
           // make sure that the property has one instance and that it is of type TextValue and that is has standoff (markup)
           valObjs.head.valueContent match {
             case textValWithStandoff: TextValueContentV2 if textValWithStandoff.standoff.nonEmpty =>
               ZIO.succeed(textValWithStandoff)
             case _ =>
-              val msg = s"$textProperty to be of type ${OntologyConstants.KnoraBase.TextValue} with standoff (markup)"
+              val msg =
+                s"$writtenTextProperty to be of type ${OntologyConstants.KnoraBase.TextValue} with standoff (markup)"
               ZIO.fail(BadRequestException(msg))
           }
-        case _ => ZIO.fail(BadRequestException(s"$textProperty is expected to occur once on $resourceIri"))
+        case _ => ZIO.fail(BadRequestException(s"$writtenTextProperty is expected to occur once on $resourceIri"))
       }
 
     /**
@@ -636,11 +639,13 @@ final class ResourcesResponderV2(
       // the ext value is expected to have standoff markup
       _ <-
         ZIO.when(bodyTextValue.standoff.isEmpty)(
-          ZIO.fail(BadRequestException(s"Property $textProperty of $resourceIri is expected to have standoff markup")),
+          ZIO.fail(
+            BadRequestException(s"Property $writtenTextProperty of $resourceIri is expected to have standoff markup"),
+          ),
         )
 
       // get all the metadata but the text property for the TEI header
-      headerResource = resource.copy(values = convertDateToGregorian(resource.values - textProperty))
+      headerResource = resource.copy(values = convertDateToGregorian(resource.values - internalTextProperty))
 
       // get the XSL transformation for the TEI header
       headerXSLT <- headerXSLTIri match {
