@@ -175,7 +175,8 @@ final class ValuesResponderV2(
              case textValueContent: TextValueContentV2 =>
                StandoffLinkTargets
                  .resourceIris(textValueContent.standoffLinkTagTargetResourceIris)
-                 .flatMap(checkResourceIris(_, grant.caller))
+                 .flatMap(deletedResourceIris(_, grant.caller))
+                 .flatMap(StandoffLinkTargets.refuseDeleted)
              case _ => ZIO.unit
            }
       _ <- grant.verify(IntegrityRules.valueAddable(resource.resourceIri, property, cardinalityInfo.cardinality))
@@ -568,9 +569,21 @@ final class ValuesResponderV2(
       _ <- checkListValue(submittedInternalValueContent, adjustedInternalPropertyInfo, Some(currentValue.valueContent))
       _ <- submittedInternalValueContent match {
              case textValueContent: TextValueContentV2 =>
-               StandoffLinkTargets
-                 .resourceIris(textValueContent.standoffLinkTagTargetResourceIris)
-                 .flatMap(checkResourceIris(_, grant.caller))
+               for {
+                 targets        <- StandoffLinkTargets.resourceIris(textValueContent.standoffLinkTagTargetResourceIris)
+                 deleted        <- deletedResourceIris(targets, grant.caller)
+                 currentTargets <- currentValue.valueContent match {
+                                     case current: TextValueContentV2 if deleted.nonEmpty =>
+                                       StandoffLinkTargets.resourceIris(
+                                         StandoffLinkTargets.withValueIri(
+                                           currentValue.valueIri.value,
+                                           current.standoffLinkTagTargetResourceIris,
+                                         ),
+                                       )
+                                     case _ => ZIO.succeed(Set.empty[ResourceIri])
+                                   }
+                 _ <- StandoffLinkTargets.refuseDeleted(deleted -- currentTargets)
+               } yield ()
              case _ => ZIO.unit
            }
 
@@ -1195,26 +1208,21 @@ final class ValuesResponderV2(
     case _ => ZIO.succeed(p)
 
   /**
-   * Given a set of resource IRIs, checks that they point to Knora resources.
-   * If not, fails with an exception.
+   * Given a set of resource IRIs, checks that they point to resources that the user may see.
+   * If not, fails with an exception. Returns the IRIs of those marked as deleted.
    *
    * @param targetResourceIris   the IRIs to be checked.
    *
    * @param requestingUser       the user making the request.
    */
-  private def checkResourceIris(targetResourceIris: Set[ResourceIri], requestingUser: User): Task[Unit] =
-    ZIO
-      .unless(targetResourceIris.isEmpty) {
-        readResources.getResourcePreviewWithDeletedResource(
-          resourceIris = targetResourceIris.toSeq,
-          targetSchema = ApiV2Complex,
-          requestingUser = requestingUser,
-        )
-      }
-      .unit
-
-  private def isDeleted(resource: ReadResourceV2): Boolean =
-    resource.resourceClassIri.toInternalSchema == SmartIris.KnoraBase.DeletedResource
+  private def deletedResourceIris(targetResourceIris: Set[ResourceIri], requestingUser: User): Task[Set[ResourceIri]] =
+    readResources
+      .getResourcePreviewWithDeletedResource(
+        resourceIris = targetResourceIris.toSeq,
+        targetSchema = ApiV2Complex,
+        requestingUser = requestingUser,
+      )
+      .map(StandoffLinkTargets.deletedAmong)
 
   /**
    * Checks that a link value points to a resource with the correct type for the link property's object class constraint.
@@ -1241,6 +1249,14 @@ final class ValuesResponderV2(
 
       // If we get a resource, we know the user has permission to view it.
       resource <- resourcePreviewResponse.toResource(linkValueContent.referredResourceIri)
+      _        <-
+        ZIO
+          .fail(
+            OntologyConstraintException(
+              s"Resource <${linkValueContent.referredResourceIri}> has been deleted and cannot be the target of property <$linkPropertyIri>",
+            ),
+          )
+          .when(StandoffLinkTargets.isDeleted(resource))
 
       // Ask the ontology responder whether the resource's class is a subclass of the link property's object class constraint.
       subClassResponse <- ontologyResponder.checkSubClassV2(
@@ -1253,10 +1269,7 @@ final class ValuesResponderV2(
         ZIO.when(!subClassResponse.isSubClass)(
           ZIO.fail(
             OntologyConstraintException(
-              if (isDeleted(resource))
-                s"Resource <${linkValueContent.referredResourceIri}> has been deleted and cannot be the target of property <$linkPropertyIri>"
-              else
-                s"Resource <${linkValueContent.referredResourceIri}> cannot be the target of property <$linkPropertyIri>, because it is not a member of class <$objectClassConstraint>",
+              s"Resource <${linkValueContent.referredResourceIri}> cannot be the target of property <$linkPropertyIri>, because it is not a member of class <$objectClassConstraint>",
             ),
           ),
         )
@@ -1385,7 +1398,7 @@ final class ValuesResponderV2(
         ZIO.when(!subClassResponse.isSubClass)(
           ZIO.fail(
             OntologyConstraintException(
-              if (isDeleted(resource))
+              if (StandoffLinkTargets.isDeleted(resource))
                 s"Resource <${regionPreview.regionIri}> has been deleted and cannot be referenced by property <$propertyIri>"
               else
                 s"Resource <${regionPreview.regionIri}> cannot be referenced by property <$propertyIri>, because it is not a member of class <$regionClass>",

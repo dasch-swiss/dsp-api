@@ -601,8 +601,8 @@ final class CreateResourceV2Handler(
 
   /**
    * Given a sequence of values to be created in a new resource, checks the targets of standoff links in text
-   * values. For each link, if the target is expected to exist, checks that it exists and that the user has
-   * permission to see it.
+   * values. For each link, if the target is expected to exist, checks that it exists, that the user has
+   * permission to see it, and that it is not marked as deleted.
    *
    * @param values               the values to be checked.
    *
@@ -626,11 +626,12 @@ final class CreateResourceV2Handler(
     for {
       linkTargets <- standoffLinkTargetsThatShouldExist
       targets     <- StandoffLinkTargets.toResourceIris(linkTargets)
-      _           <- readResources.getResourcePreviewWithDeletedResource(
-             resourceIris = targets.toSeq,
-             targetSchema = ApiV2Complex,
-             requestingUser = requestingUser,
-           )
+      previews    <- readResources.getResourcePreviewWithDeletedResource(
+                    resourceIris = targets.toSeq,
+                    targetSchema = ApiV2Complex,
+                    requestingUser = requestingUser,
+                  )
+      _ <- StandoffLinkTargets.refuseDeleted(StandoffLinkTargets.deletedAmong(previews))
     } yield ()
   }
 
