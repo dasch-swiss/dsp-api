@@ -14,17 +14,15 @@ import java.time.Instant
 
 import dsp.errors.SparqlGenerationException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.api.admin.model.Project
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -52,19 +50,19 @@ class DeleteValueQuerySpec extends ZIOSpecDefault {
     Set.empty,
   )
   private val testResourceIri    = ResourceIri.unsafeFrom("http://rdfh.ch/0001/thing1")
-  private val testPropertyIri    = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText".toSmartIri)
+  private val testPropertyIri    = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText")
   private val testValueIri       = ValueIri.unsafeFrom("http://rdfh.ch/0001/thing1/values/value1")
   private val testCurrentTime    = Instant.parse("2024-01-15T10:30:00Z")
   private val testRequestingUser = UserIri.unsafeFrom("http://rdfh.ch/users/root")
 
-  private val testLinkPropertyIri     = "http://www.knora.org/ontology/knora-base#hasStandoffLinkTo".toSmartIri
+  private val testLinkPropertyIri     = PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasStandoffLinkTo")
   private val testLinkTargetIri       = "http://rdfh.ch/0001/thing2"
   private val testNewLinkValueIri     = ValueIri.unsafeFrom("http://rdfh.ch/0001/thing1/values/newLinkValue")
   private val testNewLinkValueCreator = "http://rdfh.ch/users/systemUser"
   private val testNewLinkValuePerms   = "CR knora-admin:Creator"
 
   private def createValidLinkUpdate(
-    linkPropertyIri: SmartIri = testLinkPropertyIri,
+    linkPropertyIri: PropertyIri = testLinkPropertyIri,
     linkTargetIri: String = testLinkTargetIri,
     newLinkValueIri: ValueIri = testNewLinkValueIri,
     currentReferenceCount: Int = 2,

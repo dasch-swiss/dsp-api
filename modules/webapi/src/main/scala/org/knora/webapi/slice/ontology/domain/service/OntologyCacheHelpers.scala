@@ -17,6 +17,7 @@ import org.knora.webapi.responders.v2.ontology.OntologyHelpers
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.iri.ApiIri
 import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
 import org.knora.webapi.slice.common.iri.EntityIri
 import org.knora.webapi.slice.common.iri.EntityName
 import org.knora.webapi.slice.common.iri.OntologyIri
@@ -65,6 +66,8 @@ final case class FoundEntities(
   )
 }
 
+final case class EntityInfos(classes: Map[ClassIri, ClassInfo], properties: Map[PropertyIri, PropertyInfo])
+
 final case class OntologyCacheHelpers(ontologyCache: OntologyCache, converter: DefinitionIriConverter) {
 
   def getClassDefinitions(
@@ -109,6 +112,24 @@ final case class OntologyCacheHelpers(ontologyCache: OntologyCache, converter: D
       foundProperties = properties.flatMap(it => findProperty(it, cache).map(it -> _)).toMap
       _              <- failIfAny((classes -- foundClasses.keySet) ++ (properties -- foundProperties.keySet))
     } yield FoundEntities(foundClasses, foundProperties)
+
+  def findInfos(
+    classes: Set[ClassIri] = Set.empty,
+    properties: Set[PropertyIri] = Set.empty,
+  ): Task[EntityInfos] =
+    findEntities(classes.map(RequestedEntity.internal(_)), properties.map(RequestedEntity.internal(_))).map(found =>
+      EntityInfos(
+        found.classes.values.collect { case it: ClassInfo => it.classIri -> it }.toMap,
+        found.properties.values.collect { case it: PropertyInfo => it.propertyIri -> it }.toMap,
+      ),
+    )
+
+  def isSubClass(subClass: ClassIri, superClass: ClassRef): Task[Boolean] =
+    ontologyCache.getCacheData.flatMap(cache =>
+      ZIO
+        .fromOption(cache.classToSuperClassLookup.get(subClass))
+        .mapBoth(_ => BadRequestException(s"Class $subClass not found"), _.contains(superClass)),
+    )
 
   private def failIfAny(notFound: Set[RequestedEntity]): IO[NotFoundException, Unit] =
     ZIO

@@ -14,15 +14,14 @@ import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.GoldenTest
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.ClassIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ChangeResourceMetadataQuerySpec extends ZIOSpecDefault with GoldenTest {
@@ -45,7 +44,7 @@ class ChangeResourceMetadataQuerySpec extends ZIOSpecDefault with GoldenTest {
 
   private val testResourceIri      = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing")
   private val testResourceClassIri =
-    ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing".toSmartIri)
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
   private val testLastModificationDate = LastModificationDate.from(Instant.parse("2023-08-01T10:30:00Z"))
   private val testNewModificationDate  = LastModificationDate.from(Instant.parse("2023-08-02T15:45:00Z"))
 

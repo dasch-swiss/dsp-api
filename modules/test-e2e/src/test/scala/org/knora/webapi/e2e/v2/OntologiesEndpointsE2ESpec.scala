@@ -67,7 +67,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
       val old = this.value
       this.value = d.body.requireDatatypeValueInObject(
         KA.LastModificationDate,
-        Xsd.DateTimeStamp.toSmartIri,
+        Xsd.DateTimeStamp,
         (s, errorFun) => ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
       )
       (old, this.value)

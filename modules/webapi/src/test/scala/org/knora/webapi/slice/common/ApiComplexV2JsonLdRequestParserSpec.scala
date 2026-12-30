@@ -65,7 +65,10 @@ import org.knora.webapi.slice.admin.repo.LicenseRepo
 import org.knora.webapi.slice.admin.repo.service.*
 import org.knora.webapi.slice.api.v2.mapping.CreateStandoffMappingForm
 import org.knora.webapi.slice.common.JsonLdTestUtil.JsonLdTransformations
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoInMemory
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.standoff.service.StandoffMappingServiceFake
@@ -76,8 +79,6 @@ import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
-  private val sf = TestStringFormatter.instance
-
   private val service = ZIO.serviceWithZIO[ApiComplexV2JsonLdRequestParser]
 
   private val givenFileInfo =
@@ -185,14 +186,14 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
       checkAll(Gen.fromIterable(Seq(createIntegerValue, createLinkValue).map(_.toJsonPretty))) { json =>
         for {
           actual <- service(_.createValueV2FromJsonLd(json))
-        } yield assertTrue(actual.resourceClassIri.toString == "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing")
+        } yield assertTrue(actual.resourceClassIri.value == "http://www.knora.org/ontology/0001/anything#Thing")
       }
     },
     test("value property should be present") {
       for {
         actual <- service(_.createValueV2FromJsonLd(createIntegerValue.toJsonPretty))
       } yield assertTrue(
-        actual.propertyIri == sf.toSmartIri("http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"),
+        actual.propertyIri.value == "http://www.knora.org/ontology/0001/anything#hasInteger",
       )
     },
     test("updateValueV2fromJsonLd reports an empty text value when no permissions are given") {
@@ -890,8 +891,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
       val transformations = JsonLdTransformations.all
       checkAll(Gen.fromIterable(transformations)) { jsonLdTransform =>
         for {
-          sf <- ZIO.service[StringFormatter]
-          str = jsonLdTransform("""
+          str <- ZIO.succeed(jsonLdTransform("""
                        {
                           "@id": "http://rdfh.ch/0001/a-thing",
                           "@type": "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
@@ -900,13 +900,13 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
                             "http://api.knora.org/ontology/knora-api/v2#valueAsString":"This is English",
                             "http://api.knora.org/ontology/knora-api/v2#textValueHasLanguage":"en"
                           }
-                       }""".stripMargin)
+                       }""".stripMargin))
           value <- service(_.createValueV2FromJsonLd(str))
         } yield assertTrue(
           value == CreateValueV2(
             resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"),
-            resourceClassIri = sf.toSmartIri("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing"),
-            propertyIri = sf.toSmartIri("http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"),
+            resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
+            propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText"),
             valueContent = TextValueContentV2(
               maybeValueHasString = Some("This is English"),
               textValueType = UnformattedText,
@@ -1254,7 +1254,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     AdministrativePermissionService.layer,
     ApiComplexV2JsonLdRequestParser.layer,
     GroupService.layer,
-    IriConverter.layer,
+    TestDefinitionIris.converterLayer,
     IriService.layer,
     KnoraGroupRepoInMemory.layer,
     KnoraGroupService.layer,
@@ -1654,7 +1654,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     AdministrativePermissionService.layer,
     ApiComplexV2JsonLdRequestParser.layer,
     GroupService.layer,
-    IriConverter.layer,
+    TestDefinitionIris.converterLayer,
     IriService.layer,
     KnoraGroupRepoInMemory.layer,
     KnoraGroupService.layer,
@@ -2072,7 +2072,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     AdministrativePermissionService.layer,
     ApiComplexV2JsonLdRequestParser.layer,
     GroupService.layer,
-    IriConverter.layer,
+    TestDefinitionIris.converterLayer,
     IriService.layer,
     KnoraGroupRepoInMemory.layer,
     KnoraGroupService.layer,
@@ -2207,7 +2207,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     AdministrativePermissionService.layer,
     ApiComplexV2JsonLdRequestParser.layer,
     GroupService.layer,
-    IriConverter.layer,
+    TestDefinitionIris.converterLayer,
     IriService.layer,
     KnoraGroupRepoInMemory.layer,
     KnoraGroupService.layer,
@@ -2230,12 +2230,14 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
 
   private val valueIri = "http://rdfh.ch/0001/a-thing/values/mr9i2aUUJolv64V_9hYdTw"
 
-  private def valueRequest(valueType: String, fields: String*) =
+  private def valueRequest(valueType: String, fields: String*) = valueRequestOfType(s"ka:$valueType", fields*)
+
+  private def valueRequestOfType(valueType: String, fields: String*) =
     s"""{
        |  "@id": "http://rdfh.ch/0001/a-thing",
        |  "@type": "ex:Thing",
        |  "ex:hasValue": {
-       |    ${(Seq(s""""@id": "$valueIri"""", s""""@type": "ka:$valueType"""") ++ fields).mkString(", ")}
+       |    ${(Seq(s""""@id": "$valueIri"""", s""""@type": "$valueType"""") ++ fields).mkString(", ")}
        |  },
        |  "@context": {
        |    "ka": "http://api.knora.org/ontology/knora-api/v2#",
@@ -2371,6 +2373,26 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
         full    <- updateValue("IntValue", permissions +: metadata*)
       } yield assert(List(minimal, full))(forall(isSubtype[UpdateValuePermissionsV2](anything)))
     },
+    test("reads the type of the value in every schema when only the permissions change") {
+      val types = List("knora-api/v2#IntValue", "knora-api/simple/v2#IntValue", "knora-base#IntValue")
+      ZIO
+        .foreach(types) { path =>
+          val host = if (path.startsWith("knora-base")) "http://www.knora.org" else "http://api.knora.org"
+          service(_.updateValueV2fromJsonLd(valueRequestOfType(s"$host/ontology/$path", permissions)))
+        }
+        .map(actual =>
+          assertTrue(actual.collect { case it: UpdateValuePermissionsV2 =>
+            it.valueType
+          } == types.map(_ => KnownIris.KnoraBase.IntValue)),
+        )
+    },
+    test("refuses a type of a value that is not a class") {
+      ZIO
+        .foreach(List("http://rdfh.ch/0001/a-thing", "http://api.knora.org/ontology/knora-api/v2"))(iri =>
+          service(_.updateValueV2fromJsonLd(valueRequestOfType(iri, permissions))).either,
+        )
+        .map(actual => assertTrue(actual.forall(_.isLeft)))
+    },
     test("changes content and permissions when both are sent") {
       updateValue("IntValue", """"ka:intValueAsInt": 4""", permissions)
         .map(actual => assert(actual)(isSubtype[UpdateValueContentV2](anything)))
@@ -2383,7 +2405,7 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
       AdministrativePermissionService.layer,
       ApiComplexV2JsonLdRequestParser.layer,
       GroupService.layer,
-      IriConverter.layer,
+      TestDefinitionIris.converterLayer,
       IriService.layer,
       KnoraGroupRepoInMemory.layer,
       KnoraGroupService.layer,

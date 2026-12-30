@@ -5,8 +5,6 @@
 
 package org.knora.webapi.slice.common
 
-import eu.timepit.refined.types.string.NonEmptyString
-
 import org.knora.webapi.OntologySchema
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
@@ -16,8 +14,6 @@ import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.ontology.domain.model.OntologyName
 
 object KnoraIris {
-
-  opaque type EntityName = NonEmptyString
 
   trait KnoraIri { self =>
     def smartIri: SmartIri
@@ -41,60 +37,7 @@ object KnoraIris {
     override def hashCode(): Int = toInternalSchema.hashCode
   }
 
-  // PropertyIri and ResourceClassIri currently have the same constraint
-  // i.e. they only have to be a KnoraEntityIri (SmartIri.isKnoraEntityIri)
-  // but they are kept separate for clarity of method signatures
-
-  // Both Iris have an internal and external representation, thus we provide
-  // functions which create these from a SmartIri. `from` accepts any SmartIri. `fromApiV2Complex` only accepts
-  // SmartIris that are part of the API v2 complex schema.
-
-  final case class PropertyIri private (smartIri: SmartIri) extends KnoraIri {
-    def ontologyIri: OntologyIri                         = OntologyIri.unsafeFrom(smartIri.getOntologyFromEntity)
-    def toDefinitionIri: Either[String, iri.PropertyIri] = iri.PropertyIri.from(toInternalSchema.toString)
-    def fromLinkValuePropToLinkProp: PropertyIri         = PropertyIri.unsafeFrom(smartIri.fromLinkValuePropToLinkProp)
-    def fromLinkPropToLinkValueProp: PropertyIri         = PropertyIri.unsafeFrom(smartIri.fromLinkPropToLinkValueProp)
-
-    override def equals(other: Any): Boolean = super.equals(other)
-    override def hashCode(): Int             = super.hashCode()
-  }
-
-  object PropertyIri {
-
-    def unsafeFrom(iri: SmartIri): PropertyIri = from(iri).fold(e => throw IllegalArgumentException(e), identity)
-
-    def fromApiV2Complex(iri: SmartIri): Either[String, PropertyIri] =
-      if iri.isApiV2ComplexSchema then from(iri)
-      else Left(s"Not an API v2 complex IRI ${iri.toString}")
-
-    def from(iri: SmartIri): Either[String, PropertyIri] = Right(PropertyIri(iri))
-  }
-
-  final case class ResourceClassIri private (smartIri: SmartIri) extends KnoraIri {
-    def ontologyIri: OntologyIri = OntologyIri.unsafeFrom(smartIri.getOntologyFromEntity)
-    def name: String             = smartIri.getEntityName
-
-    override def equals(other: Any): Boolean = super.equals(other)
-    override def hashCode(): Int             = super.hashCode()
-  }
-
-  object ResourceClassIri {
-    def unsafeFrom(iri: String)(using sf: StringFormatter): ResourceClassIri = unsafeFrom(sf.toSmartIri(iri))
-    def unsafeFrom(iri: SmartIri): ResourceClassIri                          = from(iri).fold(e => throw IllegalArgumentException(e), identity)
-
-    def fromApiV2Complex(iri: SmartIri): Either[String, ResourceClassIri] =
-      if iri.isApiV2ComplexSchema then from(iri)
-      else Left(s"Not an API v2 complex IRI ${iri.toString}")
-
-    def from(iri: SmartIri): Either[String, ResourceClassIri] = Right(ResourceClassIri(iri))
-  }
-
   final case class OntologyIri private (smartIri: SmartIri) extends KnoraIri { self =>
-    def makeEntityIri(name: String): SmartIri     = smartIri.makeEntityIri(name)
-    def makeClass(name: String): ResourceClassIri =
-      ResourceClassIri.unsafeFrom(self.makeEntityIri(name))
-    def makeProperty(name: String): PropertyIri =
-      PropertyIri.unsafeFrom(self.makeEntityIri(name))
     def ontologyName: OntologyName = smartIri.getOntologyName
     def isInternal: Boolean        = ontologyName.isInternal
     def isExternal: Boolean        = !isInternal

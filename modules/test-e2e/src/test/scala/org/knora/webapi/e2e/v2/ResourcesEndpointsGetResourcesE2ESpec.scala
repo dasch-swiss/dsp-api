@@ -18,7 +18,6 @@ import org.knora.webapi.e2e.v2.ResourcesRouteV2E2ESpec.reiseInsHeiligeLandIri
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.rdf.RdfModel
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.testservices.RequestsUpdates.addAcceptHeaderRdfXml
 import org.knora.webapi.testservices.RequestsUpdates.addAcceptHeaderTurtle
@@ -47,21 +46,21 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
   private val instanceChecker: InstanceChecker = InstanceChecker.make
 
   private val thingResourceClassIri =
-    ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)
+    "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri
   private val thingSimpleResourceClassIri =
-    ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri)
+    "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri
 
   private val bookResourceClassIri =
-    ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri)
+    "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri
   private val bookSimpleResourceClassIri =
-    ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri)
+    "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri
 
   private val getV2ResourcesSuite = suite("GET /v2/resources")(
     test("for the book 'Reise ins Heilige Land' using the complex schema in JSON-LD") {
       for {
         actual   <- TestApiClient.getJsonLd(uri"/v2/resources/$reiseInsHeiligeLandIri").flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "BookReiseInsHeiligeLand.jsonld")
-        _        <- instanceChecker.check(actual, bookResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, bookResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test("for the book 'Reise ins Heilige Land' using the complex schema in Turtle") {
@@ -86,7 +85,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
                     .getAsString(uri"/v2/resources/$reiseInsHeiligeLandIri", addSimpleSchemaQueryParam)
                     .flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "BookReiseInsHeiligeLandSimple.jsonld")
-        _        <- instanceChecker.check(actual, bookSimpleResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, bookSimpleResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test(
@@ -98,7 +97,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
             .getAsString(uri"/v2/resources/$reiseInsHeiligeLandIri", addSimpleSchemaHeader)
             .flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "BookReiseInsHeiligeLandSimple.jsonld")
-        _        <- instanceChecker.check(actual, bookSimpleResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, bookSimpleResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test(
@@ -129,7 +128,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
       for {
         actual   <- TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri").flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "ThingWithBCEDate.jsonld")
-        _        <- instanceChecker.check(actual, thingResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, thingResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test(
@@ -141,7 +140,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
       for {
         actual   <- TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri").flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "ThingWithBCEDate2.jsonld")
-        _        <- instanceChecker.check(actual, thingResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, thingResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test(s"for a resource with a list value using the complex schema in JSON-LD") {
@@ -149,7 +148,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
       for {
         actual   <- TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri").flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "ThingWithListValue.jsonld")
-        _        <- instanceChecker.check(actual, thingResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, thingResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test(
@@ -170,7 +169,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
       for {
         actual   <- TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri").flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "ThingWithLinkComplex.jsonld")
-        _        <- instanceChecker.check(actual, thingResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, thingResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test("for a resource with a link using the simple schema (header) in JSON-LD") {
@@ -180,7 +179,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
                     .getAsString(uri"/v2/resources/$resourceIri", addSimpleSchemaHeader)
                     .flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "ThingWithLinkSimple.jsonld")
-        _        <- instanceChecker.check(actual, thingSimpleResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, thingSimpleResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test("for a resource with a Text language using the complex schema in JSON-LD") {
@@ -188,7 +187,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
       for {
         actual   <- TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri").flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "ThingWithTextLangComplex.jsonld")
-        _        <- instanceChecker.check(actual, thingResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, thingResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test("for a resource with a Text language using the simple schema (header) in JSON-LD") {
@@ -198,7 +197,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
                     .getAsString(uri"/v2/resources/$resourceIri", addSimpleSchemaHeader)
                     .flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "ThingWithTextLangSimple.jsonld")
-        _        <- instanceChecker.check(actual, thingSimpleResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, thingSimpleResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test(
@@ -208,7 +207,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
       for {
         actual   <- TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri").flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "Testding.jsonld")
-        _        <- instanceChecker.check(actual, thingResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, thingResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test(
@@ -218,7 +217,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
       for {
         actual   <- TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri").flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "ThingWithPicture.jsonld")
-        _        <- instanceChecker.check(actual, thingResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, thingResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test(
@@ -228,7 +227,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
       for {
         actual   <- TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri").flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "ThingWithOneHiddenResource.jsonld")
-        _        <- instanceChecker.check(actual, thingResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, thingResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test(
@@ -238,7 +237,7 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
       for {
         actual   <- TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri").flatMap(_.assert200)
         expected <- TestDataFileUtil.readTestData("resourcesR2RV2", "ThingWithOneDeletedResource.jsonld")
-        _        <- instanceChecker.check(actual, thingResourceClassIri.smartIri)
+        _        <- instanceChecker.check(actual, thingResourceClassIri)
       } yield assertTrue(RdfModel.fromJsonLD(actual) == RdfModel.fromJsonLD(expected))
     },
     test(

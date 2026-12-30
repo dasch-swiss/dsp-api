@@ -94,9 +94,9 @@ object ChangeLinkTargetQuery {
     } yield {
       val dataGraph         = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
       val linkSource        = Iri.unsafeFrom(linkSourceIri.value)
-      val linkProperty      = Iri.unsafeFrom(linkUpdateForCurrentLink.linkPropertyIri.toInternalSchema.toIri)
+      val linkProperty      = Iri.unsafeFrom(linkUpdateForCurrentLink.linkPropertyIri.value)
       val linkValueProperty =
-        Iri.unsafeFrom(linkUpdateForCurrentLink.linkPropertyIri.toInternalSchema.toIri + "Value")
+        Iri.unsafeFrom(linkUpdateForCurrentLink.linkPropertyIri.toLinkValueProperty.value)
       val linkTargetForCurrentLink   = Iri.unsafeFrom(linkUpdateForCurrentLink.linkTargetIri)
       val linkTargetForNewLink       = Iri.unsafeFrom(linkUpdateForNewLink.linkTargetIri)
       val newLinkValueForCurrentLink = Iri.unsafeFrom(linkUpdateForCurrentLink.newLinkValueIri.value)

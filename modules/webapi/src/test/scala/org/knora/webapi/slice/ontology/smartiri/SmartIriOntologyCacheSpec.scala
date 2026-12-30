@@ -33,13 +33,13 @@ class SmartIriOntologyCacheSpec extends ZIOSpecDefault {
   private val view = ZIO.serviceWithZIO[SmartIriOntologyCache](_.getCacheData)
 
   override val spec: Spec[Any, Throwable] = suite("SmartIriOntologyCache")(
-    test("holds the same classes under their SmartIri and their ClassIri") {
+    test("holds the classes of an ontology under their SmartIri") {
       for {
         _    <- OntologyCacheFake.set(data)
         seen <- view
+        iri   = formatter.toSmartIri(thing.value)
       } yield assertTrue(
-        seen.classes(thing).entityInfoContent.classIri == formatter.toSmartIri(thing.value),
-        seen.ontologies(formatter.toSmartIri(ontologyIri.value)).classes.values.toSeq == seen.classes.values.toSeq,
+        seen.ontologies(formatter.toSmartIri(ontologyIri.value)).classes(iri).entityInfoContent.classIri == iri,
       )
     },
     test("converts the cache once, until the cache changes") {

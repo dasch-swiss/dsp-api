@@ -17,7 +17,6 @@ import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.OntologyConstants.*
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
@@ -455,7 +454,7 @@ object ReadResourceV2 {
  */
 case class CreateValueInNewResourceV2(
   valueContent: ValueContentV2,
-  customValueIri: Option[SmartIri] = None,
+  customValueIri: Option[ValueIri] = None,
   customValueUUID: Option[UUID] = None,
   customValueCreationDate: Option[Instant] = None,
   permissions: Option[String] = None,
@@ -475,29 +474,15 @@ case class CreateValueInNewResourceV2(
  */
 case class CreateResourceV2(
   resourceIri: Option[ResourceIri],
-  resourceClassIri: SmartIri,
+  resourceClassIri: ClassIri,
   label: String,
-  values: Map[SmartIri, Seq[CreateValueInNewResourceV2]],
+  values: Map[PropertyIri, Seq[CreateValueInNewResourceV2]],
   projectADM: Project,
   permissions: Option[String] = None,
   creationDate: Option[Instant] = None,
   resourceAuthorship: Seq[Authorship] = Seq.empty,
 ) {
   lazy val flatValues: Iterable[CreateValueInNewResourceV2] = values.values.flatten
-
-  /**
-   * Converts this [[CreateResourceV2]] to the specified ontology schema.
-   *
-   * @param targetSchema the target ontology schema.
-   * @return a copy of this [[CreateResourceV2]] in the specified ontology schema.
-   */
-  def toOntologySchema(targetSchema: OntologySchema): CreateResourceV2 =
-    copy(
-      resourceClassIri = resourceClassIri.toOntologySchema(targetSchema),
-      values = values.map { case (propertyIri, valuesToCreate) =>
-        propertyIri.toOntologySchema(targetSchema) -> valuesToCreate
-      },
-    )
 }
 
 /**
@@ -525,7 +510,7 @@ case class CreateResourceRequestV2(
  */
 case class UpdateResourceMetadataRequestV2(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
+  resourceClassIri: ClassIri,
   maybeLastModificationDate: Option[Instant] = None,
   maybeLabel: Option[String] = None,
   maybePermissions: Option[String] = None,
@@ -545,7 +530,7 @@ case class UpdateResourceMetadataRequestV2(
  */
 case class UpdateResourceMetadataResponseV2(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
+  resourceClassIri: ClassIri,
   lastModificationDate: Instant,
   maybeLabel: Option[String] = None,
   maybePermissions: Option[String] = None,
@@ -603,7 +588,9 @@ case class UpdateResourceMetadataResponseV2(
     val resourceIri_resourceClassIri_map =
       Map(
         KnoraApiV2Complex.ResourceIri      -> JsonLDString(resourceIri.value),
-        KnoraApiV2Complex.ResourceClassIri -> JsonLDString(resourceClassIri.toString),
+        KnoraApiV2Complex.ResourceClassIri -> JsonLDString(
+          DefinitionIriConverter.of(appConfig).write(resourceClassIri, ApiV2Complex).value,
+        ),
       )
 
     val body = JsonLDObject(
@@ -626,7 +613,7 @@ case class UpdateResourceMetadataResponseV2(
  */
 case class UpdateResourceAuthorshipRequestV2(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
+  resourceClassIri: ClassIri,
   resourceAuthorship: Seq[Authorship],
   maybeLastModificationDate: Option[Instant] = None,
   maybeNewModificationDate: Option[Instant] = None,
@@ -642,7 +629,7 @@ case class UpdateResourceAuthorshipRequestV2(
  */
 case class UpdateResourceAuthorshipResponseV2(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
+  resourceClassIri: ClassIri,
   lastModificationDate: Instant,
   resourceAuthorship: Seq[Authorship],
 ) extends KnoraJsonLDResponseV2 {
@@ -669,8 +656,10 @@ case class UpdateResourceAuthorshipResponseV2(
 
     val body = JsonLDObject(
       Map(
-        KnoraApiV2Complex.ResourceIri          -> JsonLDString(resourceIri.value),
-        KnoraApiV2Complex.ResourceClassIri     -> JsonLDString(resourceClassIri.toString),
+        KnoraApiV2Complex.ResourceIri      -> JsonLDString(resourceIri.value),
+        KnoraApiV2Complex.ResourceClassIri -> JsonLDString(
+          DefinitionIriConverter.of(appConfig).write(resourceClassIri, ApiV2Complex).value,
+        ),
         KnoraApiV2Complex.LastModificationDate -> JsonLDUtil.datatypeValueToJsonLDObject(
           value = lastModificationDate.toString,
           datatype = Xsd.DateTimeStamp,
@@ -698,7 +687,7 @@ case class UpdateResourceAuthorshipResponseV2(
  */
 case class DeleteOrEraseResourceRequestV2(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
+  resourceClassIri: ClassIri,
   maybeDeleteComment: Option[String] = None,
   maybeDeleteDate: Option[Instant] = None,
   maybeLastModificationDate: Option[Instant] = None,
@@ -716,7 +705,7 @@ case class DeleteOrEraseResourceRequestV2(
  */
 case class EraseResourceRequestV2(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
+  resourceClassIri: ClassIri,
   maybeLastModificationDate: Option[Instant] = None,
   apiRequestID: UUID,
 )

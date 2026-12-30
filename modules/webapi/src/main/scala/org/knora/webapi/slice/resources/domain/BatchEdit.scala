@@ -5,9 +5,9 @@
 
 package org.knora.webapi.slice.resources.domain
 
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 /** One planned write of a bulk edit, applied by [[org.knora.webapi.slice.resources.service.BatchEditService]]. */
 enum BatchEdit {

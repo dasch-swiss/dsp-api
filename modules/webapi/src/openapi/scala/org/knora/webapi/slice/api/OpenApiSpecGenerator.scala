@@ -71,9 +71,7 @@ import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.LiftDescriptionPropertyService
 import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
-import org.knora.webapi.slice.ontology.domain.service.SmartIriBridge
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.domain.ResourceInfoRepo
 import org.knora.webapi.slice.resources.repo.service.ResourcesRepo
 import org.knora.webapi.slice.resources.service.LinksToErasedResourcesService
@@ -207,8 +205,6 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         stubLayer[OntologyRepo],
         stubLayer[OntologyResponderV2],
         stubLayer[RequestIris],
-        stubLayer[SmartIriBridge],
-        stubLayer[SmartIriOntologyRepo],
         StringFormatter.live,
         ArkUrls.layer,
         stubLayer[StandoffResponderV2],

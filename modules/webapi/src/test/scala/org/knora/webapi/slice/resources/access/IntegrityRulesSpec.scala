@@ -11,13 +11,10 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.valuemessages.DeletionInfo
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.*
 import org.knora.webapi.slice.resources.access.AccessFixtures.*
@@ -25,9 +22,7 @@ import org.knora.webapi.slice.resources.access.AccessFixtures.*
 @RunWith(classOf[DspZTestJUnitRunner])
 class IntegrityRulesSpec extends ZIOSpecDefault {
 
-  private given StringFormatter = TestStringFormatter.instance
-
-  private val property = PropertyIri.unsafeFrom(hasInteger.value.toSmartIri)
+  private val property = hasInteger
   private val hidden   = intValue("hidden", "CR knora-admin:Creator")
   private val visible  = intValue("visible", "V knora-admin:ProjectMember")
 
@@ -49,7 +44,7 @@ class IntegrityRulesSpec extends ZIOSpecDefault {
       new Unfiltered(Some(resource(Map(hasInteger -> values)))),
     )
 
-  private val hasOtherThingValueProperty = PropertyIri.unsafeFrom(hasOtherThingValue.value.toSmartIri)
+  private val hasOtherThingValueProperty = hasOtherThingValue
   private val target                     = ResourceIri.unsafeFrom("http://rdfh.ch/0001/link-target")
 
   private def duplicate(values: ReadValueV2*) =
@@ -57,7 +52,23 @@ class IntegrityRulesSpec extends ZIOSpecDefault {
       new Unfiltered(Some(resource(Map(hasOtherThingValue -> values)))),
     )
 
-  val spec: Spec[Any, Any] = suite("IntegrityRules")(valueRemovableSuite, valueAddableSuite, noDuplicateLinkSuite)
+  val spec: Spec[Any, Any] =
+    suite("IntegrityRules")(valueRemovableSuite, valueAddableSuite, noDuplicateLinkSuite, messageSuite)
+
+  private def messageSuite = suite("toException")(
+    test("names the property as the client sent it") {
+      val violations = List(
+        IntegrityViolation.CardinalityViolated(resourceIri, property),
+        IntegrityViolation.ValueSetMismatch(resourceIri, property),
+        IntegrityViolation.DuplicateLink(resourceIri, property, target),
+      )
+      assertTrue(
+        violations
+          .map(_.toException(TestDefinitionIris.converter).getMessage)
+          .forall(_.contains("property <http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger>")),
+      )
+    },
+  )
 
   private def noDuplicateLinkSuite = suite("noDuplicateLink")(
     test("refuses a second link to the same target, counting links the caller cannot see") {

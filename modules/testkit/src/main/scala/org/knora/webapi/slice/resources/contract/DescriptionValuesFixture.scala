@@ -6,12 +6,11 @@
 package org.knora.webapi.slice.resources.contract
 
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 /** What a seeded value holds. */
 enum SeedText {
@@ -27,7 +26,7 @@ enum SeedVersion {
   case EarlierOf(current: ValueIri)
 }
 
-final case class SeedResource(iri: ResourceIri, resourceClass: ResourceClassIri)
+final case class SeedResource(iri: ResourceIri, resourceClass: ClassIri)
 
 /** A value of `property` on `resource`; an earlier version carries the property of its chain. */
 final case class SeedValue(
@@ -48,7 +47,7 @@ final case class SeedValue(
 final case class DescriptionValuesFixture(
   shortcode: Shortcode,
   property: PropertyIri,
-  checkedClass: ResourceClassIri,
+  checkedClass: ClassIri,
   resources: Seq[SeedResource],
   values: Seq[SeedValue],
 ) {
@@ -88,14 +87,12 @@ object DescriptionValuesFixture {
   def standard(
     shortcode: Shortcode,
     property: PropertyIri,
-    checkedClass: ResourceClassIri,
-    otherClass: ResourceClassIri,
-  )(using
-    sf: StringFormatter,
+    checkedClass: ClassIri,
+    otherClass: ClassIri,
   ): DescriptionValuesFixture = {
     def resource(n: Int)      = ResourceIri.unsafeFrom(s"http://rdfh.ch/${shortcode.value}/res$n")
     def value(r: Int, n: Int) = ValueIri.unsafeFrom(s"http://rdfh.ch/${shortcode.value}/res$r/values/v$n")
-    val description           = PropertyIri.unsafeFrom(sf.toSmartIri(HasDescription))
+    val description           = PropertyIri.unsafeFrom(HasDescription)
     def v(
       r: Int,
       n: Int,

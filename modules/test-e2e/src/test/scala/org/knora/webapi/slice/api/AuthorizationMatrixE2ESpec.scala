@@ -20,7 +20,6 @@ import java.nio.file.Paths
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.OntologyConstants.Rdfs
 import org.knora.webapi.messages.OntologyConstants.Xsd
@@ -591,7 +590,7 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
     } yield OntologyFixture(name, iri, lastModificationOf(doc))
 
   private def lastModificationOf(doc: JsonLDDocument): String =
-    doc.body.requireDatatypeValueInObject(KA.LastModificationDate, Xsd.DateTimeStamp.toSmartIri, (value, _) => value)
+    doc.body.requireDatatypeValueInObject(KA.LastModificationDate, Xsd.DateTimeStamp, (value, _) => value)
 
   private def ontologyExists(name: String): RIO[env, String] =
     TestApiClient

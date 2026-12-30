@@ -12,13 +12,9 @@ import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.ontology.api.ApiDefinitionMaker
 import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
-import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
 import org.knora.webapi.slice.ontology.domain.service.SmartIriBridge
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
-import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
-import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
 import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyCache
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 
 object TestDefinitionIris {
 
@@ -32,16 +28,6 @@ object TestDefinitionIris {
     ZLayer.succeed(converter) ++ ZLayer.succeed(bridge) ++ ZLayer.succeed(requestIris) ++
       (ZLayer.succeed(converter) >>> ApiDefinitionMaker.layer)
 
-  val smartIriViewLayer: URLayer[
-    OntologyCache,
-    SmartIriOntologyCache & SmartIriOntologyRepo & SmartIriEntityInfoService,
-  ] =
-    ZLayer.makeSome[OntologyCache, SmartIriOntologyCache & SmartIriOntologyRepo & SmartIriEntityInfoService](
-      converterLayer,
-      OntologyCacheHelpers.layer,
-      OntologyRepoLive.layer,
-      SmartIriEntityInfoService.layer,
-      SmartIriOntologyCache.layer,
-      SmartIriOntologyRepo.layer,
-    )
+  val smartIriViewLayer: URLayer[OntologyCache, SmartIriOntologyCache] =
+    ZLayer.makeSome[OntologyCache, SmartIriOntologyCache](converterLayer, SmartIriOntologyCache.layer)
 }

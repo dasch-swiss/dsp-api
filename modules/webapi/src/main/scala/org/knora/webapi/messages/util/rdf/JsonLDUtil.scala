@@ -11,6 +11,7 @@ import jakarta.json.*
 import jakarta.json.stream.JsonGenerator
 import org.apache.commons.lang3.builder.HashCodeBuilder
 import zio.IO
+import zio.Task
 import zio.ZIO
 
 import java.io.StringReader
@@ -35,7 +36,7 @@ import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.common.domain.LanguageCode
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.DataIri
 import org.knora.webapi.util.WithAsIs
 
 /*
@@ -498,11 +499,11 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
    * @tparam T the type returned by the validation function.
    * @return the return value of the validation function.
    */
-  private def toDatatypeValueLiteral[T](expectedDatatype: SmartIri, validationFun: (String, => Nothing) => T): T =
+  private def toDatatypeValueLiteral[T](expectedDatatype: IRI, validationFun: (String, => Nothing) => T): T =
     if (isDatatypeValue) {
       val datatype: IRI = getRequiredString(JsonLDKeywords.TYPE).fold(msg => throw BadRequestException(msg), identity)
 
-      if (datatype != expectedDatatype.toString) {
+      if (datatype != expectedDatatype) {
         throw BadRequestException(s"Expected datatype value of type <$expectedDatatype>, found <$datatype>")
       }
 
@@ -665,7 +666,7 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
    */
   def requireDatatypeValueInObject[T](
     key: String,
-    expectedDatatype: SmartIri,
+    expectedDatatype: IRI,
     validationFun: (String, => Nothing) => T,
   ): T =
     getRequiredObject(key)
@@ -688,7 +689,7 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
    */
   def maybeDatatypeValueInObject[T](
     key: String,
-    expectedDatatype: SmartIri,
+    expectedDatatype: IRI,
     validationFun: (String, => Nothing) => T,
   ): Option[T] =
     getObject(key)
@@ -707,13 +708,13 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
    *         Fails if the found object is not of the expected data type.
    *         Fails if the found object is does not contain a value.
    */
-  def getDataTypeValueInObject(key: String, expectedDataType: SmartIri): IO[String, Option[String]] = {
-    def getDataTypeValueStringValue(expectedType: SmartIri, obj: JsonLDObject): IO[String, String] =
+  def getDataTypeValueInObject(key: String, expectedDataType: IRI): IO[String, Option[String]] = {
+    def getDataTypeValueStringValue(expectedType: IRI, obj: JsonLDObject): IO[String, String] =
       if (obj.isDatatypeValue) {
         for {
           _ <- ZIO
                  .fromEither(obj.getRequiredString(JsonLDKeywords.TYPE))
-                 .filterOrElseWith(_ == expectedType.toString)(actualType =>
+                 .filterOrElseWith(_ == expectedType)(actualType =>
                    ZIO.fail(s"Expected data type '$expectedType', found data type '$actualType'"),
                  )
           value <- ZIO.fromEither(obj.getRequiredString(JsonLDKeywords.VALUE))
@@ -788,63 +789,25 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
 
   override def compare(that: JsonLDValue): Int = 0
 
-  def getIdValueAsKnoraDataIri: ZIO[StringFormatter, String, Option[SmartIri]] =
-    ZIO.fromEither(getString(JsonLDKeywords.ID)).flatMap {
-      case Some(str) =>
-        ZIO.serviceWithZIO[StringFormatter] { sf =>
-          ZIO
-            .attempt(sf.toSmartIri(str))
-            .mapError(_.getMessage)
-            .filterOrFail(_.isKnoraDataIri)(s"Invalid Knora data IRI: $str")
-            .map(Some(_))
-        }
-      case None => ZIO.none
-    }
+  def getIdValueAsKnoraDataIri: IO[String, Option[DataIri]] =
+    ZIO
+      .fromEither(getString(JsonLDKeywords.ID))
+      .flatMap(
+        ZIO.foreach(_)(str =>
+          for {
+            _   <- ZIO.fromEither(Iri.validateAndEscapeIri(str).toEither).orElseFail(s"Couldn't parse IRI: $str")
+            iri <- ZIO.fromEither(DataIri.from(str)).orElseFail(s"Invalid Knora data IRI: $str")
+          } yield iri,
+        ),
+      )
 
-  def getRequiredIdValueAsKnoraDataIri: ZIO[StringFormatter, String, SmartIri] =
+  def getRequiredIdValueAsKnoraDataIri: IO[String, DataIri] =
     getIdValueAsKnoraDataIri.someOrFail(s"No ${JsonLDKeywords.ID} provided")
 
   def getUuid(key: String): IO[String, Option[UUID]] =
     ZIO.fromEither(getString(key)).flatMap {
       case Some(str) => ZIO.fromTry(UuidUtil.base64Decode(str)).mapBoth(_ => s"Invalid $key: $str", Some(_))
       case None      => ZIO.none
-    }
-
-  def getRequiredTypeAsKnoraApiV2ComplexTypeIri: ZIO[IriConverter, String, SmartIri] =
-    ZIO.fromEither(getString(JsonLDKeywords.TYPE)).flatMap {
-      case Some(str) =>
-        ZIO
-          .serviceWithZIO[IriConverter](_.asSmartIri(str))
-          .mapError(_.getMessage)
-          .filterOrFail(iri => iri.isKnoraEntityIri && iri.isApiV2ComplexSchema)(
-            s"Invalid Knora API v2 complex type IRI: $str",
-          )
-      case None => ZIO.fail(s"No ${JsonLDKeywords.TYPE} provided")
-    }
-
-  def getRequiredResourcePropertyApiV2ComplexValue: ZIO[IriConverter, String, (SmartIri, JsonLDObject)] =
-    ZIO.serviceWithZIO[IriConverter] { c =>
-      val resourceProps: Map[IRI, JsonLDValue] = value - JsonLDKeywords.ID - JsonLDKeywords.TYPE
-      resourceProps match {
-        case _ if resourceProps.isEmpty  => ZIO.fail("No value submitted")
-        case _ if resourceProps.size > 1 => ZIO.fail(s"Only one value can be submitted per request using this route")
-        case singleProp                  =>
-          singleProp.head match {
-            case (key: IRI, jsonLDValue: JsonLDValue) =>
-              for {
-                propertySmartIri <-
-                  c.asSmartIri(key)
-                    .orElseFail(s"Invalid property IRI: $key")
-                    .filterOrElseWith(it => it.isKnoraEntityIri && it.isApiV2ComplexSchema)(it =>
-                      ZIO.fail(s"Invalid Knora API v2 complex property IRI: $it"),
-                    )
-                value <- jsonLDValue match {
-                           case obj: JsonLDObject => ZIO.succeed(propertySmartIri -> obj)
-                           case _                 => ZIO.fail(s"Invalid value for $propertySmartIri")
-                         }
-              } yield value
-          }
-      }
     }
 }
 
@@ -1585,7 +1548,7 @@ object JsonLDUtil {
    *         [[None]] if the comment is not present.
    *         Fails with a [[BadRequestException]] if the comment is present but invalid.
    */
-  def getComment(jsonLDObject: JsonLDObject): ZIO[StringFormatter, Throwable, Option[String]] = {
+  def getComment(jsonLDObject: JsonLDObject): Task[Option[String]] = {
     val key = ValueHasComment
     ZIO
       .fromEither(jsonLDObject.getString(key))

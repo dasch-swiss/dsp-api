@@ -72,6 +72,7 @@ object KnownIris {
     val HasLinkToValue: PropertyIri           = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasLinkToValue)
     val HasStandoffLinkTo: PropertyIri        = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasStandoffLinkTo)
     val HasStandoffLinkToValue: PropertyIri   = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasStandoffLinkToValue)
+    val Region: ClassIri                      = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.Region)
     val RegionPreviewValue: ClassIri          = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.RegionPreviewValue)
     val HasRootNode: PropertyIri              = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasRootNode)
     val HasSubListNode: PropertyIri           = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasSubListNode)

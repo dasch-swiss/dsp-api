@@ -6,14 +6,16 @@
 package org.knora.webapi.slice.search.repo
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 
 object GetResourceWithSpecifiedPropertiesGravsearchQuery {
 
-  def build(resourceIri: ResourceIri, propertyIris: Seq[PropertyIri]): String = {
+  def build(resourceIri: ResourceIri, propertyIris: Seq[PropertyIri], converter: DefinitionIriConverter): String = {
     val propertyPatterns = propertyIris.zipWithIndex.map { (propertyIri, index) =>
-      sparql"?resource ${Iri.unsafeFrom(propertyIri.toComplexSchema.toIri)} ${Variable(s"propertyObj$index")} ."
+      sparql"?resource ${Iri.unsafeFrom(converter.write(propertyIri, ApiV2Complex).value)} ${Variable(s"propertyObj$index")} ."
     }
 
     sparql"""|PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>

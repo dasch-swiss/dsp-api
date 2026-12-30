@@ -9,11 +9,11 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GetResourceWithSpecifiedPropertiesGravsearchQuerySpec extends ZIOSpecDefault {
@@ -22,13 +22,14 @@ class GetResourceWithSpecifiedPropertiesGravsearchQuerySpec extends ZIOSpecDefau
 
   private val resourceIri  = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing")
   private val propertyIris = Seq(
-    PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasStillImageFileValue".toSmartIri),
-    PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasStandoffLinkTo".toSmartIri),
+    PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasStillImageFileValue"),
+    PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasStandoffLinkTo"),
   )
 
   override val spec: Spec[Any, Nothing] = suite("GetResourceWithSpecifiedPropertiesGravsearchQuery")(
     test("writes internal property IRIs in the API v2 complex schema, because Gravsearch parses the query") {
-      val actual = GetResourceWithSpecifiedPropertiesGravsearchQuery.build(resourceIri, propertyIris)
+      val actual =
+        GetResourceWithSpecifiedPropertiesGravsearchQuery.build(resourceIri, propertyIris, TestDefinitionIris.converter)
       assertTrue(
         actual ==
           """|PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
@@ -50,7 +51,8 @@ class GetResourceWithSpecifiedPropertiesGravsearchQuerySpec extends ZIOSpecDefau
       )
     },
     test("build should produce the expected Gravsearch CONSTRUCT query with no properties") {
-      val actual = GetResourceWithSpecifiedPropertiesGravsearchQuery.build(resourceIri, Seq.empty)
+      val actual =
+        GetResourceWithSpecifiedPropertiesGravsearchQuery.build(resourceIri, Seq.empty, TestDefinitionIris.converter)
       assertTrue(
         actual ==
           """|PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
@@ -65,9 +67,13 @@ class GetResourceWithSpecifiedPropertiesGravsearchQuerySpec extends ZIOSpecDefau
     },
     test("build should produce the expected Gravsearch CONSTRUCT query with a single property") {
       val singlePropertyIri = Seq(
-        PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasStillImageFileValue".toSmartIri),
+        PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasStillImageFileValue"),
       )
-      val actual = GetResourceWithSpecifiedPropertiesGravsearchQuery.build(resourceIri, singlePropertyIri)
+      val actual = GetResourceWithSpecifiedPropertiesGravsearchQuery.build(
+        resourceIri,
+        singlePropertyIri,
+        TestDefinitionIris.converter,
+      )
       assertTrue(
         actual ==
           """|PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>

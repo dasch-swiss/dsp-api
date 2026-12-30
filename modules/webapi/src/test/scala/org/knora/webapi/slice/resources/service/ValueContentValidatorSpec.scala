@@ -18,6 +18,8 @@ import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.admin.domain.service.LegalInfoService
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ValueContentValidatorSpec extends ZIOSpecDefault {
@@ -55,8 +57,8 @@ class ValueContentValidatorSpec extends ZIOSpecDefault {
     validator.validate(
       CreateValueV2(
         resourceIri = ResourceIri.unsafeFrom(sameProject),
-        resourceClassIri = sf.toSmartIri("http://api.knora.org/ontology/knora-api/v2#Resource"),
-        propertyIri = sf.toSmartIri("http://api.knora.org/ontology/knora-api/v2#hasText"),
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#Resource"),
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText"),
         valueContent = value,
       ),
     )

@@ -11,7 +11,7 @@ import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.api.v3.resources.BatchChangeStatus.*
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.resources.domain.BatchEdit
 import org.knora.webapi.slice.resources.domain.BatchEditFailure
 import org.knora.webapi.slice.resources.domain.BatchEditOutcome
@@ -21,7 +21,7 @@ import org.knora.webapi.slice.resources.service.BatchEditService
  * Parses the changes of a batch request and reports a result per change. A change that does not parse is `invalid`
  * and is not applied; the others go to [[BatchEditService]] in their order.
  */
-final class BatchChangesRestService(service: BatchEditService, iriConverter: IriConverter) {
+final class BatchChangesRestService(service: BatchEditService, requestIris: RequestIris) {
 
   def applyBatch(user: User)(request: BatchChangesRequest): UIO[BatchChangesResponse] =
     for {
@@ -65,7 +65,7 @@ final class BatchChangesRestService(service: BatchEditService, iriConverter: Iri
                 case (None, Some(property), Some(newValue))
                     if !(change.expectEmpty.contains(true) && (change.value.isDefined || change.expected.isDefined)) =>
                   for {
-                    propertyIri <- iriConverter.asPropertyIriApiV2Complex(property)
+                    propertyIri <- ZIO.fromEither(requestIris.complexProperty(property))
                     valueIri    <- ZIO.foreach(change.value)(v => ZIO.fromEither(ValueIri.from(v)))
                   } yield BatchEdit.SetValue(
                     resource,

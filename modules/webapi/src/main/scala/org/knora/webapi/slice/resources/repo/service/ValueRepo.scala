@@ -15,12 +15,12 @@ import scala.language.implicitConversions
 import dsp.errors.BadRequestException
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.v2.responder.valuemessages.ValueContentV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.jena.JenaConversions.given_Conversion_String_Property
 import org.knora.webapi.slice.common.jena.ResourceOps.*
 import org.knora.webapi.slice.resources.repo.CheckDuplicateOrderQuery
@@ -137,7 +137,7 @@ final case class ValueRepo(triplestore: TriplestoreService) {
   def createValue(
     dataNamedGraph: InternalIri,
     resourceIri: InternalIri,
-    propertyIri: SmartIri,
+    propertyIri: PropertyIri,
     newValueIri: InternalIri,
     newValueUUID: UUID,
     value: ValueContentV2,
@@ -174,7 +174,7 @@ final case class ValueRepo(triplestore: TriplestoreService) {
              .flatMap(update => triplestore.query(update))
     } yield ()
 
-  def checkDuplicateOrder(resourceIri: InternalIri, propertyIri: SmartIri, order: Int): Task[Unit] =
+  def checkDuplicateOrder(resourceIri: InternalIri, propertyIri: PropertyIri, order: Int): Task[Unit] =
     triplestore
       .query(CheckDuplicateOrderQuery.build(resourceIri, propertyIri, order))
       .flatMap(exists =>
@@ -191,7 +191,7 @@ final case class ValueRepo(triplestore: TriplestoreService) {
   def updateValue(
     dataNamedGraph: InternalIri,
     resourceIri: InternalIri,
-    propertyIri: SmartIri,
+    propertyIri: PropertyIri,
     currentValueIri: InternalIri,
     newValueIri: InternalIri,
     value: ValueContentV2,

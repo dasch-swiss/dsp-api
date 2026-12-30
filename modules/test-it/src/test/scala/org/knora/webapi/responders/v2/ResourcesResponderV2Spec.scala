@@ -24,7 +24,6 @@ import org.knora.webapi.*
 import org.knora.webapi.E2EZSpec.failsWithMessageEqualTo
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionYear
@@ -40,7 +39,6 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.api.v2.GraphDirection
 import org.knora.webapi.slice.api.v2.VersionDate
-import org.knora.webapi.slice.common.KnoraIris
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
@@ -490,9 +488,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
     result <- getResult.toResource(ResourceIri.unsafeFrom(resourceIri))
   } yield result
 
-  private def definitionIri(propertyIri: SmartIri): PropertyIri =
-    PropertyIri.unsafeFrom(propertyIri.toInternalSchema.toString)
-
   private def checkCreateResource(
     inputResourceIri: IRI,
     inputResource: CreateResourceV2,
@@ -503,7 +498,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
   ) = ZIO.fail("ResourceIri does not match").unless(outputResource.resourceIri.value == inputResourceIri) *>
     ZIO
       .fail("ResourceClassIri does not match")
-      .unless(outputResource.resourceClassIri.value == inputResource.resourceClassIri.toInternalSchema.toString) *>
+      .unless(outputResource.resourceClassIri == inputResource.resourceClassIri) *>
     ZIO.fail("Label does not match").unless(outputResource.label == inputResource.label) *>
     ZIO.fail("AttachedToUser does not match").unless(outputResource.attachedToUser == requestingUser.id) *>
     ZIO.fail("ProjectId does not match").unless(outputResource.projectADM.id == inputResource.projectADM.id) *>
@@ -512,11 +507,11 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       .unless(outputResource.permissions == inputResource.permissions.getOrElse(defaultResourcePermissions)) *>
     ZIO
       .fail("Values  does not match")
-      .unless(outputResource.values.keySet == inputResource.values.keySet.map(definitionIri)) *>
+      .unless(outputResource.values.keySet == inputResource.values.keySet) *>
     ZIO
       .foreachDiscard(inputResource.values) {
-        case (propertyIri: SmartIri, propertyInputValues: Seq[CreateValueInNewResourceV2]) =>
-          val propertyOutputValues = outputResource.findValues(definitionIri(propertyIri))
+        case (propertyIri: PropertyIri, propertyInputValues: Seq[CreateValueInNewResourceV2]) =>
+          val propertyOutputValues = outputResource.findValues(propertyIri)
           ZIO
             .fail(s"Property $propertyIri does not match")
             .unless(propertyOutputValues.size == propertyInputValues.size) *>
@@ -876,7 +871,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri   = ResourceIri.makeNew(anythingProject.shortcode)
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "test thing",
           values = Map.empty,
           projectADM = anythingProject,
@@ -909,9 +904,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test("not create a resource when empty list for required property is provided") {
         val createThis = CreateResourceV2(
           Some(ResourceIri.makeNew(anythingProject.shortcode)),
-          "http://www.knora.org/ontology/0803/incunabula#book".toSmartIri,
+          ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
           "test book",
-          Map("http://www.knora.org/ontology/0803/incunabula#title".toSmartIri -> Seq.empty),
+          Map(PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title") -> Seq.empty),
           incunabulaProject,
         )
         val req = CreateResourceRequestV2(createThis, incunabulaProjectAdminUser, randomUUID)
@@ -923,7 +918,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri   = ResourceIri.makeNew(anythingProject.shortcode)
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "test thing",
           values = Map.empty,
           projectADM = anythingProject,
@@ -944,9 +939,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         } yield assertCompletes
       },
       test("create a resource with values") {
-        val resourceIri                                                 = ResourceIri.makeNew(anythingProject.shortcode)
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri -> Seq(
+        val resourceIri                                                    = ResourceIri.makeNew(anythingProject.shortcode)
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
                 valueHasInteger = 5,
@@ -960,7 +955,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
                 maybeValueHasString = Some("this is text without standoff"),
@@ -968,7 +963,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasRichtext".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasRichtext") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
                 maybeValueHasString = Some("this is text with standoff"),
@@ -979,14 +974,14 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDecimal".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasDecimal") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = DecimalValueContentV2(
                 valueHasDecimal = BigDecimal("100000000000000.000000000000001"),
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasDate") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = DateValueContentV2(
                 valueHasCalendar = CalendarNameGregorian,
@@ -997,14 +992,14 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasBoolean".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasBoolean") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = BooleanValueContentV2(
                 valueHasBoolean = true,
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeometry".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasGeometry") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = GeomValueContentV2(
                 valueHasGeometry =
@@ -1012,7 +1007,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInterval".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInterval") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntervalValueContentV2(
                 valueHasIntervalStart = BigDecimal("1.2"),
@@ -1020,33 +1015,33 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasListItem") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = HierarchicalListValueContentV2("http://rdfh.ch/lists/0001/treeList03", None, None),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasColor".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasColor") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = ColorValueContentV2(
                 valueHasColor = "#ff3333",
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasUri".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasUri") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = UriValueContentV2(
                 valueHasUri = "https://www.knora.org",
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeoname".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasGeoname") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = GeonameValueContentV2(
                 valueHasGeonameCode = "2661604",
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThingValue") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = LinkValueContentV2(
                 referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"),
@@ -1057,7 +1052,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
 
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "test thing",
           values = inputValues,
           projectADM = anythingProject,
@@ -1175,7 +1170,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri   = ResourceIri.makeNew(incunabulaProject.shortcode)
         val inputResource = CreateResourceV2(
           Some(resourceIri),
-          "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+          ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
           "invalid book",
           Map.empty,
           incunabulaProject,
@@ -1185,9 +1180,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         ).exit.map(actual => assert(actual)(failsWithA[OntologyConstraintException]))
       },
       test("not create a resource with too many values for the cardinality of a property") {
-        val resourceIri                                                 = ResourceIri.makeNew(incunabulaProject.shortcode)
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/0803/incunabula/v2#title".toSmartIri -> Seq(
+        val resourceIri                                                    = ResourceIri.makeNew(incunabulaProject.shortcode)
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
                 maybeValueHasString = Some("test title"),
@@ -1195,7 +1190,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0803/incunabula/v2#publoc".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#publoc") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
                 maybeValueHasString = Some("test publoc 1"),
@@ -1212,7 +1207,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
           label = "invalid book",
           values = inputValues,
           projectADM = incunabulaProject,
@@ -1223,9 +1218,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         ).exit.map(actual => assert(actual)(failsWithA[OntologyConstraintException]))
       },
       test("not create a resource with a property for which there is no cardinality in the resource class") {
-        val resourceIri                                                 = ResourceIri.makeNew(incunabulaProject.shortcode)
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/0803/incunabula/v2#title".toSmartIri -> Seq(
+        val resourceIri                                                    = ResourceIri.makeNew(incunabulaProject.shortcode)
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
                 maybeValueHasString = Some("test title"),
@@ -1233,7 +1228,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
               ),
             ),
           ),
-          "http://0.0.0.0:3333/ontology/0803/incunabula/v2#pagenum".toSmartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#pagenum") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
                 maybeValueHasString = Some("test pagenum"),
@@ -1244,7 +1239,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
           label = "invalid book",
           values = inputValues,
           projectADM = incunabulaProject,
@@ -1254,9 +1249,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         ).exit.map(actual => assert(actual)(failsWithA[OntologyConstraintException]))
       },
       test("not create a resource if the user doesn't have permission to create resources in the project") {
-        val resourceIri                                                 = ResourceIri.makeNew(incunabulaProject.shortcode)
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/0803/incunabula/v2#title".toSmartIri -> Seq(
+        val resourceIri                                                    = ResourceIri.makeNew(incunabulaProject.shortcode)
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
                 maybeValueHasString = Some("test title"),
@@ -1267,7 +1262,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
           label = "invalid book",
           values = inputValues,
           projectADM = incunabulaProject,
@@ -1278,9 +1273,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
       },
       test("not create a resource with a link to a nonexistent other resource") {
-        val resourceIri                                                 = ResourceIri.makeNew(anythingProject.shortcode)
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri -> Seq(
+        val resourceIri                                                    = ResourceIri.makeNew(anythingProject.shortcode)
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThingValue") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = LinkValueContentV2(
                 referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/nonexistent-thing"),
@@ -1290,7 +1285,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "invalid thing",
           values = inputValues,
           projectADM = anythingProject,
@@ -1337,8 +1332,8 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           ),
         )
 
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasRichtext".toSmartIri -> Seq(
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasRichtext") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
                 maybeValueHasString = Some("this is text with standoff"),
@@ -1352,7 +1347,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "invalid thing",
           values = inputValues,
           projectADM = anythingProject,
@@ -1362,9 +1357,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
       },
       test("not create a resource with a list value referring to a nonexistent list node") {
-        val resourceIri                                                 = ResourceIri.makeNew(anythingProject.shortcode)
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri -> Seq(
+        val resourceIri                                                    = ResourceIri.makeNew(anythingProject.shortcode)
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasListItem") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = HierarchicalListValueContentV2(
                 "http://rdfh.ch/lists/0001/nonexistent-list-node",
@@ -1376,7 +1371,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "invalid thing",
           values = inputValues,
           projectADM = anythingProject,
@@ -1388,15 +1383,15 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       },
       test("not create a resource with a list value whose node is not in the list that its property names") {
         def listValues(property: String, nodes: String*) =
-          s"http://0.0.0.0:3333/ontology/0001/anything/v2#$property".toSmartIri -> nodes.map(node =>
+          PropertyIri.unsafeFrom(s"http://www.knora.org/ontology/0001/anything#$property") -> nodes.map(node =>
             CreateValueInNewResourceV2(
               HierarchicalListValueContentV2(s"http://rdfh.ch/lists/0001/$node", None, None),
             ),
           )
-        def create(values: (SmartIri, Seq[CreateValueInNewResourceV2])*) = {
+        def create(values: (PropertyIri, Seq[CreateValueInNewResourceV2])*) = {
           val resource = CreateResourceV2(
             resourceIri = Some(ResourceIri.makeNew(anythingProject.shortcode)),
-            resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+            resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
             label = "thing with list values",
             values = values.toMap,
             projectADM = anythingProject,
@@ -1415,9 +1410,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         } yield assertTrue(right.isSuccess) && assert(wrong)(failsWithA[BadRequestException])
       },
       test("not create a resource with a value that's the wrong type for the property") {
-        val resourceIri                                                 = ResourceIri.makeNew(anythingProject.shortcode)
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri -> Seq(
+        val resourceIri                                                    = ResourceIri.makeNew(anythingProject.shortcode)
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasListItem") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
                 maybeValueHasString = Some("invalid text value"),
@@ -1428,7 +1423,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "invalid thing",
           values = inputValues,
           projectADM = anythingProject,
@@ -1446,10 +1441,10 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
 
         val createResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "invalid thing",
           values = Map(
-            "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri ->
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThingValue") ->
               Seq(CreateValueInNewResourceV2(LinkValueContentV2(linkedResourceIri))),
           ),
           projectADM = anythingProject,
@@ -1468,12 +1463,12 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         // the linked Resource exists in the test data and is a anything:ThingText
         val linkedResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/MAiNrOB1Q--rzAzdkqbHOw")
         // subjectClassConstraint for hasOtherThingValue is anything:Thing
-        val linkProperty = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri
+        val linkProperty = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThingValue")
 
         val resourceIri   = ResourceIri.makeNew(anythingProject.shortcode)
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "invalid thing",
           values = Map(linkProperty -> Seq(CreateValueInNewResourceV2(LinkValueContentV2(linkedResourceIri)))),
           projectADM = anythingProject,
@@ -1499,7 +1494,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri   = ResourceIri.makeNew(anythingProject.shortcode)
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "invalid thing",
           values = Map.empty,
           projectADM = anythingProject,
@@ -1510,9 +1505,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
       },
       test("not create a resource with a value that has invalid custom permissions") {
-        val resourceIri                                            = ResourceIri.makeNew(anythingProject.shortcode)
-        val values: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri -> Seq(
+        val resourceIri                                               = ResourceIri.makeNew(anythingProject.shortcode)
+        val values: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
                 valueHasInteger = 5,
@@ -1524,7 +1519,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "invalid thing",
           values = values,
           projectADM = anythingProject,
@@ -1538,7 +1533,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri   = ResourceIri.makeNew(incunabulaProject.shortcode)
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "test thing",
           values = Map.empty,
           projectADM = incunabulaProject,
@@ -1550,7 +1545,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test("not update a resource's metadata if the user does not have permission to update the resource") {
         val updateRequest = UpdateResourceMetadataRequestV2(
           resourceIri = aThingIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeLabel = Some("new test label"),
           requestingUser = incunabulaProjectAdminUser,
           apiRequestID = randomUUID,
@@ -1561,7 +1556,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test("not update a resource's metadata if the user does not supply the correct resource class") {
         val updateRequest = UpdateResourceMetadataRequestV2(
           resourceIri = aThingIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#BlueThing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#BlueThing"),
           maybeLabel = Some("new test label"),
           requestingUser = anythingUser2,
           apiRequestID = randomUUID,
@@ -1575,7 +1570,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val newPermissions            = "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:ProjectMember"
         val updateRequest             = UpdateResourceMetadataRequestV2(
           resourceIri = aThingIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeLabel = Some(newLabel),
           maybePermissions = Some(newPermissions),
           requestingUser = anythingAdminUser,
@@ -1596,7 +1591,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test("not update a resource's metadata if its knora-base:lastModificationDate exists but is not submitted") {
         val updateRequest = UpdateResourceMetadataRequestV2(
           resourceIri = aThingIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeLabel = Some("another new test label"),
           requestingUser = anythingUser2,
           apiRequestID = randomUUID,
@@ -1607,7 +1602,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test("not update a resource's metadata if the wrong knora-base:lastModificationDate is submitted") {
         val updateRequest = UpdateResourceMetadataRequestV2(
           resourceIri = aThingIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeLastModificationDate = Some(Instant.MIN),
           maybeLabel = Some("another new test label"),
           requestingUser = anythingUser2,
@@ -1620,7 +1615,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val newLabel      = "another new test label"
         val updateRequest = UpdateResourceMetadataRequestV2(
           resourceIri = aThingIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeLastModificationDate = Some(aThingLastModificationDate),
           maybeLabel = Some(newLabel),
           requestingUser = anythingUser2,
@@ -1642,7 +1637,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       ) {
         val updateRequest = UpdateResourceMetadataRequestV2(
           resourceIri = aThingIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeLastModificationDate = Some(aThingLastModificationDate),
           maybeNewModificationDate = Some(Instant.MIN),
           requestingUser = anythingUser2,
@@ -1655,7 +1650,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val newModificationDate = Instant.now.plus(java.time.Duration.ofDays(1))
         val updateRequest       = UpdateResourceMetadataRequestV2(
           resourceIri = aThingIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeLastModificationDate = Some(aThingLastModificationDate),
           maybeNewModificationDate = Some(newModificationDate),
           requestingUser = anythingUser2,
@@ -1674,7 +1669,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val deleteDate: Instant = aThingLastModificationDate.minus(1, ChronoUnit.DAYS)
         val deleteRequest       = DeleteOrEraseResourceRequestV2(
           resourceIri = aThingIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeDeleteComment = Some("This resource is too boring."),
           maybeDeleteDate = Some(deleteDate),
           maybeLastModificationDate = Some(aThingLastModificationDate),
@@ -1689,7 +1684,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val createReq   = CreateResourceRequestV2(
           CreateResourceV2(
             Some(resourceIri),
-            "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+            ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
             "test label",
             Map.empty,
             anythingProject,
@@ -1704,7 +1699,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           createdResourceCreationDate = response.resources.head.creationDate
           deleteRequest               = DeleteOrEraseResourceRequestV2(
                             resourceIri = createdResourceIri,
-                            resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+                            resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
                             maybeDeleteComment = Some("This resource is too boring."),
                             maybeLastModificationDate = Some(createdResourceCreationDate),
                             requestingUser = anythingUser1,
@@ -1733,7 +1728,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         // preview must free the region (the value-node isDeleted filter in isResourceInUse). rootUser is a
         // system admin, so permission checks never mask the in-use result.
         val referencedRegionIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/A5NfXW4QRxOnBPULCTvH5w")
-        val regionClassIri      = "http://api.knora.org/ontology/knora-api/v2#Region".toSmartIri
+        val regionClassIri      = ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#Region")
         val previewHostIri      = ResourceIri.unsafeFrom("http://rdfh.ch/0001/55UrkgTKR2SEQgnsLWI9mg")
         val previewValueIri     =
           ValueIri.unsafeFrom("http://rdfh.ch/0001/55UrkgTKR2SEQgnsLWI9mg/values/Hn3kAqXyTbiB1RkF0r5Q7w")
@@ -1754,14 +1749,10 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                  _.deleteValueV2(
                    DeleteValueV2(
                      previewHostIri,
-                     KnoraIris.ResourceClassIri.unsafeFrom(
-                       "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
-                     ),
-                     KnoraIris.PropertyIri.unsafeFrom(
-                       "http://0.0.0.0:3333/ontology/0001/anything/v2#hasRegionPreview".toSmartIri,
-                     ),
+                     ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
+                     PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasRegionPreview"),
                      previewValueIri,
-                     valueTypeIri = OntologyConstants.KnoraApiV2Complex.RegionPreviewValue.toSmartIri,
+                     valueTypeIri = KnownIris.KnoraBase.RegionPreviewValue,
                      apiRequestId = randomUUID,
                    ),
                    rootUser,
@@ -1780,11 +1771,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test("protect a resource referenced by a live incoming link, and release it once the link is deleted") {
         val targetIri            = ResourceIri.makeNew(anythingProject.shortcode)
         val sourceIri            = ResourceIri.makeNew(anythingProject.shortcode)
-        val thingClassIri        = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri
+        val thingClassIri        = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
         val linkValuePropertyIri =
-          KnoraIris.PropertyIri.unsafeFrom(
-            "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri,
-          )
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThingValue")
         val canDeleteTarget = resourceResponder(
           _.canDeleteResource(
             DeleteOrEraseResourceRequestV2(
@@ -1796,44 +1785,45 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
             ),
           ),
         )
-        val createThing = (iri: ResourceIri, label: String, values: Map[SmartIri, Seq[CreateValueInNewResourceV2]]) =>
-          resourceResponder(
-            _.createResource(
-              CreateResourceRequestV2(
-                CreateResourceV2(
-                  resourceIri = Some(iri),
-                  resourceClassIri = thingClassIri,
-                  label = label,
-                  values = values,
-                  projectADM = anythingProject,
+        val createThing =
+          (iri: ResourceIri, label: String, values: Map[PropertyIri, Seq[CreateValueInNewResourceV2]]) =>
+            resourceResponder(
+              _.createResource(
+                CreateResourceRequestV2(
+                  CreateResourceV2(
+                    resourceIri = Some(iri),
+                    resourceClassIri = thingClassIri,
+                    label = label,
+                    values = values,
+                    projectADM = anythingProject,
+                  ),
+                  anythingUser1,
+                  randomUUID,
                 ),
-                anythingUser1,
-                randomUUID,
               ),
-            ),
-          )
+            )
         for {
           _ <- createThing(targetIri, "candelete link target", Map.empty)
           _ <- createThing(
                  sourceIri,
                  "candelete link source",
                  Map(
-                   linkValuePropertyIri.smartIri -> Seq(
+                   linkValuePropertyIri -> Seq(
                      CreateValueInNewResourceV2(LinkValueContentV2(targetIri)),
                    ),
                  ),
                )
           protection <- canDeleteTarget
           source     <- getResource(sourceIri.value)
-          linkValue   = source.findLinkValues(definitionIri(linkValuePropertyIri.smartIri)).head
+          linkValue   = source.findLinkValues(linkValuePropertyIri).head
           _          <- ZIO.serviceWithZIO[ValuesResponderV2](
                  _.deleteValueV2(
                    DeleteValueV2(
                      sourceIri,
-                     KnoraIris.ResourceClassIri.unsafeFrom(thingClassIri),
+                     thingClassIri,
                      linkValuePropertyIri,
                      linkValue.valueIri,
-                     valueTypeIri = OntologyConstants.KnoraApiV2Complex.LinkValue.toSmartIri,
+                     valueTypeIri = KnownIris.KnoraBase.LinkValue,
                      apiRequestId = randomUUID,
                    ),
                    anythingUser1,
@@ -1850,10 +1840,11 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
       },
       test("reject creating a resource with an inline region preview whose target is not a Region") {
-        val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasRegionPreview".toSmartIri
-        val inputResource         = CreateResourceV2(
+        val propertyIri: PropertyIri =
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasRegionPreview")
+        val inputResource = CreateResourceV2(
           resourceIri = Some(ResourceIri.makeNew(anythingProject.shortcode)),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "thing with an invalid inline region preview",
           values = Map(
             propertyIri -> Seq(
@@ -1869,11 +1860,12 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           .map(err => assert(err)(failsWithA[OntologyConstraintException]))
       },
       test("create a resource with an inline region preview to a valid Region") {
-        val resourceIri           = ResourceIri.makeNew(anythingProject.shortcode)
-        val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasRegionPreview".toSmartIri
-        val inputResource         = CreateResourceV2(
+        val resourceIri              = ResourceIri.makeNew(anythingProject.shortcode)
+        val propertyIri: PropertyIri =
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasRegionPreview")
+        val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "thing with an inline region preview",
           values = Map(
             propertyIri -> Seq(
@@ -1889,7 +1881,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         for {
           _      <- resourceResponder(_.createResource(CreateResourceRequestV2(inputResource, anythingUser1, randomUUID)))
           out    <- getResource(resourceIri.value)
-          preview = out.findValues(definitionIri(propertyIri)).head.valueContent
+          preview = out.findValues(propertyIri).head.valueContent
         } yield assertTrue(
           preview.isInstanceOf[RegionPreviewValueContentV2],
           preview
@@ -1903,7 +1895,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val deleteDate: Instant = Instant.now
         val deleteRequest       = DeleteOrEraseResourceRequestV2(
           resourceIri = resourceIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeDeleteComment = Some("This resource is too boring."),
           maybeDeleteDate = Some(deleteDate),
           maybeLastModificationDate = None,
@@ -1934,7 +1926,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri   = ResourceIri.makeNew(imagesProject.shortcode)
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
           label = "test bildformat",
           values = Map.empty,
           projectADM = imagesProject,
@@ -1949,7 +1941,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri   = ResourceIri.makeNew(imagesProject.shortcode)
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
           label = "test bildformat",
           values = Map.empty,
           projectADM = imagesProject,
@@ -1964,7 +1956,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri   = ResourceIri.makeNew(imagesProject.shortcode)
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
           label = "test bildformat",
           values = Map.empty,
           projectADM = imagesProject,
@@ -1978,7 +1970,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           test(role) {
             val inputResource = CreateResourceV2(
               resourceIri = Some(ResourceIri.makeNew(anythingProject.shortcode)),
-              resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+              resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
               label = s"thing with custom permissions by $role",
               values = Map.empty,
               projectADM = anythingProject,
@@ -1992,9 +1984,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test(
         "not accept custom value permissions that would give the requesting user a higher permission on a value than the default",
       ) {
-        val resourceIri                                                 = ResourceIri.makeNew(imagesProject.shortcode)
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/00FF/images/v2#stueckzahl".toSmartIri -> Seq(
+        val resourceIri                                                    = ResourceIri.makeNew(imagesProject.shortcode)
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#stueckzahl") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
                 valueHasInteger = 5,
@@ -2006,7 +1998,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
           label = "test bildformat",
           values = inputValues,
           projectADM = imagesProject,
@@ -2018,9 +2010,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test(
         "accept custom value permissions that would give the requesting user a higher permission on a value than the default if the user is a system admin",
       ) {
-        val resourceIri                                                 = ResourceIri.makeNew(imagesProject.shortcode)
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/00FF/images/v2#stueckzahl".toSmartIri -> Seq(
+        val resourceIri                                                    = ResourceIri.makeNew(imagesProject.shortcode)
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#stueckzahl") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
                 valueHasInteger = 5,
@@ -2032,7 +2024,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
           label = "test bildformat",
           values = inputValues,
           projectADM = imagesProject,
@@ -2044,9 +2036,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test(
         "accept custom value permissions that would give the requesting user a higher permission on a value than the default if the user is a project admin",
       ) {
-        val resourceIri                                                 = ResourceIri.makeNew(imagesProject.shortcode)
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/00FF/images/v2#stueckzahl".toSmartIri -> Seq(
+        val resourceIri                                                    = ResourceIri.makeNew(imagesProject.shortcode)
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#stueckzahl") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
                 valueHasInteger = 5,
@@ -2058,7 +2050,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
           label = "test bildformat",
           values = inputValues,
           projectADM = imagesProject,
@@ -2070,10 +2062,10 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test("create a resource with version history so we can test erasing it") {
         val resourceIri = ResourceIri.makeNew(anythingProject.shortcode)
         resourceIriToErase.set(resourceIri.value)
-        val resourceClassIri: SmartIri                                  = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri
-        val propertyIri: SmartIri                                       = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasRichtext".toSmartIri
-        val standoffTagUUIDsToErase                                     = collection.mutable.Set.empty[UUID]
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
+        val resourceClassIri: ClassIri                                     = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
+        val propertyIri: PropertyIri                                       = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasRichtext")
+        val standoffTagUUIDsToErase                                        = collection.mutable.Set.empty[UUID]
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
           propertyIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
@@ -2097,7 +2089,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         for {
           _              <- resourceResponder(_.createResource(CreateResourceRequestV2(inputResource, anythingUser2, randomUUID)))
           outputResource <- getResource(resourceIri.value)
-          firstTextValue  = outputResource.findValues(definitionIri(propertyIri)).head.asInstanceOf[ReadTextValueV2]
+          firstTextValue  = outputResource.findValues(propertyIri).head.asInstanceOf[ReadTextValueV2]
           _               = firstValueIriToErase.set(firstTextValue.valueIri)
           _               = for (standoffTag <- firstTextValue.valueContent.standoff) {
                 standoffTagUUIDsToErase.add(standoffTag.uuid)
@@ -2124,7 +2116,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                                  )
           _                = secondValueIriToErase.set(updateValueResponse.valueIri)
           updatedResource <- getResource(resourceIri.value)
-          secondTextValue  = updatedResource.findValues(definitionIri(propertyIri)).head.asInstanceOf[ReadTextValueV2]
+          secondTextValue  = updatedResource.findValues(propertyIri).head.asInstanceOf[ReadTextValueV2]
           _                = secondValueIriToErase.set(secondTextValue.valueIri)
           _                = for (standoffTag <- firstTextValue.valueContent.standoff) {
                 standoffTagUUIDsToErase.add(standoffTag.uuid)
@@ -2140,7 +2132,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test("not erase a resource if the user is not a system/project admin") {
         val eraseRequest = EraseResourceRequestV2(
           resourceIri = ResourceIri.unsafeFrom(resourceIriToErase.get),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeLastModificationDate = Some(resourceToEraseLastModificationDate),
           apiRequestID = randomUUID,
         )
@@ -2152,7 +2144,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri  = ResourceIri.unsafeFrom(resourceIriToErase.get)
         val eraseRequest = EraseResourceRequestV2(
           resourceIri = resourceIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeLastModificationDate = Some(resourceToEraseLastModificationDate),
           apiRequestID = randomUUID,
         )
@@ -2164,13 +2156,11 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test("not erase a resource if another resource has a link to it") {
         val resourceWithLinkIri = ResourceIri.makeNew(anythingProject.shortcode)
         val resourceClassIri    =
-          KnoraIris.ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)
+          ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
         val linkValuePropertyIri =
-          KnoraIris.PropertyIri.unsafeFrom(
-            "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri,
-          )
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          linkValuePropertyIri.smartIri -> Seq(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThingValue")
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          linkValuePropertyIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = LinkValueContentV2(
                 referredResourceIri = ResourceIri.unsafeFrom(resourceIriToErase.get),
@@ -2180,7 +2170,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceWithLinkIri),
-          resourceClassIri = resourceClassIri.smartIri,
+          resourceClassIri = resourceClassIri,
           label = "thing with link",
           values = inputValues,
           projectADM = anythingProject,
@@ -2189,11 +2179,11 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         for {
           _              <- resourceResponder(_.createResource(CreateResourceRequestV2(inputResource, anythingUser2, randomUUID)))
           outputResource <- getResource(resourceWithLinkIri.value)
-          linkValue       = outputResource.findLinkValues(definitionIri(linkValuePropertyIri.smartIri)).head
+          linkValue       = outputResource.findLinkValues(linkValuePropertyIri).head
           // Try to erase the first resource.
           eraseRequest = EraseResourceRequestV2(
                            resourceIri = ResourceIri.unsafeFrom(resourceIriToErase.get),
-                           resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+                           resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
                            maybeLastModificationDate = Some(resourceToEraseLastModificationDate),
                            apiRequestID = randomUUID,
                          )
@@ -2203,12 +2193,10 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                  _.deleteValueV2(
                    DeleteValueV2(
                      resourceWithLinkIri,
-                     KnoraIris.ResourceClassIri.unsafeFrom(
-                       "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
-                     ),
+                     ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
                      linkValuePropertyIri,
                      linkValue.valueIri,
-                     valueTypeIri = OntologyConstants.KnoraApiV2Complex.LinkValue.toSmartIri,
+                     valueTypeIri = KnownIris.KnoraBase.LinkValue,
                      apiRequestId = randomUUID,
                    ),
                    anythingUser2,
@@ -2220,7 +2208,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         // Erase the resource.
         val eraseRequest = EraseResourceRequestV2(
           resourceIri = ResourceIri.unsafeFrom(resourceIriToErase.get),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeLastModificationDate = Some(resourceToEraseLastModificationDate),
           apiRequestID = randomUUID,
         )
@@ -2242,7 +2230,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val createReq   = CreateResourceRequestV2(
           CreateResourceV2(
             Some(resourceIri),
-            "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+            ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
             "test label for resource to be deleted then erased",
             Map.empty,
             anythingProject,
@@ -2258,8 +2246,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           // First, mark the resource as deleted.
           deleteRequest = DeleteOrEraseResourceRequestV2(
                             resourceIri = createdResourceIri,
-                            resourceClassIri =
-                              "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri, // External schema IRI
+                            resourceClassIri = ClassIri.unsafeFrom(
+                              "http://www.knora.org/ontology/0001/anything#Thing",
+                            ),
                             maybeDeleteComment = Some("This resource will be deleted first, then erased."),
                             maybeLastModificationDate = Some(createdResourceCreationDate),
                             requestingUser = anythingAdminUser, // Need admin user for erasure
@@ -2279,8 +2268,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           // Now, erase the deleted resource. This should work without schema validation errors.
           eraseRequest = EraseResourceRequestV2(
                            resourceIri = createdResourceIri,
-                           resourceClassIri =
-                             "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri, // Same external schema IRI
+                           resourceClassIri = ClassIri.unsafeFrom(
+                             "http://www.knora.org/ontology/0001/anything#Thing",
+                           ),
                            maybeLastModificationDate = deletedResource.lastModificationDate,
                            apiRequestID = randomUUID,
                          )
@@ -2299,7 +2289,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri   = ResourceIri.unsafeFrom("http://rdfh.ch/0001/55UrkgTKR2SEQgnsLWI9kk")
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "thing with a custom IRI",
           values = Map.empty,
           projectADM = anythingProject,
@@ -2332,9 +2322,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         } yield assertCompletes
       },
       test("create a resource with a value that has custom UUID") {
-        val resourceIri                                                 = ResourceIri.makeNew(anythingProject.shortcode)
-        val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri -> Seq(
+        val resourceIri                                                    = ResourceIri.makeNew(anythingProject.shortcode)
+        val inputValues: Map[PropertyIri, Seq[CreateValueInNewResourceV2]] = Map(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger") -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
                 valueHasInteger = 5,
@@ -2347,7 +2337,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         )
         val inputResource = CreateResourceV2(
           resourceIri = Some(resourceIri),
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           label = "thing with custom value UUID",
           values = inputValues,
           projectADM = anythingProject,
@@ -2401,13 +2391,13 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                  _.createValueV2(
                    CreateValueV2(
                      resourceIri = resourceIri,
-                     resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
-                     propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri,
+                     resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
+                     propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText"),
                      valueContent = TextValueContentV2(
                        maybeValueHasString = Some(testValue),
                        textValueType = TextValueType.UnformattedText,
                      ),
-                     valueIri = Some(newValueIri.value.toSmartIri),
+                     valueIri = Some(newValueIri),
                      permissions = Some("CR knora-admin:Creator|V knora-admin:KnownUser"),
                    ),
                    requestingUser = anythingUser2,
@@ -2438,9 +2428,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val valueToDelete =
           ValueIri.unsafeFrom("http://rdfh.ch/0001/thing-with-history/values/xZisRC3jPkcplt1hQQdb-A")
         val resourceClassIri =
-          KnoraIris.ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)
+          ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
         val propertyIri =
-          KnoraIris.PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri)
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText")
         val deleteComment = "delete value test"
 
         // delete the new value.
@@ -2452,7 +2442,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                      resourceClassIri,
                      propertyIri,
                      valueToDelete,
-                     valueTypeIri = OntologyConstants.KnoraApiV2Complex.TextValue.toSmartIri,
+                     valueTypeIri = KnownIris.KnoraBase.TextValue,
                      deleteComment = Some(deleteComment),
                      apiRequestId = randomUUID,
                    ),
@@ -2485,7 +2475,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri   = ResourceIri.unsafeFrom("http://rdfh.ch/0001/thing_with_BCE_date2")
         val updateRequest = UpdateResourceMetadataRequestV2(
           resourceIri = resourceIri,
-          resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           maybeLabel = Some("a new label"),
           requestingUser = anythingUser2,
           apiRequestID = randomUUID,

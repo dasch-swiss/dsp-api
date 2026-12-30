@@ -40,7 +40,6 @@ import org.knora.webapi.slice.common.iri.ExternalIri
 import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.iri.PropertyRef
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.access.AccessRequest.DeleteResource
 import org.knora.webapi.slice.resources.access.AccessRequest.UpdateResource
@@ -69,7 +68,7 @@ import org.knora.webapi.util.FileUtil
 
 final class ResourcesResponderV2(
   appConfig: AppConfig,
-  iriConverter: IriConverter,
+  converter: DefinitionIriConverter,
   iriService: IriService,
   projectService: KnoraProjectService,
   searchResponderV2: SearchResponderV2,
@@ -116,15 +115,19 @@ final class ResourcesResponderV2(
       .unit
   }
 
-  private def ensureClass(resource: ReadResourceV2, resourceClassIri: SmartIri): IO[BadRequestException, Unit] =
+  private def ensureClass(resource: ReadResourceV2, resourceClassIri: ClassIri): IO[BadRequestException, Unit] =
     for {
       _ <- ZIO
              .fail(BadRequestException(s"Resource <${resource.resourceIri}> has been deleted"))
              .when(resource.resourceClassIri == KnownIris.KnoraBase.DeletedResource)
       _ <-
         ZIO
-          .fail(BadRequestException(s"Resource <${resource.resourceIri}> is not a member of class <$resourceClassIri>"))
-          .when(resource.resourceClassIri.value != resourceClassIri.toOntologySchema(InternalSchema).toString)
+          .fail(
+            BadRequestException(
+              s"Resource <${resource.resourceIri}> is not a member of class <${converter.write(resourceClassIri, ApiV2Complex)}>",
+            ),
+          )
+          .when(resource.resourceClassIri != resourceClassIri)
     } yield ()
 
   /**
@@ -158,14 +161,12 @@ final class ResourcesResponderV2(
       case PermissionsChange.Unchanged   => None
     }
     for {
-      _                <- ensureClass(resource, request.resourceClassIri)
-      _                <- ensureNoConflictingChange(resource, request.maybeLastModificationDate)
-      resourceClassIri <-
-        iriConverter.asResourceClassIri(resource.resourceClassIri.value).mapError(BadRequestException.apply)
+      _            <- ensureClass(resource, request.resourceClassIri)
+      _            <- ensureNoConflictingChange(resource, request.maybeLastModificationDate)
       lmdAndUpdate <- ChangeResourceMetadataQuery.build(
                         grant.project,
                         resource.resourceIri,
-                        resourceClassIri,
+                        resource.resourceClassIri,
                         request.maybeLastModificationDate.map(LastModificationDate.from),
                         request.maybeNewModificationDate.map(LastModificationDate.from),
                         request.maybeLabel,
@@ -235,14 +236,12 @@ final class ResourcesResponderV2(
   ): Task[UpdateResourceAuthorshipResponseV2] = {
     val resource = grant.target.resource
     for {
-      _                <- ensureClass(resource, request.resourceClassIri)
-      _                <- ensureNoConflictingChange(resource, request.maybeLastModificationDate)
-      resourceClassIri <-
-        iriConverter.asResourceClassIri(resource.resourceClassIri.value).mapError(BadRequestException.apply)
+      _            <- ensureClass(resource, request.resourceClassIri)
+      _            <- ensureNoConflictingChange(resource, request.maybeLastModificationDate)
       lmdAndUpdate <- ChangeResourceAuthorshipQuery.build(
                         grant.project,
                         resource.resourceIri,
-                        resourceClassIri,
+                        resource.resourceClassIri,
                         request.maybeLastModificationDate.map(LastModificationDate.from),
                         request.maybeNewModificationDate.map(LastModificationDate.from),
                         request.resourceAuthorship,
@@ -529,7 +528,7 @@ final class ResourcesResponderV2(
     headerXSLTIri: Option[String],
     requestingUser: User,
   ): Task[ResourceTEIGetResponseV2] = {
-    val writtenTextProperty = DefinitionIriConverter.of(appConfig).write(textProperty, ApiV2Complex)
+    val writtenTextProperty = converter.write(textProperty, ApiV2Complex)
     val maybeTextProperty   = textProperty match {
       case propertyIri: PropertyIri => Some(propertyIri)
       case _: ExternalIri           => None

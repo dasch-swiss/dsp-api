@@ -6,7 +6,6 @@
 package org.knora.webapi.messages.v2.responder.valuemessages
 
 import org.apache.jena.rdf.model.Resource
-import zio.IO
 import zio.ZIO
 import zio.json.DeriveJsonDecoder
 import zio.json.JsonDecoder
@@ -29,7 +28,6 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.Geolocation
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.*
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.util.*
@@ -50,8 +48,6 @@ import org.knora.webapi.slice.admin.domain.model.LicenseIri
 import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
 import org.knora.webapi.slice.api.admin.model.Project
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.PlaceholderIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
@@ -59,11 +55,13 @@ import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.DataIri
 import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.jena.JenaConversions.given
 import org.knora.webapi.slice.common.jena.ResourceOps.*
 import org.knora.webapi.slice.common.service.ArkUrls
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
@@ -72,6 +70,12 @@ import org.knora.webapi.store.iiif.api.SipiService
 import org.knora.webapi.util.WithAsIs
 
 private def objectCommentOption(r: Resource): Either[String, Option[String]] = r.objectStringOption(ValueHasComment)
+
+private def ensureDataIri(iri: String, notADataIri: String): Either[String, Unit] =
+  for {
+    _ <- Iri.validateAndEscapeIri(iri).toEither.left.map(_ => s"Couldn't parse IRI: $iri")
+    _ <- DataIri.from(iri).left.map(_ => notADataIri)
+  } yield ()
 
 /**
  * Represents a successful response to a create value Request.
@@ -175,10 +179,10 @@ case class UpdateValueResponseV2(valueIri: ValueIri, valueType: ClassIri, valueU
  */
 case class DeleteValueV2(
   resourceIri: ResourceIri,
-  resourceClassIri: ResourceClassIri,
+  resourceClassIri: ClassIri,
   propertyIri: PropertyIri,
   valueIri: ValueIri,
-  valueTypeIri: SmartIri,
+  valueTypeIri: ClassRef,
   deleteComment: Option[String] = None,
   deleteDate: Option[Instant] = None,
   apiRequestId: UUID,
@@ -186,28 +190,28 @@ case class DeleteValueV2(
 
 trait ValueRemoval {
   def resourceIri: ResourceIri
-  def resourceClassIri: ResourceClassIri
+  def resourceClassIri: ClassIri
   def propertyIri: PropertyIri
   def valueIri: ValueIri
-  def valueTypeIri: SmartIri
+  def valueTypeIri: ClassRef
   final def shortcode: Shortcode = resourceIri.shortcode
 }
 
 case class EraseValueV2(
   resourceIri: ResourceIri,
-  resourceClassIri: ResourceClassIri,
+  resourceClassIri: ClassIri,
   propertyIri: PropertyIri,
   valueIri: ValueIri,
-  valueTypeIri: SmartIri,
+  valueTypeIri: ClassRef,
   apiRequestId: UUID,
 ) extends ValueRemoval
 
 case class EraseValueHistoryV2(
   resourceIri: ResourceIri,
-  resourceClassIri: ResourceClassIri,
+  resourceClassIri: ClassIri,
   propertyIri: PropertyIri,
   valueIri: ValueIri,
-  valueTypeIri: SmartIri,
+  valueTypeIri: ClassRef,
   apiRequestId: UUID,
 ) extends ValueRemoval {
   def toEraseValueV2 = EraseValueV2(resourceIri, resourceClassIri, propertyIri, valueIri, valueTypeIri, apiRequestId)
@@ -215,7 +219,7 @@ case class EraseValueHistoryV2(
 
 case class GenerateSparqlForValueInNewResourceV2(
   valueContent: ValueContentV2,
-  customValueIri: Option[SmartIri],
+  customValueIri: Option[ValueIri],
   customValueUUID: Option[UUID],
   customValueCreationDate: Option[Instant],
   permissions: String,
@@ -495,10 +499,10 @@ case class ReadOtherValueV2(
  */
 case class CreateValueV2(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
-  propertyIri: SmartIri,
+  resourceClassIri: ClassIri,
+  propertyIri: PropertyIri,
   valueContent: ValueContentV2,
-  valueIri: Option[SmartIri] = None,
+  valueIri: Option[ValueIri] = None,
   valueUUID: Option[UUID] = None,
   valueCreationDate: Option[Instant] = None,
   permissions: Option[String] = None,
@@ -514,14 +518,14 @@ sealed trait UpdateValueV2 {
   val resourceIri: ResourceIri
 
   /**
-   * The external IRI of the resource class.
+   * The IRI of the resource class.
    */
-  val resourceClassIri: SmartIri
+  val resourceClassIri: ClassIri
 
   /**
-   * The external IRI of the property pointing to the value.
+   * The IRI of the property pointing to the value.
    */
-  val propertyIri: SmartIri
+  val propertyIri: PropertyIri
 
   /**
    * The value IRI.
@@ -551,13 +555,13 @@ sealed trait UpdateValueV2 {
  */
 case class UpdateValueContentV2(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
-  propertyIri: SmartIri,
+  resourceClassIri: ClassIri,
+  propertyIri: PropertyIri,
   valueIri: ValueIri,
   valueContent: ValueContentV2,
   permissions: Option[String] = None,
   valueCreationDate: Option[Instant] = None,
-  newValueVersionIri: Option[SmartIri] = None,
+  newValueVersionIri: Option[ValueIri] = None,
 ) extends UpdateValueV2
 
 /**
@@ -577,13 +581,13 @@ case class UpdateValueContentV2(
  */
 case class UpdateValuePermissionsV2(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
-  propertyIri: SmartIri,
+  resourceClassIri: ClassIri,
+  propertyIri: PropertyIri,
   valueIri: ValueIri,
-  valueType: SmartIri,
+  valueType: ClassRef,
   permissions: String,
   valueCreationDate: Option[Instant] = None,
-  newValueVersionIri: Option[SmartIri] = None,
+  newValueVersionIri: Option[ValueIri] = None,
 ) extends UpdateValueV2
 
 /**
@@ -1663,12 +1667,10 @@ case class HierarchicalListValueContentV2(
  * Constructs [[HierarchicalListValueContentV2]] objects based on JSON-LD input.
  */
 object HierarchicalListValueContentV2 {
-  def from(r: Resource, converter: IriConverter): IO[String, HierarchicalListValueContentV2] = for {
-    comment  <- ZIO.fromEither(objectCommentOption(r))
-    listNode <- ZIO.fromEither(r.objectUri(ListValueAsListNode))
-    _        <- ZIO
-           .fail(s"List node IRI <$listNode> is not a Knora data IRI")
-           .unlessZIO(converter.isKnoraDataIri(listNode).mapError(_.getMessage))
+  def from(r: Resource): Either[String, HierarchicalListValueContentV2] = for {
+    comment  <- objectCommentOption(r)
+    listNode <- r.objectUri(ListValueAsListNode)
+    _        <- ensureDataIri(listNode, s"List node IRI <$listNode> is not a Knora data IRI")
   } yield HierarchicalListValueContentV2(listNode, None, comment)
 }
 
@@ -2502,14 +2504,12 @@ case class LinkValueContentV2(
  * Constructs [[LinkValueContentV2]] objects based on JSON-LD input.
  */
 object LinkValueContentV2 {
-  def from(r: Resource, converter: IriConverter): IO[String, LinkValueContentV2] =
+  def from(r: Resource): Either[String, LinkValueContentV2] =
     for {
-      targetIri <- ZIO.fromEither(r.objectUri(LinkValueHasTargetIri))
-      comment   <- ZIO.fromEither(objectCommentOption(r))
-      _         <- ZIO
-             .fail(s"Link target IRI <$targetIri> is not a Knora data IRI")
-             .unlessZIO(converter.isKnoraDataIri(targetIri).mapError(_.getMessage))
-      resourceIri <- ZIO.fromEither(ResourceIri.from(targetIri))
+      targetIri   <- r.objectUri(LinkValueHasTargetIri)
+      comment     <- objectCommentOption(r)
+      _           <- ensureDataIri(targetIri, s"Link target IRI <$targetIri> is not a Knora data IRI")
+      resourceIri <- ResourceIri.from(targetIri)
     } yield LinkValueContentV2(referredResourceIri = resourceIri, comment = comment)
 }
 

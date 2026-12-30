@@ -13,24 +13,13 @@ import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.store.triplestoremessages.LanguageTaggedStringLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.OntologyLiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
 import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffDataTypeClasses
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
-import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
-
-case class EntityInfoGetResponseV2(
-  classInfoMap: Map[SmartIri, ReadClassInfoV2],
-  propertyInfoMap: Map[SmartIri, ReadPropertyInfoV2],
-)
 
 case class StandoffEntityInfoGetResponseV2(
   standoffClassInfoMap: Map[SmartIri, ReadClassInfoV2],
@@ -41,12 +30,7 @@ case class ReadOntologyV2(
   ontologyMetadata: OntologyMetadataV2,
   classes: Map[SmartIri, ReadClassInfoV2] = Map.empty,
   properties: Map[SmartIri, ReadPropertyInfoV2] = Map.empty,
-) {
-  def projectIri: Option[ProjectIri]            = ontologyMetadata.projectIri
-  def ontologyIri: OntologyIri                  = OntologyIri.unsafeFrom(ontologyMetadata.ontologyIri)
-  def resourceClassIris: List[ResourceClassIri] =
-    classes.filter((_, it) => it.isResourceClass).keys.map(ResourceClassIri.unsafeFrom).toList
-}
+)
 
 case class PredicateInfoV2(predicateIri: SmartIri, objects: Seq[OntologyLiteralV2] = Seq.empty) {
 
@@ -181,7 +165,6 @@ case class ReadClassInfoV2(
   linkValueProperties: Set[SmartIri] = Set.empty,
   fileValueProperties: Set[SmartIri] = Set.empty,
 ) {
-  def resourceClassIri: ResourceClassIri = ResourceClassIri.unsafeFrom(entityInfoContent.classIri)
 
   lazy val allCardinalities: Map[SmartIri, KnoraCardinalityInfo] =
     inheritedCardinalities ++ entityInfoContent.directCardinalities
@@ -195,11 +178,7 @@ case class ReadPropertyInfoV2(
   isLinkValueProp: Boolean = false,
   isFileValueProp: Boolean = false,
   isStandoffInternalReferenceProperty: Boolean = false,
-) {
-  def propertyIri: PropertyIri = PropertyIri.unsafeFrom(entityInfoContent.propertyIri)
-
-  def linkValueProperty: Option[PropertyIri] = Option.when(isLinkProp)(propertyIri.fromLinkPropToLinkValueProp)
-}
+)
 
 case class ClassInfoContentV2(
   classIri: SmartIri,
@@ -214,16 +193,7 @@ case class PropertyInfoContentV2(
   predicates: Map[SmartIri, PredicateInfoV2] = Map.empty,
   subPropertyOf: Set[SmartIri] = Set.empty,
   ontologySchema: OntologySchema,
-) extends EntityInfoContentV2 {
-
-  def listRootNode: Option[IRI] =
-    predicates
-      .get(SmartIris.SalsahGui.GuiAttribute)
-      .filter(_ =>
-        getPredicateIriObject(SmartIris.KnoraBase.ObjectClassConstraint).contains(SmartIris.KnoraBase.ListValue),
-      )
-      .flatMap(_.objects.collectFirst { case PlainStringLiteralV2(PropertyDefinition.HListAttribute(root)) => root })
-}
+) extends EntityInfoContentV2
 
 case class IndividualInfoContentV2(
   individualIri: SmartIri,

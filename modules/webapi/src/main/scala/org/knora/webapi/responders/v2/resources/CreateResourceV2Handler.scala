@@ -9,18 +9,15 @@ import zio.*
 
 import java.time.Instant
 import scala.language.postfixOps
+import scala.language.strictEquality
 
 import dsp.errors.*
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
 import org.knora.webapi.messages.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionType
 import org.knora.webapi.messages.util.*
-import org.knora.webapi.messages.v2.responder.ontologymessages.EntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
@@ -34,17 +31,21 @@ import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.KnoraUserRepo
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.api.admin.model.*
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.DefinitionRef
 import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ExactlyOne
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ZeroOrOne
-import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
+import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.resources.access.AccessRequest.CreateResource
 import org.knora.webapi.slice.resources.access.Grant
 import org.knora.webapi.slice.resources.access.NewResource
@@ -65,18 +66,21 @@ import org.knora.webapi.slice.resources.service.ValueContentValidator
 
 final class CreateResourceV2Handler(
   iriService: IriService,
-  entityInfoService: SmartIriEntityInfoService,
+  ontologyCacheHelpers: OntologyCacheHelpers,
   resourcesRepo: ResourcesRepo,
   resourceUtilV2: ResourceUtilV2,
   permissionUtilADM: PermissionUtilADM,
-  ontologyRepo: SmartIriOntologyRepo,
+  ontologyRepo: OntologyRepo,
   permissionsResponder: PermissionsResponder,
   valueValidator: ValueContentValidator,
   readResources: ReadResourcesService,
   objectAccess: ObjectAccess,
   projects: KnoraProjectService,
   fileUse: FileUseService,
-)(implicit val stringFormatter: StringFormatter) {
+  converter: DefinitionIriConverter,
+) {
+
+  private def show(iri: DefinitionRef): String = converter.write(iri, ApiV2Complex).value
 
   /**
    * Creates a new resource. Only the public project lookup runs before the gate; the gate decides on the project's
@@ -92,23 +96,20 @@ final class CreateResourceV2Handler(
       project <- projects
                    .findById(resource.projectADM.id)
                    .someOrFail(NotFoundException(s"Project <${resource.projectADM.id}> not found"))
-      resourceClass <-
-        ZIO.fromEither(ResourceClassIri.from(resource.resourceClassIri)).mapError(BadRequestException.apply)
       created <- objectAccess.within(
                    createResourceRequestV2.requestingUser,
                    createResourceRequestV2.apiRequestID,
-                   CreateResource(project, resourceClass),
+                   CreateResource(project, resource.resourceClassIri),
                  )(create(createResourceRequestV2, _))
     } yield created
   }
 
   private def create(request: CreateResourceRequestV2, grant: Grant[NewResource]): Task[ReadResourcesSequenceV2] =
     for {
-      _                      <- valueValidator.validate(request).mapError(BadRequestException.apply)
-      _                      <- ensureClassBelongsToProjectOntology(request)
-      internalCreateResource <- ZIO.attempt(request.createResource.toOntologySchema(InternalSchema))
-      _                      <- checkStandoffLinkTargets(internalCreateResource.flatValues, grant.caller)
-      resourceIriStr         <-
+      _              <- valueValidator.validate(request).mapError(BadRequestException.apply)
+      _              <- ensureClassBelongsToProjectOntology(request)
+      _              <- checkStandoffLinkTargets(request.createResource.flatValues, grant.caller)
+      resourceIriStr <-
         iriService.checkOrCreateEntityIri(
           request.createResource.resourceIri.map(_.value),
           ResourceIri.makeNew(grant.target.project.shortcode).value,
@@ -119,8 +120,8 @@ final class CreateResourceV2Handler(
                         request.apiRequestID,
                         grant.target.project.shortcode,
                         resourceIri,
-                        internalCreateResource.flatValues.map(_.valueContent),
-                      )(makeTask(request, internalCreateResource, resourceIri)),
+                        request.createResource.flatValues.map(_.valueContent),
+                      )(makeTask(request, resourceIri)),
                     )
     } yield taskResult
 
@@ -135,16 +136,17 @@ final class CreateResourceV2Handler(
          )
 
     resourceClassOntologyIri = createResourceRequestV2.createResource.resourceClassIri.ontologyIri
-    resourceClassProjectIri <- ontologyRepo
-                                 .findById(resourceClassOntologyIri.smartIri)
-                                 .map(_.flatMap(_.projectIri))
-                                 .someOrFail(BadRequestException(s"Ontology $resourceClassOntologyIri not found"))
+    resourceClassProjectIri <-
+      ontologyRepo
+        .findById(resourceClassOntologyIri)
+        .map(_.flatMap(_.projectIri))
+        .someOrFail(BadRequestException(s"Ontology ${show(resourceClassOntologyIri)} not found"))
 
     _ <-
       ZIO
         .fail(
           BadRequestException(
-            s"Cannot create a resource in project <$projectIri> with resource class <${createResourceRequestV2.createResource.resourceClassIri}>, which is defined in an ontology of another project",
+            s"Cannot create a resource in project <$projectIri> with resource class <${show(createResourceRequestV2.createResource.resourceClassIri)}>, which is defined in an ontology of another project",
           ),
         )
         .unless(projectIri == resourceClassProjectIri || resourceClassOntologyIri.isBuiltIn)
@@ -152,9 +154,10 @@ final class CreateResourceV2Handler(
 
   private def makeTask(
     createResourceRequestV2: CreateResourceRequestV2,
-    internalCreateResource: CreateResourceV2,
     resourceIri: ResourceIri,
-  ): Task[ReadResourcesSequenceV2] =
+  ): Task[ReadResourcesSequenceV2] = {
+    val createResource = createResourceRequestV2.createResource
+    val classIri       = createResource.resourceClassIri
     for {
       _ <- // check if resourceIri already exists holding a lock on the IRI
         ZIO
@@ -164,51 +167,34 @@ final class CreateResourceV2Handler(
       // Get the class IRIs of all the link targets in the request.
       linkTargetClasses <- getLinkTargetClasses(
                              resourceIri = resourceIri,
-                             internalCreateResources = Seq(internalCreateResource),
+                             createResources = Seq(createResource),
                              requestingUser = createResourceRequestV2.requestingUser,
                            )
 
       // Get the definitions of the resource class and its properties, as well as of the classes of all
       // resources that are link targets.
-      resourceClassEntityInfoResponse <-
-        entityInfoService.getEntityInfos(
-          classIris = linkTargetClasses.values.toSet + internalCreateResource.resourceClassIri,
-        )
+      classes           <- ontologyCacheHelpers.findInfos(classes = linkTargetClasses.values.toSet + classIri).map(_.classes)
+      resourceClassInfo <- ZIO
+                             .fromOption(classes.get(classIri))
+                             .orElseFail(InconsistentRepositoryDataException(s"Resource class $classIri not found"))
+      properties <- ontologyCacheHelpers
+                      .findInfos(properties = resourceClassInfo.knoraResourceProperties)
+                      .map(_.properties)
 
-      resourceClassInfo: ReadClassInfoV2 = resourceClassEntityInfoResponse.classInfoMap(
-                                             internalCreateResource.resourceClassIri,
-                                           )
-
-      propertyEntityInfoResponse <-
-        entityInfoService.getEntityInfos(
-          propertyIris = resourceClassInfo.knoraResourceProperties,
-        )
-
-      allEntityInfo = EntityInfoGetResponseV2(
-                        classInfoMap = resourceClassEntityInfoResponse.classInfoMap,
-                        propertyInfoMap = propertyEntityInfoResponse.propertyInfoMap,
-                      )
-
-      _ <- checkListNodes(internalCreateResource.values, propertyEntityInfoResponse.propertyInfoMap)
-
-      classIri <-
-        ZIO.fromEither(ClassIri.from(internalCreateResource.resourceClassIri.toString)).mapError(BadRequestException(_))
-      propertyIris <- ZIO.foreach(internalCreateResource.values.keys.toList)(iri =>
-                        ZIO.fromEither(PropertyIri.from(iri.toString)).mapBoth(BadRequestException(_), iri -> _),
-                      )
+      _ <- checkListNodes(createResource.values, properties)
 
       // Get the default permissions of the resource class.
       defaultResourcePermissions <- permissionsResponder.newResourceDefaultObjectAccessPermissions(
-                                      createResourceRequestV2.createResource.projectADM.id,
+                                      createResource.projectADM.id,
                                       classIri,
                                       createResourceRequestV2.requestingUser,
                                     )
 
       // Get the default permissions of each property used.
       defaultPropertyPermissionsMap <- permissionsResponder.newValueDefaultObjectAccessPermissions(
-                                         createResourceRequestV2.createResource.projectADM.id,
+                                         createResource.projectADM.id,
                                          classIri,
-                                         propertyIris.map((_, propertyIri) => propertyIri).toSet,
+                                         createResource.values.keySet,
                                          createResourceRequestV2.requestingUser,
                                        )
 
@@ -217,24 +203,23 @@ final class CreateResourceV2Handler(
       resourceReadyToCreate <-
         generateResourceReadyToCreate(
           resourceIri = resourceIri,
-          internalCreateResource = internalCreateResource,
+          createResource = createResource,
+          resourceClassInfo = resourceClassInfo,
           linkTargetClasses = linkTargetClasses,
-          entityInfo = allEntityInfo,
+          entityInfo = EntityInfos(classes, properties),
           clientResourceIDs = Map.empty[IRI, String],
           defaultResourcePermissions = defaultResourcePermissions.permissionLiteral,
-          defaultPropertyPermissions = propertyIris
-            .map((iri, propertyIri) => iri -> defaultPropertyPermissionsMap(propertyIri).permissionLiteral)
-            .toMap,
-          creationDate = internalCreateResource.creationDate.getOrElse(Instant.now),
+          defaultPropertyPermissions = defaultPropertyPermissionsMap.view.mapValues(_.permissionLiteral).toMap,
+          creationDate = createResource.creationDate.getOrElse(Instant.now),
           requestingUser = createResourceRequestV2.requestingUser,
         )
 
-      dataNamedGraph = ProjectService.projectDataNamedGraphV2(createResourceRequestV2.createResource.projectADM)
+      dataNamedGraph = ProjectService.projectDataNamedGraphV2(createResource.projectADM)
 
       _ <- resourcesRepo.createNewResource(
              dataGraphIri = dataNamedGraph,
              resource = resourceReadyToCreate,
-             projectIri = InternalIri(createResourceRequestV2.createResource.projectADM.id.value),
+             projectIri = InternalIri(createResource.projectADM.id.value),
              userIri = InternalIri(createResourceRequestV2.requestingUser.id),
            )
 
@@ -244,15 +229,16 @@ final class CreateResourceV2Handler(
                                     requestingUser = createResourceRequestV2.requestingUser,
                                   )
     } yield previewOfCreatedResource
+  }
 
   /**
    * Generates a [[ResourceReadyToCreate]] describing SPARQL for creating a resource and its values.
    * This method does pre-update checks that have to be done for each new resource individually, even when
    * multiple resources are being created in a single request.
    *
-   * @param internalCreateResource     the resource to be created.
+   * @param createResource             the resource to be created.
    * @param linkTargetClasses          a map of resources that are link targets to the IRIs of those resources' classes.
-   * @param entityInfo                 an [[EntityInfoGetResponseV2]] containing definitions of the class of the resource to
+   * @param entityInfo                 an [[EntityInfos]] containing definitions of the class of the resource to
    *                                   be created, as well as the classes that all the link targets
    *                                   belong to.
    * @param clientResourceIDs          a map of IRIs of resources to be created to client IDs for the same resources, if any.
@@ -266,68 +252,67 @@ final class CreateResourceV2Handler(
    */
   private def generateResourceReadyToCreate(
     resourceIri: ResourceIri,
-    internalCreateResource: CreateResourceV2,
-    linkTargetClasses: Map[IRI, SmartIri],
-    entityInfo: EntityInfoGetResponseV2,
+    createResource: CreateResourceV2,
+    resourceClassInfo: ClassInfo,
+    linkTargetClasses: Map[IRI, ClassIri],
+    entityInfo: EntityInfos,
     clientResourceIDs: Map[IRI, String],
     defaultResourcePermissions: String,
-    defaultPropertyPermissions: Map[SmartIri, String],
+    defaultPropertyPermissions: Map[PropertyIri, String],
     creationDate: Instant,
     requestingUser: User,
   ): Task[ResourceReadyToCreate] = {
     val resourceIDForErrorMsg: String =
       clientResourceIDs.get(resourceIri.value).map(resourceID => s"In resource '$resourceID': ").getOrElse("")
 
+    val knoraPropertyCardinalities: Map[PropertyIri, KnoraCardinalityInfo] =
+      resourceClassInfo.allCardinalities.collect {
+        case (propertyIri: PropertyIri, cardinality)
+            if resourceClassInfo.knoraResourceProperties.contains(propertyIri) =>
+          propertyIri -> cardinality
+      }
+
     for {
       // Check that the resource class has a suitable cardinality for each submitted value.
-      resourceClassInfo <- ZIO.attempt(entityInfo.classInfoMap(internalCreateResource.resourceClassIri))
+      _ <-
+        ZIO.foreachDiscard(createResource.values) {
+          case (propertyIri: PropertyIri, valuesForProperty: Seq[CreateValueInNewResourceV2]) =>
+            for {
 
-      knoraPropertyCardinalities: Map[SmartIri, KnoraCardinalityInfo] =
-        resourceClassInfo.allCardinalities.view
-          .filterKeys(resourceClassInfo.knoraResourceProperties)
-          .toMap
+              cardinalityInfo <-
+                ZIO
+                  .fromOption(knoraPropertyCardinalities.get(propertyIri))
+                  .orElseFail(
+                    OntologyConstraintException(
+                      s"${resourceIDForErrorMsg}Resource class <${show(createResource.resourceClassIri)}> has no cardinality for property <$propertyIri>",
+                    ),
+                  )
 
-      _ <- ZIO.foreachDiscard(internalCreateResource.values) {
-             case (propertyIri: SmartIri, valuesForProperty: Seq[CreateValueInNewResourceV2]) =>
-               val internalPropertyIri = propertyIri.toOntologySchema(InternalSchema)
-               for {
-
-                 cardinalityInfo <-
-                   ZIO
-                     .fromOption(knoraPropertyCardinalities.get(internalPropertyIri))
-                     .orElseFail(
-                       OntologyConstraintException(
-                         s"${resourceIDForErrorMsg}Resource class <${internalCreateResource.resourceClassIri
-                             .toOntologySchema(ApiV2Complex)}> has no cardinality for property <$propertyIri>",
-                       ),
-                     )
-
-                 _ <-
-                   ZIO.when(
-                     (cardinalityInfo.cardinality == ZeroOrOne || cardinalityInfo.cardinality == ExactlyOne) && valuesForProperty.size > 1,
-                   ) {
-                     ZIO.fail(
-                       OntologyConstraintException(
-                         s"${resourceIDForErrorMsg}Resource class <${internalCreateResource.resourceClassIri
-                             .toOntologySchema(ApiV2Complex)}> does not allow more than one value for property <$propertyIri>",
-                       ),
-                     )
-                   }
-               } yield ()
-           }
+              _ <-
+                ZIO.when(
+                  (cardinalityInfo.cardinality == ZeroOrOne || cardinalityInfo.cardinality == ExactlyOne) && valuesForProperty.size > 1,
+                ) {
+                  ZIO.fail(
+                    OntologyConstraintException(
+                      s"${resourceIDForErrorMsg}Resource class <${show(createResource.resourceClassIri)}> does not allow more than one value for property <$propertyIri>",
+                    ),
+                  )
+                }
+            } yield ()
+        }
 
       // Check that no required values are missing.
       requiredProps = knoraPropertyCardinalities.filter { case (_, cardinality) =>
                         cardinality.isRequired
                       }.keySet -- resourceClassInfo.linkProperties
       propsWithoutValues =
-        internalCreateResource.values.collect { case (key, values) if values.nonEmpty => key }.toSet
+        createResource.values.collect { case (key, values) if values.nonEmpty => key }.toSet
       missingProps = requiredProps -- propsWithoutValues
       _           <- ZIO.fail {
              val externalResourceClassIri =
-               s"<${internalCreateResource.resourceClassIri.toOntologySchema(ApiV2Complex)}>"
+               s"<${show(createResource.resourceClassIri)}>"
              val externalMissingPropIris =
-               missingProps.map(iri => s"<${iri.toOntologySchema(ApiV2Complex)}>").mkString(", ")
+               missingProps.map(iri => s"<${show(iri)}>").mkString(", ")
              val msg =
                s"${resourceIDForErrorMsg}Values were not submitted for the following property or properties, which are required by resource class $externalResourceClassIri: $externalMissingPropIris"
              OntologyConstraintException(msg)
@@ -336,29 +321,28 @@ final class CreateResourceV2Handler(
       // Check that each submitted value is consistent with the knora-base:objectClassConstraint of the property that is supposed to
       // point to it.
       _ <-
-        ZIO.foreachDiscard(internalCreateResource.values) {
-          case (iri: SmartIri, values: Seq[CreateValueInNewResourceV2]) =>
-            CheckObjectClassConstraints(
-              iri,
-              values,
-              linkTargetClasses,
-              entityInfo,
-              clientResourceIDs,
-              resourceIDForErrorMsg,
-              ontologyRepo,
-            )
+        ZIO.foreachDiscard(createResource.values) { case (iri: PropertyIri, values: Seq[CreateValueInNewResourceV2]) =>
+          CheckObjectClassConstraints(
+            iri,
+            values,
+            linkTargetClasses,
+            entityInfo,
+            clientResourceIDs,
+            resourceIDForErrorMsg,
+            ontologyRepo,
+          )(using converter)
         }
 
       // Validate and reformat any custom permissions in the request, and set all permissions to defaults if custom
       // permissions are not provided.
 
       resourcePermissions <-
-        internalCreateResource.permissions match {
+        createResource.permissions match {
           case Some(permissionStr) =>
             for {
               validatedCustomPermissions <- permissionUtilADM.validatePermissions(permissionStr)
               _                          <- PermissionUtilADM.ensureWithinDefaultPermissions(
-                     internalCreateResource.projectADM.id,
+                     createResource.projectADM.id,
                      validatedCustomPermissions,
                      defaultResourcePermissions,
                      requestingUser,
@@ -371,8 +355,8 @@ final class CreateResourceV2Handler(
 
       valuesWithValidatedPermissions <-
         validateAndFormatValuePermissions(
-          project = internalCreateResource.projectADM,
-          values = internalCreateResource.values,
+          project = createResource.projectADM,
+          values = createResource.values,
           defaultPropertyPermissions = defaultPropertyPermissions,
           resourceIDForErrorMsg = resourceIDForErrorMsg,
           requestingUser = requestingUser,
@@ -384,7 +368,7 @@ final class CreateResourceV2Handler(
                      )
 
       valuesWithIndex = valuesWithValidatedPermissions.flatMap {
-                          case (propertyIri: SmartIri, valuesToCreate: Seq[GenerateSparqlForValueInNewResourceV2]) =>
+                          case (propertyIri: PropertyIri, valuesToCreate: Seq[GenerateSparqlForValueInNewResourceV2]) =>
                             valuesToCreate
                               .sortBy(_.orderHint.getOrElse(Int.MaxValue))
                               .zipWithIndex
@@ -489,7 +473,7 @@ final class CreateResourceV2Handler(
 
           } yield ValueInfo(
             resourceIri = InternalIri(resourceIri.value),
-            propertyIri = InternalIri(propertyIri.toIri),
+            propertyIri = InternalIri(propertyIri.value),
             value = valueInfo,
             valueIri = InternalIri(newValueIri.value),
             valueTypeIri = InternalIri(valueToCreate.valueContent.valueType.toString),
@@ -504,13 +488,13 @@ final class CreateResourceV2Handler(
         }
     } yield ResourceReadyToCreate(
       resourceIri = resourceIri,
-      resourceClassIri = InternalIri(internalCreateResource.resourceClassIri.toString),
-      resourceLabel = internalCreateResource.label,
+      resourceClassIri = InternalIri(createResource.resourceClassIri.toString),
+      resourceLabel = createResource.label,
       creationDate = creationDate,
       permissions = resourcePermissions,
       valueInfos = newValueInfos,
       standoffLinks = linkUpdates,
-      authorship = internalCreateResource.resourceAuthorship.map(_.value),
+      authorship = createResource.resourceAuthorship.map(_.value),
     )
   }
 
@@ -552,19 +536,19 @@ final class CreateResourceV2Handler(
    * link values in the new resources, whether these already exist in the triplestore or are among the resources
    * to be created.
    *
-   * @param internalCreateResources the resources to be created.
+   * @param createResources the resources to be created.
    *
    * @param requestingUser          the user making the request.
    * @return a map of resource IRIs to class IRIs.
    */
   private def getLinkTargetClasses(
     resourceIri: ResourceIri,
-    internalCreateResources: Seq[CreateResourceV2],
+    createResources: Seq[CreateResourceV2],
     requestingUser: User,
-  ): Task[Map[IRI, SmartIri]] = {
+  ): Task[Map[IRI, ClassIri]] = {
     // Get the IRIs of the new and existing resources that are targets of links.
     val (existingTargetIris: Set[IRI], newTargets: Set[IRI]) =
-      internalCreateResources.flatMap(_.flatValues).foldLeft((Set.empty[IRI], Set.empty[IRI])) {
+      createResources.flatMap(_.flatValues).foldLeft((Set.empty[IRI], Set.empty[IRI])) {
         case ((accExisting: Set[IRI], accNew: Set[IRI]), valueToCreate: CreateValueInNewResourceV2) =>
           valueToCreate.valueContent match {
             case linkValueContentV2: LinkValueContentV2 =>
@@ -584,7 +568,7 @@ final class CreateResourceV2Handler(
       }
 
     // Make a map of the IRIs of new target resources to their class IRIs.
-    val classesOfNewTargets: Map[IRI, SmartIri] = internalCreateResources.map { resourceToCreate =>
+    val classesOfNewTargets: Map[IRI, ClassIri] = createResources.map { resourceToCreate =>
       resourceIri.value -> resourceToCreate.resourceClassIri
     }.toMap.view
       .filterKeys(newTargets)
@@ -602,9 +586,9 @@ final class CreateResourceV2Handler(
                          )
 
       // Make a map of the IRIs of existing target resources to their class IRIs.
-      classesOfExistingTargets: Map[IRI, SmartIri] =
+      classesOfExistingTargets: Map[IRI, ClassIri] =
         existingTargets.resources
-          .map(resource => resource.resourceIri.value -> resource.resourceClassIri.value.toSmartIri)
+          .map(resource => resource.resourceIri.value -> resource.resourceClassIri)
           .toMap
     } yield classesOfNewTargets ++ classesOfExistingTargets
   }
@@ -646,8 +630,8 @@ final class CreateResourceV2Handler(
   }
 
   private def checkListNodes(
-    values: Map[SmartIri, Seq[CreateValueInNewResourceV2]],
-    propertyInfos: Map[SmartIri, ReadPropertyInfoV2],
+    values: Map[PropertyIri, Seq[CreateValueInNewResourceV2]],
+    propertyInfos: Map[PropertyIri, PropertyInfo],
   ): Task[Unit] = {
     val propertiesByListNode = values.toSeq.flatMap { case (property, propertyValues) =>
       propertyValues.map(_.valueContent).collect { case list: HierarchicalListValueContentV2 =>
@@ -655,7 +639,7 @@ final class CreateResourceV2Handler(
       }
     }.groupMap(_._1)(_._2)
     ZIO.foreachDiscard(propertiesByListNode) { case (listNode, properties) =>
-      resourceUtilV2.checkListNode(listNode, properties.distinct.flatMap(propertyInfos.get).map(_.entityInfoContent))
+      resourceUtilV2.checkListNode(listNode, properties.distinct.flatMap(propertyInfos.get).map(_.definition))
     }
   }
 
@@ -674,12 +658,12 @@ final class CreateResourceV2Handler(
    */
   private def validateAndFormatValuePermissions(
     project: Project,
-    values: Map[SmartIri, Seq[CreateValueInNewResourceV2]],
-    defaultPropertyPermissions: Map[SmartIri, String],
+    values: Map[PropertyIri, Seq[CreateValueInNewResourceV2]],
+    defaultPropertyPermissions: Map[PropertyIri, String],
     resourceIDForErrorMsg: String,
     requestingUser: User,
-  ): Task[Map[SmartIri, Seq[GenerateSparqlForValueInNewResourceV2]]] =
-    ZIO.foreach(values) { case (propertyIri: SmartIri, valuesToCreate: Seq[CreateValueInNewResourceV2]) =>
+  ): Task[Map[PropertyIri, Seq[GenerateSparqlForValueInNewResourceV2]]] =
+    ZIO.foreach(values) { case (propertyIri: PropertyIri, valuesToCreate: Seq[CreateValueInNewResourceV2]) =>
       ZIO
         .foreach(valuesToCreate) { valueToCreate =>
           // Does this value have custom permissions?

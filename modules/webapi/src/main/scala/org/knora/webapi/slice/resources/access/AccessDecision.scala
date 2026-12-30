@@ -9,12 +9,16 @@ import dsp.errors.BadRequestException
 import dsp.errors.ForbiddenException
 import dsp.errors.NotFoundException
 import dsp.errors.RequestRejectedException
+import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.admin.responder.permissionsmessages.ResourceCreateOperation
 import org.knora.webapi.messages.util.PermissionUtilADM
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess as Level
 import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.common.iri.DefinitionRef
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.access.AccessRequest.*
 
 /** Who created a loaded resource or value, and its permission literal. */
@@ -55,7 +59,7 @@ object AccessDecision {
     isLinkProperty: Boolean,
   ): AccessDecision = request match {
     case CreateResource(project, resourceClass) =>
-      val operation = ResourceCreateOperation(resourceClass.toInternalSchema.toString)
+      val operation = ResourceCreateOperation(resourceClass.value)
       if (caller.permissions.hasPermissionFor(operation, project.id.value)) Permit else CreateDenied
     case r: ObjectRequest[?] => loaded.fold(MissingResource)(onExisting(caller, r, _, isLinkProperty))
   }
@@ -105,7 +109,18 @@ object AccessDecision {
   }
 
   /** The failure the gate answers with: fixed text plus IRIs of the request, never loaded data. */
-  private[access] def failure(request: AccessRequest[?], decision: AccessDecision): Option[RequestRejectedException] =
+  private[access] def failure(
+    request: AccessRequest[?],
+    decision: AccessDecision,
+    converter: DefinitionIriConverter,
+  ): Option[RequestRejectedException] = {
+    def show(iri: DefinitionRef): String = converter.write(iri, ApiV2Complex).value
+
+    def resourceOf(request: AccessRequest[?]): String = request match {
+      case r: ObjectRequest[?] => r.resource.value
+      case r: CreateResource   => show(r.resourceClass)
+    }
+
     decision match {
       case Permit          => None
       case MissingResource => Some(NotFoundException(missingResource(resourceOf(request))))
@@ -114,7 +129,7 @@ object AccessDecision {
       case MissingValue =>
         Some(valueOf(request).fold(NotFoundException(missingResource(resourceOf(request)))) { case (property, value) =>
           NotFoundException(
-            s"Resource <${resourceOf(request)}> does not have value <$value> as an object of property <$property>",
+            s"Resource <${resourceOf(request)}> does not have value <$value> as an object of property <${show(property)}>",
           )
         })
       case WrongProject =>
@@ -132,24 +147,20 @@ object AccessDecision {
         Some(request match {
           case CreateResource(project, resourceClass) =>
             ForbiddenException(
-              s"You do not have permission to create a resource of class <$resourceClass> in project <${project.id.value}>",
+              s"You do not have permission to create a resource of class <${show(resourceClass)}> in project <${project.id.value}>",
             )
           case _ => ForbiddenException(s"You do not have permission to create resource <${resourceOf(request)}>")
         })
     }
+  }
 
   private[access] def missingResource(resource: String): String = s"Resource <$resource> was not found"
 
-  private def resourceOf(request: AccessRequest[?]): String = request match {
-    case r: ObjectRequest[?] => r.resource.value
-    case r: CreateResource   => r.resourceClass.toString
-  }
-
-  private def valueOf(request: AccessRequest[?]): Option[(String, String)] = request match {
-    case r: UpdateValue       => Some(r.property.toString -> r.value.value)
-    case r: ChangeValueRights => Some(r.property.toString -> r.value.value)
-    case r: DeleteValue       => Some(r.property.toString -> r.value.value)
-    case r: EraseValue        => Some(r.property.toString -> r.value.value)
+  private def valueOf(request: AccessRequest[?]): Option[(PropertyIri, String)] = request match {
+    case r: UpdateValue       => Some(r.property -> r.value.value)
+    case r: ChangeValueRights => Some(r.property -> r.value.value)
+    case r: DeleteValue       => Some(r.property -> r.value.value)
+    case r: EraseValue        => Some(r.property -> r.value.value)
     case _                    => None
   }
 }

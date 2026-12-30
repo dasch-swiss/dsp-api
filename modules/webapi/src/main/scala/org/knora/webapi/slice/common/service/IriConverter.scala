@@ -5,7 +5,6 @@
 
 package org.knora.webapi.slice.common.service
 
-import zio.IO
 import zio.Task
 import zio.ZIO
 import zio.ZLayer
@@ -13,9 +12,6 @@ import zio.ZLayer
 import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
 
 final case class IriConverter(sf: StringFormatter) {
@@ -24,29 +20,7 @@ final case class IriConverter(sf: StringFormatter) {
   def asInternalSmartIri(iri: String): Task[SmartIri] = asSmartIri(iri).mapAttempt(_.toOntologySchema(InternalSchema))
   def asExternalIri(iri: InternalIri): Task[String]   =
     asInternalSmartIri(iri.value).mapAttempt(_.toComplexSchema).map(_.toIri)
-  def asExternalIri(iri: String): Task[String]                        = asSmartIri(iri).mapAttempt(_.toComplexSchema).map(_.toIri)
-  def getOntologyIriFromClassIri(iri: InternalIri): Task[InternalIri] =
-    getOntologySmartIriFromClassIri(iri).mapAttempt(_.toInternalIri)
-  def getOntologySmartIriFromClassIri(iri: InternalIri): Task[SmartIri] =
-    asInternalSmartIri(iri.value).mapAttempt(_.getOntologyFromEntity)
-  def isKnoraDataIri(iri: String): Task[Boolean] = asSmartIri(iri).map(_.isKnoraDataIri)
-
-  def asResourceClassIriApiV2Complex(iri: String): IO[String, ResourceClassIri] =
-    asSmartIri(iri).mapError(_.getMessage).flatMap(sIri => ZIO.fromEither(ResourceClassIri.fromApiV2Complex(sIri)))
-  def asResourceClassIri(iri: String): IO[String, ResourceClassIri] =
-    asSmartIri(iri).mapError(_.getMessage).flatMap(asResourceClassIri)
-
-  def asResourceClassIri(sIri: SmartIri): IO[String, ResourceClassIri] = ZIO.fromEither(ResourceClassIri.from(sIri))
-
-  def asPropertyIriApiV2Complex(iri: String): IO[String, PropertyIri] =
-    asSmartIri(iri).mapError(_.getMessage).flatMap(sIri => ZIO.fromEither(PropertyIri.fromApiV2Complex(sIri)))
-  def asPropertyIri(iri: String): IO[String, PropertyIri] =
-    asSmartIri(iri).mapError(_.getMessage).flatMap(sIri => ZIO.fromEither(PropertyIri.from(sIri)))
-
-  def asOntologyIriApiV2Complex(iri: String): IO[String, OntologyIri] =
-    asSmartIri(iri).mapError(_.getMessage).flatMap(sIri => ZIO.fromEither(OntologyIri.fromApiV2Complex(sIri)))
-  def asOntologyIri(iri: String): IO[String, OntologyIri] =
-    asSmartIri(iri).mapError(_.getMessage).flatMap(sIri => ZIO.fromEither(OntologyIri.from(sIri)))
+  def asExternalIri(iri: String): Task[String] = asSmartIri(iri).mapAttempt(_.toComplexSchema).map(_.toIri)
 }
 
 object IriConverter {

@@ -9,11 +9,11 @@ import zio.*
 
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.contract.ContractFailure
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 /**
  * How many plain-text values of a property a conversion to richtext would touch. A deleted value counts as
@@ -56,7 +56,7 @@ trait DescriptionValuesContract {
     caller: User,
     shortcode: Shortcode,
     property: PropertyIri,
-    classesToCheckForDirectDescriptions: Set[ResourceClassIri],
+    classesToCheckForDirectDescriptions: Set[ClassIri],
   ): IO[ContractFailure, DescriptionValuesSurvey]
 
   /**

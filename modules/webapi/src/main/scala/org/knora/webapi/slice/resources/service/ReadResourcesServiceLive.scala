@@ -9,6 +9,7 @@ import monocle.syntax.all.*
 import zio.*
 
 import java.util.UUID
+import scala.language.strictEquality
 
 import dsp.errors.NotFoundException
 import dsp.valueobjects.UuidUtil
@@ -123,6 +124,9 @@ final case class ReadResourcesServiceLive(
   private val triplestore: TriplestoreService,
 )(implicit val stringFormatter: StringFormatter)
     extends ReadResourcesService {
+
+  private given CanEqual[UUID, UUID] = CanEqual.derived
+
   private def readResourcesSequence_(
     resourceIris: Seq[ResourceIri],
     propertyIri: Option[PropertyIri] = None,

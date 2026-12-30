@@ -95,9 +95,8 @@ message for people uses `iri.shortName` instead, which needs no converter.
 
 #### Services that still work with `SmartIri`
 
-Creating and editing resources and values, and standoff, have not been migrated. Their services take the `SmartIri`-backed types of `KnoraIris`,
-which `IriConverter` reads (`asResourceClassIri`, `asPropertyIriApiV2Complex`). Do not use these in new code
-outside these areas.
+Standoff has not been migrated. Its services take `SmartIri`, which `IriConverter` and `StringFormatter` read.
+Do not use these in new code outside this area.
 
 ## URL Encoding
 
@@ -138,4 +137,4 @@ Document this in the `.description(...)` of every IRI path/query parameter: `"Mu
 - [ADR-0018: Definition IRIs](../adr/0018-definition-iris.md) - the typed IRIs and why they have no schema
 - `RequestIris` - defined in `slice/ontology/api/RequestIris.scala`
 - `DefinitionIriConverter` - defined in `slice/ontology/domain/service/DefinitionIriConverter.scala`
-- `IriConverter`, `KnoraIris` - the `SmartIri`-backed predecessors, in `slice/common`
+- `IriConverter`, `KnoraIris.OntologyIri` - the `SmartIri`-backed predecessors, in `slice/common`

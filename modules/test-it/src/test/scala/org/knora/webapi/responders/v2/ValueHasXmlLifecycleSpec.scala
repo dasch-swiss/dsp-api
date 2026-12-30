@@ -17,6 +17,8 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM.rootUser
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.TestCandidates
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.resources.repo.service.ActiveValue
 import org.knora.webapi.slice.resources.repo.service.ResourceModel.ActiveResource
 import org.knora.webapi.slice.resources.repo.service.ValueRepo
@@ -70,7 +72,7 @@ class ValueHasXmlLifecycleSpec extends E2EZSpec {
                _.resourcesResponderV2.eraseResourceV2(
                  EraseResourceRequestV2(
                    resourceIri = fresh.iri,
-                   resourceClassIri = fresh.submittedClassIri.toComplexSchema,
+                   resourceClassIri = fresh.resourceClassIri,
                    maybeLastModificationDate = fresh.lastModificationDate,
                    apiRequestID = uuid,
                  ),
@@ -171,10 +173,10 @@ object ValueHasXmlLifecycleSpec {
       uuid   <- Random.nextUUID
       delete  = DeleteValueV2(
                  resource.iri,
-                 resource.submittedClassIri,
-                 resource.submittedProperty("hasText"),
+                 resource.resourceClassIri,
+                 resource.property("hasText"),
                  value.iri,
-                 helper.toSmartIri(value.valueClass.value),
+                 ClassIri.unsafeFrom(value.valueClass.value),
                  None,
                  None,
                  uuid,
@@ -188,10 +190,10 @@ object ValueHasXmlLifecycleSpec {
       uuid   <- Random.nextUUID
       erase   = EraseValueHistoryV2(
                 resource.iri,
-                resource.submittedClassIri,
-                resource.submittedProperty("hasText"),
+                resource.resourceClassIri,
+                resource.property("hasText"),
                 value.iri,
-                helper.toSmartIri(value.valueClass.value),
+                ClassIri.unsafeFrom(value.valueClass.value),
                 uuid,
               )
       project <- helper.knoraProjectService
@@ -210,10 +212,10 @@ object ValueHasXmlLifecycleSpec {
       uuid   <- Random.nextUUID
       update  = UpdateValuePermissionsV2(
                  resource.iri,
-                 resource.submittedClassIri.toComplexSchema,
-                 resource.submittedProperty("hasText").toComplexSchema,
+                 resource.resourceClassIri,
+                 resource.property("hasText"),
                  value.iri,
-                 helper.toSmartIri("http://api.knora.org/ontology/knora-api/v2#TextValue"),
+                 KnownIris.KnoraBase.TextValue,
                  permissions,
                )
       response <- helper.valuesResponder.updateValueV2(update, rootUser, uuid)
@@ -225,7 +227,7 @@ object ValueHasXmlLifecycleSpec {
       uuid   <- Random.nextUUID
       _      <- helper.valuesResponder.reorderValues(
              resource.iri,
-             resource.submittedProperty("hasText"),
+             resource.property("hasText"),
              ordered.map(_.iri),
              rootUser,
              uuid,

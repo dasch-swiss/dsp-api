@@ -187,7 +187,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
       created <- TestApiClient.postJsonLdDocument(uri"/v2/resources", body, anythingUser1).flatMap(_.assert200)
       date    <-
         created.body
-          .getDataTypeValueInObject(KnoraApiV2Complex.CreationDate, OntologyConstants.Xsd.DateTimeStamp.toSmartIri)
+          .getDataTypeValueInObject(KnoraApiV2Complex.CreationDate, OntologyConstants.Xsd.DateTimeStamp)
           .someOrFail("Creation date not found")
     } yield (iri, date)
   }
@@ -319,7 +319,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
                    versionDate <- ZIO.succeed(
                                     jsonLDObject.requireDatatypeValueInObject(
                                       key = KnoraApiV2Complex.VersionDate,
-                                      expectedDatatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                                      expectedDatatype = OntologyConstants.Xsd.DateTimeStamp,
                                       validationFun = (s, errorFun) =>
                                         ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                     ),
@@ -821,7 +821,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         resourceIri: IRI           = responseJsonDoc.body.requireStringWithValidation(JsonLDKeywords.ID, validationFun)
         savedCreationDate: Instant = responseJsonDoc.body.requireDatatypeValueInObject(
                                        key = KnoraApiV2Complex.CreationDate,
-                                       expectedDatatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                                       expectedDatatype = OntologyConstants.Xsd.DateTimeStamp,
                                        validationFun = (s, errorFun) =>
                                          ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                      )
@@ -989,7 +989,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
                                        .fold(e => throw BadRequestException(e), identity)
                                        .requireDatatypeValueInObject(
                                          key = KnoraApiV2Complex.ValueCreationDate,
-                                         expectedDatatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                                         expectedDatatype = OntologyConstants.Xsd.DateTimeStamp,
                                          validationFun = (s, errorFun) =>
                                            ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                        )
@@ -1042,7 +1042,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
                       .fold(msg => throw BadRequestException(msg), identity)
         savedCreationDate: Instant = responseJsonDoc.body.requireDatatypeValueInObject(
                                        key = KnoraApiV2Complex.CreationDate,
-                                       expectedDatatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                                       expectedDatatype = OntologyConstants.Xsd.DateTimeStamp,
                                        validationFun = (s, errorFun) =>
                                          ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                      )
@@ -1052,7 +1052,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
             .fold(e => throw BadRequestException(e), identity)
             .requireDatatypeValueInObject(
               key = KnoraApiV2Complex.ValueCreationDate,
-              expectedDatatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+              expectedDatatype = OntologyConstants.Xsd.DateTimeStamp,
               validationFun = (s, errorFun) => ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
             )
       } yield assertTrue(
@@ -1185,7 +1185,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
             .fold(msg => throw BadRequestException(msg), identity)
         lastModificationDate: Instant = previewJsonLD.body.requireDatatypeValueInObject(
                                           key = KnoraApiV2Complex.LastModificationDate,
-                                          expectedDatatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                                          expectedDatatype = OntologyConstants.Xsd.DateTimeStamp,
                                           validationFun = (s, errorFun) =>
                                             ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                         )
@@ -1242,7 +1242,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
                                        .fold(msg => throw BadRequestException(msg), identity)
         lastModificationDate: Instant = previewJsonLD.body.requireDatatypeValueInObject(
                                           key = KnoraApiV2Complex.LastModificationDate,
-                                          expectedDatatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                                          expectedDatatype = OntologyConstants.Xsd.DateTimeStamp,
                                           validationFun = (s, errorFun) =>
                                             ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                         )
@@ -1293,7 +1293,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         modified            <- TestApiClient.getJsonLdDocument(uri"/v2/resourcespreview/$iri", anythingUser1).flatMap(_.assert200)
         lastModificationDate = modified.body.requireDatatypeValueInObject(
                                  key = KnoraApiV2Complex.LastModificationDate,
-                                 expectedDatatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                                 expectedDatatype = OntologyConstants.Xsd.DateTimeStamp,
                                  validationFun =
                                    (s, errorFun) => ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                )
@@ -1325,7 +1325,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         lastModificationDate <- responseJsonDoc.body
                                   .getDataTypeValueInObject(
                                     KnoraApiV2Complex.CreationDate,
-                                    OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                                    OntologyConstants.Xsd.DateTimeStamp,
                                   )
                                   .someOrFail("Last modification date not found")
         jsonLDEntity = s"""|{
@@ -1363,7 +1363,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         lastModificationDate <- responseJsonDoc.body
                                   .getDataTypeValueInObject(
                                     KnoraApiV2Complex.CreationDate,
-                                    OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                                    OntologyConstants.Xsd.DateTimeStamp,
                                   )
                                   .someOrFail("Last modification date not found")
         jsonLDEntity = s"""|{
@@ -1404,7 +1404,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         lastModificationDate <- responseJsonDoc.body
                                   .getDataTypeValueInObject(
                                     KnoraApiV2Complex.CreationDate,
-                                    OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                                    OntologyConstants.Xsd.DateTimeStamp,
                                   )
                                   .someOrFail("Last modification date not found")
         jsonLDEntity = s"""|{
@@ -1489,7 +1489,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         lastModificationDate <- responseJsonDoc.body
                                   .getDataTypeValueInObject(
                                     KnoraApiV2Complex.CreationDate,
-                                    OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+                                    OntologyConstants.Xsd.DateTimeStamp,
                                   )
                                   .someOrFail("Last modification date not found")
         jsonLDEntity = s"""|{
@@ -1872,7 +1872,9 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         createResponse <-
           TestApiClient.postJsonLdDocument(uri"/v2/resources", createJsonLd.toJson, anythingUser1).flatMap(_.assert200)
         resourceIri <-
-          createResponse.body.getRequiredIdValueAsKnoraDataIri.flatMap(sIri => ZIO.fromEither(ResourceIri.from(sIri)))
+          createResponse.body.getRequiredIdValueAsKnoraDataIri.flatMap(sIri =>
+            ZIO.fromEither(ResourceIri.from(sIri.value)),
+          )
         updatedResource <- TestResourcesApiClient.getResource(resourceIri, anythingUser1).flatMap(_.assert200)
         savedComment    <- ZIO.fromEither(
                           updatedResource.body

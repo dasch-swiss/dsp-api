@@ -17,7 +17,6 @@ import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.OntologyConstants.Xsd
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
@@ -91,7 +90,7 @@ class MaintenanceLiftDescriptionPropertyE2ESpec extends E2EZSpec {
       .map(doc => Instant.parse(lastModificationOf(doc)))
 
   private def lastModificationOf(doc: JsonLDDocument): String =
-    doc.body.requireDatatypeValueInObject(KA.LastModificationDate, Xsd.DateTimeStamp.toSmartIri, (value, _) => value)
+    doc.body.requireDatatypeValueInObject(KA.LastModificationDate, Xsd.DateTimeStamp, (value, _) => value)
 
   private def lift(property: String, mode: LiftModeDto, date: Instant, dryRun: Boolean) =
     TestApiClient.postJson[LiftDescriptionPropertyResponse, LiftDescriptionPropertyRequest](

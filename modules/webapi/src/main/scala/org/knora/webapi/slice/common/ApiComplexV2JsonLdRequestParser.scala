@@ -18,13 +18,13 @@ import scala.collection.immutable.Seq
 import scala.jdk.CollectionConverters.*
 import scala.language.implicitConversions
 
+import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.Sipi
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.*
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.OntologyConstants.Rdf
 import org.knora.webapi.messages.OntologyConstants.Rdfs
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceRequestV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceV2
@@ -44,16 +44,19 @@ import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.admin.domain.service.UserService
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.api.v2.mapping.CreateStandoffMappingForm
-import org.knora.webapi.slice.common.KnoraIris.*
 import org.knora.webapi.slice.common.PlaceholderIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.jena.JenaConversions.given
 import org.knora.webapi.slice.common.jena.ModelOps
 import org.knora.webapi.slice.common.jena.ModelOps.*
 import org.knora.webapi.slice.common.jena.ResourceOps.*
 import org.knora.webapi.slice.common.jena.StatementOps.*
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.api.RequestIris
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.store.iiif.api.SipiService
 
@@ -63,7 +66,8 @@ final case class NewStandoffMapping(label: String, mappingName: String, xml: Str
 case class CreateMappingRequestV2(projectIri: ProjectIri, mapping: NewStandoffMapping)
 
 final case class ApiComplexV2JsonLdRequestParser(
-  converter: IriConverter,
+  requestIris: RequestIris,
+  converter: DefinitionIriConverter,
   standoffMappingService: StandoffMappingService,
   sipiService: SipiService,
   projectService: ProjectService,
@@ -101,11 +105,10 @@ final case class ApiComplexV2JsonLdRequestParser(
   private case class RootResource(
     resource: Resource,
     resourceIri: Option[ResourceIri],
-    resourceClassIri: ResourceClassIri,
+    resourceClassIri: ClassIri,
   ) {
     def resourceIriOrFail: IO[String, ResourceIri] =
       ZIO.fromOption(resourceIri).orElseFail("The resource IRI is required")
-    def resourceClassSmartIri: SmartIri = resourceClassIri.smartIri
 
     // accessor methods for various properties of the root resource
     def creationDateOption: IO[String, Option[Instant]]         = ZIO.fromEither(resource.objectInstantOption(CreationDate))
@@ -134,10 +137,10 @@ final case class ApiComplexV2JsonLdRequestParser(
         resourceClassIri  <- resourceClassIri(resource)
       } yield RootResource(resource, resourceIriOption, resourceClassIri)
 
-    private def resourceClassIri(r: Resource): IO[String, ResourceClassIri] = ZIO
+    private def resourceClassIri(r: Resource): IO[String, ClassIri] = ZIO
       .fromOption(r.rdfType)
       .orElseFail("No root resource class IRI found")
-      .flatMap(converter.asResourceClassIriApiV2Complex)
+      .flatMap(iri => ZIO.fromEither(requestIris.complexClass(iri)))
 
     private def ensureNoSelfLink(model: Model): Either[String, Unit] =
       val targetProp = model.createProperty(LinkValueHasTargetIri)
@@ -178,7 +181,7 @@ final case class ApiComplexV2JsonLdRequestParser(
              .when(label.isEmpty && permissions.isEmpty && newModificationDate.isEmpty)
     } yield UpdateResourceMetadataRequestV2(
       resourceIri,
-      r.resourceClassSmartIri,
+      r.resourceClassIri,
       lastModificationDate,
       label,
       permissions,
@@ -201,7 +204,7 @@ final case class ApiComplexV2JsonLdRequestParser(
       newModificationDate  <- r.newModificationDateOption
     } yield UpdateResourceAuthorshipRequestV2(
       resourceIri,
-      r.resourceClassSmartIri,
+      r.resourceClassIri,
       resourceAuthorship,
       lastModificationDate,
       newModificationDate,
@@ -223,7 +226,7 @@ final case class ApiComplexV2JsonLdRequestParser(
       lastModificationDate <- r.lastModificationDateOption
     } yield DeleteOrEraseResourceRequestV2(
       resourceIri,
-      r.resourceClassSmartIri,
+      r.resourceClassIri,
       deleteComment,
       deleteDate,
       lastModificationDate,
@@ -237,7 +240,7 @@ final case class ApiComplexV2JsonLdRequestParser(
       r                    <- RootResource.fromJsonLd(str)
       resourceIri          <- r.resourceIriOrFail
       lastModificationDate <- r.lastModificationDateOption
-    } yield EraseResourceRequestV2(resourceIri, r.resourceClassSmartIri, lastModificationDate, uuid)
+    } yield EraseResourceRequestV2(resourceIri, r.resourceClassIri, lastModificationDate, uuid)
   }
 
   def deleteValueV2FromJsonLd(str: String): IO[String, DeleteValueV2] = ZIO.scoped {
@@ -308,10 +311,10 @@ final case class ApiComplexV2JsonLdRequestParser(
     r: Resource,
     valueIri: Option[ValueIri],
     propertyIri: PropertyIri,
-    valueType: SmartIri,
+    valueType: ClassRef,
+    submittedType: String,
   ) {
     def valueIriOrFail: IO[String, ValueIri] = ZIO.fromOption(valueIri).orElseFail("The value IRI is required")
-    def propertySmartIri: SmartIri           = propertyIri.smartIri
 
     // accessor methods for various properties of the value resource
     def deleteCommentOption: IO[String, Option[String]]        = ZIO.fromEither(r.objectStringOption(DeleteComment))
@@ -333,8 +336,9 @@ final case class ApiComplexV2JsonLdRequestParser(
         propertyIri <- valuePropertyIri(stmt)
         r            = stmt.getObject.asResource()
         iriOption   <- valueIri(r)
-        valueType   <- valueType(r)
-      } yield ValueResource(r, iriOption, propertyIri, valueType)
+        submitted   <- submittedType(r)
+        valueType   <- ZIO.fromEither(requestIris.classRef(submitted))
+      } yield ValueResource(r, iriOption, propertyIri, valueType, submitted)
 
     private def valueStatement(r: RootResource): IO[String, Statement] =
       ZIO
@@ -349,15 +353,10 @@ final case class ApiComplexV2JsonLdRequestParser(
       .unsome
 
     private def valuePropertyIri(valueStatement: Statement) =
-      converter
-        .asSmartIri(valueStatement.predicateUri)
-        .mapError(_.getMessage)
-        .flatMap(iri => ZIO.fromEither(PropertyIri.fromApiV2Complex(iri)))
+      ZIO.fromEither(requestIris.complexProperty(valueStatement.predicateUri))
 
-    private def valueType(resource: Resource) = ZIO
-      .fromEither(resource.rdfType.toRight("No rdf:type found for value."))
-      .orElseFail(s"No value type found for value.")
-      .flatMap(converter.asSmartIri(_).mapError(_.getMessage))
+    private def submittedType(resource: Resource) =
+      ZIO.fromOption(resource.rdfType).orElseFail("No value type found for value.")
 
   }
 
@@ -380,7 +379,7 @@ final case class ApiComplexV2JsonLdRequestParser(
       resourceAuthorship <- r.resourceAuthorship
       createResource      = CreateResourceV2(
                          r.resourceIri,
-                         r.resourceClassSmartIri,
+                         r.resourceClassIri,
                          label,
                          values,
                          project,
@@ -441,7 +440,7 @@ final case class ApiComplexV2JsonLdRequestParser(
   private[common] def extractValues(
     r: Resource,
     shortcode: Shortcode,
-  ): IO[String, Map[SmartIri, Seq[CreateValueInNewResourceV2]]] =
+  ): IO[String, Map[PropertyIri, Seq[CreateValueInNewResourceV2]]] =
     val filteredProperties = Seq(
       RDF.`type`.toString,
       Rdfs.Label,
@@ -466,7 +465,7 @@ final case class ApiComplexV2JsonLdRequestParser(
           resolvedOrder  = explicitOrder.orElse(readOrderIndex(valueResource))
           _             <- ZIO.foreach(explicitOrder)(validateNonNegativeOrder)
           result        <- valueStatementAsContent(stmt, shortcode).map { case (propIri, value) =>
-                      (propIri.smartIri, value.copy(orderHint = resolvedOrder), explicitOrder)
+                      (propIri, value.copy(orderHint = resolvedOrder), explicitOrder)
                     }
         yield result
       }
@@ -477,7 +476,9 @@ final case class ApiComplexV2JsonLdRequestParser(
         ZIO.foreachDiscard(grouped) { case (propIri, pairs) =>
           val explicitOrders = pairs.flatMap(_._2)
           ZIO
-            .fail(s"Duplicate knora-api:valueHasOrder for property <$propIri> in the same request")
+            .fail(
+              s"Duplicate knora-api:valueHasOrder for property <${converter.write(propIri, ApiV2Complex)}> in the same request",
+            )
             .when(explicitOrders.distinct.size != explicitOrders.size)
         } *> ZIO.succeed(grouped.map { case (iri, pairs) => iri -> pairs.map(_._1) })
       }
@@ -489,13 +490,12 @@ final case class ApiComplexV2JsonLdRequestParser(
     for {
       v                       <- ValueResource.from(statement)
       cnt                     <- getValueContent(v, shortcode)
-      customValueIri          <- ZIO.foreach(v.valueIri)(vi => converter.asSmartIri(vi.value).mapError(_.getMessage))
       customValueUuid         <- v.valueHasUuidOption
       customValueCreationDate <- v.valueCreationDateOption
       permissions             <- v.hasPermissionsOption
     } yield (
       v.propertyIri,
-      CreateValueInNewResourceV2(cnt, customValueIri, customValueUuid, customValueCreationDate, permissions),
+      CreateValueInNewResourceV2(cnt, v.valueIri, customValueUuid, customValueCreationDate, permissions),
     )
 
   def attachedToUser(r: Resource, requestingUser: User, projectIri: ProjectIri): IO[String, User] =
@@ -559,27 +559,25 @@ final case class ApiComplexV2JsonLdRequestParser(
   def updateValueV2fromJsonLd(str: String): IO[String, UpdateValueV2] =
     ZIO.scoped {
       for {
-        r                     <- RootResource.fromJsonLd(str)
-        resourceIri           <- r.resourceIriOrFail
-        v                     <- ValueResource.from(r)
-        valueIri              <- v.valueIriOrFail
-        valueCreationDate     <- v.valueCreationDateOption
-        valuePermissions      <- v.hasPermissionsOption
-        newValueVersionIri    <- newValueVersionIri(v, valueIri)
-        newValueVersionSmtIri <-
-          ZIO.foreach(newValueVersionIri)(vi => converter.asSmartIri(vi.value).mapError(_.getMessage))
-        updateValue <- valuePermissions.filterNot(_ => hasContent(v)) match
+        r                  <- RootResource.fromJsonLd(str)
+        resourceIri        <- r.resourceIriOrFail
+        v                  <- ValueResource.from(r)
+        valueIri           <- v.valueIriOrFail
+        valueCreationDate  <- v.valueCreationDateOption
+        valuePermissions   <- v.hasPermissionsOption
+        newValueVersionIri <- newValueVersionIri(v, valueIri)
+        updateValue        <- valuePermissions.filterNot(_ => hasContent(v)) match
                          case Some(permissions) =>
                            ZIO.succeed(
                              UpdateValuePermissionsV2(
                                resourceIri,
-                               r.resourceClassSmartIri,
-                               v.propertySmartIri,
+                               r.resourceClassIri,
+                               v.propertyIri,
                                valueIri,
                                v.valueType,
                                permissions,
                                valueCreationDate,
-                               newValueVersionSmtIri,
+                               newValueVersionIri,
                              ),
                            )
                          case None =>
@@ -589,13 +587,13 @@ final case class ApiComplexV2JsonLdRequestParser(
                              _            <- ensureSupportedMimeTypes(Seq(valueContent))
                            } yield UpdateValueContentV2(
                              resourceIri,
-                             r.resourceClassSmartIri,
-                             v.propertySmartIri,
+                             r.resourceClassIri,
+                             v.propertyIri,
                              valueIri,
                              valueContent,
                              valuePermissions,
                              valueCreationDate,
-                             newValueVersionSmtIri,
+                             newValueVersionIri,
                            )
       } yield updateValue
     }
@@ -609,7 +607,6 @@ final case class ApiComplexV2JsonLdRequestParser(
         r                 <- RootResource.fromJsonLd(str)
         resourceIri       <- r.resourceIriOrFail
         v                 <- ValueResource.from(r)
-        customValueIri    <- ZIO.foreach(v.valueIri)(vi => converter.asSmartIri(vi.value).mapError(_.getMessage))
         valueUuid         <- v.valueHasUuidOption
         valueCreationDate <- v.valueCreationDateOption
         valuePermissions  <- v.hasPermissionsOption
@@ -620,10 +617,10 @@ final case class ApiComplexV2JsonLdRequestParser(
         _                 <- ensureSupportedMimeTypes(Seq(valueContent))
       } yield CreateValueV2(
         resourceIri,
-        r.resourceClassSmartIri,
-        v.propertyIri.smartIri,
+        r.resourceClassIri,
+        v.propertyIri,
         valueContent,
-        customValueIri,
+        v.valueIri,
         valueUuid,
         valueCreationDate,
         valuePermissions,
@@ -647,7 +644,7 @@ final case class ApiComplexV2JsonLdRequestParser(
 
     for {
       content <-
-        v.valueType.toString match
+        v.submittedType match
           case AudioFileValue              => withFileInfo(v, AudioFileValueContentV2.from)
           case ArchiveFileValue            => withFileInfo(v, ArchiveFileValueContentV2.from)
           case BooleanValue                => ZIO.fromEither(BooleanValueContentV2.from(v.r))
@@ -660,8 +657,8 @@ final case class ApiComplexV2JsonLdRequestParser(
           case GeolocationValue            => ZIO.fromEither(GeolocationValueContentV2.from(v.r))
           case IntValue                    => ZIO.fromEither(IntegerValueContentV2.from(v.r))
           case IntervalValue               => ZIO.fromEither(IntervalValueContentV2.from(v.r))
-          case ListValue                   => HierarchicalListValueContentV2.from(v.r, converter)
-          case LinkValue                   => LinkValueContentV2.from(v.r, converter)
+          case ListValue                   => ZIO.fromEither(HierarchicalListValueContentV2.from(v.r))
+          case LinkValue                   => ZIO.fromEither(LinkValueContentV2.from(v.r))
           case MovingImageFileValue        => withFileInfo(v, MovingImageFileValueContentV2.from)
           case StillImageExternalFileValue => ZIO.fromEither(StillImageExternalFileValueContentV2.from(v.r))
           case StillImageFileValue         => withFileInfo(v, StillImageFileValueContentV2.from)

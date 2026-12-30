@@ -12,9 +12,6 @@ import zio.test.*
 import java.time.Instant
 import java.util.UUID
 
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateValueInNewResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.DocumentFileValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.FileValueV2
@@ -23,10 +20,11 @@ import org.knora.webapi.models.filemodels.FileType.*
 import org.knora.webapi.sharedtestdata.SharedTestDataADM
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 object FileModelsSpec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val fileNamePDF     = "document-file.pdf"
   private val fileNameImage   = "image.jp2"
@@ -339,24 +337,25 @@ object FileModelsSpec extends ZIOSpecDefault {
           )
         },
         test("correctly serialize a DocumentRepresentation with custom values") {
-          val pageCount                  = None
-          val dimX                       = Some(20)
-          val dimY                       = None
-          val project                    = SharedTestDataADM.beolProject
-          val shortcode                  = project.shortcode
-          val label                      = "a custom label"
-          val resourceIRI                = ResourceIri.makeNew(shortcode).value
-          val comment                    = Some("This is a custom comment")
-          val internalMimetype           = Some("application/msword")
-          val originalFilename           = Some("document-file.docm")
-          val originalMimeType           = Some("application/vnd.ms-word.document.macroEnabled.12")
-          val customValueIRI             = Some(ResourceIri.makeNew(shortcode).value.toSmartIri)
-          val customValueUUID            = Some(UUID.randomUUID())
-          val customValueCreationDate    = Some(Instant.now())
-          val valuePermissions           = Some("V knora-admin:UnknownUser,knora-admin:KnownUser|M knora-admin:ProjectMember")
-          val resourcePermissions        = Some("V knora-admin:UnknownUser|M knora-admin:ProjectMember,knora-admin:KnownUser")
-          val valuePropertyIRI           = "http://www.knora.org/ontology/0801/biblio#hasThingDocumentValue".toSmartIri
-          val resourceClassIRI           = "http://www.knora.org/ontology/0801/biblio#Book".toSmartIri
+          val pageCount               = None
+          val dimX                    = Some(20)
+          val dimY                    = None
+          val project                 = SharedTestDataADM.beolProject
+          val shortcode               = project.shortcode
+          val label                   = "a custom label"
+          val resourceIRI             = ResourceIri.makeNew(shortcode).value
+          val comment                 = Some("This is a custom comment")
+          val internalMimetype        = Some("application/msword")
+          val originalFilename        = Some("document-file.docm")
+          val originalMimeType        = Some("application/vnd.ms-word.document.macroEnabled.12")
+          val customValueIRI          = Some(ValueIri.makeNew(ResourceIri.unsafeFrom(resourceIRI)))
+          val customValueUUID         = Some(UUID.randomUUID())
+          val customValueCreationDate = Some(Instant.now())
+          val valuePermissions        = Some("V knora-admin:UnknownUser,knora-admin:KnownUser|M knora-admin:ProjectMember")
+          val resourcePermissions     = Some("V knora-admin:UnknownUser|M knora-admin:ProjectMember,knora-admin:KnownUser")
+          val valuePropertyIRI        =
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/0801/biblio#hasThingDocumentValue")
+          val resourceClassIRI           = ClassIri.unsafeFrom("http://www.knora.org/ontology/0801/biblio#Book")
           val customResourceCreationDate = Some(Instant.now())
 
           val documentRepresentation = UploadFileRequest.make(
@@ -381,7 +380,7 @@ object FileModelsSpec extends ZIOSpecDefault {
             project = Some(project),
           )
           assertTrue(
-            msg.resourceIri.contains(resourceIRI.toSmartIri),
+            msg.resourceIri.map(_.value).contains(resourceIRI),
             msg.label == label,
             msg.permissions == resourcePermissions,
             msg.projectADM == project,

@@ -19,6 +19,7 @@ import zio.stream.ZStream
 
 import java.nio.charset.StandardCharsets
 import scala.collection.immutable.ListMap
+import scala.language.strictEquality
 import scala.util.chaining.scalaUtilChainingOps
 
 import org.knora.webapi.ApiV2Complex
@@ -450,7 +451,7 @@ object ExportService {
   object Internals {
     val ValueSep = " :: "
 
-    sealed trait IntermediateValue extends WithAsIs[IntermediateValue] {
+    sealed trait IntermediateValue extends WithAsIs[IntermediateValue] derives CanEqual {
       def mkString = (this match
         case RegularValue(ls) => ls
         case LinkValue(ls, _) => ls

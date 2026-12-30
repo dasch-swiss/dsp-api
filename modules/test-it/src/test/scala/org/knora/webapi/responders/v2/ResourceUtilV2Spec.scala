@@ -14,11 +14,10 @@ import dsp.errors.BadRequestException
 import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ResourceUtilV2Spec extends E2EZSpec {
@@ -28,10 +27,10 @@ class ResourceUtilV2Spec extends E2EZSpec {
   override val rdfDataObjects: List[RdfDataObject] = List(anythingRdfData)
 
   private def property(name: String) =
-    ZIO.serviceWithZIO[SmartIriOntologyRepo](
-      _.findProperty(PropertyIri.unsafeFrom(s"http://www.knora.org/ontology/0001/anything#$name".toSmartIri))
+    ZIO.serviceWithZIO[OntologyRepo](
+      _.findProperty(PropertyIri.unsafeFrom(s"http://www.knora.org/ontology/0001/anything#$name"))
         .someOrFail(new AssertionError(s"$name not found"))
-        .map(_.entityInfoContent),
+        .map(_.definition),
     )
 
   private def checkListNode(node: String, properties: String*) =

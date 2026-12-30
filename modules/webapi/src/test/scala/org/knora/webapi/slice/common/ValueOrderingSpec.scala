@@ -29,7 +29,7 @@ import org.knora.webapi.slice.common.jena.JenaConversions.given
 import org.knora.webapi.slice.common.jena.ModelOps
 import org.knora.webapi.slice.common.jena.ModelOps.*
 import org.knora.webapi.slice.common.jena.ResourceOps.*
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoInMemory
 import org.knora.webapi.slice.standoff.service.StandoffMappingServiceFake
 import org.knora.webapi.store.iiif.impl.SipiServiceMock
@@ -746,7 +746,7 @@ class ValueOrderingSpec extends ZIOSpecDefault {
     AdministrativePermissionService.layer,
     ApiComplexV2JsonLdRequestParser.layer,
     GroupService.layer,
-    IriConverter.layer,
+    TestDefinitionIris.converterLayer,
     IriService.layer,
     KnoraGroupRepoInMemory.layer,
     KnoraGroupService.layer,

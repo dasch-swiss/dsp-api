@@ -7,26 +7,24 @@ package org.knora.webapi.slice.resources.contract
 
 import zio.*
 
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.contract.ContractFailure
 import org.knora.webapi.slice.common.contract.ContractFailure.Refused
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 /**
  * In-memory [[DescriptionValuesContract]] over one project's seeded values. `values` shows the current state.
  */
 final class DescriptionValuesContractInMemory private (
   shortcode: Shortcode,
-  resourceClasses: Map[ResourceIri, ResourceClassIri],
+  resourceClasses: Map[ResourceIri, ClassIri],
   state: Ref[Vector[SeedValue]],
-)(using sf: StringFormatter)
-    extends DescriptionValuesContract {
+) extends DescriptionValuesContract {
 
-  private val description = PropertyIri.unsafeFrom(sf.toSmartIri(DescriptionValuesFixture.HasDescription))
+  private val description = PropertyIri.unsafeFrom(DescriptionValuesFixture.HasDescription)
 
   def values: UIO[Vector[SeedValue]] = state.get
 
@@ -39,7 +37,7 @@ final class DescriptionValuesContractInMemory private (
     caller: User,
     code: Shortcode,
     property: PropertyIri,
-    classesToCheckForDirectDescriptions: Set[ResourceClassIri],
+    classesToCheckForDirectDescriptions: Set[ClassIri],
   ): IO[ContractFailure, DescriptionValuesSurvey] =
     check(caller, code) *> state.get.map { all =>
       val ofProperty            = all.filter(_.property == property)
@@ -114,7 +112,7 @@ final class DescriptionValuesContractInMemory private (
 
 object DescriptionValuesContractInMemory {
 
-  def make(fixture: DescriptionValuesFixture)(using StringFormatter): UIO[DescriptionValuesContractInMemory] =
+  def make(fixture: DescriptionValuesFixture): UIO[DescriptionValuesContractInMemory] =
     Ref
       .make(fixture.values.toVector)
       .map(
