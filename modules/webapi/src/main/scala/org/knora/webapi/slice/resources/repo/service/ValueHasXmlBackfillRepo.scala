@@ -18,6 +18,8 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService
 /** The triplestore access of the `valueHasXml` backfill. */
 trait ValueHasXmlBackfillRepo {
 
+  def hasCandidates(project: KnoraProject): Task[Boolean]
+
   /** Returns every text value of the project that still lacks `valueHasXml`. */
   def selectCandidates(project: KnoraProject): Task[Seq[IRI]]
 
@@ -29,6 +31,9 @@ trait ValueHasXmlBackfillRepo {
 }
 
 final case class ValueHasXmlBackfillRepoLive(triplestore: TriplestoreService) extends ValueHasXmlBackfillRepo {
+
+  override def hasCandidates(project: KnoraProject): Task[Boolean] =
+    graphOf(project).flatMap(graph => triplestore.query(ValueHasXmlBackfillQuery.hasCandidates(graph)))
 
   override def selectCandidates(project: KnoraProject): Task[Seq[IRI]] =
     for {

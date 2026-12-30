@@ -6,6 +6,7 @@
 package org.knora.webapi.slice.resources.repo
 
 import org.knora.sparqlbuilder.*
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
@@ -43,6 +44,38 @@ object RemoveLinksToResourceQuery {
              |    })
              |  }
              |}"""
+
+  def hasRemovableLinks(graph: Iri): Ask =
+    Ask(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+               |
+               |ASK
+               |WHERE {
+               |  {
+               |    SELECT DISTINCT ?target
+               |    WHERE {
+               |      GRAPH $graph {
+               |        {
+               |          ?linkValue knora-base:isDeleted true ;
+               |            rdf:object ?target ;
+               |            rdf:subject ?linkSource .
+               |          ?linkSource ?linkValueProp ?linkValue ;
+               |            knora-base:isDeleted ?linkSourceIsDeleted .
+               |        } UNION {
+               |          ?linkSource knora-base:isDeleted true ;
+               |            ?linkValueProp ?linkValue .
+               |          ?linkValue rdf:object ?target ;
+               |            rdf:subject ?linkSource ;
+               |            knora-base:isDeleted ?linkIsDeleted .
+               |        }
+               |      }
+               |    }
+               |  }
+               |  FILTER NOT EXISTS { GRAPH ?anyGraph { ?target ?targetPred ?targetObj . } }
+               |}""".render,
+      SparqlTimeout.Maintenance,
+    )
 
   def selectMissingTargets(graph: Iri): Select =
     Select(

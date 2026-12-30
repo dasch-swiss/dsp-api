@@ -157,6 +157,8 @@ OPENAPI_FILES = [
     "model/pagination.ts",
     "model/password-change-request.ts",
     "model/payload-too-large.ts",
+    "model/pending-maintenance-action-dto.ts",
+    "model/pending-maintenance-response.ts",
     "model/permission-adm.ts",
     "model/permission-delete-response-adm.ts",
     "model/permission-get-response-adm.ts",

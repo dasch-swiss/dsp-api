@@ -19,6 +19,9 @@ class RemoveLinksToResourceQuerySpec extends ZIOSpecDefault with GoldenTest {
   private val target = Iri.unsafeFrom("http://rdfh.ch/0001/erased-thing")
 
   override def spec: Spec[TestEnvironment, Any] = suite("RemoveLinksToResourceQuery")(
+    test("hasRemovableLinks") {
+      assertGolden(RemoveLinksToResourceQuery.hasRemovableLinks(graph).sparql, "hasRemovableLinks")
+    },
     test("selectMissingTargets") {
       assertGolden(RemoveLinksToResourceQuery.selectMissingTargets(graph).sparql, "selectMissingTargets")
     },

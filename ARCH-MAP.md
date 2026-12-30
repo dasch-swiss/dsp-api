@@ -168,10 +168,12 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `OntologyApiModule`, `V3BaseEndpoint`, `V3ErrorInfo`, `V3ErrorCode`, `V3Authorizer`, `PageAndSize`,
     `PagedResponse`, `AdminPathVariables`, `SparqlPassthroughEndpoints`, `SparqlPassthroughAudit`,
     `ExportServiceAudit`, `Codecs`, `StoredXmlServing`, `BatchChangesRestService` (v3 bulk-edit batch route),
-    `OntologyMappingRestService`, `FairApiModule` (webapi-fair), `OpenApiDocs`, `OpenApiSpecGenerator`
+    `OntologyMappingRestService`, `PendingMaintenanceService`, `FairApiModule` (webapi-fair), `OpenApiDocs`,
+    `OpenApiSpecGenerator`
 - **Public interface**: `ApiModule.layer`; `Endpoints.serverEndpoints`; the four `*RestService`s re-exported
     by `AdminApiModule.Provided` (`GroupRestService`, `PermissionRestService`, `ProjectRestService`,
-    `UserRestService`, exposed for the integration tests); `SparqlPassthroughEndpoints.isPassthroughRoute` /
+    `UserRestService`, exposed for the integration tests), and its `PendingMaintenanceService`, which `Main` runs once
+    in the background after the server has started; `SparqlPassthroughEndpoints.isPassthroughRoute` /
     `routeMarker`; `OpenApiDocs.openApi` / `OpenApiDocs.yaml`; `ApiV2.Headers`, `ApiV2.QueryParams`,
     `ApiV3.basePath`; `PageAndSize` / `PagedResponse`; and, de facto, the DTO and codec objects
     `Codecs.TapirCodec`, `Codecs.ZioJsonCodec`, `admin.model.Project`, `admin.model.MaintenanceRequests`,
@@ -221,6 +223,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         RestServices only parse the request and call the responder, which calls the gate - enforcement: review
         (`REVIEW.md`); `AuthorizationMatrixE2ESpec` skips `ObjectAccess` endpoints, so the per-endpoint
         hidden-object tests in `ValuesEndpointsE2ESpec` and `ResourcesRouteV2E2ESpec` cover them.
+    - `PendingMaintenanceService` only reports which maintenance actions the data still needs, and never starts one -
+        enforcement: review. Every action in `MaintenanceRestService.allActions` has a check there or is exempt -
+        enforcement: test (`PendingMaintenanceServiceSpec`).
     - Every route is the three-tier triad `*Endpoints.scala` for the Tapir definition, `*ServerEndpoints.scala`
         for wiring, `*RestService.scala` for auth check then service then `format.toExternal`
         (`CONVENTIONS.md` "API layer — three-tier split") - enforcement: review. Currently violated

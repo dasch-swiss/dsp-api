@@ -1,7 +1,43 @@
 # Maintenance Endpoint
 
-Every maintenance endpoint requires a `SystemAdmin`. This page describes the endpoints that start background
-maintenance jobs, and the rollout order of the `serve-stored-xml` flag.
+Every maintenance endpoint requires a `SystemAdmin`. This page describes how to find out which actions a server needs,
+the endpoints that start background maintenance jobs, and the rollout order of the `serve-stored-xml` flag.
+
+## Pending maintenance actions
+
+`GET /admin/maintenance` lists the actions that the data of the server still needs, with the shortcodes of the projects
+concerned. `failedChecks` names the projects for which a check failed, so an action may be needed there too. Nothing is
+pending if both lists are empty.
+
+```json
+{
+  "pending": [
+    { "action": "remove-links-to-erased-resources", "projects": ["0801", "0826"] }
+  ],
+  "failedChecks": []
+}
+```
+
+DSP-API checks the data on each request and keeps no record of past runs. On a large server, this can take a minute.
+
+The same check runs in the background after each start of DSP-API. It does not delay the start, and never starts an action.
+The result goes to the log:
+
+| Level | Line |
+| --- | --- |
+| `WARN` | `maintenance pending: action=remove-links-to-erased-resources projects=0801,0826` |
+| `INFO` | `maintenance not needed: action=backfill-value-has-xml` |
+| `ERROR` | `maintenance check failed: action=backfill-value-has-xml project=0801 error=<error class>`, one per failed project |
+| `ERROR` | `maintenance checks failed: error=<error class>`, when the projects cannot be read |
+
+Before you run an action on production, run it on a test server and check the result there.
+
+These actions are checked:
+
+- [`backfill-value-has-xml`](#backfill-valuehasxml). It stays pending as long as it cannot render a value: see the `WARN`
+  lines of its last run.
+- [`remove-links-to-erased-resources`](#remove-links-to-erased-resources). Links that the action keeps on purpose do not
+  count.
 
 ## Backfill `valueHasXml`
 

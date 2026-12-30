@@ -64,7 +64,12 @@ In the triplestore, the IRI of a shared ontology starts with `http://www.knora.o
 An ontology with such an IRI, or one that refers to it, stops DSP-API from loading any ontology.
 The query below also finds what still belongs to `DefaultSharedOntologiesProject`:
 that IRI is no longer accepted as the IRI of a project, so reading such data fails.
-Before the upgrade, this query must return no results:
+Run this query before the upgrade, while the old version is still running, to avoid downtime.
+It must return no results.
+If you miss something, DSP-API refuses to start and names what it found.
+There is one exception: if a shared ontology is already gone but project data still uses its classes or properties,
+DSP-API starts, but cannot read the resources concerned.
+Only the query finds this case.
 
 ```sparql
 SELECT DISTINCT ?g ?s WHERE {

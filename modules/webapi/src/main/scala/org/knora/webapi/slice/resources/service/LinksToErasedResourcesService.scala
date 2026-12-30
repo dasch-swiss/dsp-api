@@ -55,6 +55,10 @@ final class LinksToErasedResourcesService private[service] (
       }
     }
 
+  def isNeeded(project: KnoraProject): Task[Boolean] =
+    toIri(ProjectService.projectDataNamedGraphV2(project).value)
+      .flatMap(graph => triplestore.query(RemoveLinksToResourceQuery.hasRemovableLinks(graph)))
+
   def runAll(projects: Seq[KnoraProject]): UIO[LinksToErasedResourcesSummary] =
     for {
       summary <- ZIO.foldLeft(projects)(LinksToErasedResourcesSummary())((total, p) => run(p).map(total + _))
