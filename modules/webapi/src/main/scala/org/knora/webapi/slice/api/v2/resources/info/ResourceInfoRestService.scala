@@ -11,16 +11,23 @@ import java.time.Instant
 
 import dsp.errors.BadRequestException
 import dsp.errors.InconsistentRepositoryDataException
+import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.IRI
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.api.admin.model.Order
 import org.knora.webapi.slice.api.admin.model.OrderBy
 import org.knora.webapi.slice.api.v2.IriDto
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.ontology.api.RequestIris
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.domain.ResourceInfoRepo
 
-final case class ResourceInfoRestService(repo: ResourceInfoRepo, iriConverter: IriConverter) {
+final case class ResourceInfoRestService(
+  repo: ResourceInfoRepo,
+  requestIris: RequestIris,
+  converter: DefinitionIriConverter,
+) {
 
   private def sort(resources: List[ResourceInfoDto], order: Order, orderBy: OrderBy) = {
     val date: ResourceInfoDto => Instant = orderBy match {
@@ -35,10 +42,14 @@ final case class ResourceInfoRestService(repo: ResourceInfoRepo, iriConverter: I
   }
 
   private def toExternal(resourceClass: InternalIri): Task[IRI] =
-    iriConverter
-      .asExternalIri(resourceClass)
-      .mapError(err =>
-        InconsistentRepositoryDataException(s"Invalid stored resource class ${resourceClass.value}: ${err.getMessage}"),
+    ZIO
+      .fromEither(ClassRef.from(resourceClass.value))
+      .mapBoth(
+        _ =>
+          InconsistentRepositoryDataException(
+            s"Invalid stored resource class ${resourceClass.value}: Couldn't parse IRI: ${resourceClass.value}",
+          ),
+        converter.write(_, ApiV2Complex).value,
       )
 
   /**
@@ -66,9 +77,9 @@ final case class ResourceInfoRestService(repo: ResourceInfoRepo, iriConverter: I
     for {
       asOf <- Clock.instant
       rc   <- ZIO.foreach(resourceClass)(c =>
-              iriConverter
-                .asInternalIri(c.value)
-                .mapError(err => BadRequestException(s"Invalid resourceClass: ${err.getMessage}")),
+              ZIO
+                .fromEither(requestIris.classRef(c.value))
+                .mapBoth(err => BadRequestException(s"Invalid resourceClass: $err"), ref => InternalIri(ref.value)),
             )
       infos             <- repo.find(projectIri, rc, cutoff)
       externalClassIris <- ZIO.foreach(infos.map(_.resourceClass).distinct)(c => toExternal(c).map(c -> _)).map(_.toMap)

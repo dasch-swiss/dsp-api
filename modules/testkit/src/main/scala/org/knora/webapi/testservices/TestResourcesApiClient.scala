@@ -12,8 +12,8 @@ import org.knora.webapi.models.filemodels.FileType
 import org.knora.webapi.models.filemodels.UploadFileRequest
 import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.testservices.RequestsUpdates.RequestUpdate
 import org.knora.webapi.testservices.TestDspIngestClient.UploadedFile
 
@@ -38,7 +38,7 @@ final case class TestResourcesApiClient(private val apiClient: TestApiClient) {
       .toJsonLd(
         shortcode = shortcode,
         className = Some(resourceClassName),
-        ontologyName = ontologyIri.ontologyName.value,
+        ontologyName = ontologyIri.name.value,
       )
     apiClient.postJsonLd(uri"/v2/resources", jsonLd, user)
   }

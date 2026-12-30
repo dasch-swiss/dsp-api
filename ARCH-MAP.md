@@ -192,7 +192,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         (`ApiV2ServerEndpoints`, `ApiV3ServerEndpoints`, `ApiV2Module`, `ApiV3Module`) plus
         `docs/development/v3-iri-handling.md` when the change touches v2 or v3 rather than admin.
 - **Depends on**: webapi-common (`BaseEndpoints`, `AuthorizationRestService`, `KnoraResponseRenderer`,
-    `IriConverter`, `KnoraIris`, `dsp.errors.*`), webapi-admin, webapi-ontology, webapi-resources,
+    `dsp.errors.*`), webapi-admin, webapi-ontology, webapi-resources,
     webapi-search, webapi-standoff, webapi-export, webapi-fair (`FairApiModule`, `FairServerEndpoints`),
     webapi-security (`Authenticator`, `ServiceTokenVerifier`, `ExportCaller`; `OidcApiModule`,
     `OidcServerEndpoints`, `OidcService`, `OidcSettings`), jwt (`EdDsaJwt.peekHeader`),
@@ -297,9 +297,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/common/**`
     - `modules/webapi/src/main/scala/dsp/**`
     - `modules/webapi/src/main/scala/org/knora/webapi/package.scala`
-    - `modules/webapi/src/main/scala/org/knora/webapi/messages/StringFormatter.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/OntologyConstants.scala`
-    - `modules/webapi/src/main/scala/org/knora/webapi/messages/SmartIris.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/ValuesValidator.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/util/*.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/messages/util/rdf/**`
@@ -325,13 +323,12 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/test/scala/org/knora/webapi/util/JsonHelper.scala`
     - `modules/webapi/src/test/scala/org/knora/webapi/util/StorageTempSpec.scala`
     - `modules/webapi/src/test/scala/org/knora/webapi/util/StringLiteralSequenceV2Spec.scala`
-- **Purpose**: The shared kernel every other webapi component imports: IRI parsing and schema conversion
-    (`SmartIri`), the exception hierarchy, RDF vocabulary constants, JSON-LD and Jena plumbing, the Tapir
+- **Purpose**: The shared kernel every other webapi component imports: the typed IRIs, the exception hierarchy, RDF vocabulary constants, JSON-LD and Jena plumbing, the Tapir
     endpoint base, and the JVM-wide IRI write lock. Nominally Foundation primitives plus RDF platform, in
     practice it also carries Permission policy, HTTP delivery, Identity and Access and parts of Data Model
     and Resources and Values. This is the "false foundation" that MODULARIZATION-PLAN.md Phase 1 dissolves.
-- **Key entities**: `OntologyIri`, `ClassIri`, `PropertyIri`, `ExternalIri`, `KnownIris`, `SmartIri`, `SmartIris`, `StringFormatter`, `OntologyConstants`, `KnoraIris`, `ResourceIri`,
-    `ValueIri`, `StandoffMappingIri`, `ArkUrls`, `IriConverter`, `InternalIri`, `Value`, `StringValue`, `WithFrom`,
+- **Key entities**: `OntologyIri`, `ClassIri`, `PropertyIri`, `ExternalIri`, `KnownIris`, `OntologyConstants`, `ResourceIri`,
+    `ValueIri`, `StandoffMappingIri`, `ArkUrls`, `InternalIri`, `Value`, `StringValue`, `WithFrom`,
     `LanguageCode`, `ServiceName`, `BaseEndpoints`, `AuthorizationRestService`, `KnoraResponseRenderer`,
     `PredicateObjectMapper`, `Repository`, `CrudRepository`, `IriLocker`, `IriService`,
     `KnoraSystemInstances`, `PermissionUtilADM`, `NegotiatesOwnAccept`, `ClosesOnUnreadBody`,
@@ -339,10 +336,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `ModelOps`, `ResourceOps`, `StatementOps`, `ConstructResponseUtilV2`, `ApiComplexV2JsonLdRequestParser`,
     `UuidUtil`, `BadRequestException`, `NotFoundException`,
     `ForbiddenException`
-- **Public interface**: `CommonModule.layer` (provides `ArkUrls & IriConverter & StringFormatter & FusekiAvailability &
+- **Public interface**: `CommonModule.layer` (provides `ArkUrls & FusekiAvailability &
     TriplestoreService`); `BaseEndpoints.retryAfterSeconds` and `triplestoreConnectionLostBody`, the shared
     `503` wire values;
-    `StringFormatter.live`; `IriConverter`; the `BaseEndpoints` policy factories (`*PolicyEndpoint`, ADR-0013;
+    the `BaseEndpoints` policy factories (`*PolicyEndpoint`, ADR-0013;
     `withUserEndpoint` only for the five count routes waiting on DEV-7718); the `AuthorizationRestService` PDP
     (`authorize*` minting `ProjectAdminGrant` / `ProjectMemberGrant` from a `ProjectCandidate`;
     webapi-resources' `ObjectAccess.withinAsProjectAdmin` takes the `ProjectAdminGrant` for resource erase);
@@ -352,7 +349,6 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `StatementOps` / `DatasetOps` extension syntax.
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/common/CommonModule.scala`
-    - `modules/webapi/src/main/scala/org/knora/webapi/messages/StringFormatter.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/common/iri/DefinitionIris.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/common/api/BaseEndpoints.scala`
     - `modules/webapi/src/main/scala/dsp/errors/Errors.scala`
@@ -370,18 +366,14 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     (`ServiceName`), webapi-sipi-client (`dsp.errors` in `SipiServiceLive` and `SipiException`), ingest
     (`IngestServerEndpoints` uses `ClosesOnUnreadBody`), testkit, test-it, test-e2e, bulk-import (planned, ADR-0016).
     Every slice's main sources import it. Files under `modules/webapi` (main and test) naming each, by word match:
-    `dsp.errors` 211, `OntologyConstants` 129, `InternalIri` 90, `StringFormatter` 35, `dsp.valueobjects` 65, `LanguageCode` 45,
-    `SmartIri` 13, `KnoraIris` 3, `IriConverter` 12.
+    `dsp.errors` 211, `OntologyConstants` 122, `InternalIri` 87, `dsp.valueobjects` 62, `LanguageCode` 45.
 - **Boundary rules**:
     - The foundation must not import Projects, Identity and Access, Data Model, Resources, HTTP delivery,
         responders or application composition (MODULARIZATION-PLAN.md Phase 1 gate) - enforcement: docs-only.
         Currently violated by `dsp/errors/Errors.scala`, which imports `GroupIri`, `PermissionIri`,
         `KnoraProject.ProjectIri` and `KnoraProject.Shortcode` from `slice.admin.domain.model`
         plus `KnoraUserService.Errors.UserServiceError`; also `messages/OntologyConstants.scala`
-        (`KnoraProject.ProjectIri`), `messages/StringFormatter.scala` (`config.AppConfig`,
-        `messages.v2.responder.KnoraContentV2`,
-        `slice.ontology.domain.model.OntologyName`, `KnoraProject.Shortcode`), `slice/common/KnoraIris.scala`
-        and `slice/common/Iris.scala`, `slice/common/iri/DefinitionIris.scala` (`KnoraProject.Shortcode`,
+        (`KnoraProject.ProjectIri`), `slice/common/Iris.scala` and `slice/common/iri/DefinitionIris.scala` (`KnoraProject.Shortcode`,
         `slice.ontology.domain.model.{OntologyName, OntologyNames}`), `slice/common/service/ArkUrls.scala` (`config.AppConfig`, `config.Ark`,
         `KnoraProject.Shortcode`), the four files under `slice/common/api` (`BaseEndpoints`,
         `AuthorizationRestService`, `KnoraResponseRenderer`, `ProjectAdminGrant`),
@@ -433,13 +425,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         enforcement: review (`docs/development/iri-handling.md`).
     - New value types extend `Value[A]` with a `WithFrom` or `StringValueCompanion` companion rather than a
         raw `String` - enforcement: review (`docs/development/value-types.md`).
-    - A `SmartIri` keeps the `StringFormatter` that made it. The instance without a hostname
-        (`getInstanceForConstantOntologies`) therefore converts constants only, those of `SmartIris`. `SmartIrisSpec` fails if `SmartIris` holds the IRI of a project
-        ontology. Only `StringFormatter.live` and `TestStringFormatter` make an instance with a hostname
-        (`StringFormatter.forHostAndPort`); all other code gets one injected or passed in - enforcement: review.
     - Definition IRIs are typed and have no schema (`slice/common/iri`, ADR-0018); only `DefinitionIriConverter`
-        (webapi-ontology) knows the hostname. New code uses them instead of `SmartIri` and `KnoraIris` - enforcement:
-        review.
+        (webapi-ontology) knows the hostname - enforcement: review.
     - Wiring: shared inventory. `CommonModule.layer` is registered in `core/LayersLive.scala` and its
         `Provided` type appears in the aggregate environment; new foundation services are added to
         `CommonModule.{Dependencies,Provided,layer}`.
@@ -457,11 +444,10 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         project export (webapi-admin) and `OntologyTransformer` (webapi-ontology). Every start empties it, so nothing that must survive a restart belongs there.
     - No Fuseki named graph is owned here; `IriService` only reads, and `FileUtil` writes caller-supplied
         paths.
-    - `OntologyConstants` (1095 lines) mixes generic vocabulary (`Rdf`, `Rdfs`, `Owl`, `Xsd`, `SchemaOrg`)
+    - `OntologyConstants` (1094 lines) mixes generic vocabulary (`Rdf`, `Rdfs`, `Owl`, `Xsd`, `SchemaOrg`)
         with context-owned vocabulary (`KnoraBase`, `KnoraAdmin`, `KnoraApiV2Complex`, `KnoraApiV2Simple`,
         `Standoff`, `NamedGraphs`, `Fuseki`).
-    - `IriConverterLiveSpec` and the shared fixture `IriTestConstants` (used by seven specs) live under
-        `slice/resourceinfo` in test.
+    - The shared test fixture `IriTestConstants` lives under `slice/resourceinfo`.
     - `modules/webapi/BUILD.bazel` builds one `scala_library` covering all of webapi, so no Bazel visibility
         can enforce any rule above until Phase 1 splits targets.
 - **Fingerprint**: `a191301acdb3`
@@ -1417,7 +1403,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `knora-base:valueHasXml`) and `canonicalize` (the v2 canonicalize endpoint); `XMLToStandoffUtil`;
     `StandoffStringUtil` (`getResourceIrisFromStandoffLinkTags`, `makeRandomStandoffTagIri`,
     `validateStandoffLinkResourceReference`); `XMLUtil.applyXSLTransformation`; the message model in
-    `StandoffMessagesV2.scala`; `XmlPatterns.nCNameRegex` and `XmlPatterns.nCNamePattern`.
+    `StandoffMessagesV2.scala`; `XmlPatterns.nCNamePattern`.
 - **Local-context kit**:
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/standoff/service/StandoffMappingService.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/responders/v2/StandoffResponderV2.scala`
@@ -1436,8 +1422,9 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Used by**: webapi-resources (`ResourceMessagesV2`, `ValueMessagesV2`, `ReadResourcesServiceLive`,
     `CreateResourceV2Handler`, `InsertValueQueryBuilder`, `ValueHasXmlRenderer`),
     webapi-common (`ConstructResponseUtilV2` calls `StandoffTagUtilV2`; `ConstructResponseRdfData`,
-    `ApiComplexV2JsonLdRequestParser`, `StringFormatter` via `XmlPatterns`), webapi-ontology
-    (`OntologyTransformer`, `OntologyHelpers`, `OntologyDefinitions`), webapi-search (`SearchResponderV2Module`),
+    `ApiComplexV2JsonLdRequestParser`), webapi-ontology
+    (`OntologyTransformer`, `OntologyHelpers`, `OntologyDefinitions`, `DefinitionIriConverter` via `XmlPatterns`), webapi-search
+    (`SearchResponderV2Module`),
     webapi-export (`ExportService`), webapi-api (`StandoffRestService`, `StandoffServerEndpoints`), webapi-app,
     testkit (target-level only: it wraps `//modules/webapi:webapi`; no source import), test-it, test-e2e.
 - **Boundary rules**:
@@ -2456,7 +2443,7 @@ status: planned
     `SipiTestContainer`, `SharedVolumes`, `TestContainerOps`, `SharedTestDataADM`,
     `SharedOntologyTestDataADM`, `SharedListsTestDataADM`, `SharedPermissionsTestData`, `TestApiClient`,
     `TestAdminApiClient`, `TestDspIngestClient`, `TestClientsModule`, `TestDataFileUtil`, `InMemoryTracing`,
-    `SpanAssertions`, `FileModels`, `OntologyModels`, `TestStringFormatter`, `DspZTestJUnitRunner`,
+    `SpanAssertions`, `FileModels`, `OntologyModels`, `TestQueryIris`, `DspZTestJUnitRunner`,
     `DspZTestRunnerBase`
 - **Public interface**: `E2EZSpec` (the abstract base spec with a fixed `bootstrap`, `rdfDataObjects` and
     `e2eSpec`, and three override hooks: `otelLayer` for span capture, `sipiServiceLayer` for a Sipi double
@@ -2464,7 +2451,7 @@ status: planned
     `failsWithMessageEqualTo` / `failsWithMessageContaining` assertions); `GoldenTest` / `assertGolden` (an inline
     macro); `TestContainerLayers.all` / `.Environment` / `.ingestConfig`; `TestClientsModule.layer` /
     `.Provided`; the `testservices.Test*Client` family; the `sharedtestdata.*` objects; `InMemoryTracing.layer`
-    / `.layerFor` / `.finishedSpans`; `SpanAssertions.*`; `models.filemodels.FileModels`; `TestStringFormatter.instance` / `.layer`; and
+    / `.layerFor` / `.finishedSpans`; `SpanAssertions.*`; `models.filemodels.FileModels`; `TestQueryIris.converter`; and
     `org.knora.testrunner.DspZTestJUnitRunner`, the `@RunWith` target every spec annotates with.
 - **Local-context kit**:
     - `modules/testkit/BUILD.bazel`
@@ -2495,7 +2482,7 @@ status: planned
     `test-runner` is a separate leaf with zero webapi dependency (zio-test and junit only).
 - **Used by**: test-it, test-e2e (both compile deps on `//modules/testkit`). The webapi unit-test target
     `//modules/webapi:test` (declared in webapi-app's BUILD) uses `//modules/test-runner` and the two narrow
-    targets `//modules/testkit:contract_suites` and `//modules/testkit:string_formatter`, never all of testkit,
+    targets `//modules/testkit:contract_suites` and `//modules/testkit:test_iris`, never all of testkit,
     and keeps its own `GoldenTest`. Through `//modules/test-runner` only: ingest, bagit, jwt, shacl-validator
     and sparql-builder.
 - **Boundary rules**:
@@ -2617,8 +2604,8 @@ status: planned
         the suite against `DescriptionValuesContractInMemory` (webapi test scope, with its spec); the Live spec
         runs the same suite against Fuseki in test-it. webapi's tests must not depend on all of
         `//modules/testkit`: both define `org.knora.webapi.GoldenTest`, in different shapes, and the clash
-        breaks every golden spec at runtime - enforcement: review. For the same reason the shared test instance
-        of `StringFormatter`, `TestStringFormatter`, has its own target `//modules/testkit:string_formatter`.
+        breaks every golden spec at runtime - enforcement: review. For the same reason `TestQueryIris`, with
+        the shared test instance of `DefinitionIriConverter`, has its own target `//modules/testkit:test_iris`.
     - Wiring: shared inventory. New specs are `*Spec`, `*IT` or `*Test`-suffixed files picked up by the
         `scala_junit_test` `srcs` glob; the only per-file registration is the exclude list for the isolated
         Gravsearch-span spec.
@@ -3166,9 +3153,6 @@ These have no `Paths` of their own; their files belong to the component named in
 - **`AppConfig`** (webapi-app): about 60 main-source files import `org.knora.webapi.config`, 40 of them under
     `slice/`. It is the one edge from nearly every slice back into application composition that the target
     rule tolerates.
-- **`StringFormatter` and `SmartIri`** (webapi-common): about 25 importing main-source files each. `StringFormatter` mixes
-    validation, identifiers and schema-aware `SmartIri` behavior. `SmartIri` is explicitly a temporary
-    compatibility implementation per `CONTEXT.md`.
 - **`OntologyConstants`** (webapi-common): 144 importing files, mixing generic RDF vocabulary with
     Data Model, Resources and administration vocabulary.
 - **`dsp.errors`** (webapi-common): 190 importing files. It gives context-specific errors global ownership

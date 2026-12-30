@@ -17,7 +17,6 @@ import scala.jdk.CollectionConverters.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.core.TestAppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.`export`.domain.CurrentDataTask
 import org.knora.webapi.slice.`export`.domain.DataTaskId
 import org.knora.webapi.slice.`export`.domain.DataTaskStatus
@@ -487,7 +486,6 @@ class V3ProjectsRestServiceSpec extends ZIOSpecDefault {
     KnoraProjectRepoInMemory.layer,
     LicenseRepo.layer,
     OntologyRepoInMemory.emptyLayer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     OtelSetup.stdOut,
   ) @@ TestAspect.fromLayer(TestAppConfig.layer()) @@ TestAspect.withLiveRandom @@ TestAspect.withLiveClock

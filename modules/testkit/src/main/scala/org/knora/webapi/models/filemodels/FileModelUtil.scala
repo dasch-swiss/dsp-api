@@ -5,11 +5,7 @@
 
 package org.knora.webapi.models.filemodels
 
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.admin.domain.model.Authorship
 import org.knora.webapi.slice.admin.domain.model.CopyrightHolder
@@ -19,8 +15,6 @@ import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 
 object FileModelUtil {
-  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
-
   def getFileRepresentationClassIri(fileType: FileType): ClassIri = fileType match {
     case FileType.DocumentFile(_, _, _)     => ClassIri.unsafeFrom(OntologyConstants.KnoraBase.DocumentRepresentation)
     case FileType.StillImageFile(_, _)      => ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StillImageRepresentation)
@@ -75,18 +69,6 @@ object FileModelUtil {
     case FileType.TextFile                  => "knora-api:TextFileValue"
     case FileType.AudioFile                 => "knora-api:AudioFileValue"
     case FileType.ArchiveFile               => "knora-api:ArchiveFileValue"
-  }
-
-  def getFileValueTypeIRI(fileType: FileType): SmartIri = fileType match {
-    case FileType.DocumentFile(_, _, _)     => OntologyConstants.KnoraApiV2Complex.DocumentFileValue.toSmartIri
-    case FileType.StillImageFile(_, _)      => OntologyConstants.KnoraApiV2Complex.StillImageFileValue.toSmartIri
-    case FileType.StillImageExternalFile(_) =>
-      OntologyConstants.KnoraApiV2Complex.StillImageExternalFileValue.toSmartIri
-    case FileType.StillImageVectorFile  => OntologyConstants.KnoraApiV2Complex.StillImageVectorFileValue.toSmartIri
-    case FileType.MovingImageFile(_, _) => OntologyConstants.KnoraApiV2Complex.MovingImageFileValue.toSmartIri
-    case FileType.TextFile              => OntologyConstants.KnoraApiV2Complex.TextFileValue.toSmartIri
-    case FileType.AudioFile             => OntologyConstants.KnoraApiV2Complex.AudioFileValue.toSmartIri
-    case FileType.ArchiveFile           => OntologyConstants.KnoraApiV2Complex.AudioFileValue.toSmartIri
   }
 
   def getFileValueContent(

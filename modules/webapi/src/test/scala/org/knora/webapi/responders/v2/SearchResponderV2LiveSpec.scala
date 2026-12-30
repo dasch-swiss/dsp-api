@@ -19,7 +19,6 @@ import org.knora.webapi.GoldenTest
 import org.knora.webapi.SchemaRendering
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
@@ -423,7 +422,6 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     TestDefinitionIris.converterLayer,
     StandoffMappingServiceFake.layer,
     StandoffTagUtilV2Live.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
   ) @@ TestAspect.sequential // the suites reload the shared triplestore and ontology cache before they run
 }

@@ -18,10 +18,8 @@ import dsp.errors.BadRequestException
 import dsp.valueobjects.Iri
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.*
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.messages.util.rdf.JsonLDKeywords
 import org.knora.webapi.models.filemodels.*
@@ -164,8 +162,8 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
    * @param propertyIriInResult the property IRI.
    * @return a JSON-LD array containing the values of the specified property.
    */
-  private def getValuesFromResource(resource: JsonLDDocument, propertyIriInResult: SmartIri): JsonLDArray =
-    resource.body.getRequiredArray(propertyIriInResult.toString).fold(e => throw BadRequestException(e), identity)
+  private def getValuesFromResource(resource: JsonLDDocument, propertyIriInResult: String): JsonLDArray =
+    resource.body.getRequiredArray(propertyIriInResult).fold(e => throw BadRequestException(e), identity)
 
   /**
    * Given a JSON-LD document representing a resource, returns a JSON-LD object representing the expected single
@@ -178,7 +176,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
    */
   private def getValueFromResource(
     resource: JsonLDDocument,
-    propertyIriInResult: SmartIri,
+    propertyIriInResult: String,
     expectedValueIri: IRI,
   ): JsonLDObject =
     assertingUnique(getValuesFromResource(resource, propertyIriInResult).value.flatMap {
@@ -335,7 +333,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         resourceType <- ZIO.fromEither(resource.body.getRequiredString(JsonLDKeywords.TYPE))
 
         // Get the new file value from the resource.
-        savedValues   = getValuesFromResource(resource, HasStillImageFileValue.toSmartIri)
+        savedValues   = getValuesFromResource(resource, HasStillImageFileValue)
         savedValueObj = assertingUnique(savedValues.value).asOpt[JsonLDObject].get
         valueIri     <- savedValueObj.getRequiredIdValueAsKnoraDataIri
         _             = stillImageFileValueIri.set(valueIri.toString)
@@ -395,7 +393,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
                       .getJsonLd(uri"/v2/resources/${stillImageResourceIri.get}")
                       .flatMap(_.assert200)
                       .mapAttempt(JsonLDUtil.parseJsonLD)
-        savedValue = getValueFromResource(resource, HasStillImageFileValue.toSmartIri, stillImageFileValueIri.get)
+        savedValue = getValueFromResource(resource, HasStillImageFileValue, stillImageFileValueIri.get)
         savedImage = savedValueToSavedImage(savedValue)
 
         // Request the permanently stored image from Sipi.
@@ -432,7 +430,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         resourceType <- ZIO.fromEither(resource.body.getRequiredString(JsonLDKeywords.TYPE))
 
         // Get the new file value from the resource.
-        savedValues   = getValuesFromResource(resource, HasDocumentFileValue.toSmartIri)
+        savedValues   = getValuesFromResource(resource, HasDocumentFileValue)
         savedValueObj = assertingUnique(savedValues.value).asOpt[JsonLDObject].get
         valueIri     <- savedValueObj.getRequiredIdValueAsKnoraDataIri
         _             = pdfValueIri.set(valueIri.toString)
@@ -476,7 +474,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
                       .getJsonLdDocument(uri"/v2/resources/${pdfResourceIri.get}")
                       .flatMap(_.assert200)
 
-        savedValue    = getValueFromResource(resource, HasDocumentFileValue.toSmartIri, pdfValueIri.get)
+        savedValue    = getValueFromResource(resource, HasDocumentFileValue, pdfValueIri.get)
         savedDocument = savedValueToSavedDocument(savedValue)
 
         // Request the permanently stored file from Sipi.
@@ -524,7 +522,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         // Get the new file value from the resource.
         resource <- TestApiClient.getJsonLdDocument(uri"/v2/resources/$resourceIri").flatMap(_.assert200)
 
-        savedValues   = getValuesFromResource(resource, HasTextFileValue.toSmartIri)
+        savedValues   = getValuesFromResource(resource, HasTextFileValue)
         savedValueObj = assertingUnique(savedValues.value).asOpt[JsonLDObject].get
         valueIri     <- savedValueObj.getRequiredIdValueAsKnoraDataIri
         _             = csvValueIri.set(valueIri.toString)
@@ -564,7 +562,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         resource <- TestApiClient.getJsonLdDocument(uri"/v2/resources/${csvResourceIri.get}").flatMap(_.assert200)
 
         // Get the new file value from the resource.
-        savedValue    = getValueFromResource(resource, HasTextFileValue.toSmartIri, csvValueIri.get)
+        savedValue    = getValueFromResource(resource, HasTextFileValue, csvValueIri.get)
         savedTextFile = savedValueToSavedTextFile(savedValue)
 
         // Request the permanently stored file from Sipi.
@@ -616,7 +614,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         // Get the new file value from the resource.
         savedValues = getValuesFromResource(
                         resource = resource,
-                        propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasTextFileValue.toSmartIri,
+                        propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasTextFileValue,
                       )
 
         savedValueObj = assertingUnique(savedValues.value).asOpt[JsonLDObject].get
@@ -660,7 +658,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         // Get the new file value from the resource.
         savedValue = getValueFromResource(
                        resource = resource,
-                       propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasTextFileValue.toSmartIri,
+                       propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasTextFileValue,
                        expectedValueIri = xmlValueIri.get,
                      )
 
@@ -714,7 +712,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         // Get the new file value from the resource.
         savedValues = getValuesFromResource(
                         resource = resource,
-                        propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasArchiveFileValue.toSmartIri,
+                        propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasArchiveFileValue,
                       )
 
         savedValueObj = assertingUnique(savedValues.value).asOpt[JsonLDObject].get
@@ -763,7 +761,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         // Get the new file value from the resource.
         savedValue = getValueFromResource(
                        resource = resource,
-                       propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasArchiveFileValue.toSmartIri,
+                       propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasArchiveFileValue,
                        expectedValueIri = zipValueIri.get,
                      )
 
@@ -803,7 +801,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         // Get the new file value from the resource.
         savedValues = getValuesFromResource(
                         resource = resource,
-                        propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasArchiveFileValue.toSmartIri,
+                        propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasArchiveFileValue,
                       )
 
         savedValueObj = assertingUnique(savedValues.value).asOpt[JsonLDObject].get
@@ -847,7 +845,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         // Get the new file value from the resource.
         savedValues = getValuesFromResource(
                         resource = resource,
-                        propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasAudioFileValue.toSmartIri,
+                        propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasAudioFileValue,
                       )
 
         savedValueObj = assertingUnique(savedValues.value).asOpt[JsonLDObject].get
@@ -892,7 +890,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         // Get the new file value from the resource.
         savedValue = getValueFromResource(
                        resource = resource,
-                       propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasAudioFileValue.toSmartIri,
+                       propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasAudioFileValue,
                        expectedValueIri = wavValueIri.get,
                      )
 
@@ -930,7 +928,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         // Get the new file value from the resource.
         savedValues = getValuesFromResource(
                         resource = resource,
-                        propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasMovingImageFileValue.toSmartIri,
+                        propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasMovingImageFileValue,
                       )
 
         savedValueObj = assertingUnique(savedValues.value).asOpt[JsonLDObject].get
@@ -975,7 +973,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         // Get the new file value from the resource.
         savedValue = getValueFromResource(
                        resource = resource,
-                       propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasMovingImageFileValue.toSmartIri,
+                       propertyIriInResult = OntologyConstants.KnoraApiV2Complex.HasMovingImageFileValue,
                        expectedValueIri = videoValueIri.get,
                      )
 

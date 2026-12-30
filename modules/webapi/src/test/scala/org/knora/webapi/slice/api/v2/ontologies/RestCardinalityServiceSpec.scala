@@ -16,7 +16,6 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.IRI
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.User
@@ -34,9 +33,9 @@ import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityServiceSpec.StubC
 import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityServiceSpec.StubCardinalitiesService.setSuccess
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.TestCandidates
+import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.OtelSetup
 import org.knora.webapi.slice.ontology.domain.OntologyBuilder
@@ -91,12 +90,12 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
                    List(
                      CanSetCardinalityCheckResult.SuperClassCheckFailure(
                        List(
-                         IriTestConstants.Biblio.Instance.SomePublicationInstance,
-                         IriTestConstants.Biblio.Instance.SomeArticleInstance,
+                         ClassIri.unsafeFrom(IriTestConstants.Biblio.Instance.SomePublicationInstance.value),
+                         ClassIri.unsafeFrom(IriTestConstants.Biblio.Instance.SomeArticleInstance.value),
                        ),
                      ),
                      CanSetCardinalityCheckResult.SubclassCheckFailure(
-                       List(IriTestConstants.Biblio.Instance.SomeJournalArticleInstance),
+                       List(ClassIri.unsafeFrom(IriTestConstants.Biblio.Instance.SomeJournalArticleInstance.value)),
                      ),
                    ),
                  )
@@ -141,7 +140,7 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
             _ <- StubCardinalitiesService.setSetResponseFailure(
                    List(
                      CanSetCardinalityCheckResult.SubclassCheckFailure(
-                       List(IriTestConstants.Biblio.Instance.SomePublicationInstance),
+                       List(ClassIri.unsafeFrom(IriTestConstants.Biblio.Instance.SomePublicationInstance.value)),
                      ),
                    ),
                  )
@@ -164,6 +163,42 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
                 |    }
                 |  },
                 |  "@context":{"knora-api":"http://api.knora.org/ontology/knora-api/v2#"}
+                |}
+                |""".asJson,
+          )
+        },
+      ),
+      suite("canSetCardinality for a class that is in use")(
+        test("should render the class as an API IRI and the resources as they are") {
+          for {
+            _ <- StubCardinalitiesService.setSetResponseFailure(
+                   List(
+                     CanSetCardinalityCheckResult.CurrentClassFailure(
+                       ClassIri.unsafeFrom(classIri),
+                       List(InternalIri("http://rdfh.ch/0801/an-article"), InternalIri("http://rdfh.ch/0801/another")),
+                     ),
+                   ),
+                 )
+            response <- ZIO.serviceWithZIO[RestCardinalityService](
+                          _.canSetCardinality(classIri, propertyIri, "1", TestCandidates.of(userWithAccess)),
+                        )
+            responseJson <- renderResponseJson(response)
+          } yield assertTrue(
+            responseJson ==
+              """
+                |{
+                |  "knora-api:canDo": false,
+                |  "knora-api:cannotDoReason": "The cardinality of the current class is not included in the new cardinality. Please fix cardinalities for class http://0.0.0.0:3333/ontology/0801/biblio/v2#Article,http://rdfh.ch/0801/an-article,http://rdfh.ch/0801/another first.",
+                |  "knora-api:cannotDoContext": {
+                |    "knora-api:canSetCardinalityCheckFailure": {
+                |      "knora-api:canSetCardinalityPersistenceCheckFailed": [
+                |        { "@id": "http://0.0.0.0:3333/ontology/0801/biblio/v2#Article" },
+                |        { "@id": "http://rdfh.ch/0801/an-article" },
+                |        { "@id": "http://rdfh.ch/0801/another" }
+                |      ]
+                |    }
+                |  },
+                |  "@context": { "knora-api": "http://api.knora.org/ontology/knora-api/v2#" }
                 |}
                 |""".asJson,
           )
@@ -198,7 +233,6 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
       RestCardinalityService.layer,
       AuthorizationRestService.layer,
       CacheManager.layer,
-      IriConverter.layer,
       IriService.layer,
       KnoraGroupRepoInMemory.layer,
       KnoraGroupService.layer,
@@ -208,7 +242,6 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
       KnoraUserService.layer,
       LicenseRepo.layer,
       PasswordService.layer,
-      TestStringFormatter.layer,
       FusekiAvailability.layer,
       TriplestoreServiceLive.layer,
       OtelSetup.stdOut,

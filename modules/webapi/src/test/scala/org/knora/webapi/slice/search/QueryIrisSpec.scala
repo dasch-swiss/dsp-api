@@ -15,8 +15,6 @@ import scala.language.strictEquality
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.ApiV2Simple
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.transformers.SparqlIriTranslation.toSparqlIris
 import org.knora.webapi.slice.common.iri.ClassIri
@@ -38,8 +36,8 @@ class QueryIrisSpec extends ZIOSpecDefault {
   private val xsdString = "http://www.w3.org/2001/XMLSchema#string"
   private val thing     = QueryVariable("thing")
 
-  private object WithSmartIri {
-    case class IriRef(iri: SmartIri, propertyPathOperator: Option[Char] = None)
+  private object WithString {
+    case class IriRef(iri: String, propertyPathOperator: Option[Char] = None)
   }
 
   private val reading = suite("QueryIri.read")(
@@ -71,12 +69,12 @@ class QueryIrisSpec extends ZIOSpecDefault {
         List(dataIri, foaf).forall(iri => QueryIri.isInSchema(iri.toQueryIri, ApiV2Complex)),
       )
     },
-    test("a set of IRIs iterates in the order of the set of SmartIris of the same IRIs") {
+    test("a set of IRIs iterates in the order of the set of their strings") {
       val iris =
         (1 to 200).map(i => s"${anything}hasProperty$i") ++ (1 to 50).map(i => s"http://rdfh.ch/0001/r$i") :+ foaf
-      val typed = iris.map(iri => IriRef(iri.toQueryIri): Entity[QueryIri]).toSet
-      val smart = iris.map(TestStringFormatter.instance.toSmartIri(_)).map(WithSmartIri.IriRef(_)).toSet
-      assertTrue(typed.toSeq.map(_.asText) == smart.toSeq.map(it => s"<${it.iri}>"))
+      val typed   = iris.map(iri => IriRef(iri.toQueryIri): Entity[QueryIri]).toSet
+      val strings = iris.map(WithString.IriRef(_)).toSet
+      assertTrue(typed.toSeq.map(_.asText) == strings.toSeq.map(it => s"<${it.iri}>"))
     },
   )
 

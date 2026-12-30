@@ -33,7 +33,6 @@ import org.knora.webapi.Rendering
 import org.knora.webapi.StandoffSelection
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2Live
@@ -641,7 +640,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       ReadResourcesServiceLive.layer,
       StandoffMappingServiceFake.layer,
       StandoffTagUtilV2Live.layer,
-      TestStringFormatter.layer,
       ArkUrls.layer,
       TriplestoreServiceInMemory.layer,
       ListsResponder.layer,
@@ -1026,7 +1024,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       OntologyCacheLive.layer,
       OntologyRepoLive.layer,
       ProjectService.layer,
-      TestStringFormatter.layer,
       ArkUrls.layer,
       TriplestoreServiceInMemory.layer,
       ListsResponder.layer,

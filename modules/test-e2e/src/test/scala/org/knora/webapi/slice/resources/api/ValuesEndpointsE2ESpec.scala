@@ -26,12 +26,9 @@ import dsp.errors.BadRequestException
 import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.OntologyConstants.Rdfs
 import org.knora.webapi.messages.OntologyConstants.Xsd
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.rdf.*
@@ -41,7 +38,7 @@ import org.knora.webapi.slice.api.v2.values.ReorderValuesRequest
 import org.knora.webapi.slice.api.v2.values.ReorderValuesResponse
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
-import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.search.TestQueryIris
 import org.knora.webapi.slice.search.repo.GetResourceWithSpecifiedPropertiesGravsearchQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -129,11 +126,15 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     val stillImageFileValueUuid: IRI = "goZ7JFRNSeqF-dNxsqAS7Q"
   }
 
-  private def getResourceWithValues(resourceIri: IRI, propertyIrisForGravsearch: Seq[SmartIri]) = {
+  private val requestIris = RequestIris(TestQueryIris.converter)
+
+  private def getResourceWithValues(resourceIri: IRI, propertyIrisForGravsearch: Seq[String]) = {
     val gravsearchQuery: String =
       GetResourceWithSpecifiedPropertiesGravsearchQuery.build(
         resourceIri = ResourceIri.unsafeFrom(resourceIri),
-        propertyIris = propertyIrisForGravsearch.map(it => PropertyIri.unsafeFrom(it.toInternalSchema.toIri)),
+        propertyIris = propertyIrisForGravsearch.map(
+          requestIris.complexProperty(_).fold(e => throw BadRequestException(e), identity),
+        ),
         converter = TestQueryIris.converter,
       )
     TestApiClient
@@ -144,11 +145,11 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
 
   private def getValueFromResource(
     resource: JsonLDDocument,
-    propertyIriInResult: SmartIri,
+    propertyIriInResult: String,
     expectedValueIri: IRI,
   ) = for {
     resourceIri    <- ZIO.fromEither(resource.body.getRequiredString(JsonLDKeywords.ID))
-    propertyValues <- ZIO.fromEither(resource.body.getRequiredArray(propertyIriInResult.toString))
+    propertyValues <- ZIO.fromEither(resource.body.getRequiredArray(propertyIriInResult))
     matchingValues  = propertyValues.value.collect {
                        case jsonLDObject: JsonLDObject
                            if jsonLDObject.getRequiredString(JsonLDKeywords.ID).toOption.contains(expectedValueIri) =>
@@ -206,10 +207,10 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
   private def getValue(
     resourceIri: IRI,
     maybePreviousLastModDate: Option[Instant],
-    propertyIriForGravsearch: SmartIri,
-    propertyIriInResult: SmartIri,
+    propertyIriForGravsearch: String,
+    propertyIriInResult: String,
     expectedValueIri: IRI,
-  ): ZIO[StringFormatter & TestApiClient, Serializable, JsonLDObject] = for {
+  ): ZIO[TestApiClient, Serializable, JsonLDObject] = for {
     resource            <- getResourceWithValues(resourceIri, Seq(propertyIriForGravsearch))
     receivedResourceIri <- resource.body.getRequiredIdValueAsKnoraDataIri
     _                   <- ZIO
@@ -753,16 +754,16 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
             .flatMap(_.assert200)
         value <- getValueFromResource(
                    resource = responseJsonDoc,
-                   propertyIriInResult = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri,
+                   propertyIriInResult = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger",
                    expectedValueIri = "http://rdfh.ch/0001/thing-with-history/values/1b",
                  )
         actual <- ZIO.fromEither(value.getRequiredInt(KA.IntValueAsInt))
       } yield assertTrue(actual == 2)
     },
     test("create an integer value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
-      val intValue: Int         = 4
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
+      val intValue: Int       = 4
 
       val jsonLd =
         s"""{
@@ -987,7 +988,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create an integer value with custom permissions") {
       val resourceIri: IRI          = AThing.iri
-      val propertyIri: SmartIri     = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
+      val propertyIri: String       = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
       val intValue: Int             = 1
       val customPermissions: String = "CR knora-admin:Creator|V http://rdfh.ch/groups/0001/thing-searcher"
 
@@ -1025,7 +1026,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     test("create a text value without standoff and without a comment") {
       val resourceIri: IRI      = AThing.iri
       val valueAsString: String = "text without standoff"
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String   = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    = createTextValueWithoutStandoffRequest(resourceIri, valueAsString)
@@ -1057,7 +1058,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     test("update a text value without standoff") {
       val resourceIri: IRI      = AThing.iri
       val valueAsString: String = "text without standoff updated"
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String   = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    = updateTextValueWithoutStandoffRequest(
@@ -1082,7 +1083,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     test("update a text value without standoff, adding a comment") {
       val resourceIri: IRI      = AThing.iri
       val valueAsString: String = "text without standoff updated"
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String   = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    = updateTextValueWithCommentRequest(
@@ -1108,7 +1109,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     test("update a text value without standoff, changing only the a comment") {
       val resourceIri: IRI      = AThing.iri
       val valueAsString: String = "text without standoff updated"
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String   = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    = updateTextValueWithCommentRequest(
@@ -1138,7 +1139,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       val resourceIri: IRI        = AThing.iri
       val valueAsString: String   = "this is a text value that has a comment"
       val valueHasComment: String = "this is a comment"
-      val propertyIri: SmartIri   = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String     = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    =
@@ -1175,8 +1176,8 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       )
     },
     test("create a text value with standoff test1") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    = createTextValueWithStandoffRequest(
@@ -1219,7 +1220,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
            |</text>
            |""".stripMargin
 
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    = createTextValueWithStandoffRequest(
@@ -1253,7 +1254,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
           |</text>
                 """.stripMargin
 
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    = createTextValueWithStandoffRequest(
@@ -1283,7 +1284,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
         responseJsonDoc          <- TestApiClient.postJsonLdDocument(uri"/v2/values", jsonLd, anythingUser1).flatMap(_.assert200)
         valueIri                 <- ZIO.fromEither(responseJsonDoc.body.getRequiredString(JsonLDKeywords.ID))
         _                         = textValueWithEscapeIri.set(valueIri)
-        propertyIri               = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+        propertyIri               = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
         savedValue               <- getValue(
                         resourceIri = AThing.iri,
                         maybePreviousLastModDate = maybeResourceLastModDate,
@@ -1309,7 +1310,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
            |</text>
            |""".stripMargin
 
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    = createTextValueWithStandoffRequest(
@@ -1368,8 +1369,8 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       )
 
       // Create the text value.
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         textValueAsXml            =
@@ -1405,7 +1406,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create a decimal value") {
       val resourceIri: IRI      = AThing.iri
-      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDecimal".toSmartIri
+      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDecimal"
       val decimalValueAsDecimal = BigDecimal(4.3)
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
@@ -1447,7 +1448,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create a date value representing a range with day precision") {
       val resourceIri: IRI       = AThing.iri
-      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar   = "GREGORIAN"
       val dateValueHasStartYear  = 2018
       val dateValueHasStartMonth = 10
@@ -1508,7 +1509,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create a date value representing a range with month precision") {
       val resourceIri: IRI       = AThing.iri
-      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar   = "GREGORIAN"
       val dateValueHasStartYear  = 2018
       val dateValueHasStartMonth = 10
@@ -1565,7 +1566,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create a date value representing a range with year precision") {
       val resourceIri: IRI      = AThing.iri
-      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar  = "GREGORIAN"
       val dateValueHasStartYear = 2018
       val dateValueHasStartEra  = "CE"
@@ -1618,7 +1619,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create a date value representing a single date with day precision") {
       val resourceIri: IRI       = AThing.iri
-      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar   = "GREGORIAN"
       val dateValueHasStartYear  = 2018
       val dateValueHasStartMonth = 10
@@ -1680,7 +1681,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
            |<text>Text <footnote content="Apostrophe start ' end"/> end text</text>
            |""".stripMargin
 
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
       for {
         maybeResourceLastModDate: Option[Instant] <- getResourceLastModificationDate(resourceIri)
@@ -1711,7 +1712,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create a date value representing a single date with month precision") {
       val resourceIri: IRI       = AThing.iri
-      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar   = "GREGORIAN"
       val dateValueHasStartYear  = 2018
       val dateValueHasStartMonth = 10
@@ -1766,7 +1767,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create a date value representing a single date with year precision") {
       val resourceIri: IRI      = AThing.iri
-      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar  = "GREGORIAN"
       val dateValueHasStartYear = 2018
       val dateValueHasStartEra  = "CE"
@@ -1818,7 +1819,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create a date value representing a single Islamic date with day precision") {
       val resourceIri: IRI       = AThing.iri
-      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar   = "ISLAMIC"
       val dateValueHasStartYear  = 1407
       val dateValueHasStartMonth = 1
@@ -1869,7 +1870,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create an Islamic date value representing a range with day precision") {
       val resourceIri: IRI       = AThing.iri
-      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar   = "ISLAMIC"
       val dateValueHasStartYear  = 1407
       val dateValueHasStartMonth = 1
@@ -1923,7 +1924,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create a boolean value") {
       val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasBoolean".toSmartIri
+      val propertyIri: String   = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasBoolean"
       val booleanValue: Boolean = true
 
       for {
@@ -1956,8 +1957,8 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.BooleanValue, booleanValueAsBoolean == booleanValue)
     },
     test("create a geometry value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeometry".toSmartIri
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeometry"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    =
@@ -1988,10 +1989,10 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(geometryValueAsGeometry == geometryValue1, valueType == KA.GeomValue)
     },
     test("create an interval value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInterval".toSmartIri
-      val intervalStart         = BigDecimal("1.2")
-      val intervalEnd           = BigDecimal("3.4")
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInterval"
+      val intervalStart       = BigDecimal("1.2")
+      val intervalEnd         = BigDecimal("3.4")
 
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
@@ -2047,9 +2048,9 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       )
     },
     test("create a time value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasTimeStamp".toSmartIri
-      val timeStamp             = Instant.parse("2019-08-28T15:59:12.725007Z")
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasTimeStamp"
+      val timeStamp           = Instant.parse("2019-08-28T15:59:12.725007Z")
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    =
@@ -2090,7 +2091,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("create a list value") {
       val resourceIri = AThing.iri
-      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri
+      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem"
       val listNode    = "http://rdfh.ch/lists/0001/treeList03"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
@@ -2127,9 +2128,9 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.ListValue, savedListValueHasListNode == listNode)
     },
     test("create a color value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasColor".toSmartIri
-      val color                 = "#ff3333"
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasColor"
+      val color               = "#ff3333"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    =
@@ -2161,9 +2162,9 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.ColorValue, savedColor == color)
     },
     test("create a URI value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasUri".toSmartIri
-      val uri                   = URI.create("https://www.knora.org")
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasUri"
+      val uri                 = URI.create("https://www.knora.org")
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    =
@@ -2198,9 +2199,9 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.UriValue, savedUri == uri)
     },
     test("create a geoname value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeoname".toSmartIri
-      val geonameCode           = "2661604"
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeoname"
+      val geonameCode         = "2661604"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd                    =
@@ -2232,9 +2233,9 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.GeonameValue, savedGeonameCode == geonameCode)
     },
     test("create a link between two resources, without a comment") {
-      val resourceIri: IRI               = AThing.iri
-      val linkPropertyIri: SmartIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing".toSmartIri
-      val linkValuePropertyIri: SmartIri = linkPropertyIri.fromLinkPropToLinkValueProp
+      val resourceIri: IRI             = AThing.iri
+      val linkPropertyIri: String      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing"
+      val linkValuePropertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue"
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri)
         jsonLd: String            =
@@ -2403,9 +2404,9 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(errorMessage.contains(s"already has a link to <$alreadyLinkedTargetIri>"))
     },
     test("update an integer value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
-      val intValue: Int         = 5
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
+      val intValue: Int       = 5
 
       val jsonLd =
         s"""{
@@ -2446,10 +2447,10 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       )
     },
     test("update an integer value with a custom creation date") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
-      val intValue: Int         = 6
-      val valueCreationDate     = Instant.now
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
+      val intValue: Int       = 6
+      val valueCreationDate   = Instant.now
 
       val jsonLd =
         s"""{
@@ -2494,7 +2495,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update an integer value with a custom new value version IRI") {
       val resourceIri: IRI        = AThing.iri
-      val propertyIri: SmartIri   = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
+      val propertyIri: String     = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
       val intValue: Int           = 7
       val newValueVersionIri: IRI = s"http://rdfh.ch/0001/a-thing/values/W8COP_RXRpqVsjW9NL2JYg"
 
@@ -2594,7 +2595,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update an integer value with custom permissions") {
       val resourceIri: IRI          = AThing.iri
-      val propertyIri: SmartIri     = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
+      val propertyIri: String       = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
       val intValue: Int             = 3879
       val customPermissions: String = "CR http://rdfh.ch/groups/0001/thing-searcher"
 
@@ -2633,7 +2634,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update an integer value, changing only the permissions") {
       val resourceIri: IRI          = AThing.iri
-      val propertyIri: SmartIri     = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
+      val propertyIri: String       = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
       val customPermissions: String = "CR http://rdfh.ch/groups/0001/thing-searcher|V knora-admin:KnownUser"
 
       val jsonLd =
@@ -2668,9 +2669,9 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(hasPermissions == customPermissions, valueType == KA.IntValue)
     },
     test("update a decimal value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDecimal".toSmartIri
-      val decimalValue          = BigDecimal(5.6)
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDecimal"
+      val decimalValue        = BigDecimal(5.6)
 
       val jsonLd =
         s"""{
@@ -2714,7 +2715,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     test("update a text value with standoff") {
       val resourceIri: IRI = AThing.iri
 
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
       val jsonLd =
         s"""{
@@ -2766,7 +2767,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
                              .flatMap(_.assert200)
         valueIri   <- ZIO.fromEither(responseJsonDoc.body.getRequiredString(JsonLDKeywords.ID))
         _           = textValueWithEscapeIri.set(valueIri)
-        propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+        propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
         savedValue <- getValue(
                         resourceIri = resourceIri,
                         maybePreviousLastModDate = maybeResourceLastModDate,
@@ -2791,7 +2792,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
                              .flatMap(_.assert200)
         valueIri   <- ZIO.fromEither(responseJsonDoc.body.getRequiredString(JsonLDKeywords.ID))
         _           = textValueWithEscapeIri.set(valueIri)
-        propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+        propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
         savedValue <- getValue(
                         resourceIri = resourceIri,
                         maybePreviousLastModDate = maybeResourceLastModDate,
@@ -2808,7 +2809,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       val valueAsString: String =
         """this is a text value that has a 'thoroughly' updated comment ' '' ''' '''' ''' \" "" ""\" ""\"" """
       val valueHasComment: String = "this is an updated comment"
-      val propertyIri: SmartIri   = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String     = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
       val jsonLd = updateTextValueWithCommentRequest(
         resourceIri = resourceIri,
@@ -2840,7 +2841,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update a date value representing a range with day precision") {
       val resourceIri: IRI       = AThing.iri
-      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar   = "GREGORIAN"
       val dateValueHasStartYear  = 2018
       val dateValueHasStartMonth = 10
@@ -2904,7 +2905,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update a date value representing a range with month precision") {
       val resourceIri: IRI       = AThing.iri
-      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar   = "GREGORIAN"
       val dateValueHasStartYear  = 2018
       val dateValueHasStartMonth = 9
@@ -2964,7 +2965,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update a date value representing a range with year precision") {
       val resourceIri: IRI      = AThing.iri
-      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar  = "GREGORIAN"
       val dateValueHasStartYear = 2018
       val dateValueHasStartEra  = "CE"
@@ -3020,7 +3021,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update a date value representing a single date with day precision") {
       val resourceIri: IRI       = AThing.iri
-      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar   = "GREGORIAN"
       val dateValueHasStartYear  = 2018
       val dateValueHasStartMonth = 10
@@ -3080,7 +3081,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update a date value representing a single date with month precision") {
       val resourceIri: IRI       = AThing.iri
-      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri            = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar   = "GREGORIAN"
       val dateValueHasStartYear  = 2018
       val dateValueHasStartMonth = 7
@@ -3137,7 +3138,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update a date value representing a single date with year precision") {
       val resourceIri: IRI      = AThing.iri
-      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate"
       val dateValueHasCalendar  = "GREGORIAN"
       val dateValueHasStartYear = 2019
       val dateValueHasStartEra  = "CE"
@@ -3191,7 +3192,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update a boolean value") {
       val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasBoolean".toSmartIri
+      val propertyIri: String   = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasBoolean"
       val booleanValue: Boolean = false
 
       val jsonLd =
@@ -3226,8 +3227,8 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.BooleanValue, booleanValueAsBoolean == booleanValue)
     },
     test("update a geometry value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeometry".toSmartIri
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeometry"
 
       val jsonLd =
         s"""{
@@ -3261,10 +3262,10 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.GeomValue, geometryValueAsGeometry == geometryValue2)
     },
     test("update an interval value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInterval".toSmartIri
-      val intervalStart         = BigDecimal("5.6")
-      val intervalEnd           = BigDecimal("7.8")
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInterval"
+      val intervalStart       = BigDecimal("5.6")
+      val intervalEnd         = BigDecimal("7.8")
 
       val jsonLd =
         s"""{
@@ -3321,9 +3322,9 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       )
     },
     test("update a time value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasTimeStamp".toSmartIri
-      val timeStamp             = Instant.parse("2019-12-16T09:14:56.409249Z")
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasTimeStamp"
+      val timeStamp           = Instant.parse("2019-12-16T09:14:56.409249Z")
 
       val jsonLd =
         s"""{
@@ -3367,7 +3368,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update a list value") {
       val resourceIri = AThing.iri
-      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri
+      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem"
       val listNode    = "http://rdfh.ch/lists/0001/treeList02"
 
       val jsonLd =
@@ -3406,9 +3407,9 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.ListValue, savedListValueHasListNode == listNode)
     },
     test("update a color value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasColor".toSmartIri
-      val color                 = "#ff3344"
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasColor"
+      val color               = "#ff3344"
 
       val jsonLd =
         s"""{
@@ -3444,7 +3445,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update a URI value") {
       val resourceIri = AThing.iri
-      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasUri".toSmartIri
+      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasUri"
       val uri         = URI.create("https://docs.knora.org")
 
       val jsonLd =
@@ -3483,9 +3484,9 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.UriValue, savedUri == uri)
     },
     test("update a geoname value") {
-      val resourceIri: IRI      = AThing.iri
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeoname".toSmartIri
-      val geonameCode           = "2988507"
+      val resourceIri: IRI    = AThing.iri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeoname"
+      val geonameCode         = "2988507"
 
       val jsonLd =
         s"""{
@@ -3520,10 +3521,10 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.GeonameValue, savedGeonameCode == geonameCode)
     },
     test("update a link between two resources") {
-      val resourceIri: IRI               = AThing.iri
-      val linkPropertyIri: SmartIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing".toSmartIri
-      val linkValuePropertyIri: SmartIri = linkPropertyIri.fromLinkPropToLinkValueProp
-      val linkTargetIri: IRI             = "http://rdfh.ch/0001/5IEswyQFQp2bxXDrOyEfEA"
+      val resourceIri: IRI             = AThing.iri
+      val linkPropertyIri: String      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing"
+      val linkValuePropertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue"
+      val linkTargetIri: IRI           = "http://rdfh.ch/0001/5IEswyQFQp2bxXDrOyEfEA"
 
       val jsonLd = updateLinkValueRequest(
         resourceIri = resourceIri,
@@ -3554,11 +3555,11 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.LinkValue, savedTargetIri == linkTargetIri)
     },
     test("update a link between two resources, adding a comment") {
-      val resourceIri: IRI               = AThing.iri
-      val linkPropertyIri: SmartIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing".toSmartIri
-      val linkValuePropertyIri: SmartIri = linkPropertyIri.fromLinkPropToLinkValueProp
-      val linkTargetIri: IRI             = "http://rdfh.ch/0001/5IEswyQFQp2bxXDrOyEfEA"
-      val comment                        = "adding a comment"
+      val resourceIri: IRI             = AThing.iri
+      val linkPropertyIri: String      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing"
+      val linkValuePropertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue"
+      val linkTargetIri: IRI           = "http://rdfh.ch/0001/5IEswyQFQp2bxXDrOyEfEA"
+      val comment                      = "adding a comment"
 
       val jsonLd = updateLinkValueRequest(
         resourceIri = resourceIri,
@@ -3590,11 +3591,11 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(valueType == KA.LinkValue, savedComment == comment)
     },
     test("update a link between two resources, changing only the comment") {
-      val resourceIri: IRI               = AThing.iri
-      val linkPropertyIri: SmartIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing".toSmartIri
-      val linkValuePropertyIri: SmartIri = linkPropertyIri.fromLinkPropToLinkValueProp
-      val linkTargetIri: IRI             = "http://rdfh.ch/0001/5IEswyQFQp2bxXDrOyEfEA"
-      val comment                        = "changing only the comment"
+      val resourceIri: IRI             = AThing.iri
+      val linkPropertyIri: String      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing"
+      val linkValuePropertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue"
+      val linkTargetIri: IRI           = "http://rdfh.ch/0001/5IEswyQFQp2bxXDrOyEfEA"
+      val comment                      = "changing only the comment"
 
       val jsonLd = updateLinkValueRequest(
         resourceIri = resourceIri,
@@ -3625,10 +3626,10 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       } yield assertTrue(newLinkValueUUID == linkValueUUID, valueType == KA.LinkValue, savedComment == comment)
     },
     test("create a link between two resources, with a comment") {
-      val resourceIri: IRI               = AThing.iri
-      val linkPropertyIri: SmartIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing".toSmartIri
-      val linkValuePropertyIri: SmartIri = linkPropertyIri.fromLinkPropToLinkValueProp
-      val comment                        = "Initial comment"
+      val resourceIri: IRI             = AThing.iri
+      val linkPropertyIri: String      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThing"
+      val linkValuePropertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue"
+      val comment                      = "Initial comment"
 
       val jsonLd =
         s"""{
@@ -3780,7 +3781,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     test("editing a value preserves its position among sibling values (DEV-5859)") {
       // Create a fresh resource, add 3 text values, edit the middle one,
       // and verify the edited value is still at position 1 (not moved to the end).
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
       def createResourceJson =
         s"""{
@@ -3879,7 +3880,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       )
     },
     test("creating a resource with multiple values preserves their non-alphabetical JSON array order (DEV-5869)") {
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
       def createResourceJson =
         s"""{
@@ -3918,7 +3919,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       )
     },
     test("creating a resource with multiple integer values preserves their JSON array order (DEV-5869)") {
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
 
       def createResourceJson =
         s"""{
@@ -3957,7 +3958,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       )
     },
     test("creating a resource with duplicate text values preserves their order (DEV-5869)") {
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
       def createResourceJson =
         s"""{
@@ -3994,8 +3995,8 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       )
     },
     test("creating a resource with 10 text values preserves their order (DEV-5869)") {
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
-      val tenValues             = Seq("J", "E", "H", "B", "I", "D", "G", "A", "F", "C")
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
+      val tenValues           = Seq("J", "E", "H", "B", "I", "D", "G", "A", "F", "C")
 
       def createResourceJson =
         s"""{
@@ -4032,7 +4033,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
       )
     },
     test("creating a resource with multiple integer values preserves their JSON array order") {
-      val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
+      val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
 
       def createResourceJson =
         s"""{
@@ -4070,7 +4071,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     suite("knora-api:valueHasOrder on POST /v2/values")(
       test("explicit order is respected: values are returned in supplied order, not creation order") {
-        val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+        val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
         val createResourceJson =
           s"""{
@@ -4318,7 +4319,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
         } yield assertCompletes
       },
       test("POST /v2/resources stores the explicit knora-api:valueHasOrder — values returned in supplied order") {
-        val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+        val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
         val jsonLd =
           s"""{
@@ -4403,7 +4404,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     ),
     suite("PUT /v2/values/order")(
       test("successfully reorder 3 values (reverse order)") {
-        val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+        val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
         def createResourceJson =
           s"""{
@@ -4489,7 +4490,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
         )
       },
       test("reject incomplete list (missing value)") {
-        val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+        val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
         def createResourceJson =
           s"""{
@@ -4554,7 +4555,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
         } yield assertTrue(response.code == StatusCode.BadRequest)
       },
       test("reject extra IRI (non-existent value)") {
-        val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+        val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
         def createResourceJson =
           s"""{
@@ -4647,7 +4648,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
           .map(response => assertTrue(response.code == StatusCode.NotFound))
       },
       test("reject reorder when user lacks modify permission") {
-        val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+        val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
         def createResourceJson =
           s"""{
@@ -4696,8 +4697,8 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
         } yield assertTrue(response.code == StatusCode.Forbidden)
       },
       test("reject reorder with wrong property IRI") {
-        val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
-        val wrongPropertyIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
+        val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
+        val wrongPropertyIri    = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger"
 
         def createResourceJson =
           s"""{
@@ -4745,7 +4746,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
         } yield assertTrue(response.code == StatusCode.BadRequest)
       },
       test("single value (no-op) succeeds") {
-        val propertyIri: SmartIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri
+        val propertyIri: String = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
 
         def createResourceJson =
           s"""{

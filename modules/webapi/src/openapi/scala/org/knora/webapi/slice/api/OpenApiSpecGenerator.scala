@@ -19,7 +19,6 @@ import java.nio.file.Paths
 
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.core.State
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.responders.admin.AssetPermissionsCache
 import org.knora.webapi.responders.admin.ListsResponder
 import org.knora.webapi.responders.admin.PermissionsResponder
@@ -55,7 +54,6 @@ import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.service.ArkUrls
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.fair.ports.FairAssets
 import org.knora.webapi.slice.fair.ports.FairClasses
 import org.knora.webapi.slice.fair.ports.FairProjects
@@ -189,7 +187,6 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         stubLayer[ValueHasXmlBackfillService],
         stubLayer[ViewRestrictionsService],
         stubLayer[ViewRestrictionsByPropertyService],
-        stubLayer[IriConverter],
         stubLayer[MetadataService],
         stubLayer[CsvService],
         stubLayer[ApiComplexV2JsonLdRequestParser],
@@ -205,7 +202,6 @@ object OpenApiSpecGenerator extends ZIOAppDefault {
         stubLayer[OntologyRepo],
         stubLayer[OntologyResponderV2],
         stubLayer[RequestIris],
-        StringFormatter.live,
         ArkUrls.layer,
         stubLayer[StandoffResponderV2],
         stubLayer[StandoffMappingService],

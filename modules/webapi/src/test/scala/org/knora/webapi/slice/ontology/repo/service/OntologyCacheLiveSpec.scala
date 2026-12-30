@@ -14,7 +14,6 @@ import java.time.Instant
 
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.common.iri.PropertyIri
@@ -77,5 +76,5 @@ class OntologyCacheLiveSpec extends ZIOSpecDefault {
         )
       },
     ),
-  ).provide(OntologyCacheLive.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer)
+  ).provide(OntologyCacheLive.layer, TriplestoreServiceInMemory.emptyLayer)
 }

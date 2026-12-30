@@ -11,7 +11,6 @@ import zio.nio.file.Files
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.PlaceholderIri
 import org.knora.webapi.slice.resources.service.FileUseService
 import org.knora.webapi.store.iiif.impl.SipiServiceMock
@@ -121,6 +120,5 @@ class ImportedFileUseSpec extends ZIOSpecDefault {
     FileUseService.layer,
     SipiServiceMock.layer,
     TriplestoreServiceInMemory.emptyLayer,
-    TestStringFormatter.layer,
   )
 }

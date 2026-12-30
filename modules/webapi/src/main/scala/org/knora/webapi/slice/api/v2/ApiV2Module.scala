@@ -20,7 +20,6 @@ import org.knora.webapi.slice.api.v2.search.SearchServerEndpoints
 import org.knora.webapi.slice.api.v2.values.ValuesServerEndpoints
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.resources.domain.ResourceInfoRepo
 import org.knora.webapi.slice.security.Authenticator
 
@@ -31,7 +30,6 @@ object ApiV2Module {
     AppConfig &
     Authenticator &
     BaseEndpoints &
-    IriConverter &
     KnoraResponseRenderer &
     ListsResponder &
     MetadataServerEndpoints.Dependencies &

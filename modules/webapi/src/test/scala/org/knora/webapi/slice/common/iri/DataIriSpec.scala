@@ -24,6 +24,7 @@ class DataIriSpec extends ZIOSpecDefault {
     test("accepts the IRIs of data and of data graphs") {
       val iris = List(
         "http://rdfh.ch/0001/a-thing",
+        "http://rdfh.ch/Ef9heHjPWDS7dMR_gGax2Q",
         "http://rdfh.ch/lists/0001/treeList",
         "http://rdfh.ch/projects/0001",
         "http://www.knora.org/data/0001/anything",

@@ -14,8 +14,6 @@ import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.GoldenTest
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
 
@@ -25,8 +23,6 @@ import org.knora.webapi.slice.common.domain.InternalIri
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class ValueQueriesSpec extends ZIOSpecDefault with GoldenTest {
-
-  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   /** Parse and re-serialise, dropping prefixes, so prefixed names and full IRIs compare equal. */
   private def canonicalQuery(query: String): String = {

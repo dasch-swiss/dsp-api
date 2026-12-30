@@ -23,16 +23,14 @@ import java.util.UUID
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
 import scala.util.control.Exception.*
+import scala.util.matching.Regex
 
 import dsp.errors.*
 import dsp.valueobjects.Iri
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.ValueHasComment
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.common.domain.LanguageCode
@@ -223,13 +221,16 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
    * @param model the model being constructed.
    * @return the subject of the contents of this JSON-LD object (an IRI or a blank node).
    */
-  def addToModel(model: RdfModel)(implicit stringFormatter: StringFormatter): RdfResource = {
+  def addToModel(model: RdfModel): RdfResource = {
 
     // If this object has an @id, use it as the subject, otherwise generate a blank node ID.
-    val rdfSubj: RdfResource = maybeStringWithValidation(JsonLDKeywords.ID, stringFormatter.toSmartIriWithErr) match {
-      case Some(subjectIri: SmartIri) =>
+    val rdfSubj: RdfResource = maybeStringWithValidation(
+      JsonLDKeywords.ID,
+      (iri, errorFun) => Iri.validateAndEscapeIri(iri).getOrElse(errorFun),
+    ) match {
+      case Some(subjectIri) =>
         // It's an IRI.
-        JenaNodeFactory.makeIriNode(subjectIri.toString)
+        JenaNodeFactory.makeIriNode(subjectIri)
 
       case None =>
         // Generate a blank node ID.
@@ -316,7 +317,7 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
    *
    * @param model the model being constructed.
    */
-  private def addGraphToModel(model: RdfModel)(implicit stringFormatter: StringFormatter): Unit = {
+  private def addGraphToModel(model: RdfModel): Unit = {
     def invalidGraph: Nothing =
       throw InvalidJsonLDException("The object of @graph must be a JSON-LD array of JSON-LD objects")
 
@@ -357,8 +358,11 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
    * @param rdfPred     the predicate.
    * @param jsonLDValue the value to be added.
    */
-  private def addJsonLDValueToModel(model: RdfModel, rdfSubj: RdfResource, rdfPred: IriNode, jsonLDValue: JsonLDValue)(
-    implicit stringFormatter: StringFormatter,
+  private def addJsonLDValueToModel(
+    model: RdfModel,
+    rdfSubj: RdfResource,
+    rdfPred: IriNode,
+    jsonLDValue: JsonLDValue,
   ): Unit =
     // Which type of JSON-LD value is this?
     jsonLDValue match {
@@ -516,8 +520,8 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
   /**
    * Gets a required string value of a property of this JSON-LD object, throwing
    * [[BadRequestException]] if the property is not found or if its value is not a string.
-   * Then parses the value with the specified validation function (see [[StringFormatter]]
-   * for examples of such functions), throwing [[BadRequestException]] if the validation fails.
+   * Then parses the value with the specified validation function, throwing [[BadRequestException]] if the
+   * validation fails.
    *
    * @param key           the key of the required value.
    * @param validationFun a validation function that takes two arguments: the string to be validated, and a function
@@ -574,8 +578,7 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
   /**
    * Gets an optional string value of a property of this JSON-LD object, throwing
    * [[BadRequestException]] if the property's value is not a string. Parses the value with the specified validation
-   * function (see [[StringFormatter]] for examples of such functions), throwing
-   * [[BadRequestException]] if the validation fails.
+   * function, throwing [[BadRequestException]] if the validation fails.
    *
    * @param key           the key of the optional value.
    * @param validationFun a validation function that takes two arguments: the string to be validated, and a function
@@ -593,8 +596,8 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
   /**
    * Gets a required IRI value (contained in a JSON-LD object) of a property of this JSON-LD object, throwing
    * [[BadRequestException]] if the property is not found or if its value is not a JSON-LD object.
-   * Then parses the object's ID with the specified validation function (see [[StringFormatter]]
-   * for examples of such functions), throwing [[BadRequestException]] if the validation fails.
+   * Then parses the object's ID with the specified validation function, throwing
+   * [[BadRequestException]] if the validation fails.
    *
    * @param key the key of the required value.
    * @return the validated IRI.
@@ -622,8 +625,7 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
   /**
    * Gets an optional IRI value (contained in a JSON-LD object) value of a property of this JSON-LD object, throwing
    * [[BadRequestException]] if the property's value is not a JSON-LD object. Parses the object's ID with the
-   * specified validation function (see [[StringFormatter]] for examples of such functions),
-   * throwing [[BadRequestException]] if the validation fails.
+   * specified validation function, throwing [[BadRequestException]] if the validation fails.
    *
    * @param key           the key of the optional value.
    * @param validationFun a validation function that takes two arguments: the string to be validated, and a function
@@ -656,8 +658,8 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
   /**
    * Gets a required datatype value (contained in a JSON-LD object) of a property of this JSON-LD object, throwing
    * [[BadRequestException]] if the property is not found or if its value is not a JSON-LD object.
-   * Then parses the object's literal value with the specified validation function (see [[StringFormatter]]
-   * for examples of such functions), throwing [[BadRequestException]] if the validation fails.
+   * Then parses the object's literal value with the specified validation function, throwing
+   * [[BadRequestException]] if the validation fails.
    *
    * @param key              the key of the required value.
    * @param expectedDatatype the IRI of the expected datatype.
@@ -676,8 +678,7 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
   /**
    * Gets an optional datatype value (contained in a JSON-LD object) value of a property of this JSON-LD object, throwing
    * [[BadRequestException]] if the property's value is not a JSON-LD object. Parses the object's literal value with the
-   * specified validation function (see [[StringFormatter]] for examples of such functions),
-   * throwing [[BadRequestException]] if the validation fails.
+   * specified validation function, throwing [[BadRequestException]] if the validation fails.
    *
    * @param key              the key of the optional value.
    * @param expectedDatatype the IRI of the expected datatype.
@@ -1051,7 +1052,7 @@ case class JsonLDDocument(
    *
    * @param modelFactory an [[JenaModelFactory]].
    */
-  def toRdfModel(implicit stringFormatter: StringFormatter): RdfModel = {
+  def toRdfModel: RdfModel = {
     val model: RdfModel = JenaModelFactory.makeEmptyModel
 
     // Add the prefixes and namespaces from the JSON-LD context to the model.
@@ -1251,7 +1252,7 @@ object JsonLDUtil {
    * - Inline blank nodes wherever they are used.
    * - Nest each entity in the first encountered entity that refers to it, and refer to it by IRI elsewhere.
    * - Don't nest an entity with an IRI inside a blank node.
-   * - Don't inline Knora ontology entities.
+   * - Don't inline ontology entities.
    * - After nesting, if more than one top-level entity remains, wrap them all in a `@graph`.
    *
    * An error is returned if the same blank node is used more than once.
@@ -1260,9 +1261,7 @@ object JsonLDUtil {
    * @param flatJsonLD if `true`, produce a flat JSON-LD document.
    * @return the corresponding [[JsonLDDocument]].
    */
-  def fromRdfModel(model: RdfModel, flatJsonLD: Boolean = false)(implicit
-    stringFormatter: StringFormatter,
-  ): JsonLDDocument = {
+  def fromRdfModel(model: RdfModel, flatJsonLD: Boolean = false): JsonLDDocument = {
     if (model.getContexts.nonEmpty) {
       throw BadRequestException("Named graphs in JSON-LD are not supported")
     }
@@ -1325,6 +1324,10 @@ object JsonLDUtil {
     JsonLDDocument(body = body, context = context, isFlat = flatJsonLD)
   }
 
+  private val DefinitionIriStart: Regex = "^http://[^/]+/ontology/".r
+
+  private def isDefinitionIri(iri: IRI): Boolean = DefinitionIriStart.findPrefixOf(iri).isDefined
+
   /**
    * Converts an RDF entity to a [[JsonLDObject]] representing the statements about the entity.
    *
@@ -1343,7 +1346,7 @@ object JsonLDUtil {
     topLevelEntities: collection.mutable.Map[RdfResource, JsonLDObject],
     processedSubjects: collection.mutable.Set[RdfResource],
     flatJsonLD: Boolean,
-  )(implicit stringFormatter: StringFormatter): JsonLDObject = {
+  ): JsonLDObject = {
     // Mark the subject as processed.
     processedSubjects += subj
 
@@ -1474,7 +1477,7 @@ object JsonLDUtil {
     referrerIsBlankNode: Boolean,
     processedSubjects: collection.mutable.Set[RdfResource],
     flatJsonLD: Boolean,
-  )(implicit stringFormatter: StringFormatter): JsonLDValue = {
+  ): JsonLDValue = {
 
     /**
      * Inlines a resource if possible, otherwise calls the specified function.
@@ -1519,11 +1522,11 @@ object JsonLDUtil {
       case iriNode: IriNode =>
         // Yes. Are any of the following true?
         // - We were asked for flat JSON-LD.
-        // - The resource IRI is a Knora definition IRI.
+        // - The resource IRI is the IRI of an ontology or of one of its entities.
         // - The referrer is a blank node.
         if (
           flatJsonLD ||
-          iriNode.iri.toSmartIri.isKnoraDefinitionIri ||
+          isDefinitionIri(iriNode.iri) ||
           referrerIsBlankNode
         ) {
           // Yes. Don't try to inline the resource, just return its IRI.

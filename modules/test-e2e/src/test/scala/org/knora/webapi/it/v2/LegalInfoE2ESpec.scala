@@ -39,7 +39,6 @@ import org.knora.webapi.slice.common.jena.JenaConversions.given
 import org.knora.webapi.slice.common.jena.ModelOps
 import org.knora.webapi.slice.common.jena.ModelOps.*
 import org.knora.webapi.slice.common.jena.ResourceOps.*
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.testservices.ResponseOps.assert200
 import org.knora.webapi.testservices.ResponseOps.assert400
 import org.knora.webapi.testservices.TestApiClient
@@ -437,7 +436,7 @@ class LegalInfoE2ESpec extends E2EZSpec {
       )
       .mapBoth(Exception(_), ResourceIri.unsafeFrom)
 
-  private def valueId(model: Model): ZIO[IriConverter, Throwable, ValueIri] = {
+  private def valueId(model: Model): Task[ValueIri] = {
     val subs = model
       .listSubjectsWithProperty(RDF.`type`)
       .asScala

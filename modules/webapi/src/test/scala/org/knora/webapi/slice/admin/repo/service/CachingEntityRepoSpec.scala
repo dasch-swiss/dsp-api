@@ -18,7 +18,6 @@ import zio.test.*
 
 import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.common.repo.rdf.Errors
 import org.knora.webapi.slice.common.repo.rdf.RdfResource
@@ -242,7 +241,6 @@ class CachingEntityRepoSpec extends ZIOSpecDefault {
     TriplestoreServiceInMemory.emptyLayer,
     CacheManager.layer,
     EntityCache.layer[TestId, TestEntity]("testEntity"),
-    TestStringFormatter.layer,
     TestRepo.layer,
   )
 

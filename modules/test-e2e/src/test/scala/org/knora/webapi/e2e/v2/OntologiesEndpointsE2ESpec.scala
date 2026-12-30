@@ -24,12 +24,10 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.e2e.v2.ontology.InputOntologyParsingModeV2.TestResponseParsingModeV2
 import org.knora.webapi.e2e.v2.ontology.InputOntologyV2
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.OntologyConstants.Owl
 import org.knora.webapi.messages.OntologyConstants.Rdfs
 import org.knora.webapi.messages.OntologyConstants.Xsd
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.rdf.*
@@ -37,6 +35,7 @@ import org.knora.webapi.models.*
 import org.knora.webapi.sharedtestdata.*
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.common.domain.LanguageCode.EN
+import org.knora.webapi.slice.search.TestQueryIris
 import org.knora.webapi.testservices.ResponseOps.assert200
 import org.knora.webapi.testservices.ResponseOps.assert400
 import org.knora.webapi.testservices.TestApiClient
@@ -92,7 +91,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
   private val anythingLastModDate = LastModRef.unsafeFrom("2017-12-19T15:23:42.166Z")
   private val freetestLastModDate = LastModRef.unsafeFrom("2012-12-12T12:12:12.12Z")
 
-  private def getPropertyIrisFromResourceClassResponse(jsonLd: JsonLDDocument): Set[SmartIri] = {
+  private def getPropertyIrisFromResourceClassResponse(jsonLd: JsonLDDocument): Set[String] = {
     val classDef = jsonLd.body
       .getRequiredArray("@graph")
       .fold(msg => throw BadRequestException(msg), identity)
@@ -106,7 +105,10 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
       .value
       .collect {
         case obj: JsonLDObject if !obj.isIri =>
-          obj.requireIriInObject(Owl.OnProperty, sf.toSmartIriWithErr)
+          obj.requireIriInObject(
+            Owl.OnProperty,
+            (iri, errorFun) => TestQueryIris.converter.read(iri).fold(_ => errorFun, _ => iri),
+          )
       }
       .toSet
   }
@@ -403,9 +405,9 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         responseAsInput          = InputOntologyV2.fromJsonLD(jsonLd, parsingMode = TestResponseParsingModeV2).unescape
       } yield assertTrue(
         responseAsInput.properties.head._2
-          .predicates(Rdfs.Label.toSmartIri)
+          .predicates(Rdfs.Label)
           .objects
-          .toSet == paramsAsInput.properties.head._2.predicates(Rdfs.Label.toSmartIri).objects.toSet,
+          .toSet == paramsAsInput.properties.head._2.predicates(Rdfs.Label).objects.toSet,
         newLastMod.isAfter(oldLastMod),
       )
     },
@@ -451,9 +453,9 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         (oldLastModDate, newLastModDate) = self.anythingLastModDate.updateFrom(jsonLd)
       } yield assertTrue(
         responseAsInput.properties.head._2
-          .predicates(Rdfs.Comment.toSmartIri)
+          .predicates(Rdfs.Comment)
           .objects
-          .toSet == paramsAsInput.properties.head._2.predicates(Rdfs.Comment.toSmartIri).objects.toSet,
+          .toSet == paramsAsInput.properties.head._2.predicates(Rdfs.Comment).objects.toSet,
         newLastModDate.isAfter(oldLastModDate),
       )
     },
@@ -497,8 +499,8 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         responseAsInput                  = InputOntologyV2.fromJsonLD(jsonLd, parsingMode = TestResponseParsingModeV2).unescape
         (oldLastModDate, newLastModDate) = self.anythingLastModDate.updateFrom(jsonLd)
       } yield assertTrue(
-        responseAsInput.properties.head._2.predicates(Rdfs.Comment.toSmartIri).objects ==
-          paramsAsInput.properties.head._2.predicates(Rdfs.Comment.toSmartIri).objects,
+        responseAsInput.properties.head._2.predicates(Rdfs.Comment).objects ==
+          paramsAsInput.properties.head._2.predicates(Rdfs.Comment).objects,
         newLastModDate.isAfter(oldLastModDate),
       )
     },
@@ -663,10 +665,10 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         responseAsInput                  = InputOntologyV2.fromJsonLD(jsonLd, parsingMode = TestResponseParsingModeV2).unescape
         (oldLastModDate, newLastModDate) = self.anythingLastModDate.updateFrom(jsonLd)
       } yield assertTrue(
-        responseAsInput.properties.head._2.predicates(SalsahGui.External.GuiElementProp.toSmartIri).objects.toSet ==
-          paramsAsInput.properties.head._2.predicates(SalsahGui.External.GuiElementProp.toSmartIri).objects.toSet,
-        responseAsInput.properties.head._2.predicates(SalsahGui.External.GuiAttribute.toSmartIri).objects.toSet ==
-          paramsAsInput.properties.head._2.predicates(SalsahGui.External.GuiAttribute.toSmartIri).objects.toSet,
+        responseAsInput.properties.head._2.predicates(SalsahGui.External.GuiElementProp).objects.toSet ==
+          paramsAsInput.properties.head._2.predicates(SalsahGui.External.GuiElementProp).objects.toSet,
+        responseAsInput.properties.head._2.predicates(SalsahGui.External.GuiAttribute).objects.toSet ==
+          paramsAsInput.properties.head._2.predicates(SalsahGui.External.GuiAttribute).objects.toSet,
         newLastModDate.isAfter(oldLastModDate),
       )
     },
@@ -735,8 +737,8 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         responseAsInput                  = InputOntologyV2.fromJsonLD(jsonLd, parsingMode = TestResponseParsingModeV2).unescape
         (oldLastModDate, newLastModDate) = self.anythingLastModDate.updateFrom(jsonLd)
       } yield assertTrue(
-        !responseAsInput.properties.head._2.predicates.contains(SalsahGui.External.GuiElementProp.toSmartIri),
-        !responseAsInput.properties.head._2.predicates.contains(SalsahGui.External.GuiAttribute.toSmartIri),
+        !responseAsInput.properties.head._2.predicates.contains(SalsahGui.External.GuiElementProp),
+        !responseAsInput.properties.head._2.predicates.contains(SalsahGui.External.GuiAttribute),
         newLastModDate.isAfter(oldLastModDate),
       )
     },
@@ -797,7 +799,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         responseAsInput.classes == paramsAsInput.classes,
         // Check that cardinalities were inherited from anything:Thing.
         getPropertyIrisFromResourceClassResponse(jsonLd).contains(
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDecimal".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDecimal",
         ),
         newLastModDate.isAfter(oldLastModDate),
       )
@@ -848,7 +850,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         responseAsInput.classes == paramsAsInput.classes,
         // Check that cardinalities were inherited from knora-api:Resource.
         getPropertyIrisFromResourceClassResponse(jsonLd).contains(
-          "http://api.knora.org/ontology/knora-api/v2#attachedToUser".toSmartIri,
+          "http://api.knora.org/ontology/knora-api/v2#attachedToUser",
         ),
         newLastModDate.isAfter(oldLastModDate),
       )
@@ -890,7 +892,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         responseAsInput                  = InputOntologyV2.fromJsonLD(jsonLd, parsingMode = TestResponseParsingModeV2).unescape
         (oldLastModDate, newLastModDate) = self.anythingLastModDate.updateFrom(jsonLd)
       } yield assertTrue(
-        responseAsInput.classes.head._2.predicates(Rdfs.Label.toSmartIri).objects ==
+        responseAsInput.classes.head._2.predicates(Rdfs.Label).objects ==
           paramsAsInput.classes.head._2.predicates.head._2.objects,
         newLastModDate.isAfter(oldLastModDate),
       )
@@ -932,7 +934,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         responseAsInput                  = InputOntologyV2.fromJsonLD(jsonLd, parsingMode = TestResponseParsingModeV2).unescape
         (oldLastModDate, newLastModDate) = self.anythingLastModDate.updateFrom(jsonLd)
       } yield assertTrue(
-        responseAsInput.classes.head._2.predicates(Rdfs.Comment.toSmartIri).objects ==
+        responseAsInput.classes.head._2.predicates(Rdfs.Comment).objects ==
           paramsAsInput.classes.head._2.predicates.head._2.objects,
         newLastModDate.isAfter(oldLastModDate),
       )
@@ -1029,8 +1031,8 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
       val paramsWithAddedLinkValueCardinality = paramsAsInput.copy(
         classes = paramsAsInput.classes.map { case (classIri, classDef) =>
           val hasOtherNothingValueCardinality =
-            "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherNothingValue".toSmartIri ->
-              classDef.directCardinalities("http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherNothing".toSmartIri)
+            "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherNothingValue" ->
+              classDef.directCardinalities("http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherNothing")
 
           classIri -> classDef.copy(
             directCardinalities = classDef.directCardinalities + hasOtherNothingValueCardinality,
@@ -1049,7 +1051,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
           paramsWithAddedLinkValueCardinality.classes.head._2.directCardinalities,
         // Check that cardinalities were inherited from knora-api:Resource.
         getPropertyIrisFromResourceClassResponse(jsonLd).contains(
-          "http://api.knora.org/ontology/knora-api/v2#attachedToUser".toSmartIri,
+          "http://api.knora.org/ontology/knora-api/v2#attachedToUser",
         ),
         newLastModDate.isAfter(oldLastModDate),
       )
@@ -1354,7 +1356,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         // Check that cardinalities were inherited from knora-api:Resource.
         responseAsInput.classes.head._2.directCardinalities.isEmpty,
         getPropertyIrisFromResourceClassResponse(jsonLd).contains(
-          "http://api.knora.org/ontology/knora-api/v2#attachedToUser".toSmartIri,
+          "http://api.knora.org/ontology/knora-api/v2#attachedToUser",
         ),
         newLastModDate.isAfter(oldLastModDate),
       )
@@ -1377,8 +1379,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
                     .flatMap(_.assert200)
         (oldLastModDate, newLastModDate) = self.anythingLastModDate.updateFrom(jsonLd)
       } yield assertTrue(
-        jsonLd.body.requireStringWithValidation("@id", sf.toSmartIriWithErr) ==
-          "http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri,
+        jsonLd.body.getRequiredString("@id") == Right("http://0.0.0.0:3333/ontology/0001/anything/v2"),
         newLastModDate.isAfter(oldLastModDate),
       )
     },
@@ -1475,7 +1476,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         responseAsInput.classes.head._2.directCardinalities == paramsAsInput.classes.head._2.directCardinalities,
         // Check that cardinalities were inherited from knora-api:Resource.
         getPropertyIrisFromResourceClassResponse(jsonLd).contains(
-          "http://api.knora.org/ontology/knora-api/v2#attachedToUser".toSmartIri,
+          "http://api.knora.org/ontology/knora-api/v2#attachedToUser",
         ),
         newLastModDate.isAfter(oldLastModDate),
       )
@@ -1629,7 +1630,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         responseAsInput.classes.head._2.directCardinalities == paramsAsInput.classes.head._2.directCardinalities,
         // Check that cardinalities were inherited from knora-api:Resource.
         getPropertyIrisFromResourceClassResponse(jsonLd).contains(
-          "http://api.knora.org/ontology/knora-api/v2#attachedToUser".toSmartIri,
+          "http://api.knora.org/ontology/knora-api/v2#attachedToUser",
         ),
         newLastModDate.isAfter(oldLastModDate),
       )
@@ -1645,8 +1646,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
                     .flatMap(_.assert200)
         (oldLastModDate, newLastModDate) = self.anythingLastModDate.updateFrom(jsonLd)
       } yield assertTrue(
-        jsonLd.body.requireStringWithValidation("@id", sf.toSmartIriWithErr) ==
-          "http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri,
+        jsonLd.body.getRequiredString("@id") == Right("http://0.0.0.0:3333/ontology/0001/anything/v2"),
         newLastModDate.isAfter(oldLastModDate),
       )
     },
@@ -1683,7 +1683,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
         responseAsInput.classes.head._2.directCardinalities.isEmpty,
         // Check that cardinalities were inherited from knora-api:Resource.
         getPropertyIrisFromResourceClassResponse(jsonLd).contains(
-          "http://api.knora.org/ontology/knora-api/v2#attachedToUser".toSmartIri,
+          "http://api.knora.org/ontology/knora-api/v2#attachedToUser",
         ),
         newAnythingLastModDate.isAfter(oldLastModDate),
       )
@@ -1699,8 +1699,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
                     .flatMap(_.assert200)
         (oldLastModDate, newAnythingLastModDate) = self.anythingLastModDate.updateFrom(jsonLd)
       } yield assertTrue(
-        jsonLd.body.requireStringWithValidation("@id", sf.toSmartIriWithErr) ==
-          "http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri,
+        jsonLd.body.getRequiredString("@id") == Right("http://0.0.0.0:3333/ontology/0001/anything/v2"),
         newAnythingLastModDate.isAfter(oldLastModDate),
       )
     },
@@ -1722,10 +1721,7 @@ class OntologiesEndpointsE2ESpec extends E2EZSpec { self =>
                     .flatMap(_.assert200)
         (oldLastModDate, newAnythingLastModDate) = self.anythingLastModDate.updateFrom(jsonLd)
       } yield assertTrue(
-        jsonLd.body.requireStringWithValidation(
-          "@id",
-          sf.toSmartIriWithErr,
-        ) == "http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri,
+        jsonLd.body.getRequiredString("@id") == Right("http://0.0.0.0:3333/ontology/0001/anything/v2"),
         newAnythingLastModDate.isAfter(oldLastModDate),
       )
     },

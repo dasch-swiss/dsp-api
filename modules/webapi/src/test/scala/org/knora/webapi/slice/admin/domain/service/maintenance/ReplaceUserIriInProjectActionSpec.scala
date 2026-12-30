@@ -15,7 +15,6 @@ import dsp.errors.BadRequestException
 import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.AdminConstants
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.UserIri
@@ -254,7 +253,6 @@ class ReplaceUserIriInProjectActionSpec extends ZIOSpecDefault {
     LicenseRepo.layer,
     OntologyRepoInMemory.emptyLayer,
     ReplaceUserIriInProjectAction.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
   )
 }

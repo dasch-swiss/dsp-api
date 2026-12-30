@@ -9,21 +9,16 @@ import eu.timepit.refined.types.string.NonEmptyString
 
 import java.time.Instant
 
-import org.knora.webapi.IRI
 import org.knora.webapi.OntologySchema
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.store.triplestoremessages.BooleanLiteralV2
+import org.knora.webapi.messages.store.triplestoremessages.IriLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 
-final case class SmartIriLiteralV2(value: SmartIri) {
-  override def toString: IRI = value.toString
-}
+type OntologyLiteralV2 = IriLiteralV2 | StringLiteralV2 | BooleanLiteralV2
 
-type OntologyLiteralV2 = SmartIriLiteralV2 | StringLiteralV2 | BooleanLiteralV2
-
-final case class PredicateInfoV2(predicateIri: SmartIri, objects: Seq[OntologyLiteralV2] = Seq.empty) {
+final case class PredicateInfoV2(predicateIri: String, objects: Seq[OntologyLiteralV2] = Seq.empty) {
 
   override def hashCode(): Int = (predicateIri, objects.toSet).hashCode
 
@@ -34,35 +29,35 @@ final case class PredicateInfoV2(predicateIri: SmartIri, objects: Seq[OntologyLi
 }
 
 sealed trait EntityInfoContentV2 {
-  def predicates: Map[SmartIri, PredicateInfoV2]
+  def predicates: Map[String, PredicateInfoV2]
 
-  def getPredicateIriObject(predicateIri: SmartIri): Option[SmartIri] =
-    predicates.get(predicateIri).flatMap(_.objects.collectFirst { case SmartIriLiteralV2(iri) => iri })
+  def getPredicateIriObject(predicateIri: String): Option[String] =
+    predicates.get(predicateIri).flatMap(_.objects.collectFirst { case IriLiteralV2(iri) => iri })
 }
 
 final case class ClassInfoContentV2(
-  classIri: SmartIri,
-  predicates: Map[SmartIri, PredicateInfoV2] = Map.empty,
-  directCardinalities: Map[SmartIri, KnoraCardinalityInfo] = Map.empty,
-  subClassOf: Set[SmartIri] = Set.empty,
+  classIri: String,
+  predicates: Map[String, PredicateInfoV2] = Map.empty,
+  directCardinalities: Map[String, KnoraCardinalityInfo] = Map.empty,
+  subClassOf: Set[String] = Set.empty,
   ontologySchema: OntologySchema,
 ) extends EntityInfoContentV2
 
 final case class PropertyInfoContentV2(
-  propertyIri: SmartIri,
-  predicates: Map[SmartIri, PredicateInfoV2] = Map.empty,
-  subPropertyOf: Set[SmartIri] = Set.empty,
+  propertyIri: String,
+  predicates: Map[String, PredicateInfoV2] = Map.empty,
+  subPropertyOf: Set[String] = Set.empty,
   ontologySchema: OntologySchema,
 ) extends EntityInfoContentV2
 
 final case class IndividualInfoContentV2(
-  individualIri: SmartIri,
-  predicates: Map[SmartIri, PredicateInfoV2],
+  individualIri: String,
+  predicates: Map[String, PredicateInfoV2],
   ontologySchema: OntologySchema,
 ) extends EntityInfoContentV2
 
 final case class OntologyMetadataV2(
-  ontologyIri: SmartIri,
+  ontologyIri: String,
   projectIri: Option[ProjectIri] = None,
   label: Option[String] = None,
   comment: Option[NonEmptyString] = None,

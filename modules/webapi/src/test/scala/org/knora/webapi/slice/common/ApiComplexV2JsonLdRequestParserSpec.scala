@@ -22,8 +22,6 @@ import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.core.TestAppConfig
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionDay
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceRequestV2
@@ -1269,7 +1267,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     AppConfig.layer,
@@ -1669,7 +1666,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     appConfigLayerWith(false),
@@ -2087,7 +2083,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     appConfigLayerWith(true),
@@ -2222,7 +2217,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     AppConfig.layer,
@@ -2420,7 +2414,6 @@ class ApiComplexV2JsonLdRequestParserSpec extends ZIOSpecDefault {
       PasswordService.layer,
       ProjectService.layer,
       SipiServiceMock.layer,
-      TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyLayer,
       UserService.layer,
       AppConfig.layer,

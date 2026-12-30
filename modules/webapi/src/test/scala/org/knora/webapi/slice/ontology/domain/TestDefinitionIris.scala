@@ -10,10 +10,11 @@ import zio.ZLayer
 import org.knora.webapi.slice.ontology.api.ApiDefinitionMaker
 import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.search.TestQueryIris
 
 object TestDefinitionIris {
 
-  val converter: DefinitionIriConverter = DefinitionIriConverter("0.0.0.0:3333")
+  val converter: DefinitionIriConverter = TestQueryIris.converter
 
   val requestIris: RequestIris = RequestIris(converter)
 

@@ -11,13 +11,13 @@ Accepted
 
 ## Context
 
-`SmartIri` stands for every kind of IRI: resources and values, ontologies, classes and properties in three schemas
-(internal, simple, complex), and IRIs of other vocabularies such as `rdfs:label`. Its type says nothing about which one it
-holds, so code asks at runtime (`isKnoraEntityIri`, `getOntologySchema`) or forgets to. Making one takes a `StringFormatter`,
+Until this decision, `SmartIri` stood for every kind of IRI: resources and values, ontologies, classes and properties in three schemas
+(internal, simple, complex), and IRIs of other vocabularies such as `rdfs:label`. Its type said nothing about which one it
+held, so code asked at runtime (`isKnoraEntityIri`, `getOntologySchema`) or forgot to. Making one took a `StringFormatter`,
 because the hostname of the server is part of the external IRIs of project ontologies.
 
-`OntologyIri`, `ResourceClassIri` and `PropertyIri` wrap a `SmartIri`. The latter two accept any IRI, `rdfs:label` included. All three
-compare without regard to the schema, while `SmartIri` compares strings.
+`OntologyIri`, `ResourceClassIri` and `PropertyIri` wrapped a `SmartIri`. The latter two accepted any IRI, `rdfs:label` included.
+All three compared without regard to the schema, while `SmartIri` compared strings.
 
 `CONTEXT.md` divides identifiers into data IRIs, which are the same in every schema, and definition IRIs, which are not,
 and gives the conversion of the latter to Data Model. This ADR keeps that division and says what a definition IRI is.
@@ -80,19 +80,19 @@ Three facts limit the design:
 
    A definition in an API schema is therefore a different message from the internal definition, and its IRIs are of type
    `ApiRef`, a sealed trait over `ApiIri` and `ExternalIri`. The responses are made from it, and Gravsearch looks up types in
-   it: a query in the simple schema is checked against `xsd:string`, not `knora-base:TextValue`, and may use `arkUrl`. Today
-   both forms share the same maps (`ReadOntologyV2.toOntologySchema`, `ReadClassInfoV2`, `ReadResourceV2`, the graph
-   messages). The prefixes of a response are derived from the written IRIs today. An `ApiIri` has no ontology, so the
-   ontologies are collected while writing, and only for the IRIs that are written as an `ApiIri`.
+   it: a query in the simple schema is checked against `xsd:string`, not `knora-base:TextValue`, and may use `arkUrl`. Before,
+   both forms shared the same maps (`ReadOntologyV2.toOntologySchema`, `ReadClassInfoV2`, `ReadResourceV2`, the graph
+   messages). The prefixes of a response were derived from the written IRIs. An `ApiIri` has no ontology, so the
+   ontologies are now collected while writing, and only for the IRIs that are written as an `ApiIri`.
 
 5. **Two definition IRIs are equal if their kind and parts are.** A class IRI is never equal to a property IRI, nor to an
-   IRI of another type. Hash code and order, also of an `ExternalIri`, are those of the string. Larger sets of `SmartIri` are
-   iterated in the order of their hashes today, and the choice among several base classes depends on it; the same hash
-   keeps results the same. Output that is sorted by IRI is sorted by the written string, as now, whatever the type.
+   IRI of another type. Hash code and order, also of an `ExternalIri`, are those of the string. Larger sets of `SmartIri` were
+   iterated in the order of their hashes, and the choice among several base classes depends on it; the same hash
+   kept results the same. Output that is sorted by IRI is sorted by the written string, as before, whatever the type.
 
 6. **An IRI is checked once, when it is made from a string.** For a definition IRI that means its parts: shortcode, ontology
    name and entity name. An external IRI must be a valid URL, must not be a data IRI or be on one of the two reserved hosts,
-   and its fragment, if it has one, must be a valid entity name; `SmartIri` has the same rule for fragments. Converting between
+   and its fragment, if it has one, must be a valid entity name; `SmartIri` had the same rule for fragments. Converting between
    schemas and combining parts checks nothing again. How data IRIs are checked does not change.
 
 7. **A Gravsearch query keeps its IRIs as they were sent**, and only its translation can become SPARQL.
@@ -116,33 +116,32 @@ Three facts limit the design:
 - The compiler rejects a property where a class is expected, and an external IRI where one of ours is expected. The runtime
   checks for the latter go away. Whether an IRI from a request names a class or a property, and which kind of class, still
   takes a look into the ontology cache.
-- Neither the types nor the converter need a `StringFormatter`. It disappears with `SmartIri`; its two tests for the URL path of an
-  ontology, used by the ontology endpoints, move to the converter.
+- Neither the types nor the converter need a `StringFormatter`. It disappeared with `SmartIri`; its two tests for the URL path of
+  an ontology, used by the ontology endpoints, are one method of the converter now.
 - Requests with an IRI of the wrong kind get another answer. An ontology, an instance or `rdfs:label` in the place of a class was
   accepted until something else failed, often with status 500; now it is a 400 that names the IRI.
 - The compiler finds a lookup with the wrong type in a `Map` or `Set`, whose keys are invariant. It finds a wrong `==`, also
   inside an `Option` or a collection, in files that import `scala.language.strictEquality`; files that use these types do.
   It does not find one in `Seq.contains` or `Option.contains`: use a `Set`, or `exists(_ == iri)`.
 - The texts of error messages change where they contained a full IRI.
-- `getOntologyFromEntity` works on any IRI today, and callers filter the result. With typed IRIs, an external IRI has no
+- `getOntologyFromEntity` worked on any IRI, and callers filtered the result. With typed IRIs, an external IRI has no
   ontology, and most of these filters go away. `GravsearchQueryChecker` needs the namespace of external IRIs, to refuse `rdf`,
   `rdfs` and `owl` in a CONSTRUCT clause.
 - Callers that take the schema from an IRI must pass it separately.
 - Migrating the ontology code, and the resource and graph messages, is a restructuring (point 4), not an exchange of types.
-- `CONTEXT.md` says that the written form of a definition IRI varies, not the IRI itself, and lists individuals. The plan in
-  `MODULARIZATION-PLAN.md` stays as it is.
-- What `SmartIri` offers for data IRIs (project code, resource ID, standoff index) moves to `ResourceIri`, `ValueIri` and a type
+- `CONTEXT.md` says that the written form of a definition IRI varies, not the IRI itself, and lists individuals. The phases in
+  `MODULARIZATION-PLAN.md` stay as they are.
+- What `SmartIri` offered for data IRIs (project code, resource ID, standoff index) moved to `ResourceIri`, `ValueIri` and a type
   for standoff IRIs.
-- Some malformed or unusual IRIs that `SmartIri` accepts are errors, for example an internal one without a project
+- Some malformed or unusual IRIs that `SmartIri` accepted are errors, for example an internal one without a project
   (`http://www.knora.org/ontology/images`). Others get one form: the shortcode is written in upper case.
-  `DefinitionIriConverterSpec` lists every difference.
+  `DefinitionIriConverterSpec` lists both.
   On the stage server, no ontology and no definition uses such an IRI (checked on 2026-12-25, 80 ontologies; the data graphs
   were not checked).
 - `OntologyName` and `Shortcode` are parts of the new types, so they belong in the shared kernel with them.
-- An IRI of a project ontology on another host is an external IRI. `SmartIri` treats it so already, but without saying it.
+- An IRI of a project ontology on another host is an external IRI. `SmartIri` treated it so already, but without saying it.
 - The type parameter of the query (point 7) appears in most signatures of the Gravsearch code. That is the price for finding an
   untranslated IRI at compile time.
-- Old and new types exist side by side until every area is migrated.
 
 ## Alternatives
 
@@ -150,4 +149,4 @@ Three facts limit the design:
   three unequal IRIs again, and every lookup depends on having converted first.
 - **The schema as a type parameter** (`ClassIri[Internal]`). Rejected: most code would name a schema that is always the same, and
   `xsd:string` as the simple form of a class still would not fit.
-- **Typed wrappers around `SmartIri`**, as now. Rejected: parsing, hostname and runtime checks stay.
+- **Typed wrappers around `SmartIri`**, as before. Rejected: parsing, hostname and runtime checks stay.

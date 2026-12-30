@@ -12,7 +12,6 @@ import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionADM
 import org.knora.webapi.slice.admin.AdminConstants.permissionsDataNamedGraph
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
@@ -227,5 +226,5 @@ class AdministrativePermissionRepoSpec extends ZIOSpecDefault {
   )
 
   val spec = suite("ProjectAdminPermissionRepo")(partFrom, findById, findAll, save)
-    .provide(AdministrativePermissionRepoLive.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer)
+    .provide(AdministrativePermissionRepoLive.layer, TriplestoreServiceInMemory.emptyLayer)
 }

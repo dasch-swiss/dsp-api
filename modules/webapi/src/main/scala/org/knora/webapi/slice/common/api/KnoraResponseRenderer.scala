@@ -10,12 +10,13 @@ import zio.Task
 import zio.ZIO
 import zio.ZLayer
 
+import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.ApiV2Schema
+import org.knora.webapi.IRI
 import org.knora.webapi.Rendering
 import org.knora.webapi.SchemaRendering
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.admin.responder.AdminKnoraResponseADM
 import org.knora.webapi.messages.admin.responder.groupsmessages.GroupGetResponseADM
 import org.knora.webapi.messages.admin.responder.groupsmessages.GroupsGetResponseADM
@@ -37,13 +38,15 @@ import org.knora.webapi.slice.api.admin.service.UserRestService.UserResponse
 import org.knora.webapi.slice.api.admin.service.UserRestService.UsersResponse
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.FormatOptions
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.RenderedResponse
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.ReadIri
 
 /**
  * Renders a [[KnoraResponseV2]] as a [[RenderedResponse]] (type alias for a [[String]]) ready to be returned to the client.
  */
-final class KnoraResponseRenderer(config: AppConfig, stringFormatter: StringFormatter) {
+final class KnoraResponseRenderer(config: AppConfig, converter: DefinitionIriConverter) {
   def render(response: KnoraResponseV2, opts: FormatOptions): Task[(RenderedResponse, MediaType)] =
-    ZIO.attempt(response.format(opts, config)(using stringFormatter)).map((_, opts.rdfFormat.mediaType))
+    ZIO.attempt(response.format(opts, config)).map((_, opts.rdfFormat.mediaType))
 
   /**
    * Transforms all ontology IRIs from an [[AdminKnoraResponseADM]] into their external format.
@@ -59,11 +62,14 @@ final class KnoraResponseRenderer(config: AppConfig, stringFormatter: StringForm
   ): Task[AdminKnoraResponseADM] =
     ZIO.attempt {
 
-      def projectAsExternalRepresentation(project: Project): Project = {
-        val ontologiesExternal =
-          project.ontologies.map(stringFormatter.toSmartIri(_)).map(_.toOntologySchema(ApiV2Complex).toString)
-        project.copy(ontologies = ontologiesExternal)
+      def ontologyIriAsExternal(iri: IRI): IRI = converter.read(iri) match {
+        case Right(ReadIri.Ontology(ontologyIri, _)) => converter.write(ontologyIri, ApiV2Complex).value
+        case _                                       =>
+          throw InconsistentRepositoryDataException(s"<$iri> is not the IRI of an ontology of a project")
       }
+
+      def projectAsExternalRepresentation(project: Project): Project =
+        project.copy(ontologies = project.ontologies.map(ontologyIriAsExternal))
 
       def groupAsExternalRepresentation(group: Group): Group = {
         val projectExternal = group.project.map(projectAsExternalRepresentation)

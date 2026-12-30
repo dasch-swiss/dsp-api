@@ -12,7 +12,6 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermission.ForWhat
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
@@ -143,7 +142,6 @@ class ProjectEraseServiceSpec extends ZIOSpecDefault {
       KnoraProjectRepoInMemory.layer,
       KnoraUserRepoInMemory.layer,
       OntologyRepoInMemory.emptyLayer,
-      TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyLayer,
       ingestLayer(allowEraseProjects),
       serviceLayer,

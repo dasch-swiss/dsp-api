@@ -31,7 +31,6 @@ import org.knora.webapi.e2e.v2.ResourcesRouteV2E2ESpec.aThingWithHistoryIri
 import org.knora.webapi.e2e.v2.ResourcesRouteV2E2ESpec.hiddenThingIri
 import org.knora.webapi.e2e.v2.ResourcesRouteV2E2ESpec.reiseInsHeiligeLandIri
 import org.knora.webapi.e2e.v2.ResponseCheckerV2.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex
 import org.knora.webapi.messages.ValuesValidator
@@ -47,6 +46,7 @@ import org.knora.webapi.slice.admin.domain.model.LicenseIri
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.service.ArkUrls
+import org.knora.webapi.slice.search.TestQueryIris
 import org.knora.webapi.testservices.RequestsUpdates.addSimpleSchemaQueryParam
 import org.knora.webapi.testservices.RequestsUpdates.addVersionQueryParam
 import org.knora.webapi.testservices.ResponseOps.assert200
@@ -654,14 +654,14 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
           TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri", anythingUser1).flatMap(_.assert200)
         _ <- instanceChecker.check(
                resourceComplexGetResponseAsString,
-               "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+               "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
              )
         // Request the newly created resource in the simple schema, and check that it matches the ontology.
         resourceSimpleGetResponseAsString <-
           TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri?schema=simple", anythingUser1).flatMap(_.assert200)
         _ <- instanceChecker.check(
                resourceSimpleGetResponseAsString,
-               "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+               "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing",
              )
         // Check that the text value with standoff is correct in the simple schema.
         resourceSimpleAsJsonLD: JsonLDDocument = JsonLDUtil.parseJsonLD(resourceSimpleGetResponseAsString)
@@ -670,7 +670,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
             .getRequiredString("http://0.0.0.0:3333/ontology/0001/anything/simple/v2#hasRichtext")
             .fold(msg => throw BadRequestException(msg), identity)
       } yield assertTrue(
-        resourceIri.toSmartIri.isKnoraDataIri,
+        ResourceIri.from(resourceIri).isRight,
         text == "this is text with standoff",
       )
     },
@@ -707,7 +707,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
                              .postJsonLdDocument(uri"/v2/resources", createResourceWithTextFootnote, anythingUser1)
                              .flatMap(_.assert200)
         resourceIri: IRI = responseJsonDoc.body.requireStringWithValidation(JsonLDKeywords.ID, validationFun)
-        assertIri        = assertTrue(resourceIri.toSmartIri.isKnoraDataIri)
+        assertIri        = assertTrue(ResourceIri.from(resourceIri).isRight)
 
         // Request the newly created resource and check that the apostrophe is correctly encoded
         resourceJsonDoc <- TestApiClient
@@ -757,7 +757,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
           TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri", anythingUser1).flatMap(_.assert200)
         _ <- instanceChecker.check(
                resourceComplexGetResponseAsString,
-               "http://0.0.0.0:3333/ontology/0001/freetest/v2#FreeTestSubClassOfFoafPerson".toSmartIri,
+               "http://0.0.0.0:3333/ontology/0001/freetest/v2#FreeTestSubClassOfFoafPerson",
              )
         // Request the newly created resource in the simple schema, and check that it matches the ontology.
         resourceSimpleGetResponseAsString <-
@@ -766,7 +766,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
             .flatMap(_.assert200)
         _ <- instanceChecker.check(
                resourceSimpleGetResponseAsString,
-               "http://0.0.0.0:3333/ontology/0001/freetest/simple/v2#FreeTestSubClassOfFoafPerson".toSmartIri,
+               "http://0.0.0.0:3333/ontology/0001/freetest/simple/v2#FreeTestSubClassOfFoafPerson",
              )
         // Check that the value is correct in the simple schema.
         resourceSimpleAsJsonLD: JsonLDDocument = JsonLDUtil.parseJsonLD(resourceSimpleGetResponseAsString)
@@ -775,7 +775,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
             .getRequiredString("http://0.0.0.0:3333/ontology/0001/freetest/simple/v2#hasFoafName")
             .fold(msg => throw BadRequestException(msg), identity)
       } yield assertTrue(
-        resourceIri.toSmartIri.isKnoraDataIri,
+        ResourceIri.from(resourceIri).isRight,
         foafName == "this is a foaf name",
       )
     },
@@ -785,7 +785,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         responseJsonDoc <-
           TestApiClient.postJsonLdDocument(uri"/v2/resources", jsonLdEntity, anythingUser1).flatMap(_.assert200)
         resourceIri: IRI = responseJsonDoc.body.requireStringWithValidation(JsonLDKeywords.ID, validationFun)
-      } yield assertTrue(resourceIri.toSmartIri.isKnoraDataIri)
+      } yield assertTrue(ResourceIri.from(resourceIri).isRight)
     },
     test("create a resource with a custom creation date") {
       val creationDate: Instant = SharedTestDataADM.customResourceCreationDate
@@ -826,7 +826,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
                                          ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                      )
       } yield assertTrue(
-        resourceIri.toSmartIri.isKnoraDataIri,
+        ResourceIri.from(resourceIri).isRight,
         savedCreationDate == creationDate,
       )
     },
@@ -1099,7 +1099,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
             validationFun,
           )
       } yield assertTrue(
-        resourceIri.toSmartIri.isKnoraDataIri,
+        ResourceIri.from(resourceIri).isRight,
         savedAttachedToUser == anythingUser1.id,
       )
     },
@@ -1139,7 +1139,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         responseJsonDoc <-
           TestApiClient.postJsonLdDocument(uri"/v2/resources", jsonLd, anythingUser1).flatMap(_.assert200)
         resourceIri: IRI = responseJsonDoc.body.requireStringWithValidation(JsonLDKeywords.ID, validationFun)
-      } yield assertTrue(resourceIri.toSmartIri.isKnoraDataIri)
+      } yield assertTrue(ResourceIri.from(resourceIri).isRight)
     },
     test("update the metadata of a resource") {
       val newLabel            = "test thing with modified label"
@@ -1546,7 +1546,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         resourceIri: IRI =
           resourceCreateResponseAsJsonLD.body.requireStringWithValidation(JsonLDKeywords.ID, validationFun)
         _ <- ZIO.attempt(hamletResourceIri.set(resourceIri))
-      } yield assertTrue(resourceIri.toSmartIri.isKnoraDataIri)
+      } yield assertTrue(ResourceIri.from(resourceIri).isRight)
     } @@ TestAspect.ignore, // uses too much memory for GitHub CI
 
     test("read the large text and its markup as XML, and check that it matches the original XML") {
@@ -1556,7 +1556,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
           TestApiClient.getJsonLd(uri"/v2/resources/${hamletResourceIri.get}", anythingUser1).flatMap(_.assert200)
         _ <- instanceChecker.check(
                resourceGetResponseAsString,
-               "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+               "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
              )
         resourceGetResponseAsJsonLD = JsonLDUtil.parseJsonLD(resourceGetResponseAsString)
         xmlFromResponse: String     = resourceGetResponseAsJsonLD.body
@@ -1579,7 +1579,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
         // Check that the response matches the ontology.
         _ <- instanceChecker.check(
                resourceGetResponseAsString,
-               "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+               "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
              )
         resourceGetResponseAsJsonLD = JsonLDUtil.parseJsonLD(resourceGetResponseAsString)
         textValue                   = resourceGetResponseAsJsonLD.body
@@ -1622,7 +1622,10 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
                val docForValidation = JsonLDDocument(body = jsonLDObject).toCompactString()
                instanceChecker.check(
                  docForValidation,
-                 jsonLDObject.requireStringWithValidation(JsonLDKeywords.TYPE, sf.toSmartIriWithErr),
+                 jsonLDObject.requireStringWithValidation(
+                   JsonLDKeywords.TYPE,
+                   (iri, errorFun) => TestQueryIris.converter.read(iri).fold(_ => errorFun, _ => iri),
+                 ),
                )
              }
       } yield assertTrue(
@@ -1688,11 +1691,11 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
           TestApiClient.getJsonLd(uri"/v2/resources/$resourceIri", anythingUser1).flatMap(_.assert200)
         _ <- instanceChecker.check(
                resourceComplexGetResponseAsString,
-               "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+               "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
              )
         resourceJsonLDDoc = JsonLDUtil.parseJsonLD(resourceComplexGetResponseAsString)
       } yield assertTrue(
-        resourceIri.toSmartIri.isKnoraDataIri,
+        ResourceIri.from(resourceIri).isRight,
         resourceJsonLDDoc.body.value.contains(KnoraApiV2Complex.HasStandoffLinkToValue),
       )
     },
@@ -1734,7 +1737,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
                                         .value
                                         .size
       } yield assertTrue(
-        resourceIri.toSmartIri.isKnoraDataIri,
+        ResourceIri.from(resourceIri).isRight,
         numberOfStandofHasLinkValue == 2,
       )
     },

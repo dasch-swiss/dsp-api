@@ -12,7 +12,6 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.repo.KnoraProjectRepoInMemory
@@ -446,7 +445,6 @@ class OntologyMappingRestServiceSpec extends ZIOSpecDefault {
       OntologyRepoLive.layer,
       TestDefinitionIris.converterLayer,
       PasswordService.layer,
-      TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyLayer,
       V3Authorizer.layer,
       OntologyMappingRestService.layer,

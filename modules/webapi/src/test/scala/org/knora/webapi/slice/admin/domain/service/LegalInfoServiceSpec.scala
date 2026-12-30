@@ -13,7 +13,6 @@ import zio.test.Assertion.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.core.TestAppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.valuemessages.FileValueV2
 import org.knora.webapi.slice.admin.domain.model.CopyrightHolder
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
@@ -175,7 +174,6 @@ class LegalInfoServiceSpec extends ZIOSpecDefault {
     KnoraProjectService.layer,
     KnoraProjectRepoLive.layer,
     OntologyRepoInMemory.emptyLayer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     CacheManager.layer,
     configLayer(true),
@@ -200,7 +198,6 @@ class LegalInfoServiceSpec extends ZIOSpecDefault {
     KnoraProjectService.layer,
     KnoraProjectRepoLive.layer,
     OntologyRepoInMemory.emptyLayer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     CacheManager.layer,
     configLayer(false),

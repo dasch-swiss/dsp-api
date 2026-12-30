@@ -14,7 +14,6 @@ import dsp.errors.RequestRejectedException
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
@@ -38,11 +37,9 @@ trait KnoraResponseV2 {
     targetSchema: OntologySchema,
     schemaOptions: Set[Rendering],
     appConfig: AppConfig,
-  )(implicit stringFormatter: StringFormatter): String
+  ): String
 
-  def format(opts: KnoraResponseRenderer.FormatOptions, config: AppConfig)(implicit
-    stringFormatter: StringFormatter,
-  ): String =
+  def format(opts: KnoraResponseRenderer.FormatOptions, config: AppConfig): String =
     format(opts.rdfFormat, opts.schema, opts.rendering, config)
 }
 
@@ -56,7 +53,7 @@ trait KnoraJsonLDResponseV2 extends KnoraResponseV2 {
     targetSchema: OntologySchema,
     schemaOptions: Set[Rendering],
     appConfig: AppConfig,
-  )(implicit stringFormatter: StringFormatter): String = {
+  ): String = {
     val targetApiV2Schema = targetSchema match {
       case apiV2Schema: ApiV2Schema => apiV2Schema
       case InternalSchema           => throw AssertionException(s"Response cannot be returned in the internal schema")
@@ -117,7 +114,7 @@ trait KnoraTurtleResponseV2 extends KnoraResponseV2 {
     targetSchema: OntologySchema,
     schemaOptions: Set[Rendering],
     appConfig: AppConfig,
-  )(implicit stringFormatter: StringFormatter): String = {
+  ): String = {
     if (targetSchema != InternalSchema) {
       throw AssertionException(s"Response can be returned only in the internal schema")
     }
@@ -243,16 +240,6 @@ object CanDoResponseV2 {
    */
   def unlessRejected(check: Task[Any]): Task[CanDoResponseV2] =
     check.as(yes).catchSome { case rejected: RequestRejectedException => ZIO.succeed(no(rejected.getMessage)) }
-}
-
-/**
- * A trait for content classes that can convert themselves between internal and internal schemas.
- *
- * @tparam C the type of the content class that extends this trait.
- */
-trait KnoraContentV2[C <: KnoraContentV2[C]] {
-  this: C =>
-  def toOntologySchema(targetSchema: OntologySchema): C
 }
 
 /**

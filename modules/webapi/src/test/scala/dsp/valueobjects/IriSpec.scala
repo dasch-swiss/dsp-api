@@ -23,7 +23,14 @@ class IriSpec extends ZIOSpecDefault {
 
   private val invalidIri = "Invalid IRI"
 
-  def spec: Spec[Any, Throwable] = uuidTest + roleIriTest
+  def spec: Spec[Any, Throwable] = uuidTest + roleIriTest + validateAndEscapeIriTest
+
+  private val validateAndEscapeIriTest = suite("validateAndEscapeIri should")(
+    test("accept the URL of a site, with and without a slash at the end") {
+      val urls = List("http://dhlab.unibas.ch/", "http://dasch.swiss")
+      assertTrue(urls.forall(url => Iri.validateAndEscapeIri(url) == Validation.succeed(url)))
+    },
+  )
 
   private val uuidTest = suite("IriSpec - Base64Uuid")(
     test("pass an empty value and return an error") {

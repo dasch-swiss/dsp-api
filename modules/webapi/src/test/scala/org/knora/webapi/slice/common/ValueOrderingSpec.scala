@@ -17,7 +17,6 @@ import scala.language.implicitConversions
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.AdministrativePermissionRepoInMemory
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
@@ -761,7 +760,6 @@ class ValueOrderingSpec extends ZIOSpecDefault {
     PasswordService.layer,
     ProjectService.layer,
     SipiServiceMock.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     UserService.layer,
     AppConfig.layer,

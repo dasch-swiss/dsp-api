@@ -40,6 +40,7 @@ import java.time.format.DateTimeParseException
 import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
 
+import dsp.errors.DataConversionException
 import dsp.errors.NotFoundException
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.config.AppConfig
@@ -48,7 +49,6 @@ import org.knora.webapi.messages.Geolocation
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
 import org.knora.webapi.messages.OntologyConstants.Rdf
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionType
 import org.knora.webapi.messages.util.CalendarDateRangeV2
@@ -70,7 +70,10 @@ import org.knora.webapi.slice.common.PlaceholderIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.DataIri
 import org.knora.webapi.slice.common.jena.RdfDataMgr
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.ReadIri
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.store.iiif.api.FileMetadataSipiResponse
 import org.knora.webapi.store.iiif.api.SipiService
@@ -93,7 +96,7 @@ final case class ConversionContext(
 )
 
 final class OntologyTransformer(
-  sf: StringFormatter,
+  converter: DefinitionIriConverter,
   standoffMappingService: StandoffMappingService,
   idSource: IdSource,
   sipiService: SipiService,
@@ -1234,11 +1237,23 @@ final class OntologyTransformer(
 
   private def isValue(n: RDFNode): Boolean = asValueIri(n).isDefined
 
+  private def toStoredIri(iri: String): String = {
+    val stored = DataIri
+      .from(iri)
+      .map(_.value)
+      .orElse(converter.read(iri).map {
+        case ReadIri.Ontology(ontologyIri, _)     => ontologyIri.value
+        case ReadIri.Entity(ontologyIri, name, _) => s"$ontologyIri#$name"
+        case ReadIri.External(externalIri)        => externalIri.value
+      })
+    stored.fold(_ => throw DataConversionException(s"Couldn't parse IRI: $iri"), identity)
+  }
+
   private def rewritingSink(downstream: StreamRDF): StreamRDF = {
     val definitionNodes = mutable.Map.empty[Node, Node]
 
     def rewriteUri(uri: String): String =
-      if (uri != null) sf.toSmartIri(uri).toInternalSchema.toString else uri
+      if (uri != null) toStoredIri(uri) else uri
 
     def rewriteNode(n: Node): Node =
       if (n != null && n.isURI) NodeFactory.createURI(rewriteUri(n.getURI)) else n
@@ -1250,7 +1265,7 @@ final class OntologyTransformer(
       else if (predicate.isURI && predicate.getURI == Rdf.Type) rewriteDefinitionNode(obj)
       else rewriteNode(obj)
 
-    // The placeholder license is not an http(s) IRI, so it cannot become a SmartIri. It is kept as it is, but only
+    // The placeholder license is not an http(s) IRI, so it cannot be converted. It is kept as it is, but only
     // as the object of hasLicense.
     def isPlaceholderLicense(predicate: Node, obj: Node): Boolean =
       predicate.isURI && predicate.getURI == KnoraApiV2Complex.HasLicense &&
@@ -1280,7 +1295,7 @@ final class OntologyTransformer(
 
 object OntologyTransformer {
   val layer: ZLayer[
-    StringFormatter & StandoffMappingService & IdSource & SipiService & DoapResolver,
+    DefinitionIriConverter & StandoffMappingService & IdSource & SipiService & DoapResolver,
     Nothing,
     OntologyTransformer,
   ] = ZLayer.derive[OntologyTransformer]

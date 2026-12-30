@@ -24,8 +24,6 @@ import org.knora.webapi.core.Db
 import org.knora.webapi.core.DspApiServer
 import org.knora.webapi.core.LayersLive
 import org.knora.webapi.core.TestContainerLayers
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.slice.admin.domain.service.DspIngestClient
 import org.knora.webapi.slice.api.ApiModule
@@ -38,8 +36,7 @@ import org.knora.webapi.testservices.TestClientsModule
 
 abstract class E2EZSpec extends ZIOSpec[E2EZSpec.Environment] {
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-  val faker: Faker                 = new Faker()
+  val faker: Faker = new Faker()
 
   /**
    * The OpenTelemetry layer the application under test runs with. Defaults to the stdout-exporter setup;

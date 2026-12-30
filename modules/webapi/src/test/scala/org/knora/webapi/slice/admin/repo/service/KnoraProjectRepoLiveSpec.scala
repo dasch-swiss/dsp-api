@@ -19,7 +19,6 @@ import zio.test.check
 
 import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.AdminConstants
 import org.knora.webapi.slice.admin.domain.model.Authorship
 import org.knora.webapi.slice.admin.domain.model.CopyrightHolder
@@ -423,6 +422,5 @@ class KnoraProjectRepoLiveSpec extends ZIOSpecDefault {
     KnoraProjectRepoLive.layer,
     TriplestoreServiceInMemory.emptyLayer,
     CacheManager.layer,
-    TestStringFormatter.layer,
   )
 }

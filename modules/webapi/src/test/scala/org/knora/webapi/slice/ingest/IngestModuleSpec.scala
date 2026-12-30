@@ -22,7 +22,6 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.DspIngestConfig
 import org.knora.webapi.config.JwtConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
 import org.knora.webapi.responders.admin.AssetPermissionsCache
 import org.knora.webapi.slice.admin.domain.model.UserIri
@@ -115,7 +114,6 @@ object IngestModuleSpec {
       IngestModule.endpointsLayer,
       CacheManager.layer,
       LoggedOutTokensLive.layer,
-      TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyLayer,
       prometheus.publisherLayer,
       refusing,

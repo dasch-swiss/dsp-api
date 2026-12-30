@@ -79,7 +79,7 @@ final class ResourcesResponderV2(
   createHandler: CreateResourceV2Handler,
   objectAccess: ObjectAccess,
   permissionUtilADM: PermissionUtilADM,
-)(implicit val stringFormatter: StringFormatter) {
+) {
 
   def createResource(createResource: CreateResourceRequestV2): Task[ReadResourcesSequenceV2] =
     createHandler(createResource)

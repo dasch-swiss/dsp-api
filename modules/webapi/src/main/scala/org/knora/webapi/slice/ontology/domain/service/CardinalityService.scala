@@ -52,8 +52,9 @@ object ChangeCardinalityCheckResult {
 
   sealed trait ChangeCardinalityCheckResult {
     def isSuccess: Boolean
-    def isFailure: Boolean                     = !isSuccess
-    def failureAffectedIris: List[InternalIri] = List.empty
+    def isFailure: Boolean                   = !isSuccess
+    def affectedClasses: List[ClassIri]      = List.empty
+    def affectedInstances: List[InternalIri] = List.empty
   }
 
   trait Success extends ChangeCardinalityCheckResult {
@@ -72,20 +73,20 @@ object ChangeCardinalityCheckResult {
 
     trait Failure extends ChangeCardinalityCheckResult.Failure with CanSetCardinalityCheckResult derives CanEqual
 
-    final case class SuperClassCheckFailure(superClasses: List[InternalIri])
-        extends CanSetCardinalityCheckResult.Failure {
-      val reason: String                                  = "The new cardinality is not included in the cardinality of a super-class."
-      override val failureAffectedIris: List[InternalIri] = superClasses
+    final case class SuperClassCheckFailure(superClasses: List[ClassIri]) extends CanSetCardinalityCheckResult.Failure {
+      val reason: String                           = "The new cardinality is not included in the cardinality of a super-class."
+      override val affectedClasses: List[ClassIri] = superClasses
     }
 
-    final case class SubclassCheckFailure(subClasses: List[InternalIri]) extends CanSetCardinalityCheckResult.Failure {
-      val reason: String                                  = "The new cardinality does not include the cardinality of a subclass."
-      override val failureAffectedIris: List[InternalIri] = subClasses
+    final case class SubclassCheckFailure(subClasses: List[ClassIri]) extends CanSetCardinalityCheckResult.Failure {
+      val reason: String                           = "The new cardinality does not include the cardinality of a subclass."
+      override val affectedClasses: List[ClassIri] = subClasses
     }
 
-    final case class CurrentClassFailure(override val failureAffectedIris: List[InternalIri])
+    final case class CurrentClassFailure(classIri: ClassIri, override val affectedInstances: List[InternalIri])
         extends CanSetCardinalityCheckResult.Failure {
-      val reason: String = "The cardinality of the current class is not included in the new cardinality."
+      override val affectedClasses: List[ClassIri] = List(classIri)
+      val reason: String                           = "The cardinality of the current class is not included in the new cardinality."
     }
 
     case object KnoraOntologyCheckFailure extends CanSetCardinalityCheckResult.Failure {
@@ -116,8 +117,6 @@ final case class CardinalityServiceLive(
     else doCanSetCheck(CheckCardinalitySubject(classIri, propertyIri, newCardinality))
 
   private val writeProtectedOntologies = Set(KnownIris.KnoraBase.Ontology, KnownIris.KnoraAdmin.Ontology)
-
-  private def toInternalIri(classIri: ClassIri): InternalIri = InternalIri(classIri.value)
 
   private def doCanSetCheck(
     check: CheckCardinalitySubject,
@@ -156,7 +155,7 @@ final case class CardinalityServiceLive(
     getClasses: Task[List[ClassInfo]],
     propertyIri: PropertyIri,
     predicate: Cardinality => Boolean,
-    errorFactory: List[InternalIri] => CanSetCardinalityCheckResult.Failure,
+    errorFactory: List[ClassIri] => CanSetCardinalityCheckResult.Failure,
   ): ZIO[Any, Throwable, Either[CanSetCardinalityCheckResult.Failure, CanSetCardinalityCheckResult.Success.type]] =
     getClasses
       .flatMap(filterPropertyCardinalityIsCompatible(propertyIri, predicate))
@@ -168,11 +167,11 @@ final case class CardinalityServiceLive(
   private def filterPropertyCardinalityIsCompatible(
     propertyIri: PropertyIri,
     predicate: Cardinality => Boolean,
-  ): List[ClassInfo] => Task[List[InternalIri]] = { classes =>
+  ): List[ClassInfo] => Task[List[ClassIri]] = { classes =>
     for {
       classesInfo            <- ZIO.succeed(classes.map(_.definition))
       classesAndCardinalities =
-        classesInfo.flatMap(it => getCardinalityForProperty(it, propertyIri).map(c => (toInternalIri(it.classIri), c)))
+        classesInfo.flatMap(it => getCardinalityForProperty(it, propertyIri).map(c => (it.classIri, c)))
       filteredClasses = classesAndCardinalities.filter { case (_, cardinality) => predicate.apply(cardinality) }
     } yield filteredClasses.map { case (classIri, _) => classIri }
   }
@@ -194,7 +193,7 @@ final case class CardinalityServiceLive(
         } else {
           Left(
             List(
-              CanSetCardinalityCheckResult.CurrentClassFailure(toInternalIri(check.classIri) :: nonCompliantInstances),
+              CanSetCardinalityCheckResult.CurrentClassFailure(check.classIri, nonCompliantInstances),
             ),
           )
         },

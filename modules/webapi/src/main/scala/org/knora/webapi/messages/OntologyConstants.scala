@@ -968,7 +968,7 @@ object OntologyConstants {
 
   /**
    * A map of IRIs in each possible source schema to the corresponding IRIs in each possible target schema, for the
-   * cases where this can't be done formally by [[SmartIri]].
+   * cases that `DefinitionIriConverter` cannot derive from the parts of the IRI.
    */
   val CorrespondingIris: Map[(OntologySchema, OntologySchema), Map[IRI, IRI]] = Map(
     (InternalSchema, ApiV2Simple) -> Map(

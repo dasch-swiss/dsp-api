@@ -6,9 +6,8 @@ As explained in [API Schema](../../../03-endpoints/api-v2/introduction.md#api-sc
 Knora can represent the same RDF data in different forms: an "internal schema"
 for use in the triplestore, and different "external schemas" for use in Knora
 API v2. Different schemas use different IRIs, as explained in
-[Knora IRIs](../../../03-endpoints/api-v2/knora-iris.md). Internally,
-Knora uses a [SmartIri](smart-iris.md) class to convert IRIs between
-schemas.
+[Knora IRIs](../../../03-endpoints/api-v2/knora-iris.md). `DefinitionIriConverter`
+converts IRIs between schemas (see [Definition IRIs](overview.md#definition-iris)).
 
 The data type representing a schema itself is `OntologySchema`, which
 uses the [sealed trait](https://alvinalexander.com/scala/benefits-of-sealed-traits-in-scala-java-enums)

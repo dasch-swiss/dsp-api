@@ -16,7 +16,6 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.core.TestAppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.AdministrativePermissionRepo
 import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermissionRepo
@@ -42,6 +41,7 @@ import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.infrastructure.CacheManager
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
@@ -166,13 +166,13 @@ class ProjectRestServiceSpec extends ZIOSpecDefault {
     KnoraProjectRepoLive.layer,
     KnoraProjectService.layer,
     KnoraResponseRenderer.layer,
+    TestDefinitionIris.converterLayer,
     KnoraUserRepoLive.layer,
     KnoraUserService.layer,
     LicenseRepo.layer,
     OntologyRepoLive.layer,
     PasswordService.layer,
     ProjectService.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
     emptyOntologyCache,
   ) @@ TestAspect.sequential @@ TestAspect.timeout(60.seconds)
