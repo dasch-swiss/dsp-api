@@ -9,10 +9,12 @@ import {
 } from '@angular/material/dialog';
 import { ReadUser, UpdateUserRequest } from '@dasch-swiss/dsp-js';
 import { UserApiService } from '@dasch-swiss/vre/3rd-party-services/api';
+import { UserService } from '@dasch-swiss/vre/core/session';
 import { UserForm, UserFormComponent } from '@dasch-swiss/vre/shared/app-common-to-move';
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { DialogHeaderComponent } from '@dasch-swiss/vre/ui/ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { of, switchMap } from 'rxjs';
 
 export interface EditUserDialogProps {
   user: ReadUser;
@@ -59,7 +61,8 @@ export class EditUserDialogComponent {
     @Inject(MAT_DIALOG_DATA) public readonly data: EditUserDialogProps,
     private readonly _notification: NotificationService,
     private readonly _translateService: TranslateService,
-    private readonly _userApiService: UserApiService
+    private readonly _userApiService: UserApiService,
+    private readonly _userService: UserService
   ) {}
 
   afterFormInit(form: UserForm) {
@@ -80,9 +83,12 @@ export class EditUserDialogComponent {
       userUpdate.lang = this.form.controls.lang.value;
     }
 
-    this._userApiService.updateBasicInformation(this.data.user.id, userUpdate).subscribe(() => {
-      this._dialogRef.close(true);
-      this._notification.openSnackBar(this._translateService.instant('pages.userSettings.userForm.updateSuccess'));
-    });
+    this._userApiService
+      .updateBasicInformation(this.data.user.id, userUpdate)
+      .pipe(switchMap(response => (this.data.isOwnAccount ? this._userService.reloadUser() : of(response.user))))
+      .subscribe(() => {
+        this._dialogRef.close(true);
+        this._notification.openSnackBar(this._translateService.instant('pages.userSettings.userForm.updateSuccess'));
+      });
   }
 }
