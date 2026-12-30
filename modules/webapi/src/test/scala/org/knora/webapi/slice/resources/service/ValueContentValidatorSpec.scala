@@ -12,8 +12,6 @@ import java.util.UUID
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.admin.domain.service.LegalInfoService
@@ -24,15 +22,13 @@ import org.knora.webapi.slice.common.iri.PropertyIri
 @RunWith(classOf[DspZTestJUnitRunner])
 class ValueContentValidatorSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
   // Text values never reach the legal info service.
   private val validator = ValueContentValidator(LegalInfoService(null, null, null))
 
   private val sameProject  = "http://rdfh.ch/0001/cCmJT4M1TJO3Q8YpbDFzSg"
   private val otherProject = "http://rdfh.ch/0002/cCmJT4M1TJO3Q8YpbDFzSg"
-  private val hasLink      = sf.toSmartIri(OntologyConstants.KnoraBase.StandoffTagHasLink)
-  private val otherIriProp = sf.toSmartIri(OntologyConstants.KnoraBase.StandoffTagHasInternalReference)
+  private val hasLink      = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasLink)
+  private val otherIriProp = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasInternalReference)
   private val text         = "Hello"
 
   private def linkValue(attributes: StandoffTagAttributeV2*): TextValueContentV2 =
@@ -41,7 +37,7 @@ class ValueContentValidatorSpec extends ZIOSpecDefault {
       textValueType = TextValueType.FormattedText,
       standoff = Vector(
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.KnoraBase.StandoffLinkTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffLinkTag),
           dataType = Some(StandoffDataTypeClasses.StandoffLinkTag),
           uuid = UUID.fromString("12345678-90ab-cdef-1234-567890abcdef"),
           originalXMLID = None,

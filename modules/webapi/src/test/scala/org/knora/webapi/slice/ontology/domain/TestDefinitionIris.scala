@@ -5,29 +5,19 @@
 package org.knora.webapi.slice.ontology.domain
 
 import zio.ULayer
-import zio.URLayer
 import zio.ZLayer
 
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.ontology.api.ApiDefinitionMaker
 import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
-import org.knora.webapi.slice.ontology.domain.service.SmartIriBridge
-import org.knora.webapi.slice.ontology.repo.service.OntologyCache
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyCache
 
 object TestDefinitionIris {
 
   val converter: DefinitionIriConverter = DefinitionIriConverter("0.0.0.0:3333")
 
-  val bridge: SmartIriBridge = SmartIriBridge(converter, TestStringFormatter.instance)
-
   val requestIris: RequestIris = RequestIris(converter)
 
-  val converterLayer: ULayer[DefinitionIriConverter & SmartIriBridge & RequestIris & ApiDefinitionMaker] =
-    ZLayer.succeed(converter) ++ ZLayer.succeed(bridge) ++ ZLayer.succeed(requestIris) ++
+  val converterLayer: ULayer[DefinitionIriConverter & RequestIris & ApiDefinitionMaker] =
+    ZLayer.succeed(converter) ++ ZLayer.succeed(requestIris) ++
       (ZLayer.succeed(converter) >>> ApiDefinitionMaker.layer)
-
-  val smartIriViewLayer: URLayer[OntologyCache, SmartIriOntologyCache] =
-    ZLayer.makeSome[OntologyCache, SmartIriOntologyCache](converterLayer, SmartIriOntologyCache.layer)
 }

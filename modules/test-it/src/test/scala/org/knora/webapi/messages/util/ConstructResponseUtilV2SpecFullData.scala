@@ -8,9 +8,6 @@ package org.knora.webapi.messages.util
 import java.time.Instant
 
 import dsp.valueobjects.UuidUtil
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourcesSequenceV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffDataTypeClasses
@@ -26,8 +23,6 @@ import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 
 object ConstructResponseUtilV2SpecFullData {
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
   val expectedReadResourceForAnythingVisibleThingWithHiddenIntValuesAnythingAdmin = ReadResourcesSequenceV2(
     resources = Vector(
       ReadResourceV2(
@@ -244,7 +239,7 @@ object ConstructResponseUtilV2SpecFullData {
                     endIndex = None,
                     dataType = None,
                     startPosition = 0,
-                    standoffTagClassIri = "http://www.knora.org/ontology/standoff#StandoffRootTag".toSmartIri,
+                    standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffRootTag"),
                   ),
                   StandoffTagV2(
                     endParentIndex = None,
@@ -254,7 +249,8 @@ object ConstructResponseUtilV2SpecFullData {
                     startParentIndex = Some(0),
                     attributes = Vector(
                       StandoffTagIriAttributeV2(
-                        standoffPropertyIri = "http://www.knora.org/ontology/knora-base#standoffTagHasLink".toSmartIri,
+                        standoffPropertyIri =
+                          PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#standoffTagHasLink"),
                         value = "http://rdfh.ch/0001/a-thing",
                         targetExists = true,
                       ),
@@ -263,7 +259,8 @@ object ConstructResponseUtilV2SpecFullData {
                     endIndex = None,
                     dataType = Some(StandoffDataTypeClasses.StandoffLinkTag),
                     startPosition = 14,
-                    standoffTagClassIri = "http://www.knora.org/ontology/knora-base#StandoffLinkTag".toSmartIri,
+                    standoffTagClassIri =
+                      ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#StandoffLinkTag"),
                   ),
                 ),
                 mapping = None,
@@ -298,7 +295,7 @@ object ConstructResponseUtilV2SpecFullData {
                     endIndex = None,
                     dataType = None,
                     startPosition = 0,
-                    standoffTagClassIri = "http://www.knora.org/ontology/standoff#StandoffRootTag".toSmartIri,
+                    standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffRootTag"),
                   ),
                   StandoffTagV2(
                     endParentIndex = None,
@@ -308,7 +305,8 @@ object ConstructResponseUtilV2SpecFullData {
                     startParentIndex = Some(0),
                     attributes = Vector(
                       StandoffTagIriAttributeV2(
-                        standoffPropertyIri = "http://www.knora.org/ontology/knora-base#standoffTagHasLink".toSmartIri,
+                        standoffPropertyIri =
+                          PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#standoffTagHasLink"),
                         value = "http://rdfh.ch/0001/a-thing",
                         targetExists = true,
                       ),
@@ -317,7 +315,8 @@ object ConstructResponseUtilV2SpecFullData {
                     endIndex = None,
                     dataType = Some(StandoffDataTypeClasses.StandoffLinkTag),
                     startPosition = 11,
-                    standoffTagClassIri = "http://www.knora.org/ontology/knora-base#StandoffLinkTag".toSmartIri,
+                    standoffTagClassIri =
+                      ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#StandoffLinkTag"),
                   ),
                 ),
                 mapping = None,

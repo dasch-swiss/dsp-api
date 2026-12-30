@@ -189,29 +189,12 @@ sealed trait LiteralV2 { self =>
 }
 
 /**
- * Represents a literal read from an ontology in the triplestore.
- */
-sealed trait OntologyLiteralV2
-
-/**
  * Represents an IRI literal.
  *
  * @param value the IRI.
  */
 case class IriLiteralV2(value: IRI) extends LiteralV2 {
   override def toString: IRI = value
-}
-
-/**
- * Represents an IRI literal as a [[SmartIri]].
- *
- * @param value the IRI.
- */
-case class SmartIriLiteralV2(value: SmartIri) extends OntologyLiteralV2 {
-  override def toString: IRI = value.toString
-
-  def toOntologySchema(targetSchema: OntologySchema): SmartIriLiteralV2 =
-    SmartIriLiteralV2(value.toOntologySchema(targetSchema))
 }
 
 /**
@@ -223,7 +206,7 @@ case class BlankNodeLiteralV2(value: String) extends LiteralV2 {
   override def toString: String = value
 }
 
-sealed trait StringLiteralV2 extends LiteralV2 with OntologyLiteralV2 with Ordered[StringLiteralV2] {
+sealed trait StringLiteralV2 extends LiteralV2 with Ordered[StringLiteralV2] {
   def value: String
   override def compare(that: StringLiteralV2): Int = this.value.compareTo(that.value)
   override def toString: String                    = value
@@ -373,7 +356,7 @@ object StringLiteralSequenceV2 {
  *
  * @param value the boolean value.
  */
-case class BooleanLiteralV2(value: Boolean) extends LiteralV2 with OntologyLiteralV2 {
+case class BooleanLiteralV2(value: Boolean) extends LiteralV2 {
   override def toString: String = value.toString
 }
 

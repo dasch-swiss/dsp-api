@@ -23,7 +23,6 @@ import org.knora.webapi.messages.util.rdf.JsonLDObject
 import org.knora.webapi.messages.util.rdf.JsonLDString
 import org.knora.webapi.messages.util.rdf.JsonLDValue
 import org.knora.webapi.messages.util.rdf.RdfModel
-import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.MappingXMLtoStandoff
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadTextValueV2
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueType
@@ -33,6 +32,7 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
 import org.knora.webapi.util.FileUtil
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -105,7 +105,7 @@ class ConstructResponseUtilV2Spec extends E2EZSpec {
     Map(
       StandoffMappingIri.StandardMapping -> MappingAndXSLTransformation(
         mapping = MappingXMLtoStandoff(namespace = Map.empty, defaultXSLTransformation = None),
-        standoffEntities = StandoffEntityInfoGetResponseV2(Map.empty, Map.empty),
+        standoffEntities = EntityInfos(Map.empty, Map.empty),
         XSLTransformation = Some(identityXslt),
       ),
     )

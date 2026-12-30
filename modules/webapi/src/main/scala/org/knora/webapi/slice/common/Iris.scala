@@ -118,6 +118,19 @@ object ValueIri extends WithFrom[String, ValueIri] {
   }
 }
 
+final case class StandoffTagIri private (override val value: String, startIndex: Int) extends StableIri
+
+object StandoffTagIri extends WithFrom[String, StandoffTagIri] {
+
+  private val StandoffTagIriRegex: Regex =
+    """^http://rdfh\.ch/\p{XDigit}{4}/[A-Za-z0-9_-]+/values/[A-Za-z0-9_-]+/standoff/(\d+)$""".r
+
+  def from(value: String): Either[String, StandoffTagIri] = (value match {
+    case StandoffTagIriRegex(startIndex) => startIndex.toIntOption.map(StandoffTagIri(value, _))
+    case _                               => None
+  }).toRight(s"Invalid standoff tag IRI: $value")
+}
+
 /**
  * IRI of an element of a standoff (XML→standoff) mapping — for example a tag,
  * an attribute, or a data type sub-node. Produced by

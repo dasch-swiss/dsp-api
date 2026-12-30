@@ -8,10 +8,10 @@ package org.knora.webapi.slice.standoff.service
 import zio.*
 
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.GetMappingResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.MappingXMLtoStandoff
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
 
 /**
  * No-op `StandoffMappingService` stub for specs that wire the layer graph but
@@ -26,7 +26,7 @@ final class StandoffMappingServiceFake extends StandoffMappingService {
 
   override def getStandoffEntitiesFromMappingV2(
     mappingXMLtoStandoff: MappingXMLtoStandoff,
-  ): Task[StandoffEntityInfoGetResponseV2] =
+  ): Task[EntityInfos] =
     ZIO.die(new UnsupportedOperationException("StandoffMappingServiceFake.getStandoffEntitiesFromMappingV2"))
 }
 

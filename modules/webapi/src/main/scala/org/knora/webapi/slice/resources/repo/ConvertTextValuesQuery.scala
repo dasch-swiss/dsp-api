@@ -73,13 +73,13 @@ object ConvertTextValuesQuery {
               sparql"$node knora-base:standoffTagHasEndParent ${Iri.unsafeFrom(p)} .",
             )}
                                |${n.attributes
-              .map(a => sparql"$node ${Iri.unsafeFrom(a.standoffPropertyIri.toString)} ${attributeObject(a)} .")
+              .map(a => sparql"$node ${Iri.unsafeFrom(a.standoffPropertyIri.value)} ${attributeObject(a)} .")
               .joinLines}
                                |$node knora-base:standoffTagHasStartIndex ${Literal.int(n.startIndex)} ;
                                |  knora-base:standoffTagHasUUID ${Literal.string(UuidUtil.base64Encode(n.uuid))} ;
                                |  knora-base:standoffTagHasStart ${Literal.int(n.startPosition)} ;
                                |  knora-base:standoffTagHasEnd ${Literal.int(n.endPosition)} ;
-                               |  rdf:type ${Iri.unsafeFrom(n.standoffTagClassIri.toString)} ."""
+                               |  rdf:type ${Iri.unsafeFrom(n.standoffTagClassIri.value)} ."""
         }.joinLines}
                |  }
                |}

@@ -282,6 +282,54 @@ class StandoffEndpointsE2ESpec extends E2EZSpec {
         } yield assertBadRequest(sharedClass, s"Couldn't parse IRI: $sharedIri") &&
           assertBadRequest(sharedProperty, s"Couldn't parse IRI: $sharedIri")
       },
+      test("for a mapping that names a class or a property by something else than its internal IRI") {
+        val iris = Seq(
+          "http://api.knora.org/ontology/standoff/v2#StandoffRootTag",
+          "http://www.knora.org/ontology/standoff",
+          "http://example.org/ontology#StandoffRootTag",
+        )
+        ZIO
+          .foreach(iris) { iri =>
+            for {
+              asClass    <- postMappingXml("NotInternalClassMapping", mappingXml(standoffClassIri = iri))
+              asProperty <- postMappingXml("NotInternalPropertyMapping", mappingXml(attributePropertyIri = Some(iri)))
+            } yield assertBadRequest(asClass, s"Some requested standoff classes were not found: $iri") &&
+              assertBadRequest(asProperty, s"could not find information about these standoff properties: $iri")
+          }
+          .map(_.reduce(_ && _))
+      },
+      test("for a mapping with a wrong class and a wrong property, naming the class") {
+        val iri = "http://example.org/ontology#Wrong"
+        postMappingXml(
+          "WrongClassAndPropertyMapping",
+          mappingXml(standoffClassIri = iri, attributePropertyIri = Some(iri)),
+        ).map(assertBadRequest(_, s"Some requested standoff classes were not found: $iri"))
+      },
+      test("for a mapping that names a class or a property by an IRI that no definition can have") {
+        val iris = Seq("http://www.knora.org/ontology/images#Tag", "http://rdfh.ch/0001/a-thing")
+        ZIO
+          .foreach(iris) { iri =>
+            for {
+              asClass    <- postMappingXml("UnreadableClassMapping", mappingXml(standoffClassIri = iri))
+              asProperty <- postMappingXml("UnreadablePropertyMapping", mappingXml(attributePropertyIri = Some(iri)))
+            } yield assertBadRequest(asClass, s"Couldn't parse IRI: $iri") &&
+              assertBadRequest(asProperty, s"Couldn't parse IRI: $iri")
+          }
+          .map(_.reduce(_ && _))
+      },
+      test(
+        "for a mapping that names an unknown class with a lower-case shortcode, which the message prints in upper case",
+      ) {
+        postMappingXml(
+          "LowerCaseShortcodeMapping",
+          mappingXml(standoffClassIri = "http://www.knora.org/ontology/00ff/images#Tag"),
+        ).map(
+          assertBadRequest(
+            _,
+            "Some requested standoff classes were not found: http://www.knora.org/ontology/00FF/images#Tag",
+          ),
+        )
+      },
       test("for a mapping whose default XSL transformation is not an XSL transformation") {
         val textRepresentation = "http://rdfh.ch/0001/MAiNrOB1Q--rzAzdkqbHOw"
         postMappingXml("NotAnXslTransformationMapping", mappingXml(defaultXslTransformation = Some(textRepresentation)))

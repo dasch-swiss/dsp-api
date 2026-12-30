@@ -49,10 +49,9 @@ import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
 import org.knora.webapi.slice.infrastructure.CacheManager
-import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
+import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
-import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.standoff.service.StandoffMappingServiceFake
 import org.knora.webapi.store.triplestore.TestDatasetBuilder.emptyDataset
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -393,7 +392,6 @@ class ReadResourcesServiceLiveSpec extends ZIOSpecDefault {
       OntologyCacheLive.layer,
       OntologyRepoLive.layer,
       StandoffEntityInfoServiceLive.layer,
-      TestDefinitionIris.smartIriViewLayer,
       PredicateObjectMapper.layer,
       ProjectService.layer,
       ReadResourcesServiceLive.layer,

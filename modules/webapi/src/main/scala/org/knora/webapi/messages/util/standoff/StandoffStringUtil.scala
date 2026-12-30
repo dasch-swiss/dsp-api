@@ -7,16 +7,17 @@ package org.knora.webapi.messages.util.standoff
 
 import zio.prelude.Validation
 
+import scala.language.strictEquality
 import scala.util.matching.Regex
 
 import dsp.errors.ValidationException
 import dsp.valueobjects.Iri
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.OntologyConstants.KnoraBase as KB
 import org.knora.webapi.messages.XmlPatterns
 import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffDataTypeClasses
 import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffTagIriAttributeV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffTagV2
+import org.knora.webapi.slice.common.iri.KnownIris
 
 object StandoffStringUtil {
 
@@ -65,7 +66,7 @@ object StandoffStringUtil {
     .filter(_.dataType.contains(StandoffDataTypeClasses.StandoffLinkTag))
     .flatMap(_.attributes)
     .collect { case attr: StandoffTagIriAttributeV2 => attr }
-    .filter(_.standoffPropertyIri.toInternalIri.value == KB.StandoffTagHasLink)
+    .filter(_.standoffPropertyIri == KnownIris.KnoraBase.StandoffTagHasLink)
     .map(_.value)
 
   /**

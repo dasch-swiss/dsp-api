@@ -5,8 +5,12 @@
 
 package org.knora.webapi.slice.resources.repo.model
 
+import scala.language.strictEquality
+
 import org.knora.webapi.IRI
 import org.knora.webapi.slice.common.StandoffMappingElementIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 /**
  * Represents a standoff datatype class of an XML tag.
@@ -32,7 +36,7 @@ case class MappingStandoffDatatypeClass(
 case class MappingXMLAttribute(
   attributeName: String,
   namespace: String,
-  standoffProperty: IRI,
+  standoffProperty: PropertyIri,
   mappingXMLAttributeElementIri: StandoffMappingElementIri,
 )
 
@@ -51,7 +55,7 @@ case class MappingElement(
   tagName: String,
   namespace: String,
   className: String,
-  standoffClass: IRI,
+  standoffClass: ClassIri,
   attributes: Seq[MappingXMLAttribute] = Seq.empty[MappingXMLAttribute],
   standoffDataTypeClass: Option[MappingStandoffDatatypeClass] = None,
   mappingElementIri: StandoffMappingElementIri,

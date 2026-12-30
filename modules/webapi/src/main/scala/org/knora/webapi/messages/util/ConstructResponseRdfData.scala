@@ -13,7 +13,6 @@ import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse.LiteralsByProperty
-import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.MappingXMLtoStandoff
 import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.common.ResourceIri
@@ -21,6 +20,7 @@ import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.iri.PropertyRef
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
 
 /**
  * Data model produced by `ConstructResponseUtilV2.splitMainResourcesAndValueRdfData` and consumed by the
@@ -238,7 +238,7 @@ object ConstructResponseRdfData {
    */
   case class MappingAndXSLTransformation(
     mapping: MappingXMLtoStandoff,
-    standoffEntities: StandoffEntityInfoGetResponseV2,
+    standoffEntities: EntityInfos,
     XSLTransformation: Option[String],
   )
 

@@ -7,12 +7,12 @@ package org.knora.webapi.slice.resources.service
 
 import zio.*
 
-import org.knora.webapi.messages.OntologyConstants.KnoraBase as KB
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceRequestV2
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.service.LegalInfoService
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.KnownIris
 
 /**
  * A service that validates values in requests that create resources with values or create/update values.
@@ -71,7 +71,7 @@ final case class ValueContentValidator(
     ZIO
       .fromEither(tvc.standoffLinkTagIriAttributes)
       .mapError(_.message)
-      .map(_.filter(_.standoffPropertyIri.toInternalIri.value == KB.StandoffTagHasLink).map(_.value))
+      .map(_.filter(_.standoffPropertyIri == KnownIris.KnoraBase.StandoffTagHasLink).map(_.value))
       .flatMap(
         ZIO.foreachDiscard(_)(resourceIri =>
           extractShortcode(resourceIri).option.flatMap {

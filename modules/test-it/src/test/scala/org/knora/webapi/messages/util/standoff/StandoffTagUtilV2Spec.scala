@@ -14,16 +14,13 @@ import java.util.UUID
 import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class StandoffTagUtilV2Spec extends E2EZSpec {
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
   val standoff1: Vector[StandoffTagV2] = Vector(
     StandoffTagV2(
       endParentIndex = None,
@@ -36,7 +33,7 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = None,
       startPosition = 0,
-      standoffTagClassIri = "http://www.knora.org/ontology/standoff#StandoffRootTag".toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffRootTag"),
     ),
     StandoffTagV2(
       endParentIndex = None,
@@ -47,12 +44,12 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       attributes = Vector(
         StandoffTagStringAttributeV2(
           standoffPropertyIri =
-            "http://www.knora.org/ontology/0113/lumieres-lausanne#standoffEditionTagHasFix".toSmartIri,
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/0113/lumieres-lausanne#standoffEditionTagHasFix"),
           value = "correction",
         ),
         StandoffTagStringAttributeV2(
           standoffPropertyIri =
-            "http://www.knora.org/ontology/0113/lumieres-lausanne#standoffEditionTagHasTitle".toSmartIri,
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/0113/lumieres-lausanne#standoffEditionTagHasTitle"),
           value = "titre",
         ),
       ),
@@ -60,7 +57,8 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = None,
       startPosition = 0,
-      standoffTagClassIri = "http://www.knora.org/ontology/0113/lumieres-lausanne#StandoffEditionTag".toSmartIri,
+      standoffTagClassIri =
+        ClassIri.unsafeFrom("http://www.knora.org/ontology/0113/lumieres-lausanne#StandoffEditionTag"),
     ),
   )
 
@@ -76,7 +74,7 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = None,
       startPosition = 0,
-      standoffTagClassIri = "http://www.knora.org/ontology/standoff#StandoffRootTag".toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffRootTag"),
     ),
     StandoffTagV2(
       endParentIndex = None,
@@ -87,12 +85,12 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       attributes = Vector(
         StandoffTagStringAttributeV2(
           standoffPropertyIri =
-            "http://www.knora.org/ontology/0113/lumieres-lausanne#standoffEditionTagHasTitle".toSmartIri,
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/0113/lumieres-lausanne#standoffEditionTagHasTitle"),
           value = "titre",
         ),
         StandoffTagStringAttributeV2(
           standoffPropertyIri =
-            "http://www.knora.org/ontology/0113/lumieres-lausanne#standoffEditionTagHasFix".toSmartIri,
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/0113/lumieres-lausanne#standoffEditionTagHasFix"),
           value = "correction",
         ),
       ),
@@ -100,7 +98,8 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = None,
       startPosition = 0,
-      standoffTagClassIri = "http://www.knora.org/ontology/0113/lumieres-lausanne#StandoffEditionTag".toSmartIri,
+      standoffTagClassIri =
+        ClassIri.unsafeFrom("http://www.knora.org/ontology/0113/lumieres-lausanne#StandoffEditionTag"),
     ),
   )
 
@@ -188,7 +187,8 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       startParentIndex = None,
       attributes = Vector(
         StandoffTagStringAttributeV2(
-          standoffPropertyIri = "http://www.knora.org/ontology/standoff#standoffRootTagHasDocumentType".toSmartIri,
+          standoffPropertyIri =
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/standoff#standoffRootTagHasDocumentType"),
           value = "letter",
         ),
       ),
@@ -196,7 +196,7 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = None,
       startPosition = 0,
-      standoffTagClassIri = "http://www.knora.org/ontology/standoff#StandoffRootTag".toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffRootTag"),
     ),
     StandoffTagV2(
       endParentIndex = None,
@@ -209,7 +209,7 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = None,
       startPosition = 5,
-      standoffTagClassIri = "http://www.knora.org/ontology/standoff#StandoffParagraphTag".toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffParagraphTag"),
     ),
     StandoffTagV2(
       endParentIndex = None,
@@ -222,7 +222,7 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = None,
       startPosition = 75,
-      standoffTagClassIri = "http://www.knora.org/ontology/standoff#StandoffParagraphTag".toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffParagraphTag"),
     ),
     StandoffTagV2(
       endParentIndex = None,
@@ -232,7 +232,8 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       startParentIndex = Some(2),
       attributes = Vector(
         StandoffTagInternalReferenceAttributeV2(
-          standoffPropertyIri = "http://www.knora.org/ontology/knora-base#standoffTagHasInternalReference".toSmartIri,
+          standoffPropertyIri =
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#standoffTagHasInternalReference"),
           value = "first",
         ),
       ),
@@ -240,7 +241,7 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = Some(StandoffDataTypeClasses.StandoffInternalReferenceTag),
       startPosition = 235,
-      standoffTagClassIri = "http://www.knora.org/ontology/knora-base#StandoffInternalReferenceTag".toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#StandoffInternalReferenceTag"),
     ),
   )
 
@@ -253,7 +254,8 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       startParentIndex = None,
       attributes = Vector(
         StandoffTagStringAttributeV2(
-          standoffPropertyIri = "http://www.knora.org/ontology/standoff#standoffRootTagHasDocumentType".toSmartIri,
+          standoffPropertyIri =
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/standoff#standoffRootTagHasDocumentType"),
           value = "letter",
         ),
       ),
@@ -261,7 +263,7 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = None,
       startPosition = 0,
-      standoffTagClassIri = "http://www.knora.org/ontology/standoff#StandoffRootTag".toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffRootTag"),
     ),
     StandoffTagV2(
       endParentIndex = None,
@@ -274,7 +276,7 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = None,
       startPosition = 5,
-      standoffTagClassIri = "http://www.knora.org/ontology/standoff#StandoffParagraphTag".toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffParagraphTag"),
     ),
     StandoffTagV2(
       endParentIndex = None,
@@ -287,7 +289,7 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = None,
       startPosition = 75,
-      standoffTagClassIri = "http://www.knora.org/ontology/standoff#StandoffParagraphTag".toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffParagraphTag"),
     ),
     StandoffTagV2(
       endParentIndex = None,
@@ -297,7 +299,8 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       startParentIndex = Some(2),
       attributes = Vector(
         StandoffTagInternalReferenceAttributeV2(
-          standoffPropertyIri = "http://www.knora.org/ontology/knora-base#standoffTagHasInternalReference".toSmartIri,
+          standoffPropertyIri =
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#standoffTagHasInternalReference"),
           value = "first",
         ),
       ),
@@ -305,7 +308,7 @@ class StandoffTagUtilV2Spec extends E2EZSpec {
       endIndex = None,
       dataType = Some(StandoffDataTypeClasses.StandoffInternalReferenceTag),
       startPosition = 235,
-      standoffTagClassIri = "http://www.knora.org/ontology/knora-base#StandoffInternalReferenceTag".toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#StandoffInternalReferenceTag"),
     ),
   )
   private val standoffTagUtilV2 = ZIO.serviceWithZIO[StandoffTagUtilV2]

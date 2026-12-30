@@ -33,7 +33,6 @@ import org.knora.webapi.Rendering
 import org.knora.webapi.StandoffSelection
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
@@ -65,12 +64,11 @@ import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
 import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.CsvService
-import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
-import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.resources.service.ReadResourcesServiceLive
 import org.knora.webapi.slice.standoff.service.StandoffMappingServiceFake
@@ -82,8 +80,6 @@ import org.knora.webapi.store.triplestore.defaults.BuiltInGraphs
 @RunWith(classOf[DspZTestJUnitRunner])
 class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
   // override val rewriteAll: Boolean = true
-
-  given sf: StringFormatter = TestStringFormatter.instance
 
   def resourceClassIri: ClassIri =
     ClassIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#Class1")
@@ -641,7 +637,6 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       OntologyCacheLive.layer,
       OntologyRepoLive.layer,
       StandoffEntityInfoServiceLive.layer,
-      TestDefinitionIris.smartIriViewLayer,
       ProjectService.layer,
       ReadResourcesServiceLive.layer,
       StandoffMappingServiceFake.layer,

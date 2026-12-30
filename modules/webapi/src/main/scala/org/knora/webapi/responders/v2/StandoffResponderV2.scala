@@ -13,6 +13,7 @@ import java.util.UUID
 import javax.xml.XMLConstants
 import javax.xml.transform.stream.StreamSource
 import javax.xml.validation.SchemaFactory
+import scala.language.strictEquality
 import scala.xml.Node
 import scala.xml.NodeSeq
 import scala.xml.XML
@@ -28,6 +29,12 @@ import org.knora.webapi.slice.common.NewStandoffMapping
 import org.knora.webapi.slice.common.StandoffMappingElementIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.api.ProjectAdminGrant
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.EntityName
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.ReadIri
 import org.knora.webapi.slice.resources.repo.CreateNewMappingQuery
 import org.knora.webapi.slice.resources.repo.GetMappingQuery
 import org.knora.webapi.slice.resources.repo.model.MappingElement
@@ -44,6 +51,7 @@ import org.knora.webapi.util.FileUtil
 final class StandoffResponderV2(
   triplestore: TriplestoreService,
   standoffMappingService: StandoffMappingService,
+  converter: DefinitionIriConverter,
 ) {
 
   /**
@@ -145,6 +153,12 @@ final class StandoffResponderV2(
               .getOrElse(throw BadRequestException(s"no '<classIri>' given for node $curMappingEle"))
               .text
 
+          val standoffClass = readStandoffClass(
+            Iri
+              .validateAndEscapeIri(standoffClassIri)
+              .getOrElse(throw BadRequestException(s"standoff class IRI $standoffClassIri is not a valid IRI")),
+          )
+
           // get a collection containing all the attributes
           val attributeNodes: NodeSeq =
             curMappingEle \ "standoffClass" \ "attributes" \ "attribute"
@@ -176,11 +190,13 @@ final class StandoffResponderV2(
                 .getOrElse(
                   throw BadRequestException(s"tagname $attributeNamespace contains invalid characters"),
                 ),
-              standoffProperty = Iri
-                .validateAndEscapeIri(propIri)
-                .getOrElse(
-                  throw BadRequestException(s"standoff class IRI $standoffClassIri is not a valid IRI"),
-                ),
+              standoffProperty = readStandoffProperty(
+                Iri
+                  .validateAndEscapeIri(propIri)
+                  .getOrElse(
+                    throw BadRequestException(s"standoff class IRI $standoffClassIri is not a valid IRI"),
+                  ),
+              ),
               mappingXMLAttributeElementIri = StandoffMappingElementIri.makeNew(mappingIri),
             )
 
@@ -246,13 +262,7 @@ final class StandoffResponderV2(
                   s"classname $className contains invalid characters",
                 ),
               ),
-            standoffClass = Iri
-              .validateAndEscapeIri(standoffClassIri)
-              .getOrElse(
-                throw BadRequestException(
-                  s"standoff class IRI $standoffClassIri is not a valid IRI",
-                ),
-              ),
+            standoffClass = standoffClass,
             attributes = attributes,
             standoffDataTypeClass = standoffDataTypeOption,
             mappingElementIri = StandoffMappingElementIri.makeNew(mappingIri),
@@ -305,6 +315,19 @@ final class StandoffResponderV2(
 
     IriLocker.runWithIriLock(uuid, s"${projectIri.value}/mappings")(createMappingAndCheck)
   }
+
+  private def readStandoffClass(iri: IRI): ClassIri =
+    readInternalEntity(iri, NotFoundException(s"Some requested standoff classes were not found: $iri"))(ClassIri(_, _))
+
+  private def readStandoffProperty(iri: IRI): PropertyIri =
+    readInternalEntity(iri, StandoffMappingService.standoffPropertiesNotFound(Seq(iri)))(PropertyIri(_, _))
+
+  private def readInternalEntity[A](iri: IRI, notFound: => NotFoundException)(make: (OntologyIri, EntityName) => A): A =
+    converter.read(iri) match {
+      case Right(ReadIri.Entity(ontologyIri, name, InternalSchema)) => make(ontologyIri, name)
+      case Right(_)                                                 => throw notFound
+      case Left(_)                                                  => throw BadRequestException(s"Couldn't parse IRI: $iri")
+    }
 }
 
 object StandoffResponderV2 {

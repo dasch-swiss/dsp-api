@@ -25,7 +25,6 @@ import scala.util.chaining.scalaUtilChainingOps
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.StandoffSelection
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.OntologyConstants.Standoff.StandoffFootnoteTagHasContent
 import org.knora.webapi.messages.admin.responder.listsmessages.ListRootNodeInfoADM
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffTagStringAttributeV2
@@ -410,10 +409,10 @@ final case class ExportService(
 
   private def textValueColumn(tvc: TextValueContentV2): RegularValue = {
     val footnoteTags =
-      tvc.standoff.filter(_.standoffTagClassIri.toString == footnoteTagIri.value).sortBy(_.startPosition)
+      tvc.standoff.filter(_.standoffTagClassIri == footnoteTagIri).sortBy(_.startPosition)
     val footnoteContents = footnoteTags.flatMap(
       _.attributes.collectFirst {
-        case StandoffTagStringAttributeV2(iri, value) if iri.toString == StandoffFootnoteTagHasContent => value
+        case StandoffTagStringAttributeV2(KnownIris.Standoff.StandoffFootnoteTagHasContent, value) => value
       },
     )
     if (footnoteContents.isEmpty)

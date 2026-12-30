@@ -22,7 +22,6 @@ import dsp.errors.*
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
 import org.knora.webapi.E2EZSpec.failsWithMessageEqualTo
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.CalendarNameGregorian
@@ -420,7 +419,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
 
   private val sampleStandoff: Vector[StandoffTagV2] = Vector(
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.Standoff.StandoffRootTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
       startPosition = 0,
       endPosition = 26,
       uuid = randomUUID,
@@ -428,7 +427,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       startIndex = 0,
     ),
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.Standoff.StandoffParagraphTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffParagraphTag),
       startPosition = 0,
       endPosition = 12,
       uuid = randomUUID,
@@ -437,7 +436,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       startParentIndex = Some(0),
     ),
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.Standoff.StandoffBoldTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
       startPosition = 0,
       endPosition = 7,
       uuid = randomUUID,
@@ -449,7 +448,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
 
   private val sampleStandoffForErasingResource: Vector[StandoffTagV2] = Vector(
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.Standoff.StandoffRootTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
       startPosition = 0,
       endPosition = 26,
       uuid = randomUUID,
@@ -457,7 +456,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       startIndex = 0,
     ),
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.Standoff.StandoffParagraphTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffParagraphTag),
       startPosition = 0,
       endPosition = 12,
       uuid = randomUUID,
@@ -466,7 +465,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       startParentIndex = Some(0),
     ),
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.Standoff.StandoffBoldTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
       startPosition = 0,
       endPosition = 7,
       uuid = randomUUID,
@@ -1298,7 +1297,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val resourceIri                                    = ResourceIri.makeNew(anythingProject.shortcode)
         val standoffWithInvalidLink: Vector[StandoffTagV2] = Vector(
           StandoffTagV2(
-            standoffTagClassIri = OntologyConstants.Standoff.StandoffRootTag.toSmartIri,
+            standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
             startPosition = 0,
             endPosition = 26,
             uuid = randomUUID,
@@ -1306,7 +1305,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
             startIndex = 0,
           ),
           StandoffTagV2(
-            standoffTagClassIri = OntologyConstants.KnoraBase.StandoffLinkTag.toSmartIri,
+            standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffLinkTag),
             dataType = Some(StandoffDataTypeClasses.StandoffLinkTag),
             startPosition = 0,
             endPosition = 12,
@@ -1315,14 +1314,14 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
             startIndex = 1,
             attributes = Vector(
               StandoffTagIriAttributeV2(
-                standoffPropertyIri = OntologyConstants.KnoraBase.StandoffTagHasLink.toSmartIri,
+                standoffPropertyIri = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasLink),
                 value = "http://rdfh.ch/0001/nonexistent-thing",
               ),
             ),
             startParentIndex = Some(0),
           ),
           StandoffTagV2(
-            standoffTagClassIri = OntologyConstants.Standoff.StandoffBoldTag.toSmartIri,
+            standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
             startPosition = 0,
             endPosition = 7,
             uuid = randomUUID,

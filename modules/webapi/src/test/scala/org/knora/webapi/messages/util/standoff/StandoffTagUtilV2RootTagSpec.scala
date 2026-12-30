@@ -11,26 +11,22 @@ import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class StandoffTagUtilV2RootTagSpec extends ZIOSpecDefault {
-
-  private given sf: StringFormatter = TestStringFormatter.instance
 
   private val rootTagIri = OntologyConstants.Standoff.StandoffRootTag
 
   // A hermetic mapping that maps only the root element, as the standard mapping does for "text".
   private val mappingResponse: GetMappingResponseV2 = {
-    val rootClassIri = sf.toSmartIri(rootTagIri)
+    val rootClassIri = ClassIri.unsafeFrom(rootTagIri)
     GetMappingResponseV2(
       StandoffMappingIri.StandardMapping,
       MappingXMLtoStandoff(
@@ -39,7 +35,7 @@ class StandoffTagUtilV2RootTagSpec extends ZIOSpecDefault {
             "text" -> Map(
               "noClass" -> XMLTag(
                 "text",
-                XMLTagToStandoffClass(rootTagIri, Map.empty, dataType = None),
+                XMLTagToStandoffClass(rootClassIri, Map.empty, dataType = None),
                 separatorRequired = false,
               ),
             ),
@@ -47,15 +43,15 @@ class StandoffTagUtilV2RootTagSpec extends ZIOSpecDefault {
         ),
         defaultXSLTransformation = None,
       ),
-      StandoffEntityInfoGetResponseV2(
-        standoffClassInfoMap = Map(
-          rootClassIri -> ReadClassInfoV2(
-            entityInfoContent = ClassInfoContentV2(classIri = rootClassIri, ontologySchema = InternalSchema),
+      EntityInfos(
+        classes = Map(
+          rootClassIri -> ClassInfo(
+            ClassDefinition(rootClassIri),
             allBaseClasses = Seq.empty,
             isStandoffClass = true,
           ),
         ),
-        standoffPropertyInfoMap = Map.empty,
+        properties = Map.empty,
       ),
     )
   }

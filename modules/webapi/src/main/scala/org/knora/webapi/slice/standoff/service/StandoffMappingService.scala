@@ -9,27 +9,28 @@ import zio.*
 import zio.cache.Cache
 import zio.cache.Lookup
 
+import scala.language.strictEquality
+
 import dsp.errors.*
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2.XMLTagItem
-import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.common.StandoffMappingElementIri
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.common.WithFrom
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.AtLeastOne
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ExactlyOne
-import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoService
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
+import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoService
 import org.knora.webapi.slice.resources.repo.GetMappingQuery
 import org.knora.webapi.slice.resources.repo.model.MappingElement
 import org.knora.webapi.slice.resources.repo.model.MappingStandoffDatatypeClass
@@ -68,7 +69,7 @@ trait StandoffMappingService {
    */
   def getStandoffEntitiesFromMappingV2(
     mappingXMLtoStandoff: MappingXMLtoStandoff,
-  ): Task[StandoffEntityInfoGetResponseV2]
+  ): Task[EntityInfos]
 }
 
 final class StandoffMappingServiceLive(
@@ -78,8 +79,7 @@ final class StandoffMappingServiceLive(
   projectService: KnoraProjectService,
   xsltCache: Cache[String, Throwable, String],
   mappingCache: Cache[StandoffMappingIri, Throwable, MappingXMLtoStandoff],
-)(implicit stringFormatter: StringFormatter)
-    extends StandoffMappingService {
+) extends StandoffMappingService {
 
   private val xmlMimeTypes = Set("text/xml", "application/xml", "application/xslt+xml")
 
@@ -150,16 +150,14 @@ final class StandoffMappingServiceLive(
 
   override def getStandoffEntitiesFromMappingV2(
     mappingXMLtoStandoff: MappingXMLtoStandoff,
-  ): Task[StandoffEntityInfoGetResponseV2] = {
-    val mappingStandoffToXML: Map[IRI, XMLTagItem] = StandoffTagUtilV2.invertXMLToStandoffMapping(mappingXMLtoStandoff)
-    val standoffTagIrisFromMapping: Set[IRI]       = mappingStandoffToXML.keySet
-    val standoffPropertyIrisFromMapping: Set[IRI]  = mappingStandoffToXML.values.foldLeft(Set.empty[IRI]) {
-      (acc, xmlTag) => acc ++ xmlTag.attributes.keySet
-    }
+  ): Task[EntityInfos] = {
+    val mappingStandoffToXML: Map[ClassIri, XMLTagItem] =
+      StandoffTagUtilV2.invertXMLToStandoffMapping(mappingXMLtoStandoff)
+    val standoffClassIris: Set[ClassIri]       = mappingStandoffToXML.keySet
+    val standoffPropertyIris: Set[PropertyIri] = mappingStandoffToXML.values.flatMap(_.attributes.keySet).toSet
+    val systemOrDatatypePropsAsAttr            =
+      standoffPropertyIris.intersect(StandoffProperties.systemProperties ++ StandoffProperties.dataTypeProperties)
 
-    val systemOrDatatypePropsAsAttr: Set[IRI] = standoffPropertyIrisFromMapping.intersect(
-      (StandoffProperties.systemProperties ++ StandoffProperties.dataTypeProperties).map(_.toString),
-    )
     for {
       _ <-
         ZIO
@@ -170,77 +168,50 @@ final class StandoffMappingServiceLive(
           )
           .when(systemOrDatatypePropsAsAttr.nonEmpty)
 
-      standoffClassIris     <- ZIO.attempt(standoffTagIrisFromMapping.map(_.toSmartIri))
-      standoffPropertyIris  <- ZIO.attempt(standoffPropertyIrisFromMapping.map(_.toSmartIri))
-      standoffClassEntities <- standoffEntityInfoService.getStandoffEntityInfoResponseV2(
-                                 standoffClassIris = standoffClassIris,
-                               )
+      standoffClasses <- standoffEntityInfoService.findStandoffEntities(classes = standoffClassIris).map(_.classes)
 
-      _ <-
+      standoffProperties <-
+        standoffEntityInfoService
+          .findStandoffEntities(
+            properties = standoffClasses.values
+              .flatMap(_.allCardinalities.keySet)
+              .collect { case propertyIri: PropertyIri => propertyIri }
+              .toSet,
+          )
+          .map(_.properties)
+
+      missingProperties = standoffPropertyIris -- standoffProperties.keySet
+      _                <-
         ZIO
-          .fail(
-            NotFoundException(
-              s"the ontology responder could not find information about these standoff classes: ${(standoffClassIris -- standoffClassEntities.standoffClassInfoMap.keySet).mkString(", ")}",
-            ),
-          )
-          .when(standoffClassIris != standoffClassEntities.standoffClassInfoMap.keySet)
-
-      standoffPropertyIrisFromOntologyResponder: Set[SmartIri] =
-        standoffClassEntities.standoffClassInfoMap.foldLeft(Set.empty[SmartIri]) {
-          case (acc, (_, standoffClassEntity: ReadClassInfoV2)) =>
-            acc ++ standoffClassEntity.allCardinalities.keySet
-        }
-
-      standoffPropertyEntities <- standoffEntityInfoService.getStandoffEntityInfoResponseV2(
-                                    standoffPropertyIris = standoffPropertyIrisFromOntologyResponder,
-                                  )
-
-      propertyDefinitionsFromMappingFoundInOntology: Set[SmartIri] =
-        standoffPropertyEntities.standoffPropertyInfoMap.keySet
-          .intersect(standoffPropertyIris)
-
-      _ <-
-        ZIO.fail {
-          NotFoundException(
-            s"the ontology responder could not find information about these standoff properties: " +
-              s"${(standoffPropertyIris -- propertyDefinitionsFromMappingFoundInOntology)
-                  .mkString(", ")}",
-          )
-        }.when(standoffPropertyIris != propertyDefinitionsFromMappingFoundInOntology)
+          .fail(StandoffMappingService.standoffPropertiesNotFound(missingProperties.map(_.value)))
+          .when(missingProperties.nonEmpty)
 
       _ <- ZIO.attempt {
-             mappingStandoffToXML.foreach { case (standoffClass: IRI, xmlTag: XMLTagItem) =>
-               val standoffPropertiesForStandoffClass: Set[SmartIri] = xmlTag.attributes.keySet.map(_.toSmartIri)
+             mappingStandoffToXML.foreach { case (standoffClass, xmlTag) =>
+               val classInfo                                            = standoffClasses(standoffClass)
+               val standoffPropertiesForStandoffClass: Set[PropertyRef] = xmlTag.attributes.keySet.toSet
 
-               val cardinalitiesFound = standoffClassEntities
-                 .standoffClassInfoMap(standoffClass.toSmartIri)
-                 .allCardinalities
-                 .keySet
-                 .intersect(standoffPropertiesForStandoffClass)
+               val withoutCardinality = standoffPropertiesForStandoffClass -- classInfo.allCardinalities.keySet
 
-               if (standoffPropertiesForStandoffClass != cardinalitiesFound) {
+               if (withoutCardinality.nonEmpty) {
                  throw NotFoundException(
-                   s"the following standoff properties have no cardinality for $standoffClass: ${(standoffPropertiesForStandoffClass -- cardinalitiesFound)
-                       .mkString(", ")}",
+                   s"the following standoff properties have no cardinality for $standoffClass: ${withoutCardinality.mkString(", ")}",
                  )
                }
 
-               val requiredPropsForClass: Set[SmartIri] = standoffClassEntities
-                 .standoffClassInfoMap(standoffClass.toSmartIri)
-                 .allCardinalities
-                 .filter { case (_: SmartIri, card: KnoraCardinalityInfo) =>
-                   card.cardinality == ExactlyOne || card.cardinality == AtLeastOne
-                 }
-                 .keySet -- StandoffProperties.systemProperties -- StandoffProperties.dataTypeProperties
+               val requiredPropsForClass: Set[PropertyRef] = classInfo.allCardinalities.filter { case (_, card) =>
+                 card.cardinality == ExactlyOne || card.cardinality == AtLeastOne
+               }.keySet -- StandoffProperties.systemProperties -- StandoffProperties.dataTypeProperties
 
-               if (standoffPropertiesForStandoffClass.intersect(requiredPropsForClass) != requiredPropsForClass) {
+               val missingRequired = requiredPropsForClass -- standoffPropertiesForStandoffClass
+
+               if (missingRequired.nonEmpty) {
                  throw NotFoundException(
-                   s"the following required standoff properties are not defined for the standoff class $standoffClass: ${(requiredPropsForClass -- standoffPropertiesForStandoffClass)
-                       .mkString(", ")}",
+                   s"the following required standoff properties are not defined for the standoff class $standoffClass: ${missingRequired.mkString(", ")}",
                  )
                }
 
-               standoffClassEntities.standoffClassInfoMap(standoffClass.toSmartIri).standoffDataType match {
+               classInfo.standoffDataType match {
                  case Some(dataType: StandoffDataTypeClasses.Value) =>
                    val dataTypeFromMapping: XMLStandoffDataTypeClass = xmlTag.tagItem.mapping.dataType.getOrElse(
                      throw InvalidStandoffException(s"no data type provided for $standoffClass, but $dataType required"),
@@ -259,14 +230,16 @@ final class StandoffMappingServiceLive(
                }
              }
            }
-    } yield StandoffEntityInfoGetResponseV2(
-      standoffClassInfoMap = standoffClassEntities.standoffClassInfoMap,
-      standoffPropertyInfoMap = standoffPropertyEntities.standoffPropertyInfoMap,
-    )
+    } yield EntityInfos(standoffClasses, standoffProperties)
   }
 }
 
 object StandoffMappingService {
+
+  def standoffPropertiesNotFound(iris: Iterable[IRI]): NotFoundException =
+    NotFoundException(
+      s"the ontology responder could not find information about these standoff properties: ${iris.mkString(", ")}",
+    )
 
   /**
    * Pure transformation used both during mapping creation (in
@@ -295,8 +268,8 @@ object StandoffMappingService {
       val attributeNodes: Seq[MappingXMLAttribute]                         = curEle.attributes
       val attributeNodesByNamespace: Map[String, Seq[MappingXMLAttribute]] = attributeNodes.groupBy(_.namespace)
 
-      val attributes: Map[String, Map[String, IRI]] = attributeNodesByNamespace.map { case (ns, attrNodes) =>
-        val attributesInNamespace: Map[String, IRI] = attrNodes.foldLeft(Map.empty[String, IRI]) {
+      val attributes: Map[String, Map[String, PropertyIri]] = attributeNodesByNamespace.map { case (ns, attrNodes) =>
+        val attributesInNamespace: Map[String, PropertyIri] = attrNodes.foldLeft(Map.empty[String, PropertyIri]) {
           case (acc, attrEle) =>
             val attrName = attrEle.attributeName
             if (acc.contains(attrName)) {
@@ -397,47 +370,52 @@ object StandoffMappingServiceLive {
           assertions.contains((OntologyConstants.Rdf.Type, OntologyConstants.KnoraBase.MappingElement))
         }
 
-      mappingElements =
-        mappingElementStatements.map { case (subjectIri: IRI, assertions: Seq[(IRI, String)]) =>
+      mappingElements <-
+        ZIO.foreach(mappingElementStatements.toSeq) { case (subjectIri: IRI, assertions: Seq[(IRI, String)]) =>
           val assertionsAsMap: Map[IRI, String] = assertions.toMap
 
-          val attributes: Seq[MappingXMLAttribute] = assertions.filter { case (propIri, _) =>
-            propIri == OntologyConstants.KnoraBase.MappingHasXMLAttribute
-          }.map { case (_: IRI, attributeElementIri: String) =>
-            val attributeStatementsAsMap: Map[IRI, String] = otherStatements(attributeElementIri).toMap
-            MappingXMLAttribute(
-              attributeName = attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasXMLAttributename),
-              namespace = attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasXMLNamespace),
-              standoffProperty = attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffProperty),
-              mappingXMLAttributeElementIri = StandoffMappingElementIri.unsafeFrom(attributeElementIri),
-            )
-          }
+          val attributeElementIris: Seq[IRI] =
+            assertions.collect { case (OntologyConstants.KnoraBase.MappingHasXMLAttribute, iri) => iri }
 
           val dataTypeOption: Option[IRI] =
             assertionsAsMap.get(OntologyConstants.KnoraBase.MappingHasStandoffDataTypeClass)
 
-          MappingElement(
+          for {
+            standoffClass <-
+              readStored(ClassIri, assertionsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffClass))
+            attributes <-
+              ZIO.foreach(attributeElementIris) { attributeElementIri =>
+                val attributeStatementsAsMap: Map[IRI, String] = otherStatements(attributeElementIri).toMap
+                readStored(
+                  PropertyIri,
+                  attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffProperty),
+                ).map(standoffProperty =>
+                  MappingXMLAttribute(
+                    attributeName = attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasXMLAttributename),
+                    namespace = attributeStatementsAsMap(OntologyConstants.KnoraBase.MappingHasXMLNamespace),
+                    standoffProperty = standoffProperty,
+                    mappingXMLAttributeElementIri = StandoffMappingElementIri.unsafeFrom(attributeElementIri),
+                  ),
+                )
+              }
+          } yield MappingElement(
             tagName = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLTagname),
             namespace = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLNamespace),
             className = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLClass),
-            standoffClass = assertionsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffClass),
+            standoffClass = standoffClass,
             mappingElementIri = StandoffMappingElementIri.unsafeFrom(subjectIri),
-            standoffDataTypeClass = dataTypeOption match {
-              case Some(dataTypeElementIri: IRI) =>
-                val dataTypeAssertionsAsMap: Map[IRI, String] = otherStatements(dataTypeElementIri).toMap
-                Some(
-                  MappingStandoffDatatypeClass(
-                    datatype = dataTypeAssertionsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffClass),
-                    attributeName = dataTypeAssertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLAttributename),
-                    mappingStandoffDataTypeClassElementIri = StandoffMappingElementIri.unsafeFrom(dataTypeElementIri),
-                  ),
-                )
-              case None => None
+            standoffDataTypeClass = dataTypeOption.map { dataTypeElementIri =>
+              val dataTypeAssertionsAsMap: Map[IRI, String] = otherStatements(dataTypeElementIri).toMap
+              MappingStandoffDatatypeClass(
+                datatype = dataTypeAssertionsAsMap(OntologyConstants.KnoraBase.MappingHasStandoffClass),
+                attributeName = dataTypeAssertionsAsMap(OntologyConstants.KnoraBase.MappingHasXMLAttributename),
+                mappingStandoffDataTypeClassElementIri = StandoffMappingElementIri.unsafeFrom(dataTypeElementIri),
+              )
             },
             attributes = attributes,
             separatorRequired = assertionsAsMap(OntologyConstants.KnoraBase.MappingElementRequiresSeparator).toBoolean,
           )
-        }.toSeq
+        }
 
       defaultXSLTransformationOption =
         otherStatements(mappingIri.value).find { case (pred: IRI, _: String) =>
@@ -451,11 +429,13 @@ object StandoffMappingServiceLive {
         )
     } yield mappingXMLToStandoff
 
+  private def readStored[A](reader: WithFrom[String, A], iri: IRI): IO[InconsistentRepositoryDataException, A] =
+    ZIO.fromEither(reader.from(iri)).mapError(InconsistentRepositoryDataException(_))
+
   // Built by hand rather than with `ZLayer.derive`: zio-cache's `Cache` is variant in its key and value, so the two
   // caches would merge into one type in a `ZEnvironment` and neither could be looked up.
   val layer: URLayer[
-    AppConfig & TriplestoreService & StandoffEntityInfoService & SipiService & KnoraProjectService & CacheManager &
-      StringFormatter,
+    AppConfig & TriplestoreService & StandoffEntityInfoService & SipiService & KnoraProjectService & CacheManager,
     StandoffMappingService,
   ] =
     ZLayer.fromZIO {
@@ -466,7 +446,6 @@ object StandoffMappingServiceLive {
         sipiService               <- ZIO.service[SipiService]
         projectService            <- ZIO.service[KnoraProjectService]
         cacheManager              <- ZIO.service[CacheManager]
-        stringFormatter           <- ZIO.service[StringFormatter]
         xsltCache                 <- makeCache[String, String](cacheManager)(
                        sipiService.getTextFileRequest(_, classOf[StandoffMappingServiceLive].getName),
                      )
@@ -478,6 +457,6 @@ object StandoffMappingServiceLive {
         projectService,
         xsltCache,
         mappingCache,
-      )(using stringFormatter)
+      )
     }
 }

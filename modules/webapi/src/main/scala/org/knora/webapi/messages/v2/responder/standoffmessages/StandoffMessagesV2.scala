@@ -7,19 +7,20 @@ package org.knora.webapi.messages.v2.responder.standoffmessages
 
 import java.time.Instant
 import java.util.UUID
+import scala.language.strictEquality
 
-import dsp.errors.AssertionException
-import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.messages.v2.responder.KnoraJsonLDResponseV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
 
 /**
  * Provides the IRI of the created mapping.
@@ -36,17 +37,18 @@ case class CreateMappingResponseV2(mappingIri: IRI, label: String, projectIri: P
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDDocument = {
+    val converter = DefinitionIriConverter.of(appConfig)
 
     val body = JsonLDObject(
       Map(
         JsonLDKeywords.ID   -> JsonLDString(mappingIri),
         JsonLDKeywords.TYPE -> JsonLDString(
-          SmartIris.KnoraBase.XMLToStandoffMapping.toOntologySchema(targetSchema).toString,
+          converter.write(KnownIris.KnoraBase.XMLToStandoffMapping, targetSchema).value,
         ),
-        OntologyConstants.Rdfs.Label -> JsonLDString(label),
-        SmartIris.KnoraApiV2Complex.AttachedToProject
-          .toOntologySchema(targetSchema)
-          .toString -> JsonLDUtil.iriToJsonLDObject(projectIri.toString),
+        OntologyConstants.Rdfs.Label                                               -> JsonLDString(label),
+        converter.write(KnownIris.KnoraBase.AttachedToProject, targetSchema).value -> JsonLDUtil.iriToJsonLDObject(
+          projectIri.toString,
+        ),
       ),
     )
 
@@ -73,7 +75,7 @@ case class CreateMappingResponseV2(mappingIri: IRI, label: String, projectIri: P
 case class GetMappingResponseV2(
   mappingIri: StandoffMappingIri,
   mapping: MappingXMLtoStandoff,
-  standoffEntities: StandoffEntityInfoGetResponseV2,
+  standoffEntities: EntityInfos,
 )
 
 /**
@@ -115,8 +117,8 @@ case class XMLTag(name: String, mapping: XMLTagToStandoffClass, separatorRequire
  * @param dataType          the data type of the standoff class (e.g., a date).
  */
 case class XMLTagToStandoffClass(
-  standoffClassIri: IRI,
-  attributesToProps: Map[String, Map[String, IRI]] = Map.empty[String, Map[String, IRI]],
+  standoffClassIri: ClassIri,
+  attributesToProps: Map[String, Map[String, PropertyIri]] = Map.empty,
   dataType: Option[XMLStandoffDataTypeClass],
 )
 
@@ -132,6 +134,8 @@ case class XMLStandoffDataTypeClass(standoffDataTypeClass: StandoffDataTypeClass
  * Represents the data types of standoff classes.
  */
 object StandoffDataTypeClasses extends Enumeration {
+
+  given CanEqual[Value, Value] = CanEqual.derived
 
   val StandoffLinkTag: Value = Value(OntologyConstants.KnoraBase.StandoffLinkTag)
 
@@ -177,60 +181,60 @@ object StandoffDataTypeClasses extends Enumeration {
 object StandoffProperties {
 
   // represents the standoff properties defined on the base standoff tag
-  val systemProperties: Set[SmartIri] = Set(
-    SmartIris.KnoraBase.StandoffTagHasStart,
-    SmartIris.KnoraBase.StandoffTagHasEnd,
-    SmartIris.KnoraBase.StandoffTagHasStartIndex,
-    SmartIris.KnoraBase.StandoffTagHasEndIndex,
-    SmartIris.KnoraBase.StandoffTagHasStartParent,
-    SmartIris.KnoraBase.StandoffTagHasEndParent,
-    SmartIris.KnoraBase.StandoffTagHasUUID,
-    SmartIris.KnoraBase.StandoffTagHasOriginalXMLID,
-    SmartIris.KnoraBase.TargetHasOriginalXMLID,
+  val systemProperties: Set[PropertyIri] = Set(
+    KnownIris.KnoraBase.StandoffTagHasStart,
+    KnownIris.KnoraBase.StandoffTagHasEnd,
+    KnownIris.KnoraBase.StandoffTagHasStartIndex,
+    KnownIris.KnoraBase.StandoffTagHasEndIndex,
+    KnownIris.KnoraBase.StandoffTagHasStartParent,
+    KnownIris.KnoraBase.StandoffTagHasEndParent,
+    KnownIris.KnoraBase.StandoffTagHasUUID,
+    KnownIris.KnoraBase.StandoffTagHasOriginalXMLID,
+    KnownIris.KnoraBase.TargetHasOriginalXMLID,
   )
 
   // represents the standoff properties defined on the date standoff tag
-  val dateProperties: Set[SmartIri] = Set(
-    SmartIris.KnoraBase.ValueHasCalendar,
-    SmartIris.KnoraBase.ValueHasStartJDN,
-    SmartIris.KnoraBase.ValueHasEndJDN,
-    SmartIris.KnoraBase.ValueHasStartPrecision,
-    SmartIris.KnoraBase.ValueHasEndPrecision,
+  val dateProperties: Set[PropertyIri] = Set(
+    KnownIris.KnoraBase.ValueHasCalendar,
+    KnownIris.KnoraBase.ValueHasStartJDN,
+    KnownIris.KnoraBase.ValueHasEndJDN,
+    KnownIris.KnoraBase.ValueHasStartPrecision,
+    KnownIris.KnoraBase.ValueHasEndPrecision,
   )
 
   // represents the standoff properties defined on the interval standoff tag
-  val intervalProperties: Set[SmartIri] = Set(
-    SmartIris.KnoraBase.ValueHasIntervalStart,
-    SmartIris.KnoraBase.ValueHasIntervalEnd,
+  val intervalProperties: Set[PropertyIri] = Set(
+    KnownIris.KnoraBase.ValueHasIntervalStart,
+    KnownIris.KnoraBase.ValueHasIntervalEnd,
   )
 
   // represents the standoff properties defined on the time standoff tag
-  val timeProperties: Set[SmartIri] = Set(
-    SmartIris.KnoraBase.ValueHasTimeStamp,
+  val timeProperties: Set[PropertyIri] = Set(
+    KnownIris.KnoraBase.ValueHasTimeStamp,
   )
 
   // represents the standoff properties defined on the boolean standoff tag
-  val booleanProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.ValueHasBoolean)
+  val booleanProperties: Set[PropertyIri] = Set(KnownIris.KnoraBase.ValueHasBoolean)
 
   // represents the standoff properties defined on the decimal standoff tag
-  val decimalProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.ValueHasDecimal)
+  val decimalProperties: Set[PropertyIri] = Set(KnownIris.KnoraBase.ValueHasDecimal)
 
   // represents the standoff properties defined on the integer standoff tag
-  val integerProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.ValueHasInteger)
+  val integerProperties: Set[PropertyIri] = Set(KnownIris.KnoraBase.ValueHasInteger)
 
   // represents the standoff properties defined on the uri standoff tag
-  val uriProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.ValueHasUri)
+  val uriProperties: Set[PropertyIri] = Set(KnownIris.KnoraBase.ValueHasUri)
 
   // represents the standoff properties defined on the color standoff tag
-  val colorProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.ValueHasColor)
+  val colorProperties: Set[PropertyIri] = Set(KnownIris.KnoraBase.ValueHasColor)
 
   // represents the standoff properties defined on the link standoff tag
-  val linkProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.StandoffTagHasLink)
+  val linkProperties: Set[PropertyIri] = Set(KnownIris.KnoraBase.StandoffTagHasLink)
 
   // represents the standoff properties defined on the internal reference standoff tag
-  val internalReferenceProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.StandoffTagHasInternalReference)
+  val internalReferenceProperties: Set[PropertyIri] = Set(KnownIris.KnoraBase.StandoffTagHasInternalReference)
 
-  val dataTypeProperties: Set[SmartIri] =
+  val dataTypeProperties: Set[PropertyIri] =
     dateProperties ++ intervalProperties ++ timeProperties ++ booleanProperties ++ decimalProperties ++
       integerProperties ++ uriProperties ++ colorProperties ++ linkProperties ++ internalReferenceProperties
 }
@@ -242,13 +246,9 @@ object StandoffProperties {
  * A trait representing an attribute attached to a standoff tag.
  */
 sealed trait StandoffTagAttributeV2 {
-  def standoffPropertyIri: SmartIri
+  def standoffPropertyIri: PropertyIri
 
   def stringValue: String
-
-  def rdfValue: String
-
-  def toJsonLD: (IRI, JsonLDValue)
 }
 
 /**
@@ -259,15 +259,10 @@ sealed trait StandoffTagAttributeV2 {
  * @param targetExists        `true` if the specified IRI already exists in the triplestore, `false` if it is
  *                            being created in the same transaction.
  */
-case class StandoffTagIriAttributeV2(standoffPropertyIri: SmartIri, value: IRI, targetExists: Boolean = true)
+case class StandoffTagIriAttributeV2(standoffPropertyIri: PropertyIri, value: IRI, targetExists: Boolean = true)
     extends StandoffTagAttributeV2 {
 
   def stringValue: String = value
-
-  def rdfValue: String = s"<$value>"
-
-  override def toJsonLD: (IRI, JsonLDValue) =
-    standoffPropertyIri.toString -> JsonLDUtil.iriToJsonLDObject(value)
 }
 
 /**
@@ -276,17 +271,9 @@ case class StandoffTagIriAttributeV2(standoffPropertyIri: SmartIri, value: IRI, 
  * @param standoffPropertyIri the IRI of the standoff property
  * @param value               the value of the standoff property.
  */
-case class StandoffTagUriAttributeV2(standoffPropertyIri: SmartIri, value: String) extends StandoffTagAttributeV2 {
+case class StandoffTagUriAttributeV2(standoffPropertyIri: PropertyIri, value: String) extends StandoffTagAttributeV2 {
 
   def stringValue: String = value
-
-  def rdfValue: String = s""""${stringValue.toString}"^^xsd:anyURI"""
-
-  override def toJsonLD: (IRI, JsonLDValue) =
-    standoffPropertyIri.toString -> JsonLDUtil.datatypeValueToJsonLDObject(
-      value = value,
-      datatype = OntologyConstants.Xsd.Uri,
-    )
 }
 
 /**
@@ -295,15 +282,10 @@ case class StandoffTagUriAttributeV2(standoffPropertyIri: SmartIri, value: Strin
  * @param standoffPropertyIri the IRI of the standoff property
  * @param value               the value of the standoff property.
  */
-case class StandoffTagInternalReferenceAttributeV2(standoffPropertyIri: SmartIri, value: IRI)
+case class StandoffTagInternalReferenceAttributeV2(standoffPropertyIri: PropertyIri, value: IRI)
     extends StandoffTagAttributeV2 {
 
   def stringValue: String = value.toString
-
-  def rdfValue: String = s"<$value>"
-
-  override def toJsonLD: (IRI, JsonLDValue) =
-    standoffPropertyIri.toString -> JsonLDUtil.iriToJsonLDObject(value)
 }
 
 /**
@@ -312,14 +294,10 @@ case class StandoffTagInternalReferenceAttributeV2(standoffPropertyIri: SmartIri
  * @param standoffPropertyIri the IRI of the standoff property
  * @param value               the value of the standoff property.
  */
-case class StandoffTagStringAttributeV2(standoffPropertyIri: SmartIri, value: String) extends StandoffTagAttributeV2 {
+case class StandoffTagStringAttributeV2(standoffPropertyIri: PropertyIri, value: String)
+    extends StandoffTagAttributeV2 {
 
   def stringValue: String = value
-
-  def rdfValue: String = s"""\"\"\"$value\"\"\""""
-
-  override def toJsonLD: (IRI, JsonLDValue) =
-    standoffPropertyIri.toString -> JsonLDString(value)
 }
 
 /**
@@ -328,14 +306,9 @@ case class StandoffTagStringAttributeV2(standoffPropertyIri: SmartIri, value: St
  * @param standoffPropertyIri the IRI of the standoff property
  * @param value               the value of the standoff property.
  */
-case class StandoffTagIntegerAttributeV2(standoffPropertyIri: SmartIri, value: Int) extends StandoffTagAttributeV2 {
+case class StandoffTagIntegerAttributeV2(standoffPropertyIri: PropertyIri, value: Int) extends StandoffTagAttributeV2 {
 
   def stringValue: String = value.toString
-
-  def rdfValue: String = value.toString
-
-  override def toJsonLD: (IRI, JsonLDValue) =
-    standoffPropertyIri.toString -> JsonLDInt(value)
 }
 
 /**
@@ -344,18 +317,10 @@ case class StandoffTagIntegerAttributeV2(standoffPropertyIri: SmartIri, value: I
  * @param standoffPropertyIri the IRI of the standoff property
  * @param value               the value of the standoff property.
  */
-case class StandoffTagDecimalAttributeV2(standoffPropertyIri: SmartIri, value: BigDecimal)
+case class StandoffTagDecimalAttributeV2(standoffPropertyIri: PropertyIri, value: BigDecimal)
     extends StandoffTagAttributeV2 {
 
   def stringValue: String = value.toString
-
-  def rdfValue: String = s""""${value.toString}"^^xsd:decimal"""
-
-  override def toJsonLD: (IRI, JsonLDValue) =
-    standoffPropertyIri.toString -> JsonLDUtil.datatypeValueToJsonLDObject(
-      value = value.toString,
-      datatype = OntologyConstants.Xsd.Decimal,
-    )
 }
 
 /**
@@ -364,14 +329,10 @@ case class StandoffTagDecimalAttributeV2(standoffPropertyIri: SmartIri, value: B
  * @param standoffPropertyIri the IRI of the standoff property
  * @param value               the value of the standoff property.
  */
-case class StandoffTagBooleanAttributeV2(standoffPropertyIri: SmartIri, value: Boolean) extends StandoffTagAttributeV2 {
+case class StandoffTagBooleanAttributeV2(standoffPropertyIri: PropertyIri, value: Boolean)
+    extends StandoffTagAttributeV2 {
 
   def stringValue: String = value.toString
-
-  def rdfValue: String = value.toString
-
-  override def toJsonLD: (IRI, JsonLDValue) =
-    standoffPropertyIri.toString -> JsonLDBoolean(value)
 }
 
 /**
@@ -380,17 +341,9 @@ case class StandoffTagBooleanAttributeV2(standoffPropertyIri: SmartIri, value: B
  * @param standoffPropertyIri the IRI of the standoff property
  * @param value               the value of the standoff property.
  */
-case class StandoffTagTimeAttributeV2(standoffPropertyIri: SmartIri, value: Instant) extends StandoffTagAttributeV2 {
+case class StandoffTagTimeAttributeV2(standoffPropertyIri: PropertyIri, value: Instant) extends StandoffTagAttributeV2 {
 
   def stringValue: String = value.toString
-
-  def rdfValue: String = s""""${value.toString}"^^xsd:dateTime"""
-
-  override def toJsonLD: (IRI, JsonLDValue) =
-    standoffPropertyIri.toString -> JsonLDUtil.datatypeValueToJsonLDObject(
-      value = value.toString,
-      datatype = OntologyConstants.Xsd.DateTimeStamp,
-    )
 }
 
 /**
@@ -410,7 +363,7 @@ case class StandoffTagTimeAttributeV2(standoffPropertyIri: SmartIri, value: Inst
  * @param attributes          the attributes attached to this tag.
  */
 case class StandoffTagV2(
-  standoffTagClassIri: SmartIri,
+  standoffTagClassIri: ClassIri,
   dataType: Option[StandoffDataTypeClasses.Value] = None,
   uuid: UUID,
   originalXMLID: Option[String],
@@ -421,48 +374,4 @@ case class StandoffTagV2(
   startParentIndex: Option[Int] = None,
   endParentIndex: Option[Int] = None,
   attributes: Seq[StandoffTagAttributeV2] = Seq.empty[StandoffTagAttributeV2],
-) {
-  def toJsonLDValue(targetSchema: OntologySchema): JsonLDValue = {
-    if (targetSchema != ApiV2Complex) {
-      throw AssertionException(s"Standoff is available only in the complex schema")
-    }
-
-    val attributesAsJsonLD: Map[IRI, JsonLDValue] = attributes.map(_.toJsonLD).toMap
-
-    val contentMap: Map[IRI, JsonLDValue] = Map(
-      JsonLDKeywords.TYPE                                          -> JsonLDString(standoffTagClassIri.toString),
-      OntologyConstants.KnoraApiV2Complex.StandoffTagHasUUID       -> JsonLDString(UuidUtil.base64Encode(uuid)),
-      OntologyConstants.KnoraApiV2Complex.StandoffTagHasStart      -> JsonLDInt(startPosition),
-      OntologyConstants.KnoraApiV2Complex.StandoffTagHasEnd        -> JsonLDInt(endPosition),
-      OntologyConstants.KnoraApiV2Complex.StandoffTagHasStartIndex -> JsonLDInt(startIndex),
-    )
-
-    val endIndexStatement: Option[(IRI, JsonLDInt)] = endIndex.map { definedEndIndex =>
-      OntologyConstants.KnoraApiV2Complex.StandoffTagHasEndIndex -> JsonLDInt(definedEndIndex)
-    }
-
-    val startParentIndexStatement: Option[(IRI, JsonLDInt)] = startParentIndex.map { definedStartParentIndex =>
-      OntologyConstants.KnoraApiV2Complex.StandoffTagHasStartParentIndex -> JsonLDInt(definedStartParentIndex)
-    }
-
-    val endParentIndexStatement: Option[(IRI, JsonLDInt)] = endParentIndex.map { definedEndParentIndex =>
-      OntologyConstants.KnoraApiV2Complex.StandoffTagHasEndParentIndex -> JsonLDInt(definedEndParentIndex)
-    }
-
-    val originalXMLIDStatement: Option[(IRI, JsonLDString)] = originalXMLID.map { definedOriginalXMLID =>
-      OntologyConstants.KnoraApiV2Complex.StandoffTagHasOriginalXMLID -> JsonLDString(definedOriginalXMLID)
-    }
-
-    JsonLDObject(
-      contentMap ++
-        attributesAsJsonLD ++
-        endIndexStatement ++
-        startParentIndexStatement ++
-        endParentIndexStatement ++
-        originalXMLIDStatement,
-    )
-  }
-
-  def getOntologyIrisUsed: Set[SmartIri] =
-    attributes.map(_.standoffPropertyIri.getOntologyFromEntity).toSet + standoffTagClassIri.getOntologyFromEntity
-}
+)

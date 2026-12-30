@@ -11,21 +11,17 @@ import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueType
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class PlainTextToRichtextSpec extends ZIOSpecDefault {
-
-  private given sf: StringFormatter = TestStringFormatter.instance
 
   private val rootIri = OntologyConstants.Standoff.StandoffRootTag
   private val brIri   = OntologyConstants.Standoff.StandoffPrefixExpansion + "StandoffBrTag"
@@ -34,12 +30,16 @@ class PlainTextToRichtextSpec extends ZIOSpecDefault {
   private val mapping: GetMappingResponseV2 = {
     def element(name: String, classIri: String, separatorRequired: Boolean) =
       name -> Map(
-        "noClass" -> XMLTag(name, XMLTagToStandoffClass(classIri, Map.empty, dataType = None), separatorRequired),
+        "noClass" -> XMLTag(
+          name,
+          XMLTagToStandoffClass(ClassIri.unsafeFrom(classIri), Map.empty, dataType = None),
+          separatorRequired,
+        ),
       )
     def classInfo(iri: String) = {
-      val smart = sf.toSmartIri(iri)
-      smart -> ReadClassInfoV2(
-        entityInfoContent = ClassInfoContentV2(classIri = smart, ontologySchema = InternalSchema),
+      val classIri = ClassIri.unsafeFrom(iri)
+      classIri -> ClassInfo(
+        ClassDefinition(classIri),
         allBaseClasses = Seq.empty,
         isStandoffClass = true,
       )
@@ -52,9 +52,9 @@ class PlainTextToRichtextSpec extends ZIOSpecDefault {
         ),
         defaultXSLTransformation = None,
       ),
-      StandoffEntityInfoGetResponseV2(
-        standoffClassInfoMap = Map(classInfo(rootIri), classInfo(brIri)),
-        standoffPropertyInfoMap = Map.empty,
+      EntityInfos(
+        classes = Map(classInfo(rootIri), classInfo(brIri)),
+        properties = Map.empty,
       ),
     )
   }

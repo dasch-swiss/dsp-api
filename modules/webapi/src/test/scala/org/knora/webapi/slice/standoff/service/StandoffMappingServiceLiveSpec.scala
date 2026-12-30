@@ -17,15 +17,16 @@ import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.repo.LicenseRepo
 import org.knora.webapi.slice.admin.repo.service.KnoraProjectRepoLive
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.infrastructure.CacheManager
-import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
+import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
-import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoServiceLive
 import org.knora.webapi.store.iiif.impl.SipiServiceMock
 import org.knora.webapi.store.triplestore.TestDatasetBuilder.emptyDataset
 import org.knora.webapi.store.triplestore.api.TriplestoreService
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 import org.knora.webapi.store.triplestore.defaults.BuiltInGraphs
 
@@ -107,6 +108,37 @@ class StandoffMappingServiceLiveSpec extends ZIOSpecDefault {
   private val getStandardMapping =
     ZIO.serviceWithZIO[StandoffMappingService](_.getMappingV2(StandoffMappingIri.StandardMapping))
 
+  private val WrongIri = "http://example.org/ontology#Wrong"
+
+  private def failsNaming(iri: String)(classIri: String, propertyIri: String) = {
+    val mappingIri = "http://rdfh.ch/projects/0001/mappings/Stored"
+    val insert     =
+      s"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+          |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+          |INSERT DATA { GRAPH <http://www.knora.org/data/0001/anything> {
+          |  <$mappingIri> a knora-base:XMLToStandoffMapping ;
+          |    rdfs:label "stored" ;
+          |    knora-base:hasMappingElement <$mappingIri/elements/e> .
+          |  <$mappingIri/elements/e> a knora-base:MappingElement ;
+          |    knora-base:mappingHasXMLTagname "text" ;
+          |    knora-base:mappingHasXMLNamespace "noNamespace" ;
+          |    knora-base:mappingHasXMLClass "noClass" ;
+          |    knora-base:mappingHasStandoffClass <$classIri> ;
+          |    knora-base:mappingElementRequiresSeparator false ;
+          |    knora-base:mappingHasXMLAttribute <$mappingIri/elements/a> .
+          |  <$mappingIri/elements/a> a knora-base:MappingXMLAttribute ;
+          |    knora-base:mappingHasXMLAttributename "a" ;
+          |    knora-base:mappingHasXMLNamespace "noNamespace" ;
+          |    knora-base:mappingHasStandoffProperty <$propertyIri> .
+          |} }""".stripMargin
+    for {
+      _    <- ZIO.serviceWithZIO[TriplestoreService](_.query(Update(insert)))
+      exit <- ZIO.serviceWithZIO[StandoffMappingService](_.getMappingV2(StandoffMappingIri.unsafeFrom(mappingIri))).exit
+    } yield assert(exit)(
+      Assertion.fails(Assertion.isSubtype[BadRequestException](Assertion.hasMessage(Assertion.containsString(iri)))),
+    )
+  }
+
   private val layerSuite = suite("layer")(
     test("serves a mapping from its cache until CacheManager.clearAll") {
       for {
@@ -132,6 +164,12 @@ class StandoffMappingServiceLiveSpec extends ZIOSpecDefault {
         ),
       )
     },
+    test("fails with a BadRequestException, not a defect, for a stored class IRI that cannot be read") {
+      failsNaming(WrongIri)(classIri = WrongIri, propertyIri = KnownIris.KnoraBase.StandoffTagHasLink.value)
+    },
+    test("fails with a BadRequestException, not a defect, for a stored property IRI that cannot be read") {
+      failsNaming(WrongIri)(classIri = KnownIris.Standoff.StandoffFootnoteTag.value, propertyIri = WrongIri)
+    },
   ).provide(
     AppConfig.layer,
     CacheManager.layer,
@@ -143,7 +181,6 @@ class StandoffMappingServiceLiveSpec extends ZIOSpecDefault {
     OntologyRepoLive.layer,
     SipiServiceMock.layer,
     StandoffEntityInfoServiceLive.layer,
-    TestDefinitionIris.smartIriViewLayer,
     StandoffMappingServiceLive.layer,
     TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,

@@ -17,8 +17,6 @@ import java.util.UUID
 import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.rdf.JsonLD
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
@@ -173,8 +171,6 @@ class ServeStoredXmlParitySpec extends E2EZSpec {
 }
 
 object ServeStoredXmlParitySpec {
-
-  private given StringFormatter = TestStringFormatter.instance
 
   type ReadIO = ZIO[ReadResourcesService & SearchResponderV2, Throwable, ReadResourcesSequenceV2]
 

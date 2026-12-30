@@ -20,25 +20,27 @@ import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.rdf.JsonLDObject
 import org.knora.webapi.messages.util.rdf.JsonLDString
 import org.knora.webapi.messages.util.rdf.JsonLDValue
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class TextValueContentV2Spec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val testUuid = UUID.fromString("12345678-90ab-cdef-1234-567890abcdef")
   private val testText = "Hello"
 
   private def xmlTag(name: String, standoffClassIri: String) =
-    XMLTag(name, XMLTagToStandoffClass(standoffClassIri, dataType = None), separatorRequired = false)
+    XMLTag(
+      name,
+      XMLTagToStandoffClass(ClassIri.unsafeFrom(standoffClassIri), dataType = None),
+      separatorRequired = false,
+    )
 
   // A hermetic mapping covering exactly the "text" tag used by testStandoff below.
   private val testMapping: MappingXMLtoStandoff =
@@ -53,7 +55,7 @@ class TextValueContentV2Spec extends ZIOSpecDefault {
 
   private val testStandoff: Seq[StandoffTagV2] = Vector(
     StandoffTagV2(
-      standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffRootTag),
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
       uuid = testUuid,
       originalXMLID = None,
       startPosition = 0,
@@ -171,7 +173,7 @@ class TextValueContentV2Spec extends ZIOSpecDefault {
 
   private val linkTag: StandoffTagV2 =
     StandoffTagV2(
-      standoffTagClassIri = sf.toSmartIri(OntologyConstants.KnoraBase.StandoffLinkTag),
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffLinkTag),
       dataType = Some(StandoffDataTypeClasses.StandoffLinkTag),
       uuid = testUuid,
       originalXMLID = None,
@@ -179,7 +181,7 @@ class TextValueContentV2Spec extends ZIOSpecDefault {
       endPosition = testText.length,
       startIndex = 0,
       attributes = Seq(
-        StandoffTagIriAttributeV2(sf.toSmartIri(OntologyConstants.KnoraBase.StandoffTagHasLink), linkTarget),
+        StandoffTagIriAttributeV2(PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasLink), linkTarget),
       ),
     )
 
@@ -189,7 +191,7 @@ class TextValueContentV2Spec extends ZIOSpecDefault {
   private val servedWithoutMapping: TextValueContentV2 = servedValue.copy(mappingIri = None)
 
   private val linkAttribute =
-    StandoffTagIriAttributeV2(sf.toSmartIri(OntologyConstants.KnoraBase.StandoffTagHasLink), linkTarget)
+    StandoffTagIriAttributeV2(PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasLink), linkTarget)
 
   private def assertServedFailure(failure: Option[AssertionException], mappingPart: String) = {
     val message = failure.map(_.message).getOrElse("")
