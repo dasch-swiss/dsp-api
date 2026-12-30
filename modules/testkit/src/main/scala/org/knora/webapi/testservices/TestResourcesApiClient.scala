@@ -27,8 +27,7 @@ final case class TestResourcesApiClient(private val apiClient: TestApiClient) {
     user: User,
     legalInfo: LegalInfo,
   ): Task[Response[Either[String, String]]] = {
-    val resourceClassIri = ontologyIri.makeClass(resourceClassName)
-    val jsonLd           = UploadFileRequest
+    val jsonLd = UploadFileRequest
       .make(
         FileType.StillImageFile(),
         img.internalFilename,
@@ -38,7 +37,7 @@ final case class TestResourcesApiClient(private val apiClient: TestApiClient) {
       )
       .toJsonLd(
         shortcode = shortcode,
-        className = Some(resourceClassIri.name),
+        className = Some(resourceClassName),
         ontologyName = ontologyIri.ontologyName.value,
       )
     apiClient.postJsonLd(uri"/v2/resources", jsonLd, user)

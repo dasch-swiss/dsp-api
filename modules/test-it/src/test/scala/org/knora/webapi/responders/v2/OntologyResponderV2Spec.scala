@@ -22,7 +22,6 @@ import org.knora.sparqlbuilder.sparql
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.E2EZSpec.failsWithMessageEqualTo
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.rdf.SparqlSelectResult
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
@@ -4619,7 +4618,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
         // Create a resource of #BlueTestClass using only #hasBlueTestIntProp.
         resourceIri = ResourceIri.makeNew(anythingProject.shortcode).value
         inputValues = Map(
-                        "http://0.0.0.0:3333/ontology/0001/freetest/v2#hasBlueTestIntProp".toSmartIri -> Seq(
+                        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/freetest#hasBlueTestIntProp") -> Seq(
                           CreateValueInNewResourceV2(
                             valueContent = IntegerValueContentV2(
                               valueHasInteger = 5,
@@ -4632,7 +4631,7 @@ class OntologyResponderV2Spec extends E2EZSpec { self =>
         inputResource = CreateResourceV2(
                           resourceIri = Some(ResourceIri.unsafeFrom(resourceIri)),
                           resourceClassIri =
-                            "http://0.0.0.0:3333/ontology/0001/freetest/v2#BlueFreeTestClass".toSmartIri,
+                            ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/freetest#BlueFreeTestClass"),
                           label = "my blue test class thing instance",
                           values = inputValues,
                           projectADM = anythingProject,

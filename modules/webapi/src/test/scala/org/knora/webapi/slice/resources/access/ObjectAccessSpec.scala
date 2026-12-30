@@ -14,33 +14,29 @@ import java.util.UUID
 import dsp.errors.ForbiddenException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadLinkValueV2
 import org.knora.webapi.responders.IriLocker
 import org.knora.webapi.slice.admin.domain.model.Permission
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.resources.access.AccessRequest.*
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ObjectAccessSpec extends ZIOSpecDefault {
 
-  private given StringFormatter = TestStringFormatter.instance
-
   private val resource      = ResourceIri.unsafeFrom("http://rdfh.ch/0001/locked-resource")
   private val otherResource = ResourceIri.unsafeFrom("http://rdfh.ch/0001/other-resource")
   private val createdIri    = ResourceIri.unsafeFrom("http://rdfh.ch/0001/created-resource")
-  private val property      = PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri)
+  private val property      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
   private val resourceClass =
-    ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
   private val anonymous = KnoraSystemInstances.Users.AnonymousUser
 
   // Any load or project lookup would fail on the missing dependencies, so a ForbiddenException proves none ran.
-  private val gate = ObjectAccess(null, null, null)
+  private val gate = ObjectAccess(null, null, null, TestDefinitionIris.converter)
 
   private def refused(effect: Task[Any]) =
     effect.exit.map(exit =>

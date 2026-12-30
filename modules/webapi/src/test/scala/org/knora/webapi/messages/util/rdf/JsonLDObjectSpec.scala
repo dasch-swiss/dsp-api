@@ -16,8 +16,7 @@ import dsp.errors.BadRequestException
 import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.DataIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class JsonLDObjectSpec extends ZIOSpecDefault {
@@ -31,9 +30,8 @@ class JsonLDObjectSpec extends ZIOSpecDefault {
         booleanValueSuite +
         idValueSuite +
         uuidValueSuite +
-        smartIriValueSuite +
         uriValueSuite,
-    ).provide(IriConverter.layer, TestStringFormatter.layer)
+    )
 
   private val emptyJsonLdObject                            = JsonLDObject(Map.empty)
   private val someKey                                      = "someKey"
@@ -379,19 +377,19 @@ class JsonLDObjectSpec extends ZIOSpecDefault {
   )
 
   private def knoraDataIdValueSuiteWhenGivenValidValue = {
-    val validValue    = "http://rdfh.ch/0001/a-thing"
-    val validSmartIri = TestStringFormatter.instance.toSmartIri(validValue)
-    val jsonLdObject  = JsonLDObject(Map("@id" -> JsonLDString(validValue)))
+    val validValue   = "http://rdfh.ch/0001/a-thing"
+    val validDataIri = DataIri.from(validValue)
+    val jsonLdObject = JsonLDObject(Map("@id" -> JsonLDString(validValue)))
     suite("when given a valid value")(
-      test("getIdValueAsKnoraDataIri should return smart iri") {
+      test("getIdValueAsKnoraDataIri should return the data IRI") {
         for {
           actual <- jsonLdObject.getIdValueAsKnoraDataIri
-        } yield assertTrue(actual.contains(validSmartIri))
+        } yield assertTrue(actual.map(Right(_)).contains(validDataIri))
       },
-      test("getRequiredIdValueAsKnoraDataIri should return smart iri") {
+      test("getRequiredIdValueAsKnoraDataIri should return the data IRI") {
         for {
           actual <- jsonLdObject.getRequiredIdValueAsKnoraDataIri
-        } yield assertTrue(actual == validSmartIri)
+        } yield assertTrue(Right(actual) == validDataIri)
       },
     )
   }
@@ -451,100 +449,6 @@ class JsonLDObjectSpec extends ZIOSpecDefault {
         } yield assertTrue(actual == Exit.fail(expectedError))
       },
     )
-  }
-
-  // smartIri related tests
-  private val smartIriValueSuite = suite("getting smart iri values")(
-    smartIriValueSuiteGivenEmptyMap + smartIriValueSuiteGivenValidValue + smartIriValueSuiteGivenInvalidValue,
-  )
-
-  private def smartIriValueSuiteGivenEmptyMap = suite("when given an empty map")(
-    test("getRequiredTypeAsKnoraApiV2ComplexTypeIri should fail with correct message") {
-      for {
-        actual <- emptyJsonLdObject.getRequiredTypeAsKnoraApiV2ComplexTypeIri.exit
-      } yield assertTrue(actual == Exit.fail("No @type provided"))
-    },
-    test("getRequiredResourcePropertyApiV2ComplexValue should fail with correct message") {
-      for {
-        actual <- emptyJsonLdObject.getRequiredResourcePropertyApiV2ComplexValue.exit
-      } yield assertTrue(actual == Exit.fail("No value submitted"))
-    },
-  )
-
-  private def smartIriValueSuiteGivenValidValue = {
-    val sf = TestStringFormatter.instance
-
-    val typeIri                 = "http://api.knora.org/ontology/knora-api/v2#TextValue"
-    val smartTypeIri            = sf.toSmartIri(typeIri)
-    val jsonLdObjectWithTypeIri = JsonLDObject(Map("@type" -> JsonLDString(typeIri)))
-
-    val propertyIri                 = "http://api.knora.org/ontology/knora-api/v2#hasText"
-    val someText                    = "some text"
-    val textJsonLdObject            = JsonLDObject(Map("@valueAsString" -> JsonLDString(someText)))
-    val smartPropertyIri            = sf.toSmartIri(propertyIri)
-    val jsonLDObjectWithPropertyIri = JsonLDObject(Map(propertyIri -> textJsonLdObject))
-
-    suite("when given a valid value")(
-      test("getRequiredTypeAsKnoraApiV2ComplexTypeIri should return smart iri") {
-        for {
-          actual <- jsonLdObjectWithTypeIri.getRequiredTypeAsKnoraApiV2ComplexTypeIri
-        } yield assertTrue(actual == smartTypeIri)
-      },
-      test("getRequiredResourcePropertyApiV2ComplexValue should return smart iri") {
-        for {
-          actual <- jsonLDObjectWithPropertyIri.getRequiredResourcePropertyApiV2ComplexValue
-        } yield assertTrue(actual == (smartPropertyIri, textJsonLdObject))
-      },
-    )
-  }
-
-  private def smartIriValueSuiteGivenInvalidValue = {
-    def typeIriSuite = {
-      val invalidTypeIri                 = "http://api.knora.org/ontology/knora-api/v2"
-      val expectedError                  = s"Invalid Knora API v2 complex type IRI: $invalidTypeIri"
-      val jsonLDObjectWithInvalidTypeIri = JsonLDObject(Map("@type" -> JsonLDString(invalidTypeIri)))
-      suite("when given an invalid type value")(
-        test("getRequiredTypeAsKnoraApiV2ComplexTypeIri should fail with correct message") {
-          for {
-            actual <- jsonLDObjectWithInvalidTypeIri.getRequiredTypeAsKnoraApiV2ComplexTypeIri.exit
-          } yield assertTrue(actual == Exit.fail(expectedError))
-        },
-      )
-    }
-
-    def propertyIriSuite = {
-      val hasTextPropIri    = "http://api.knora.org/ontology/knora-api/v2#hasText"
-      val hasCommentPropIri = "http://api.knora.org/ontology/knora-api/v2#hasComment"
-      val invalidPropIri    = "http://api.knora.org/ontology/knora-api/v2"
-      val someText          = "some text"
-      val textJsonLdObject  = JsonLDObject(Map("@valueAsString" -> JsonLDString(someText)))
-
-      suite("when given an invalid property value")(
-        {
-          val jsonLDObjectWithMoreThanOnePropertyIri =
-            JsonLDObject(Map(hasTextPropIri -> textJsonLdObject, hasCommentPropIri -> textJsonLdObject))
-          val expectedError = "Only one value can be submitted per request using this route"
-          suite("case more than one property")(
-            test("getRequiredResourcePropertyApiV2ComplexValue should fail with correct message") {
-              for {
-                actual <- jsonLDObjectWithMoreThanOnePropertyIri.getRequiredResourcePropertyApiV2ComplexValue.exit
-              } yield assertTrue(actual == Exit.fail(expectedError))
-            },
-          )
-        }, {
-          val jsonLDObjectWithInvalidPropertyValue = JsonLDObject(Map(invalidPropIri -> textJsonLdObject))
-          val expectedError2                       = s"Invalid Knora API v2 complex property IRI: $invalidPropIri"
-          suite("case invalid property iri")(
-            test("getRequiredResourcePropertyApiV2ComplexValue should fail with correct message") {
-              for {
-                actual <- jsonLDObjectWithInvalidPropertyValue.getRequiredResourcePropertyApiV2ComplexValue.exit
-              } yield assertTrue(actual == Exit.fail(expectedError2))
-            },
-          )
-        },
-      )
-    }
-    typeIriSuite + propertyIriSuite
   }
 
   private def uriValueSuite = suite("getting URI values")(

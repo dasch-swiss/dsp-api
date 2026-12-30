@@ -7,14 +7,24 @@ package org.knora.webapi.responders.v2.resources
 
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.*
 import org.knora.webapi.*
-import org.knora.webapi.messages.*
-import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.common.ResourceIri
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.DefinitionRef
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 object CheckObjectClassConstraints {
 
@@ -24,23 +34,23 @@ object CheckObjectClassConstraints {
    *
    * @param values                a map of property IRIs to values to be created.
    * @param linkTargetClasses     a map of resources that are link targets to the IRIs of those resource's classes.
-   * @param entityInfo            an [[EntityInfoGetResponseV2]] containing definitions of the classes that all the link targets
+   * @param entityInfo            an [[EntityInfos]] containing definitions of the classes that all the link targets
    *                              belong to.
    * @param clientResourceIDs     a map of IRIs of resources to be created to client IDs for the same resources, if any.
    * @param resourceIDForErrorMsg something that can be prepended to an error message to specify the client's ID for the
    *                              resource to be created, if any.
    */
   def apply(
-    propertyIri: SmartIri,
+    propertyIri: PropertyIri,
     valuesToCreate: Seq[CreateValueInNewResourceV2],
-    linkTargetClasses: Map[IRI, SmartIri],
-    entityInfo: EntityInfoGetResponseV2,
+    linkTargetClasses: Map[IRI, ClassIri],
+    entityInfo: EntityInfos,
     clientResourceIDs: Map[IRI, String],
     resourceIdForErrorMsg: IRI,
-    ontologyRepo: SmartIriOntologyRepo,
-  ): Task[Unit] =
+    ontologyRepo: OntologyRepo,
+  )(using converter: DefinitionIriConverter): Task[Unit] =
     for {
-      propertyInfo      <- ZIO.succeed(entityInfo.propertyInfoMap(propertyIri))
+      propertyInfo      <- findProperty(propertyIri, entityInfo)
       _                 <- ZIO.when(propertyInfo.isLinkProp)(ZIO.fail(invalidPropUseLinkProp(resourceIdForErrorMsg, propertyIri)))
       objectConstraints <- propertysObjectConstraint(propertyIri, entityInfo, propertyInfo, ontologyRepo)
 
@@ -57,12 +67,12 @@ object CheckObjectClassConstraints {
 
               // Does the resource that's the target of the link belongs to a subclass of the
               // link property's object class constraint?
-              linkTargetClass     = linkTargetClasses(linkValueContentV2.referredResourceIri.value)
-              linkTargetClassInfo = entityInfo.classInfoMap(linkTargetClass)
-              _                  <-
+              linkTargetClass      = linkTargetClasses(linkValueContentV2.referredResourceIri.value)
+              linkTargetClassInfo <- findClass(linkTargetClass, entityInfo)
+              _                   <-
                 ZIO
                   .fail(targetDeleted(resourceIdForErrorMsg, linkValueContentV2.referredResourceIri, propertyIri))
-                  .when(linkTargetClass == SmartIris.KnoraBase.DeletedResource)
+                  .when(linkTargetClass == KnownIris.KnoraBase.DeletedResource)
               _ <-
                 ZIO.when(!linkTargetClassInfo.allBaseClasses.exists(objectConstraints.contains)) {
                   // No. If the target resource already exists, use its IRI in the error message.
@@ -86,20 +96,20 @@ object CheckObjectClassConstraints {
             // directly (the objectClassConstraint of isRegionPreviewOf).
             for {
               _ <-
-                ZIO.when(!objectConstraints.exists(_.toString == rpvc.valueType.value)) {
+                ZIO.when(!objectConstraints.contains(rpvc.valueType)) {
                   propertyRequiresValue(resourceIdForErrorMsg, propertyIri, objectConstraints)
                 }
-              regionClass     = SmartIris.KnoraBase.Region
-              targetClass     = linkTargetClasses(rpvc.regionIri.value)
-              targetClassInfo = entityInfo.classInfoMap(targetClass)
-              _              <-
+              regionClass      = KnownIris.KnoraBase.Region
+              targetClass      = linkTargetClasses(rpvc.regionIri.value)
+              targetClassInfo <- findClass(targetClass, entityInfo)
+              _               <-
                 ZIO.when(!targetClassInfo.allBaseClasses.contains(regionClass)) {
                   ZIO.fail(
-                    if (targetClass == SmartIris.KnoraBase.DeletedResource)
+                    if (targetClass == KnownIris.KnoraBase.DeletedResource)
                       targetDeleted(resourceIdForErrorMsg, rpvc.regionIri, propertyIri)
                     else
                       OntologyConstraintException(
-                        s"${resourceIdForErrorMsg}The target of the region preview value for property <${propertyIri.toComplexSchema}> must be a <${regionClass.toComplexSchema}>, but resource <${rpvc.regionIri.value}> is not.",
+                        s"${resourceIdForErrorMsg}The target of the region preview value for property <${show(propertyIri)}> must be a <${show(regionClass)}>, but resource <${rpvc.regionIri.value}> is not.",
                       ),
                   )
                 }
@@ -107,84 +117,100 @@ object CheckObjectClassConstraints {
 
           case other: ValueContentV2 =>
             // It's not a link value. Check that its type is equal to the property's object class constraint.
-            ZIO.when(!objectConstraints.exists(_.toString == other.valueType.value)) {
+            ZIO.when(!objectConstraints.contains(other.valueType)) {
               propertyRequiresValue(resourceIdForErrorMsg, propertyIri, objectConstraints)
             }
         }
     } yield ()
 
+  private def findProperty(propertyIri: PropertyIri, entityInfo: EntityInfos): Task[PropertyInfo] =
+    ZIO
+      .fromOption(entityInfo.properties.get(propertyIri))
+      .orElseFail(InconsistentRepositoryDataException(s"Property $propertyIri not found"))
+
+  private def findClass(classIri: ClassIri, entityInfo: EntityInfos): Task[ClassInfo] =
+    ZIO
+      .fromOption(entityInfo.classes.get(classIri))
+      .orElseFail(InconsistentRepositoryDataException(s"Resource class $classIri not found"))
+
   private def propertysObjectConstraint(
-    propertyIri: SmartIri,
-    entityInfo: EntityInfoGetResponseV2,
-    propertyInfo: ReadPropertyInfoV2,
-    ontologyRepo: SmartIriOntologyRepo,
-  ): Task[List[SmartIri]] = {
-    // * Represents an OWL property definition as returned in an API response.
+    propertyIri: PropertyIri,
+    entityInfo: EntityInfos,
+    propertyInfo: PropertyInfo,
+    ontologyRepo: OntologyRepo,
+  ): Task[List[ClassRef]] = {
     // Get the property's object class constraint. If this is a link value property, we want the object
     // class constraint of the corresponding link property instead.
-    val propertyInfoLinked: ReadPropertyInfoV2 =
+    val linkedPropertyInfo: Task[PropertyInfo] =
       if (propertyInfo.isLinkValueProp)
-        entityInfo.propertyInfoMap(propertyIri.fromLinkValuePropToLinkProp)
-      else
-        propertyInfo
+        ZIO
+          .fromEither(propertyIri.toLinkProperty)
+          .mapError(InconsistentRepositoryDataException(_))
+          .flatMap(findProperty(_, entityInfo))
+      else ZIO.succeed(propertyInfo)
 
     for {
+      info             <- linkedPropertyInfo
       objectConstraint <-
-        ZIO
-          .fromOption(
-            propertyInfoLinked.entityInfoContent.getIriObject(SmartIris.KnoraBase.ObjectClassConstraint),
-          )
-          .orElseFail(objectTypeMissing(propertyInfoLinked.entityInfoContent.propertyIri))
+        ZIO.fromOption(info.definition.objectClassConstraint).orElseFail(objectTypeMissing(info.propertyIri))
 
-      objectConstraintInfos <- ontologyRepo.findDirectSubclassesBy(objectConstraint)
+      objectConstraintInfos <- objectConstraint match {
+                                 case classIri: ClassIri => ontologyRepo.findDirectSubclassesBy(classIri)
+                                 case _: ExternalIri     => ZIO.succeed(List.empty)
+                               }
       // `findDirectSubclassesBy` already includes the class itself (a class is a subclass of itself in
       // the ontology cache), so prepending `objectConstraint` would list it twice.
-    } yield (objectConstraint +: objectConstraintInfos.map(_.entityInfoContent.classIri)).distinct
+    } yield (objectConstraint +: objectConstraintInfos.map(_.classIri)).distinct
   }
 
   private def invalidPropUseLinkProp(
     resourceIDForErrorMsg: IRI,
-    propertyIri: SmartIri,
-  ): BadRequestException =
+    propertyIri: PropertyIri,
+  )(using DefinitionIriConverter): BadRequestException =
     BadRequestException(
-      s"${resourceIDForErrorMsg}Invalid property <${propertyIri.toComplexSchema}>. Use a link value property to submit a link.",
+      s"${resourceIDForErrorMsg}Invalid property <${show(propertyIri)}>. Use a link value property to submit a link.",
     )
 
   private def objectTypeMissing(
-    property: SmartIri,
+    property: PropertyIri,
   ): InconsistentRepositoryDataException =
     InconsistentRepositoryDataException(s"Property <$property> has no knora-api:objectType")
 
-  private[resources] def formatObjectClassConstraints(objectClassConstraints: List[SmartIri]): String =
-    objectClassConstraints.map(iri => s"<${iri.toComplexSchema}>").mkString(", ")
+  private def show(iri: DefinitionRef)(using converter: DefinitionIriConverter): String =
+    converter.write(iri, ApiV2Complex).value
+
+  private[resources] def formatObjectClassConstraints(objectClassConstraints: List[ClassRef])(using
+    DefinitionIriConverter,
+  ): String =
+    objectClassConstraints.map(iri => s"<${show(iri)}>").mkString(", ")
 
   private def propertyRequiresValue(
     resourceIdForErrorMsg: IRI,
-    propertyIri: SmartIri,
-    objectClassConstraints: List[SmartIri],
-  ): Task[OntologyConstraintException] =
+    propertyIri: PropertyIri,
+    objectClassConstraints: List[ClassRef],
+  )(using DefinitionIriConverter): Task[OntologyConstraintException] =
     ZIO.fail(
       OntologyConstraintException(
-        s"${resourceIdForErrorMsg}Property <${propertyIri.toComplexSchema}> requires a value of one of the following types: ${formatObjectClassConstraints(objectClassConstraints)}",
+        s"${resourceIdForErrorMsg}Property <${show(propertyIri)}> requires a value of one of the following types: ${formatObjectClassConstraints(objectClassConstraints)}",
       ),
     )
 
   private def targetDeleted(
     resourceIdForErrorMsg: IRI,
     target: ResourceIri,
-    propertyIri: SmartIri,
-  ): OntologyConstraintException =
+    propertyIri: PropertyIri,
+  )(using DefinitionIriConverter): OntologyConstraintException =
     OntologyConstraintException(
-      s"${resourceIdForErrorMsg}Resource <$target> has been deleted and cannot be the target of property <${propertyIri.toComplexSchema}>",
+      s"${resourceIdForErrorMsg}Resource <$target> has been deleted and cannot be the target of property <${show(propertyIri)}>",
     )
 
   private def propertyInvalid(
     resourceIdForErrorMsg: IRI,
     linkValueContentV2: LinkValueContentV2,
     clientResourceIDs: Map[IRI, String],
-    propertyIriForObjectClassConstraint: SmartIri,
-    objectClassConstraints: List[SmartIri],
-  ): OntologyConstraintException = {
+    propertyIriForObjectClassConstraint: PropertyIri,
+    objectClassConstraints: List[ClassRef],
+  )(using DefinitionIriConverter): OntologyConstraintException = {
     val resourceID = if (linkValueContentV2.referredResourceExists) {
       s"<${linkValueContentV2.referredResourceIri.value}>"
     } else {
@@ -192,7 +218,7 @@ object CheckObjectClassConstraints {
     }
 
     OntologyConstraintException(
-      s"${resourceIdForErrorMsg}Resource $resourceID cannot be the object of property <${propertyIriForObjectClassConstraint.toComplexSchema}>, because it does not belong to any of the following classes: ${formatObjectClassConstraints(objectClassConstraints)}",
+      s"${resourceIdForErrorMsg}Resource $resourceID cannot be the object of property <${show(propertyIriForObjectClassConstraint)}>, because it does not belong to any of the following classes: ${formatObjectClassConstraints(objectClassConstraints)}",
     )
   }
 }

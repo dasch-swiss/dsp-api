@@ -15,9 +15,9 @@ import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.api.admin.model.Project
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -66,7 +66,7 @@ object DeleteValueQuery {
       .as {
         val dataGraph   = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
         val resource    = Iri.unsafeFrom(resourceIri.value)
-        val property    = Iri.unsafeFrom(propertyIri.toInternalSchema.toIri)
+        val property    = Iri.unsafeFrom(propertyIri.value)
         val value       = Iri.unsafeFrom(valueIri.value)
         val user        = Iri.unsafeFrom(requestingUser.value)
         val currentTs   = Literal.dateTime(currentTime)
@@ -89,8 +89,8 @@ object DeleteValueQuery {
             // Delete the direct link when the standoff reference is gone, and always detach the
             // current LinkValue from the resource plus its UUID (the new version carries it over).
             indexed.map { case (lu, i) =>
-              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri)
-              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri + "Value")
+              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.value)
+              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toLinkValueProperty.value)
               val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
               sparql"""|${sparql"$resource $linkProperty $linkTarget .".when(lu.deleteDirectLink)}
                      |$resource $linkValueProperty ${linkValueOf(i)} .
@@ -109,8 +109,8 @@ object DeleteValueQuery {
                    |    ${
             // Add a new LinkValue version for each resource reference in standoff markup.
             indexed.map { case (lu, i) =>
-              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri)
-              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri + "Value")
+              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.value)
+              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toLinkValueProperty.value)
               val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
               val newLinkValue      = Iri.unsafeFrom(lu.newLinkValueIri.value)
               val newValueCreator   = Iri.unsafeFrom(lu.newLinkValueCreator)
@@ -147,8 +147,8 @@ object DeleteValueQuery {
                    |  ${
             // Check the state of any LinkValues to be updated for resource references.
             indexed.map { case (lu, i) =>
-              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri)
-              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toInternalSchema.toIri + "Value")
+              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.value)
+              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toLinkValueProperty.value)
               val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
               sparql"""|# Make sure the relevant direct link exists between the two resources
                      |$resource $linkProperty $linkTarget .

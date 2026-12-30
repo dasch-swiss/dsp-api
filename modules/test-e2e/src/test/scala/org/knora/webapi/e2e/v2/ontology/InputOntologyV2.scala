@@ -159,7 +159,7 @@ object InputOntologyV2 {
 
     val lastModificationDate: Option[Instant] = ontologyObj.maybeDatatypeValueInObject(
       key = KnoraApiV2Complex.LastModificationDate,
-      expectedDatatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+      expectedDatatype = OntologyConstants.Xsd.DateTimeStamp,
       validationFun = (s, errorFun) => ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
     )
 

@@ -9,20 +9,18 @@ import zio.*
 
 import scala.language.strictEquality
 
-import dsp.errors.BadRequestException
 import dsp.errors.InconsistentRepositoryDataException
 import dsp.errors.NotFoundException
 import org.knora.webapi.*
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.KnoraSystemInstances
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourcesSequenceV2
 import org.knora.webapi.responders.v2.SearchResponderV2
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
-import org.knora.webapi.slice.common.iri.PropertyIri as DefinitionPropertyIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.search.repo.GetResourceWithSpecifiedPropertiesGravsearchQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -35,6 +33,7 @@ final class ObjectLoader(
   readResources: ReadResourcesService,
   searchResponder: SearchResponderV2,
   triplestore: TriplestoreService,
+  converter: DefinitionIriConverter,
 ) {
 
   /**
@@ -45,21 +44,18 @@ final class ObjectLoader(
    * @param propertyInfo the property in the internal schema; for a link, the link property, not the link value
    *                     property.
    */
-  private[access] def withPropertyValues(resourceIri: ResourceIri, propertyInfo: ReadPropertyInfoV2) =
+  private[access] def withPropertyValues(resourceIri: ResourceIri, propertyInfo: PropertyInfo) =
     propertyValues(resourceIri, propertyInfo).map(found(resourceIri))
 
   /** The resource with its values of one property, deleted values included; `None` for a missing resource. */
   private[access] def withProperty(resourceIri: ResourceIri, property: PropertyIri): Task[Option[ReadResourceV2]] =
-    ZIO
-      .fromEither(property.toDefinitionIri)
-      .mapError(BadRequestException(_))
-      .flatMap(it => withValues(resourceIri, Some(it)))
+    withValues(resourceIri, Some(property))
 
   /** The resource with all its values, deleted values included; `None` for a missing resource. */
   private[access] def withAllValues(resourceIri: ResourceIri): Task[Option[ReadResourceV2]] =
     withValues(resourceIri, None)
 
-  private def withValues(resourceIri: ResourceIri, property: Option[DefinitionPropertyIri]) =
+  private def withValues(resourceIri: ResourceIri, property: Option[PropertyIri]) =
     orMissing(
       resourceIri,
       readResources.getResources(
@@ -118,28 +114,21 @@ final class ObjectLoader(
   private def found(resourceIri: ResourceIri)(sequence: ReadResourcesSequenceV2) =
     sequence.resources.find(_.resourceIri == resourceIri)
 
-  private def propertyValues(resourceIri: ResourceIri, propertyInfo: ReadPropertyInfoV2) =
+  private def propertyValues(resourceIri: ResourceIri, propertyInfo: PropertyInfo) =
     for {
       objectClassConstraint <-
         ZIO
-          .fromOption(
-            propertyInfo.entityInfoContent.getIriObject(SmartIris.KnoraBase.ObjectClassConstraint),
-          )
+          .fromOption(propertyInfo.definition.objectClassConstraint)
           .orElseFail(
             InconsistentRepositoryDataException(
-              s"Property ${propertyInfo.entityInfoContent.propertyIri} has no knora-base:objectClassConstraint",
+              s"Property ${propertyInfo.propertyIri} has no knora-base:objectClassConstraint",
             ),
           )
       maybeStandoffLinkToPropertyIri =
-        Option.when(objectClassConstraint.toString == OntologyConstants.KnoraBase.TextValue)(
-          SmartIris.KnoraBase.HasStandoffLinkTo,
-        )
-      propertyIris <-
-        ZIO.foreach(Seq(propertyInfo.entityInfoContent.propertyIri) ++ maybeStandoffLinkToPropertyIri)(iri =>
-          ZIO.fromEither(PropertyIri.from(iri)).mapError(BadRequestException(_)),
-        )
-      query     = GetResourceWithSpecifiedPropertiesGravsearchQuery.build(resourceIri, propertyIris)
-      response <- searchResponder.gravsearchV2(
+        Option.when(objectClassConstraint == KnownIris.KnoraBase.TextValue)(KnownIris.KnoraBase.HasStandoffLinkTo)
+      propertyIris = Seq(propertyInfo.propertyIri) ++ maybeStandoffLinkToPropertyIri
+      query        = GetResourceWithSpecifiedPropertiesGravsearchQuery.build(resourceIri, propertyIris, converter)
+      response    <- searchResponder.gravsearchV2(
                     query,
                     SchemaRendering.default,
                     KnoraSystemInstances.Users.SystemUser,

@@ -38,6 +38,7 @@ import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
@@ -48,7 +49,7 @@ object InsertValueQueryBuilderTestSupport {
   object TestDataFactory {
     val testDataGraph   = InternalIri("http://0.0.0.0:3333/data/0001/thing")
     val testResourceIri = InternalIri("http://0.0.0.0:3333/0001/thing/resource")
-    val testPropertyIri = sf.toSmartIri("http://www.knora.org/ontology/0001/anything#hasText")
+    val testPropertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText")
     val testValueIri    = InternalIri("http://rdfh.ch/0001/thing/values/value")
     val testValueUUID   = UUID.fromString("12345678-90ab-cdef-1234-567890abcdef")
     val testUserIri     = InternalIri("http://0.0.0.0:3333/users/9XBCrDV3SRa7kS1WwynB4Q")
@@ -316,7 +317,7 @@ object InsertValueQueryBuilderTestSupport {
       newReferenceCount: Int = 1,
     ): SparqlTemplateLinkUpdate =
       SparqlTemplateLinkUpdate(
-        linkPropertyIri = sf.toSmartIri("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
+        linkPropertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         directLinkExists = false,
         insertDirectLink = true,
         deleteDirectLink = false,

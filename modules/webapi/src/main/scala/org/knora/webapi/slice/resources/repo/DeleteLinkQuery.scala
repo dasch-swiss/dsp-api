@@ -57,8 +57,8 @@ object DeleteLinkQuery {
     } yield {
       val dataGraph         = Iri.unsafeFrom(dataNamedGraph)
       val linkSource        = Iri.unsafeFrom(linkSourceIri)
-      val linkProperty      = Iri.unsafeFrom(linkUpdate.linkPropertyIri.toInternalSchema.toIri)
-      val linkValueProperty = Iri.unsafeFrom(linkUpdate.linkPropertyIri.toInternalSchema.toIri + "Value")
+      val linkProperty      = Iri.unsafeFrom(linkUpdate.linkPropertyIri.value)
+      val linkValueProperty = Iri.unsafeFrom(linkUpdate.linkPropertyIri.toLinkValueProperty.value)
       val linkTarget        = Iri.unsafeFrom(linkUpdate.linkTargetIri)
       val newLinkValue      = Iri.unsafeFrom(linkUpdate.newLinkValueIri.value)
       val deletedByUser     = Iri.unsafeFrom(userIri.value)

@@ -12,14 +12,11 @@ import scala.language.strictEquality
 import dsp.errors.InternalServerException
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri as ContractPropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.contract.ContractFailure
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
-import org.knora.webapi.slice.ontology.domain.service.SmartIriBridge
 import org.knora.webapi.slice.resources.contract.DescriptionValuesContract
 import org.knora.webapi.slice.resources.contract.DescriptionValuesSurvey
 
@@ -80,8 +77,7 @@ trait DescriptionValues {
   def moveToDescriptions(caller: User, shortcode: Shortcode, property: PropertyIri): IO[DescriptionValuesFailure, Int]
 }
 
-final case class DescriptionValuesLive(contract: DescriptionValuesContract, bridge: SmartIriBridge)
-    extends DescriptionValues {
+final case class DescriptionValuesLive(contract: DescriptionValuesContract) extends DescriptionValues {
 
   override def survey(
     caller: User,
@@ -90,7 +86,7 @@ final case class DescriptionValuesLive(contract: DescriptionValuesContract, brid
     classesToCheck: Set[ClassIri],
   ): IO[DescriptionValuesFailure, PropertyValuesSurvey] =
     contract
-      .survey(caller, shortcode, contractIri(property), classesToCheck.map(contractIri(_)))
+      .survey(caller, shortcode, property, classesToCheck)
       .mapError(translate)
       .map { (s: DescriptionValuesSurvey) =>
         PropertyValuesSurvey(
@@ -113,18 +109,14 @@ final case class DescriptionValuesLive(contract: DescriptionValuesContract, brid
     property: PropertyIri,
     batchSize: Int,
   ): IO[DescriptionValuesFailure, Int] =
-    contract.convertPlainText(caller, shortcode, contractIri(property), batchSize).mapError(translate)
+    contract.convertPlainText(caller, shortcode, property, batchSize).mapError(translate)
 
   override def moveToDescriptions(
     caller: User,
     shortcode: Shortcode,
     property: PropertyIri,
   ): IO[DescriptionValuesFailure, Int] =
-    contract.moveToDescription(caller, shortcode, contractIri(property)).mapError(translate)
-
-  private def contractIri(iri: PropertyIri): ContractPropertyIri =
-    ContractPropertyIri.unsafeFrom(bridge.toSmartIri(iri))
-  private def contractIri(iri: ClassIri): ResourceClassIri = ResourceClassIri.unsafeFrom(bridge.toSmartIri(iri))
+    contract.moveToDescription(caller, shortcode, property).mapError(translate)
 
   private def translate(failure: ContractFailure): DescriptionValuesFailure = failure match {
     case ContractFailure.Refused(reason)            => DescriptionValuesRefused(reason)
@@ -133,6 +125,6 @@ final case class DescriptionValuesLive(contract: DescriptionValuesContract, brid
 }
 
 object DescriptionValuesLive {
-  val layer: URLayer[DescriptionValuesContract & SmartIriBridge, DescriptionValues] =
+  val layer: URLayer[DescriptionValuesContract, DescriptionValues] =
     ZLayer.derive[DescriptionValuesLive]
 }

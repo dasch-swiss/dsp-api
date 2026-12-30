@@ -14,12 +14,13 @@ import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.util.PermissionUtilADM
-import org.knora.webapi.messages.v2.responder.ontologymessages.PropertyInfoContentV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
 import org.knora.webapi.slice.admin.domain.model.ListProperties.ListIri
 import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.repo.GetListNodeQuery
 import org.knora.webapi.store.iiif.api.SipiService
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -27,7 +28,11 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService
 /**
  * Utility functions for working with Knora resources and their values.
  */
-final case class ResourceUtilV2(triplestore: TriplestoreService, sipiService: SipiService) {
+final case class ResourceUtilV2(
+  triplestore: TriplestoreService,
+  sipiService: SipiService,
+  converter: DefinitionIriConverter,
+) {
 
   /**
    * Checks that a user has the specified permission on a resource.
@@ -93,7 +98,7 @@ final case class ResourceUtilV2(triplestore: TriplestoreService, sipiService: Si
       .unit
   }
 
-  def checkListNode(nodeIri: IRI, properties: Iterable[PropertyInfoContentV2]): Task[Unit] =
+  def checkListNode(nodeIri: IRI, properties: Iterable[PropertyDefinition]): Task[Unit] =
     for {
       listIri    <- ZIO.fromEither(ListIri.from(nodeIri)).mapError(e => BadRequestException(s"<$nodeIri>: $e"))
       statements <- triplestore.query(GetListNodeQuery.build(listIri)).map(_.statements.values.flatten.toMap)
@@ -109,7 +114,7 @@ final case class ResourceUtilV2(triplestore: TriplestoreService, sipiService: Si
                  .fail(
                    BadRequestException(
                      s"<$nodeIri> does not belong to the list <$root>, which the property " +
-                       s"<${property.propertyIri.toOntologySchema(ApiV2Complex)}> names.",
+                       s"<${converter.write(property.propertyIri, ApiV2Complex)}> names.",
                    ),
                  )
                  .unless(statements.get(OntologyConstants.KnoraBase.HasRootNode).contains(root)),

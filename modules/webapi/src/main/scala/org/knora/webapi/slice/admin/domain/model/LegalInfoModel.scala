@@ -75,7 +75,7 @@ object Authorship                                                extends StringV
     fromValidations("Authorship", Authorship.apply, List(nonEmpty, noLineBreaks, maxLength(1_000)))(str)
 }
 
-final case class LicenseIri private (override val value: String) extends StringValue
+final case class LicenseIri private (override val value: String) extends StringValue derives CanEqual
 object LicenseIri                                                extends StringValueCompanion[LicenseIri] {
   given JsonCodec[LicenseIri] = ZioJsonCodec.stringCodec(LicenseIri.from)
   given Schema[LicenseIri]    = Schema.string

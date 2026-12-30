@@ -53,7 +53,7 @@ class DescriptionValuesContractLiveSpec extends E2EZSpec {
       case _                           => ""
     }
     val link = v.version match {
-      case SeedVersion.Current         => s"<${v.resource.value}> <${v.property.toInternalSchema.toIri}> $iri ."
+      case SeedVersion.Current         => s"<${v.resource.value}> <${v.property.value}> $iri ."
       case SeedVersion.EarlierOf(head) => s"<${head.value}> <${kb}previousValue> $iri ."
     }
     val uuid = f"seed$index%017dAAAA".take(22)
@@ -71,7 +71,7 @@ class DescriptionValuesContractLiveSpec extends E2EZSpec {
 
   private def seed(fx: DescriptionValuesFixture): Update = {
     val resources = fx.resources
-      .map(r => s"<${r.iri.value}> <${rdf}type> <${r.resourceClass.toInternalSchema.toIri}> .")
+      .map(r => s"<${r.iri.value}> <${rdf}type> <${r.resourceClass.value}> .")
       .mkString("\n")
     val values = fx.values.zipWithIndex.map { case (v, i) => valueTriples(v, i) }.mkString("\n")
     Update(s"""DROP SILENT GRAPH <$dataGraph> ;

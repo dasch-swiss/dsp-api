@@ -11,11 +11,11 @@ import java.util.UUID
 import dsp.valueobjects.UuidUtil
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants.Xsd
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -24,7 +24,7 @@ object InsertValueQueryBuilder {
   def createValueQuery(
     dataNamedGraph: InternalIri,
     resourceIri: InternalIri,
-    propertyIri: SmartIri,
+    propertyIri: PropertyIri,
     newValueIri: InternalIri,
     newUuidOrCurrentIri: Either[UUID, InternalIri],
     value: ValueContentV2,
@@ -36,7 +36,7 @@ object InsertValueQueryBuilder {
   ): Update = {
     val valueType    = value.valueType.value
     val resource     = Iri.unsafeFrom(resourceIri.value)
-    val property     = Iri.unsafeFrom(propertyIri.toIri)
+    val property     = Iri.unsafeFrom(propertyIri.value)
     val newValue     = Iri.unsafeFrom(newValueIri.value)
     val creator      = Iri.unsafeFrom(valueCreator.value)
     val created      = Literal.dateTime(creationDate)
@@ -85,7 +85,7 @@ object InsertValueQueryBuilder {
                |    knora-base:isDeleted false .
                |  ?resourceClass rdfs:subClassOf* knora-base:Resource .
                |  OPTIONAL { ?resource knora-base:lastModificationDate ?resourceLastModificationDate . }
-               |  BIND(IRI(${Literal.string(propertyIri.toIri)}) AS ?property)
+               |  BIND(IRI(${Literal.string(propertyIri.value)}) AS ?property)
                |  BIND(IRI(${Literal.string(valueType)}) AS ?valueType)
                |  ?property knora-base:objectClassConstraint ?propertyRange .
                |  ?valueType rdfs:subClassOf* ?propertyRange .
@@ -130,8 +130,8 @@ object InsertValueQueryBuilder {
   }
 
   private final case class LinkUpdate(update: SparqlTemplateLinkUpdate, index: Int) {
-    val property: Iri                  = Iri.unsafeFrom(update.linkPropertyIri.toIri)
-    val linkValueProperty: Iri         = Iri.unsafeFrom(update.linkPropertyIri.toIri + "Value")
+    val property: Iri                  = Iri.unsafeFrom(update.linkPropertyIri.value)
+    val linkValueProperty: Iri         = Iri.unsafeFrom(update.linkPropertyIri.toLinkValueProperty.value)
     val target: Iri                    = Iri.unsafeFrom(update.linkTargetIri)
     val newLinkValue: Iri              = Iri.unsafeFrom(update.newLinkValueIri.value)
     val linkValue: Variable            = Variable(s"linkValue$index")

@@ -16,7 +16,6 @@ import java.util.UUID
 import dsp.errors.SparqlGenerationException
 import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
@@ -24,6 +23,7 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -52,7 +52,7 @@ class CreateLinkQuerySpec extends ZIOSpecDefault {
   )
 
   private val testResourceIri         = ResourceIri.unsafeFrom("http://rdfh.ch/0001/thing1")
-  private val testLinkPropertyIri     = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri
+  private val testLinkPropertyIri     = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing")
   private val testLinkTargetIri       = "http://rdfh.ch/0001/thing2"
   private val testNewLinkValueIri     = ValueIri.unsafeFrom("http://rdfh.ch/0001/thing1/values/newLinkValue")
   private val testNewLinkValueCreator = "http://rdfh.ch/users/creator1"

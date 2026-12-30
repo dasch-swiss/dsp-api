@@ -23,6 +23,7 @@ import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.*
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.util.rdf.*
+import org.knora.webapi.messages.util.rdf.JsonLDKeywords
 import org.knora.webapi.models.filemodels.*
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.anythingAdminUser
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.anythingOntologyIri
@@ -199,7 +200,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
       Iri.toSparqlEncodedString(s).getOrElse(errorFun)
     val iiifUrl = savedValue.requireDatatypeValueInObject(
       key = OntologyConstants.KnoraApiV2Complex.FileValueAsUrl,
-      expectedDatatype = OntologyConstants.Xsd.Uri.toSmartIri,
+      expectedDatatype = OntologyConstants.Xsd.Uri,
       validationFun,
     )
 
@@ -229,7 +230,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
       Iri.toSparqlEncodedString(s).getOrElse(errorFun)
     val url: String = savedValue.requireDatatypeValueInObject(
       key = OntologyConstants.KnoraApiV2Complex.FileValueAsUrl,
-      expectedDatatype = OntologyConstants.Xsd.Uri.toSmartIri,
+      expectedDatatype = OntologyConstants.Xsd.Uri,
       validationFun,
     )
 
@@ -254,7 +255,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
       Iri.toSparqlEncodedString(s).getOrElse(errorFun)
     val url: String = savedValue.requireDatatypeValueInObject(
       key = OntologyConstants.KnoraApiV2Complex.FileValueAsUrl,
-      expectedDatatype = OntologyConstants.Xsd.Uri.toSmartIri,
+      expectedDatatype = OntologyConstants.Xsd.Uri,
       validationFun,
     )
 
@@ -279,7 +280,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
       Iri.toSparqlEncodedString(s).getOrElse(errorFun)
     val url: String = savedValue.requireDatatypeValueInObject(
       key = OntologyConstants.KnoraApiV2Complex.FileValueAsUrl,
-      expectedDatatype = OntologyConstants.Xsd.Uri.toSmartIri,
+      expectedDatatype = OntologyConstants.Xsd.Uri,
       validationFun,
     )
 
@@ -302,7 +303,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
       Iri.toSparqlEncodedString(s).getOrElse(errorFun)
     val url: String = savedValue.requireDatatypeValueInObject(
       key = OntologyConstants.KnoraApiV2Complex.FileValueAsUrl,
-      expectedDatatype = OntologyConstants.Xsd.Uri.toSmartIri,
+      expectedDatatype = OntologyConstants.Xsd.Uri,
       validationFun,
     )
 
@@ -326,12 +327,12 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
                         LegalInfo.empty,
                       )
         jsonLd      <- response.assert200.mapAttempt(JsonLDUtil.parseJsonLD)
-        resourceIri <- jsonLd.body.getRequiredIdValueAsKnoraDataIri.map(_.toIri)
+        resourceIri <- jsonLd.body.getRequiredIdValueAsKnoraDataIri.map(_.value)
         _            = stillImageResourceIri.set(resourceIri)
         resource    <- TestResourcesApiClient.getResource(resourceIri).flatMap(_.assert200)
 
         // Verify resource type
-        resourceType <- resource.body.getRequiredTypeAsKnoraApiV2ComplexTypeIri
+        resourceType <- ZIO.fromEither(resource.body.getRequiredString(JsonLDKeywords.TYPE))
 
         // Get the new file value from the resource.
         savedValues   = getValuesFromResource(resource, HasStillImageFileValue.toSmartIri)
@@ -342,7 +343,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         savedImage = savedValueToSavedImage(savedValueObj)
       } yield assertTrue(
         uploadedFile.originalFilename == marblesOriginalFilename,
-        resourceType.toString == "http://0.0.0.0:3333/ontology/0001/anything/v2#ThingPicture",
+        resourceType == "http://0.0.0.0:3333/ontology/0001/anything/v2#ThingPicture",
         savedImage.internalFilename == uploadedFile.internalFilename,
         savedImage.width == marblesWidth,
         savedImage.height == marblesHeight,
@@ -428,7 +429,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
                       .getJsonLd(uri"/v2/resources/${pdfResourceIri.get}")
                       .flatMap(_.assert200)
                       .mapAttempt(JsonLDUtil.parseJsonLD)
-        resourceType <- resource.body.getRequiredTypeAsKnoraApiV2ComplexTypeIri
+        resourceType <- ZIO.fromEither(resource.body.getRequiredString(JsonLDKeywords.TYPE))
 
         // Get the new file value from the resource.
         savedValues   = getValuesFromResource(resource, HasDocumentFileValue.toSmartIri)
@@ -442,7 +443,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         _ <- TestSipiApiClient.getFile(savedDocument.url).flatMap(_.assert200)
       } yield assertTrue(
         uploadedFile.originalFilename == minimalPdfOriginalFilename,
-        resourceType.toString == thingDocumentIRI,
+        resourceType == thingDocumentIRI,
         savedDocument.internalFilename == uploadedFile.internalFilename,
         savedDocument.url.nonEmpty,
       )
@@ -703,12 +704,12 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
                       .postJsonLd(uri"/v2/resources", jsonLdEntity, anythingAdminUser)
                       .flatMap(_.assert200)
                       .mapAttempt(JsonLDUtil.parseJsonLD)
-        resIri <- response.body.getRequiredIdValueAsKnoraDataIri.map(_.toIri)
+        resIri <- response.body.getRequiredIdValueAsKnoraDataIri.map(_.value)
         _       = zipResourceIri.set(resIri)
 
         resource <- TestApiClient.getJsonLdDocument(uri"/v2/resources/${zipResourceIri.get}").flatMap(_.assert200)
 
-        resourceType <- resource.body.getRequiredTypeAsKnoraApiV2ComplexTypeIri
+        resourceType <- ZIO.fromEither(resource.body.getRequiredString(JsonLDKeywords.TYPE))
 
         // Get the new file value from the resource.
         savedValues = getValuesFromResource(
@@ -730,7 +731,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
       } yield assertTrue(
         anonymous.code == StatusCode.Unauthorized,
         uploadedFile.originalFilename == minimalZipOriginalFilename,
-        resourceType.toString == OntologyConstants.KnoraApiV2Complex.ArchiveRepresentation,
+        resourceType == OntologyConstants.KnoraApiV2Complex.ArchiveRepresentation,
         savedDocument.internalFilename == uploadedFile.internalFilename,
         savedDocument.url.nonEmpty,
       )
@@ -792,12 +793,12 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
                       .postJsonLd(uri"/v2/resources", jsonLdEntity, anythingAdminUser)
                       .flatMap(_.assert200)
                       .mapAttempt(JsonLDUtil.parseJsonLD)
-        resIri <- response.body.getRequiredIdValueAsKnoraDataIri.map(_.toIri)
+        resIri <- response.body.getRequiredIdValueAsKnoraDataIri.map(_.value)
         _       = zipResourceIri.set(resIri)
 
         resource <- TestApiClient.getJsonLdDocument(uri"/v2/resources/${zipResourceIri.get}").flatMap(_.assert200)
 
-        resourceType <- resource.body.getRequiredTypeAsKnoraApiV2ComplexTypeIri
+        resourceType <- ZIO.fromEither(resource.body.getRequiredString(JsonLDKeywords.TYPE))
 
         // Get the new file value from the resource.
         savedValues = getValuesFromResource(
@@ -817,7 +818,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
       } yield assertTrue(
         anonymous.code == StatusCode.Unauthorized,
         uploadedFile.originalFilename == test7zOriginalFilename,
-        resourceType.toString == OntologyConstants.KnoraApiV2Complex.ArchiveRepresentation,
+        resourceType == OntologyConstants.KnoraApiV2Complex.ArchiveRepresentation,
         savedDocument.internalFilename == uploadedFile.internalFilename,
         savedDocument.url.nonEmpty,
       )
@@ -836,12 +837,12 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
                       .postJsonLd(uri"/v2/resources", jsonLdEntity, anythingAdminUser)
                       .flatMap(_.assert200)
                       .mapAttempt(JsonLDUtil.parseJsonLD)
-        resIri <- response.body.getRequiredIdValueAsKnoraDataIri.map(_.toIri)
+        resIri <- response.body.getRequiredIdValueAsKnoraDataIri.map(_.value)
         _       = wavResourceIri.set(resIri)
 
         resource <- TestApiClient.getJsonLdDocument(uri"/v2/resources/${wavResourceIri.get}").flatMap(_.assert200)
 
-        resourceType <- resource.body.getRequiredTypeAsKnoraApiV2ComplexTypeIri
+        resourceType <- ZIO.fromEither(resource.body.getRequiredString(JsonLDKeywords.TYPE))
 
         // Get the new file value from the resource.
         savedValues = getValuesFromResource(
@@ -859,7 +860,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         _ <- TestSipiApiClient.getFile(savedAudioFile.url).flatMap(_.assert200)
       } yield assertTrue(
         uploadedFile.originalFilename == minimalWavOriginalFilename,
-        resourceType.toString == "http://api.knora.org/ontology/knora-api/v2#AudioRepresentation",
+        resourceType == "http://api.knora.org/ontology/knora-api/v2#AudioRepresentation",
         savedAudioFile.internalFilename == uploadedFile.internalFilename,
         savedAudioFile.url.nonEmpty,
       )
@@ -884,7 +885,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
                       .flatMap(_.assert200)
                       .mapAttempt(JsonLDUtil.parseJsonLD)
         resIri <- response.body.getRequiredIdValueAsKnoraDataIri
-        _       = wavValueIri.set(resIri.toIri)
+        _       = wavValueIri.set(resIri.value)
 
         resource <- TestApiClient.getJsonLdDocument(uri"/v2/resources/${wavResourceIri.get}").flatMap(_.assert200)
 
@@ -924,7 +925,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
 
         resource <- TestApiClient.getJsonLdDocument(uri"/v2/resources/${videoResourceIri.get}").flatMap(_.assert200)
 
-        resourceType <- resource.body.getRequiredTypeAsKnoraApiV2ComplexTypeIri
+        resourceType <- ZIO.fromEither(resource.body.getRequiredString(JsonLDKeywords.TYPE))
 
         // Get the new file value from the resource.
         savedValues = getValuesFromResource(
@@ -942,7 +943,7 @@ class KnoraSipiIntegrationV2ITSpec extends E2EZSpec {
         _ <- TestSipiApiClient.getFile(savedVideoFile.url).flatMap(_.assert200)
       } yield assertTrue(
         uploadedFile.originalFilename == testVideoOriginalFilename,
-        resourceType.toString == "http://api.knora.org/ontology/knora-api/v2#MovingImageRepresentation",
+        resourceType == "http://api.knora.org/ontology/knora-api/v2#MovingImageRepresentation",
         savedVideoFile.internalFilename == uploadedFile.internalFilename,
         savedVideoFile.url.nonEmpty,
       )

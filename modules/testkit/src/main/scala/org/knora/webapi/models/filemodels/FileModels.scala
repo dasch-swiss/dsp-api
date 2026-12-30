@@ -8,7 +8,6 @@ package org.knora.webapi.models.filemodels
 import java.time.Instant
 import java.util.UUID
 
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceV2
@@ -18,6 +17,9 @@ import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 sealed abstract case class UploadFileRequest private (
   fileType: FileType,
@@ -115,23 +117,23 @@ sealed abstract case class UploadFileRequest private (
     originalFilename: Option[String] = None,
     originalMimeType: Option[String] = None,
     comment: Option[String] = None,
-    customValueIri: Option[SmartIri] = None,
+    customValueIri: Option[ValueIri] = None,
     customValueUUID: Option[UUID] = None,
     customValueCreationDate: Option[Instant] = None,
     valuePermissions: Option[String] = None,
     resourcePermissions: Option[String] = None,
     resourceCreationDate: Option[Instant] = None,
-    resourceClassIRI: Option[SmartIri] = None,
-    valuePropertyIRI: Option[SmartIri] = None,
+    resourceClassIRI: Option[ClassIri] = None,
+    valuePropertyIRI: Option[PropertyIri] = None,
     project: Option[Project] = None,
   ): CreateResourceV2 = {
     val projectOrDefault =
       project.getOrElse(SharedTestDataADM.anythingProject)
     val resourceIRIOrDefault =
       resourceIri.getOrElse(ResourceIri.makeNew(projectOrDefault.shortcode).value)
-    val resourceClassIRIOrDefault: SmartIri =
+    val resourceClassIRIOrDefault: ClassIri =
       resourceClassIRI.getOrElse(FileModelUtil.getFileRepresentationClassIri(fileType))
-    val fileValuePropertyIRIOrDefault: SmartIri =
+    val fileValuePropertyIRIOrDefault: PropertyIri =
       valuePropertyIRI.getOrElse(FileModelUtil.getFileRepresentationPropertyIri(fileType))
     val valueContent = FileModelUtil.getFileValueContent(
       fileType = fileType,

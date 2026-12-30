@@ -14,12 +14,11 @@ import java.time.Instant
 
 import dsp.errors.SparqlGenerationException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -35,7 +34,7 @@ class DeleteLinkQuerySpec extends ZIOSpecDefault {
 
   private val testDataNamedGraph        = "http://www.knora.org/data/0001/anything"
   private val testLinkSourceIri         = "http://rdfh.ch/0001/thing1"
-  private val testLinkPropertyIri       = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri
+  private val testLinkPropertyIri       = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing")
   private val testLinkTargetIri         = "http://rdfh.ch/0001/thing2"
   private val testNewLinkValueIri       = ValueIri.unsafeFrom("http://rdfh.ch/0001/thing1/values/newLinkValue")
   private val testCurrentReferenceCount = 1
@@ -45,7 +44,7 @@ class DeleteLinkQuerySpec extends ZIOSpecDefault {
   private val testRequestingUser        = UserIri.unsafeFrom("http://rdfh.ch/users/root")
 
   private def createValidSparqlTemplateLinkUpdate(
-    linkPropertyIri: SmartIri = testLinkPropertyIri,
+    linkPropertyIri: PropertyIri = testLinkPropertyIri,
     linkTargetIri: String = testLinkTargetIri,
     newLinkValueIri: ValueIri = testNewLinkValueIri,
     currentReferenceCount: Int = testCurrentReferenceCount,
@@ -174,7 +173,7 @@ class DeleteLinkQuerySpec extends ZIOSpecDefault {
         )
       },
       test("should produce correct query for different link property") {
-        val differentLinkProperty = "http://www.knora.org/ontology/0803/incunabula#partOf".toSmartIri
+        val differentLinkProperty = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#partOf")
         for {
           query <- DeleteLinkQuery.build(
                      "http://www.knora.org/data/0803/incunabula",

@@ -48,8 +48,8 @@ object ChangeLinkMetadataQuery {
     } yield {
       val dataGraph          = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
       val linkSource         = Iri.unsafeFrom(linkSourceIri.value)
-      val linkProperty       = Iri.unsafeFrom(linkUpdate.linkPropertyIri.toInternalSchema.toIri)
-      val linkValueProperty  = Iri.unsafeFrom(linkUpdate.linkPropertyIri.toInternalSchema.toIri + "Value")
+      val linkProperty       = Iri.unsafeFrom(linkUpdate.linkPropertyIri.value)
+      val linkValueProperty  = Iri.unsafeFrom(linkUpdate.linkPropertyIri.toLinkValueProperty.value)
       val linkTarget         = Iri.unsafeFrom(linkUpdate.linkTargetIri)
       val newLinkValue       = Iri.unsafeFrom(linkUpdate.newLinkValueIri.value)
       val newValueCreator    = Iri.unsafeFrom(linkUpdate.newLinkValueCreator)

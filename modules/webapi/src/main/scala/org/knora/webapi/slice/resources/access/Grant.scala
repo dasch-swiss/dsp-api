@@ -11,13 +11,15 @@ import dsp.errors.BadRequestException
 import dsp.errors.DuplicateValueException
 import dsp.errors.OntologyConstraintException
 import dsp.errors.RequestRejectedException
+import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.model.User
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 
 /**
  * Proof that [[ObjectAccess]] decided for `caller` and the request's level. `target` is the caller's view: values
@@ -30,11 +32,12 @@ final class Grant[+T] private[access] (
   val project: KnoraProject,
   val target: T,
   private[access] val unfiltered: Unfiltered,
+  converter: DefinitionIriConverter,
 ) {
 
   /** Runs an integrity rule of the access package over the unfiltered resource; only its verdict leaves. */
   def verify(rule: Unfiltered => Option[IntegrityViolation]): IO[RequestRejectedException, Unit] =
-    ZIO.foreachDiscard(rule(unfiltered))(violation => ZIO.fail(violation.toException))
+    ZIO.foreachDiscard(rule(unfiltered))(violation => ZIO.fail(violation.toException(converter)))
 }
 
 /** The resource as loaded by `SystemUser`, hidden values included; readable only inside the access package. */
@@ -46,17 +49,22 @@ enum IntegrityViolation {
   case ValueSetMismatch(resource: ResourceIri, property: PropertyIri)
   case DuplicateLink(resource: ResourceIri, property: PropertyIri, target: ResourceIri)
 
-  private[access] def toException: RequestRejectedException = this match {
-    case CardinalityViolated(resource, property) =>
-      OntologyConstraintException(
-        s"The cardinality of property <$property> does not allow this change to resource <$resource>",
-      )
-    case ValueSetMismatch(resource, property) =>
-      BadRequestException(
-        s"The submitted values do not match the values of property <$property> of resource <$resource>",
-      )
-    case DuplicateLink(resource, property, target) =>
-      DuplicateValueException(s"Resource <$resource> already has a link to <$target> via property <$property>")
+  private[access] def toException(converter: DefinitionIriConverter): RequestRejectedException = {
+    def show(property: PropertyIri): String = converter.write(property, ApiV2Complex).value
+    this match {
+      case CardinalityViolated(resource, property) =>
+        OntologyConstraintException(
+          s"The cardinality of property <${show(property)}> does not allow this change to resource <$resource>",
+        )
+      case ValueSetMismatch(resource, property) =>
+        BadRequestException(
+          s"The submitted values do not match the values of property <${show(property)}> of resource <$resource>",
+        )
+      case DuplicateLink(resource, property, target) =>
+        DuplicateValueException(
+          s"Resource <$resource> already has a link to <$target> via property <${show(property)}>",
+        )
+    }
   }
 }
 
@@ -77,4 +85,4 @@ final case class ValuesToReorder private[access] (
 final case class ResourceToUpdate private[access] (resource: ReadResourceV2, permissions: PermissionsChange)
 final case class ResourceToDelete private[access] (resource: ReadResourceV2)
 final case class ResourceToErase private[access] (resource: ReadResourceV2)
-final case class NewResource private[access] (project: KnoraProject, resourceClass: ResourceClassIri)
+final case class NewResource private[access] (project: KnoraProject, resourceClass: ClassIri)

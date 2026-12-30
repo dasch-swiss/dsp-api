@@ -11,9 +11,6 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.IRI
 import org.knora.webapi.TestDataFactory
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
@@ -21,10 +18,11 @@ import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess as Level
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.resources.access.AccessDecision.*
 import org.knora.webapi.slice.resources.access.AccessRequest.*
 
@@ -35,8 +33,6 @@ import org.knora.webapi.slice.resources.access.AccessRequest.*
 @RunWith(classOf[DspZTestJUnitRunner])
 class AccessDecisionSpec extends ZIOSpecDefault {
 
-  private given StringFormatter = TestStringFormatter.instance
-
   private val project: KnoraProject = TestDataFactory.someProject
   private val projectIri: IRI       = project.id.value
   private val otherProject          =
@@ -44,9 +40,9 @@ class AccessDecisionSpec extends ZIOSpecDefault {
 
   private val resourceIri   = ResourceIri.unsafeFrom("http://rdfh.ch/0001/requested-resource")
   private val valueIri      = ValueIri.unsafeFrom("http://rdfh.ch/0001/requested-resource/values/requested-value")
-  private val property      = PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri)
+  private val property      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
   private val resourceClass =
-    ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)
+    ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
 
   private def group(name: String): IRI = s"http://www.knora.org/ontology/knora-admin#$name"
 
@@ -256,7 +252,9 @@ class AccessDecisionSpec extends ZIOSpecDefault {
       )
       val decision            = AccessDecision.decide(creator, request, Some(loaded), isLinkProperty = false)
       val namesRequestProject =
-        AccessDecision.failure(request, decision).exists(_.getMessage.contains("http://rdfh.ch/projects/0002"))
+        AccessDecision
+          .failure(request, decision, TestDefinitionIris.converter)
+          .exists(_.getMessage.contains("http://rdfh.ch/projects/0002"))
       assertTrue(decision == WrongProject, namesRequestProject)
     },
     test("answers a hidden value as a missing one, with the same message") {
@@ -265,18 +263,34 @@ class AccessDecisionSpec extends ZIOSpecDefault {
         val missing  = row.copy(valueLit = None)
         val pair     = List(hidden, missing).filter(r => r.caller == creator || r.caller == member)
         val outcomes =
-          pair.map(r => decideRow(r) -> AccessDecision.failure(r.request, decideRow(r)).map(_.getMessage)).distinct
+          pair
+            .map(r =>
+              decideRow(r) -> AccessDecision
+                .failure(r.request, decideRow(r), TestDefinitionIris.converter)
+                .map(_.getMessage),
+            )
+            .distinct
         assertTrue(outcomes.size <= 1)
       }
     },
     test("never names an IRI that is not in the request") {
-      val iriPattern = "<([^>]+)>".r
+      val iriPattern  = "<([^>]+)>".r
+      val asSubmitted = Map(
+        property.value      -> "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger",
+        resourceClass.value -> "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
+      )
       checkAll(genRow) { row =>
         val loadedCreator = "http://rdfh.ch/users/LOADED-creator"
-        val messages      = AccessDecision.failure(row.request, decideRow(row, loadedCreator)).map(_.getMessage).toList
-        val named         = messages.flatMap(m => iriPattern.findAllMatchIn(m).map(_.group(1)))
-        val noLoadedIri   = messages.forall(!_.contains("LOADED"))
-        val onlyRequested = named.forall(iri => row.request.toString.contains(iri) || iri == project.id.value)
+        val messages      = AccessDecision
+          .failure(row.request, decideRow(row, loadedCreator), TestDefinitionIris.converter)
+          .map(_.getMessage)
+          .toList
+        val named       = messages.flatMap(m => iriPattern.findAllMatchIn(m).map(_.group(1)))
+        val noLoadedIri = messages.forall(!_.contains("LOADED"))
+        val request     = asSubmitted.foldLeft(row.request.toString) { case (r, (iri, submitted)) =>
+          r.replace(iri, submitted)
+        }
+        val onlyRequested = named.forall(iri => request.contains(iri) || iri == project.id.value)
         assertTrue(noLoadedIri, onlyRequested)
       }
     },

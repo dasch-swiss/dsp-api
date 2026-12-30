@@ -12,8 +12,8 @@ import java.util.UUID
 import dsp.errors.ForbiddenException
 import dsp.errors.InconsistentRepositoryDataException
 import dsp.errors.NotFoundException
+import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.util.PermissionUtilADM
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadLinkValueV2
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadOtherValueV2
@@ -23,11 +23,13 @@ import org.knora.webapi.responders.IriLocker
 import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.api.ProjectAdminGrant
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.resources.access.AccessRequest.*
 
 /**
@@ -36,14 +38,25 @@ import org.knora.webapi.slice.resources.access.AccessRequest.*
  * [[AccessDecision.decide]] and only then calls `write` with a [[Grant]]. The order is fixed here; no caller can
  * reorder it, and a write must not use its grant outside the `write` closure, where the lock no longer holds.
  */
-final class ObjectAccess(loader: ObjectLoader, ontologyRepo: SmartIriOntologyRepo, projects: KnoraProjectService) {
+final class ObjectAccess(
+  loader: ObjectLoader,
+  ontologyRepo: OntologyRepo,
+  projects: KnoraProjectService,
+  converter: DefinitionIriConverter,
+) {
 
   def within[T, R](caller: User, apiRequestId: UUID, request: AccessRequest[T])(write: Grant[T] => Task[R]): Task[R] =
     refuseAnonymous(caller) *> (request match {
       case create: CreateResource =>
         decided(caller, create, None, isLinkProperty = false) *>
           write(
-            new Grant(caller, create.project, NewResource(create.project, create.resourceClass), new Unfiltered(None)),
+            new Grant(
+              caller,
+              create.project,
+              NewResource(create.project, create.resourceClass),
+              new Unfiltered(None),
+              converter,
+            ),
           )
       case onResource: ObjectRequest[T] =>
         ObjectAccess.locked(apiRequestId, onResource) {
@@ -69,7 +82,8 @@ final class ObjectAccess(loader: ObjectLoader, ontologyRepo: SmartIriOntologyRep
         _      <- ZIO
                .fail(ForbiddenException("Only a system admin or project admin can erase a resource"))
                .when(loaded.projectADM.id != grant.project.id)
-        result <- write(new Grant(grant.user, grant.project, ResourceToErase(loaded), new Unfiltered(Some(loaded))))
+        result <-
+          write(new Grant(grant.user, grant.project, ResourceToErase(loaded), new Unfiltered(Some(loaded)), converter))
       } yield result
     }
 
@@ -79,7 +93,7 @@ final class ObjectAccess(loader: ObjectLoader, ontologyRepo: SmartIriOntologyRep
    */
   def reorderSlots(grant: Grant[ValuesToReorder], requested: Seq[ValueIri]): Task[List[(ValueIri, Int)]] =
     for {
-      _      <- ZIO.foreachDiscard(ReorderSlots.mismatch(grant.target, requested))(ZIO.fail(_))
+      _      <- ZIO.foreachDiscard(ReorderSlots.mismatch(grant.target, requested, converter))(ZIO.fail(_))
       orders <- loader.valueOrders(grant.target.resource.resourceIri, grant.target.property)
     } yield ReorderSlots.assign(requested, orders)
 
@@ -120,7 +134,7 @@ final class ObjectAccess(loader: ObjectLoader, ontologyRepo: SmartIriOntologyRep
   ): Task[Unit] =
     ZIO
       .attempt(AccessDecision.decide(caller, request, loaded, isLinkProperty))
-      .flatMap(decision => ZIO.foreachDiscard(AccessDecision.failure(request, decision))(ZIO.fail(_)))
+      .flatMap(decision => ZIO.foreachDiscard(AccessDecision.failure(request, decision, converter))(ZIO.fail(_)))
 
   /** Loads with the loader today's write path of the request uses; the flag says whether its property is a link. */
   private def load(request: ObjectRequest[?]): Task[(Option[ReadResourceV2], Boolean)] = request match {
@@ -138,16 +152,21 @@ final class ObjectAccess(loader: ObjectLoader, ontologyRepo: SmartIriOntologyRep
   private def withPropertyValues(resource: ResourceIri, property: PropertyIri) =
     for {
       info     <- findProperty(property)
-      adjusted <- if (info.isLinkValueProp) findProperty(property.fromLinkValuePropToLinkProp) else ZIO.succeed(info)
+      adjusted <- if (info.isLinkValueProp) linkProperty(property).flatMap(findProperty) else ZIO.succeed(info)
       loaded   <- loader.withPropertyValues(resource, adjusted)
     } yield (loaded, info.isLinkValueProp)
 
-  private def findProperty(property: PropertyIri): Task[ReadPropertyInfoV2] =
-    ontologyRepo.findProperty(property).someOrFail(NotFoundException(s"Property not found: <$property>"))
+  private def linkProperty(property: PropertyIri): IO[InconsistentRepositoryDataException, PropertyIri] =
+    ZIO.fromEither(property.toLinkProperty).mapError(InconsistentRepositoryDataException(_))
+
+  private def findProperty(property: PropertyIri): Task[PropertyInfo] =
+    ontologyRepo
+      .findProperty(property)
+      .someOrFail(NotFoundException(s"Property not found: <${converter.write(property, ApiV2Complex)}>"))
 
   private def valueOf(request: ObjectRequest[?], resource: ReadResourceV2): Option[ReadValueV2] = {
     def find(property: PropertyIri, value: ValueIri) =
-      property.toDefinitionIri.toOption.flatMap(resource.values.get).flatMap(_.find(_.valueIri == value))
+      resource.findValues(property).find(_.valueIri == value)
     request match {
       case r: UpdateValue       => find(r.property, r.value)
       case r: ChangeValueRights => find(r.property, r.value)
@@ -177,7 +196,7 @@ final class ObjectAccess(loader: ObjectLoader, ontologyRepo: SmartIriOntologyRep
                    .someOrFail(InconsistentRepositoryDataException("The project of the resource was not found"))
       view    = ObjectAccess.callerView(unfiltered, caller)
       target <- targetOf(request, view, value, caller)
-    } yield new Grant(caller, project, target, new Unfiltered(Some(unfiltered)))
+    } yield new Grant(caller, project, target, new Unfiltered(Some(unfiltered)), converter)
 
   private def permitted(resource: Option[ReadResourceV2]): UIO[ReadResourceV2] =
     ZIO.fromOption(resource).orDieWith(_ => IllegalStateException("permitted without a resource"))
@@ -199,7 +218,7 @@ final class ObjectAccess(loader: ObjectLoader, ontologyRepo: SmartIriOntologyRep
       case _: DeleteValue       => withValue(ValueToDelete(view, _))
       case _: EraseValue        => withValue(ValueToErase(view, _))
       case r: ReorderValues     =>
-        val visible = r.property.toDefinitionIri.fold(_ => Seq.empty, view.findValues).filter(_.deletionInfo.isEmpty)
+        val visible = view.findValues(r.property).filter(_.deletionInfo.isEmpty)
         ZIO.succeed(ValuesToReorder(view, r.property, visible))
       case r: UpdateResource => ZIO.succeed(ResourceToUpdate(view, r.permissions))
       case _: DeleteResource => ZIO.succeed(ResourceToDelete(view))

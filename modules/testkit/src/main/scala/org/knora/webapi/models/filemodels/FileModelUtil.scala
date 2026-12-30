@@ -14,31 +14,34 @@ import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.admin.domain.model.Authorship
 import org.knora.webapi.slice.admin.domain.model.CopyrightHolder
 import org.knora.webapi.slice.admin.domain.model.LicenseIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 
 object FileModelUtil {
   private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
 
-  def getFileRepresentationClassIri(fileType: FileType): SmartIri = fileType match {
-    case FileType.DocumentFile(_, _, _)     => OntologyConstants.KnoraApiV2Complex.DocumentRepresentation.toSmartIri
-    case FileType.StillImageFile(_, _)      => OntologyConstants.KnoraApiV2Complex.StillImageRepresentation.toSmartIri
-    case FileType.StillImageExternalFile(_) => OntologyConstants.KnoraApiV2Complex.StillImageRepresentation.toSmartIri
-    case FileType.StillImageVectorFile      => OntologyConstants.KnoraApiV2Complex.StillImageRepresentation.toSmartIri
-    case FileType.MovingImageFile(_, _)     => OntologyConstants.KnoraApiV2Complex.MovingImageRepresentation.toSmartIri
-    case FileType.TextFile                  => OntologyConstants.KnoraApiV2Complex.TextRepresentation.toSmartIri
-    case FileType.AudioFile                 => OntologyConstants.KnoraApiV2Complex.AudioRepresentation.toSmartIri
-    case FileType.ArchiveFile               => OntologyConstants.KnoraApiV2Complex.ArchiveRepresentation.toSmartIri
+  def getFileRepresentationClassIri(fileType: FileType): ClassIri = fileType match {
+    case FileType.DocumentFile(_, _, _)     => ClassIri.unsafeFrom(OntologyConstants.KnoraBase.DocumentRepresentation)
+    case FileType.StillImageFile(_, _)      => ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StillImageRepresentation)
+    case FileType.StillImageExternalFile(_) => ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StillImageRepresentation)
+    case FileType.StillImageVectorFile      => ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StillImageRepresentation)
+    case FileType.MovingImageFile(_, _)     => ClassIri.unsafeFrom(OntologyConstants.KnoraBase.MovingImageRepresentation)
+    case FileType.TextFile                  => ClassIri.unsafeFrom(OntologyConstants.KnoraBase.TextRepresentation)
+    case FileType.AudioFile                 => ClassIri.unsafeFrom(OntologyConstants.KnoraBase.AudioRepresentation)
+    case FileType.ArchiveFile               => ClassIri.unsafeFrom(OntologyConstants.KnoraBase.ArchiveRepresentation)
   }
 
-  def getFileRepresentationPropertyIri(fileType: FileType): SmartIri = fileType match {
-    case FileType.DocumentFile(_, _, _)     => OntologyConstants.KnoraApiV2Complex.HasDocumentFileValue.toSmartIri
-    case FileType.StillImageFile(_, _)      => OntologyConstants.KnoraApiV2Complex.HasStillImageFileValue.toSmartIri
-    case FileType.StillImageExternalFile(_) => OntologyConstants.KnoraApiV2Complex.HasStillImageFileValue.toSmartIri
-    case FileType.StillImageVectorFile      => OntologyConstants.KnoraApiV2Complex.HasStillImageFileValue.toSmartIri
-    case FileType.MovingImageFile(_, _)     => OntologyConstants.KnoraApiV2Complex.HasMovingImageFileValue.toSmartIri
-    case FileType.TextFile                  => OntologyConstants.KnoraApiV2Complex.HasTextFileValue.toSmartIri
-    case FileType.AudioFile                 => OntologyConstants.KnoraApiV2Complex.HasAudioFileValue.toSmartIri
-    case FileType.ArchiveFile               => OntologyConstants.KnoraApiV2Complex.HasArchiveFileValue.toSmartIri
+  def getFileRepresentationPropertyIri(fileType: FileType): PropertyIri = fileType match {
+    case FileType.DocumentFile(_, _, _)     => PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasDocumentFileValue)
+    case FileType.StillImageFile(_, _)      => PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasStillImageFileValue)
+    case FileType.StillImageExternalFile(_) =>
+      PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasStillImageFileValue)
+    case FileType.StillImageVectorFile  => PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasStillImageFileValue)
+    case FileType.MovingImageFile(_, _) => PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasMovingImageFileValue)
+    case FileType.TextFile              => PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasTextFileValue)
+    case FileType.AudioFile             => PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasAudioFileValue)
+    case FileType.ArchiveFile           => PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.HasArchiveFileValue)
   }
 
   def getFileValuePropertyName(fileType: FileType): String = fileType match {

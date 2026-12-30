@@ -7,9 +7,10 @@ package org.knora.webapi.slice.resources.access
 
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadLinkValueV2
 import org.knora.webapi.slice.common.ResourceIri
@@ -31,7 +32,7 @@ object LinkValueWrites {
    */
   def increment(
     grant: Grant[?],
-    linkProperty: SmartIri,
+    linkProperty: PropertyIri,
     target: ResourceIri,
     creator: IRI,
     permissions: String,
@@ -57,7 +58,7 @@ object LinkValueWrites {
    */
   def changeMetadata(
     grant: Grant[?],
-    linkProperty: SmartIri,
+    linkProperty: PropertyIri,
     target: ResourceIri,
     creator: IRI,
     permissions: String,
@@ -76,7 +77,7 @@ object LinkValueWrites {
    */
   def decrement(
     grant: Grant[?],
-    linkProperty: SmartIri,
+    linkProperty: PropertyIri,
     target: ResourceIri,
     creator: IRI,
     permissions: String,
@@ -86,7 +87,7 @@ object LinkValueWrites {
       newLinkValueIri.map(linkUpdate(Some(current), Reference.Removed, linkProperty, target, creator, permissions, _)),
     )
 
-  private enum Reference(val delta: Int) {
+  private enum Reference(val delta: Int) derives CanEqual {
     case Added   extends Reference(1)
     case Kept    extends Reference(0)
     case Removed extends Reference(-1)
@@ -99,7 +100,7 @@ object LinkValueWrites {
   private def linkUpdate(
     current: Option[ReadLinkValueV2],
     reference: Reference,
-    linkProperty: SmartIri,
+    linkProperty: PropertyIri,
     target: ResourceIri,
     creator: IRI,
     permissions: String,
@@ -123,7 +124,7 @@ object LinkValueWrites {
     )
   }
 
-  private def existing(grant: Grant[?], linkProperty: SmartIri, target: ResourceIri): Task[ReadLinkValueV2] =
+  private def existing(grant: Grant[?], linkProperty: PropertyIri, target: ResourceIri): Task[ReadLinkValueV2] =
     ZIO
       .fromOption(currentLinkValue(grant, linkProperty, target))
       .orDieWith(_ =>
@@ -132,11 +133,10 @@ object LinkValueWrites {
         ),
       )
 
-  private def currentLinkValue(grant: Grant[?], linkProperty: SmartIri, target: ResourceIri) =
+  private def currentLinkValue(grant: Grant[?], linkProperty: PropertyIri, target: ResourceIri) =
     for {
-      resource          <- grant.unfiltered.resource
-      linkValueProperty <- PropertyIri.from(linkProperty.fromLinkPropToLinkValueProp.toString).toOption
-      linkValue         <- currentLinkValueOf(resource, linkValueProperty, target)
+      resource  <- grant.unfiltered.resource
+      linkValue <- currentLinkValueOf(resource, linkProperty.toLinkValueProperty, target)
     } yield linkValue
 
   private[access] def currentLinkValueOf(

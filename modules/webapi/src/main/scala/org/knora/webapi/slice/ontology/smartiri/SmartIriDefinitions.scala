@@ -8,7 +8,6 @@ import scala.collection.mutable
 import scala.language.strictEquality
 
 import dsp.errors.InconsistentRepositoryDataException
-import org.knora.webapi.ApiV2Schema
 import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.store.triplestoremessages.BooleanLiteralV2
@@ -28,10 +27,6 @@ import org.knora.webapi.slice.common.iri.DefinitionIri
 import org.knora.webapi.slice.common.iri.DefinitionRef
 import org.knora.webapi.slice.common.iri.ExternalIri
 import org.knora.webapi.slice.common.iri.PropertyRef
-import org.knora.webapi.slice.ontology.api.ApiClass
-import org.knora.webapi.slice.ontology.api.ApiIriObject
-import org.knora.webapi.slice.ontology.api.ApiPredicate
-import org.knora.webapi.slice.ontology.api.ApiProperty
 import org.knora.webapi.slice.ontology.domain.model.ClassInfo
 import org.knora.webapi.slice.ontology.domain.model.IriObject
 import org.knora.webapi.slice.ontology.domain.model.Ontology
@@ -101,36 +96,6 @@ final class SmartIriDefinitions(bridge: SmartIriBridge) {
     isStandoffInternalReferenceProperty = info.isStandoffInternalReferenceProperty,
   )
 
-  def apiClass(definition: ApiClass, schema: ApiV2Schema): ReadClassInfoV2 = ReadClassInfoV2(
-    entityInfoContent = ClassInfoContentV2(
-      classIri = iri(definition.iri),
-      predicates = definition.predicates.map(apiPredicate),
-      directCardinalities = byIri(definition.directCardinalities),
-      subClassOf = definition.subClassOf.map(iri),
-      ontologySchema = schema,
-    ),
-    allBaseClasses = definition.allBaseClasses.map(iri),
-    isResourceClass = definition.isResourceClass,
-    isStandoffClass = definition.isStandoffClass,
-    isValueClass = definition.isValueClass,
-    canBeInstantiated = definition.canBeInstantiated,
-    inheritedCardinalities = byIri(definition.inheritedCardinalities),
-  )
-
-  def apiProperty(definition: ApiProperty, schema: ApiV2Schema): ReadPropertyInfoV2 = ReadPropertyInfoV2(
-    entityInfoContent = PropertyInfoContentV2(
-      propertyIri = iri(definition.iri),
-      predicates = definition.predicates.map(apiPredicate),
-      subPropertyOf = definition.subPropertyOf.map(iri),
-      ontologySchema = schema,
-    ),
-    isResourceProp = definition.isResourceProp,
-    isEditable = definition.isEditable,
-    isLinkProp = definition.isLinkProp,
-    isLinkValueProp = definition.isLinkValueProp,
-    isFileValueProp = definition.isFileValueProp,
-  )
-
   private def byIri[K <: DefinitionRef | ApiRef, V](map: Map[K, V]): Map[SmartIri, V] =
     map.map((key, value) => iri(key) -> value)
 
@@ -142,15 +107,4 @@ final class SmartIriDefinitions(bridge: SmartIriBridge) {
       }
       iri(predicateIri) -> PredicateInfoV2(iri(predicateIri), objects)
     }
-
-  private def apiPredicate(
-    predicateIri: ApiRef,
-    predicate: ApiPredicate,
-  ): (SmartIri, PredicateInfoV2) = {
-    val objects = predicate.objects.map[OntologyLiteralV2] {
-      case ApiIriObject(objectIri)                       => SmartIriLiteralV2(iri(objectIri))
-      case literal: (StringLiteralV2 | BooleanLiteralV2) => literal
-    }
-    iri(predicateIri) -> PredicateInfoV2(iri(predicateIri), objects)
-  }
 }

@@ -13,8 +13,6 @@ import zio.ZIO
 import zio.ZLayer
 
 import dsp.errors.*
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.v2.responder.KnoraResponseV2
 import org.knora.webapi.responders.v2.ValuesResponderV2
 import org.knora.webapi.slice.admin.domain.model.User
@@ -23,12 +21,12 @@ import org.knora.webapi.slice.api.v2.StoredXmlServing
 import org.knora.webapi.slice.api.v2.ValueUuid
 import org.knora.webapi.slice.api.v2.VersionDate
 import org.knora.webapi.slice.common.ApiComplexV2JsonLdRequestParser
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.FormatOptions
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.RenderedResponse
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 
 final class ValuesRestService(
@@ -38,7 +36,8 @@ final class ValuesRestService(
   renderer: KnoraResponseRenderer,
   knoraProjectService: KnoraProjectService,
   storedXmlServing: StoredXmlServing,
-)(implicit private val stringFormatter: StringFormatter) {
+  requestIris: RequestIris,
+) {
 
   def getValue(user: User)(
     resourceIri: String,
@@ -105,8 +104,7 @@ final class ValuesRestService(
   private def validateReorderRequest(request: ReorderValuesRequest) =
     for {
       property <- ZIO
-                    .attempt(request.propertyIri.toSmartIri)
-                    .flatMap(iri => ZIO.fromEither(PropertyIri.fromApiV2Complex(iri)))
+                    .fromEither(requestIris.complexProperty(request.propertyIri))
                     .mapError(_ => BadRequestException(s"Invalid property IRI: <${request.propertyIri}>"))
       _ <- ZIO.when(request.orderedValueIris.isEmpty)(
              ZIO.fail(BadRequestException("Value list must not be empty.")),

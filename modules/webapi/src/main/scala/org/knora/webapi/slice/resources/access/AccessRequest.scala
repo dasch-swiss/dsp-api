@@ -6,10 +6,10 @@
 package org.knora.webapi.slice.resources.access
 
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 /**
  * What a v2 resource or value write asks [[ObjectAccess]] for. The case fixes the permission level the gate requires,
@@ -66,12 +66,11 @@ object AccessRequest {
   final case class DeleteResource(resource: ResourceIri) extends ObjectRequest[ResourceToDelete]
 
   /** The project's create permission for the class. */
-  final case class CreateResource(project: KnoraProject, resourceClass: ResourceClassIri)
-      extends AccessRequest[NewResource]
+  final case class CreateResource(project: KnoraProject, resourceClass: ClassIri) extends AccessRequest[NewResource]
 }
 
 /** The permissions an update submits; a literal's syntax is validated before the gate. */
-enum PermissionsChange {
+enum PermissionsChange derives CanEqual {
   case Unchanged
   case To(literal: String)
 }

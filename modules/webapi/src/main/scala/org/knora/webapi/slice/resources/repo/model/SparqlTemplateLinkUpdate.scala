@@ -6,8 +6,8 @@
 package org.knora.webapi.slice.resources.repo.model
 
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 /**
  * Contains instructions for updating direct links and `knora-base:LinkValue`
@@ -34,7 +34,7 @@ import org.knora.webapi.slice.common.ValueIri
  *                                the new `LinkValue`.
  */
 case class SparqlTemplateLinkUpdate(
-  linkPropertyIri: SmartIri,
+  linkPropertyIri: PropertyIri,
   directLinkExists: Boolean,
   insertDirectLink: Boolean,
   deleteDirectLink: Boolean,

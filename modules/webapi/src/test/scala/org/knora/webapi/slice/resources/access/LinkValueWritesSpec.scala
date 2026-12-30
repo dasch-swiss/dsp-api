@@ -11,27 +11,23 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.resources.access.AccessFixtures.*
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class LinkValueWritesSpec extends ZIOSpecDefault {
 
-  private given StringFormatter = TestStringFormatter.instance
-
-  private val linkProperty = hasOtherThing.value.toSmartIri
+  private val linkProperty = hasOtherThing
   private val target       = ResourceIri.unsafeFrom("http://rdfh.ch/0001/link-target")
   private val newIri       = ValueIri.unsafeFrom(s"${resourceIri.value}/values/new-version")
   private val creator      = "http://rdfh.ch/users/creator"
 
   private def grantOn(linkValues: ReadValueV2*) = {
     val loaded = resource(Map(hasOtherThingValue -> linkValues))
-    new Grant(member, TestDataFactory.someProject, (), new Unfiltered(Some(loaded)))
+    new Grant(member, TestDataFactory.someProject, (), new Unfiltered(Some(loaded)), TestDefinitionIris.converter)
   }
 
   private def decrement(grant: Grant[?]) =

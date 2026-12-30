@@ -23,8 +23,6 @@ import org.knora.webapi.*
 import org.knora.webapi.messages.Crs
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionYear
@@ -36,12 +34,13 @@ import org.knora.webapi.models.filemodels.FileModelUtil
 import org.knora.webapi.models.filemodels.FileType
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.admin.domain.model.User
-import org.knora.webapi.slice.common.KnoraIris.*
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.iri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.search.TestQueryIris
 import org.knora.webapi.slice.search.repo.GetResourceWithSpecifiedPropertiesGravsearchQuery
@@ -64,7 +63,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     ResourceIri.unsafeFrom("http://rdfh.ch/0001/freetest-with-a-property-from-anything-ontology")
   private val aThingPictureIri     = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing-picture")
   private val sierraIri            = ResourceIri.unsafeFrom("http://rdfh.ch/0001/0C-0L1kORryKzJAJxxRyRQ")
-  private val thingPictureClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#ThingPicture"
+  private val thingPictureClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#ThingPicture")
 
   private val mimeTypeTIFF = "image/tiff"
   private val mimeTypeJP2  = "image/jp2"
@@ -119,7 +118,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
   private val stillImageFileValueIri                     = new MutableTestIri
 
   private val geolocationPropertyIri =
-    "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeolocation".toSmartIri
+    PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasGeolocation")
 
   private var linkValueUUID = randomUUID
 
@@ -198,13 +197,14 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
   private def getResourceWithValues(
     resourceIri: IRI,
-    propertyIrisForGravsearch: Seq[SmartIri],
+    propertyIrisForGravsearch: Seq[PropertyIri],
     requestingUser: User,
   ): ZIO[SearchResponderV2, Throwable, ReadResourceV2] = {
     val gravsearchQuery: String =
       GetResourceWithSpecifiedPropertiesGravsearchQuery.build(
         resourceIri = ResourceIri.unsafeFrom(resourceIri),
-        propertyIris = propertyIrisForGravsearch.map(PropertyIri.unsafeFrom),
+        propertyIris = propertyIrisForGravsearch,
+        converter = TestQueryIris.converter,
       )
     for {
       query        <- ZIO.attempt(TestQueryIris.parseQuery(gravsearchQuery))
@@ -214,10 +214,10 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     } yield result
   }
 
-  private def valuesOf(resource: ReadResourceV2, propertyIri: SmartIri): Seq[ReadValueV2] =
-    PropertyIri.unsafeFrom(propertyIri).toDefinitionIri.fold(msg => throw AssertionException(msg), resource.findValues)
+  private def valuesOf(resource: ReadResourceV2, propertyIri: PropertyIri): Seq[ReadValueV2] =
+    resource.findValues(propertyIri)
 
-  private def getValuesFromResource(resource: ReadResourceV2, propertyIriInResult: SmartIri): Seq[ReadValueV2] =
+  private def getValuesFromResource(resource: ReadResourceV2, propertyIriInResult: PropertyIri): Seq[ReadValueV2] =
     valuesOf(resource, propertyIriInResult) match {
       case Seq() =>
         throw AssertionException(s"Resource <${resource.resourceIri}> does not have property <$propertyIriInResult>")
@@ -226,7 +226,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
   private def getValueFromResource(
     resource: ReadResourceV2,
-    propertyIriInResult: SmartIri,
+    propertyIriInResult: PropertyIri,
     expectedValueIri: ValueIri,
   ): ReadValueV2 = {
     val propertyValues: Seq[ReadValueV2] =
@@ -338,8 +338,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
   private def getValue(
     resourceIri: ResourceIri,
     maybePreviousLastModDate: Option[Instant],
-    propertyIriForGravsearch: SmartIri,
-    propertyIriInResult: SmartIri,
+    propertyIriForGravsearch: PropertyIri,
+    propertyIriInResult: PropertyIri,
     expectedValueIri: ValueIri,
     requestingUser: User,
     checkLastModDateChanged: Boolean = true,
@@ -393,14 +393,11 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
   }
 
   object Anything {
-    val ontologyIri = anythingOntologyIri.asComplex
-    // classes
-    val thingClass = ontologyIri.makeClass("Thing")
-
-    // properties
-    val hasInteger                      = ontologyIri.makeProperty("hasInteger")
-    val hasIntegerUsedByOtherOntologies = ontologyIri.makeProperty("hasIntegerUsedByOtherOntologies")
-    val hasRegionPreview                = ontologyIri.makeProperty("hasRegionPreview")
+    val thingClass                      = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
+    val hasInteger                      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
+    val hasIntegerUsedByOtherOntologies =
+      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasIntegerUsedByOtherOntologies")
+    val hasRegionPreview = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasRegionPreview")
   }
 
   private val integerValueSuite = {
@@ -415,11 +412,11 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     suite("Integer Values")(
       test("create an integer value") {
         val resourceIri  = aThingIri
-        val propertyIri  = Anything.hasInteger.smartIri
+        val propertyIri  = Anything.hasInteger
         val intValue     = 4
         val createParams = CreateValueV2(
           resourceIri,
-          Anything.thingClass.smartIri,
+          Anything.thingClass,
           propertyIri,
           IntegerValueContentV2(intValue),
         )
@@ -442,7 +439,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("update an integer value") {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val intValue    = 5
 
         for {
@@ -459,7 +456,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           // Update the value.
           updateParams = UpdateValueContentV2(
                            resourceIri = resourceIri,
-                           resourceClassIri = Anything.thingClass.smartIri,
+                           resourceClassIri = Anything.thingClass,
                            propertyIri = propertyIri,
                            valueIri = intValueIri.asValueIri,
                            valueContent = IntegerValueContentV2(intValue),
@@ -491,12 +488,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("create an integer value that belongs to a property of another ontology") {
         val resourceIri = freetestWithAPropertyFromAnythingOntologyIri
-        val propertyIri = Anything.hasIntegerUsedByOtherOntologies.smartIri
+        val propertyIri = Anything.hasIntegerUsedByOtherOntologies
         // Create the value.
         val intValue     = 40
         val createParams = CreateValueV2(
           resourceIri,
-          "http://0.0.0.0:3333/ontology/0001/freetest/v2#FreetestWithAPropertyFromAnythingOntology".toSmartIri,
+          ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/freetest#FreetestWithAPropertyFromAnythingOntology"),
           propertyIri,
           IntegerValueContentV2(intValue),
         )
@@ -518,12 +515,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("update an integer value that belongs to a property of another ontology") {
         val resourceIri   = freetestWithAPropertyFromAnythingOntologyIri
-        val propertyIri   = Anything.hasIntegerUsedByOtherOntologies.smartIri
+        val propertyIri   = Anything.hasIntegerUsedByOtherOntologies
         val intValue: Int = 50
 
         val updateParams = UpdateValueContentV2(
           resourceIri,
-          "http://0.0.0.0:3333/ontology/0001/freetest/v2#FreetestWithAPropertyFromAnythingOntology".toSmartIri,
+          ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/freetest#FreetestWithAPropertyFromAnythingOntology"),
           propertyIri,
           intValueIriForFreetest.asValueIri,
           IntegerValueContentV2(intValue),
@@ -566,15 +563,14 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       test("delete an integer value that belongs to a property of another ontology") {
         val resourceIri      = freetestWithAPropertyFromAnythingOntologyIri
         val propertyIri      = Anything.hasIntegerUsedByOtherOntologies
-        val resourceClassIri = ResourceClassIri.unsafeFrom(
-          "http://0.0.0.0:3333/ontology/0001/freetest/v2#FreetestWithAPropertyFromAnythingOntology".toSmartIri,
-        )
+        val resourceClassIri =
+          ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/freetest#FreetestWithAPropertyFromAnythingOntology")
         val deleteParams = DeleteValueV2(
           resourceIri,
           resourceClassIri,
           propertyIri,
           intValueIriForFreetest.asValueIri,
-          KA.IntValue.toSmartIri,
+          KnownIris.KnoraBase.IntValue,
           Some("this value was incorrect"),
           apiRequestId = randomUUID,
         )
@@ -591,13 +587,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("update an integer value, adding a comment") {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val comment     = "Added a comment"
 
         val intValue     = 5
         val updateParams = UpdateValueContentV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
           valueContent = IntegerValueContentV2(intValue, Some(comment)),
@@ -641,13 +637,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("update an integer value with a comment, changing only the comment") {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val comment     = "An updated comment"
 
         val intValue          = 5
         val updateValueParams = UpdateValueContentV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
           valueContent = IntegerValueContentV2(intValue, Some(comment)),
@@ -690,12 +686,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("create an integer value with a comment") {
         val resourceIri       = aThingIri
-        val propertyIri       = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
+        val propertyIri       = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
         val intValue          = 8
         val comment           = "Initial comment"
         val createValueParams = CreateValueV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueContent = IntegerValueContentV2(
             valueHasInteger = intValue,
@@ -722,7 +718,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("create an integer value with custom permissions") {
         val resourceIri = aThingIri
-        val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
+        val propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
         val intValue    = 1
         val permissions = "CR knora-admin:Creator|V http://rdfh.ch/groups/0001/thing-searcher"
 
@@ -732,7 +728,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                                    _.createValueV2(
                                      CreateValueV2(
                                        resourceIri = resourceIri,
-                                       resourceClassIri = Anything.thingClass.smartIri,
+                                       resourceClassIri = Anything.thingClass,
                                        propertyIri = propertyIri,
                                        valueContent = IntegerValueContentV2(
                                          valueHasInteger = intValue,
@@ -763,8 +759,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       test("let a project admin create a value with custom permissions above the defaults") {
         val createValueParams = CreateValueV2(
           resourceIri = aThingIri,
-          resourceClassIri = Anything.thingClass.smartIri,
-          propertyIri = Anything.hasInteger.smartIri,
+          resourceClassIri = Anything.thingClass,
+          propertyIri = Anything.hasInteger,
           valueContent = IntegerValueContentV2(2),
           permissions = Some("CR knora-admin:ProjectMember"),
         )
@@ -772,13 +768,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("not create an integer value with syntactically invalid custom permissions") {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val intValue    = 1024
         val permissions = "M knora-admin:Creator,V knora-admin:KnownUser"
 
         val createValueParams = CreateValueV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueContent = IntegerValueContentV2(
             valueHasInteger = intValue,
@@ -792,12 +788,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("not create an integer value with custom permissions referring to a nonexistent group") {
         val resourceIri       = aThingIri
-        val propertyIri       = Anything.hasInteger.smartIri
+        val propertyIri       = Anything.hasInteger
         val intValue          = 1024
         val permissions       = "M knora-admin:Creator|V http://rdfh.ch/groups/0001/nonexistent-group"
         val createValueParams = CreateValueV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueContent = IntegerValueContentV2(intValue),
           permissions = Some(permissions),
@@ -810,13 +806,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       test("create an integer value with custom UUID and creation date") {
         // Add the value.
         val resourceIri       = aThingIri
-        val propertyIri       = Anything.hasInteger.smartIri
+        val propertyIri       = Anything.hasInteger
         val intValue          = 987
         val valueUUID         = randomUUID
         val valueCreationDate = Instant.now
         val createValueParams = CreateValueV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueContent = IntegerValueContentV2(intValue),
           valueUUID = Some(valueUUID),
@@ -845,13 +841,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         "not update an integer value with a custom creation date that is earlier than the date of the current version",
       ) {
         val resourceIri       = aThingIri
-        val propertyIri       = Anything.hasInteger.smartIri
+        val propertyIri       = Anything.hasInteger
         val intValue          = 989
         val valueCreationDate = Instant.parse("2019-11-29T10:00:00Z")
 
         val updateValueParams = UpdateValueContentV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueForRsyncIri.asValueIri,
           valueContent = IntegerValueContentV2(intValue),
@@ -863,7 +859,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("update an integer value with a custom creation date") {
         val resourceIri       = aThingIri
-        val propertyIri       = Anything.hasInteger.smartIri
+        val propertyIri       = Anything.hasInteger
         val intValue          = 988
         val valueCreationDate = Instant.now
 
@@ -875,7 +871,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
               _.updateValueV2(
                 UpdateValueContentV2(
                   resourceIri = resourceIri,
-                  resourceClassIri = Anything.thingClass.smartIri,
+                  resourceClassIri = Anything.thingClass,
                   propertyIri = propertyIri,
                   valueIri = intValueForRsyncIri.asValueIri,
                   valueContent = IntegerValueContentV2(
@@ -904,17 +900,17 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("update an integer value with a custom new version IRI") {
         val resourceIri        = aThingIri
-        val propertyIri        = Anything.hasInteger.smartIri
+        val propertyIri        = Anything.hasInteger
         val intValue           = 1000
         val newValueVersionIri = ValueIri.makeNew(resourceIri)
 
         val updateParams = UpdateValueContentV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueForRsyncIri.asValueIri,
           valueContent = IntegerValueContentV2(intValue),
-          newValueVersionIri = Some(newValueVersionIri.value.toSmartIri),
+          newValueVersionIri = Some(newValueVersionIri),
         )
 
         for {
@@ -938,12 +934,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("not create a value if the user does not have modify permission on the resource") {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val intValue    = 5
 
         val createParams = CreateValueV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueContent = IntegerValueContentV2(intValue),
         )
@@ -953,12 +949,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("not update an integer value if an outdated value IRI is given") {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val intValue    = 3
 
         val updateParams = UpdateValueContentV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = firstIntValueVersionIri.asValueIri,
           valueContent = IntegerValueContentV2(intValue),
@@ -968,12 +964,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("not update an integer value if the user does not have modify permission on the value") {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val intValue    = 9
 
         val updateParams = UpdateValueContentV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
           valueContent = IntegerValueContentV2(intValue),
@@ -983,13 +979,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("update an integer value with custom permissions") {
         val resourceIri = aThingIri
-        val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
+        val propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
         val permissions = "CR knora-admin:Creator|V knora-admin:ProjectMember"
         val intValue    = 6
 
         val updateParams = UpdateValueContentV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
           valueContent = IntegerValueContentV2(
@@ -1019,13 +1015,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         "not update an integer value with custom permissions if the requesting user does not have Permission.ObjectAccess.ChangeRights on the value",
       ) {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val permissions = "CR knora-admin:Creator"
         val intValue    = 10
 
         val updateParams = UpdateValueContentV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
           valueContent = IntegerValueContentV2(
@@ -1038,13 +1034,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("not update an integer value with syntactically invalid custom permissions") {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val permissions = "M knora-admin:Creator,V knora-admin:KnownUser"
         val intValue    = 7
 
         val updateParams = UpdateValueContentV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
           valueContent = IntegerValueContentV2(
@@ -1057,13 +1053,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("not update an integer value with custom permissions referring to a nonexistent group") {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val permissions = "M knora-admin:Creator|V http://rdfh.ch/groups/0001/nonexistent-group"
         val intValue    = 8
 
         val updateParams = UpdateValueContentV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
           valueContent = IntegerValueContentV2(
@@ -1076,15 +1072,15 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("update an integer value, changing only its permissions") {
         val resourceIri = aThingIri
-        val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri
+        val propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
         val permissions = "CR knora-admin:Creator|V knora-admin:KnownUser"
 
         val updatePermissionParams = UpdateValuePermissionsV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
-          valueType = KA.IntValue.toSmartIri,
+          valueType = KnownIris.KnoraBase.IntValue,
           permissions = permissions,
         )
         for {
@@ -1117,15 +1113,15 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         "not update an integer value, changing only its permissions, if the requesting user does not have Permission.ObjectAccess.ChangeRights on the value",
       ) {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val permissions = "CR knora-admin:Creator"
 
         val updatePermissionsParams = UpdateValuePermissionsV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
-          valueType = KA.IntValue.toSmartIri,
+          valueType = KnownIris.KnoraBase.IntValue,
           permissions = permissions,
         )
         valuesResponder(_.updateValueV2(updatePermissionsParams, anythingUser2, randomUUID)).exit
@@ -1135,15 +1131,15 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         "not update an integer value, changing only its permissions, with syntactically invalid custom permissions",
       ) {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val permissions = "M knora-admin:Creator,V knora-admin:KnownUser"
 
         val updatePermissionParams = UpdateValuePermissionsV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
-          valueType = KA.IntValue.toSmartIri,
+          valueType = KnownIris.KnoraBase.IntValue,
           permissions = permissions,
         )
         valuesResponder(_.updateValueV2(updatePermissionParams, anythingUser1, randomUUID)).exit
@@ -1153,15 +1149,15 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         "not update an integer value, changing only its permissions, with permissions referring to a nonexistent group",
       ) {
         val resourceIri = aThingIri
-        val propertyIri = Anything.hasInteger.smartIri
+        val propertyIri = Anything.hasInteger
         val permissions = "M knora-admin:Creator|V http://rdfh.ch/groups/0001/nonexistent-group"
 
         val updatePermissionsParams = UpdateValuePermissionsV2(
           resourceIri = resourceIri,
-          resourceClassIri = Anything.thingClass.smartIri,
+          resourceClassIri = Anything.thingClass,
           propertyIri = propertyIri,
           valueIri = intValueIri.asValueIri,
-          valueType = KA.IntValue.toSmartIri,
+          valueType = KnownIris.KnoraBase.IntValue,
           permissions = permissions,
         )
         valuesResponder(_.updateValueV2(updatePermissionsParams, anythingUser1, randomUUID)).exit
@@ -1169,14 +1165,14 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("not delete an integer value if the requesting user does not have DeletePermission on the value") {
         val resourceIri      = aThingIri
-        val propertyIri      = PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri)
-        val resourceClassIri = ResourceClassIri.unsafeFrom(Anything.thingClass.smartIri)
+        val propertyIri      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
+        val resourceClassIri = Anything.thingClass
         val deleteParams     = DeleteValueV2(
           resourceIri,
           resourceClassIri,
           propertyIri,
           intValueIri.asValueIri,
-          valueTypeIri = KA.IntValue.toSmartIri,
+          valueTypeIri = KnownIris.KnoraBase.IntValue,
           deleteComment = Some("this value was incorrect"),
           apiRequestId = randomUUID,
         )
@@ -1185,14 +1181,14 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("delete an integer value") {
         val resourceIri      = aThingIri
-        val propertyIri      = PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri)
-        val resourceClassIri = ResourceClassIri.unsafeFrom(Anything.thingClass.smartIri)
+        val propertyIri      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
+        val resourceClassIri = Anything.thingClass
         val deleteParams     = DeleteValueV2(
           resourceIri,
           resourceClassIri,
           propertyIri,
           intValueIri.asValueIri,
-          valueTypeIri = KA.IntValue.toSmartIri,
+          valueTypeIri = KnownIris.KnoraBase.IntValue,
           deleteComment = Some("this value was incorrect"),
           apiRequestId = randomUUID,
         )
@@ -1209,8 +1205,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       },
       test("delete an integer value, specifying a custom delete date") {
         val resourceIri         = aThingIri
-        val propertyIri         = PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri)
-        val resourceClassIri    = ResourceClassIri.unsafeFrom(Anything.thingClass.smartIri)
+        val propertyIri         = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
+        val resourceClassIri    = Anything.thingClass
         val deleteDate: Instant = Instant.now
         val deleteComment       = Some("this value was incorrect")
 
@@ -1219,7 +1215,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           resourceClassIri,
           propertyIri,
           ValueIri.unsafeFrom(intValueForRsyncIri.get),
-          valueTypeIri = KA.IntValue.toSmartIri,
+          valueTypeIri = KnownIris.KnoraBase.IntValue,
           deleteComment = deleteComment,
           deleteDate = Some(deleteDate),
           apiRequestId = randomUUID,
@@ -1249,8 +1245,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
     def createPreviewParams(target: ResourceIri) = CreateValueV2(
       resourceIri = aThingIri,
-      resourceClassIri = Anything.thingClass.smartIri,
-      propertyIri = Anything.hasRegionPreview.smartIri,
+      resourceClassIri = Anything.thingClass,
+      propertyIri = Anything.hasRegionPreview,
       valueContent = RegionPreviewValueContentV2(target),
     )
 
@@ -1272,7 +1268,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
           .map(err => assert(err)(failsWithA[BadRequestException]))
       },
       test("create a region preview value") {
-        val propertyIri = Anything.hasRegionPreview.smartIri
+        val propertyIri = Anything.hasRegionPreview
         for {
           maybeResourceLastModDate <- getResourceLastModificationDate(aThingIri, anythingUser1)
           createValueResponse      <-
@@ -1292,8 +1288,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       test("reject re-pointing a region preview to a non-Region target (update path)") {
         val updateParams = UpdateValueContentV2(
           resourceIri = aThingIri,
-          resourceClassIri = Anything.thingClass.smartIri,
-          propertyIri = Anything.hasRegionPreview.smartIri,
+          resourceClassIri = Anything.thingClass,
+          propertyIri = Anything.hasRegionPreview,
           valueIri = regionPreviewValueIri.asValueIri,
           valueContent = RegionPreviewValueContentV2(aThingIri),
         )
@@ -1316,10 +1312,10 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     regionPreviewValueSuite,
     test("create a text value without standoff") {
       val valueHasString = "Comment 1a"
-      val propertyIri    = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri
+      val propertyIri    = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment")
       val createParams   = CreateValueV2(
         resourceIri = zeitgloeckleinIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
           maybeValueHasString = Some(valueHasString),
@@ -1345,10 +1341,10 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     test("create a text value with a comment") {
       val valueHasString  = "this is a text value that has a comment"
       val valueHasComment = "this is a comment"
-      val propertyIri     = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri
+      val propertyIri     = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment")
       val createParams    = CreateValueV2(
         resourceIri = zeitgloeckleinIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
           maybeValueHasString = Some(valueHasString),
@@ -1376,10 +1372,10 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("create a text value with standoff") {
       val valueHasString = "Comment 1aa"
-      val propertyIri    = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri
+      val propertyIri    = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment")
       val createParams   = CreateValueV2(
         resourceIri = zeitgloeckleinIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
           maybeValueHasString = Some(valueHasString),
@@ -1412,12 +1408,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("create a decimal value") {
       val resourceIri     = aThingIri
-      val propertyIri     = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDecimal".toSmartIri
+      val propertyIri     = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasDecimal")
       val valueHasDecimal = BigDecimal("4.3")
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = DecimalValueContentV2(
           valueHasDecimal = valueHasDecimal,
@@ -1440,12 +1436,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("create a time value") {
       val resourceIri       = aThingIri
-      val propertyIri       = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasTimeStamp".toSmartIri
+      val propertyIri       = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasTimeStamp")
       val valueHasTimeStamp = Instant.parse("2019-08-28T15:59:12.725007Z")
 
       val createValue = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = TimeValueContentV2(
           valueHasTimeStamp = valueHasTimeStamp,
@@ -1468,7 +1464,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("create a date value") {
       val resourceIri = aThingIri
-      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasDate")
 
       val submittedValueContent = DateValueContentV2(
         valueHasCalendar = CalendarNameGregorian,
@@ -1479,7 +1475,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       )
       val createValuParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = submittedValueContent,
       )
@@ -1507,11 +1503,11 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("create a boolean value") {
       val resourceIri       = aThingIri
-      val propertyIri       = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasBoolean".toSmartIri
+      val propertyIri       = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasBoolean")
       val valueHasBoolean   = true
       val createValueParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = BooleanValueContentV2(
           valueHasBoolean = valueHasBoolean,
@@ -1536,13 +1532,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       // Add the value.
 
       val resourceIri      = aThingIri
-      val propertyIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeometry".toSmartIri
+      val propertyIri      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasGeometry")
       val valueHasGeometry =
         """{"status":"active","lineColor":"#ff3333","lineWidth":2,"points":[{"x":0.08098591549295775,"y":0.16741071428571427},{"x":0.7394366197183099,"y":0.7299107142857143}],"type":"rectangle","original_index":0}"""
 
       val createValueParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = GeomValueContentV2(
           valueHasGeometry = valueHasGeometry,
@@ -1565,13 +1561,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("create an interval value") {
       val resourceIri           = aThingIri
-      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInterval".toSmartIri
+      val propertyIri           = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInterval")
       val valueHasIntervalStart = BigDecimal("1.2")
       val valueHasIntervalEnd   = BigDecimal("3")
 
       val createValueParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = IntervalValueContentV2(
           valueHasIntervalStart = valueHasIntervalStart,
@@ -1598,12 +1594,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("create a list value") {
       val resourceIri      = aThingIri
-      val propertyIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri
+      val propertyIri      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasListItem")
       val valueHasListNode = "http://rdfh.ch/lists/0001/treeList03"
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = HierarchicalListValueContentV2(valueHasListNode, None, None),
       )
@@ -1624,12 +1620,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("not create a list value referring to a nonexistent list node") {
       val resourceIri      = aThingIri
-      val propertyIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri
+      val propertyIri      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasListItem")
       val valueHasListNode = "http://rdfh.ch/lists/0001/nonexistent"
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = HierarchicalListValueContentV2(valueHasListNode, None, None),
       )
@@ -1639,8 +1635,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     test("not create a list value with a node of a list other than the one its property names") {
       val createParams = CreateValueV2(
         resourceIri = aThingIri,
-        resourceClassIri = Anything.thingClass.smartIri,
-        propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri,
+        resourceClassIri = Anything.thingClass,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasListItem"),
         valueContent = HierarchicalListValueContentV2("http://rdfh.ch/lists/0001/otherTreeList01", None, None),
       )
       valuesResponder(_.createValueV2(createParams, anythingUser1, randomUUID)).exit
@@ -1648,8 +1644,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("not create a list value that is a root list node") {
       val resourceIri      = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-blue-thing")
-      val resourceClassIri = "http://www.knora.org/ontology/0001/anything#BlueThing".toSmartIri
-      val propertyIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri
+      val resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#BlueThing")
+      val propertyIri      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasListItem")
       val valueHasListNode = "http://rdfh.ch/lists/0001/otherTreeList"
       val createParams     = CreateValueV2(
         resourceIri = resourceIri,
@@ -1662,12 +1658,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("create a color value") {
       val resourceIri   = aThingIri
-      val propertyIri   = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasColor".toSmartIri
+      val propertyIri   = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasColor")
       val valueHasColor = "#ff3333"
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = ColorValueContentV2(
           valueHasColor = valueHasColor,
@@ -1690,12 +1686,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("create a URI value") {
       val resourceIri = aThingIri
-      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasUri".toSmartIri
+      val propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasUri")
       val valueHasUri = "https://www.knora.org"
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = UriValueContentV2(
           valueHasUri = valueHasUri,
@@ -1718,12 +1714,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("create a geoname value") {
       val resourceIri         = aThingIri
-      val propertyIri         = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeoname".toSmartIri
+      val propertyIri         = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasGeoname")
       val valueHasGeonameCode = "2661604"
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = GeonameValueContentV2(
           valueHasGeonameCode = valueHasGeonameCode,
@@ -1751,7 +1747,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = GeolocationValueContentV2(valueHasGeolocation = literal),
       )
@@ -1788,7 +1784,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         .foreach(literals) { literal =>
           val createParams = CreateValueV2(
             resourceIri = resourceIri,
-            resourceClassIri = Anything.thingClass.smartIri,
+            resourceClassIri = Anything.thingClass,
             propertyIri = propertyIri,
             valueContent = GeolocationValueContentV2(valueHasGeolocation = literal),
           )
@@ -1809,14 +1805,14 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         .map(saved => assertTrue(saved == literals))
     },
     test("create a link between two resources") {
-      val resourceIri                    = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
-      val linkPropertyIri                = KA.HasLinkTo.toSmartIri
-      val linkValuePropertyIri: SmartIri = KA.HasLinkToValue.toSmartIri
+      val resourceIri                       = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
+      val linkPropertyIri                   = KnownIris.KnoraBase.HasLinkTo
+      val linkValuePropertyIri: PropertyIri = KnownIris.KnoraBase.HasLinkToValue
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
         propertyIri = linkValuePropertyIri,
-        resourceClassIri = KA.LinkObj.toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.LinkObj),
         valueContent = LinkValueContentV2(
           referredResourceIri = zeitgloeckleinIri,
         ),
@@ -1842,11 +1838,11 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("not accept a link property in a request to create a link between two resources") {
       val resourceIri     = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
-      val linkPropertyIri = KA.HasLinkTo.toSmartIri
+      val linkPropertyIri = KnownIris.KnoraBase.HasLinkTo
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = KA.LinkObj.toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.LinkObj),
         propertyIri = linkPropertyIri,
         valueContent = LinkValueContentV2(zeitgloeckleinIri),
       )
@@ -1856,8 +1852,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     test("not create a standoff link directly") {
       val createParams = CreateValueV2(
         resourceIri = zeitgloeckleinIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
-        propertyIri = KA.HasStandoffLinkToValue.toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
+        propertyIri = KnownIris.KnoraBase.HasStandoffLinkToValue,
         valueContent = LinkValueContentV2(
           referredResourceIri = generationeIri,
         ),
@@ -1867,12 +1863,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("not add a new value to a nonexistent resource") {
       val resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/nonexistent")
-      val propertyIri = Anything.hasInteger.smartIri
+      val propertyIri = Anything.hasInteger
       val intValue    = 6
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueContent = IntegerValueContentV2(intValue),
       )
@@ -1882,11 +1878,11 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     test("not add a new value to a deleted resource") {
       val resourceIri    = ResourceIri.unsafeFrom("http://rdfh.ch/0803/9935159f67")
       val valueHasString = "Comment 2"
-      val propertyIri    = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri
+      val propertyIri    = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment")
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
           maybeValueHasString = Some(valueHasString),
@@ -1898,12 +1894,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("not add a new value if the resource's rdf:type is not correctly given") {
       val resourceIri = aThingIri
-      val propertyIri = Anything.hasInteger.smartIri
+      val propertyIri = Anything.hasInteger
       val intValue    = 2048
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueContent = IntegerValueContentV2(
           valueHasInteger = intValue,
@@ -1914,11 +1910,11 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("not add a new value of the wrong type") {
       val resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0803/21abac2162")
-      val propertyIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#pubdate".toSmartIri
+      val propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#pubdate")
 
       val createParms = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
           maybeValueHasString = Some("this is not a date"),
@@ -1935,8 +1931,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       val resourceIri  = ResourceIri.unsafeFrom("http://rdfh.ch/0803/4f11adaf")
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#page".toSmartIri,
-        propertyIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#partOfValue".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#page"),
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#partOfValue"),
         valueContent = LinkValueContentV2(
           referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0803/e41ab5695c"),
         ),
@@ -1950,8 +1946,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     ) {
       val createParams = CreateValueV2(
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0803/4f11adaf"),
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#page".toSmartIri,
-        propertyIri = "http://www.knora.org/ontology/0803/incunabula#seqnum".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#page"),
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#seqnum"),
         valueContent = IntegerValueContentV2(
           valueHasInteger = 1,
         ),
@@ -1963,7 +1959,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       "add a new text value containing a Standoff resource reference, and create a hasStandoffLinkTo direct link and a corresponding LinkValue",
     ) {
       val resourceIri    = ResourceIri.unsafeFrom("http://rdfh.ch/0803/21abac2162")
-      val propertyIri    = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri
+      val propertyIri    = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment")
       val valueHasString = "This comment refers to another resource"
 
       val standoff = Seq(
@@ -1995,7 +1991,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
           maybeValueHasString = Some(valueHasString),
@@ -2011,7 +2007,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         _                         = lobComment1Iri.set(createValueResponse.valueIri)
         updatedResource          <- getResourceWithValues(
                              resourceIri = resourceIri.value,
-                             propertyIrisForGravsearch = Seq(propertyIri, KA.HasStandoffLinkTo.toSmartIri),
+                             propertyIrisForGravsearch = Seq(propertyIri, KnownIris.KnoraBase.HasStandoffLinkTo),
                              requestingUser = incunabulaMemberUser,
                            )
         _                       <- checkLastModDate(resourceIri, maybeResourceLastModDate, updatedResource.lastModificationDate)
@@ -2026,7 +2022,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         // now have version 1 of a LinkValue (it should have no previous version), with a reference count of 1.
         linkValuesFromTriplestore = getValuesFromResource(
                                       resource = updatedResource,
-                                      propertyIriInResult = KA.HasStandoffLinkToValue.toSmartIri,
+                                      propertyIriInResult = KnownIris.KnoraBase.HasStandoffLinkToValue,
                                     )
         linkValueFromTriplestore <- asInstanceOf[ReadLinkValueV2](linkValuesFromTriplestore.head)
         _                         = standoffLinkValueIri.set(linkValueFromTriplestore.valueIri)
@@ -2045,7 +2041,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       "add another new text value containing a Standoff resource reference, and make a new version of the LinkValue",
     ) {
       val resourceIri    = ResourceIri.unsafeFrom("http://rdfh.ch/0803/21abac2162")
-      val propertyIri    = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri
+      val propertyIri    = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment")
       val valueHasString = "This remark refers to another resource"
 
       val standoff = Seq(
@@ -2077,7 +2073,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
           maybeValueHasString = Some(valueHasString),
@@ -2093,7 +2089,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         _                         = lobComment2Iri.set(createValueResponse.valueIri)
         updatedResource          <- getResourceWithValues(
                              resourceIri = resourceIri.value,
-                             propertyIrisForGravsearch = Seq(propertyIri, KA.HasStandoffLinkTo.toSmartIri),
+                             propertyIrisForGravsearch = Seq(propertyIri, KnownIris.KnoraBase.HasStandoffLinkTo),
                              requestingUser = incunabulaMemberUser,
                            )
         _ <- checkLastModDate(
@@ -2112,7 +2108,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         // version.
         linkValuesFromTriplestore = getValuesFromResource(
                                       resource = updatedResource,
-                                      propertyIriInResult = KA.HasStandoffLinkToValue.toSmartIri,
+                                      propertyIriInResult = KnownIris.KnoraBase.HasStandoffLinkToValue,
                                     )
         linkValueFromTriplestore    <- asInstanceOf[ReadLinkValueV2](linkValuesFromTriplestore.head)
         previousStandoffLinkValueIri = standoffLinkValueIri.asValueIri
@@ -2130,11 +2126,11 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a text value (without submitting standoff)") {
       val valueHasString = "This updated comment has no standoff"
-      val propertyIri    = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri
+      val propertyIri    = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment")
 
       val updateParams = UpdateValueContentV2(
         resourceIri = zeitgloeckleinIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueIri = zeitgloeckleinCommentWithoutStandoffIri.asValueIri,
         valueContent = TextValueContentV2(
@@ -2162,8 +2158,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       val standoffTags = sampleStandoffWithLink(aThingIri.value, textLength = 7)
       val updateParams = UpdateValueContentV2(
         resourceIri = zeitgloeckleinIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
-        propertyIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment"),
         valueIri = zeitgloeckleinCommentWithStandoffIri.asValueIri,
         valueContent = TextValueContentV2(
           maybeValueHasString = Some("ignored"),
@@ -2183,12 +2179,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a text value (submitting standoff)") {
       val valueHasString = "Comment 1ab"
-      val propertyIri    = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri
+      val propertyIri    = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment")
 
       val standoffTags = sampleStandoffWithLink(generationeIri.value)
       val updateParams = UpdateValueContentV2(
         resourceIri = zeitgloeckleinIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueIri = zeitgloeckleinCommentWithStandoffIri.asValueIri,
         valueContent = TextValueContentV2(
@@ -2216,12 +2212,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         // There==  a link value for a standoff link.
         resource <- getResourceWithValues(
                       resourceIri = zeitgloeckleinIri.value,
-                      propertyIrisForGravsearch = Seq(KA.HasStandoffLinkTo.toSmartIri),
+                      propertyIrisForGravsearch = Seq(KnownIris.KnoraBase.HasStandoffLinkTo),
                       requestingUser = incunabulaMemberUser,
                     )
         standoffLinkValues = getValuesFromResource(
                                resource = resource,
-                               propertyIriInResult = KA.HasStandoffLinkToValue.toSmartIri,
+                               propertyIriInResult = KnownIris.KnoraBase.HasStandoffLinkToValue,
                              )
         standoffLinkValueFromTriplestore = standoffLinkValues.head
         _                                = standoffLinkValueIri.set(standoffLinkValueFromTriplestore.valueIri)
@@ -2238,11 +2234,11 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     test("create a second text value with standoff") {
       val valueHasString = "Comment 1ac"
 
-      val propertyIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri
+      val propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment")
 
       val createParams = CreateValueV2(
         resourceIri = zeitgloeckleinIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueContent = TextValueContentV2(
           maybeValueHasString = Some(valueHasString),
@@ -2274,11 +2270,11 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a text value, changing only the standoff") {
       val valueHasString = "Comment 1ac"
-      val propertyIri    = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri
+      val propertyIri    = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment")
 
       val updateParams = UpdateValueContentV2(
         resourceIri = zeitgloeckleinIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri = propertyIri,
         valueIri = zeitgloeckleinSecondCommentWithStandoffIri.asValueIri,
         valueContent = TextValueContentV2(
@@ -2311,12 +2307,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a decimal value") {
       val resourceIri     = aThingIri
-      val propertyIri     = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDecimal".toSmartIri
+      val propertyIri     = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasDecimal")
       val valueHasDecimal = BigDecimal("3.1415926")
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = decimalValueIri.asValueIri,
         valueContent = DecimalValueContentV2(
@@ -2340,12 +2336,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a time value") {
       val resourceIri       = aThingIri
-      val propertyIri       = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasTimeStamp".toSmartIri
+      val propertyIri       = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasTimeStamp")
       val valueHasTimeStamp = Instant.parse("2019-08-28T16:01:46.952237Z")
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = timeValueIri.asValueIri,
         valueContent = TimeValueContentV2(
@@ -2369,7 +2365,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a date value") {
       val resourceIri = aThingIri
-      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri
+      val propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasDate")
 
       val submittedValueContent = DateValueContentV2(
         valueHasCalendar = CalendarNameGregorian,
@@ -2381,7 +2377,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = dateValueIri.asValueIri,
         valueContent = submittedValueContent,
@@ -2409,12 +2405,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a boolean value") {
       val resourceIri     = aThingIri
-      val propertyIri     = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasBoolean".toSmartIri
+      val propertyIri     = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasBoolean")
       val valueHasBoolean = false
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = booleanValueIri.asValueIri,
         valueContent = BooleanValueContentV2(
@@ -2438,13 +2434,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a geometry value") {
       val resourceIri      = aThingIri
-      val propertyIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeometry".toSmartIri
+      val propertyIri      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasGeometry")
       val valueHasGeometry =
         """{"status":"active","lineColor":"#ff3334","lineWidth":2,"points":[{"x":0.08098591549295775,"y":0.16741071428571427},{"x":0.7394366197183099,"y":0.7299107142857143}],"type":"rectangle","original_index":0}"""
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = geometryValueIri.asValueIri,
         valueContent = GeomValueContentV2(
@@ -2468,13 +2464,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update an interval value") {
       val resourceIri           = aThingIri
-      val propertyIri           = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInterval".toSmartIri
+      val propertyIri           = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInterval")
       val valueHasIntervalStart = BigDecimal("1.23")
       val valueHasIntervalEnd   = BigDecimal("3.45")
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = intervalValueIri.asValueIri,
         valueContent = IntervalValueContentV2(
@@ -2502,12 +2498,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a list value") {
       val resourceIri      = aThingIri
-      val propertyIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri
+      val propertyIri      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasListItem")
       val valueHasListNode = "http://rdfh.ch/lists/0001/treeList02"
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = listValueIri.asValueIri,
         valueContent = HierarchicalListValueContentV2(valueHasListNode, None, None),
@@ -2534,8 +2530,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
             _.updateValueV2(
               UpdateValueContentV2(
                 resourceIri = aThingIri,
-                resourceClassIri = Anything.thingClass.smartIri,
-                propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri,
+                resourceClassIri = Anything.thingClass,
+                propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasListItem"),
                 valueIri = listValueIri.asValueIri,
                 valueContent = HierarchicalListValueContentV2(s"http://rdfh.ch/lists/0001/$node", None, comment),
               ),
@@ -2570,12 +2566,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     ),
     test("not update a list value with the IRI of a nonexistent list node") {
       val resourceIri      = aThingIri
-      val propertyIri      = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri
+      val propertyIri      = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasListItem")
       val valueHasListNode = "http://rdfh.ch/lists/0001/nonexistent"
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = listValueIri.asValueIri,
         valueContent = HierarchicalListValueContentV2(valueHasListNode, None, None),
@@ -2585,12 +2581,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a color value") {
       val resourceIri   = aThingIri
-      val propertyIri   = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasColor".toSmartIri
+      val propertyIri   = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasColor")
       val valueHasColor = "#ff3334"
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = colorValueIri.asValueIri,
         valueContent = ColorValueContentV2(
@@ -2614,12 +2610,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a URI value") {
       val resourceIri = aThingIri
-      val propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasUri".toSmartIri
+      val propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasUri")
       val valueHasUri = "https://en.wikipedia.org"
 
       val updateParms = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = uriValueIri.asValueIri,
         valueContent = UriValueContentV2(
@@ -2643,12 +2639,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a geoname value") {
       val resourceIri         = aThingIri
-      val propertyIri         = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeoname".toSmartIri
+      val propertyIri         = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasGeoname")
       val valueHasGeonameCode = "2988507"
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = geonameValueIri.asValueIri,
         valueContent = GeonameValueContentV2(
@@ -2676,7 +2672,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = Anything.thingClass.smartIri,
+        resourceClassIri = Anything.thingClass,
         propertyIri = propertyIri,
         valueIri = geolocationValueIri.asValueIri,
         valueContent = GeolocationValueContentV2(valueHasGeolocation = literal),
@@ -2699,13 +2695,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       )
     },
     test("update a link between two resources") {
-      val resourceIri                    = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
-      val linkPropertyIri                = KA.HasLinkTo.toSmartIri
-      val linkValuePropertyIri: SmartIri = KA.HasLinkToValue.toSmartIri
+      val resourceIri                       = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
+      val linkPropertyIri                   = KnownIris.KnoraBase.HasLinkTo
+      val linkValuePropertyIri: PropertyIri = KnownIris.KnoraBase.HasLinkToValue
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = KA.LinkObj.toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.LinkObj),
         propertyIri = linkValuePropertyIri,
         valueIri = linkValueIri.asValueIri,
         valueContent = LinkValueContentV2(
@@ -2736,13 +2732,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     },
     test("update a link, adding a comment") {
       val resourceIri          = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
-      val linkPropertyIri      = KA.HasLinkTo.toSmartIri
-      val linkValuePropertyIri = KA.HasLinkToValue.toSmartIri
+      val linkPropertyIri      = KnownIris.KnoraBase.HasLinkTo
+      val linkValuePropertyIri = KnownIris.KnoraBase.HasLinkToValue
       val comment              = "Adding a comment"
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = KA.LinkObj.toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.LinkObj),
         propertyIri = linkValuePropertyIri,
         valueIri = linkValueIri.asValueIri,
         valueContent = LinkValueContentV2(
@@ -2772,14 +2768,14 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       )
     },
     test("update a link with a comment, changing only the comment") {
-      val resourceIri                    = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
-      val linkPropertyIri                = KA.HasLinkTo.toSmartIri
-      val linkValuePropertyIri: SmartIri = KA.HasLinkToValue.toSmartIri
-      val comment                        = "An updated comment"
+      val resourceIri                       = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
+      val linkPropertyIri                   = KnownIris.KnoraBase.HasLinkTo
+      val linkValuePropertyIri: PropertyIri = KnownIris.KnoraBase.HasLinkToValue
+      val comment                           = "An updated comment"
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = KA.LinkObj.toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.LinkObj),
         propertyIri = linkValuePropertyIri,
         valueIri = linkValueIri.asValueIri,
         valueContent = LinkValueContentV2(
@@ -2809,15 +2805,15 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       )
     },
     test("create a link with a comment") {
-      val resourceIri                    = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
-      val linkPropertyIri                = KA.HasLinkTo.toSmartIri
-      val linkValuePropertyIri: SmartIri = KA.HasLinkToValue.toSmartIri
-      val comment                        = "Initial comment"
+      val resourceIri                       = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
+      val linkPropertyIri                   = KnownIris.KnoraBase.HasLinkTo
+      val linkValuePropertyIri: PropertyIri = KnownIris.KnoraBase.HasLinkToValue
+      val comment                           = "Initial comment"
 
       val createParams = CreateValueV2(
         resourceIri = resourceIri,
         propertyIri = linkValuePropertyIri,
-        resourceClassIri = KA.LinkObj.toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.LinkObj),
         valueContent = LinkValueContentV2(
           referredResourceIri = zeitgloeckleinIri,
           comment = Some(comment),
@@ -2845,8 +2841,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     test("not update a standoff link directly") {
       val updateParams = UpdateValueContentV2(
         resourceIri = zeitgloeckleinIri,
-        resourceClassIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
-        propertyIri = KA.HasStandoffLinkToValue.toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
+        propertyIri = KnownIris.KnoraBase.HasStandoffLinkToValue,
         valueIri = zeitgloeckleinCommentWithStandoffIri.asValueIri,
         valueContent = LinkValueContentV2(
           referredResourceIri = generationeIri,
@@ -2858,7 +2854,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     test("update a still image file value") {
       stillImageFileValueIri.set("http://rdfh.ch/0001/a-thing-picture/values/goZ7JFRNSeqF-dNxsqAS7Q")
       val resourceIri = aThingPictureIri
-      val propertyIri = KA.HasStillImageFileValue.toSmartIri
+      val propertyIri = KnownIris.KnoraBase.HasStillImageFileValue
 
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri, anythingUser1)
@@ -2882,7 +2878,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         originalMimeType = Some(mimeTypeTIFF)
         updateParams     = UpdateValueContentV2(
                          resourceIri,
-                         thingPictureClassIri.toSmartIri,
+                         thingPictureClassIri,
                          propertyIri,
                          stillImageFileValueIri.asValueIri,
                          FileModelUtil.getFileValueContent(
@@ -2921,11 +2917,11 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       // This should fail because the stored value type (StillImageFileValue) doesn't match
       // the submitted value type (TextValue)
       val resourceIri = aThingPictureIri
-      val propertyIri = KA.HasStillImageFileValue.toSmartIri
+      val propertyIri = KnownIris.KnoraBase.HasStillImageFileValue
 
       val updateParams = UpdateValueContentV2(
         resourceIri = resourceIri,
-        resourceClassIri = thingPictureClassIri.toSmartIri,
+        resourceClassIri = thingPictureClassIri,
         propertyIri = propertyIri,
         valueIri = stillImageFileValueIri.asValueIri,
         // Submit a TextValue but the stored value is a StillImageFileValue
@@ -2941,7 +2937,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       // This tests that the type checking allows updates between StillImageFileValue and StillImageExternalFileValue
       // which are both in the "still image family"
       val resourceIri = aThingPictureIri
-      val propertyIri = KA.HasStillImageFileValue.toSmartIri
+      val propertyIri = KnownIris.KnoraBase.HasStillImageFileValue
       // Valid IIIF URL format: host/prefix/identifier/region/size/rotation/quality.format
       val externalUrl = IiifImageRequestUrl.unsafeFrom("http://www.example.org/prefix1/abcd1234/full/0/native.jpg")
 
@@ -2950,7 +2946,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         // Update from StillImageFileValue to StillImageExternalFileValue
         updateParams = UpdateValueContentV2(
                          resourceIri,
-                         thingPictureClassIri.toSmartIri,
+                         thingPictureClassIri,
                          propertyIri,
                          stillImageFileValueIri.asValueIri,
                          StillImageExternalFileValueContentV2(
@@ -2982,7 +2978,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     test("allow cross-type update from StillImageExternalFileValue back to StillImageFileValue") {
       // This tests the reverse direction: StillImageExternalFileValue -> StillImageFileValue
       val resourceIri = aThingPictureIri
-      val propertyIri = KA.HasStillImageFileValue.toSmartIri
+      val propertyIri = KnownIris.KnoraBase.HasStillImageFileValue
 
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri, anythingUser1)
@@ -2993,7 +2989,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         internalMimeType = mimeTypeJP2
         updateParams     = UpdateValueContentV2(
                          resourceIri,
-                         thingPictureClassIri.toSmartIri,
+                         thingPictureClassIri,
                          propertyIri,
                          stillImageFileValueIri.asValueIri,
                          FileModelUtil.getFileValueContent(
@@ -3026,7 +3022,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       // This tests that the type checking allows updates between StillImageFileValue and StillImageVectorFileValue
       // which are both in the "still image family"
       val resourceIri = aThingPictureIri
-      val propertyIri = KA.HasStillImageFileValue.toSmartIri
+      val propertyIri = KnownIris.KnoraBase.HasStillImageFileValue
 
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri, anythingUser1)
@@ -3034,7 +3030,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         internalMimeType          = "image/svg+xml"
         updateParams              = UpdateValueContentV2(
                          resourceIri,
-                         thingPictureClassIri.toSmartIri,
+                         thingPictureClassIri,
                          propertyIri,
                          stillImageFileValueIri.asValueIri,
                          StillImageVectorFileValueContentV2(
@@ -3065,7 +3061,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     test("allow cross-type update from StillImageVectorFileValue back to StillImageFileValue") {
       // This tests the reverse direction: StillImageVectorFileValue -> StillImageFileValue
       val resourceIri = aThingPictureIri
-      val propertyIri = KA.HasStillImageFileValue.toSmartIri
+      val propertyIri = KnownIris.KnoraBase.HasStillImageFileValue
 
       for {
         maybeResourceLastModDate <- getResourceLastModificationDate(resourceIri, anythingUser1)
@@ -3075,7 +3071,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         internalMimeType          = mimeTypeJP2
         updateParams              = UpdateValueContentV2(
                          resourceIri,
-                         thingPictureClassIri.toSmartIri,
+                         thingPictureClassIri,
                          propertyIri,
                          stillImageFileValueIri.asValueIri,
                          FileModelUtil.getFileValueContent(
@@ -3107,24 +3103,24 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     test("not delete a standoff link directly") {
       val deleteParams = DeleteValueV2(
         zeitgloeckleinIri,
-        ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri),
-        PropertyIri.unsafeFrom(KA.HasStandoffLinkToValue.toSmartIri),
+        ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
+        KnownIris.KnoraBase.HasStandoffLinkToValue,
         standoffLinkValueIri.asValueIri,
-        valueTypeIri = KA.LinkValue.toSmartIri,
+        valueTypeIri = KnownIris.KnoraBase.LinkValue,
         apiRequestId = randomUUID,
       )
       valuesResponder(_.deleteValueV2(deleteParams, superUser)).exit
         .map(actual => assert(actual)(failsWithA[BadRequestException]))
     },
     test("delete a text value with a standoff link") {
-      val propertyIri = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book_comment".toSmartIri
+      val propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book_comment")
 
       val deleteParams = DeleteValueV2(
         zeitgloeckleinIri,
-        ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri),
-        PropertyIri.unsafeFrom(propertyIri),
+        ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
+        propertyIri,
         ValueIri.unsafeFrom(zeitgloeckleinCommentWithStandoffIri.get),
-        valueTypeIri = KA.TextValue.toSmartIri,
+        valueTypeIri = KnownIris.KnoraBase.TextValue,
         deleteComment = Some("this value was incorrect"),
         apiRequestId = randomUUID,
       )
@@ -3140,21 +3136,21 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         // There==  no standoff link values left in the resource.
         resource <- getResourceWithValues(
                       resourceIri = zeitgloeckleinIri.value,
-                      propertyIrisForGravsearch = Seq(KA.HasStandoffLinkTo.toSmartIri),
+                      propertyIrisForGravsearch = Seq(KnownIris.KnoraBase.HasStandoffLinkTo),
                       requestingUser = incunabulaMemberUser,
                     )
       } yield assertTrue(resource.findValues(KnownIris.KnoraBase.HasStandoffLinkToValue).isEmpty)
     },
     test("delete a link between two resources") {
       val resourceIri          = ResourceIri.unsafeFrom("http://rdfh.ch/0803/cb1a74e3e2f6")
-      val linkValuePropertyIri = PropertyIri.unsafeFrom(KA.HasLinkToValue.toSmartIri)
+      val linkValuePropertyIri = KnownIris.KnoraBase.HasLinkToValue
       val linkValueIRI         = ValueIri.unsafeFrom(linkValueIri.get)
       val deleteParams         = DeleteValueV2(
         resourceIri,
-        ResourceClassIri.unsafeFrom(KA.LinkObj.toSmartIri),
+        ClassIri.unsafeFrom(OntologyConstants.KnoraBase.LinkObj),
         linkValuePropertyIri,
         linkValueIRI,
-        valueTypeIri = KA.LinkValue.toSmartIri,
+        valueTypeIri = KnownIris.KnoraBase.LinkValue,
         apiRequestId = randomUUID,
       )
       for {
@@ -3170,13 +3166,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       } yield assertCompletes
     },
     test("not delete a value if the property's cardinality doesn't allow it") {
-      val propertyIri  = PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0803/incunabula/v2#title".toSmartIri)
+      val propertyIri  = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title")
       val deleteParams = DeleteValueV2(
         zeitgloeckleinIri,
-        ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri),
+        ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         propertyIri,
         ValueIri.unsafeFrom("http://rdfh.ch/0803/c5058f3a/values/c3295339"),
-        valueTypeIri = KA.TextValue.toSmartIri,
+        valueTypeIri = KnownIris.KnoraBase.TextValue,
         apiRequestId = randomUUID,
       )
       valuesResponder(_.deleteValueV2(deleteParams, incunabulaCreatorUser)).exit
@@ -3188,7 +3184,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       val resourceIri   = ResourceIri.makeNew(imagesProject.shortcode)
       val inputResource = CreateResourceV2(
         resourceIri = Some(resourceIri),
-        resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
         label = "test bildformat",
         values = Map.empty,
         projectADM = imagesProject,
@@ -3198,13 +3194,13 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         _ <- ZIO.serviceWithZIO[ResourcesResponderV2](
                _.createResource(CreateResourceRequestV2(inputResource, imagesUser01, randomUUID)),
              )
-        propertyIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#stueckzahl".toSmartIri
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#stueckzahl")
         actual     <-
           valuesResponder(
             _.createValueV2(
               CreateValueV2(
                 resourceIri = resourceIri,
-                resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+                resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
                 propertyIri = propertyIri,
                 valueContent = IntegerValueContentV2(
                   valueHasInteger = 5,
@@ -3224,7 +3220,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       val resourceIri   = ResourceIri.makeNew(imagesProject.shortcode)
       val inputResource = CreateResourceV2(
         resourceIri = Some(resourceIri),
-        resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
         label = "test bildformat",
         values = Map.empty,
         projectADM = imagesProject,
@@ -3234,12 +3230,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         _ <- ZIO.serviceWithZIO[ResourcesResponderV2](
                _.createResource(CreateResourceRequestV2(inputResource, imagesUser01, randomUUID)),
              )
-        propertyIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#stueckzahl".toSmartIri
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#stueckzahl")
         _          <- valuesResponder(
                _.createValueV2(
                  CreateValueV2(
                    resourceIri = resourceIri,
-                   resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+                   resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
                    propertyIri = propertyIri,
                    valueContent = IntegerValueContentV2(
                      valueHasInteger = 5,
@@ -3260,7 +3256,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
       val inputResource = CreateResourceV2(
         resourceIri = Some(resourceIri),
-        resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
         label = "test bildformat",
         values = Map.empty,
         projectADM = imagesProject,
@@ -3270,12 +3266,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         _ <- ZIO.serviceWithZIO[ResourcesResponderV2](
                _.createResource(CreateResourceRequestV2(inputResource, imagesUser01, randomUUID)),
              )
-        propertyIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#stueckzahl".toSmartIri
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#stueckzahl")
         _          <- valuesResponder(
                _.createValueV2(
                  CreateValueV2(
                    resourceIri = resourceIri,
-                   resourceClassIri = "http://0.0.0.0:3333/ontology/00FF/images/v2#bildformat".toSmartIri,
+                   resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/00FF/images#bildformat"),
                    propertyIri = propertyIri,
                    valueContent = IntegerValueContentV2(
                      valueHasInteger = 5,
@@ -3290,8 +3286,8 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       } yield assertCompletes
     },
     test("create and update text values with standoff links, managing value UUIDs correctly") {
-      val resourceClassIri: SmartIri = Anything.thingClass.smartIri
-      val propertyIri                = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasRichtext".toSmartIri
+      val resourceClassIri: ClassIri = Anything.thingClass
+      val propertyIri                = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasRichtext")
 
       // Create a text value with a standoff link.
       val createParams = CreateValueV2(
@@ -3312,7 +3308,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                               resourceIri = sierraIri.value,
                               propertyIrisForGravsearch = Seq(
                                 propertyIri,
-                                KA.HasStandoffLinkTo.toSmartIri,
+                                KnownIris.KnoraBase.HasStandoffLinkTo,
                               ),
                               requestingUser = anythingUser1,
                             )
@@ -3345,7 +3341,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                               resourceIri = sierraIri.value,
                               propertyIrisForGravsearch = Seq(
                                 propertyIri,
-                                KA.HasStandoffLinkTo.toSmartIri,
+                                KnownIris.KnoraBase.HasStandoffLinkTo,
                               ),
                               requestingUser = anythingUser1,
                             )
@@ -3385,7 +3381,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
                               resourceIri = sierraIri.value,
                               propertyIrisForGravsearch = Seq(
                                 propertyIri,
-                                KA.HasStandoffLinkTo.toSmartIri,
+                                KnownIris.KnoraBase.HasStandoffLinkTo,
                               ),
                               requestingUser = anythingUser1,
                             )

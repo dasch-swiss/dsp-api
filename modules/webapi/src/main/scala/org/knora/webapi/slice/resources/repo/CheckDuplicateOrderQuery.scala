@@ -6,15 +6,15 @@
 package org.knora.webapi.slice.resources.repo
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
 object CheckDuplicateOrderQuery {
 
-  def build(resourceIri: InternalIri, propertyIri: SmartIri, order: Int): Ask = {
+  def build(resourceIri: InternalIri, propertyIri: PropertyIri, order: Int): Ask = {
     val resource   = Iri.unsafeFrom(resourceIri.value)
-    val property   = Iri.unsafeFrom(propertyIri.toInternalSchema.toIri)
+    val property   = Iri.unsafeFrom(propertyIri.value)
     val orderValue = Literal.int(order)
     Ask(
       // OPTIONAL so values lacking knora-base:isDeleted (e.g. legacy data) are treated as non-deleted.

@@ -11,9 +11,6 @@ import java.util.UUID
 
 import dsp.errors.*
 import org.knora.webapi.ApiV2Complex
-import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.UpdateResourceMetadataRequestV2
@@ -23,10 +20,11 @@ import org.knora.webapi.responders.v2.ResourcesResponderV2
 import org.knora.webapi.responders.v2.ValuesResponderV2
 import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.User
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ValueIri
-import org.knora.webapi.slice.ontology.domain.service.SmartIriBridge
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.resources.domain.BatchEdit
 import org.knora.webapi.slice.resources.domain.BatchEditFailure
 import org.knora.webapi.slice.resources.domain.BatchEditFailure.*
@@ -47,8 +45,8 @@ final class BatchEditService(
   resourcesResponder: ResourcesResponderV2,
   readResources: ReadResourcesService,
   resourceUtil: ResourceUtilV2,
-  ontologyRepo: SmartIriOntologyRepo,
-  bridge: SmartIriBridge,
+  ontologyRepo: OntologyRepo,
+  converter: DefinitionIriConverter,
 ) {
 
   def apply(user: User, edits: List[BatchEdit]): UIO[List[BatchEditOutcome]] =
@@ -96,7 +94,7 @@ final class BatchEditService(
       _         <- resourcesResponder.updateResourceMetadataV2(
              UpdateResourceMetadataRequestV2(
                resourceIri = e.resource,
-               resourceClassIri = bridge.toSmartIri(resource.resourceClassIri),
+               resourceClassIri = resource.resourceClassIri,
                maybeLastModificationDate = resource.lastModificationDate,
                maybeLabel = Some(e.newLabel),
                requestingUser = user,
@@ -127,19 +125,16 @@ final class BatchEditService(
       ownCreated <- created.get
       _          <- ZIO
              .fail(Rejected(Conflict, "The property is no longer empty."))
-             .when(e.expectEmpty && valuesOf(resource, e.property).exists(v => !ownCreated.contains(v.valueIri)))
+             .when(e.expectEmpty && resource.findValues(e.property).exists(v => !ownCreated.contains(v.valueIri)))
       content  <- newContentForProperty(e.property, e.newValue)
       response <-
         valuesResponder.createValueV2(
-          CreateValueV2(e.resource, bridge.toSmartIri(resource.resourceClassIri), e.property.smartIri, content),
+          CreateValueV2(e.resource, resource.resourceClassIri, e.property, content),
           user,
           requestId,
         )
       _ <- created.update(_ + response.valueIri)
     } yield response.valueIri
-
-  private def valuesOf(resource: ReadResourceV2, property: PropertyIri): Seq[ReadValueV2] =
-    property.toDefinitionIri.fold(_ => Seq.empty, resource.findValues)
 
   private def updateValue(
     e: BatchEdit.SetValue,
@@ -152,7 +147,7 @@ final class BatchEditService(
       // Before telling whether the version is current, so a caller who may not see the resource learns nothing.
       _       <- resourceUtil.checkResourcePermission(resource, Permission.ObjectAccess.View, user)
       current <- ZIO
-                   .fromOption(valuesOf(resource, e.property).find(_.valueIri == valueIri))
+                   .fromOption(resource.findValues(e.property).find(_.valueIri == valueIri))
                    .orElseFail(Rejected(Conflict, s"The value ${valueIri.value} is no longer the current version."))
       _      <- resourceUtil.checkValuePermission(resource, current, Permission.ObjectAccess.Modify, user)
       stored <- comparable(current.valueContent)
@@ -163,8 +158,8 @@ final class BatchEditService(
       updated <- valuesResponder.updateValueV2(
                    UpdateValueContentV2(
                      e.resource,
-                     bridge.toSmartIri(resource.resourceClassIri),
-                     e.property.smartIri,
+                     resource.resourceClassIri,
+                     e.property,
                      valueIri,
                      content,
                    ),
@@ -192,16 +187,14 @@ final class BatchEditService(
 
   private def newContentForProperty(property: PropertyIri, newValue: String): Task[ValueContentV2] =
     for {
-      info <- ontologyRepo
-                .findProperty(property)
-                .someOrFail(NotFoundException(s"The property ${property.smartIri} was not found."))
-      objectType = info.entityInfoContent
-                     .getIriObject(SmartIris.KnoraBase.ObjectClassConstraint)
-                     .map(_.toOntologySchema(InternalSchema).toString)
-      content <- objectType match {
-                   case Some(OntologyConstants.KnoraBase.TextValue) => ZIO.succeed(textContent(newValue, None))
-                   case Some(OntologyConstants.KnoraBase.ListValue) => ZIO.succeed(listContent(newValue, None))
-                   case other                                       => ZIO.fail(unsupported(other.getOrElse("unknown")))
+      info <-
+        ontologyRepo
+          .findProperty(property)
+          .someOrFail(NotFoundException(s"The property ${converter.write(property, ApiV2Complex)} was not found."))
+      content <- info.definition.objectClassConstraint match {
+                   case Some(KnownIris.KnoraBase.TextValue) => ZIO.succeed(textContent(newValue, None))
+                   case Some(KnownIris.KnoraBase.ListValue) => ZIO.succeed(listContent(newValue, None))
+                   case other                               => ZIO.fail(unsupported(other.fold("unknown")(_.value)))
                  }
     } yield content
 

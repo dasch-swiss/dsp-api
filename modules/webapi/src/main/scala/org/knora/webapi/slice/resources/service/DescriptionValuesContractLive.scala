@@ -17,13 +17,13 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.contract.ContractFailure
 import org.knora.webapi.slice.common.contract.ContractFailure.Refused
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.contract.DescriptionValuesContract
 import org.knora.webapi.slice.resources.contract.DescriptionValuesSurvey
 import org.knora.webapi.slice.resources.contract.PlainTextCounts
@@ -49,13 +49,13 @@ final case class DescriptionValuesContractLive(
     caller: User,
     shortcode: Shortcode,
     property: PropertyIri,
-    classesToCheckForDirectDescriptions: Set[ResourceClassIri],
+    classesToCheckForDirectDescriptions: Set[ClassIri],
   ): IO[ContractFailure, DescriptionValuesSurvey] =
     for {
       graph     <- authorizeAndFindGraph(caller, shortcode)
-      prop      <- toIri(property.toInternalSchema.toIri)
+      prop      <- toIri(property.value)
       rows      <- unavailable(triplestore.query(DescriptionValuesSurveyQuery.build(graph, prop)).map(_.results.bindings))
-      classes   <- ZIO.foreach(classesToCheckForDirectDescriptions.toSeq)(c => toIri(c.toInternalSchema.toIri))
+      classes   <- ZIO.foreach(classesToCheckForDirectDescriptions.toSeq)(c => toIri(c.value))
       resources <- if (classes.isEmpty) ZIO.succeed(Seq.empty[String])
                    else
                      unavailable(
@@ -74,7 +74,7 @@ final case class DescriptionValuesContractLive(
     for {
       graph   <- authorizeAndFindGraph(caller, shortcode)
       _       <- ZIO.fail(Refused(s"The batch size must be positive, got $batchSize")).when(batchSize < 1)
-      prop    <- toIri(property.toInternalSchema.toIri)
+      prop    <- toIri(property.value)
       mapping <- unavailable(mappingService.getMappingV2(StandoffMappingIri.StandardMapping))
       total   <- convertBatches(graph, prop, batchSize, mapping, 0, Set.empty)
     } yield total
@@ -86,7 +86,7 @@ final case class DescriptionValuesContractLive(
   ): IO[ContractFailure, Int] =
     for {
       graph <- authorizeAndFindGraph(caller, shortcode)
-      prop  <- toIri(property.toInternalSchema.toIri)
+      prop  <- toIri(property.value)
       count <- unavailable(
                  triplestore
                    .query(MoveValuesToDescriptionQuery.count(graph, prop))

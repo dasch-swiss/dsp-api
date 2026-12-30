@@ -9,14 +9,12 @@ import zio.IO
 import zio.ZIO
 import zio.test.*
 
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.contract.ContractFailure
 import org.knora.webapi.slice.common.contract.ContractFailure.Refused
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 /**
  * The cases every [[DescriptionValuesContract]] implementation must pass. An implementation's spec supplies
@@ -25,15 +23,13 @@ import org.knora.webapi.slice.common.contract.ContractFailure.Refused
  */
 object DescriptionValuesContractSuite {
 
-  private given sf: StringFormatter = TestStringFormatter.instance
-
   /** The fixture seeded for the suite: project `shortcode`, its property, its checked class and one other class. */
   def fixture(shortcode: Shortcode): DescriptionValuesFixture =
     DescriptionValuesFixture.standard(
       shortcode,
-      PropertyIri.unsafeFrom(sf.toSmartIri(s"http://www.knora.org/ontology/${shortcode.value}/anything#hasNote")),
-      ResourceClassIri.unsafeFrom(sf.toSmartIri(s"http://www.knora.org/ontology/${shortcode.value}/anything#Thing")),
-      ResourceClassIri.unsafeFrom(sf.toSmartIri(s"http://www.knora.org/ontology/${shortcode.value}/anything#Other")),
+      PropertyIri.unsafeFrom(s"http://www.knora.org/ontology/${shortcode.value}/anything#hasNote"),
+      ClassIri.unsafeFrom(s"http://www.knora.org/ontology/${shortcode.value}/anything#Thing"),
+      ClassIri.unsafeFrom(s"http://www.knora.org/ontology/${shortcode.value}/anything#Other"),
     )
 
   def tests[R](

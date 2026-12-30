@@ -25,6 +25,7 @@ import scala.language.implicitConversions
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
+import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
@@ -32,7 +33,6 @@ import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.api.PageAndSize
 import org.knora.webapi.slice.api.PagedResponse
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.jena.JenaConversions.given
@@ -234,7 +234,7 @@ class LegalInfoE2ESpec extends E2EZSpec {
   final case class UpdateStillImageFileValueRequest(
     resourceId: ResourceIri,
     valueId: ValueIri,
-    resourceClass: ResourceClassIri,
+    resourceClass: IRI,
     copyrightHolder: CopyrightHolder,
     authorship: List[Authorship],
     licenseIri: LicenseIri,
@@ -357,7 +357,7 @@ class LegalInfoE2ESpec extends E2EZSpec {
     val request = UpdateStillImageFileValueRequest(
       resourceIri,
       valueIdOld,
-      ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#ThingPicture"),
+      "http://0.0.0.0:3333/ontology/0001/anything/v2#ThingPicture",
       copyrightHolder,
       authorship,
       licenseIri,

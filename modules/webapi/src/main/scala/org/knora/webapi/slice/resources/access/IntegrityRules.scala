@@ -5,9 +5,9 @@
 
 package org.knora.webapi.slice.resources.access
 
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 
 /** Integrity rules over the unfiltered resource, passed to [[Grant.verify]]; only their verdict leaves the package. */
@@ -25,7 +25,7 @@ object IntegrityRules {
     onlyHistory: Boolean,
   ): Unfiltered => Option[IntegrityViolation] = { unfiltered =>
     val current = unfiltered.resource.toList
-      .flatMap(it => property.toDefinitionIri.fold(_ => Seq.empty, it.findValues))
+      .flatMap(_.findValues(property))
       .filter(_.deletionInfo.isEmpty)
       .map(_.valueIri)
     Option.when(!onlyHistory && cardinality.min == 1 && current == List(value))(
@@ -42,7 +42,7 @@ object IntegrityRules {
     property: PropertyIri,
     cardinality: Cardinality,
   ): Unfiltered => Option[IntegrityViolation] = { unfiltered =>
-    val loaded = unfiltered.resource.fold(0)(it => property.toDefinitionIri.fold(_ => 0, it.findValues(_).size))
+    val loaded = unfiltered.resource.fold(0)(_.findValues(property).size)
     Option.when(cardinality.max.exists(_ <= loaded))(IntegrityViolation.CardinalityViolated(resource, property))
   }
 
@@ -56,9 +56,7 @@ object IntegrityRules {
     target: ResourceIri,
   ): Unfiltered => Option[IntegrityViolation] = { unfiltered =>
     unfiltered.resource
-      .flatMap(it =>
-        linkValueProperty.toDefinitionIri.toOption.flatMap(LinkValueWrites.currentLinkValueOf(it, _, target)),
-      )
+      .flatMap(LinkValueWrites.currentLinkValueOf(_, linkValueProperty, target))
       .map(_ => IntegrityViolation.DuplicateLink(resource, linkValueProperty, target))
   }
 }

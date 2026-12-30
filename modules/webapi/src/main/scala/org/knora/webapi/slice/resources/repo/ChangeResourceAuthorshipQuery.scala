@@ -13,8 +13,8 @@ import org.knora.webapi.slice.admin.domain.model.Authorship
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object ChangeResourceAuthorshipQuery {
@@ -22,7 +22,7 @@ object ChangeResourceAuthorshipQuery {
   def build(
     project: KnoraProject,
     resourceIri: ResourceIri,
-    resourceClassIri: ResourceClassIri,
+    resourceClassIri: ClassIri,
     maybeLastModificationDate: Option[LastModificationDate],
     maybeNewModificationDate: Option[LastModificationDate],
     authorship: Seq[Authorship],
@@ -42,7 +42,7 @@ object ChangeResourceAuthorshipQuery {
     newModificationDateEffect.map { newModificationDate =>
       val dataGraph     = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
       val resource      = Iri.unsafeFrom(resourceIri.value)
-      val resourceClass = Iri.unsafeFrom(resourceClassIri.toInternalSchema.toIri)
+      val resourceClass = Iri.unsafeFrom(resourceClassIri.value)
       val newDate       = Literal.dateTime(newModificationDate.value)
       val currentDate   = maybeLastModificationDate.map(lmd => Literal.dateTime(lmd.value))
 

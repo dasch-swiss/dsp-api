@@ -22,9 +22,7 @@ import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
 import org.knora.webapi.slice.ontology.repo.service.PredicateRepositoryLive
-import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
 import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyCache
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoService
 import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.resources.repo.service.ValueRepo
@@ -49,9 +47,7 @@ object OntologyModule { self =>
     OntologyTriplestoreHelpers &
     RequestIris &
     SmartIriBridge &
-    SmartIriEntityInfoService &
     SmartIriOntologyCache &
-    SmartIriOntologyRepo &
     StandoffEntityInfoService &
     ValueRepo
     // format: on
@@ -62,6 +58,6 @@ object OntologyModule { self =>
         ApiDefinitionMaker.layer ++ RequestIris.layer) >+>
       (OntologyRepoLive.layer ++ SmartIriOntologyCache.layer) >+>
       (CardinalityService.layer ++ OntologyCacheHelpers.layer ++ OntologyTriplestoreHelpers.layer ++
-        StandoffEntityInfoServiceLive.layer ++ SmartIriOntologyRepo.layer) >+>
-      (SmartIriEntityInfoService.layer ++ ApiEntityService.layer)
+        StandoffEntityInfoServiceLive.layer) >+>
+      ApiEntityService.layer
 }

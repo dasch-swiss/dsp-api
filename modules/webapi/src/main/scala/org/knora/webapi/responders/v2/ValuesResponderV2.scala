@@ -10,6 +10,7 @@ import zio.*
 import java.time.Instant
 import java.util.UUID
 import scala.PartialFunction.cond
+import scala.language.strictEquality
 
 import dsp.errors.*
 import dsp.valueobjects.UuidUtil
@@ -23,7 +24,6 @@ import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionA
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionType
 import org.knora.webapi.messages.util.PermissionUtilADM
 import org.knora.webapi.messages.v2.responder.SuccessResponseV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.responders.IriService
@@ -34,17 +34,17 @@ import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo
 import org.knora.webapi.slice.admin.domain.service.KnoraUserRepo
 import org.knora.webapi.slice.admin.domain.service.ProjectService
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.iri.ClassIri
-import org.knora.webapi.slice.common.iri.PropertyIri as PermissionPropertyIri
-import org.knora.webapi.slice.common.service.IriConverter
-import org.knora.webapi.slice.ontology.domain.service.SmartIriBridge
-import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.DefinitionRef
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.resources.access.AccessRequest.ChangeValueRights
 import org.knora.webapi.slice.resources.access.AccessRequest.CreateValue
 import org.knora.webapi.slice.resources.access.AccessRequest.DeleteValue
@@ -74,10 +74,9 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
 final class ValuesResponderV2(
-  iriConverter: IriConverter,
   iriService: IriService,
-  entityInfoService: SmartIriEntityInfoService,
-  ontologyRepo: SmartIriOntologyRepo,
+  ontologyCacheHelpers: OntologyCacheHelpers,
+  ontologyRepo: OntologyRepo,
   permissionUtilADM: PermissionUtilADM,
   permissionsResponder: PermissionsResponder,
   resourceUtilV2: ResourceUtilV2,
@@ -87,13 +86,13 @@ final class ValuesResponderV2(
   readResources: ReadResourcesService,
   objectAccess: ObjectAccess,
   fileUse: FileUseService,
-  bridge: SmartIriBridge,
+  converter: DefinitionIriConverter,
 ) {
 
-  private def complex(iri: ClassIri): SmartIri = bridge.toSmartIri(iri).toComplexSchema
+  private def show(iri: DefinitionRef): String = converter.write(iri, ApiV2Complex).value
 
-  private def submittedType(updateValue: UpdateValueV2): SmartIri = updateValue match {
-    case content: UpdateValueContentV2    => complex(content.valueContent.valueType)
+  private def submittedType(updateValue: UpdateValueV2): ClassRef = updateValue match {
+    case content: UpdateValueContentV2    => content.valueContent.valueType
     case rights: UpdateValuePermissionsV2 => rights.valueType
   }
 
@@ -111,23 +110,19 @@ final class ValuesResponderV2(
     apiRequestID: UUID,
   ): Task[CreateValueResponseV2] =
     for {
-      adjustedProperty <- writableProperty(
-                            valueToCreate.propertyIri,
-                            complex(valueToCreate.valueContent.valueType),
-                            "created",
-                          )
-      property    <- ZIO.fromEither(PropertyIri.from(valueToCreate.propertyIri)).mapError(BadRequestException.apply)
+      adjustedProperty <-
+        writableProperty(valueToCreate.propertyIri, valueToCreate.valueContent.valueType, "created")
       permissions <- ZIO.foreach(valueToCreate.permissions)(permissionUtilADM.validatePermissions)
-      response    <- objectAccess.within(requestingUser, apiRequestID, CreateValue(valueToCreate.resourceIri, property))(
-                    grant =>
-                      fileUse.withSoleUse(
-                        apiRequestID,
-                        grant.target.resource.projectADM.shortcode,
-                        valueToCreate.resourceIri,
-                        Seq(valueToCreate.valueContent),
-                      )(
-                        createValue(valueToCreate, property, adjustedProperty, permissions, grant),
-                      ),
+      request      = CreateValue(valueToCreate.resourceIri, valueToCreate.propertyIri)
+      response    <- objectAccess.within(requestingUser, apiRequestID, request)(grant =>
+                    fileUse.withSoleUse(
+                      apiRequestID,
+                      grant.target.resource.projectADM.shortcode,
+                      valueToCreate.resourceIri,
+                      Seq(valueToCreate.valueContent),
+                    )(
+                      createValue(valueToCreate, adjustedProperty, permissions, grant),
+                    ),
                   )
     } yield response
 
@@ -137,38 +132,37 @@ final class ValuesResponderV2(
    */
   private def createValue(
     valueToCreate: CreateValueV2,
-    property: PropertyIri,
-    adjustedInternalPropertyInfo: ReadPropertyInfoV2,
+    adjustedInternalPropertyInfo: PropertyInfo,
     customPermissions: Option[String],
     grant: Grant[ValueToCreate],
   ): Task[CreateValueResponseV2] = {
     val resource                      = grant.target.resource
-    val resourceClassIri              = bridge.toSmartIri(resource.resourceClassIri)
-    val submittedInternalPropertyIri  = property.toInternalSchema
+    val property                      = valueToCreate.propertyIri
     val submittedInternalValueContent = valueToCreate.valueContent
     for {
       _ <- valueValidator.validate(valueToCreate).mapError(BadRequestException.apply)
-      _ <- ZIO
-             .fail(
-               BadRequestException(
-                 s"The rdf:type of resource <${valueToCreate.resourceIri}> is not <${valueToCreate.resourceClassIri}>",
-               ),
-             )
-             .when(resourceClassIri != valueToCreate.resourceClassIri.toOntologySchema(InternalSchema))
+      _ <-
+        ZIO
+          .fail(
+            BadRequestException(
+              s"The rdf:type of resource <${valueToCreate.resourceIri}> is not <${show(valueToCreate.resourceClassIri)}>",
+            ),
+          )
+          .when(resource.resourceClassIri != valueToCreate.resourceClassIri)
 
-      classInfos <- entityInfoService.getEntityInfos(classIris = Set(resourceClassIri)).map(_.classInfoMap)
+      classInfos <- ontologyCacheHelpers.findInfos(classes = Set(resource.resourceClassIri)).map(_.classes)
 
       // The resource class must have a cardinality for the submitted property.
       cardinalityInfo <-
         ZIO
           .fromOption(
             classInfos
-              .get(resourceClassIri)
-              .flatMap(_.allCardinalities.get(submittedInternalPropertyIri)),
+              .get(resource.resourceClassIri)
+              .flatMap(_.allCardinalities.get(property)),
           )
           .orElseFail(
             BadRequestException(
-              s"Resource <${valueToCreate.resourceIri}> belongs to class <${complex(resource.resourceClassIri)}>, which has no cardinality for property <${valueToCreate.propertyIri}>",
+              s"Resource <${valueToCreate.resourceIri}> belongs to class <${show(resource.resourceClassIri)}>, which has no cardinality for property <${show(property)}>",
             ),
           )
 
@@ -186,13 +180,10 @@ final class ValuesResponderV2(
            }
       _ <- grant.verify(IntegrityRules.valueAddable(resource.resourceIri, property, cardinalityInfo.cardinality))
 
-      propertyIri <- ZIO
-                       .fromEither(PermissionPropertyIri.from(submittedInternalPropertyIri.toString))
-                       .mapError(BadRequestException(_))
       defaultValuePermissions <- permissionsResponder.newValueDefaultObjectAccessPermissions(
                                    resource.projectADM.id,
                                    resource.resourceClassIri,
-                                   propertyIri,
+                                   property,
                                    grant.caller,
                                  )
       newValuePermissionLiteral <- customPermissions.fold(ZIO.succeed(defaultValuePermissions.permissionLiteral))(
@@ -213,7 +204,7 @@ final class ValuesResponderV2(
           case linkValueContent: LinkValueContentV2 =>
             createLinkValueV2AfterChecks(
               grant = grant,
-              linkPropertyIri = adjustedInternalPropertyInfo.entityInfoContent.propertyIri,
+              linkPropertyIri = adjustedInternalPropertyInfo.propertyIri,
               linkValueProperty = property,
               linkValueContent = linkValueContent,
               maybeValueIri = valueToCreate.valueIri,
@@ -226,7 +217,7 @@ final class ValuesResponderV2(
           case ordinaryValueContent =>
             createOrdinaryValueV2AfterChecks(
               grant = grant,
-              propertyIri = adjustedInternalPropertyInfo.entityInfoContent.propertyIri,
+              propertyIri = adjustedInternalPropertyInfo.propertyIri,
               value = ordinaryValueContent,
               maybeValueIri = valueToCreate.valueIri,
               maybeValueUUID = valueToCreate.valueUUID,
@@ -246,7 +237,7 @@ final class ValuesResponderV2(
 
   private def checkListValue(
     submitted: ValueContentV2,
-    property: ReadPropertyInfoV2,
+    property: PropertyInfo,
     current: Option[ValueContentV2],
   ): Task[Unit] =
     submitted match {
@@ -257,7 +248,7 @@ final class ValuesResponderV2(
         }
         resourceUtilV2.checkListNode(
           list.valueHasListNode,
-          Option.unless(isSameNode)(property.entityInfoContent),
+          Option.unless(isSameNode)(property.definition),
         )
       case _ => ZIO.unit
     }
@@ -277,9 +268,9 @@ final class ValuesResponderV2(
    */
   private def createOrdinaryValueV2AfterChecks(
     grant: Grant[ValueToCreate],
-    propertyIri: SmartIri,
+    propertyIri: PropertyIri,
     value: ValueContentV2,
-    maybeValueIri: Option[SmartIri],
+    maybeValueIri: Option[ValueIri],
     maybeValueUUID: Option[UUID],
     maybeValueCreationDate: Option[Instant],
     valuePermissions: IRI,
@@ -316,7 +307,7 @@ final class ValuesResponderV2(
                 ZIO.foreach(targets.toVector)(target =>
                   LinkValueWrites.increment(
                     grant,
-                    SmartIris.KnoraBase.HasStandoffLinkTo,
+                    KnownIris.KnoraBase.HasStandoffLinkTo,
                     target,
                     KnoraUserRepo.builtIn.SystemUser.id.value,
                     standoffLinkValuePermissions,
@@ -328,11 +319,10 @@ final class ValuesResponderV2(
           case _ => ZIO.succeed(Vector.empty[SparqlTemplateLinkUpdate])
         }
 
-      dataNamedGraphInternal <-
-        iriConverter.asInternalIri(ProjectService.projectDataNamedGraphV2(resourceInfo.projectADM).value)
-      resourceIriInternal  <- iriConverter.asInternalIri(resourceInfo.resourceIri.value)
-      newValueIriInternal  <- iriConverter.asInternalIri(createdValueIri.value)
-      valueCreatorInternal <- iriConverter.asInternalIri(grant.caller.id)
+      dataNamedGraphInternal = InternalIri(ProjectService.projectDataNamedGraphV2(resourceInfo.projectADM).value)
+      resourceIriInternal    = InternalIri(resourceInfo.resourceIri.value)
+      newValueIriInternal    = InternalIri(createdValueIri.value)
+      valueCreatorInternal   = InternalIri(grant.caller.id)
 
       // Use repository method which handles dual validation
       _ <- valueRepo.createValue(
@@ -371,10 +361,10 @@ final class ValuesResponderV2(
    */
   private def createLinkValueV2AfterChecks(
     grant: Grant[ValueToCreate],
-    linkPropertyIri: SmartIri,
+    linkPropertyIri: PropertyIri,
     linkValueProperty: PropertyIri,
     linkValueContent: LinkValueContentV2,
-    maybeValueIri: Option[SmartIri],
+    maybeValueIri: Option[ValueIri],
     maybeValueUUID: Option[UUID],
     maybeCreationDate: Option[Instant],
     valuePermissions: IRI,
@@ -406,14 +396,12 @@ final class ValuesResponderV2(
           case None                          => Instant.now
         }
 
-      // Duplicate-order check: use the link value property IRI (the property that attaches the LinkValue to the resource).
-      linkValuePropertyIri = sparqlTemplateLinkUpdate.linkPropertyIri.toInternalSchema.fromLinkPropToLinkValueProp
-      resourceIriInternal <- iriConverter.asInternalIri(resourceInfo.resourceIri.value)
+      resourceIriInternal = InternalIri(resourceInfo.resourceIri.value)
       // The gate's IriLocker lock serialises concurrent writes per resource IRI within a single JVM instance,
       // making the ASK check + INSERT effectively atomic under single-instance deployment.
       // Multi-instance deployments do not share this lock; a race window exists there.
       _ <- ZIO.foreach(valueHasOrder)(order =>
-             valueRepo.checkDuplicateOrder(resourceIriInternal, linkValuePropertyIri, order),
+             valueRepo.checkDuplicateOrder(resourceIriInternal, linkValueProperty, order),
            )
 
       // Generate a SPARQL update.
@@ -452,26 +440,24 @@ final class ValuesResponderV2(
   ): Task[UpdateValueResponseV2] =
     for {
       adjustedProperty <- writableProperty(updateValue.propertyIri, submittedType(updateValue), "updated")
-      property         <- ZIO.fromEither(PropertyIri.from(updateValue.propertyIri)).mapError(BadRequestException.apply)
       response         <- updateValue match {
                     case content: UpdateValueContentV2 =>
-                      updateContentInGate(content, property, adjustedProperty, requestingUser, apiRequestId)
+                      updateContentInGate(content, adjustedProperty, requestingUser, apiRequestId)
                     case rights: UpdateValuePermissionsV2 =>
-                      updatePermissionsInGate(rights, property, requestingUser, apiRequestId)
+                      updatePermissionsInGate(rights, requestingUser, apiRequestId)
                   }
     } yield response
 
   private def updateContentInGate(
     content: UpdateValueContentV2,
-    property: PropertyIri,
-    adjustedProperty: ReadPropertyInfoV2,
+    adjustedProperty: PropertyInfo,
     requestingUser: User,
     apiRequestId: UUID,
   ): Task[UpdateValueResponseV2] =
     for {
       permissions <- ZIO.foreach(content.permissions)(permissionUtilADM.validatePermissions)
       change       = permissions.fold(PermissionsChange.Unchanged)(PermissionsChange.To(_))
-      request      = UpdateValue(content.resourceIri, property, content.valueIri, change)
+      request      = UpdateValue(content.resourceIri, content.propertyIri, content.valueIri, change)
       response    <- objectAccess.within(requestingUser, apiRequestId, request)(grant =>
                     fileUse.withSoleUse(
                       apiRequestId,
@@ -479,20 +465,19 @@ final class ValuesResponderV2(
                       content.resourceIri,
                       Seq(content.valueContent),
                     )(
-                      updateValueContent(content, property, adjustedProperty, grant),
+                      updateValueContent(content, adjustedProperty, grant),
                     ),
                   )
     } yield response
 
   private def updatePermissionsInGate(
     rights: UpdateValuePermissionsV2,
-    property: PropertyIri,
     requestingUser: User,
     apiRequestId: UUID,
   ): Task[UpdateValueResponseV2] =
     for {
       permissions <- permissionUtilADM.validatePermissions(rights.permissions)
-      request      = ChangeValueRights(rights.resourceIri, property, rights.valueIri)
+      request      = ChangeValueRights(rights.resourceIri, rights.propertyIri, rights.valueIri)
       response    <- objectAccess.within(requestingUser, apiRequestId, request)(
                     updateValuePermissions(rights, permissions, _),
                   )
@@ -505,24 +490,25 @@ final class ValuesResponderV2(
    * @param verb what the write does to a value, for the message refusing `knora-api:hasStandoffLinkToValue`.
    */
   private def writableProperty(
-    propertyIri: SmartIri,
-    valueType: SmartIri,
+    propertyIri: PropertyIri,
+    valueType: ClassRef,
     verb: String,
-  ): Task[ReadPropertyInfoV2] =
+  ): Task[PropertyInfo] =
     for {
-      submittedInternalPropertyIri <- ZIO.attempt(propertyIri.toInternalSchema)
-      propertyInfos                <- entityInfoService.getEntityInfos(propertyIris = Set(submittedInternalPropertyIri))
-      submittedPropertyInfo         = propertyInfos.propertyInfoMap(submittedInternalPropertyIri)
-      _                            <- {
+      infos                 <- ontologyCacheHelpers.findInfos(properties = Set(propertyIri))
+      submittedPropertyInfo <- ZIO
+                                 .fromOption(infos.properties.get(propertyIri))
+                                 .orElseFail(InconsistentRepositoryDataException(s"Property $propertyIri not found"))
+      _ <- {
         val msg =
-          s"Invalid property <${submittedPropertyInfo.entityInfoContent.propertyIri.toComplexSchema}>." +
+          s"Invalid property <${show(propertyIri)}>." +
             s" Use a link value property to submit a link."
         ZIO.fail(BadRequestException(msg)).when(submittedPropertyInfo.isLinkProp)
       }
-      _ <- ZIO.when(propertyIri.toString == OntologyConstants.KnoraApiV2Complex.HasStandoffLinkToValue)(
-             ZIO.fail(BadRequestException(s"Values of <$propertyIri> cannot be $verb directly")),
+      _ <- ZIO.when(propertyIri == KnownIris.KnoraBase.HasStandoffLinkToValue)(
+             ZIO.fail(BadRequestException(s"Values of <${show(propertyIri)}> cannot be $verb directly")),
            )
-      adjusted <- getAdjustedInternalPropertyInfo(propertyIri, Some(valueType), submittedPropertyInfo)
+      adjusted <- getAdjustedInternalPropertyInfo(propertyIri, valueType, submittedPropertyInfo)
     } yield adjusted
 
   /** Updates the permissions attached to the grant's value. */
@@ -551,8 +537,7 @@ final class ValuesResponderV2(
    */
   private def updateValueContent(
     updateValue: UpdateValueContentV2,
-    property: PropertyIri,
-    adjustedInternalPropertyInfo: ReadPropertyInfoV2,
+    adjustedInternalPropertyInfo: PropertyInfo,
     grant: Grant[ValueToUpdate],
   ): Task[UpdateValueResponseV2] = {
     val resource                      = grant.target.resource
@@ -595,8 +580,8 @@ final class ValuesResponderV2(
           case (currentLinkValue: ReadLinkValueV2, newLinkValue: LinkValueContentV2) =>
             updateLinkValueV2AfterChecks(
               grant = grant,
-              linkPropertyIri = adjustedInternalPropertyInfo.entityInfoContent.propertyIri,
-              linkValueProperty = property,
+              linkPropertyIri = adjustedInternalPropertyInfo.propertyIri,
+              linkValueProperty = updateValue.propertyIri,
               currentLinkValue = currentLinkValue,
               newLinkValue = newLinkValue,
               valuePermissions = newValueVersionPermissions,
@@ -607,7 +592,7 @@ final class ValuesResponderV2(
           case _ =>
             updateOrdinaryValueV2AfterChecks(
               grant = grant,
-              propertyIri = adjustedInternalPropertyInfo.entityInfoContent.propertyIri,
+              propertyIri = adjustedInternalPropertyInfo.propertyIri,
               newValueVersion = submittedInternalValueContent,
               valuePermissions = newValueVersionPermissions,
               valueCreationDate = updateValue.valueCreationDate,
@@ -624,7 +609,7 @@ final class ValuesResponderV2(
 
   /** The checks of a value update on the grant's target; they run inside the gate, after its decision. */
   private def checkUpdateTarget(updateValue: UpdateValueV2, resource: ReadResourceV2, currentValue: ReadValueV2) = {
-    val submittedInternalType = submittedType(updateValue).toInternalSchema.toString
+    val submittedInternalType = submittedType(updateValue).value
     val isSameType            = currentValue.valueContent.valueType.value == submittedInternalType
     // Cross-type updates are intentionally allowed between all three still-image subtypes
     // (raster, IIIF external, and vector/SVG), since they all represent the same resource
@@ -637,16 +622,16 @@ final class ValuesResponderV2(
     for {
       _ <- {
         val msg =
-          s"The rdf:type of resource <${updateValue.resourceIri.value}> is not <${updateValue.resourceClassIri}>"
+          s"The rdf:type of resource <${updateValue.resourceIri.value}> is not <${show(updateValue.resourceClassIri)}>"
         ZIO
           .fail(BadRequestException(msg))
-          .when(resource.resourceClassIri.value != updateValue.resourceClassIri.toInternalSchema.toString)
+          .when(resource.resourceClassIri != updateValue.resourceClassIri)
       }
       _ <-
         ZIO.unless(isSameType || isStillImageTypes)(
           ZIO.fail(
             BadRequestException(
-              s"Value <${updateValue.valueIri}> has type <${complex(currentValue.valueContent.valueType)}>, but the submitted type was <${submittedType(updateValue)}>",
+              s"Value <${updateValue.valueIri}> has type <${show(currentValue.valueContent.valueType)}>, but the submitted type was <${show(submittedType(updateValue))}>",
             ),
           ),
         )
@@ -675,11 +660,11 @@ final class ValuesResponderV2(
    */
   private def updateOrdinaryValueV2AfterChecks(
     grant: Grant[ValueToUpdate],
-    propertyIri: SmartIri,
+    propertyIri: PropertyIri,
     newValueVersion: ValueContentV2,
     valuePermissions: String,
     valueCreationDate: Option[Instant],
-    newValueVersionIri: Option[SmartIri],
+    newValueVersionIri: Option[ValueIri],
   ): Task[UnverifiedValueV2] = {
     val resourceInfo = grant.target.resource
     val currentValue = grant.target.value
@@ -705,7 +690,7 @@ final class ValuesResponderV2(
               increments     <- ZIO.foreach(addedTargets.toVector)(target =>
                               LinkValueWrites.increment(
                                 grant,
-                                SmartIris.KnoraBase.HasStandoffLinkTo,
+                                KnownIris.KnoraBase.HasStandoffLinkTo,
                                 target,
                                 KnoraUserRepo.builtIn.SystemUser.id.value,
                                 standoffLinkValuePermissions,
@@ -715,7 +700,7 @@ final class ValuesResponderV2(
               decrements <- ZIO.foreach(removedTargets.toVector)(target =>
                               LinkValueWrites.decrement(
                                 grant,
-                                SmartIris.KnoraBase.HasStandoffLinkTo,
+                                KnownIris.KnoraBase.HasStandoffLinkTo,
                                 target,
                                 KnoraUserRepo.builtIn.SystemUser.id.value,
                                 standoffLinkValuePermissions,
@@ -730,12 +715,11 @@ final class ValuesResponderV2(
       // If no custom value creation date was provided, make a timestamp to indicate when the value
       // was updated.
       currentTime: Instant    = valueCreationDate.getOrElse(Instant.now)
-      dataNamedGraphInternal <-
-        iriConverter.asInternalIri(ProjectService.projectDataNamedGraphV2(resourceInfo.projectADM).value)
-      resourceIriInternal     <- iriConverter.asInternalIri(resourceInfo.resourceIri.value)
-      currentValueIriInternal <- iriConverter.asInternalIri(currentValue.valueIri.value)
-      newValueIriInternal     <- iriConverter.asInternalIri(newVersionIri.value)
-      valueCreatorInternal    <- iriConverter.asInternalIri(grant.caller.id)
+      dataNamedGraphInternal  = InternalIri(ProjectService.projectDataNamedGraphV2(resourceInfo.projectADM).value)
+      resourceIriInternal     = InternalIri(resourceInfo.resourceIri.value)
+      currentValueIriInternal = InternalIri(currentValue.valueIri.value)
+      newValueIriInternal     = InternalIri(newVersionIri.value)
+      valueCreatorInternal    = InternalIri(grant.caller.id)
       // Generate a SPARQL update.
       _ <- valueRepo.updateValue(
              dataNamedGraph = dataNamedGraphInternal,
@@ -773,13 +757,13 @@ final class ValuesResponderV2(
    */
   private def updateLinkValueV2AfterChecks(
     grant: Grant[ValueToUpdate],
-    linkPropertyIri: SmartIri,
+    linkPropertyIri: PropertyIri,
     linkValueProperty: PropertyIri,
     currentLinkValue: ReadLinkValueV2,
     newLinkValue: LinkValueContentV2,
     valuePermissions: String,
     valueCreationDate: Option[Instant],
-    newValueVersionIri: Option[SmartIri],
+    newValueVersionIri: Option[ValueIri],
   ): Task[UnverifiedValueV2] = {
     val resourceInfo = grant.target.resource
     val valueCreator = grant.caller.id
@@ -924,7 +908,7 @@ final class ValuesResponderV2(
                  }
           } yield ()
         }
-        .as(SuccessResponseV2(s"Value <${req.propertyIri}> deleted"))
+        .as(SuccessResponseV2(s"Value <${show(req.propertyIri)}> deleted"))
   }
 
   def eraseValueHistory(
@@ -973,17 +957,18 @@ final class ValuesResponderV2(
    *
    * @param verb what the write does to a value, for the message refusing `knora-api:hasStandoffLinkToValue`.
    */
-  private def existingValuesProperty(property: PropertyIri, verb: String): Task[ReadPropertyInfoV2] =
+  private def existingValuesProperty(property: PropertyIri, verb: String): Task[PropertyInfo] =
     for {
       _ <- ZIO
              .fail(BadRequestException(s"Values of <${KA.HasStandoffLinkToValue}> cannot be $verb directly"))
-             .when(property.toComplexSchema.toIri == KA.HasStandoffLinkToValue)
-      submitted <- ontologyRepo
-                     .findProperty(property)
-                     .someOrFail(NotFoundException(s"Property not found: $property"))
-                     .filterOrFail(!_.isLinkProp)(
-                       BadRequestException(s"Invalid property <$property>. Use a link value property to submit a link."),
-                     )
+             .when(property == KnownIris.KnoraBase.HasStandoffLinkToValue)
+      submitted <-
+        ontologyRepo
+          .findProperty(property)
+          .someOrFail(NotFoundException(s"Property not found: ${show(property)}"))
+          .filterOrFail(!_.isLinkProp)(
+            BadRequestException(s"Invalid property <${show(property)}>. Use a link value property to submit a link."),
+          )
       adjusted <- linkPropertyIfLinkValue(submitted)
     } yield adjusted
 
@@ -999,28 +984,28 @@ final class ValuesResponderV2(
       _ <- ZIO
              .fail(
                BadRequestException(
-                 s"Resource <${removal.resourceIri}> does not belong to class <${removal.resourceClassIri}>",
+                 s"Resource <${removal.resourceIri}> does not belong to class <${show(removal.resourceClassIri)}>",
                ),
              )
-             .when(resource.resourceClassIri.value != removal.resourceClassIri.toInternalSchema.toString)
+             .when(resource.resourceClassIri != removal.resourceClassIri)
       _ <-
         ZIO
           .fail(
             BadRequestException(
-              s"Value <${removal.valueIri}> in resource <${removal.resourceIri}> is not of type <${removal.valueTypeIri}>",
+              s"Value <${removal.valueIri}> in resource <${removal.resourceIri}> is not of type <${show(removal.valueTypeIri)}>",
             ),
           )
-          .when(value.valueContent.valueType.value != removal.valueTypeIri.toOntologySchema(InternalSchema).toString)
+          .when(value.valueContent.valueType.value != removal.valueTypeIri.value)
       cardinalityInfo <-
         ontologyRepo
-          .findClassBy(ResourceClassIri.unsafeFrom(bridge.toSmartIri(resource.resourceClassIri)))
+          .findClassBy(resource.resourceClassIri)
           .someOrFail(NotFoundException(s"Resource class not found: ${resource.resourceClassIri}"))
           .flatMap(c =>
             ZIO
-              .fromOption(c.allCardinalities.get(removal.propertyIri.toInternalSchema))
+              .fromOption(c.allCardinalities.get(removal.propertyIri))
               .orElseFail(
                 InconsistentRepositoryDataException(
-                  s"Resource <${removal.resourceIri}> belongs to class <${complex(resource.resourceClassIri)}>, which has no cardinality for property <${removal.propertyIri}>",
+                  s"Resource <${removal.resourceIri}> belongs to class <${show(resource.resourceClassIri)}>, which has no cardinality for property <${show(removal.propertyIri)}>",
                 ),
               ),
           )
@@ -1050,7 +1035,7 @@ final class ValuesResponderV2(
           checkRemoval(deleteValue, grant, grant.target.resource, grant.target.value, onlyHistory = false) *>
             deleteValueV2AfterChecks(
               grant,
-              property.propertyIri.toInternalSchema,
+              property.propertyIri,
               deleteValue.deleteComment,
               deleteValue.deleteDate,
             )
@@ -1070,7 +1055,7 @@ final class ValuesResponderV2(
    */
   private def deleteValueV2AfterChecks(
     grant: Grant[ValueToDelete],
-    propertyIri: SmartIri,
+    propertyIri: PropertyIri,
     deleteComment: Option[String],
     deleteDate: Option[Instant],
   ): Task[ValueIri] =
@@ -1086,7 +1071,7 @@ final class ValuesResponderV2(
   private def deleteLinkValueV2AfterChecks(
     grant: Grant[ValueToDelete],
     link: LinkValueContentV2,
-    propertyIri: SmartIri,
+    propertyIri: PropertyIri,
     deleteComment: Option[String],
     deleteDate: Option[Instant],
   ): Task[ValueIri] = {
@@ -1121,7 +1106,7 @@ final class ValuesResponderV2(
    */
   private def deleteOrdinaryValueV2AfterChecks(
     grant: Grant[ValueToDelete],
-    propertyIri: SmartIri,
+    propertyIri: PropertyIri,
     deleteComment: Option[String],
     deleteDate: Option[Instant],
   ): Task[ValueIri] = {
@@ -1137,7 +1122,7 @@ final class ValuesResponderV2(
             ZIO.foreach(removedTargets.toVector) { removedTargetResource =>
               LinkValueWrites.decrement(
                 grant,
-                SmartIris.KnoraBase.HasStandoffLinkTo,
+                KnownIris.KnoraBase.HasStandoffLinkTo,
                 removedTargetResource,
                 KnoraUserRepo.builtIn.SystemUser.id.value,
                 standoffLinkValuePermissions,
@@ -1152,7 +1137,7 @@ final class ValuesResponderV2(
       sparqlUpdate <- DeleteValueQuery.build(
                         project = resource.projectADM,
                         resourceIri = resource.resourceIri,
-                        propertyIri = PropertyIri.unsafeFrom(propertyIri),
+                        propertyIri = propertyIri,
                         valueIri = value.valueIri,
                         maybeDeleteComment = deleteComment,
                         linkUpdates = linkUpdates,
@@ -1167,47 +1152,51 @@ final class ValuesResponderV2(
    * When a property IRI is submitted for an update, makes an adjusted version of the submitted property:
    * if it's a link value property, substitutes the corresponding link property, whose objects we will need to query.
    *
-   * @param submittedPropertyIri             the submitted property IRI, in the API v2 complex schema.
-   * @param maybeSubmittedValueType          the submitted value type, if provided, in the API v2 complex schema.
-   * @param propertyInfoForSubmittedProperty ontology information about the submitted property, in the internal schema.
+   * @param submittedPropertyIri             the submitted property IRI.
+   * @param submittedValueType               the submitted value type.
+   * @param propertyInfoForSubmittedProperty ontology information about the submitted property.
    * @return ontology information about the adjusted property.
    */
   private def getAdjustedInternalPropertyInfo(
-    submittedPropertyIri: SmartIri,
-    maybeSubmittedValueType: Option[SmartIri],
-    propertyInfoForSubmittedProperty: ReadPropertyInfoV2,
-  ): Task[ReadPropertyInfoV2] =
+    submittedPropertyIri: PropertyIri,
+    submittedValueType: ClassRef,
+    propertyInfoForSubmittedProperty: PropertyInfo,
+  ): Task[PropertyInfo] =
     if (propertyInfoForSubmittedProperty.isLinkValueProp) {
       for {
-        _ <- (maybeSubmittedValueType map { submittedValueType =>
-               ZIO
-                 .fail(
-                   BadRequestException(
-                     s"A value of type <$submittedValueType> cannot be an object of property <$submittedPropertyIri>",
-                   ),
-                 )
-                 .when(submittedValueType.toString != OntologyConstants.KnoraApiV2Complex.LinkValue)
-             }).getOrElse(ZIO.unit)
+        _ <-
+          ZIO
+            .fail(
+              BadRequestException(
+                s"A value of type <${show(submittedValueType)}> cannot be an object of property <${show(submittedPropertyIri)}>",
+              ),
+            )
+            .when(submittedValueType != KnownIris.KnoraBase.LinkValue)
         info <- linkPropertyIfLinkValue(propertyInfoForSubmittedProperty)
       } yield info
     } else if (propertyInfoForSubmittedProperty.isLinkProp) {
       ZIO.fail(
         BadRequestException(
-          s"Invalid property for creating a link value (submit a link value property instead): $submittedPropertyIri",
+          s"Invalid property for creating a link value (submit a link value property instead): ${show(submittedPropertyIri)}",
         ),
       )
     } else {
       ZIO.succeed(propertyInfoForSubmittedProperty)
     }
 
-  private def linkPropertyIfLinkValue(p: ReadPropertyInfoV2): Task[ReadPropertyInfoV2] = p match
+  private def linkPropertyIfLinkValue(p: PropertyInfo): Task[PropertyInfo] = p match
     case _ if p.isLinkValueProp =>
-      val linkProp = p.propertyIri.fromLinkValuePropToLinkProp
-      ontologyRepo
-        .findProperty(linkProp)
-        .someOrFail(
-          NotFoundException(s"Link property not found: $linkProp, for link value property ${p.propertyIri} not found."),
-        )
+      for {
+        linkProp <- ZIO.fromEither(p.propertyIri.toLinkProperty).mapError(InconsistentRepositoryDataException(_))
+        info     <-
+          ontologyRepo
+            .findProperty(linkProp)
+            .someOrFail(
+              NotFoundException(
+                s"Link property not found: $linkProp, for link value property ${p.propertyIri} not found.",
+              ),
+            )
+      } yield info
     case _ => ZIO.succeed(p)
 
   /**
@@ -1237,8 +1226,8 @@ final class ValuesResponderV2(
    * @param requestingUser        the user making the request.
    */
   private def checkLinkPropertyObjectClassConstraint(
-    linkPropertyIri: SmartIri,
-    objectClassConstraint: SmartIri,
+    linkPropertyIri: PropertyIri,
+    objectClassConstraint: ClassRef,
     linkValueContent: LinkValueContentV2,
     requestingUser: User,
   ): Task[Unit] =
@@ -1261,10 +1250,7 @@ final class ValuesResponderV2(
           )
           .when(StandoffLinkTargets.isDeleted(resource))
 
-      isSubClass <- entityInfoService.isSubClass(
-                      subClassIri = bridge.toSmartIri(resource.resourceClassIri),
-                      superClassIri = objectClassConstraint,
-                    )
+      isSubClass <- ontologyCacheHelpers.isSubClass(resource.resourceClassIri, objectClassConstraint)
 
       // If it isn't, fail with an exception.
       _ <-
@@ -1285,18 +1271,15 @@ final class ValuesResponderV2(
    * @param valueContent          the value.
    */
   private def checkNonLinkPropertyObjectClassConstraint(
-    propertyIri: SmartIri,
-    objectClassConstraint: SmartIri,
+    propertyIri: PropertyIri,
+    objectClassConstraint: ClassRef,
     valueContent: ValueContentV2,
   ): Task[Unit] =
     // Is the value type the same as the property's object class constraint?
     ZIO
-      .unless(objectClassConstraint.toString == valueContent.valueType.value) {
+      .unless(objectClassConstraint == valueContent.valueType) {
         for {
-          isSubClass <- entityInfoService.isSubClass(
-                          subClassIri = bridge.toSmartIri(valueContent.valueType),
-                          superClassIri = objectClassConstraint,
-                        )
+          isSubClass <- ontologyCacheHelpers.isSubClass(valueContent.valueType, objectClassConstraint)
 
           // If it isn't, fail with an exception.
           _ <-
@@ -1322,17 +1305,15 @@ final class ValuesResponderV2(
    * @param requestingUser       the user making the request.
    */
   private def checkPropertyObjectClassConstraint(
-    propertyInfo: ReadPropertyInfoV2,
+    propertyInfo: PropertyInfo,
     valueContent: ValueContentV2,
     requestingUser: User,
   ): Task[Unit] = {
-    val propertyIri = propertyInfo.entityInfoContent.propertyIri
+    val propertyIri = propertyInfo.propertyIri
     for {
       objectClassConstraint <-
         ZIO
-          .fromOption(
-            propertyInfo.entityInfoContent.getIriObject(SmartIris.KnoraBase.ObjectClassConstraint),
-          )
+          .fromOption(propertyInfo.definition.objectClassConstraint)
           .orElseFail(
             InconsistentRepositoryDataException(s"Property $propertyIri has no knora-base:objectClassConstraint"),
           )
@@ -1343,7 +1324,7 @@ final class ValuesResponderV2(
           case linkValueContent: LinkValueContentV2 =>
             ZIO.when(!propertyInfo.isLinkProp)(
               ZIO.fail(
-                BadRequestException(s"Property <${propertyIri.toOntologySchema(ApiV2Complex)}> is not a link property"),
+                BadRequestException(s"Property <${show(propertyIri)}> is not a link property"),
               ),
               // Check that the property whose object class constraint is to be checked is actually a link property.
             ) *> checkLinkPropertyObjectClassConstraint(
@@ -1379,7 +1360,7 @@ final class ValuesResponderV2(
    * @param requestingUser the user making the request.
    */
   private def checkRegionPreviewTarget(
-    propertyIri: SmartIri,
+    propertyIri: PropertyIri,
     regionPreview: RegionPreviewValueContentV2,
     requestingUser: User,
   ): Task[Unit] =
@@ -1391,12 +1372,9 @@ final class ValuesResponderV2(
                                    requestingUser = requestingUser,
                                  )
       resource   <- resourcePreviewResponse.toResource(regionPreview.regionIri)
-      regionClass = SmartIris.KnoraBase.Region
-      isSubClass <- entityInfoService.isSubClass(
-                      subClassIri = bridge.toSmartIri(resource.resourceClassIri),
-                      superClassIri = regionClass,
-                    )
-      _ <-
+      regionClass = KnownIris.KnoraBase.Region
+      isSubClass <- ontologyCacheHelpers.isSubClass(resource.resourceClassIri, regionClass)
+      _          <-
         ZIO.when(!isSubClass)(
           ZIO.fail(
             OntologyConstraintException(
@@ -1422,7 +1400,7 @@ final class ValuesResponderV2(
   }
 
   /** The IRI of a new value version: the custom IRI, checked to be unused, or a new random one. */
-  private def newValueIri(custom: Option[SmartIri], resourceIri: ResourceIri): Task[ValueIri] =
+  private def newValueIri(custom: Option[ValueIri], resourceIri: ResourceIri): Task[ValueIri] =
     iriService
       .checkOrCreateEntityIri(custom.map(_.toString), ValueIri.makeNew(resourceIri).value)
       .flatMap(s => ZIO.fromEither(ValueIri.from(s)).mapError(BadRequestException.apply))
@@ -1453,20 +1431,20 @@ object ValuesResponderV2 {
    * @return the new value UUID.
    */
   def makeNewValueUUID(
-    maybeCustomIri: Option[SmartIri],
+    maybeCustomIri: Option[ValueIri],
     maybeCustomUUID: Option[UUID],
   ): IO[BadRequestException, UUID] =
     (maybeCustomIri, maybeCustomUUID) match {
-      case (Some(customIri: SmartIri), Some(customValueUUID)) => combineCustoms(customIri, customValueUUID)
-      case (None, Some(customValueUUID))                      => ZIO.succeed(customValueUUID)
-      case (Some(customIri), None)                            =>
-        ZIO.fromOption(customIri.getUuid).orElseFail(BadRequestException(s"Invalid UUID in IRI: $customIri"))
+      case (Some(customIri), Some(customValueUUID)) => combineCustoms(customIri, customValueUUID)
+      case (None, Some(customValueUUID))            => ZIO.succeed(customValueUUID)
+      case (Some(customIri), None)                  =>
+        ZIO.fromOption(customIri.uuid).orElseFail(BadRequestException(s"Invalid UUID in IRI: $customIri"))
       case (None, None) => Random.nextUUID
 
     }
 
-  private def combineCustoms(iri: SmartIri, uuid: UUID): IO[BadRequestException, UUID] =
-    if (iri.getUuid.contains(uuid)) ZIO.succeed(uuid)
+  private def combineCustoms(iri: ValueIri, uuid: UUID): IO[BadRequestException, UUID] =
+    if (iri.uuid.contains(uuid)) ZIO.succeed(uuid)
     else
       ZIO.fail(
         BadRequestException(

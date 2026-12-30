@@ -10,7 +10,6 @@ import scala.util.matching.Regex
 
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.common.Value.StringValue
@@ -67,8 +66,6 @@ object ResourceIri extends WithFrom[String, ResourceIri] {
       Right(ResourceIri(value, shortcode, resourceId))
     case _ => Left(s"<$value> is not a Knora resource IRI")
   }
-
-  def from(iri: SmartIri): Either[String, ResourceIri] = from(iri.toString)
 }
 
 final case class ValueId private (override val value: String) extends StringValue
@@ -88,6 +85,8 @@ final case class ValueIri private (
   resourceId: ResourceId,
   valueId: ValueId,
 ) extends StableIri {
+  def uuid: Option[UUID] = UuidUtil.base64Decode(valueId.value).toOption
+
   def sameResourceAs(other: ValueIri): Boolean =
     this.shortcode == other.shortcode && this.resourceId == other.resourceId
 }
@@ -117,8 +116,6 @@ object ValueIri extends WithFrom[String, ValueIri] {
       Right(ValueIri(value, shortcode, resourceId, valueId))
     case _ => Left(s"<$value> is not a Knora value IRI")
   }
-
-  def from(iri: SmartIri): Either[String, ValueIri] = from(iri.toString)
 }
 
 /**

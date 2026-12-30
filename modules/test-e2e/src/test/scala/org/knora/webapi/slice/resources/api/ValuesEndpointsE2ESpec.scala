@@ -39,9 +39,10 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.api.v2.values.ReorderValuesRequest
 import org.knora.webapi.slice.api.v2.values.ReorderValuesResponse
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.search.TestQueryIris
 import org.knora.webapi.slice.search.repo.GetResourceWithSpecifiedPropertiesGravsearchQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
@@ -132,7 +133,8 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     val gravsearchQuery: String =
       GetResourceWithSpecifiedPropertiesGravsearchQuery.build(
         resourceIri = ResourceIri.unsafeFrom(resourceIri),
-        propertyIris = propertyIrisForGravsearch.map(PropertyIri.unsafeFrom),
+        propertyIris = propertyIrisForGravsearch.map(it => PropertyIri.unsafeFrom(it.toInternalSchema.toIri)),
+        converter = TestQueryIris.converter,
       )
     TestApiClient
       .postSparql(uri"/v2/searchextended", gravsearchQuery, anythingUser1)
@@ -921,7 +923,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
         _                 = intValueForRsyncIri.set(valueIri)
         savedCreationDate = responseJsonDoc.body.requireDatatypeValueInObject(
                               key = KA.ValueCreationDate,
-                              expectedDatatype = Xsd.DateTimeStamp.toSmartIri,
+                              expectedDatatype = Xsd.DateTimeStamp,
                               validationFun =
                                 (s, errorFun) => ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                             )
@@ -960,7 +962,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
         valueUUID                 <- ZIO.fromEither(responseJsonDoc.body.getRequiredString(KA.ValueHasUUID))
         savedCreationDate: Instant = responseJsonDoc.body.requireDatatypeValueInObject(
                                        key = KA.ValueCreationDate,
-                                       expectedDatatype = Xsd.DateTimeStamp.toSmartIri,
+                                       expectedDatatype = Xsd.DateTimeStamp,
                                        validationFun = (s, errorFun) =>
                                          ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                      )
@@ -1437,7 +1439,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
                       )
         savedDecimalValueAsDecimal = savedValue.requireDatatypeValueInObject(
                                        key = KA.DecimalValueAsDecimal,
-                                       expectedDatatype = Xsd.Decimal.toSmartIri,
+                                       expectedDatatype = Xsd.Decimal,
                                        validationFun =
                                          (s, errorFun) => ValuesValidator.validateBigDecimal(s).getOrElse(errorFun),
                                      )
@@ -2028,13 +2030,13 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
                       )
         savedIntervalValueHasStart = savedValue.requireDatatypeValueInObject(
                                        key = KA.IntervalValueHasStart,
-                                       expectedDatatype = Xsd.Decimal.toSmartIri,
+                                       expectedDatatype = Xsd.Decimal,
                                        validationFun =
                                          (s, errorFun) => ValuesValidator.validateBigDecimal(s).getOrElse(errorFun),
                                      )
         savedIntervalValueHasEnd: BigDecimal = savedValue.requireDatatypeValueInObject(
                                                  key = KA.IntervalValueHasEnd,
-                                                 expectedDatatype = Xsd.Decimal.toSmartIri,
+                                                 expectedDatatype = Xsd.Decimal,
                                                  validationFun = (s, errorFun) =>
                                                    ValuesValidator.validateBigDecimal(s).getOrElse(errorFun),
                                                )
@@ -2080,7 +2082,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
                       )
         savedTimeStamp = savedValue.requireDatatypeValueInObject(
                            key = KA.TimeValueAsTimeStamp,
-                           expectedDatatype = Xsd.DateTimeStamp.toSmartIri,
+                           expectedDatatype = Xsd.DateTimeStamp,
                            validationFun =
                              (s, errorFun) => ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                          )
@@ -2305,7 +2307,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
         valueUUID        <- ZIO.fromEither(responseJsonDoc.body.getRequiredString(KA.ValueHasUUID))
         savedCreationDate = responseJsonDoc.body.requireDatatypeValueInObject(
                               key = KA.ValueCreationDate,
-                              expectedDatatype = Xsd.DateTimeStamp.toSmartIri,
+                              expectedDatatype = Xsd.DateTimeStamp,
                               validationFun =
                                 (s, errorFun) => ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                             )
@@ -2314,6 +2316,56 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
         valueIri == customValueIri,
         savedCreationDate == customCreationDate,
       )
+    },
+    test("name classes and properties in error messages the way the client sends them") {
+      val anything = "http://0.0.0.0:3333/ontology/0001/anything/v2#"
+      val knoraApi = "http://api.knora.org/ontology/knora-api/v2#"
+
+      def intValue(resourceClass: String, property: String) =
+        s"""{
+           |  "@id" : "${AThing.iri}",
+           |  "@type" : "$anything$resourceClass",
+           |  "$property" : { "@type" : "${knoraApi}IntValue", "${knoraApi}intValueAsInt" : 3 }
+           |}""".stripMargin
+
+      def newResource(resourceClass: String) =
+        s"""{
+           |  "@type" : "$resourceClass",
+           |  "http://www.w3.org/2000/01/rdf-schema#label" : "refused",
+           |  "${knoraApi}attachedToProject" : { "@id" : "http://rdfh.ch/projects/0001" }
+           |}""".stripMargin
+
+      val refused = List(
+        (uri"/v2/values", intValue("BlueThing", s"${anything}hasInteger"), s"is not <${anything}BlueThing>"),
+        (
+          uri"/v2/values",
+          intValue("Thing", s"${anything}hasOtherThingValue"),
+          s"A value of type <${knoraApi}IntValue> cannot be an object of property <${anything}hasOtherThingValue>",
+        ),
+        (
+          uri"/v2/values",
+          intValue("Thing", s"${knoraApi}hasColor"),
+          s"belongs to class <${anything}Thing>, which has no cardinality for property <${knoraApi}hasColor>",
+        ),
+        (
+          uri"/v2/resources",
+          newResource("http://0.0.0.0:3333/ontology/0803/incunabula/v2#page"),
+          "with resource class <http://0.0.0.0:3333/ontology/0803/incunabula/v2#page>, which is defined in an ontology of another project",
+        ),
+        (
+          uri"/v2/resources",
+          newResource(s"${knoraApi}Region"),
+          s"required by resource class <${knoraApi}Region>: <$knoraApi",
+        ),
+      )
+      ZIO
+        .foreach(refused) { (route, jsonLd, expected) =>
+          TestApiClient
+            .postJsonLd(route, jsonLd, anythingUser1)
+            .flatMap(_.assert400)
+            .map(message => assertTrue(message.contains(expected)))
+        }
+        .map(_.reduce(_ && _))
     },
     test("not create a link that already exists (DEV-7755)") {
       val jsonLd =
@@ -2434,7 +2486,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
         intValueAsInt             <- ZIO.fromEither(savedValue.getRequiredInt(KA.IntValueAsInt))
         savedCreationDate: Instant = savedValue.requireDatatypeValueInObject(
                                        key = KA.ValueCreationDate,
-                                       expectedDatatype = Xsd.DateTimeStamp.toSmartIri,
+                                       expectedDatatype = Xsd.DateTimeStamp,
                                        validationFun = (s, errorFun) =>
                                          ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                      )
@@ -2654,7 +2706,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
                       )
         savedDecimalValue = savedValue.requireDatatypeValueInObject(
                               key = KA.DecimalValueAsDecimal,
-                              expectedDatatype = Xsd.Decimal.toSmartIri,
+                              expectedDatatype = Xsd.Decimal,
                               validationFun = (s, errorFun) => ValuesValidator.validateBigDecimal(s).getOrElse(errorFun),
                             )
       } yield assertTrue(valueType == KA.DecimalValue, savedDecimalValue == decimalValue)
@@ -3252,13 +3304,13 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
                       )
         savedIntervalValueHasStart: BigDecimal = savedValue.requireDatatypeValueInObject(
                                                    key = KA.IntervalValueHasStart,
-                                                   expectedDatatype = Xsd.Decimal.toSmartIri,
+                                                   expectedDatatype = Xsd.Decimal,
                                                    validationFun = (s, errorFun) =>
                                                      ValuesValidator.validateBigDecimal(s).getOrElse(errorFun),
                                                  )
         savedIntervalValueHasEnd: BigDecimal = savedValue.requireDatatypeValueInObject(
                                                  key = KA.IntervalValueHasEnd,
-                                                 expectedDatatype = Xsd.Decimal.toSmartIri,
+                                                 expectedDatatype = Xsd.Decimal,
                                                  validationFun = (s, errorFun) =>
                                                    ValuesValidator.validateBigDecimal(s).getOrElse(errorFun),
                                                )
@@ -3307,7 +3359,7 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
                       )
         savedTimeStamp: Instant = savedValue.requireDatatypeValueInObject(
                                     key = KA.TimeValueAsTimeStamp,
-                                    expectedDatatype = Xsd.DateTimeStamp.toSmartIri,
+                                    expectedDatatype = Xsd.DateTimeStamp,
                                     validationFun =
                                       (s, errorFun) => ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                   )
@@ -3689,8 +3741,8 @@ class ValuesEndpointsE2ESpec extends E2EZSpec { self =>
     },
     test("update a TextValue comment containing linebreaks should store linebreaks as Unicode") {
       val resourceIri     = ResourceIri.unsafeFrom(AThing.iri)
-      val anythingHasText = anythingOntologyIri.makeProperty("hasText").toComplexSchema.toString
-      val anythingThing   = anythingOntologyIri.makeClass("Thing").toComplexSchema.toString
+      val anythingHasText = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText"
+      val anythingThing   = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing"
 
       val commentWithLinebreaks = "This is line one\nThis is line two\nThis is line three"
 

@@ -12,18 +12,14 @@ import zio.test.*
 import dsp.errors.BadRequestException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.resources.access.AccessFixtures.*
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ReorderSlotsSpec extends ZIOSpecDefault {
-
-  private given StringFormatter = TestStringFormatter.instance
 
   private def value(name: String) = ValueIri.unsafeFrom(s"http://rdfh.ch/0001/a-thing/values/$name")
   private val (a, b, c, h)        = (value("a"), value("b"), value("c"), value("hidden"))
@@ -34,27 +30,37 @@ class ReorderSlotsSpec extends ZIOSpecDefault {
   private val visibleB = intValue("visible-b", "V knora-admin:ProjectMember")
   private val target   = ValuesToReorder(
     resource(Map(hasInteger -> Seq(visibleA, visibleB))),
-    PropertyIri.unsafeFrom(hasInteger.value.toSmartIri),
+    hasInteger,
     Seq(visibleA, visibleB),
   )
   private val (va, vb) = (visibleA.valueIri, visibleB.valueIri)
 
   // The loader is never reached: a refused request fails before the order read.
-  private val gate  = ObjectAccess(null, null, null)
-  private val grant = new Grant(member, TestDataFactory.someProject, target, new Unfiltered(None))
+  private val gate  = ObjectAccess(null, null, null, TestDefinitionIris.converter)
+  private val grant =
+    new Grant(member, TestDataFactory.someProject, target, new Unfiltered(None), TestDefinitionIris.converter)
 
   val spec: Spec[Any, Any] = suite("ReorderSlots")(
     suite("mismatch")(
       test("accepts each visible value once, in any order") {
-        assertTrue(ReorderSlots.mismatch(target, List(vb, va)).isEmpty)
+        assertTrue(ReorderSlots.mismatch(target, List(vb, va), TestDefinitionIris.converter).isEmpty)
       },
       test("refuses a visible value listed twice") {
-        assertTrue(ReorderSlots.mismatch(target, List(va, vb, va)).exists(_.getMessage.contains("Duplicate")))
+        assertTrue(
+          ReorderSlots
+            .mismatch(target, List(va, vb, va), TestDefinitionIris.converter)
+            .exists(_.getMessage.contains("Duplicate")),
+        )
       },
       test("names an omitted visible value and an extra request IRI, and nothing else") {
         val other = value("not-visible")
-        val msg   = ReorderSlots.mismatch(target, List(va, other)).map(_.getMessage).getOrElse("")
+        val msg   =
+          ReorderSlots.mismatch(target, List(va, other), TestDefinitionIris.converter).map(_.getMessage).getOrElse("")
         assertTrue(msg.contains(s"Missing: $vb."), msg.contains(s"Extra: $other."))
+      },
+      test("names the property as the client sent it") {
+        val msg = ReorderSlots.mismatch(target, List(va), TestDefinitionIris.converter).map(_.getMessage).getOrElse("")
+        assertTrue(msg.contains("<http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger>"))
       },
       test("reorderSlots fails with 400 before it reads any order") {
         gate
@@ -88,7 +94,7 @@ class ReorderSlotsSpec extends ZIOSpecDefault {
       val query = ReorderSlots
         .query(
           ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"),
-          PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri),
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger"),
         )
         .sparql
       assertTrue(
