@@ -98,7 +98,9 @@ export class ProjectMembersRowMenuComponent {
               .navigateByUrl(RouteConstants.refreshRelative, {
                 skipLocationChange: true,
               })
-              .then(() => this._router.navigate([`${RouteConstants.projectRelative}/${this.project.id}`]));
+              .then(() =>
+                this._router.navigate([RouteConstants.projectRelative, ProjectService.IriToUuid(this.project.id)])
+              );
           }
         });
       }
