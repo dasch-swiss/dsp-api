@@ -22,6 +22,7 @@ export const makeUserServiceStub = (partial: Partial<UserService> = {}): Partial
   isSysAdmin$: of(false),
   user$: of(makeReadUser()),
   currentUser: makeReadUser(),
+  reloadUser: () => of(makeReadUser()),
   ...partial,
 });
 

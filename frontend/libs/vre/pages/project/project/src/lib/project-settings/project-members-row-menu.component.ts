@@ -98,7 +98,9 @@ export class ProjectMembersRowMenuComponent {
               .navigateByUrl(RouteConstants.refreshRelative, {
                 skipLocationChange: true,
               })
-              .then(() => this._router.navigate([`${RouteConstants.projectRelative}/${this.project.id}`]));
+              .then(() =>
+                this._router.navigate([RouteConstants.projectRelative, ProjectService.IriToUuid(this.project.id)])
+              );
           }
         });
       }
@@ -153,7 +155,11 @@ export class ProjectMembersRowMenuComponent {
         )
       )
       .subscribe(() => {
-        this._refresh();
+        if (user.id === this._userService.currentUser?.id) {
+          this._userService.reloadUser().subscribe(() => this._router.navigate([RouteConstants.home]));
+        } else {
+          this._refresh();
+        }
       });
   }
 

@@ -4,9 +4,10 @@ import { MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import { Router } from '@angular/router';
 import { ReadUser } from '@dasch-swiss/dsp-js';
 import { UserApiService } from '@dasch-swiss/vre/3rd-party-services/api';
-import { DspDialogConfig } from '@dasch-swiss/vre/core/config';
+import { DspDialogConfig, RouteConstants } from '@dasch-swiss/vre/core/config';
 import { UserService } from '@dasch-swiss/vre/core/session';
 import {
   EditPasswordDialogComponent,
@@ -59,6 +60,7 @@ export class UsersListRowMenuComponent {
 
   constructor(
     private readonly _matDialog: MatDialog,
+    private readonly _router: Router,
     private readonly _userService: UserService,
     private readonly _dialog: DialogService,
     private readonly _userApiService: UserApiService,
@@ -76,8 +78,9 @@ export class UsersListRowMenuComponent {
       )
       .pipe(switchMap(() => this._userApiService.updateSystemAdminMembership(user.id, systemAdmin)))
       .subscribe(() => {
-        const currentUser = this._userService.currentUser;
-        if (currentUser?.username !== user.username) {
+        if (user.id === this._userService.currentUser?.id) {
+          this._userService.reloadUser().subscribe(() => this._router.navigate([RouteConstants.home]));
+        } else {
           this._reloadUserList();
         }
       });

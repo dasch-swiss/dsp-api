@@ -32,14 +32,10 @@ describe('LanguageSwitcherComponent.selectLanguage', () => {
     );
   });
 
-  it('persists the new language via updateBasicInformation for logged-in users', () => {
+  it('persists only the new language via updateBasicInformation for logged-in users', () => {
     component.selectLanguage('de');
 
-    expect(userApi.updateBasicInformation).toHaveBeenCalledWith(mockUser.id, {
-      familyName: mockUser.familyName,
-      givenName: mockUser.givenName,
-      lang: 'de',
-    });
+    expect(userApi.updateBasicInformation).toHaveBeenCalledWith(mockUser.id, { lang: 'de' });
   });
 
   it('syncs UserService.currentUser.lang in memory on successful persist', () => {

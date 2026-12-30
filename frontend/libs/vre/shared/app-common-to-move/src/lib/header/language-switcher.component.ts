@@ -60,17 +60,11 @@ export class LanguageSwitcherComponent {
 
     const user = this._userService.currentUser;
     if (user) {
-      this._userApiService
-        .updateBasicInformation(user.id, {
-          familyName: user.familyName,
-          givenName: user.givenName,
-          lang: language,
-        })
-        .subscribe({
-          next: () => {
-            user.lang = language;
-          },
-        });
+      this._userApiService.updateBasicInformation(user.id, { lang: language }).subscribe({
+        next: () => {
+          user.lang = language;
+        },
+      });
     }
   }
 }
