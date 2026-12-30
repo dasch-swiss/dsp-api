@@ -1,0 +1,27 @@
+PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+ASK
+WHERE {
+  {
+    SELECT DISTINCT ?target
+    WHERE {
+      GRAPH <http://www.knora.org/data/0001/anything> {
+        {
+          ?linkValue knora-base:isDeleted true ;
+            rdf:object ?target ;
+            rdf:subject ?linkSource .
+          ?linkSource ?linkValueProp ?linkValue ;
+            knora-base:isDeleted ?linkSourceIsDeleted .
+        } UNION {
+          ?linkSource knora-base:isDeleted true ;
+            ?linkValueProp ?linkValue .
+          ?linkValue rdf:object ?target ;
+            rdf:subject ?linkSource ;
+            knora-base:isDeleted ?linkIsDeleted .
+        }
+      }
+    }
+  }
+  FILTER NOT EXISTS { GRAPH ?anyGraph { ?target ?targetPred ?targetObj . } }
+}

@@ -26,6 +26,8 @@ final class ValueHasXmlBackfillRepoInMemory private (
   gate: Option[Promise[Nothing, Unit]],
 ) extends ValueHasXmlBackfillRepo {
 
+  override def hasCandidates(project: KnoraProject): Task[Boolean] = candidates.get.map(_.nonEmpty)
+
   override def selectCandidates(project: KnoraProject): Task[Seq[IRI]] =
     for {
       n <- selectCount.updateAndGet(_ + 1)

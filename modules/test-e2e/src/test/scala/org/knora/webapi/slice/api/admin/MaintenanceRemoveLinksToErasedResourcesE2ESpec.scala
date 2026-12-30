@@ -18,6 +18,8 @@ import org.knora.webapi.e2ez.LinkTestSupport.*
 import org.knora.webapi.e2ez.ValueHasXmlTestSupport.*
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.PendingMaintenanceResponse
+import org.knora.webapi.testservices.ResponseOps.assert200
 import org.knora.webapi.testservices.TestApiClient
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -27,6 +29,12 @@ class MaintenanceRemoveLinksToErasedResourcesE2ESpec extends E2EZSpec {
   private val pollSchedule = Schedule.spaced(100.millis) && Schedule.recurs(300)
 
   private def postAction(user: User) = TestApiClient.postJson[Json](actionUri, user).map(_.code)
+
+  private val projectsWithPendingRemoval =
+    TestApiClient
+      .getJson[PendingMaintenanceResponse](uri"/admin/maintenance", rootUser)
+      .flatMap(_.assert200)
+      .map(_.pending.filter(_.action == "remove-links-to-erased-resources").flatMap(_.projects))
 
   private def eraseWithoutItsLinks(resource: String) =
     update(s"DELETE WHERE { GRAPH <$dataGraph> { <$resource> ?p ?o } }")
@@ -50,14 +58,18 @@ class MaintenanceRemoveLinksToErasedResourcesE2ESpec extends E2EZSpec {
         keptBefore   <- linkValuesTo(existing)
         _            <- eraseWithoutItsLinks(gone)
         brokenBefore <- linkValuesTo(gone)
+        pending      <- projectsWithPendingRemoval
         code         <- postAction(rootUser)
         _            <- mentionedAnywhere(gone).filterOrFail(!_)(new RuntimeException("links are left")).retry(pollSchedule)
         keptAfter    <- linkValuesTo(existing)
+        pendingAfter <- projectsWithPendingRemoval
       } yield assertTrue(
         code == StatusCode.Accepted,
         brokenBefore.size == 3,
         keptBefore.size == 2,
         keptAfter == keptBefore,
+        pending == List("0001"),
+        pendingAfter.isEmpty,
       )
     },
   )

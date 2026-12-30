@@ -222,6 +222,45 @@ class LinksToErasedResourcesServiceSpec extends ZIOSpecDefault {
     },
   )
 
+  private def isNeededExactlyWhenRunRemoves(expected: Boolean)(triples: String*) =
+    for {
+      _       <- TestTripleStore.setDatasetFromTriG(trig(triples, inOtherGraph = Seq(resource("elsewhere"))))
+      before  <- service(_.isNeeded(project))
+      summary <- service(_.run(project))
+      after   <- service(_.isNeeded(project))
+    } yield assertTrue(before == expected, (summary.links > 0) == expected, !after)
+
+  private val isNeededSuite = suite("isNeeded, before and after a run")(
+    test("a deleted link to a missing resource") {
+      isNeededExactlyWhenRunRemoves(true)(resource("source"), linkValue("v", "source", "gone", deleted = true))
+    },
+    test("a link of a deleted resource to a missing resource") {
+      isNeededExactlyWhenRunRemoves(true)(
+        resource("source", deleted = true),
+        linkValue("v", "source", "gone", deleted = false),
+      )
+    },
+    test("a removable link beside one that is kept") {
+      isNeededExactlyWhenRunRemoves(true)(
+        resource("source"),
+        linkValue("old", "source", "gone", deleted = true),
+        linkValue("live", "source", "gone", deleted = false),
+      )
+    },
+    test("a link in use to a missing resource") {
+      isNeededExactlyWhenRunRemoves(false)(resource("source"), linkValue("v", "source", "gone", deleted = false))
+    },
+    test("a deleted link that no resource holds") {
+      isNeededExactlyWhenRunRemoves(false)(
+        resource("source"),
+        linkValue("v", "source", "gone", deleted = true, attached = false),
+      )
+    },
+    test("a deleted link to a resource in another graph") {
+      isNeededExactlyWhenRunRemoves(false)(resource("source"), linkValue("v", "source", "elsewhere", deleted = true))
+    },
+  )
+
   private val failureSuite = suite("failures")(
     test("a failed target does not stop the next one, keeps the counts, and fails the run") {
       for {
@@ -284,7 +323,7 @@ class LinksToErasedResourcesServiceSpec extends ZIOSpecDefault {
   ) @@ TestAspect.withLiveClock @@ TestAspect.timeout(30.seconds)
 
   override def spec: Spec[TestEnvironment & Scope, Any] =
-    suite("LinksToErasedResourcesService")(runSuite, failureSuite, startSuite)
+    suite("LinksToErasedResourcesService")(runSuite, isNeededSuite, failureSuite, startSuite)
       .provide(LinksToErasedResourcesService.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer) @@
       TestAspect.sequential
 }

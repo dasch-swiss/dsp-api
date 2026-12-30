@@ -24,6 +24,10 @@ class ValueHasXmlBackfillQuerySpec extends ZIOSpecDefault with GoldenTest {
   private val trickyXml = "<text a=\"x\">Tom & \"Jerry\"\n  <b>bold</b></text>"
 
   override def spec: Spec[TestEnvironment & Scope, Any] = suite("ValueHasXmlBackfillQuerySpec")(
+    test("hasCandidates") {
+      val ask = ValueHasXmlBackfillQuery.hasCandidates(graph)
+      assertTrue(ask.timeout == SparqlTimeout.Maintenance) && assertGolden(ask.sparql, "hasCandidates")
+    },
     test("selectCandidates") {
       val select = ValueHasXmlBackfillQuery.selectCandidates(graph)
       assertTrue(select.timeout == SparqlTimeout.Maintenance) && assertGolden(select.sparql, "selectCandidates")

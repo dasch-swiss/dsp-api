@@ -29,6 +29,7 @@ import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsService
 import org.knora.webapi.slice.admin.domain.service.maintenance.MaintenanceService
 import org.knora.webapi.slice.api.admin.service.GroupRestService
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService
+import org.knora.webapi.slice.api.admin.service.PendingMaintenanceService
 import org.knora.webapi.slice.api.admin.service.PermissionRestService
 import org.knora.webapi.slice.api.admin.service.ProjectRestService
 import org.knora.webapi.slice.api.admin.service.ProjectsLegalInfoRestService
@@ -90,23 +91,25 @@ object AdminApiModule { self =>
       GroupRestService &
       PermissionRestService &
       ProjectRestService &
-      UserRestService
+      UserRestService &
+      PendingMaintenanceService
       // format: on
 
   val layer: URLayer[self.Dependencies, self.Provided] =
-    // Layer 1: All Endpoints and RestServices are fully independent of each other
-    (AdminListsEndpoints.layer ++ AdminListRestService.layer ++
-      FilesEndpoints.layer ++
-      GroupsEndpoints.layer ++ GroupRestService.layer ++
-      MaintenanceEndpoints.layer ++ MaintenanceRestService.layer ++
-      PermissionsEndpoints.layer ++ PermissionRestService.layer ++
-      ProjectsEndpoints.layer ++ ProjectRestService.layer ++
-      ProjectsLegalInfoEndpoints.layer ++ ProjectsLegalInfoRestService.layer ++
-      SparqlPassthroughEndpoints.layer ++ SparqlPassthroughRestService.layer ++
-      StoreEndpoints.layer ++ StoreRestService.layer ++
-      UsersEndpoints.layer ++ UserRestService.layer ++
-      ViewRestrictionsEndpoints.layer ++ ViewRestrictionsRestService.layer ++
-      ViewRestrictionsByPropertyEndpoints.layer ++ ViewRestrictionsByPropertyRestService.layer) >+>
+    PendingMaintenanceService.layer >+>
+      // Layer 1: All Endpoints and RestServices are fully independent of each other
+      (AdminListsEndpoints.layer ++ AdminListRestService.layer ++
+        FilesEndpoints.layer ++
+        GroupsEndpoints.layer ++ GroupRestService.layer ++
+        MaintenanceEndpoints.layer ++ MaintenanceRestService.layer ++
+        PermissionsEndpoints.layer ++ PermissionRestService.layer ++
+        ProjectsEndpoints.layer ++ ProjectRestService.layer ++
+        ProjectsLegalInfoEndpoints.layer ++ ProjectsLegalInfoRestService.layer ++
+        SparqlPassthroughEndpoints.layer ++ SparqlPassthroughRestService.layer ++
+        StoreEndpoints.layer ++ StoreRestService.layer ++
+        UsersEndpoints.layer ++ UserRestService.layer ++
+        ViewRestrictionsEndpoints.layer ++ ViewRestrictionsRestService.layer ++
+        ViewRestrictionsByPropertyEndpoints.layer ++ ViewRestrictionsByPropertyRestService.layer) >+>
       // Layer 2: Each ServerEndpoints depends on its paired Endpoints + RestService
       (AdminListsServerEndpoints.layer ++ FilesServerEndpoints.layer ++
         GroupsServerEndpoints.layer ++ MaintenanceServerEndpoints.layer ++

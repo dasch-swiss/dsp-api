@@ -18,6 +18,7 @@ import java.time.Instant
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyRequest
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyResponse
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.PendingMaintenanceResponse
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.ReplaceUserIriRequest
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService
 import org.knora.webapi.slice.api.v2.IriDto
@@ -30,6 +31,15 @@ final class MaintenanceEndpoints(baseEndpoints: BaseEndpoints) {
 
   given Schema[Option[Json]] =
     Schema.schemaForOption[Json](using Schema.string.map((str: String) => str.fromJson[Json].toOption)(_.toJson))
+
+  val getPendingMaintenance = baseEndpoints.systemAdminPolicyEndpoint.get
+    .in(maintenanceBase)
+    .out(jsonBody[PendingMaintenanceResponse].example(MaintenanceEndpoints.pendingResponseExample))
+    .description(
+      "List the maintenance actions that the data still needs, with the projects concerned. " +
+        "`failedChecks` names the projects for which this could not be found out. " +
+        s"The data is checked on each request, which can take a minute on a large server. ${Policy.SystemAdmin.requirement}",
+    )
 
   val postMaintenance = baseEndpoints.systemAdminPolicyEndpoint.post
     .in(
@@ -83,6 +93,21 @@ final class MaintenanceEndpoints(baseEndpoints: BaseEndpoints) {
 
 object MaintenanceEndpoints {
   val layer = ZLayer.derive[MaintenanceEndpoints]
+
+  final case class PendingMaintenanceActionDto(action: String, projects: List[String])
+  object PendingMaintenanceActionDto {
+    given JsonCodec[PendingMaintenanceActionDto] = DeriveJsonCodec.gen
+    given Schema[PendingMaintenanceActionDto]    = Schema.derived
+  }
+
+  final case class PendingMaintenanceResponse(
+    pending: List[PendingMaintenanceActionDto],
+    failedChecks: List[PendingMaintenanceActionDto],
+  )
+  object PendingMaintenanceResponse {
+    given JsonCodec[PendingMaintenanceResponse] = DeriveJsonCodec.gen
+    given Schema[PendingMaintenanceResponse]    = Schema.derived
+  }
 
   final case class ReplaceUserIriRequest(oldIri: UserIri, newIri: UserIri)
   object ReplaceUserIriRequest {
@@ -146,6 +171,16 @@ object MaintenanceEndpoints {
     given JsonCodec[LiftDescriptionPropertyResponse] = DeriveJsonCodec.gen
     given Schema[LiftDescriptionPropertyResponse]    = Schema.derived
   }
+
+  private val pendingResponseExample = PendingMaintenanceResponse(
+    List(
+      PendingMaintenanceActionDto(
+        MaintenanceRestService.removeLinksToErasedResourcesAction,
+        List("0001"),
+      ),
+    ),
+    List.empty,
+  )
 
   private val liftRequestExample = LiftDescriptionPropertyRequest(
     IriDto("http://0.0.0.0:3333/ontology/0001/anything/v2#hasNote"),
