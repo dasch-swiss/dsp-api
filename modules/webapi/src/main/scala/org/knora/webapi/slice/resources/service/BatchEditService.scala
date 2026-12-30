@@ -25,7 +25,7 @@ import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ValueIri
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.domain.BatchEdit
 import org.knora.webapi.slice.resources.domain.BatchEditFailure
 import org.knora.webapi.slice.resources.domain.BatchEditFailure.*
@@ -46,7 +46,7 @@ final class BatchEditService(
   resourcesResponder: ResourcesResponderV2,
   readResources: ReadResourcesService,
   resourceUtil: ResourceUtilV2,
-  ontologyRepo: OntologyRepo,
+  ontologyRepo: SmartIriOntologyRepo,
 ) {
 
   def apply(user: User, edits: List[BatchEdit]): UIO[List[BatchEditOutcome]] =

@@ -21,7 +21,7 @@ import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.ontology.ConversionContext
 import org.knora.webapi.slice.ontology.OntologyTransformer
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 /**
@@ -34,7 +34,7 @@ final class ProjectDataImportService(
   state: DataTaskState,
   storage: ProjectDataImportStorageService,
   projectService: KnoraProjectService,
-  ontologyRepo: OntologyRepo,
+  ontologyRepo: SmartIriOntologyRepo,
   transformer: OntologyTransformer,
   validator: ProjectMigrationImportValidator,
   importedFileUse: ImportedFileUse,
@@ -249,7 +249,7 @@ object ProjectDataImportService {
     } yield withinLimit
 
   val layer: URLayer[
-    ImportSlot & ImportedFileUse & KnoraProjectService & OntologyRepo & OntologyTransformer &
+    ImportSlot & ImportedFileUse & KnoraProjectService & SmartIriOntologyRepo & OntologyTransformer &
       ProjectMigrationImportValidator & TriplestoreService,
     ProjectDataImportService,
   ] = (ProjectDataImportStorageService.layer >+> FilesystemDataTaskPersistence.dataImportLayer) >>>

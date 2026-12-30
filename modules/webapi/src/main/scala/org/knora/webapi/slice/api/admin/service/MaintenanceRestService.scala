@@ -13,6 +13,7 @@ import zio.json.JsonDecoder
 import zio.json.ast.Json
 
 import dsp.errors.BadRequestException
+import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
@@ -29,9 +30,10 @@ import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.checkStan
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.fixTopLeftAction
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.removeLinksToErasedResourcesAction
 import org.knora.webapi.slice.common.api.AuthorizationRestService
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.ontology.domain.model.LiftMode
 import org.knora.webapi.slice.ontology.domain.model.LiftReport
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.LiftDescriptionPropertyService
 import org.knora.webapi.slice.resources.service.LinksToErasedResourcesService
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
@@ -45,7 +47,8 @@ final case class MaintenanceRestService(
   private val standoffLinkRefCountService: StandoffLinkRefCountService,
   private val linksToErasedResourcesService: LinksToErasedResourcesService,
   private val authorizationRestService: AuthorizationRestService,
-  private val iriConverter: IriConverter,
+  private val iris: RequestIris,
+  private val converter: DefinitionIriConverter,
   private val liftDescriptionPropertyService: LiftDescriptionPropertyService,
 ) {
 
@@ -108,8 +111,8 @@ final case class MaintenanceRestService(
     val (shortcode, req) = input
     for {
       grant       <- authorizationRestService.authorizeSystemAdminForProjectByShortcode(user, shortcode)
-      propertyIri <- iriConverter
-                       .asPropertyIriApiV2Complex(req.propertyIri.value)
+      propertyIri <- ZIO
+                       .fromEither(iris.complexProperty(req.propertyIri.value))
                        .mapError(BadRequestException(_))
       mode = req.mode match {
                case LiftModeDto.Fold     => LiftMode.Fold
@@ -138,7 +141,7 @@ final case class MaintenanceRestService(
         report.plainTextToConvert.deleted,
       ),
       report.relaxedCardinalities
-        .map(c => RelaxedCardinalityDto(c.classIri.toComplexSchema.toString, c.cardinality, c.guiOrder))
+        .map(c => RelaxedCardinalityDto(converter.write(c.classIri, ApiV2Complex).value, c.cardinality, c.guiOrder))
         .toList,
       report.warnings.toList,
       report.refusals.toList,

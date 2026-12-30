@@ -4,8 +4,12 @@
  */
 
 package org.knora.webapi.slice.api.v3.resources
+
 import zio.*
 
+import scala.language.strictEquality
+
+import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.api.v3.NotFound
@@ -14,7 +18,9 @@ import org.knora.webapi.slice.api.v3.ResourceClassAndCountDto
 import org.knora.webapi.slice.api.v3.V3ErrorInfo
 import org.knora.webapi.slice.api.v3.ontology.OntologyRestServiceV3
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.domain.service.SmartIriBridge
 import org.knora.webapi.slice.resources.repo.service.ResourcesRepo
 
 class ResourcesRestServiceV3(
@@ -22,6 +28,7 @@ class ResourcesRestServiceV3(
   ontologyRepo: OntologyRepo,
   ontologyRestService: OntologyRestServiceV3,
   resourcesRepo: ResourcesRepo,
+  bridge: SmartIriBridge,
 ) {
 
   def resourcesPerOntology(projectIri: ProjectIri): IO[V3ErrorInfo, List[OntologyAndResourceClasses]] =
@@ -31,7 +38,7 @@ class ResourcesRestServiceV3(
       allClasses   = ontologies.flatMap(_.resourceClassIris).toList
       classGroups <- ZIO.foreach(allClasses)(resolveClassGroup).map(_.toMap).orDie
       allIris      = classGroups.values.flatten.toList.distinct
-      countsByIri <- resourcesRepo.countByResourceClasses(allIris, prj).orDie
+      countsByIri <- countByClass(allIris, prj)
       result      <- ZIO.foreach(ontologies.map(o => o.ontologyIri -> o.resourceClassIris).toList)((ontoIri, classes) =>
                   for {
                     onto <- ontologyRestService.asOntologyDto(ontoIri)
@@ -46,12 +53,18 @@ class ResourcesRestServiceV3(
                 )
     } yield result
 
-  private def resolveClassGroup(iri: ResourceClassIri) = for {
+  private def countByClass(classIris: List[ClassIri], project: KnoraProject): UIO[Map[ClassIri, Int]] = {
+    val classByContractIri =
+      classIris.map(iri => ResourceClassIri.unsafeFrom(bridge.toSmartIri(iri)) -> iri).toMap
+    resourcesRepo
+      .countByResourceClasses(classByContractIri.keys.toList, project)
+      .map(_.flatMap((iri, count) => classByContractIri.get(iri).map(_ -> count)))
+      .orDie
+  }
+
+  private def resolveClassGroup(iri: ClassIri) = for {
     subclasses  <- ontologyRepo.findAllSubclassesBy(iri)
-    ontoIri      = iri.ontologyIri.smartIri.toInternalSchema
-    sameOntoSubs = subclasses
-                     .filter(_.entityInfoContent.classIri.getOntologyFromEntity.toInternalSchema == ontoIri)
-                     .map(sc => ResourceClassIri.unsafeFrom(sc.entityInfoContent.classIri))
+    sameOntoSubs = subclasses.map(_.classIri).filter(_.ontologyIri == iri.ontologyIri)
   } yield iri -> (iri :: sameOntoSubs)
 }
 

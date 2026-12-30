@@ -13,7 +13,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.responders.IriLocker
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.TriplestoreService

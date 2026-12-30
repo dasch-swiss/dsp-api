@@ -25,7 +25,6 @@ import org.knora.webapi.slice.admin.domain.service.maintenance.ReplaceUserIriAct
 import org.knora.webapi.slice.admin.domain.service.maintenance.ReplaceUserIriInProjectAction
 import org.knora.webapi.slice.admin.repo.LicenseRepo
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.*
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoInMemory
 import org.knora.webapi.store.triplestore.api.TestTripleStore
@@ -123,7 +122,6 @@ class MaintenanceServiceSpec extends ZIOSpecDefault {
     },
   ).provide(
     CacheManager.layer,
-    IriConverter.layer,
     KnoraProjectRepoInMemory.layer,
     KnoraProjectService.layer,
     LicenseRepo.layer,

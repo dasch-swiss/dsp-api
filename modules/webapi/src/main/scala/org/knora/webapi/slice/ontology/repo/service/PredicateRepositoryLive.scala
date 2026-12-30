@@ -7,44 +7,24 @@ package org.knora.webapi.slice.ontology.repo.service
 
 import zio.*
 
-import dsp.errors.InconsistentRepositoryDataException
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
-import org.knora.webapi.slice.common.service.IriConverter
+import scala.language.strictEquality
+
+import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.domain.service.PredicateRepository
 import org.knora.webapi.slice.ontology.repo.CountPropertyUsedWithClassQuery
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
-final class PredicateRepositoryLive(tripleStore: TriplestoreService, iriConverter: IriConverter)
-    extends PredicateRepository {
+final class PredicateRepositoryLive(tripleStore: TriplestoreService) extends PredicateRepository {
 
-  /**
-   * Checks how many times a property entity is used in resource instances.
-   *
-   * @param classIri    the IRI of the class that is being checked for usage.
-   * @param propertyIri the IRI of the entity that is being checked for usage.
-   * @return list of tuples containing all instance of the `classIri` with the count of
-   *         how often this instance is using the property as a predicate
-   */
   def getCountForPropertyUsedNumberOfTimesWithClass(
     propertyIri: PropertyIri,
-    classIri: ResourceClassIri,
-  ): Task[List[(ResourceClassIri, Int)]] =
+    classIri: ClassIri,
+  ): Task[List[(InternalIri, Int)]] =
     tripleStore
       .query(CountPropertyUsedWithClassQuery.build(propertyIri, classIri))
-      .map(_.map(row => (row.rowMap("subject"), row.rowMap("count").toInt)).toList)
-      .flatMap(row =>
-        ZIO.foreach(row) { case (subjectIri, count) =>
-          for {
-            resourceClassIri <-
-              iriConverter
-                .asResourceClassIri(subjectIri)
-                .mapError(e =>
-                  InconsistentRepositoryDataException(s"Failed to convert IRI $subjectIri to ResourceClassIri: $e"),
-                )
-          } yield (resourceClassIri, count)
-        },
-      )
+      .map(_.map(row => (InternalIri(row.rowMap("subject")), row.rowMap("count").toInt)).toList)
 }
 
 object PredicateRepositoryLive {

@@ -10,25 +10,24 @@ import zio.*
 import java.time.Instant
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.v2.responder.ontologymessages.PropertyInfoContentV2
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
 import org.knora.webapi.slice.ontology.repo.OntologyLiteralFragments.predicateTriples
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object CreatePropertyQuery {
 
   def build(
-    propertyDef: PropertyInfoContentV2,
-    linkValuePropertyDef: Option[PropertyInfoContentV2],
+    propertyDef: PropertyDefinition,
+    linkValuePropertyDef: Option[PropertyDefinition],
     lastModificationDate: Instant,
   ): UIO[Update] = Clock.instant.map { now =>
-    val ontologyIri  = PropertyIri.unsafeFrom(propertyDef.propertyIri).ontologyIri
-    val ontology     = Iri.unsafeFrom(ontologyIri.toInternalSchema.toIri)
-    val property     = Iri.unsafeFrom(propertyDef.propertyIri.toInternalSchema.toIri)
+    val ontologyIri  = propertyDef.propertyIri.ontologyIri
+    val ontology     = Iri.unsafeFrom(ontologyIri.value)
+    val property     = Iri.unsafeFrom(propertyDef.propertyIri.value)
     val previousDate = Literal.dateTime(lastModificationDate)
     val currentDate  = Literal.dateTime(now)
 
-    val linkValueProperty = linkValuePropertyDef.map(d => Iri.unsafeFrom(d.propertyIri.toInternalSchema.toIri))
+    val linkValueProperty = linkValuePropertyDef.map(d => Iri.unsafeFrom(d.propertyIri.value))
 
     // The predicate triples precede the rdfs:subPropertyOf triples to match the golden output; reordering
     // them breaks the spec.
@@ -48,13 +47,13 @@ object CreatePropertyQuery {
                |  GRAPH $ontology {
                |    $ontology knora-base:lastModificationDate $currentDate .
                |    ${(Seq(predicateTriples(property, propertyDef.predicates.values)) ++ propertyDef.subPropertyOf.toSeq
-          .map(sp => sparql"$property rdfs:subPropertyOf ${Iri.unsafeFrom(sp.toInternalSchema.toIri)} ."))
+          .map(sp => sparql"$property rdfs:subPropertyOf ${Iri.unsafeFrom(sp.value)} ."))
           .filterNot(_.render.isEmpty)
           .joinLines}
                |    ${linkValuePropertyDef.whenSome { d =>
-          val lvProperty = Iri.unsafeFrom(d.propertyIri.toInternalSchema.toIri)
+          val lvProperty = Iri.unsafeFrom(d.propertyIri.value)
           (Seq(predicateTriples(lvProperty, d.predicates.values)) ++ d.subPropertyOf.toSeq
-            .map(sp => sparql"$lvProperty rdfs:subPropertyOf ${Iri.unsafeFrom(sp.toInternalSchema.toIri)} ."))
+            .map(sp => sparql"$lvProperty rdfs:subPropertyOf ${Iri.unsafeFrom(sp.value)} ."))
             .filterNot(_.render.isEmpty)
             .joinLines
         }}

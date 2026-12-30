@@ -17,15 +17,12 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeoutException
 import scala.jdk.CollectionConverters.*
+import scala.language.strictEquality
 import scala.util.Try
 
 import dsp.errors.*
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.KnoraBaseVersionString
-import org.knora.webapi.OntologySchema
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.SparqlExtendedConstructResponse
 import org.knora.webapi.messages.util.ErrorHandlingMap
@@ -33,13 +30,28 @@ import org.knora.webapi.messages.util.OntologyUtil
 import org.knora.webapi.messages.util.rdf.JenaConversions
 import org.knora.webapi.messages.util.rdf.JenaModel
 import org.knora.webapi.messages.util.rdf.RdfModel
-import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
 import org.knora.webapi.responders.v2.ontology.OntologyHelpers
 import org.knora.webapi.responders.v2.ontology.OntologyHelpers.OntologyGraph
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectRepo
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.EntityIri
+import org.knora.webapi.slice.common.iri.EntityRef
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.IndividualIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyRef
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.model.IndividualDefinition
+import org.knora.webapi.slice.ontology.domain.model.Ontology
+import org.knora.webapi.slice.ontology.domain.model.OntologyMetadata
+import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
 import org.knora.webapi.slice.ontology.repo.GetAllOntologiesMetadataQuery
 import org.knora.webapi.slice.ontology.repo.GetOntologyGraphQuery
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
@@ -64,7 +76,7 @@ object OntologyCache {
    */
   def checkOntologyReferencesInClassDef(
     cache: OntologyCacheData,
-    classDef: ClassInfoContentV2,
+    classDef: ClassDefinition,
     errorFun: String => Nothing,
   ): Unit = {
     classDef.subClassOf.foreach(checkOntologyReferenceInEntity(cache, classDef.classIri, _, errorFun))
@@ -82,24 +94,26 @@ object OntologyCache {
    */
   private def checkOntologyReferenceInEntity(
     ontologyCacheData: OntologyCacheData,
-    sourceEntityIri: SmartIri,
-    targetEntityIri: SmartIri,
+    sourceEntityIri: EntityIri,
+    targetEntityIri: EntityRef,
     errorFun: String => Nothing,
   ): Unit =
-    if (targetEntityIri.isKnoraDefinitionIri) {
-      val sourceOntologyIri      = sourceEntityIri.getOntologyFromEntity
-      val sourceOntologyMetadata = ontologyCacheData.ontologies(sourceOntologyIri).ontologyMetadata
+    targetEntityIri match {
+      case targetIri: EntityIri =>
+        val sourceOntologyIri      = sourceEntityIri.ontologyIri
+        val sourceOntologyMetadata = ontologyCacheData.ontologies(sourceOntologyIri).metadata
 
-      val targetOntologyIri      = targetEntityIri.getOntologyFromEntity
-      val targetOntologyMetadata = ontologyCacheData.ontologies(targetOntologyIri).ontologyMetadata
+        val targetOntologyIri      = targetIri.ontologyIri
+        val targetOntologyMetadata = ontologyCacheData.ontologies(targetOntologyIri).metadata
 
-      if (sourceOntologyMetadata.projectIri != targetOntologyMetadata.projectIri) {
-        if (!targetOntologyIri.isKnoraBuiltInDefinitionIri) {
-          errorFun(
-            s"Entity $sourceEntityIri refers to entity $targetEntityIri, which is in an ontology that belongs to another project",
-          )
+        if (sourceOntologyMetadata.projectIri != targetOntologyMetadata.projectIri) {
+          if (!targetOntologyIri.isBuiltIn) {
+            errorFun(
+              s"Entity $sourceEntityIri refers to entity $targetEntityIri, which is in an ontology that belongs to another project",
+            )
+          }
         }
-      }
+      case _: ExternalIri => ()
     }
 
   /**
@@ -111,7 +125,7 @@ object OntologyCache {
    */
   def checkOntologyReferencesInPropertyDef(
     ontologyCacheData: OntologyCacheData,
-    propertyDef: PropertyInfoContentV2,
+    propertyDef: PropertyDefinition,
     errorFun: String => Nothing,
   ): Unit = {
     // Ensure that the property isn't a subproperty of any property in an ontology of another project.
@@ -127,7 +141,7 @@ object OntologyCache {
 
     // Ensure that the property doesn't have subject or object constraints pointing to an ontology of another project.
 
-    propertyDef.getPredicateIriObject(SmartIris.KnoraBase.SubjectClassConstraint) match {
+    propertyDef.subjectClassConstraint match {
       case Some(subjectClassConstraint) =>
         checkOntologyReferenceInEntity(
           ontologyCacheData = ontologyCacheData,
@@ -139,7 +153,7 @@ object OntologyCache {
       case None => ()
     }
 
-    propertyDef.getPredicateIriObject(SmartIris.KnoraBase.ObjectClassConstraint) match {
+    propertyDef.objectClassConstraint match {
       case Some(objectClassConstraint) =>
         checkOntologyReferenceInEntity(
           ontologyCacheData = ontologyCacheData,
@@ -164,7 +178,7 @@ object OntologyCache {
       for (propertyInfo <- ontology.properties.values) {
         checkOntologyReferencesInPropertyDef(
           ontologyCacheData = ontologyCacheData,
-          propertyDef = propertyInfo.entityInfoContent,
+          propertyDef = propertyInfo.definition,
           errorFun = { (msg: String) => throw InconsistentRepositoryDataException(msg) },
         )
       }
@@ -172,61 +186,61 @@ object OntologyCache {
       for (classInfo <- ontology.classes.values) {
         checkOntologyReferencesInClassDef(
           cache = ontologyCacheData,
-          classDef = classInfo.entityInfoContent,
+          classDef = classInfo.definition,
           errorFun = { (msg: String) => throw InconsistentRepositoryDataException(msg) },
         )
       }
     }
 
   /**
-   * Creates an [[OntologyCacheData]] object on the basis of a map of ontology IRIs to the corresponding [[ReadOntologyV2]].
+   * Creates an [[OntologyCacheData]] object on the basis of a map of ontology IRIs to the corresponding [[Ontology]].
    *
-   * @param ontologies a map of ontology IRIs to the corresponding [[ReadOntologyV2]]
+   * @param ontologies a map of ontology IRIs to the corresponding [[Ontology]]
    * @return An [[OntologyCacheData]] object
    */
-  def make(ontologies: Map[SmartIri, ReadOntologyV2]): OntologyCacheData = {
+  def make(ontologies: Map[OntologyIri, Ontology]): OntologyCacheData = {
     // A map of ontology IRIs to class IRIs in each ontology.
-    val classIrisPerOntology: Map[SmartIri, Set[SmartIri]] = ontologies.map { case (iri, ontology) =>
-      val classIris = ontology.classes.values.map { (classInfo: ReadClassInfoV2) =>
-        classInfo.entityInfoContent.classIri
+    val classIrisPerOntology: Map[OntologyIri, Set[ClassIri]] = ontologies.map { case (iri, ontology) =>
+      val classIris = ontology.classes.values.map { (classInfo: ClassInfo) =>
+        classInfo.definition.classIri
       }.toSet
       iri -> classIris
     }
 
     // A map of ontology IRIs to property IRIs in each ontology.
-    val propertyIrisPerOntology: Map[SmartIri, Set[SmartIri]] = ontologies.map { case (iri, ontology) =>
-      val propertyIris = ontology.properties.values.map { (propertyInfo: ReadPropertyInfoV2) =>
-        propertyInfo.entityInfoContent.propertyIri
+    val propertyIrisPerOntology: Map[OntologyIri, Set[PropertyIri]] = ontologies.map { case (iri, ontology) =>
+      val propertyIris = ontology.properties.values.map { (propertyInfo: PropertyInfo) =>
+        propertyInfo.definition.propertyIri
       }.toSet
       iri -> propertyIris
     }
 
     // Construct entity definitions.
 
-    val readClassInfos: Map[SmartIri, ReadClassInfoV2] = ontologies.flatMap { case (_, ontology) =>
+    val readClassInfos: Map[ClassIri, ClassInfo] = ontologies.flatMap { case (_, ontology) =>
       ontology.classes
     }
-    val readPropertyInfos: Map[SmartIri, ReadPropertyInfoV2] = ontologies.flatMap { case (_, ontology) =>
+    val readPropertyInfos: Map[PropertyIri, PropertyInfo] = ontologies.flatMap { case (_, ontology) =>
       ontology.properties
     }
     // A map of class IRIs to class definitions.
-    val allClassDefs: Map[SmartIri, ClassInfoContentV2] = readClassInfos.map { case (iri, classInfo) =>
-      iri -> classInfo.entityInfoContent
+    val allClassDefs: Map[ClassIri, ClassDefinition] = readClassInfos.map { case (iri, classInfo) =>
+      iri -> classInfo.definition
     }
     // A map of property IRIs to property definitions.
-    val allPropertyDefs: Map[SmartIri, PropertyInfoContentV2] = readPropertyInfos.map { case (iri, propertyInfo) =>
-      iri -> propertyInfo.entityInfoContent
+    val allPropertyDefs: Map[PropertyIri, PropertyDefinition] = readPropertyInfos.map { case (iri, propertyInfo) =>
+      iri -> propertyInfo.definition
     }
 
     // Determine relations between entities.
 
     // A map of class IRIs to their immediate super classes.
-    val directSubClassOfRelations: Map[SmartIri, Set[SmartIri]] = allClassDefs.map { case (classIri, classDef) =>
+    val directSubClassOfRelations: Map[ClassRef, Set[ClassRef]] = allClassDefs.map { case (classIri, classDef) =>
       classIri -> classDef.subClassOf
     }
 
     // A map of property IRIs to their immediate super properties.
-    val directSubPropertyOfRelations: Map[SmartIri, Set[SmartIri]] = allPropertyDefs.map {
+    val directSubPropertyOfRelations: Map[PropertyRef, Set[PropertyRef]] = allPropertyDefs.map {
       case (propertyIri, propertyDef) => propertyIri -> propertyDef.subPropertyOf
     }
 
@@ -234,44 +248,45 @@ object OntologyCache {
     val allPropertyIris = readPropertyInfos.keySet
 
     // A map in which each class IRI points to the full sequence of its super classes.
-    val allSubClassOfRelations: Map[SmartIri, Seq[SmartIri]] = allClassIris.toSeq.map { classIri =>
+    val allSubClassOfRelations: Map[ClassRef, Seq[ClassRef]] = allClassIris.toSeq.map { classIri =>
       // get the hierarchically ordered super classes.
-      val superClasses: Seq[SmartIri] = OntologyUtil.getAllBaseDefs(classIri, directSubClassOfRelations)
+      val superClasses: Seq[ClassRef] = OntologyUtil.getAllBaseDefs[ClassRef](classIri, directSubClassOfRelations)
       // prepend the classIri to the sequence of super classes because a class is also a subclass of itself.
       (classIri, classIri +: superClasses)
     }.toMap
 
     // Make a map in which each property IRI points to the full set of its base properties. A property is also a subproperty of itself.
-    val allSubPropertyOfRelations: Map[SmartIri, Set[SmartIri]] = allPropertyIris.map { propertyIri =>
-      (propertyIri, OntologyUtil.getAllBaseDefs(propertyIri, directSubPropertyOfRelations).toSet + propertyIri)
+    val allSubPropertyOfRelations: Map[PropertyRef, Set[PropertyRef]] = allPropertyIris.map { propertyIri =>
+      (
+        propertyIri,
+        OntologyUtil.getAllBaseDefs[PropertyRef](propertyIri, directSubPropertyOfRelations).toSet + propertyIri,
+      )
     }.toMap
 
     // A map in which each class IRI points to the full set of its subclasses. A class is also a subclass of itself.
-    val allSuperClassOfRelations: Map[SmartIri, Set[SmartIri]] =
+    val allSuperClassOfRelations: Map[ClassRef, Set[ClassRef]] =
       OntologyHelpers.calculateSuperClassOfRelations(allSubClassOfRelations)
 
     // Make a map in which each property IRI points to the full set of its subproperties. A property is also a superproperty of itself.
-    val allSuperPropertyOfRelations: Map[SmartIri, Set[SmartIri]] =
+    val allSuperPropertyOfRelations: Map[PropertyRef, Set[PropertyRef]] =
       OntologyHelpers.calculateSuperPropertiesOfRelations(allSubPropertyOfRelations)
 
     // A set of the IRIs of all properties used in cardinalities in standoff classes.
-    val propertiesUsedInStandoffCardinalities: Set[SmartIri] = readClassInfos.flatMap { case (_, readClassInfo) =>
+    val propertiesUsedInStandoffCardinalities: Set[PropertyRef] = readClassInfos.flatMap { case (_, readClassInfo) =>
       if (readClassInfo.isStandoffClass) {
         readClassInfo.allCardinalities.keySet
       } else {
-        Set.empty[SmartIri]
+        Set.empty[PropertyRef]
       }
     }.toSet
 
     // A set of the IRIs of all properties whose subject class constraint is a standoff class.
-    val propertiesWithStandoffTagSubjects: Set[SmartIri] = readPropertyInfos.flatMap {
+    val propertiesWithStandoffTagSubjects: Set[PropertyRef] = readPropertyInfos.flatMap {
       case (propertyIri, readPropertyInfo) =>
-        readPropertyInfo.entityInfoContent.getPredicateIriObject(
-          SmartIris.KnoraBase.SubjectClassConstraint,
-        ) match {
-          case Some(subjectClassConstraint: SmartIri) =>
+        readPropertyInfo.definition.subjectClassConstraint match {
+          case Some(subjectClassConstraint: ClassIri) =>
             readClassInfos.get(subjectClassConstraint) match {
-              case Some(subjectReadClassInfo: ReadClassInfoV2) =>
+              case Some(subjectReadClassInfo: ClassInfo) =>
                 if (subjectReadClassInfo.isStandoffClass) {
                   Some(propertyIri)
                 } else {
@@ -281,7 +296,7 @@ object OntologyCache {
               case None => None
             }
 
-          case None => None
+          case _ => None
         }
     }.toSet
 
@@ -293,39 +308,39 @@ object OntologyCache {
     }
 
     val ontologiesErrorMap =
-      new ErrorHandlingMap[SmartIri, ReadOntologyV2](ontologies, key => s"Ontology not found in ontologies: $key")
+      new ErrorHandlingMap[OntologyIri, Ontology](ontologies, key => s"Ontology not found in ontologies: $key")
     val subClassOfRelationsErrorMap =
-      new ErrorHandlingMap[SmartIri, Seq[SmartIri]](
+      new ErrorHandlingMap[ClassRef, Seq[ClassRef]](
         allSubClassOfRelations,
         key => s"Class not found in classToSuperClassLookup: $key",
       )
     val superClassOfRelationsErrorMap =
-      new ErrorHandlingMap[SmartIri, Set[SmartIri]](
+      new ErrorHandlingMap[ClassRef, Set[ClassRef]](
         allSuperClassOfRelations,
         key => s"Class not found in superClassOfRelations: $key",
       )
     val subPropertyOfRelationsErrorMap =
-      new ErrorHandlingMap[SmartIri, Set[SmartIri]](
+      new ErrorHandlingMap[PropertyRef, Set[PropertyRef]](
         allSubPropertyOfRelations,
         key => s"Property not found in allSubPropertyOfRelations: $key",
       )
     val superPropertyOfRelationsErrorMap =
-      new ErrorHandlingMap[SmartIri, Set[SmartIri]](
+      new ErrorHandlingMap[PropertyRef, Set[PropertyRef]](
         allSuperPropertyOfRelations,
         key => s"Property not found in allSuperPropertyOfRelations: $key",
       )
     val classDefinedInOntologyErrorMap =
-      new ErrorHandlingMap[SmartIri, SmartIri](
+      new ErrorHandlingMap[ClassIri, OntologyIri](
         classDefinedInOntology,
         key => s"Class not found classDefinedInOntology: $key",
       )
     val propertyDefinedInOntologyErrorMap =
-      new ErrorHandlingMap[SmartIri, SmartIri](
+      new ErrorHandlingMap[PropertyIri, OntologyIri](
         propertyDefinedInOntology,
         key => s"Property not found in propertyDefinedInOntology: $key",
       )
-    val entityDefinedInOntologyErrorMap = new ErrorHandlingMap[SmartIri, SmartIri](
-      propertyDefinedInOntology ++ classDefinedInOntology,
+    val entityDefinedInOntologyErrorMap = new ErrorHandlingMap[EntityIri, OntologyIri](
+      (propertyDefinedInOntology: Iterable[(EntityIri, OntologyIri)]).toMap ++ classDefinedInOntology,
       key => s"Property not found in propertyDefinedInOntology: $key",
     )
 
@@ -352,20 +367,18 @@ object OntologyCache {
    * @param constraintPredicateIri     the internal IRI of the constraint, i.e. `knora-base:subjectClassConstraint` or `knora-base:objectClassConstraint`.
    * @param constraintValueToBeChecked the constraint value to be checked.
    * @param allSuperPropertyIris       the IRIs of all the base properties of the property, including indirect base properties and the property itself.
-   * @param errorSchema                the ontology schema to be used for error messages.
    * @param errorFun                   a function that throws an exception. It will be called with an error message argument if the property constraint is invalid.
    */
   def checkPropertyConstraint(
     cacheData: OntologyCacheData,
-    internalPropertyIri: SmartIri,
-    constraintPredicateIri: SmartIri,
-    constraintValueToBeChecked: SmartIri,
-    allSuperPropertyIris: Set[SmartIri],
-    errorSchema: OntologySchema,
+    internalPropertyIri: PropertyIri,
+    constraintPredicateIri: PropertyIri,
+    constraintValueToBeChecked: ClassRef,
+    allSuperPropertyIris: Set[PropertyRef],
     errorFun: String => Nothing,
   ): Unit = {
     // The property constraint value must be a Knora class, or one of a limited set of classes defined in OWL.
-    val superClassesOfConstraintValueToBeChecked: Set[SmartIri] =
+    val superClassesOfConstraintValueToBeChecked: Set[ClassRef] =
       if (OntologyConstants.Owl.ClassesThatCanBeKnoraClassConstraints.contains(constraintValueToBeChecked.toString)) {
         Set(constraintValueToBeChecked)
       } else {
@@ -373,43 +386,41 @@ object OntologyCache {
           .getOrElse(
             constraintValueToBeChecked,
             errorFun(
-              s"Property ${internalPropertyIri.toOntologySchema(errorSchema)} cannot have a ${constraintPredicateIri
-                  .toOntologySchema(errorSchema)} of " +
-                s"${constraintValueToBeChecked.toOntologySchema(errorSchema)}",
+              s"Property ${internalPropertyIri.shortName} cannot have a ${constraintPredicateIri.shortName} of " +
+                s"${constraintValueToBeChecked.shortName}",
             ),
           )
           .toSet
       }
 
     // Get the definitions of all the Knora superproperties of the property.
-    val superPropertyInfos: Set[ReadPropertyInfoV2] = (allSuperPropertyIris - internalPropertyIri)
-      .filter(_.isKnoraDefinitionIri)
-      .map { superPropertyIri =>
+    val superPropertyInfos: Set[PropertyInfo] = (allSuperPropertyIris - internalPropertyIri).collect {
+      case superPropertyIri: PropertyIri =>
         cacheData
-          .ontologies(superPropertyIri.getOntologyFromEntity)
+          .ontologies(superPropertyIri.ontologyIri)
           .properties
           .getOrElse(
             superPropertyIri,
             errorFun(
-              s"Property ${internalPropertyIri.toOntologySchema(errorSchema)} is a subproperty of $superPropertyIri, which is undefined",
+              s"Property ${internalPropertyIri.shortName} is a subproperty of ${superPropertyIri.shortName}, which is undefined",
             ),
           )
-      }
+    }
 
     // For each superproperty definition, get the value of the specified constraint in that definition, if any. Here we
     // make a map of superproperty IRIs to superproperty constraint values.
-    val superPropertyConstraintValues: Map[SmartIri, SmartIri] = superPropertyInfos.flatMap { superPropertyInfo =>
-      superPropertyInfo.entityInfoContent.predicates
+    val superPropertyConstraintValues: Map[PropertyIri, ClassRef] = superPropertyInfos.flatMap { superPropertyInfo =>
+      superPropertyInfo.definition.predicates
         .get(constraintPredicateIri)
         .map(
-          _.requireIriObject(
+          _.singleClass.getOrElse(
             throw InconsistentRepositoryDataException(
-              s"Property ${superPropertyInfo.entityInfoContent.propertyIri} has an invalid object for $constraintPredicateIri",
+              s"Property ${superPropertyInfo.definition.propertyIri} has an invalid object for $constraintPredicateIri",
             ),
           ),
         )
         .map { superPropertyConstraintValue =>
-          superPropertyInfo.entityInfoContent.propertyIri -> superPropertyConstraintValue
+          superPropertyInfo.definition.propertyIri -> superPropertyConstraintValue
         }
     }.toMap
 
@@ -418,12 +429,10 @@ object OntologyCache {
     superPropertyConstraintValues.foreach { case (superPropertyIri, superPropertyConstraintValue) =>
       if (!superClassesOfConstraintValueToBeChecked.contains(superPropertyConstraintValue)) {
         errorFun(
-          s"Property ${internalPropertyIri.toOntologySchema(errorSchema)} cannot have a ${constraintPredicateIri
-              .toOntologySchema(errorSchema)} of " +
-            s"${constraintValueToBeChecked.toOntologySchema(errorSchema)}, because that is not a subclass of " +
-            s"${superPropertyConstraintValue.toOntologySchema(errorSchema)}, which is the ${constraintPredicateIri
-                .toOntologySchema(errorSchema)} of " +
-            s"a base property, ${superPropertyIri.toOntologySchema(errorSchema)}",
+          s"Property ${internalPropertyIri.shortName} cannot have a ${constraintPredicateIri.shortName} of " +
+            s"${constraintValueToBeChecked.shortName}, because that is not a subclass of " +
+            s"${superPropertyConstraintValue.shortName}, which is the ${constraintPredicateIri.shortName} of " +
+            s"a base property, ${superPropertyIri.shortName}",
         )
       }
     }
@@ -472,7 +481,7 @@ trait OntologyCache {
 }
 
 final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef: Ref[OntologyCacheData])(implicit
-  val stringFormatter: StringFormatter,
+  stringFormatter: StringFormatter,
 ) extends OntologyCache {
 
   /**
@@ -489,7 +498,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
   /** The metadata and graphs of all ontologies, with `change` run on an in-memory copy of its ontology's graph. */
   private def readOntologies(
     change: Option[(OntologyIri, Update)],
-  ): Task[(Map[SmartIri, OntologyMetadataV2], Iterable[OntologyGraph])] =
+  ): Task[(Map[OntologyIri, OntologyMetadata], Iterable[OntologyGraph])] =
     for {
       // Get all ontology metadata.
       _                           <- ZIO.logDebug(s"Loading ontologies into cache")
@@ -498,7 +507,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
 
       knoraBaseOntologyMetadata =
         allOntologyMetadata.getOrElse(
-          SmartIris.KnoraBase.KnoraBaseOntologyIri,
+          KnownIris.KnoraBase.Ontology,
           throw InconsistentRepositoryDataException(s"No knora-base ontology found"),
         )
       knoraBaseOntologyVersion =
@@ -517,7 +526,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
       // Get the contents of each named graph containing an ontology.
       ontologyGraphResponseTasks =
         allOntologyMetadata.keys.map { ontologyIri =>
-          val ontology: OntologyMetadataV2 =
+          val ontology: OntologyMetadata =
             allOntologyMetadata(ontologyIri)
           val lastModificationDate: Option[Instant] =
             ontology.lastModificationDate
@@ -539,10 +548,10 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
           }
 
           triplestore
-            .query(GetOntologyGraphQuery.build(OntologyIri.unsafeFrom(ontologyIri)))
+            .query(GetOntologyGraphQuery.build(ontologyIri))
             .flatMap(graph =>
               change match {
-                case Some((changed, update)) if changed.toInternalSchema == ontologyIri =>
+                case Some((changed, update)) if changed == ontologyIri =>
                   runInMemory(ontologyIri, update, graph.rdfModel)
                 case _ => graph.asExtended
               },
@@ -555,7 +564,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
 
   /** Runs `update` on a copy of `graph`, the content of the named graph `ontologyIri`, and returns the result. */
   private def runInMemory(
-    ontologyIri: SmartIri,
+    ontologyIri: OntologyIri,
     update: Update,
     graph: RdfModel,
   ): Task[SparqlExtendedConstructResponse] =
@@ -598,19 +607,20 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
    * @param ontologyGraphs      a list of ontology graphs.
    */
   private def makeOntologyCache(
-    allOntologyMetadata: Map[SmartIri, OntologyMetadataV2],
+    allOntologyMetadata: Map[OntologyIri, OntologyMetadata],
     ontologyGraphs: Iterable[OntologyGraph],
   ): Task[OntologyCacheData] = ZIO.attempt {
     // Get the IRIs of all the entities in each ontology.
 
     // A map of ontology IRIs to class IRIs in each ontology.
-    val classIrisPerOntology: Map[SmartIri, Set[SmartIri]] = OntologyHelpers.getEntityIrisFromOntologyGraphs(
+    val classIrisPerOntology: Map[OntologyIri, Set[ClassIri]] = OntologyHelpers.getEntityIrisFromOntologyGraphs(
       ontologyGraphs = ontologyGraphs,
       entityTypes = Set(OntologyConstants.Owl.Class),
+      makeIri = ClassIri.from,
     )
 
     // A map of ontology IRIs to property IRIs in each ontology.
-    val propertyIrisPerOntology: Map[SmartIri, Set[SmartIri]] = OntologyHelpers.getEntityIrisFromOntologyGraphs(
+    val propertyIrisPerOntology: Map[OntologyIri, Set[PropertyIri]] = OntologyHelpers.getEntityIrisFromOntologyGraphs(
       ontologyGraphs = ontologyGraphs,
       entityTypes = Set(
         OntologyConstants.Owl.ObjectProperty,
@@ -618,18 +628,21 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
         OntologyConstants.Owl.AnnotationProperty,
         OntologyConstants.Rdf.Property,
       ),
+      makeIri = PropertyIri.from,
     )
 
     // A map of ontology IRIs to named individual IRIs in each ontology.
-    val individualIrisPerOntology: Map[SmartIri, Set[SmartIri]] = OntologyHelpers.getEntityIrisFromOntologyGraphs(
-      ontologyGraphs = ontologyGraphs,
-      entityTypes = Set(OntologyConstants.Owl.NamedIndividual),
-    )
+    val individualIrisPerOntology: Map[OntologyIri, Set[IndividualIri]] =
+      OntologyHelpers.getEntityIrisFromOntologyGraphs(
+        ontologyGraphs = ontologyGraphs,
+        entityTypes = Set(OntologyConstants.Owl.NamedIndividual),
+        makeIri = IndividualIri.from,
+      )
 
     // Construct entity definitions.
 
     // A map of class IRIs to class definitions.
-    val allClassDefs: Map[SmartIri, ClassInfoContentV2] = ontologyGraphs.flatMap { ontologyGraph =>
+    val allClassDefs: Map[ClassIri, ClassDefinition] = ontologyGraphs.flatMap { ontologyGraph =>
       OntologyHelpers.constructResponseToClassDefinitions(
         classIrisPerOntology(ontologyGraph.ontologyIri),
         ontologyGraph.constructResponse,
@@ -637,7 +650,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
     }.toMap
 
     // A map of property IRIs to property definitions.
-    val allPropertyDefs: Map[SmartIri, PropertyInfoContentV2] = ontologyGraphs.flatMap { ontologyGraph =>
+    val allPropertyDefs: Map[PropertyIri, PropertyDefinition] = ontologyGraphs.flatMap { ontologyGraph =>
       OntologyHelpers.constructResponseToPropertyDefinitions(
         propertyIris = propertyIrisPerOntology(ontologyGraph.ontologyIri),
         constructResponse = ontologyGraph.constructResponse,
@@ -645,7 +658,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
     }.toMap
 
     // A map of OWL named individual IRIs to named individuals.
-    val allIndividuals: Map[SmartIri, IndividualInfoContentV2] = ontologyGraphs.flatMap { ontologyGraph =>
+    val allIndividuals: Map[IndividualIri, IndividualDefinition] = ontologyGraphs.flatMap { ontologyGraph =>
       OntologyHelpers.constructResponseToIndividuals(
         individualIris = individualIrisPerOntology(ontologyGraph.ontologyIri),
         constructResponse = ontologyGraph.constructResponse,
@@ -655,12 +668,12 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
     // Determine relations between entities.
 
     // A map of class IRIs to their immediate base classes.
-    val directSubClassOfRelations: Map[SmartIri, Set[SmartIri]] = allClassDefs.map { case (classIri, classDef) =>
+    val directSubClassOfRelations: Map[ClassRef, Set[ClassRef]] = allClassDefs.map { case (classIri, classDef) =>
       classIri -> classDef.subClassOf
     }
 
     // A map of property IRIs to their immediate base properties.
-    val directSubPropertyOfRelations: Map[SmartIri, Set[SmartIri]] = allPropertyDefs.map {
+    val directSubPropertyOfRelations: Map[PropertyRef, Set[PropertyRef]] = allPropertyDefs.map {
       case (propertyIri, propertyDef) => propertyIri -> propertyDef.subPropertyOf
     }
 
@@ -668,60 +681,63 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
     val allPropertyIris = allPropertyDefs.keySet
 
     // A map in which each class IRI points to the full sequence of its base classes.
-    val allSubClassOfRelations: Map[SmartIri, Seq[SmartIri]] = allClassIris.toSeq.map { classIri =>
+    val allSubClassOfRelations: Map[ClassRef, Seq[ClassRef]] = allClassIris.toSeq.map { classIri =>
       // get the hierarchically ordered base classes.
-      val baseClasses: Seq[SmartIri] = OntologyUtil.getAllBaseDefs(classIri, directSubClassOfRelations)
+      val baseClasses: Seq[ClassRef] = OntologyUtil.getAllBaseDefs[ClassRef](classIri, directSubClassOfRelations)
       // prepend the classIri to the sequence of base classes because a class is also a subclass of itself.
       (classIri, classIri +: baseClasses)
     }.toMap
 
     // A map in which each class IRI points to the full set of its subclasses. A class is also
     // a subclass of itself.
-    val allSuperClassOfRelations: Map[SmartIri, Set[SmartIri]] =
+    val allSuperClassOfRelations: Map[ClassRef, Set[ClassRef]] =
       OntologyHelpers.calculateSuperClassOfRelations(allSubClassOfRelations)
 
     // Make a map in which each property IRI points to the full set of its base properties. A property is also
     // a subproperty of itself.
-    val allSubPropertyOfRelations: Map[SmartIri, Set[SmartIri]] = allPropertyIris.map { propertyIri =>
-      (propertyIri, OntologyUtil.getAllBaseDefs(propertyIri, directSubPropertyOfRelations).toSet + propertyIri)
+    val allSubPropertyOfRelations: Map[PropertyRef, Set[PropertyRef]] = allPropertyIris.map { propertyIri =>
+      (
+        propertyIri,
+        OntologyUtil.getAllBaseDefs[PropertyRef](propertyIri, directSubPropertyOfRelations).toSet + propertyIri,
+      )
     }.toMap
 
     // Make a map in which each property IRI points to the full set of its subproperties. A property is also
     // a superproperty of itself.
-    val allSuperPropertyOfRelations: Map[SmartIri, Set[SmartIri]] =
+    val allSuperPropertyOfRelations: Map[PropertyRef, Set[PropertyRef]] =
       OntologyHelpers.calculateSuperPropertiesOfRelations(allSubPropertyOfRelations)
 
     // A set of all subproperties of knora-base:resourceProperty.
-    val allKnoraResourceProps: Set[SmartIri] = allPropertyIris.filter { prop =>
+    val allKnoraResourceProps: Set[PropertyIri] = allPropertyIris.filter { prop =>
       val allPropSubPropertyOfRelations = allSubPropertyOfRelations(prop)
-      prop == SmartIris.KnoraBase.ResourceProperty ||
-      allPropSubPropertyOfRelations.contains(SmartIris.KnoraBase.HasValue) ||
-      allPropSubPropertyOfRelations.contains(SmartIris.KnoraBase.HasLinkTo)
+      prop == KnownIris.KnoraBase.ResourceProperty ||
+      allPropSubPropertyOfRelations.contains(KnownIris.KnoraBase.HasValue) ||
+      allPropSubPropertyOfRelations.contains(KnownIris.KnoraBase.HasLinkTo)
     }
 
     // A set of all subproperties of knora-base:hasLinkTo.
-    val allLinkProps: Set[SmartIri] =
-      allPropertyIris.filter(prop => allSubPropertyOfRelations(prop).contains(SmartIris.KnoraBase.HasLinkTo))
+    val allLinkProps: Set[PropertyIri] =
+      allPropertyIris.filter(prop => allSubPropertyOfRelations(prop).contains(KnownIris.KnoraBase.HasLinkTo))
 
     // A set of all subproperties of knora-base:hasLinkToValue.
-    val allLinkValueProps: Set[SmartIri] =
-      allPropertyIris.filter(prop => allSubPropertyOfRelations(prop).contains(SmartIris.KnoraBase.HasLinkToValue))
+    val allLinkValueProps: Set[PropertyIri] =
+      allPropertyIris.filter(prop => allSubPropertyOfRelations(prop).contains(KnownIris.KnoraBase.HasLinkToValue))
 
     // A set of all subproperties of knora-base:hasFileValue.
-    val allFileValueProps: Set[SmartIri] =
-      allPropertyIris.filter(prop => allSubPropertyOfRelations(prop).contains(SmartIris.KnoraBase.HasFileValue))
+    val allFileValueProps: Set[PropertyIri] =
+      allPropertyIris.filter(prop => allSubPropertyOfRelations(prop).contains(KnownIris.KnoraBase.HasFileValue))
 
     // A map of the cardinalities defined directly on each resource class. Each class IRI points to a map of
     // property IRIs to KnoraCardinalityInfo objects.
-    val directClassCardinalities: Map[SmartIri, Map[SmartIri, KnoraCardinalityInfo]] = allClassDefs.map {
+    val directClassCardinalities: Map[ClassRef, Map[PropertyRef, KnoraCardinalityInfo]] = allClassDefs.map {
       case (classIri, classDef) =>
         classIri -> classDef.directCardinalities
     }
 
     // Allow each class to inherit cardinalities from its base classes.
-    val classCardinalitiesWithInheritance: Map[SmartIri, Map[SmartIri, KnoraCardinalityInfo]] = allClassIris.map {
+    val classCardinalitiesWithInheritance: Map[ClassRef, Map[PropertyRef, KnoraCardinalityInfo]] = allClassIris.map {
       resourceClassIri =>
-        val resourceClassCardinalities: Map[SmartIri, KnoraCardinalityInfo] =
+        val resourceClassCardinalities: Map[PropertyRef, KnoraCardinalityInfo] =
           OntologyHelpers.inheritCardinalitiesInLoadedClass(
             classIri = resourceClassIri,
             directSubClassOfRelations = directSubClassOfRelations,
@@ -732,22 +748,22 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
         resourceClassIri -> resourceClassCardinalities
     }.toMap
 
-    // Construct a ReadClassInfoV2 for each class.
-    val readClassInfos: Map[SmartIri, ReadClassInfoV2] = OntologyHelpers.makeReadClassInfos(
+    // Construct a ClassInfo for each class.
+    val readClassInfos: Map[ClassIri, ClassInfo] = OntologyHelpers.makeReadClassInfos(
       classDefs = allClassDefs,
       directClassCardinalities = directClassCardinalities,
       classCardinalitiesWithInheritance = classCardinalitiesWithInheritance,
       allSubClassOfRelations = allSubClassOfRelations,
       allSubPropertyOfRelations = allSubPropertyOfRelations,
-      allPropertyDefs = allPropertyDefs,
+      allPropertyDefs = allPropertyDefs.toMap[PropertyRef, PropertyDefinition],
       allKnoraResourceProps = allKnoraResourceProps,
       allLinkProps = allLinkProps,
       allLinkValueProps = allLinkValueProps,
       allFileValueProps = allFileValueProps,
     )
 
-    // Construct a ReadPropertyInfoV2 for each property definition.
-    val readPropertyInfos: Map[SmartIri, ReadPropertyInfoV2] = OntologyHelpers.makeReadPropertyInfos(
+    // Construct a PropertyInfo for each property definition.
+    val readPropertyInfos: Map[PropertyIri, PropertyInfo] = OntologyHelpers.makeReadPropertyInfos(
       propertyDefs = allPropertyDefs,
       allSubPropertyOfRelations = allSubPropertyOfRelations,
       allKnoraResourceProps = allKnoraResourceProps,
@@ -756,45 +772,38 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
       allFileValueProps = allFileValueProps,
     )
 
-    // Construct a ReadIndividualV2 for each OWL named individual.
-    val readIndividualInfos = OntologyHelpers.makeReadIndividualInfos(allIndividuals)
-
-    // A ReadOntologyV2 for each ontology to be cached.
-    val readOntologies: Map[SmartIri, ReadOntologyV2] = allOntologyMetadata.map {
-      case (ontologyIri, ontologyMetadata) =>
-        ontologyIri -> ReadOntologyV2(
-          ontologyMetadata = ontologyMetadata,
-          classes = readClassInfos.filter { case (classIri, _) =>
-            classIri.getOntologyFromEntity == ontologyIri
-          },
-          properties = readPropertyInfos.filter { case (propertyIri, _) =>
-            propertyIri.getOntologyFromEntity == ontologyIri
-          },
-          individuals = readIndividualInfos.filter { case (individualIri, _) =>
-            individualIri.getOntologyFromEntity == ontologyIri
-          },
-          isWholeOntology = true,
-        )
+    // An Ontology for each ontology to be cached.
+    val readOntologies: Map[OntologyIri, Ontology] = allOntologyMetadata.map { case (ontologyIri, ontologyMetadata) =>
+      ontologyIri -> Ontology(
+        metadata = ontologyMetadata,
+        classes = readClassInfos.filter { case (classIri, _) =>
+          classIri.ontologyIri == ontologyIri
+        },
+        properties = readPropertyInfos.filter { case (propertyIri, _) =>
+          propertyIri.ontologyIri == ontologyIri
+        },
+        individuals = allIndividuals.filter { case (individualIri, _) =>
+          individualIri.ontologyIri == ontologyIri
+        },
+      )
     }
 
     // A set of the IRIs of all properties used in cardinalities in standoff classes.
-    val propertiesUsedInStandoffCardinalities: Set[SmartIri] = readClassInfos.flatMap { case (_, readClassInfo) =>
+    val propertiesUsedInStandoffCardinalities: Set[PropertyRef] = readClassInfos.flatMap { case (_, readClassInfo) =>
       if (readClassInfo.isStandoffClass) {
         readClassInfo.allCardinalities.keySet
       } else {
-        Set.empty[SmartIri]
+        Set.empty[PropertyRef]
       }
     }.toSet
 
     // A set of the IRIs of all properties whose subject class constraint is a standoff class.
-    val propertiesWithStandoffTagSubjects: Set[SmartIri] = readPropertyInfos.flatMap {
+    val propertiesWithStandoffTagSubjects: Set[PropertyRef] = readPropertyInfos.flatMap {
       case (propertyIri, readPropertyInfo) =>
-        readPropertyInfo.entityInfoContent.getPredicateIriObject(
-          SmartIris.KnoraBase.SubjectClassConstraint,
-        ) match {
-          case Some(subjectClassConstraint: SmartIri) =>
+        readPropertyInfo.definition.subjectClassConstraint match {
+          case Some(subjectClassConstraint: ClassIri) =>
             readClassInfos.get(subjectClassConstraint) match {
-              case Some(subjectReadClassInfo: ReadClassInfoV2) =>
+              case Some(subjectReadClassInfo: ClassInfo) =>
                 if (subjectReadClassInfo.isStandoffClass) {
                   Some(propertyIri)
                 } else {
@@ -804,7 +813,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
               case None => None
             }
 
-          case None => None
+          case _ => None
         }
     }.toSet
 
@@ -817,21 +826,25 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
 
     // Construct the ontology cache data.
     val ontologyCacheData: OntologyCacheData = OntologyCacheData(
-      ontologies = new ErrorHandlingMap[SmartIri, ReadOntologyV2](readOntologies, key => s"Ontology not found: $key"),
+      ontologies = new ErrorHandlingMap[OntologyIri, Ontology](readOntologies, key => s"Ontology not found: $key"),
       classToSuperClassLookup =
-        new ErrorHandlingMap[SmartIri, Seq[SmartIri]](allSubClassOfRelations, key => s"Class not found: $key"),
+        new ErrorHandlingMap[ClassRef, Seq[ClassRef]](allSubClassOfRelations, key => s"Class not found: $key"),
       classToSubclassLookup =
-        new ErrorHandlingMap[SmartIri, Set[SmartIri]](allSuperClassOfRelations, key => s"Class not found: $key"),
-      subPropertyOfRelations =
-        new ErrorHandlingMap[SmartIri, Set[SmartIri]](allSubPropertyOfRelations, key => s"Property not found: $key"),
-      superPropertyOfRelations =
-        new ErrorHandlingMap[SmartIri, Set[SmartIri]](allSuperPropertyOfRelations, key => s"Property not found: $key"),
+        new ErrorHandlingMap[ClassRef, Set[ClassRef]](allSuperClassOfRelations, key => s"Class not found: $key"),
+      subPropertyOfRelations = new ErrorHandlingMap[PropertyRef, Set[PropertyRef]](
+        allSubPropertyOfRelations,
+        key => s"Property not found: $key",
+      ),
+      superPropertyOfRelations = new ErrorHandlingMap[PropertyRef, Set[PropertyRef]](
+        allSuperPropertyOfRelations,
+        key => s"Property not found: $key",
+      ),
       classDefinedInOntology =
-        new ErrorHandlingMap[SmartIri, SmartIri](classDefinedInOntology, key => s"Class not found: $key"),
+        new ErrorHandlingMap[ClassIri, OntologyIri](classDefinedInOntology, key => s"Class not found: $key"),
       propertyDefinedInOntology =
-        new ErrorHandlingMap[SmartIri, SmartIri](propertyDefinedInOntology, key => s"Property not found: $key"),
-      entityDefinedInOntology = new ErrorHandlingMap[SmartIri, SmartIri](
-        propertyDefinedInOntology ++ classDefinedInOntology,
+        new ErrorHandlingMap[PropertyIri, OntologyIri](propertyDefinedInOntology, key => s"Property not found: $key"),
+      entityDefinedInOntology = new ErrorHandlingMap[EntityIri, OntologyIri](
+        (propertyDefinedInOntology: Iterable[(EntityIri, OntologyIri)]).toMap ++ classDefinedInOntology,
         key => s"Property not found: $key",
       ),
       standoffProperties = propertiesUsedInStandoffCardinalities ++ propertiesWithStandoffTagSubjects,
@@ -840,32 +853,29 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
     // Check property subject and object class constraints.
 
     readPropertyInfos.foreach { case (propertyIri, readPropertyInfo) =>
-      val allSuperPropertyIris: Set[SmartIri] = allSubPropertyOfRelations.getOrElse(propertyIri, Set.empty[SmartIri])
+      val allSuperPropertyIris: Set[PropertyRef] = allSubPropertyOfRelations.getOrElse(propertyIri, Set.empty)
 
-      readPropertyInfo.entityInfoContent.getPredicateIriObject(
-        SmartIris.KnoraBase.SubjectClassConstraint,
-      ) match {
+      readPropertyInfo.definition.subjectClassConstraint match {
         case Some(subjectClassConstraint) =>
           // Each property's subject class constraint, if provided, must be a subclass of the subject class constraints of all its base properties.
           OntologyCache.checkPropertyConstraint(
             cacheData = ontologyCacheData,
             internalPropertyIri = propertyIri,
-            constraintPredicateIri = SmartIris.KnoraBase.SubjectClassConstraint,
+            constraintPredicateIri = KnownIris.KnoraBase.SubjectClassConstraint,
             constraintValueToBeChecked = subjectClassConstraint,
             allSuperPropertyIris = allSuperPropertyIris,
-            errorSchema = InternalSchema,
             errorFun = { (msg: String) =>
               throw InconsistentRepositoryDataException(msg)
             },
           )
 
           // If the property is defined in a project-specific ontology, its subject class constraint, if provided, must be a Knora resource or standoff class.
-          if (!propertyIri.isKnoraBuiltInDefinitionIri) {
+          if (!propertyIri.isBuiltIn) {
             val baseClassesOfSubjectClassConstraint = allSubClassOfRelations(subjectClassConstraint)
 
             if (
-              !(baseClassesOfSubjectClassConstraint.contains(SmartIris.KnoraBase.Resource) ||
-                baseClassesOfSubjectClassConstraint.contains(SmartIris.KnoraBase.StandoffTag))
+              !(baseClassesOfSubjectClassConstraint.exists(_ == KnownIris.KnoraBase.Resource) ||
+                baseClassesOfSubjectClassConstraint.exists(_ == KnownIris.KnoraBase.StandoffTag))
             ) {
               throw InconsistentRepositoryDataException(
                 s"Property $propertyIri is defined in a project-specific ontology, but its knora-base:subjectClassConstraint, $subjectClassConstraint, is not a subclass of knora-base:Resource or knora-base:StandoffTag",
@@ -876,18 +886,15 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
         case None => ()
       }
 
-      readPropertyInfo.entityInfoContent.getPredicateIriObject(
-        SmartIris.KnoraBase.ObjectClassConstraint,
-      ) match {
+      readPropertyInfo.definition.objectClassConstraint match {
         case Some(objectClassConstraint) =>
           // Each property's object class constraint, if provided, must be a subclass of the object class constraints of all its base properties.
           OntologyCache.checkPropertyConstraint(
             cacheData = ontologyCacheData,
             internalPropertyIri = propertyIri,
-            constraintPredicateIri = SmartIris.KnoraBase.ObjectClassConstraint,
+            constraintPredicateIri = KnownIris.KnoraBase.ObjectClassConstraint,
             constraintValueToBeChecked = objectClassConstraint,
             allSuperPropertyIris = allSuperPropertyIris,
-            errorSchema = InternalSchema,
             errorFun = { (msg: String) =>
               throw InconsistentRepositoryDataException(msg)
             },
@@ -895,7 +902,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
 
         case None =>
           // A resource property must have an object class constraint, unless it's knora-base:resourceProperty.
-          if (readPropertyInfo.isResourceProp && propertyIri != SmartIris.KnoraBase.ResourceProperty) {
+          if (readPropertyInfo.isResourceProp && propertyIri != KnownIris.KnoraBase.ResourceProperty) {
             throw InconsistentRepositoryDataException(s"Property $propertyIri has no knora-base:objectClassConstraint")
           }
       }

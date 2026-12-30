@@ -11,8 +11,6 @@ import zio.json.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.api.v3.V3ErrorCode.NotFounds
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 
 sealed trait V3ErrorInfo {
@@ -27,14 +25,14 @@ object NotFound:
   def apply(code: V3ErrorCode.NotFounds, message: String, details: Map[String, String]): NotFound =
     NotFound(message, Chunk(ErrorDetail(code, message, details)))
 
-  def apply(resourceClassIri: ResourceClassIri): NotFound =
+  def resourceClass(resourceClassIri: String): NotFound =
     apply(
       V3ErrorCode.resourceClass_not_found,
       s"The resource class with IRI $resourceClassIri was not found.",
       Map.empty,
     )
 
-  def apply(ontologyIri: OntologyIri): NotFound =
+  def ontology(ontologyIri: String): NotFound =
     apply(V3ErrorCode.ontology_not_found, s"The ontology with IRI $ontologyIri was not found.", Map.empty)
 
   def apply(projectIri: ProjectIri): NotFound =

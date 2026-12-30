@@ -34,6 +34,13 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.service.*
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.model.Ontology
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
+import org.knora.webapi.slice.ontology.domain.model.RepresentationClass
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
@@ -139,32 +146,19 @@ class ProjectMigrationExportServiceSpec extends ZIOSpecDefault {
   }
 
   private def stubOntologyRepo: OntologyRepo = new OntologyRepo {
-    import org.knora.webapi.messages.v2.responder.ontologymessages.*
-    import org.knora.webapi.slice.common.KnoraIris.*
-    import org.knora.webapi.slice.ontology.domain.model.RepresentationClass
-
-    override def findById(id: InternalIri): Task[Option[ReadOntologyV2]]                       = ZIO.none
-    override def findByProject(projectId: KnoraProject.ProjectIri): Task[List[ReadOntologyV2]] =
+    override def findById(id: OntologyIri): Task[Option[Ontology]]                                            = ZIO.none
+    override def findByProject(projectId: KnoraProject.ProjectIri): Task[List[Ontology]]                      = ZIO.succeed(List.empty)
+    override def findAll(): Task[Chunk[Ontology]]                                                             = ZIO.succeed(Chunk.empty)
+    override def findClassBy(classIri: ClassIri): Task[Option[ClassInfo]]                                     = ZIO.none
+    override def findDirectSuperClassesBy(classIri: ClassIri): Task[List[ClassInfo]]                          = ZIO.succeed(List.empty)
+    override def findAllSuperClassesBy(classIri: ClassIri): Task[List[ClassInfo]]                             = ZIO.succeed(List.empty)
+    override def findAllSuperClassesBy(classIris: List[ClassIri], upToClass: ClassIri): Task[List[ClassInfo]] =
       ZIO.succeed(List.empty)
-    override def findAll(): Task[Chunk[ReadOntologyV2]]                                       = ZIO.succeed(Chunk.empty)
-    override def findClassBy(classIri: InternalIri): Task[Option[ReadClassInfoV2]]            = ZIO.none
-    override def findDirectSuperClassesBy(classIri: InternalIri): Task[List[ReadClassInfoV2]] =
-      ZIO.succeed(List.empty)
-    override def findAllSuperClassesBy(classIri: InternalIri): Task[List[ReadClassInfoV2]] =
-      ZIO.succeed(List.empty)
-    override def findAllSuperClassesBy(classIris: List[InternalIri]): Task[List[ReadClassInfoV2]] =
-      ZIO.succeed(List.empty)
-    override def findAllSuperClassesBy(
-      classIris: List[InternalIri],
-      upToClass: InternalIri,
-    ): Task[List[ReadClassInfoV2]]                                                          = ZIO.succeed(List.empty)
-    override def findDirectSubclassesBy(classIri: InternalIri): Task[List[ReadClassInfoV2]] =
-      ZIO.succeed(List.empty)
-    override def findAllSubclassesBy(classIri: InternalIri): Task[List[ReadClassInfoV2]] =
-      ZIO.succeed(List.empty)
-    override def findRepresentationClass(classIri: ResourceClassIri): Task[RepresentationClass] =
+    override def findDirectSubclassesBy(classIri: ClassIri): Task[List[ClassInfo]]      = ZIO.succeed(List.empty)
+    override def findAllSubclassesBy(classIri: ClassIri): Task[List[ClassInfo]]         = ZIO.succeed(List.empty)
+    override def findRepresentationClass(classIri: ClassIri): Task[RepresentationClass] =
       ZIO.die(new UnsupportedOperationException)
-    override def findProperty(propertyIri: PropertyIri): Task[Option[ReadPropertyInfoV2]] = ZIO.none
+    override def findProperty(propertyIri: PropertyIri): Task[Option[PropertyInfo]] = ZIO.none
   }
 
   private val emptySelectResult =

@@ -25,11 +25,11 @@ import org.knora.webapi.messages.util.search.ValuesPattern
 import org.knora.webapi.messages.util.search.WhereClause
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.service.ProjectService
-import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyCache
 
 final case class InferenceOptimizationService(
   private val projectService: ProjectService,
-  private val ontologyCache: OntologyCache,
+  private val ontologyCache: SmartIriOntologyCache,
 )(implicit private val stringFormatter: StringFormatter) {
 
   /**

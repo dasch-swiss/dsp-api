@@ -7,9 +7,11 @@ package org.knora.webapi.slice.ontology.repo
 
 import zio.*
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 /**
@@ -21,7 +23,7 @@ object DeleteOntologyCommentQuery {
     ontologyIri: OntologyIri,
     lastModificationDate: LastModificationDate,
   ): UIO[Update] = Clock.instant.map { now =>
-    val ontology     = Iri.unsafeFrom(ontologyIri.toInternalSchema.toIri)
+    val ontology     = Iri.unsafeFrom(ontologyIri.value)
     val previousDate = Literal.dateTime(lastModificationDate.value)
     val currentDate  = Literal.dateTime(now)
 

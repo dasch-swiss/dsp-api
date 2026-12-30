@@ -7,20 +7,22 @@ package org.knora.webapi.slice.ontology.repo
 
 import zio.*
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object DeleteClassQuery {
 
   def build(
-    classIri: ResourceClassIri,
+    classIri: ClassIri,
     lmd: LastModificationDate,
   ): UIO[(LastModificationDate, Update)] =
     Clock.instant.map { now =>
-      val ontology     = Iri.unsafeFrom(classIri.ontologyIri.toInternalSchema.toIri)
-      val clazz        = Iri.unsafeFrom(classIri.toInternalSchema.toIri)
+      val ontology     = Iri.unsafeFrom(classIri.ontologyIri.value)
+      val clazz        = Iri.unsafeFrom(classIri.value)
       val previousDate = Literal.dateTime(lmd.value)
       val currentDate  = Literal.dateTime(now)
 

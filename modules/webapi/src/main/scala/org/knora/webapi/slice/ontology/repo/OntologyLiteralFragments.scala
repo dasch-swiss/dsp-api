@@ -5,42 +5,44 @@
 
 package org.knora.webapi.slice.ontology.repo
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.store.triplestoremessages.BooleanLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.LanguageTaggedStringLiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.OntologyLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
-import org.knora.webapi.messages.v2.responder.ontologymessages.PredicateInfoV2
+import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
+import org.knora.webapi.slice.ontology.domain.model.IriObject
+import org.knora.webapi.slice.ontology.domain.model.Predicate
+import org.knora.webapi.slice.ontology.domain.model.PredicateObject
 
 /** Fragments shared by the ontology entity update queries. */
 object OntologyLiteralFragments {
 
-  /** Render an ontology literal as an interpolatable SPARQL value; IRIs are converted to the internal schema. */
-  def toSparqlValue(lit: OntologyLiteralV2): SparqlValue = lit match {
-    case SmartIriLiteralV2(value)                       => Iri.unsafeFrom(value.toInternalSchema.toIri)
+  /** Render an ontology literal as an interpolatable SPARQL value. */
+  def toSparqlValue(lit: PredicateObject): SparqlValue = lit match {
+    case IriObject(value)                               => Iri.unsafeFrom(value.value)
     case LanguageTaggedStringLiteralV2(value, language) => Literal.langString(value, language.value)
     case PlainStringLiteralV2(value)                    => Literal.string(value)
     case BooleanLiteralV2(value)                        => Literal.bool(value)
   }
 
   /** One `subject <predicate> <object> .` triple per predicate object, in the order given. */
-  def predicateTriples(subject: Iri, predicates: Iterable[PredicateInfoV2]): Fragment =
+  def predicateTriples(subject: Iri, predicates: Iterable[Predicate]): Fragment =
     predicates.flatMap { predicate =>
-      val predicateIri = Iri.unsafeFrom(predicate.predicateIri.toInternalSchema.toIri)
+      val predicateIri = Iri.unsafeFrom(predicate.predicateIri.value)
       predicate.objects.map(obj => sparql"$subject $predicateIri ${toSparqlValue(obj)} .")
     }.joinLines
 
   /**
    * The OWL restriction triples for the given cardinalities, in the order given.
    */
-  def cardinalityTriples(classIri: Iri, cardinalities: Iterable[(SmartIri, KnoraCardinalityInfo)]): Fragment =
+  def cardinalityTriples(classIri: Iri, cardinalities: Iterable[(PropertyRef, KnoraCardinalityInfo)]): Fragment =
     cardinalities.zipWithIndex.map { case ((propertyIri, cardinalityInfo), index) =>
       val node           = BlankNode(s"node${index + 1}")
-      val property       = Iri.unsafeFrom(propertyIri.toInternalSchema.toIri)
+      val property       = Iri.unsafeFrom(propertyIri.value)
       val owlCardinality = Cardinality.toOwl(cardinalityInfo.cardinality)
       val cardinalityIri = Iri.unsafeFrom(owlCardinality.owlCardinalityIri)
       val cardinality    = Literal.nonNegativeInteger(owlCardinality.owlCardinalityValue)

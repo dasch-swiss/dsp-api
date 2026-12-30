@@ -12,11 +12,12 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -28,12 +29,10 @@ class ReplaceClassCardinalitiesQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val testOntologyIri: OntologyIri =
-    OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri)
+    OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything")
   private val testClassIri =
-    testOntologyIri.makeClass("TestClass").smartIri
+    ClassIri.unsafeFrom(s"$testOntologyIri#TestClass")
   private val testLastModDate =
     Instant.parse("2023-08-01T10:30:00Z")
   private val testCurrentTime =
@@ -73,8 +72,8 @@ class ReplaceClassCardinalitiesQuerySpec extends ZIOSpecDefault {
 
   override val spec: Spec[Any, Nothing] = suite("ReplaceClassCardinalitiesQuery")(
     test("should produce correct query with single cardinality with guiOrder") {
-      val cardinalities = Map(
-        "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri ->
+      val cardinalities = Map[PropertyRef, KnoraCardinalityInfo](
+        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText") ->
           OwlCardinality.KnoraCardinalityInfo(cardinality = Cardinality.ExactlyOne, guiOrder = Some(1)),
       )
 
@@ -100,10 +99,10 @@ class ReplaceClassCardinalitiesQuerySpec extends ZIOSpecDefault {
       assertTrue(canonical(actual.sparql) == canonical(expected))
     },
     test("should produce correct query with multiple cardinalities") {
-      val cardinalities = Map(
-        "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri ->
+      val cardinalities = Map[PropertyRef, KnoraCardinalityInfo](
+        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText") ->
           OwlCardinality.KnoraCardinalityInfo(cardinality = Cardinality.ExactlyOne, guiOrder = Some(1)),
-        "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri ->
+        PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger") ->
           OwlCardinality.KnoraCardinalityInfo(cardinality = Cardinality.ZeroOrOne),
       )
 

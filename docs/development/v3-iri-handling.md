@@ -31,17 +31,14 @@ val getProject = base
 
 No conversion is needed in the RestService - the value object is used as-is.
 
-### 2. SmartIri-backed IRIs - different internal and external representation
+### 2. Definition IRIs - different internal and external representation
 
-Ontology IRIs, resource class IRIs and property IRIs are backed by `SmartIri`.
-Their external (API) representation depends on server configuration (complex schema) and differs from the internal representation stored in the triplestore.
-
-Example domain types: `KnoraIris.OntologyIri`, `KnoraIris.ResourceClassIri`, `KnoraIris.PropertyIri`
-
-- these wrap a `SmartIri` and implement the `KnoraIri` trait.
+Ontology, class and property IRIs have another string in the API than in the triplestore, and the API form depends on the
+server configuration. Inside dsp-api they are typed and have no schema: `OntologyIri`, `ClassIri` and `PropertyIri` in
+`slice/common/iri/DefinitionIris.scala` (see [ADR-0018](../adr/0018-definition-iris.md)).
 
 **In v3 endpoints** these IRIs are accepted as `IriDto` (a simple validated-IRI string wrapper).
-The conversion from `IriDto` to the domain type happens in the **RestService** layer using `IriConverter`.
+The conversion from `IriDto` to the domain type happens in the **RestService** layer using `RequestIris`.
 
 #### Endpoint definition - accept as `IriDto`
 
@@ -58,54 +55,46 @@ val getClass = base
 
 `IriDto` validates that the string is a syntactically valid IRI (`Iri.isIri`), but does not resolve schema differences - that is the RestService's job.
 
-#### RestService - convert with `IriConverter`
+#### RestService - read with `RequestIris`
 
-The v3 API only accepts the **complex** (external) representation of SmartIri-backed IRIs, aka. `ApiV2Complex` schema.
-Use the `*ApiV2Complex` variants on `IriConverter` - they reject IRIs that are not in the API v2 complex schema with a descriptive error.
-
-#### Example 1: converting and validating a class IRI is complex
+The v3 API only accepts the **complex** (external) representation of definition IRIs (`ApiV2Complex`).
+Use the `complex*` methods of `RequestIris`: they refuse an IRI in another schema, of the wrong kind or of another
+vocabulary. They return `Either[String, T]`; map the error to `BadRequest` of the v3 error model
+(`org.knora.webapi.slice.api.v3.V3ErrorInfo`).
 
 ```scala
-final case class OntologyMappingRestService(
-  private val iriConverter: IriConverter,
-  ...
-) {
+final class OntologyMappingRestService(iris: RequestIris, ...) {
   def getClass(user: User)(ontologyIriDto: IriDto, classIriDto: IriDto): IO[V3ErrorInfo, ClassResponse] =
     for {
-      classIri <- iriConverter.asResourceClassIriApiV2Complex(classIriDto.value)
-                    .mapError(BadRequest(_))
+      ontologyIri <- ZIO.fromEither(iris.complexOntology(ontologyIriDto.value)).mapError(BadRequest(_))
+      classIri    <- ZIO.fromEither(iris.complexClass(classIriDto.value)).mapError(BadRequest(_))
       ...
     } yield response
 }
 ```
 
-#### Example 2: converting and validating an ontology IRI is complex with additional validations
+| Method | Returns | Use for |
+| ------ | ------- | ------- |
+| `complexOntology(iri)` | `Either[String, OntologyIri]` | Ontology IRIs (v3) |
+| `complexClass(iri)` | `Either[String, ClassIri]` | Class IRIs (v3) |
+| `complexProperty(iri)` | `Either[String, PropertyIri]` | Property IRIs (v3) |
 
-```scala
-def getOntology(user: User)(name: OntologyName, ontologyIriDto: IriDto): IO[V3ErrorInfo, OntologyResponse] =
-  for {
-    ontologyIri <- iriConverter.asOntologyIriApiV2Complex(ontologyIriDto.value)
-    // logging a warning for "error handling", use `ZIO.fail`` if the response should give feedback to the user
-    _           <- ZIO.logWarning("The name is not expected.").unless(ontologyIri.ontologyName == ontologyName)
-    ...
-  } yield response
-```
+If a client sends an internal IRI (e.g. `http://www.knora.org/ontology/0001/anything`) instead of the complex form
+(e.g. `http://0.0.0.0:3333/ontology/0001/anything/v2`), the answer is a 400.
 
-V3 endpoints use the v3 error model (`org.knora.webapi.slice.api.v3.V3ErrorInfo` types like `BadRequest`). 
-The `*ApiV2Complex` `IriConverter` methods return `IO[String, T]` - map the `String` error channel to `BadRequest` with `.mapError(BadRequest(_))`.
+The string says that an IRI names an entity, not whether that entity is a class or a property, nor that it exists. The
+RestService finds that out in the ontology cache.
 
-If a client sends an internal IRI (e.g. `http://www.knora.org/ontology/0001/anything`) instead of the complex form (e.g. `http://0.0.0.0:3333/ontology/0001/anything/v2`), the `*ApiV2Complex` method returns `Left("")` which is mapped to `BadRequest` → HTTP 400.
+#### Response - write with `DefinitionIriConverter`
 
-Key `IriConverter` methods for SmartIri-backed types:
+`DefinitionIriConverter.write(iri, ApiV2Complex)` makes the external form for a response field. The text of an error
+message for people uses `iri.shortName` instead, which needs no converter.
 
-| Method | Returns | Validates complex? | Use for |
-| ------ | ------- | ----------------- | ------- |
-| `asOntologyIriApiV2Complex(iri)` | `IO[String, OntologyIri]` | Yes | Ontology IRIs (v3) |
-| `asResourceClassIriApiV2Complex(iri)` | `IO[String, ResourceClassIri]` | Yes | Class IRIs (v3) |
-| `asPropertyIriApiV2Complex(iri)` | `IO[String, PropertyIri]` | Yes | Property IRIs (v3) |
+#### Services that still work with `SmartIri`
 
-For v3 endpoints, **always prefer the `*ApiV2Complex` variants** to reject non-complex IRIs early. 
-If necessary add new conversions to the `IriConverter`.
+Resources, search and export have not been migrated. Their RestServices read with
+`IriConverter.asOntologyIriApiV2Complex`, `asResourceClassIriApiV2Complex` and `asPropertyIriApiV2Complex`, which return
+the `SmartIri`-backed types of `KnoraIris`. Do not use them in new code outside these areas.
 
 ## URL Encoding
 
@@ -121,7 +110,7 @@ Document this in the `.description(...)` of every IRI path/query parameter: `"Mu
 // BAD: raw String - no validation, no type safety
 .in(ontologiesBase / path[String]("ontologyIri"))
 
-// BAD: using a SmartIri-backed domain type directly in endpoint definition
+// BAD: using a definition IRI type directly in endpoint definition
 // (the representation depends on server config - use IriDto instead)
 .in(ontologiesBase / path[OntologyIri].name("ontologyIri"))
 
@@ -134,7 +123,7 @@ Document this in the `.description(...)` of every IRI path/query parameter: `"Mu
 | IRI category | Endpoint type | RestService conversion |
 | --- | --- | --- |
 | Simple (same internal/external) | Typed value object (`ProjectIri`, `UserIri`, ...) | None needed |
-| SmartIri-backed (different internal/external) | `IriDto` | `IriConverter.as*` methods |
+| Definition IRI (different internal/external) | `IriDto` | `RequestIris.complex*` methods |
 
 ## Reference
 
@@ -143,5 +132,7 @@ Document this in the `.description(...)` of every IRI path/query parameter: `"Mu
 - [dsp-api code conventions](code-conventions.md) - `StringValue` pattern, Tapir codecs
 - `AdminPathVariables.scala` - reusable path variable definitions for simple IRIs
 - `IriDto` - defined in `slice/api/v2/Models.scala`
-- `IriConverter` - defined in `slice/common/service/IriConverter.scala`
-- `KnoraIris` - SmartIri-backed domain types in `slice/common/KnoraIris.scala`
+- [ADR-0018: Definition IRIs](../adr/0018-definition-iris.md) - the typed IRIs and why they have no schema
+- `RequestIris` - defined in `slice/ontology/api/RequestIris.scala`
+- `DefinitionIriConverter` - defined in `slice/ontology/domain/service/DefinitionIriConverter.scala`
+- `IriConverter`, `KnoraIris` - the `SmartIri`-backed predecessors, in `slice/common`

@@ -11,13 +11,11 @@ import zio.*
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.*
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.*
 import org.knora.webapi.slice.ontology.domain.model.CardinalitySpec.Generator.cardinalitiesGen
@@ -33,20 +31,18 @@ import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class CardinalityServiceLiveSpec extends ZIOSpecDefault {
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
   extension (iri: String) {
-    private def toOntologyIri: OntologyIri           = OntologyIri.unsafeFrom(iri.toSmartIri)
-    private def toResourceClassIri: ResourceClassIri = ResourceClassIri.unsafeFrom(iri.toSmartIri)
-    private def toPropertyIri: PropertyIri           = PropertyIri.unsafeFrom(iri.toSmartIri)
+    private def toOntologyIri: OntologyIri = OntologyIri.unsafeFrom(iri)
+    private def toClassIri: ClassIri       = ClassIri.unsafeFrom(iri)
+    private def toPropertyIri: PropertyIri = PropertyIri.unsafeFrom(iri)
   }
 
   private object CanSetCardinalityTestData {
     object Gens {
       case class TestIris(
         ontologyIri: OntologyIri,
-        classIri: ResourceClassIri,
-        subClassIri: ResourceClassIri,
+        classIri: ClassIri,
+        subClassIri: ClassIri,
         propertyIri: PropertyIri,
       )
 
@@ -62,8 +58,8 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
         ).map((o, c, sc, p) =>
           (
             o.value.toOntologyIri,
-            c.value.toResourceClassIri,
-            sc.value.toResourceClassIri,
+            c.value.toClassIri,
+            sc.value.toClassIri,
             p.value.toPropertyIri,
           ),
         )
@@ -74,61 +70,45 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
       }
     }
 
-    private val sf: StringFormatter = TestStringFormatter.instance
-
-    val anythingOntologySmartIri: SmartIri = sf.toSmartIri("http://www.knora.org/ontology/0001/anything")
-    val thingSmartIri: SmartIri            = anythingOntologySmartIri.makeEntityIri("Thing")
-    val hasValueSmartIri: SmartIri         = anythingOntologySmartIri.makeEntityIri("hasValue")
+    val anythingOntologyIri: OntologyIri = "http://www.knora.org/ontology/0001/anything".toOntologyIri
+    val thingIri: ClassIri               = "http://www.knora.org/ontology/0001/anything#Thing".toClassIri
+    val hasValueIri: PropertyIri         = "http://www.knora.org/ontology/0001/anything#hasValue".toPropertyIri
 
     case class DataCreated(
-      classIri: InternalIri,
-      subclassIri: InternalIri,
-      propertyIri: InternalIri,
+      classIri: ClassIri,
+      subclassIri: ClassIri,
+      propertyIri: PropertyIri,
       data: OntologyCacheData,
     )
 
     def createOntologyWithSuperClassCardinality(cardinality: Cardinality): DataCreated = {
-      val ontologySmartIri = anythingOntologySmartIri
-      val classIri         = ontologySmartIri.makeEntityIri("aClass")
-      val subClassIri      = ontologySmartIri.makeEntityIri("aSubClass")
-      val propertyIri      = ontologySmartIri.makeEntityIri("aProperty")
-      createOntologyWithSuperClassCardinality(cardinality, ontologySmartIri, classIri, subClassIri, propertyIri)
+      val ontologyIri = anythingOntologyIri
+      val classIri    = s"$ontologyIri#aClass".toClassIri
+      val subClassIri = s"$ontologyIri#aSubClass".toClassIri
+      val propertyIri = s"$ontologyIri#aProperty".toPropertyIri
+      createOntologyWithSuperClassCardinality(cardinality, ontologyIri, classIri, subClassIri, propertyIri)
     }
 
     def createOntologyWithSuperClassCardinality(
       cardinality: Cardinality,
-      ontologyIntIri: InternalIri,
-      classIntIri: InternalIri,
-      subClassIntIri: InternalIri,
-      propertyIntIri: InternalIri,
-    ): DataCreated = {
-      val ontologyIri = sf.toSmartIri(ontologyIntIri.value, requireInternal = true)
-      val classIri    = sf.toSmartIri(classIntIri.value, requireInternal = true)
-      val subClassIri = sf.toSmartIri(subClassIntIri.value, requireInternal = true)
-      val propertyIri = sf.toSmartIri(propertyIntIri.value, requireInternal = true)
-      createOntologyWithSuperClassCardinality(cardinality, ontologyIri, classIri, subClassIri, propertyIri)
-    }
-
-    private def createOntologyWithSuperClassCardinality(
-      cardinality: Cardinality,
-      ontologyIri: SmartIri,
-      classIri: SmartIri,
-      subClassIri: SmartIri,
-      propertyIri: SmartIri,
+      ontologyIri: OntologyIri,
+      classIri: ClassIri,
+      subClassIri: ClassIri,
+      propertyIri: PropertyIri,
     ): DataCreated = {
       val cardinalities = OntologyCacheDataBuilder.cardinalitiesMap(propertyIri, cardinality)
       val data          =
         OntologyCacheDataBuilder.builder
           .addOntology(
-            ReadOntologyV2Builder
+            OntologyBuilder
               .builder(ontologyIri)
               .addClassInfo(
-                ReadClassInfoV2Builder
+                ClassInfoBuilder
                   .builder(classIri)
-                  .addProperty(propertyIri.toInternalIri, cardinality),
+                  .addProperty(propertyIri, cardinality),
               )
               .addClassInfo(
-                ReadClassInfoV2Builder
+                ClassInfoBuilder
                   .builder(subClassIri)
                   .setSuperClassIri(classIri)
                   .setInheritedCardinalities(cardinalities),
@@ -136,49 +116,48 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
           )
           .build
 
-      DataCreated(classIri.toInternalIri, subClassIri.toInternalIri, propertyIri.toInternalIri, data)
+      DataCreated(classIri, subClassIri, propertyIri, data)
     }
 
     def createOntologyWithSubClassCardinality(cardinality: Cardinality): DataCreated = {
-      val ontologySmartIri = anythingOntologySmartIri
-      val classIri         = ontologySmartIri.makeEntityIri("aClass")
-      val subClassIri      = ontologySmartIri.makeEntityIri("aSubClass")
-      val propertyIri      = ontologySmartIri.makeEntityIri("aProperty")
-      createOntologyWithSubClassCardinality(cardinality, ontologySmartIri, classIri, subClassIri, propertyIri)
+      val ontologyIri = anythingOntologyIri
+      val classIri    = s"$ontologyIri#aClass".toClassIri
+      val subClassIri = s"$ontologyIri#aSubClass".toClassIri
+      val propertyIri = s"$ontologyIri#aProperty".toPropertyIri
+      createOntologyWithSubClassCardinality(cardinality, ontologyIri, classIri, subClassIri, propertyIri)
     }
 
     private def createOntologyWithSubClassCardinality(
       cardinality: Cardinality,
-      ontologyIri: SmartIri,
-      classIri: SmartIri,
-      subClassIri: SmartIri,
-      propertyIri: SmartIri,
+      ontologyIri: OntologyIri,
+      classIri: ClassIri,
+      subClassIri: ClassIri,
+      propertyIri: PropertyIri,
     ): DataCreated = {
       val data =
         OntologyCacheDataBuilder.builder
           .addOntology(
-            ReadOntologyV2Builder
+            OntologyBuilder
               .builder(ontologyIri)
               .addClassInfo(
-                ReadClassInfoV2Builder
+                ClassInfoBuilder
                   .builder(classIri),
               )
               .addClassInfo(
-                ReadClassInfoV2Builder
+                ClassInfoBuilder
                   .builder(subClassIri)
                   .addSuperClass(classIri)
-                  .addProperty(propertyIri.toInternalIri, cardinality),
+                  .addProperty(propertyIri, cardinality),
               ),
           )
           .build
 
-      DataCreated(classIri.toInternalIri, subClassIri.toInternalIri, propertyIri.toInternalIri, data)
+      DataCreated(classIri, subClassIri, propertyIri, data)
     }
   }
 
   private val commonLayers = ZLayer.makeSome[Ref[Dataset], CardinalityService & OntologyCacheFake](
     CardinalityService.layer,
-    IriConverter.layer,
     OntologyCacheFake.emptyCache,
     OntologyRepoLive.layer,
     PredicateRepositoryLive.layer,
@@ -194,10 +173,10 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
             check(cardinalitiesGen()) { cardinality =>
               val d = CanSetCardinalityTestData.createOntologyWithSuperClassCardinality(
                 cardinality,
-                iris.ontologyIri.toInternalIri,
-                iris.classIri.toInternalIri,
-                iris.subClassIri.toInternalIri,
-                iris.propertyIri.toInternalIri,
+                iris.ontologyIri,
+                iris.classIri,
+                iris.subClassIri,
+                iris.propertyIri,
               )
               for {
                 _      <- OntologyCacheFake.set(d.data)
@@ -209,16 +188,16 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
           }
         },
         test("Given no super-class or subclass exists then setting a cardinality is possible") {
-          val classIri    = ResourceClassIri.unsafeFrom(CanSetCardinalityTestData.thingSmartIri)
-          val propertyIri = PropertyIri.unsafeFrom(CanSetCardinalityTestData.hasValueSmartIri)
+          val classIri    = CanSetCardinalityTestData.thingIri
+          val propertyIri = CanSetCardinalityTestData.hasValueIri
           val data        = OntologyCacheDataBuilder.builder
             .addOntology(
-              ReadOntologyV2Builder
-                .builder(CanSetCardinalityTestData.anythingOntologySmartIri)
+              OntologyBuilder
+                .builder(CanSetCardinalityTestData.anythingOntologyIri)
                 .addClassInfo(
-                  ReadClassInfoV2Builder
-                    .builder(classIri.smartIri)
-                    .addProperty(propertyIri.toInternalIri, ExactlyOne),
+                  ClassInfoBuilder
+                    .builder(classIri)
+                    .addProperty(propertyIri, ExactlyOne),
                 ),
             )
             .build
@@ -243,12 +222,12 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                   _      <- OntologyCacheFake.set(d.data)
                   actual <- ZIO.serviceWithZIO[CardinalityService](
                               _.canSetCardinality(
-                                d.subclassIri.value.toResourceClassIri,
-                                d.propertyIri.value.toPropertyIri,
+                                d.subclassIri,
+                                d.propertyIri,
                                 newCardinality,
                               ),
                             )
-                } yield assertTrue(actual == Left(List(SuperClassCheckFailure(List(d.classIri)))))
+                } yield assertTrue(actual == Left(List(SuperClassCheckFailure(List(InternalIri(d.classIri.value))))))
               }
             },
             test(
@@ -262,8 +241,8 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                 actual <-
                   ZIO.serviceWithZIO[CardinalityService](
                     _.canSetCardinality(
-                      d.subclassIri.value.toResourceClassIri,
-                      d.propertyIri.value.toPropertyIri,
+                      d.subclassIri,
+                      d.propertyIri,
                       ExactlyOne,
                     ),
                   )
@@ -283,12 +262,14 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                   actual <-
                     ZIO.serviceWithZIO[CardinalityService](
                       _.canSetCardinality(
-                        d.subclassIri.value.toResourceClassIri,
-                        d.propertyIri.value.toPropertyIri,
+                        d.subclassIri,
+                        d.propertyIri,
                         newCardinality,
                       ),
                     )
-                } yield assertTrue(actual == Left(List(SuperClassCheckFailure(superClasses = List(d.classIri)))))
+                } yield assertTrue(
+                  actual == Left(List(SuperClassCheckFailure(superClasses = List(InternalIri(d.classIri.value))))),
+                )
               }
             },
             test(
@@ -302,8 +283,8 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                   _      <- OntologyCacheFake.set(d.data)
                   actual <- ZIO.serviceWithZIO[CardinalityService](
                               _.canSetCardinality(
-                                d.subclassIri.value.toResourceClassIri,
-                                d.propertyIri.value.toPropertyIri,
+                                d.subclassIri,
+                                d.propertyIri,
                                 newCardinality,
                               ),
                             )
@@ -323,12 +304,12 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                   _      <- OntologyCacheFake.set(d.data)
                   actual <- ZIO.serviceWithZIO[CardinalityService](
                               _.canSetCardinality(
-                                d.subclassIri.value.toResourceClassIri,
-                                d.propertyIri.value.toPropertyIri,
+                                d.subclassIri,
+                                d.propertyIri,
                                 newCardinality,
                               ),
                             )
-                } yield assertTrue(actual == Left(List(SuperClassCheckFailure(List(d.classIri)))))
+                } yield assertTrue(actual == Left(List(SuperClassCheckFailure(List(InternalIri(d.classIri.value))))))
               }
             },
             test(
@@ -342,8 +323,8 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                   _      <- OntologyCacheFake.set(d.data)
                   actual <- ZIO.serviceWithZIO[CardinalityService](
                               _.canSetCardinality(
-                                d.subclassIri.value.toResourceClassIri,
-                                d.propertyIri.value.toPropertyIri,
+                                d.subclassIri,
+                                d.propertyIri,
                                 newCardinality,
                               ),
                             )
@@ -364,8 +345,8 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                 actual <-
                   ZIO.serviceWithZIO[CardinalityService](
                     _.canSetCardinality(
-                      d.subclassIri.value.toResourceClassIri,
-                      d.propertyIri.value.toPropertyIri,
+                      d.subclassIri,
+                      d.propertyIri,
                       newCardinality,
                     ),
                   )
@@ -386,8 +367,8 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
               actual <-
                 ZIO.serviceWithZIO[CardinalityService](
                   _.canSetCardinality(
-                    d.subclassIri.value.toResourceClassIri,
-                    d.propertyIri.value.toPropertyIri,
+                    d.subclassIri,
+                    d.propertyIri,
                     Unbounded,
                   ),
                 )
@@ -406,12 +387,12 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                 actual <-
                   ZIO.serviceWithZIO[CardinalityService](
                     _.canSetCardinality(
-                      d.classIri.value.toResourceClassIri,
-                      d.propertyIri.value.toPropertyIri,
+                      d.classIri,
+                      d.propertyIri,
                       newCardinality,
                     ),
                   )
-              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(d.subclassIri)))))
+              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(InternalIri(d.subclassIri.value))))))
             }
           },
           test(
@@ -427,8 +408,8 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                 actual <-
                   ZIO.serviceWithZIO[CardinalityService](
                     _.canSetCardinality(
-                      d.subclassIri.value.toResourceClassIri,
-                      d.propertyIri.value.toPropertyIri,
+                      d.subclassIri,
+                      d.propertyIri,
                       newCardinality,
                     ),
                   )
@@ -448,8 +429,8 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                 actual <-
                   ZIO.serviceWithZIO[CardinalityService](
                     _.canSetCardinality(
-                      d.subclassIri.value.toResourceClassIri,
-                      d.propertyIri.value.toPropertyIri,
+                      d.subclassIri,
+                      d.propertyIri,
                       newCardinality,
                     ),
                   )
@@ -469,12 +450,12 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                 actual <-
                   ZIO.serviceWithZIO[CardinalityService](
                     _.canSetCardinality(
-                      d.classIri.value.toResourceClassIri,
-                      d.propertyIri.value.toPropertyIri,
+                      d.classIri,
+                      d.propertyIri,
                       newCardinality,
                     ),
                   )
-              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(d.subclassIri)))))
+              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(InternalIri(d.subclassIri.value))))))
             }
           },
           test(
@@ -490,8 +471,8 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                 actual <-
                   ZIO.serviceWithZIO[CardinalityService](
                     _.canSetCardinality(
-                      d.classIri.value.toResourceClassIri,
-                      d.propertyIri.value.toPropertyIri,
+                      d.classIri,
+                      d.propertyIri,
                       newCardinality,
                     ),
                   )
@@ -511,12 +492,12 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                 actual <-
                   ZIO.serviceWithZIO[CardinalityService](
                     _.canSetCardinality(
-                      d.classIri.value.toResourceClassIri,
-                      d.propertyIri.value.toPropertyIri,
+                      d.classIri,
+                      d.propertyIri,
                       newCardinality,
                     ),
                   )
-              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(d.subclassIri)))))
+              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(InternalIri(d.subclassIri.value))))))
             }
           },
         ),
@@ -531,10 +512,10 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
           """.stripMargin) {
           val data = OntologyCacheDataBuilder.builder
             .addOntology(
-              ReadOntologyV2Builder
+              OntologyBuilder
                 .builder(Anything.Ontology)
                 .addClassInfo(
-                  ReadClassInfoV2Builder
+                  ClassInfoBuilder
                     .builder(Anything.Class.Thing)
                     .addProperty(Anything.Property.hasOtherThing, Unbounded),
                 ),
@@ -545,7 +526,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
               actual <-
                 ZIO.serviceWithZIO[CardinalityService](
                   _.canSetCardinality(
-                    Anything.Class.Thing.value.toResourceClassIri,
+                    Anything.Class.Thing.value.toClassIri,
                     Anything.Property.hasOtherThing.value.toPropertyIri,
                     newCardinality,
                   ),
@@ -587,10 +568,10 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
         test("given a deleted property was used") {
           val data = OntologyCacheDataBuilder.builder
             .addOntology(
-              ReadOntologyV2Builder
+              OntologyBuilder
                 .builder(Anything.Ontology)
                 .addClassInfo(
-                  ReadClassInfoV2Builder
+                  ClassInfoBuilder
                     .builder(Anything.Class.Thing)
                     .addProperty(Anything.Property.hasOtherThing, Unbounded),
                 ),
@@ -601,7 +582,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
               actual <-
                 ZIO.serviceWithZIO[CardinalityService](
                   _.canSetCardinality(
-                    Anything.Class.Thing.value.toResourceClassIri,
+                    Anything.Class.Thing.value.toClassIri,
                     Anything.Property.hasOtherThing.value.toPropertyIri,
                     newCardinality,
                   ),
@@ -636,10 +617,10 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
           """.stripMargin) {
           val data = OntologyCacheDataBuilder.builder
             .addOntology(
-              ReadOntologyV2Builder
+              OntologyBuilder
                 .builder(Anything.Ontology)
                 .addClassInfo(
-                  ReadClassInfoV2Builder
+                  ClassInfoBuilder
                     .builder(Anything.Class.Thing)
                     .addProperty(Anything.Property.hasOtherThing, Unbounded),
                 ),
@@ -650,7 +631,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
               actual <-
                 ZIO.serviceWithZIO[CardinalityService](
                   _.canSetCardinality(
-                    Anything.Class.Thing.value.toResourceClassIri,
+                    Anything.Class.Thing.value.toClassIri,
                     Anything.Property.hasOtherThing.value.toPropertyIri,
                     newCardinality,
                   ),
@@ -676,17 +657,17 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                                                                 |should be possible""".stripMargin) {
         val ontologyCacheData = OntologyCacheDataBuilder.builder
           .addOntology(
-            ReadOntologyV2Builder
+            OntologyBuilder
               .builder(Biblio.Ontology)
-              .addClassInfo(ReadClassInfoV2Builder.builder(Biblio.Class.Publication))
+              .addClassInfo(ClassInfoBuilder.builder(Biblio.Class.Publication))
               .addClassInfo(
-                ReadClassInfoV2Builder
+                ClassInfoBuilder
                   .builder(Biblio.Class.Article)
                   .addSuperClass(Biblio.Class.Publication)
                   .addProperty(Biblio.Property.hasTitle, Unbounded),
               )
               .addClassInfo(
-                ReadClassInfoV2Builder
+                ClassInfoBuilder
                   .builder(Biblio.Class.JournalArticle)
                   .addSuperClass(Biblio.Class.Article)
                   .addProperty(Biblio.Property.hasTitle, AtLeastOne),
@@ -697,7 +678,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
           _      <- OntologyCacheFake.set(ontologyCacheData)
           result <- ZIO.serviceWithZIO[CardinalityService](
                       _.canSetCardinality(
-                        Biblio.Class.Article.value.toResourceClassIri,
+                        Biblio.Class.Article.value.toClassIri,
                         Biblio.Property.hasTitle.value.toPropertyIri,
                         AtLeastOne,
                       ),

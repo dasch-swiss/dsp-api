@@ -4,11 +4,18 @@
  */
 
 package org.knora.webapi.slice.ontology.repo.model
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.v2.responder.ontologymessages.PropertyInfoContentV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadOntologyV2
+
+import scala.language.strictEquality
+
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.EntityIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyRef
+import org.knora.webapi.slice.ontology.domain.model.Ontology
+import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
 
 /**
  * The in-memory cache of ontologies.
@@ -24,25 +31,25 @@ import org.knora.webapi.slice.common.KnoraIris.OntologyIri
  * @param standoffProperties        a set of standoff properties.
  */
 case class OntologyCacheData(
-  ontologies: Map[SmartIri, ReadOntologyV2],
-  classToSuperClassLookup: Map[SmartIri, Seq[SmartIri]],
-  classToSubclassLookup: Map[SmartIri, Set[SmartIri]],
-  subPropertyOfRelations: Map[SmartIri, Set[SmartIri]],
-  superPropertyOfRelations: Map[SmartIri, Set[SmartIri]],
-  classDefinedInOntology: Map[SmartIri, SmartIri],
-  propertyDefinedInOntology: Map[SmartIri, SmartIri],
-  entityDefinedInOntology: Map[SmartIri, SmartIri],
-  standoffProperties: Set[SmartIri],
+  ontologies: Map[OntologyIri, Ontology],
+  classToSuperClassLookup: Map[ClassRef, Seq[ClassRef]],
+  classToSubclassLookup: Map[ClassRef, Set[ClassRef]],
+  subPropertyOfRelations: Map[PropertyRef, Set[PropertyRef]],
+  superPropertyOfRelations: Map[PropertyRef, Set[PropertyRef]],
+  classDefinedInOntology: Map[ClassIri, OntologyIri],
+  propertyDefinedInOntology: Map[PropertyIri, OntologyIri],
+  entityDefinedInOntology: Map[EntityIri, OntologyIri],
+  standoffProperties: Set[PropertyRef],
 ) {
-  lazy val allPropertyDefs: Map[SmartIri, PropertyInfoContentV2] = ontologies.values
+  lazy val allPropertyDefs: Map[PropertyRef, PropertyDefinition] = ontologies.values
     .flatMap(_.properties.map { case (propertyIri, readPropertyInfo) =>
-      propertyIri -> readPropertyInfo.entityInfoContent
+      propertyIri -> readPropertyInfo.definition
     })
     .toMap
   def ontologyLastModificationDate(ontologyIri: OntologyIri): Option[LastModificationDate] =
     ontologies
-      .get(ontologyIri.toInternalSchema)
-      .flatMap(_.ontologyMetadata.lastModificationDate)
+      .get(ontologyIri)
+      .flatMap(_.metadata.lastModificationDate)
       .map(LastModificationDate.from)
 }
 object OntologyCacheData {

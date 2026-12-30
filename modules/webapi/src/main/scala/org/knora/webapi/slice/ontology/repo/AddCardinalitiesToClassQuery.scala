@@ -6,11 +6,13 @@
 package org.knora.webapi.slice.ontology.repo
 
 import java.time.Instant
+import scala.language.strictEquality
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.ontology.repo.OntologyLiteralFragments.cardinalityTriples
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -18,13 +20,13 @@ object AddCardinalitiesToClassQuery {
 
   def build(
     ontologyIri: OntologyIri,
-    classIri: SmartIri,
-    cardinalitiesToAdd: Map[SmartIri, KnoraCardinalityInfo],
+    classIri: ClassIri,
+    cardinalitiesToAdd: Map[PropertyRef, KnoraCardinalityInfo],
     lastModificationDate: Instant,
     currentTime: Instant,
   ): Update = {
-    val ontology     = Iri.unsafeFrom(ontologyIri.toInternalSchema.toIri)
-    val classRdfIri  = Iri.unsafeFrom(classIri.toInternalSchema.toIri)
+    val ontology     = Iri.unsafeFrom(ontologyIri.value)
+    val classRdfIri  = Iri.unsafeFrom(classIri.value)
     val previousDate = Literal.dateTime(lastModificationDate)
     val currentDate  = Literal.dateTime(currentTime)
 

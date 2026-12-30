@@ -66,11 +66,12 @@ import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.CsvService
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
-import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoServiceLive
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.resources.service.ReadResourcesServiceLive
 import org.knora.webapi.slice.standoff.service.StandoffMappingServiceFake
@@ -637,6 +638,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       OntologyCacheLive.layer,
       OntologyRepoLive.layer,
       StandoffEntityInfoServiceLive.layer,
+      TestDefinitionIris.smartIriViewLayer,
       ProjectService.layer,
       ReadResourcesServiceLive.layer,
       StandoffMappingServiceFake.layer,
@@ -664,7 +666,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
 
     def mkExportService(
       iriConverter: IriConverter,
-      ontologyRepo: OntologyRepo,
+      ontologyRepo: SmartIriOntologyRepo,
       readResources: ReadResourcesService,
       listsResponder: ListsResponder,
       csvService: CsvService,
@@ -757,7 +759,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           _              <- ZIO.serviceWithZIO[TriplestoreService](_.insertDataIntoTriplestore(dataSets.toList, false))
           project        <- ZIO.serviceWithZIO[KnoraProjectService](_.findById(projectIri)).map(_.get)
           iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[OntologyRepo]
+          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -791,7 +793,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           _              <- ZIO.serviceWithZIO[TriplestoreService](_.insertDataIntoTriplestore(dataSets.toList, false))
           project        <- ZIO.serviceWithZIO[KnoraProjectService](_.findById(projectIri)).map(_.get)
           iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[OntologyRepo]
+          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -823,7 +825,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           _              <- ZIO.serviceWithZIO[TriplestoreService](_.insertDataIntoTriplestore(dataSets.toList, false))
           project        <- ZIO.serviceWithZIO[KnoraProjectService](_.findById(projectIri)).map(_.get)
           iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[OntologyRepo]
+          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -864,7 +866,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           _              <- ZIO.serviceWithZIO[TriplestoreService](_.insertDataIntoTriplestore(dataSets.toList, false))
           project        <- ZIO.serviceWithZIO[KnoraProjectService](_.findById(projectIri)).map(_.get)
           iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[OntologyRepo]
+          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -927,7 +929,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
                       dataCopyrightHolder = Some(CopyrightHolder.unsafeFrom("University of Basel")),
                     )
           iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[OntologyRepo]
+          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -986,7 +988,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
           project        <- ZIO.serviceWithZIO[KnoraProjectService](_.findById(projectIri)).map(_.get)
           projectADM     <- ZIO.serviceWithZIO[ProjectService](_.findById(projectIri)).map(_.get)
           iriConverter   <- ZIO.service[IriConverter]
-          ontologyRepo   <- ZIO.service[OntologyRepo]
+          ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
           listsResponder <- ZIO.service[ListsResponder]
           csvService     <- ZIO.service[CsvService]
           arkUrls        <- ZIO.service[ArkUrls]
@@ -1040,6 +1042,7 @@ class ExportServiceSpec extends ZIOSpecDefault with GoldenTest {
       LicenseRepo.layer,
       OntologyCacheLive.layer,
       OntologyRepoLive.layer,
+      TestDefinitionIris.smartIriViewLayer,
       ProjectService.layer,
       TestStringFormatter.layer,
       ArkUrls.layer,

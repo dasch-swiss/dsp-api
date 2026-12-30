@@ -13,15 +13,15 @@ import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.transformers.SparqlTransformer.createInferenceVariable
-import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
-import org.knora.webapi.slice.ontology.repo.service.OntologyCache
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyCache
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyCacheData
 
 final case class OntologyInferencer(
-  private val ontologyCache: OntologyCache,
+  private val ontologyCache: SmartIriOntologyCache,
 ) {
   private def inferSubclasses(
     statementPattern: StatementPattern,
-    cache: OntologyCacheData,
+    cache: SmartIriOntologyCacheData,
     limitInferenceToOntologies: Option[Set[SmartIri]],
   ): IO[GravsearchException, Seq[QueryPattern]] = for {
     baseClassIri <-
@@ -54,7 +54,7 @@ final case class OntologyInferencer(
   private def inferSubproperties(
     statementPattern: StatementPattern,
     predIri: SmartIri,
-    cache: OntologyCacheData,
+    cache: SmartIriOntologyCacheData,
     limitInferenceToOntologies: Option[Set[SmartIri]],
   ): Seq[QueryPattern] = {
     // look up subproperties from ontology cache

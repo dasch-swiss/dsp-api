@@ -8,20 +8,20 @@ package org.knora.webapi.slice.admin.domain.service
 import org.apache.jena.query.Dataset
 import zio.*
 
-import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.OntologyMetadataV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.PropertyInfoContentV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadOntologyV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsRepo.ResourceCountRow
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsRepo.ValueCountRow
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.model.Ontology
+import org.knora.webapi.slice.ontology.domain.model.OntologyMetadata
+import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheFake
 import org.knora.webapi.store.triplestore.TestDatasetBuilder.datasetLayerFromTurtle
 
@@ -46,11 +46,9 @@ object ViewRestrictionsTestFixtures {
   def projectDataset(turtle: String): TaskLayer[Ref[Dataset]] =
     datasetLayerFromTurtle(turtle, ProjectService.projectDataNamedGraphV2(anythingProject).value)
 
-  def iri(s: String)(using sf: StringFormatter): SmartIri = sf.toSmartIri(s, requireInternal = true)
-
-  def resourceClass(classIri: String)(using StringFormatter): (SmartIri, ReadClassInfoV2) =
-    iri(classIri) -> ReadClassInfoV2(
-      ClassInfoContentV2(iri(classIri), ontologySchema = InternalSchema),
+  def resourceClass(classIri: String): (ClassIri, ClassInfo) =
+    ClassIri.unsafeFrom(classIri) -> ClassInfo(
+      ClassDefinition(ClassIri.unsafeFrom(classIri)),
       allBaseClasses = Seq.empty,
       isResourceClass = true,
     )
@@ -60,44 +58,38 @@ object ViewRestrictionsTestFixtures {
     isLinkProp: Boolean,
     isLinkValueProp: Boolean,
     isFileValueProp: Boolean,
-  )(using StringFormatter): (SmartIri, ReadPropertyInfoV2) =
-    iri(propertyIri) -> ReadPropertyInfoV2(
-      PropertyInfoContentV2(iri(propertyIri), ontologySchema = InternalSchema),
+  ): (PropertyIri, PropertyInfo) =
+    PropertyIri.unsafeFrom(propertyIri) -> PropertyInfo(
+      PropertyDefinition(PropertyIri.unsafeFrom(propertyIri)),
       isResourceProp = true,
       isLinkProp = isLinkProp,
       isLinkValueProp = isLinkValueProp,
       isFileValueProp = isFileValueProp,
     )
 
-  def valueProp(propertyIri: String)(using StringFormatter): (SmartIri, ReadPropertyInfoV2) =
+  def valueProp(propertyIri: String): (PropertyIri, PropertyInfo) =
     property(propertyIri, false, false, false)
-  def fileProp(propertyIri: String)(using StringFormatter): (SmartIri, ReadPropertyInfoV2) =
+  def fileProp(propertyIri: String): (PropertyIri, PropertyInfo) =
     property(propertyIri, false, false, true)
-  def linkProp(propertyIri: String)(using StringFormatter): (SmartIri, ReadPropertyInfoV2) =
+  def linkProp(propertyIri: String): (PropertyIri, PropertyInfo) =
     property(propertyIri, true, false, false)
-  def linkValueProp(propertyIri: String)(using StringFormatter): (SmartIri, ReadPropertyInfoV2) =
+  def linkValueProp(propertyIri: String): (PropertyIri, PropertyInfo) =
     property(propertyIri, false, true, false)
 
   def ontology(
     ontologyIri: String,
-    classes: Seq[(SmartIri, ReadClassInfoV2)],
-    properties: Seq[(SmartIri, ReadPropertyInfoV2)],
-  )(using StringFormatter): (SmartIri, ReadOntologyV2) =
-    iri(ontologyIri) -> ReadOntologyV2(
-      OntologyMetadataV2(iri(ontologyIri)),
+    classes: Seq[(ClassIri, ClassInfo)],
+    properties: Seq[(PropertyIri, PropertyInfo)],
+  ): (OntologyIri, Ontology) =
+    OntologyIri.unsafeFrom(ontologyIri) -> Ontology(
+      OntologyMetadata(OntologyIri.unsafeFrom(ontologyIri)),
       classes = classes.toMap,
       properties = properties.toMap,
     )
 
-  /** An ontology cache holding the given ontologies, built with the test `StringFormatter`. */
-  def ontologyCacheLayer(
-    ontologies: StringFormatter ?=> Seq[(SmartIri, ReadOntologyV2)],
-  ): ZLayer[StringFormatter, Nothing, OntologyCacheFake] =
-    ZLayer.fromZIO(
-      ZIO.serviceWithZIO[StringFormatter](sf =>
-        Ref.make(OntologyCacheFake.emptyData.copy(ontologies = ontologies(using sf).toMap)).map(OntologyCacheFake(_)),
-      ),
-    )
+  /** An ontology cache holding the given ontologies. */
+  def ontologyCacheLayer(ontologies: Seq[(OntologyIri, Ontology)]): ULayer[OntologyCacheFake] =
+    OntologyCacheFake.withCache(OntologyCacheFake.emptyData.copy(ontologies = ontologies.toMap))
 
   /**
    * A row cache whose loaders count the resource-row and value-row reads and return one resource row of

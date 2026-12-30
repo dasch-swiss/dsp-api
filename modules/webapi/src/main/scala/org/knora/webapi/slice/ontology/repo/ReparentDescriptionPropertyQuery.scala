@@ -8,9 +8,10 @@ package org.knora.webapi.slice.ontology.repo
 import zio.*
 
 import java.time.Instant
+import scala.language.strictEquality
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 /**
@@ -21,8 +22,8 @@ object ReparentDescriptionPropertyQuery {
 
   def build(propertyIri: PropertyIri, lastModificationDate: Instant): UIO[Update] =
     Clock.instant.map { now =>
-      val ontology     = Iri.unsafeFrom(propertyIri.ontologyIri.toInternalSchema.toIri)
-      val property     = Iri.unsafeFrom(propertyIri.toInternalSchema.toIri)
+      val ontology     = Iri.unsafeFrom(propertyIri.ontologyIri.value)
+      val property     = Iri.unsafeFrom(propertyIri.value)
       val previousDate = Literal.dateTime(lastModificationDate)
       val currentDate  = Literal.dateTime(now)
 

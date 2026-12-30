@@ -55,7 +55,7 @@ import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CsvRowBuilder
 import org.knora.webapi.slice.infrastructure.CsvService
-import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.domain.ResourceMetadataRules
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.util.WithAsIs
@@ -68,7 +68,7 @@ import org.knora.webapi.util.WithAsIs
  */
 final case class ExportService(
   private val iriConverter: IriConverter,
-  private val ontologyRepo: OntologyRepo,
+  private val ontologyRepo: SmartIriOntologyRepo,
   private val readResources: ReadResourcesService,
   private val findResources: FindResourcesService,
   private val listsResponder: ListsResponder,

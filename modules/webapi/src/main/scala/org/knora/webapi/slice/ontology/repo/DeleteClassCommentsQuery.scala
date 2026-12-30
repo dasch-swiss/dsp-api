@@ -4,20 +4,23 @@
  */
 
 package org.knora.webapi.slice.ontology.repo
+
 import zio.*
+
+import scala.language.strictEquality
 
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
 
 object DeleteClassCommentsQuery {
 
   def build(
-    resourceClassIri: ResourceClassIri,
+    resourceClassIri: ClassIri,
     lastModificationDate: LastModificationDate,
   ): UIO[String] = Clock.instant.map { now =>
-    val ontology      = Iri.unsafeFrom(resourceClassIri.ontologyIri.toInternalSchema.toIri)
-    val resourceClass = Iri.unsafeFrom(resourceClassIri.toInternalSchema.toIri)
+    val ontology      = Iri.unsafeFrom(resourceClassIri.ontologyIri.value)
+    val resourceClass = Iri.unsafeFrom(resourceClassIri.value)
     val previousDate  = Literal.dateTime(lastModificationDate.value)
     val currentDate   = Literal.dateTime(now)
 

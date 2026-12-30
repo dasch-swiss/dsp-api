@@ -10,6 +10,7 @@ import zio.*
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.KnoraSystemInstances.Users.SystemUser
@@ -23,13 +24,16 @@ import org.knora.webapi.slice.api.v2.IriDto
 import org.knora.webapi.slice.api.v3.*
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.TestCandidates
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
+import org.knora.webapi.slice.ontology.domain.ClassInfoBuilder
+import org.knora.webapi.slice.ontology.domain.OntologyBuilder
 import org.knora.webapi.slice.ontology.domain.OntologyCacheDataBuilder
-import org.knora.webapi.slice.ontology.domain.ReadClassInfoV2Builder
-import org.knora.webapi.slice.ontology.domain.ReadOntologyV2Builder
-import org.knora.webapi.slice.ontology.domain.ReadPropertyInfoV2Builder
-import org.knora.webapi.slice.ontology.domain.SmartIriConversion.TestSmartIriFromString
+import org.knora.webapi.slice.ontology.domain.PropertyInfoBuilder
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheFake
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
 import org.knora.webapi.slice.resourceinfo.domain.IriTestConstants
@@ -54,16 +58,16 @@ class OntologyMappingRestServiceSpec extends ZIOSpecDefault {
 
   // Cache data: ontology without a project (system/built-in ontology)
   private val systemOntologyCacheData = OntologyCacheDataBuilder.builder
-    .addOntology(ReadOntologyV2Builder.builder(anythingOntologyIriInternal.smartIri))
+    .addOntology(OntologyBuilder.builder(OntologyIri.unsafeFrom(anythingOntologyIriInternal)))
     .build
 
   // Cache data: ontology assigned to testProjectIri + a class and a property in that ontology
   private val projectOntologyCacheData = OntologyCacheDataBuilder.builder
     .addOntology(
-      ReadOntologyV2Builder
-        .builder(anythingOntologyIriInternal.smartIri)
-        .addClassInfo(ReadClassInfoV2Builder.builder(anythingClassIriInternal.smartIri))
-        .addPropertyInfo(ReadPropertyInfoV2Builder.builder(anythingPropertyIriInternal.smartIri))
+      OntologyBuilder
+        .builder(OntologyIri.unsafeFrom(anythingOntologyIriInternal))
+        .addClassInfo(ClassInfoBuilder.builder(ClassIri.unsafeFrom(anythingClassIriInternal)))
+        .addPropertyInfo(PropertyInfoBuilder.builder(PropertyIri.unsafeFrom(anythingPropertyIriInternal)).build)
         .assignToProject(testProjectIri),
     )
     .build
@@ -302,6 +306,20 @@ class OntologyMappingRestServiceSpec extends ZIOSpecDefault {
             },
           )
         },
+        test("putClassMapping rejects IRIs on the host of the project ontologies") {
+          val ownIris = List(anythingClassIri, "http://0.0.0.0:3333/ontology/0001/anything/v3#Thing")
+          for {
+            _ <- OntologyCacheFake.set(projectOntologyCacheData)
+            _ <- ZIO.serviceWithZIO[KnoraProjectRepoInMemory](
+                   _.save(TestDataFactory.someProject.copy(id = testProjectIri)),
+                 )
+            result <- putClass(anythingOntologyIri, anythingClassIri, ownIris)
+          } yield assertTrue(
+            result.causeOption.flatMap(_.failureOption).collect { case it: BadRequest =>
+              it.errors.map(error => (error.code, error.details("iri")))
+            } == Some(Chunk.fromIterable(ownIris).map((V3ErrorCode.invalid_ontology_mapping_iri, _))),
+          )
+        },
         test("putPropertyMapping rejects a Knora entity IRI as mapping") {
           val knoraIri = "http://www.knora.org/ontology/knora-base#TextValue"
           for {
@@ -428,6 +446,7 @@ class OntologyMappingRestServiceSpec extends ZIOSpecDefault {
       LicenseRepo.layer,
       OntologyCacheFake.emptyCache,
       OntologyRepoLive.layer,
+      TestDefinitionIris.converterLayer,
       PasswordService.layer,
       TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyLayer,

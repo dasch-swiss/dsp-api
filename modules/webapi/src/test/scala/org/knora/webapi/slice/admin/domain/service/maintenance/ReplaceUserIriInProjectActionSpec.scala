@@ -23,7 +23,6 @@ import org.knora.webapi.slice.admin.domain.repo.KnoraProjectRepoInMemory
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.ProjectService
 import org.knora.webapi.slice.admin.repo.LicenseRepo
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoInMemory
 import org.knora.webapi.store.triplestore.api.TestTripleStore
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -250,7 +249,6 @@ class ReplaceUserIriInProjectActionSpec extends ZIOSpecDefault {
       },
     ),
   ).provide(
-    IriConverter.layer,
     KnoraProjectRepoInMemory.layer,
     KnoraProjectService.layer,
     LicenseRepo.layer,

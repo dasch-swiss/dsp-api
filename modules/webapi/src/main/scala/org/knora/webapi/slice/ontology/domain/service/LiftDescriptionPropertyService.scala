@@ -8,22 +8,23 @@ package org.knora.webapi.slice.ontology.domain.service
 import zio.*
 
 import java.time.Instant
+import scala.language.strictEquality
 
 import dsp.errors.BadRequestException
 import dsp.errors.EditConflictException
 import dsp.errors.ForbiddenException
 import dsp.errors.NotFoundException
-import org.knora.webapi.ApiV2Complex
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.responders.IriLocker
+import org.knora.webapi.responders.v2.ontology.OntologyHelpers
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.User
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.api.ProjectAdminGrant
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyRef
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
 import org.knora.webapi.slice.ontology.domain.model.LiftMode
 import org.knora.webapi.slice.ontology.domain.model.LiftReport
 import org.knora.webapi.slice.ontology.domain.model.RelaxedCardinality
@@ -51,7 +52,6 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
  */
 final case class LiftDescriptionPropertyService(
   ontologyCache: OntologyCache,
-  ontologyCacheHelpers: OntologyCacheHelpers,
   ontologyTriplestoreHelpers: OntologyTriplestoreHelpers,
   descriptionValues: DescriptionValues,
   triplestoreService: TriplestoreService,
@@ -91,7 +91,7 @@ final case class LiftDescriptionPropertyService(
     moveValues: (User, Shortcode, PropertyIri) => Task[Int],
     valuesLeft: PropertyValuesSurvey => Boolean,
     update: UIO[Update],
-    isLifted: (OntologyCacheData, SmartIri) => Boolean,
+    isLifted: (OntologyCacheData, PropertyIri) => Boolean,
   )
 
   private def stepsFor(mode: LiftMode, propertyIri: PropertyIri, lastModificationDate: Instant): Steps = mode match {
@@ -112,7 +112,7 @@ final case class LiftDescriptionPropertyService(
       )
   }
 
-  private final case class Assessment(report: LiftReport, classes: Seq[ReadClassInfoV2])
+  private final case class Assessment(report: LiftReport, classes: Seq[ClassInfo])
 
   /** Validates the request and reports what the lift would do and what forbids it. Runs under the ontology lock. */
   private def assess(
@@ -123,35 +123,34 @@ final case class LiftDescriptionPropertyService(
     steps: Steps,
   ): Task[Assessment] = {
     val ontologyIri = propertyIri.ontologyIri
-    val property    = propertyIri.toInternalSchema
     for {
-      _        <- ontologyCacheHelpers.validateOntologyAndPropertyIrisForUpdate(ontologyIri, propertyIri)
+      _        <- OntologyHelpers.checkOntologyIriForUpdate(ontologyIri)
       cache    <- ontologyCache.getCacheData
       ontology <- ZIO
-                    .fromOption(cache.ontologies.get(ontologyIri.toInternalSchema))
-                    .orElseFail(NotFoundException(s"Ontology ${ontologyIri.toComplexSchema} not found"))
+                    .fromOption(cache.ontologies.get(ontologyIri))
+                    .orElseFail(NotFoundException(s"Ontology ${ontologyIri.shortName} not found"))
       _ <- ZIO
              .fail(
                ForbiddenException(
-                 s"Ontology ${ontologyIri.toComplexSchema} does not belong to project ${grant.project.id.value}.",
+                 s"Ontology ${ontologyIri.shortName} does not belong to project ${grant.project.id.value}.",
                ),
              )
              .unless(ontology.projectIri.contains(grant.project.id))
       _ <- ZIO
-             .fromOption(ontology.properties.get(property))
-             .orElseFail(NotFoundException(s"Property ${propertyIri.toComplexSchema} does not exist"))
+             .fromOption(ontology.properties.get(propertyIri))
+             .orElseFail(NotFoundException(s"Property ${propertyIri.shortName} does not exist"))
       _ <- ontologyTriplestoreHelpers.checkOntologyLastModificationDate(ontologyIri, lastModificationDate)
 
-      classes            = affectedClasses(cache, property)
+      classes            = affectedClasses(cache, propertyIri)
       loadFailure       <- loadFailureAfter(propertyIri, steps)
-      ontologyRefusals   = schemaRefusals(cache, property, grant.project.id, mode) ++ loadFailure
+      ontologyRefusals   = schemaRefusals(cache, propertyIri, grant.project.id, mode) ++ loadFailure
       surveyed          <- survey(grant, propertyIri, classes)
       (values, refusals) = surveyed match {
                              case Right(s)     => (s, ontologyRefusals ++ surveyRefusals(s, mode))
                              case Left(reason) => (emptySurvey, ontologyRefusals :+ reason)
                            }
     } yield Assessment(
-      describe(mode, property, classes, values, refusals, externalSuperProperties(cache, property)),
+      describe(mode, propertyIri, classes, values, refusals, externalSuperProperties(cache, propertyIri)),
       classes,
     )
   }
@@ -166,10 +165,10 @@ final case class LiftDescriptionPropertyService(
   private def survey(
     grant: ProjectAdminGrant,
     propertyIri: PropertyIri,
-    classes: Seq[ReadClassInfoV2],
+    classes: Seq[ClassInfo],
   ): Task[Either[String, PropertyValuesSurvey]] =
     descriptionValues
-      .survey(grant.user, grant.project.shortcode, propertyIri, classes.map(_.resourceClassIri).toSet)
+      .survey(grant.user, grant.project.shortcode, propertyIri, classes.map(_.classIri).toSet)
       .map(Right(_))
       .catchAll {
         case DescriptionValuesRefused(reason)         => ZIO.succeed(Left(reason))
@@ -194,10 +193,9 @@ final case class LiftDescriptionPropertyService(
     grant: ProjectAdminGrant,
     propertyIri: PropertyIri,
     lastModificationDate: Instant,
-    classes: Seq[ReadClassInfoV2],
+    classes: Seq[ClassInfo],
     steps: Steps,
-  ): Task[Unit] = {
-    val property = propertyIri.toInternalSchema
+  ): Task[Unit] =
     for {
       _        <- ontologyTriplestoreHelpers.checkOntologyLastModificationDate(propertyIri.ontologyIri, lastModificationDate)
       surveyed <- survey(grant, propertyIri, classes)
@@ -205,7 +203,7 @@ final case class LiftDescriptionPropertyService(
              ZIO
                .fail(
                  BadRequestException(
-                   s"Values were written to ${external(property)} while it was being lifted; send the request again.",
+                   s"Values were written to ${propertyIri.shortName} while it was being lifted; send the request again.",
                  ),
                )
                .when(steps.valuesLeft(s)),
@@ -217,13 +215,12 @@ final case class LiftDescriptionPropertyService(
       _      <- ZIO
              .fail(
                EditConflictException(
-                 s"The ontology ${propertyIri.ontologyIri.toComplexSchema} was changed by someone else; " +
-                   s"${external(property)} was not lifted. Reload the ontology and send the request again.",
+                 s"The ontology ${propertyIri.ontologyIri.shortName} was changed by someone else; " +
+                   s"${propertyIri.shortName} was not lifted. Reload the ontology and send the request again.",
                ),
              )
-             .unless(steps.isLifted(cache, property))
+             .unless(steps.isLifted(cache, propertyIri))
     } yield ()
-  }
 }
 
 object LiftDescriptionPropertyService {
@@ -240,66 +237,62 @@ object LiftDescriptionPropertyService {
     case u: DescriptionValuesUnavailableException => u
   }
 
-  private def external(iri: SmartIri): String = iri.toOntologySchema(ApiV2Complex).toString
+  private def isDescriptionProperty(cache: OntologyCacheData, property: PropertyIri): Boolean =
+    cache.subPropertyOfRelations.get(property).exists(_.contains(KnownIris.KnoraBase.HasDescription))
 
-  private def isDescriptionProperty(cache: OntologyCacheData, property: SmartIri): Boolean =
-    cache.subPropertyOfRelations.get(property).exists(_.contains(SmartIris.KnoraBase.HasDescription))
-
-  private def directSuperProperties(cache: OntologyCacheData, property: SmartIri): Set[SmartIri] =
+  private def directSuperProperties(cache: OntologyCacheData, property: PropertyIri): Set[PropertyRef] =
     cache.allPropertyDefs.get(property).map(_.subPropertyOf).getOrElse(Set.empty)
 
   /** The property's mappings to vocabularies outside dsp-api, such as `dcterms:description`. */
-  def externalSuperProperties(cache: OntologyCacheData, property: SmartIri): Seq[SmartIri] =
-    directSuperProperties(cache, property).filterNot(_.isKnoraDefinitionIri).toSeq.sortBy(_.toString)
+  def externalSuperProperties(cache: OntologyCacheData, property: PropertyIri): Seq[ExternalIri] =
+    directSuperProperties(cache, property).collect { case iri: ExternalIri => iri }.toSeq.sorted
 
   /** The resource classes with a cardinality on `property`, own or inherited. */
-  def affectedClasses(cache: OntologyCacheData, property: SmartIri): Seq[ReadClassInfoV2] =
+  def affectedClasses(cache: OntologyCacheData, property: PropertyIri): Seq[ClassInfo] =
     cache.ontologies.values
       .flatMap(_.classes.values)
       .filter(c => c.isResourceClass && c.allCardinalities.contains(property))
       .toSeq
-      .sortBy(_.entityInfoContent.classIri.toString)
+      .sortBy(_.classIri)
 
   /** Every reason the ontology forbids the lift, in either mode. */
   def schemaRefusals(
     cache: OntologyCacheData,
-    property: SmartIri,
+    property: PropertyIri,
     projectIri: ProjectIri,
     mode: LiftMode,
   ): Seq[String] = {
-    val name    = external(property)
+    val name    = property.shortName
     val classes = affectedClasses(cache, property)
 
     val notText = cache.allPropertyDefs
       .get(property)
       .flatMap(
-        _.getPredicateIriObject(SmartIris.KnoraBase.ObjectClassConstraint),
+        _.objectClassConstraint,
       )
-      .filterNot(_.toString == OntologyConstants.KnoraBase.TextValue)
-      .map(c => s"Property $name does not take text values; its object class constraint is ${external(c)}.")
+      .filterNot(_ == KnownIris.KnoraBase.TextValue)
+      .map(c => s"Property $name does not take text values; its object class constraint is ${c.shortName}.")
 
     val foreignClasses = cache.ontologies.values
       .filterNot(_.projectIri.contains(projectIri))
       .flatMap(_.classes.values)
       .filter(_.allCardinalities.contains(property))
-      .map(c => s"Class ${external(c.entityInfoContent.classIri)} of another project has a cardinality on $name.")
+      .map(c => s"Class ${c.classIri.shortName} of another project has a cardinality on $name.")
       .toSeq
       .sorted
 
-    val subProperties = cache.superPropertyOfRelations.get(property).getOrElse(Set.empty[SmartIri]) - property
+    val subProperties = cache.superPropertyOfRelations.get(property).getOrElse(Set.empty[PropertyRef]) - property
     val withSub       =
       if subProperties.isEmpty then Seq.empty
       else
         Seq(
-          s"Property $name has subproperties (${subProperties.map(external).toSeq.sorted.mkString(", ")}) and cannot be lifted.",
+          s"Property $name has subproperties (${subProperties.map(_.shortName).toSeq.sorted.mkString(", ")}) and cannot be lifted.",
         )
 
-    val otherSupers = directSuperProperties(cache, property)
-      .filter(s =>
-        s.isKnoraDefinitionIri && s != SmartIris.KnoraBase.HasValue && s != SmartIris.KnoraBase.HasDescription,
-      )
+    val otherSupers = directSuperProperties(cache, property).collect { case s: PropertyIri => s }
+      .filter(s => s != KnownIris.KnoraBase.HasValue && s != KnownIris.KnoraBase.HasDescription)
       .map(s =>
-        s"Property $name is a subproperty of ${external(s)}; only a subproperty of knora-base:hasValue can be lifted.",
+        s"Property $name is a subproperty of ${s.shortName}; only a subproperty of knora-base:hasValue can be lifted.",
       )
       .toSeq
       .sorted
@@ -307,23 +300,25 @@ object LiftDescriptionPropertyService {
     val modeRefusals = mode match {
       case LiftMode.Fold =>
         val clashing = classes.flatMap { c =>
-          (c.allCardinalities.keySet - property - SmartIris.KnoraBase.HasDescription)
+          (c.allCardinalities.keySet - property - KnownIris.KnoraBase.HasDescription).collect { case p: PropertyIri =>
+            p
+          }
             .filter(isDescriptionProperty(cache, _))
             .toSeq
-            .sortBy(_.toString)
+            .sorted
             .map { other =>
-              s"Class ${external(c.entityInfoContent.classIri)} has a cardinality on $name and on the description property ${external(other)}."
+              s"Class ${c.classIri.shortName} has a cardinality on $name and on the description property ${other.shortName}."
             }
         }
-        val ownOntology = property.getOntologyFromEntity
+        val ownOntology = property.ontologyIri
         val elsewhere   =
           cache.ontologies
             .filter((iri, o) => iri != ownOntology && o.projectIri.contains(projectIri))
             .values
             .flatMap(_.classes.values)
-            .filter(_.entityInfoContent.directCardinalities.contains(property))
+            .filter(_.definition.directCardinalities.contains(property))
             .map(c =>
-              s"Class ${external(c.entityInfoContent.classIri)} in another ontology has a cardinality on $name; a fold removes only the cardinalities in the property's own ontology.",
+              s"Class ${c.classIri.shortName} in another ontology has a cardinality on $name; a fold removes only the cardinalities in the property's own ontology.",
             )
             .toSeq
             .sorted
@@ -365,11 +360,11 @@ object LiftDescriptionPropertyService {
   /** The report of a lift that has not run yet. */
   def describe(
     mode: LiftMode,
-    property: SmartIri,
-    classes: Seq[ReadClassInfoV2],
+    property: PropertyIri,
+    classes: Seq[ClassInfo],
     survey: PropertyValuesSurvey,
     refusals: Seq[String],
-    externalSupers: Seq[SmartIri],
+    externalSupers: Seq[ExternalIri],
   ): LiftReport = {
     val fold = mode == LiftMode.Fold
     LiftReport(
@@ -379,17 +374,17 @@ object LiftDescriptionPropertyService {
       relaxedCardinalities =
         if fold then
           classes.flatMap { c =>
-            c.entityInfoContent.directCardinalities.get(property).map { info =>
-              RelaxedCardinality(c.resourceClassIri, info.cardinality.toString, info.guiOrder)
+            c.definition.directCardinalities.get(property).map { info =>
+              RelaxedCardinality(c.classIri, info.cardinality.toString, info.guiOrder)
             }
           }
         else Seq.empty,
       warnings =
         if fold then
           Seq(
-            s"The property ${external(property)} will no longer exist after the lift; saved queries and clients that use it stop working.",
+            s"The property ${property.shortName} will no longer exist after the lift; saved queries and clients that use it stop working.",
           ) ++ externalSupers.map(s =>
-            s"The mapping of ${external(property)} to $s is lost with it; knora-base:hasDescription keeps only its own mappings.",
+            s"The mapping of ${property.shortName} to $s is lost with it; knora-base:hasDescription keeps only its own mappings.",
           )
         else Seq.empty,
       refusals = refusals,

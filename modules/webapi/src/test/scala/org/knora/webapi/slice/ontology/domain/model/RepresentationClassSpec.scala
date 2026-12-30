@@ -9,16 +9,13 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
+import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class RepresentationClassSpec extends ZIOSpecDefault {
-
-  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   val spec = suite("RepresentationClass")(
     test("RepresentationClass instances should have correct IRI") {
@@ -35,7 +32,7 @@ class RepresentationClassSpec extends ZIOSpecDefault {
         RepresentationClass.WithoutRepresentation.iri.isEmpty,
       )
     },
-    test("from(SmartIri) should correctly map IRIs to RepresentationClass") {
+    test("from(ClassIri) should correctly map IRIs to RepresentationClass") {
       val tests = Seq(
         (KnoraBase.ArchiveRepresentation, RepresentationClass.ArchiveRepresentation),
         (KnoraBase.AudioRepresentation, RepresentationClass.AudioRepresentation),
@@ -46,12 +43,16 @@ class RepresentationClassSpec extends ZIOSpecDefault {
         (KnoraBase.TextRepresentation, RepresentationClass.TextRepresentation),
       )
       check(Gen.fromIterable(tests))((iriStr, reprClass) =>
-        val iri = iriStr.toSmartIri
-        assertTrue(RepresentationClass.from(iri.toComplexSchema).contains(reprClass)),
+        val iri = ClassIri.unsafeFrom(iriStr)
+        assertTrue(RepresentationClass.from(iri).contains(reprClass)),
       )
     },
-    test("from(SmartIri) should return None for unknown IRI") {
-      val iri = ResourceClassIri.unsafeFrom(KnoraBase.StandoffTag.toSmartIri)
+    test("from(ClassIri) should map an IRI read from the complex schema") {
+      val iri = TestDefinitionIris.requestIris.ofClass(KnoraApiV2Complex.StillImageRepresentation)
+      assertTrue(iri.map(RepresentationClass.from) == Right(Some(RepresentationClass.StillImageRepresentation)))
+    },
+    test("from(ClassIri) should return None for unknown IRI") {
+      val iri = ClassIri.unsafeFrom(KnoraBase.StandoffTag)
       // Given an resource class IRI that does not directly correspond to a representation class
       // the from method should return None and NOT WithoutRepresentation.
       // This is because WithoutRepresentation is a specific case indicating the absence of a representation class.

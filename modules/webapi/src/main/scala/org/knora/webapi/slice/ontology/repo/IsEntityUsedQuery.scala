@@ -5,14 +5,16 @@
 
 package org.knora.webapi.slice.ontology.repo
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.slice.common.iri.EntityRef
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
 object IsEntityUsedQuery {
 
   def build(
-    entityIri: SmartIri,
+    entityIri: EntityRef,
     ignoreRdfSubjectAndObject: Boolean = false,
   ): Ask =
     Ask(
@@ -20,7 +22,7 @@ object IsEntityUsedQuery {
                |
                |ASK
                |WHERE {
-               |  ?s ?p ${Iri.unsafeFrom(entityIri.toInternalSchema.toIri)} .
+               |  ?s ?p ${Iri.unsafeFrom(entityIri.value)} .
                |  ${sparql"FILTER(!(?p = rdf:subject || ?p = rdf:object))".when(ignoreRdfSubjectAndObject)}
                |}""".render,
     )

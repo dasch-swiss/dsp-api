@@ -3,27 +3,26 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.knora.webapi.messages.v2.responder.ontologymessages
+package org.knora.webapi.slice.ontology.api
 
 import org.eclipse.rdf4j.model.vocabulary.OWL
 import org.eclipse.rdf4j.model.vocabulary.RDF
-import org.eclipse.rdf4j.model.vocabulary.RDFS
 import org.eclipse.rdf4j.model.vocabulary.XSD
 
+import scala.language.strictEquality
+
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
+import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2Builder.makeOwlAnnotationProperty
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2Builder.makeOwlDatatypeProperty
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2Builder.makeOwlObjectProperty
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2Builder.makeRdfProperty
+import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectRepo
 import org.knora.webapi.slice.common.domain.LanguageCode.*
+import org.knora.webapi.slice.common.iri.ApiIri
+import org.knora.webapi.slice.common.iri.ApiRef
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyOwner
+import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.*
 
@@ -31,16 +30,15 @@ import org.knora.webapi.slice.ontology.domain.model.Cardinality.*
  * Rules for converting `knora-base` (or an ontology based on it) into `knora-api` in the [[ApiV2Complex]] schema.
  * See also [[OntologyConstants.CorrespondingIris]].
  */
-object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformationRules {
-  private implicit val sf: StringFormatter = StringFormatter.getInstanceForConstantOntologies
-
-  override val ontologyMetadata: OntologyMetadataV2 = OntologyMetadataV2(
-    ontologyIri = SmartIris.KnoraApiV2Complex.KnoraApiOntologyIri,
+object ComplexOntologyRules extends ApiOntologyRules(ApiV2Complex) {
+  override val ontologyMetadata: ApiOntologyMetadata = ApiOntologyMetadata(
+    iri = ApiIri(KnoraApiV2Complex.KnoraApiOntologyIri, ApiV2Complex),
+    owner = OntologyOwner.BuiltIn,
     projectIri = Some(KnoraProjectRepo.builtIn.SystemProject.id),
     label = Some("The knora-api ontology in the complex schema"),
   )
 
-  private val Label = ReadPropertyInfoV2Builder.make(RDFS.LABEL, OWL.DATATYPEPROPERTY)
+  private val Label = makeOwlDatatypeProperty(OntologyConstants.Rdfs.Label)
 
   private val Result = makeOwlDatatypeProperty(KA.Result, XSD.STRING)
     .withRdfLabel(
@@ -147,8 +145,7 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     )
     .withSubjectType(KA.Resource)
     .withSubPropertyOf(KA.HasLinkToValue)
-    .withIsResourceProp()
-    .withIsLinkValueProp()
+    .copy(isResourceProp = true, isLinkValueProp = true)
 
   private val HasCopyrightHolder = makeOwlDatatypeProperty(KA.HasCopyrightHolder, XSD.STRING)
     .withRdfLabelEn("has copyright holder")
@@ -678,7 +675,7 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
    * Properties to remove from `knora-base` before converting it to the [[ApiV2Complex]] schema.
    * See also [[OntologyConstants.CorrespondingIris]].
    */
-  override val internalPropertiesToRemove: Set[SmartIri] = Set(
+  override val internalPropertiesToRemove: Set[PropertyRef] = Set(
     RDF.SUBJECT.toString,
     RDF.PREDICATE.toString,
     RDF.OBJECT.toString,
@@ -744,12 +741,12 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     OntologyConstants.KnoraBase.ExtResAccessInfo,
     OntologyConstants.KnoraBase.ExtResId,
     OntologyConstants.KnoraBase.ExtResProvider,
-  ).map(_.toSmartIri)
+  ).map(PropertyRef.unsafeFrom)
 
   /**
    * Classes to remove from `knora-base` before converting it to the [[ApiV2Complex]] schema.
    */
-  override val internalClassesToRemove: Set[SmartIri] = Set(
+  override val internalClassesToRemove: Set[ClassIri] = Set(
     OntologyConstants.KnoraBase.MappingElement,
     OntologyConstants.KnoraBase.MappingComponent,
     OntologyConstants.KnoraBase.MappingStandoffDataTypeClass,
@@ -757,13 +754,13 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     OntologyConstants.KnoraBase.XMLToStandoffMapping,
     OntologyConstants.KnoraBase.ExternalResource,
     OntologyConstants.KnoraBase.ExternalResValue,
-  ).map(_.toSmartIri)
+  ).map(ClassIri.unsafeFrom)
 
   /**
    * After `knora-base` has been converted to the [[ApiV2Complex]] schema, these cardinalities must be
    * added to the specified classes to obtain `knora-api`.
    */
-  override val externalCardinalitiesToAdd: Map[SmartIri, Map[SmartIri, KnoraCardinalityInfo]] = Map(
+  override val externalCardinalitiesToAdd: Map[ApiRef, Map[ApiRef, KnoraCardinalityInfo]] = cardinalities(
     KA.Resource                    -> ResourceCardinalities,
     KA.DateBase                    -> DateBaseCardinalities,
     KA.UriBase                     -> UriBaseCardinalities,
@@ -785,22 +782,18 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     KA.StillImageExternalFileValue -> StillImageExternalFileValueCardinalities,
     KA.StillImageVectorFileValue   -> StillImageVectorFileValueCardinalities,
     KA.RegionPreviewValue          -> RegionPreviewValueCardinalities,
-  ).map { case (classIri, cardinalities) =>
-    classIri.toSmartIri -> cardinalities.map { case (propertyIri, cardinality) =>
-      propertyIri.toSmartIri -> KnoraCardinalityInfo(cardinality)
-    }
-  }
+  )
 
   /**
    * Classes that need to be added to `knora-base`, after converting it to the [[ApiV2Complex]] schema, to obtain `knora-api`.
    */
-  override val externalClassesToAdd: Map[SmartIri, ReadClassInfoV2] = Map.empty[SmartIri, ReadClassInfoV2]
+  override val externalClassesToAdd: Map[ApiRef, ApiClass] = Map.empty
 
   /**
    * Properties that need to be added to `knora-base`, after converting it to the [[ApiV2Complex]] schema, to obtain `knora-api`.
    * See also [[OntologyConstants.CorrespondingIris]].
    */
-  override val externalPropertiesToAdd: Map[SmartIri, ReadPropertyInfoV2] = Set(
+  override val externalPropertiesToAdd: Map[ApiRef, ApiProperty] = Set(
     ArkUrl,
     Author,
     BooleanValueAsBoolean,
@@ -886,5 +879,5 @@ object KnoraBaseToApiV2ComplexTransformationRules extends OntologyTransformation
     ValueAsString,
     VersionArkUrl,
     VersionDate,
-  ).map(_.build()).map(info => info.entityInfoContent.propertyIri -> info).toMap
+  ).map(it => it.iri -> it).toMap
 }

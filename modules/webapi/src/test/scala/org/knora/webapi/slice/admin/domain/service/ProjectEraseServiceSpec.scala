@@ -21,7 +21,6 @@ import org.knora.webapi.slice.admin.domain.service.DspIngestClientLiveSpec.inges
 import org.knora.webapi.slice.admin.repo.service.KnoraGroupRepoInMemory
 import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoInMemory
 import org.knora.webapi.slice.common.repo.service.AbstractInMemoryCrudRepository
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheFake
@@ -140,7 +139,6 @@ class ProjectEraseServiceSpec extends ZIOSpecDefault {
   private def testLayer(allowEraseProjects: Boolean) =
     ZLayer.make[ProjectEraseService & DspIngestClient & KnoraProjectRepoInMemory](
       AdministrativePermissionRepoInMemory.layer,
-      IriConverter.layer,
       KnoraGroupRepoInMemory.layer,
       KnoraProjectRepoInMemory.layer,
       KnoraUserRepoInMemory.layer,

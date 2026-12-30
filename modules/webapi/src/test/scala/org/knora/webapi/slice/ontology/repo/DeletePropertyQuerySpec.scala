@@ -13,12 +13,9 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class DeletePropertyQuerySpec extends ZIOSpecDefault {
@@ -29,14 +26,12 @@ class DeletePropertyQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
-  implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val testOntologyIri: OntologyIri =
-    OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri)
+    OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything")
   private val testPropertyIri: PropertyIri =
-    testOntologyIri.makeProperty("hasTestProperty")
+    PropertyIri.unsafeFrom(s"$testOntologyIri#hasTestProperty")
   private val testLinkValuePropertyIri: PropertyIri =
-    testOntologyIri.makeProperty("hasTestPropertyValue")
+    PropertyIri.unsafeFrom(s"$testOntologyIri#hasTestPropertyValue")
   private val testLastModificationDate: LastModificationDate =
     LastModificationDate.from(Instant.parse("2023-08-01T10:30:00Z"))
 

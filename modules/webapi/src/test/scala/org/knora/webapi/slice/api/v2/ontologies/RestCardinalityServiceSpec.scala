@@ -32,15 +32,16 @@ import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoLive
 import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityService
 import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityServiceSpec.StubCardinalitiesService
 import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityServiceSpec.StubCardinalitiesService.setSuccess
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.TestCandidates
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.OtelSetup
+import org.knora.webapi.slice.ontology.domain.OntologyBuilder
 import org.knora.webapi.slice.ontology.domain.OntologyCacheDataBuilder
-import org.knora.webapi.slice.ontology.domain.ReadOntologyV2Builder
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 import org.knora.webapi.slice.ontology.domain.service.CardinalityService
 import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.*
@@ -56,7 +57,7 @@ import org.knora.webapi.util.JsonHelper.renderResponseJson
 class RestCardinalityServiceSpec extends ZIOSpecDefault {
   private val ontology = OntologyCacheDataBuilder.builder
     .addOntology(
-      ReadOntologyV2Builder
+      OntologyBuilder
         .builder(IriTestConstants.Biblio.Ontology)
         .assignToProject(IriTestConstants.Project.TestProject),
     )
@@ -212,6 +213,7 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
       TriplestoreServiceLive.layer,
       OtelSetup.stdOut,
       OntologyRepoLive.layer,
+      TestDefinitionIris.converterLayer,
       OntologyCacheFake.withCache(ontology),
       StubCardinalitiesService.layer,
       AppConfig.layer,
@@ -228,7 +230,7 @@ object RestCardinalityServiceSpec {
 
     def setSetResponseSuccess(): UIO[Unit] = setResponse.set(setSuccess)
     override def canSetCardinality(
-      classIri: ResourceClassIri,
+      classIri: ClassIri,
       propertyIri: PropertyIri,
       newCardinality: Cardinality,
     ): Task[Either[List[CanSetCardinalityCheckResult.Failure], CanSetCardinalityCheckResult.Success.type]] =
