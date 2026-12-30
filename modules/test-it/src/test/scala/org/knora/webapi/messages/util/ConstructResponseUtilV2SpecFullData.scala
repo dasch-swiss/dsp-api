@@ -8,7 +8,6 @@ package org.knora.webapi.messages.util
 import java.time.Instant
 
 import dsp.valueobjects.UuidUtil
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
@@ -23,6 +22,8 @@ import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 object ConstructResponseUtilV2SpecFullData {
   private implicit val sf: StringFormatter = TestStringFormatter.instance
@@ -35,14 +36,13 @@ object ConstructResponseUtilV2SpecFullData {
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/F8L7zPp7TI-4MGJQlCO4Zg"),
         permissions = "V knora-admin:UnknownUser|M knora-admin:ProjectMember",
         attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         creationDate = Instant.parse("2019-11-29T10:00:00.673298Z"),
         userPermission = Permission.ObjectAccess.ChangeRights,
         values = Map(
-          "http://www.knora.org/ontology/0001/anything#hasInteger".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger") -> Vector(
             ReadOtherValueV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = InternalSchema,
                 valueHasInteger = 543212345,
                 comment = Some("second hidden int value in visible resource"),
               ),
@@ -58,7 +58,6 @@ object ConstructResponseUtilV2SpecFullData {
             ),
             ReadOtherValueV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = InternalSchema,
                 valueHasInteger = 123454321,
                 comment = Some("first hidden int value in visible resource"),
               ),
@@ -91,7 +90,7 @@ object ConstructResponseUtilV2SpecFullData {
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/F8L7zPp7TI-4MGJQlCO4Zg"),
         permissions = "V knora-admin:UnknownUser|M knora-admin:ProjectMember",
         attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         creationDate = Instant.parse("2019-11-29T10:00:00.673298Z"),
         userPermission = Permission.ObjectAccess.View,
         values = Map(),
@@ -112,16 +111,15 @@ object ConstructResponseUtilV2SpecFullData {
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/0JhgKcqoRIeRRG6ownArSw"),
         permissions = "V knora-admin:UnknownUser|M knora-admin:ProjectMember",
         attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         creationDate = Instant.parse("2020-04-07T09:12:56.710717Z"),
         userPermission = Permission.ObjectAccess.ChangeRights,
         values = Map(
-          "http://www.knora.org/ontology/0001/anything#hasOtherThingValue".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThingValue") -> Vector(
             ReadLinkValueV2(
               valueContent = LinkValueContentV2(
                 isIncomingLink = false,
                 referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/XTxSMt0ySraVmwXD-bD2wQ"),
-                ontologySchema = InternalSchema,
                 comment = Some("link value pointing to hidden resource"),
                 referredResourceExists = true,
                 nestedResource = Some(
@@ -131,7 +129,7 @@ object ConstructResponseUtilV2SpecFullData {
                     resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/XTxSMt0ySraVmwXD-bD2wQ"),
                     permissions = "V knora-admin:Creator",
                     attachedToUser = "http://rdfh.ch/users/BhkfBc3hTeS_IDo-JgXRbQ",
-                    resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+                    resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
                     creationDate = Instant.parse("2020-04-07T09:12:56.710717Z"),
                     userPermission = Permission.ObjectAccess.ChangeRights,
                     values = Map(),
@@ -153,10 +151,9 @@ object ConstructResponseUtilV2SpecFullData {
               deletionInfo = None,
             ),
           ),
-          "http://www.knora.org/ontology/0001/anything#hasInteger".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger") -> Vector(
             ReadOtherValueV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = InternalSchema,
                 valueHasInteger = 123454321,
                 comment = Some("visible int value in main resource"),
               ),
@@ -189,14 +186,13 @@ object ConstructResponseUtilV2SpecFullData {
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/0JhgKcqoRIeRRG6ownArSw"),
         permissions = "V knora-admin:UnknownUser|M knora-admin:ProjectMember",
         attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         creationDate = Instant.parse("2020-04-07T09:12:56.710717Z"),
         userPermission = Permission.ObjectAccess.View,
         values = Map(
-          "http://www.knora.org/ontology/0001/anything#hasInteger".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger") -> Vector(
             ReadOtherValueV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = InternalSchema,
                 valueHasInteger = 123454321,
                 comment = Some("visible int value in main resource"),
               ),
@@ -229,11 +225,11 @@ object ConstructResponseUtilV2SpecFullData {
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing-with-text-values"),
         permissions = "CR knora-admin:Creator|V knora-admin:ProjectMember",
         attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         creationDate = Instant.parse("2016-03-02T15:05:10Z"),
         userPermission = Permission.ObjectAccess.ChangeRights,
         values = Map(
-          "http://www.knora.org/ontology/0001/anything#hasText".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText") -> Vector(
             ReadTextValueV2(
               valueContent = TextValueContentV2(
                 standoff = Vector(
@@ -272,7 +268,6 @@ object ConstructResponseUtilV2SpecFullData {
                 ),
                 mapping = None,
                 valueHasLanguage = None,
-                ontologySchema = InternalSchema,
                 maybeValueHasString = Some("Ich liebe die Dinge, sie sind alles f\u00FCr mich."),
                 comment = None,
                 xslt = None,
@@ -327,7 +322,6 @@ object ConstructResponseUtilV2SpecFullData {
                 ),
                 mapping = None,
                 valueHasLanguage = None,
-                ontologySchema = InternalSchema,
                 maybeValueHasString = Some("Na ja, die Dinge sind OK."),
                 comment = None,
                 xslt = None,
@@ -345,12 +339,11 @@ object ConstructResponseUtilV2SpecFullData {
               deletionInfo = None,
             ),
           ),
-          "http://www.knora.org/ontology/knora-base#hasStandoffLinkToValue".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasStandoffLinkToValue") -> Vector(
             ReadLinkValueV2(
               valueContent = LinkValueContentV2(
                 isIncomingLink = false,
                 referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"),
-                ontologySchema = InternalSchema,
                 comment = None,
                 referredResourceExists = true,
                 nestedResource = Some(
@@ -360,7 +353,7 @@ object ConstructResponseUtilV2SpecFullData {
                     resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"),
                     permissions = "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:UnknownUser",
                     attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
-                    resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+                    resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
                     creationDate = Instant.parse("2016-03-02T15:05:10Z"),
                     userPermission = Permission.ObjectAccess.ChangeRights,
                     values = Map(),
@@ -400,16 +393,15 @@ object ConstructResponseUtilV2SpecFullData {
         permissions =
           "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
         attachedToUser = "http://rdfh.ch/users/91e19f1e01",
-        resourceClassIri = "http://www.knora.org/ontology/0803/incunabula#page".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#page"),
         creationDate = Instant.parse("2016-03-02T15:05:23Z"),
         userPermission = Permission.ObjectAccess.ChangeRights,
         values = Map(
-          "http://www.knora.org/ontology/0803/incunabula#partOfValue".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#partOfValue") -> Vector(
             ReadLinkValueV2(
               valueContent = LinkValueContentV2(
                 isIncomingLink = false,
                 referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0803/ff17e5ef9601"),
-                ontologySchema = InternalSchema,
                 comment = None,
                 referredResourceExists = true,
                 nestedResource = Some(
@@ -420,15 +412,14 @@ object ConstructResponseUtilV2SpecFullData {
                     permissions =
                       "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
                     attachedToUser = "http://rdfh.ch/users/91e19f1e01",
-                    resourceClassIri = "http://www.knora.org/ontology/0803/incunabula#book".toSmartIri,
+                    resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
                     creationDate = Instant.parse("2016-03-02T15:05:23Z"),
                     userPermission = Permission.ObjectAccess.ChangeRights,
                     values = Map(
-                      "http://www.knora.org/ontology/0803/incunabula#title".toSmartIri -> Vector(
+                      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title") -> Vector(
                         ReadTextValueV2(
                           valueContent = TextValueContentV2(
                             valueHasLanguage = None,
-                            ontologySchema = InternalSchema,
                             maybeValueHasString = Some("Zeitgl\u00F6cklein des Lebens und Leidens Christi"),
                             comment = None,
                             textValueType = TextValueType.UnformattedText,
@@ -465,10 +456,9 @@ object ConstructResponseUtilV2SpecFullData {
               deletionInfo = None,
             ),
           ),
-          "http://www.knora.org/ontology/0803/incunabula#seqnum".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#seqnum") -> Vector(
             ReadOtherValueV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = InternalSchema,
                 valueHasInteger = 10,
                 comment = None,
               ),
@@ -495,16 +485,15 @@ object ConstructResponseUtilV2SpecFullData {
         permissions =
           "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
         attachedToUser = "http://rdfh.ch/users/91e19f1e01",
-        resourceClassIri = "http://www.knora.org/ontology/0803/incunabula#page".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#page"),
         creationDate = Instant.parse("2016-03-02T15:05:10Z"),
         userPermission = Permission.ObjectAccess.ChangeRights,
         values = Map(
-          "http://www.knora.org/ontology/0803/incunabula#partOfValue".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#partOfValue") -> Vector(
             ReadLinkValueV2(
               valueContent = LinkValueContentV2(
                 isIncomingLink = false,
                 referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0803/c5058f3a"),
-                ontologySchema = InternalSchema,
                 comment = None,
                 referredResourceExists = true,
                 nestedResource = Some(
@@ -515,15 +504,14 @@ object ConstructResponseUtilV2SpecFullData {
                     permissions =
                       "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
                     attachedToUser = "http://rdfh.ch/users/91e19f1e01",
-                    resourceClassIri = "http://www.knora.org/ontology/0803/incunabula#book".toSmartIri,
+                    resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
                     creationDate = Instant.parse("2016-03-02T15:05:10Z"),
                     userPermission = Permission.ObjectAccess.ChangeRights,
                     values = Map(
-                      "http://www.knora.org/ontology/0803/incunabula#title".toSmartIri -> Vector(
+                      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title") -> Vector(
                         ReadTextValueV2(
                           valueContent = TextValueContentV2(
                             valueHasLanguage = None,
-                            ontologySchema = InternalSchema,
                             maybeValueHasString = Some("Zeitgl\u00F6cklein des Lebens und Leidens Christi"),
                             comment = None,
                             textValueType = TextValueType.UnformattedText,
@@ -560,10 +548,9 @@ object ConstructResponseUtilV2SpecFullData {
               deletionInfo = None,
             ),
           ),
-          "http://www.knora.org/ontology/0803/incunabula#seqnum".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#seqnum") -> Vector(
             ReadOtherValueV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = InternalSchema,
                 valueHasInteger = 10,
                 comment = None,
               ),
@@ -597,15 +584,14 @@ object ConstructResponseUtilV2SpecFullData {
         permissions =
           "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
         attachedToUser = "http://rdfh.ch/users/91e19f1e01",
-        resourceClassIri = "http://www.knora.org/ontology/0803/incunabula#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         creationDate = Instant.parse("2016-03-02T15:05:10Z"),
         userPermission = Permission.ObjectAccess.ChangeRights,
         values = Map(
-          "http://www.knora.org/ontology/0803/incunabula#title".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title") -> Vector(
             ReadTextValueV2(
               valueContent = TextValueContentV2(
                 valueHasLanguage = None,
-                ontologySchema = InternalSchema,
                 maybeValueHasString = Some("Zeitgl\u00F6cklein des Lebens und Leidens Christi"),
                 comment = None,
                 textValueType = TextValueType.UnformattedText,
@@ -622,12 +608,11 @@ object ConstructResponseUtilV2SpecFullData {
               deletionInfo = None,
             ),
           ),
-          "http://www.knora.org/ontology/knora-base#hasIncomingLinkValue".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasIncomingLinkValue") -> Vector(
             ReadLinkValueV2(
               valueContent = LinkValueContentV2(
                 isIncomingLink = true,
                 referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0803/773f258402"),
-                ontologySchema = InternalSchema,
                 comment = None,
                 referredResourceExists = true,
                 nestedResource = Some(
@@ -638,16 +623,15 @@ object ConstructResponseUtilV2SpecFullData {
                     permissions =
                       "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
                     attachedToUser = "http://rdfh.ch/users/91e19f1e01",
-                    resourceClassIri = "http://www.knora.org/ontology/0803/incunabula#page".toSmartIri,
+                    resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#page"),
                     creationDate = Instant.parse("2016-03-02T15:05:10Z"),
                     userPermission = Permission.ObjectAccess.ChangeRights,
                     values = Map(
-                      "http://www.knora.org/ontology/0803/incunabula#partOfValue".toSmartIri -> Vector(
+                      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#partOfValue") -> Vector(
                         ReadLinkValueV2(
                           valueContent = LinkValueContentV2(
                             isIncomingLink = false,
                             referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0803/c5058f3a"),
-                            ontologySchema = InternalSchema,
                             comment = None,
                             referredResourceExists = true,
                             nestedResource = None,
@@ -666,10 +650,9 @@ object ConstructResponseUtilV2SpecFullData {
                           deletionInfo = None,
                         ),
                       ),
-                      "http://www.knora.org/ontology/0803/incunabula#seqnum".toSmartIri -> Vector(
+                      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#seqnum") -> Vector(
                         ReadOtherValueV2(
                           valueContent = IntegerValueContentV2(
-                            ontologySchema = InternalSchema,
                             valueHasInteger = 10,
                             comment = None,
                           ),
@@ -716,15 +699,14 @@ object ConstructResponseUtilV2SpecFullData {
         permissions =
           "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
         attachedToUser = "http://rdfh.ch/users/91e19f1e01",
-        resourceClassIri = "http://www.knora.org/ontology/0803/incunabula#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         creationDate = Instant.parse("2016-03-02T15:05:23Z"),
         userPermission = Permission.ObjectAccess.ChangeRights,
         values = Map(
-          "http://www.knora.org/ontology/0803/incunabula#title".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title") -> Vector(
             ReadTextValueV2(
               valueContent = TextValueContentV2(
                 valueHasLanguage = None,
-                ontologySchema = InternalSchema,
                 maybeValueHasString = Some("Zeitgl\u00F6cklein des Lebens und Leidens Christi"),
                 comment = None,
                 textValueType = TextValueType.UnformattedText,
@@ -741,12 +723,11 @@ object ConstructResponseUtilV2SpecFullData {
               deletionInfo = None,
             ),
           ),
-          "http://www.knora.org/ontology/knora-base#hasIncomingLinkValue".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasIncomingLinkValue") -> Vector(
             ReadLinkValueV2(
               valueContent = LinkValueContentV2(
                 isIncomingLink = true,
                 referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0803/76570a749901"),
-                ontologySchema = InternalSchema,
                 comment = None,
                 referredResourceExists = true,
                 nestedResource = Some(
@@ -757,16 +738,15 @@ object ConstructResponseUtilV2SpecFullData {
                     permissions =
                       "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
                     attachedToUser = "http://rdfh.ch/users/91e19f1e01",
-                    resourceClassIri = "http://www.knora.org/ontology/0803/incunabula#page".toSmartIri,
+                    resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#page"),
                     creationDate = Instant.parse("2016-03-02T15:05:23Z"),
                     userPermission = Permission.ObjectAccess.ChangeRights,
                     values = Map(
-                      "http://www.knora.org/ontology/0803/incunabula#partOfValue".toSmartIri -> Vector(
+                      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#partOfValue") -> Vector(
                         ReadLinkValueV2(
                           valueContent = LinkValueContentV2(
                             isIncomingLink = false,
                             referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0803/ff17e5ef9601"),
-                            ontologySchema = InternalSchema,
                             comment = None,
                             referredResourceExists = true,
                             nestedResource = None,
@@ -785,10 +765,9 @@ object ConstructResponseUtilV2SpecFullData {
                           deletionInfo = None,
                         ),
                       ),
-                      "http://www.knora.org/ontology/0803/incunabula#seqnum".toSmartIri -> Vector(
+                      PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#seqnum") -> Vector(
                         ReadOtherValueV2(
                           valueContent = IntegerValueContentV2(
-                            ontologySchema = InternalSchema,
                             valueHasInteger = 10,
                             comment = None,
                           ),

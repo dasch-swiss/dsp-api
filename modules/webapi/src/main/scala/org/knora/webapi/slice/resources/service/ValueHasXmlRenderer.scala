@@ -9,7 +9,6 @@ import zio.*
 
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.IRI
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
 import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
@@ -49,7 +48,6 @@ final case class ValueHasXmlRendererLive(
                 KnoraSystemInstances.Users.SystemUser,
               )
       content = TextValueContentV2(
-                  ontologySchema = InternalSchema,
                   maybeValueHasString = Some(value.valueHasString),
                   textValueType = textValueType(value),
                   standoff = tags,

@@ -10,7 +10,6 @@ import zio.telemetry.opentelemetry.tracing.Tracing
 
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.prequery.InferenceOptimizationService
@@ -23,15 +22,13 @@ import org.knora.webapi.slice.ontology.api.ApiEntityService
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
-import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
 import org.knora.webapi.slice.search.FulltextBreadthGuard
 import org.knora.webapi.slice.search.ports.ProjectDataGraphs
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 object SearchResponderV2Module {
   type Dependencies = StandoffTagUtilV2 & AppConfig & TriplestoreService & ConstructResponseUtilV2 & OntologyCache &
-    OntologyRepo & ApiEntityService & DefinitionIriConverter & SmartIriEntityInfoService & StringFormatter &
-    ProjectService & ProjectDataGraphs & Tracing
+    OntologyRepo & ApiEntityService & DefinitionIriConverter & ProjectService & ProjectDataGraphs & Tracing
 
   type Provided = GravsearchTypeInspectionRunner & InferenceOptimizationService & InferringGravsearchTypeInspector &
     OntologyInferencer & QueryTraverser & SearchResponderV2Live

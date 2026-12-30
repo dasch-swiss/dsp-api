@@ -19,7 +19,6 @@ import org.knora.webapi.GoldenTest
 import org.knora.webapi.SchemaRendering
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse
@@ -56,7 +55,6 @@ import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
-import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
 import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.slice.search.FulltextBreadthGuard
@@ -134,9 +132,9 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     override def compact(): Task[Boolean]                                                         = refuse("compact")
   }
 
-  private type Deps = AppConfig & ConstructResponseUtilV2 & SmartIriEntityInfoService & QueryTraverser &
-    OntologyInferencer & GravsearchTypeInspectionRunner & InferenceOptimizationService & StringFormatter &
-    DefinitionIriConverter & ConstructTransformer & OntologyRepo & Tracing
+  private type Deps = AppConfig & ConstructResponseUtilV2 & QueryTraverser & OntologyInferencer &
+    GravsearchTypeInspectionRunner & InferenceOptimizationService & DefinitionIriConverter & ConstructTransformer &
+    OntologyRepo & Tracing
 
   /**
    * The live responder over the anything and incunabula ontologies, whose own triplestore refuses and records every

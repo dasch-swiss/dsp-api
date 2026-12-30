@@ -8,6 +8,8 @@ package org.knora.webapi.slice.api.v2.resources
 import sttp.model.MediaType
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.BadRequestException
 import org.knora.webapi.responders.v2.ResourcesResponderV2
 import org.knora.webapi.responders.v2.SearchResponderV2
@@ -24,14 +26,17 @@ import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.FormatOptions
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.RenderedResponse
 import org.knora.webapi.slice.common.api.ProjectCandidate
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 
 final case class ResourcesRestService(
   private val auth: AuthorizationRestService,
   private val resourcesService: ResourcesResponderV2,
   private val searchService: SearchResponderV2,
-  private val iriConverter: IriConverter,
+  private val requestIris: RequestIris,
   private val requestParser: ApiComplexV2JsonLdRequestParser,
   private val renderer: KnoraResponseRenderer,
   private val readResources: ReadResourcesService,
@@ -81,12 +86,10 @@ final case class ResourcesRestService(
     projectIri: ProjectIri,
     format: FormatOptions,
   ): Task[(RenderedResponse, MediaType)] = for {
-    resourceClass <- iriConverter
-                       .asResourceClassIri(resourceClass.value)
-                       .mapBoth(BadRequestException.apply, _.smartIri.toInternalSchema)
-    order <- ZIO
-               .foreach(orderByProperty.map(_.value))(iriConverter.asPropertyIri)
-               .mapBoth(BadRequestException.apply, _.map(_.smartIri.toInternalSchema))
+    resourceClass <- ZIO.fromEither(requestedClass(resourceClass.value)).mapError(BadRequestException.apply)
+    order         <- ZIO
+               .foreach(orderByProperty)(it => ZIO.fromEither(requestedProperty(it.value)))
+               .mapError(BadRequestException.apply)
     readOptions = storedXmlServing(format)
     result     <-
       searchService.searchResourcesByProjectAndClassV2(
@@ -168,7 +171,9 @@ final case class ResourcesRestService(
     excludeProperty: Option[IriDto],
   ): Task[(RenderedResponse, MediaType)] = for {
     excludeProperty <-
-      ZIO.foreach(excludeProperty.map(_.value))(iriConverter.asSmartIri).mapError(BadRequestException.apply)
+      ZIO
+        .foreach(excludeProperty)(it => ZIO.fromEither(requestIris.propertyRef(it.value)))
+        .mapError(BadRequestException.apply)
     resIri   <- parseResourceIri(resourceIri)
     result   <- resourcesService.getGraphDataResponseV2(resIri, depth, direction, excludeProperty, user)
     response <- renderer.render(result, formatOptions)
@@ -181,7 +186,7 @@ final case class ResourcesRestService(
     gravsearchTemplateIri: Option[IriDto],
     headerXSLTIri: Option[IriDto],
   ) = for {
-    textProp           <- iriConverter.asSmartIri(textProperty.value).mapError(BadRequestException.apply)
+    textProp           <- ZIO.fromEither(requestIris.propertyRef(textProperty.value)).mapError(BadRequestException.apply)
     resIri             <- parseResourceIri(resourceIri)
     mapping             = mappingIri.map(_.value)
     gravsearchTemplate <- ZIO.foreach(gravsearchTemplateIri)(parseResourceIri)
@@ -251,6 +256,20 @@ final case class ResourcesRestService(
       result   <- resourcesService.updateResourceAuthorshipV2(request)
       response <- renderer.render(result, formatOptions)
     } yield response
+
+  private def requestedClass(iri: String): Either[String, ClassIri] =
+    requestIris.classRef(iri).flatMap {
+      case classIri: ClassIri    => Right(classIri)
+      case external: ExternalIri => Left(notOurs(external))
+    }
+
+  private def requestedProperty(iri: String): Either[String, PropertyIri] =
+    requestIris.propertyRef(iri).flatMap {
+      case propertyIri: PropertyIri => Right(propertyIri)
+      case external: ExternalIri    => Left(notOurs(external))
+    }
+
+  private def notOurs(iri: ExternalIri): String = s"Some requested entities are not Knora entities: $iri"
 
   private def parseResourceIri(iri: String): IO[BadRequestException, ResourceIri] =
     ZIO.fromEither(ResourceIri.from(iri)).mapError(BadRequestException.apply)

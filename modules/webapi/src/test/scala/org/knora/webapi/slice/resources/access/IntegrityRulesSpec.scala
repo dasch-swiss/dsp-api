@@ -11,6 +11,9 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.messages.IriConversions.*
+import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.valuemessages.DeletionInfo
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
@@ -22,7 +25,9 @@ import org.knora.webapi.slice.resources.access.AccessFixtures.*
 @RunWith(classOf[DspZTestJUnitRunner])
 class IntegrityRulesSpec extends ZIOSpecDefault {
 
-  private val property = PropertyIri.unsafeFrom(hasInteger)
+  private given StringFormatter = TestStringFormatter.instance
+
+  private val property = PropertyIri.unsafeFrom(hasInteger.value.toSmartIri)
   private val hidden   = intValue("hidden", "CR knora-admin:Creator")
   private val visible  = intValue("visible", "V knora-admin:ProjectMember")
 
@@ -44,7 +49,7 @@ class IntegrityRulesSpec extends ZIOSpecDefault {
       new Unfiltered(Some(resource(Map(hasInteger -> values)))),
     )
 
-  private val hasOtherThingValueProperty = PropertyIri.unsafeFrom(hasOtherThingValue)
+  private val hasOtherThingValueProperty = PropertyIri.unsafeFrom(hasOtherThingValue.value.toSmartIri)
   private val target                     = ResourceIri.unsafeFrom("http://rdfh.ch/0001/link-target")
 
   private def duplicate(values: ReadValueV2*) =

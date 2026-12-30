@@ -7,7 +7,6 @@ package org.knora.webapi.slice.resources.repo
 
 import dsp.valueobjects.UuidUtil
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueType
@@ -31,8 +30,7 @@ object ConvertTextValuesQuery {
     PlainTextToRichtext.attempt(render(dataGraph, values))
 
   private def render(dataGraph: Iri, values: Seq[(Iri, TextValueContentV2)]): Update = {
-    val operations = values.map { case (value, initial) =>
-      val content    = initial.toOntologySchema(InternalSchema)
+    val operations = values.map { case (value, content) =>
       val textType   = Iri.unsafeFrom(TextValueType.hasTextValueTypeIri(content.textValueType))
       val newString  = Literal.string(content.valueHasString)
       val standoff   = content.prepareForSparqlInsert(value.value)

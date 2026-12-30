@@ -25,13 +25,10 @@ import org.knora.webapi.E2EZSpec.failsWithMessageEqualTo
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionYear
 import org.knora.webapi.messages.util.PermissionUtilADM
-import org.knora.webapi.messages.v2.responder.SuccessResponseV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
@@ -43,13 +40,15 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.api.v2.GraphDirection
 import org.knora.webapi.slice.api.v2.VersionDate
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.KnoraIris
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.TestCandidates
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.resources.repo.GetStandoffTagByUUIDQuery
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
@@ -57,327 +56,322 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.util.*
 
 object GraphTestData {
-  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
 
   val graphForAnythingUser1: GraphDataGetResponseV2 = GraphDataGetResponseV2(
     edges = Vector(
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/tPfZeNMvRVujCQqbIbvO0A"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/nResNuvARcWYUdWyo0GWGw"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/cmfk1DMHRBiR4-_6HXpEFA"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/5IEswyQFQp2bxXDrOyEfEA"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/7uuGcnFcQJq08dMOralyCQ"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/sHCLAGg-R5qJ6oPZPV-zOQ"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/nResNuvARcWYUdWyo0GWGw"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/MiBwAFcxQZGHNL-WfgFAPQ"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/0C-0L1kORryKzJAJxxRyRQ"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/iqW_PBiHRdyTFzik8tuSog"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/L5xU7Qe5QUu6Wz3cDaCxbA"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/Lz7WEqJETJqqsUZQYexBQg"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/sHCLAGg-R5qJ6oPZPV-zOQ"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/Lz7WEqJETJqqsUZQYexBQg"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/WLSHxQUgTOmG1T0lBU2r5w"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/A67ka6UQRHWf313tbhQBjw"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/WLSHxQUgTOmG1T0lBU2r5w"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/MiBwAFcxQZGHNL-WfgFAPQ"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/LOV-6aLYQFW15jwdyS51Yw"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/iqW_PBiHRdyTFzik8tuSog"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/Lz7WEqJETJqqsUZQYexBQg"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/tPfZeNMvRVujCQqbIbvO0A"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/tPfZeNMvRVujCQqbIbvO0A"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/L5xU7Qe5QUu6Wz3cDaCxbA"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/cmfk1DMHRBiR4-_6HXpEFA"),
       ),
     ),
     nodes = Vector(
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Tango",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/WLSHxQUgTOmG1T0lBU2r5w"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Foxtrot",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/Lz7WEqJETJqqsUZQYexBQg"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Echo",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/tPfZeNMvRVujCQqbIbvO0A"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Golf",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/sHCLAGg-R5qJ6oPZPV-zOQ"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Whiskey",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/MiBwAFcxQZGHNL-WfgFAPQ"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Mike",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/cmfk1DMHRBiR4-_6HXpEFA"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "X-ray",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/nResNuvARcWYUdWyo0GWGw"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Uniform",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/LOV-6aLYQFW15jwdyS51Yw"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Sierra",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/0C-0L1kORryKzJAJxxRyRQ"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Romeo",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Quebec",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/iqW_PBiHRdyTFzik8tuSog"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Hotel",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/7uuGcnFcQJq08dMOralyCQ"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Papa",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/L5xU7Qe5QUu6Wz3cDaCxbA"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Victor",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/A67ka6UQRHWf313tbhQBjw"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Delta",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/5IEswyQFQp2bxXDrOyEfEA"),
       ),
     ),
-    ontologySchema = InternalSchema,
   )
 
   val graphForIncunabulaUser: GraphDataGetResponseV2 = GraphDataGetResponseV2(
     edges = Vector(
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/tPfZeNMvRVujCQqbIbvO0A"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/nResNuvARcWYUdWyo0GWGw"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/nResNuvARcWYUdWyo0GWGw"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/MiBwAFcxQZGHNL-WfgFAPQ"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/0C-0L1kORryKzJAJxxRyRQ"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/iqW_PBiHRdyTFzik8tuSog"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/L5xU7Qe5QUu6Wz3cDaCxbA"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/Lz7WEqJETJqqsUZQYexBQg"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/sHCLAGg-R5qJ6oPZPV-zOQ"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/Lz7WEqJETJqqsUZQYexBQg"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/WLSHxQUgTOmG1T0lBU2r5w"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/A67ka6UQRHWf313tbhQBjw"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/WLSHxQUgTOmG1T0lBU2r5w"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/MiBwAFcxQZGHNL-WfgFAPQ"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/LOV-6aLYQFW15jwdyS51Yw"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/iqW_PBiHRdyTFzik8tuSog"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/Lz7WEqJETJqqsUZQYexBQg"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/tPfZeNMvRVujCQqbIbvO0A"),
       ),
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/tPfZeNMvRVujCQqbIbvO0A"),
-        propertyIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasOtherThing"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
       ),
     ),
     nodes = Vector(
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Tango",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/WLSHxQUgTOmG1T0lBU2r5w"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Foxtrot",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/Lz7WEqJETJqqsUZQYexBQg"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Echo",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/tPfZeNMvRVujCQqbIbvO0A"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Golf",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/sHCLAGg-R5qJ6oPZPV-zOQ"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Whiskey",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/MiBwAFcxQZGHNL-WfgFAPQ"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "X-ray",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/nResNuvARcWYUdWyo0GWGw"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Uniform",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/LOV-6aLYQFW15jwdyS51Yw"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Sierra",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/0C-0L1kORryKzJAJxxRyRQ"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Romeo",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Quebec",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/iqW_PBiHRdyTFzik8tuSog"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Papa",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/L5xU7Qe5QUu6Wz3cDaCxbA"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Victor",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/A67ka6UQRHWf313tbhQBjw"),
       ),
     ),
-    ontologySchema = InternalSchema,
   )
 
   val graphWithStandoffLink: GraphDataGetResponseV2 = GraphDataGetResponseV2(
     edges = Vector(
       GraphEdgeV2(
         target = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"),
-        propertyIri = "http://www.knora.org/ontology/knora-base#hasStandoffLinkTo".toSmartIri,
+        propertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#hasStandoffLinkTo"),
         source = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing-with-text-values"),
       ),
     ),
     nodes = Vector(
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Ein Ding f\u00FCr jemanden, dem die Dinge gefallen",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing-with-text-values"),
       ),
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "A thing",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"),
       ),
     ),
-    ontologySchema = InternalSchema,
   )
 
   val graphWithOneNode: GraphDataGetResponseV2 = GraphDataGetResponseV2(
     edges = Nil,
     nodes = Vector(
       GraphNodeV2(
-        resourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
         resourceLabel = "Another thing",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/another-thing"),
       ),
     ),
-    ontologySchema = InternalSchema,
   )
 }
 
@@ -494,7 +488,10 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                    ),
                  )
     result <- getResult.toResource(ResourceIri.unsafeFrom(resourceIri))
-  } yield result.toOntologySchema(ApiV2Complex)
+  } yield result
+
+  private def definitionIri(propertyIri: SmartIri): PropertyIri =
+    PropertyIri.unsafeFrom(propertyIri.toInternalSchema.toString)
 
   private def checkCreateResource(
     inputResourceIri: IRI,
@@ -506,18 +503,20 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
   ) = ZIO.fail("ResourceIri does not match").unless(outputResource.resourceIri.value == inputResourceIri) *>
     ZIO
       .fail("ResourceClassIri does not match")
-      .unless(outputResource.resourceClassIri == inputResource.resourceClassIri) *>
+      .unless(outputResource.resourceClassIri.value == inputResource.resourceClassIri.toInternalSchema.toString) *>
     ZIO.fail("Label does not match").unless(outputResource.label == inputResource.label) *>
     ZIO.fail("AttachedToUser does not match").unless(outputResource.attachedToUser == requestingUser.id) *>
     ZIO.fail("ProjectId does not match").unless(outputResource.projectADM.id == inputResource.projectADM.id) *>
     ZIO
       .fail("Permissions does not match")
       .unless(outputResource.permissions == inputResource.permissions.getOrElse(defaultResourcePermissions)) *>
-    ZIO.fail("Values  does not match").unless(outputResource.values.keySet == inputResource.values.keySet) *>
+    ZIO
+      .fail("Values  does not match")
+      .unless(outputResource.values.keySet == inputResource.values.keySet.map(definitionIri)) *>
     ZIO
       .foreachDiscard(inputResource.values) {
         case (propertyIri: SmartIri, propertyInputValues: Seq[CreateValueInNewResourceV2]) =>
-          val propertyOutputValues = outputResource.values(propertyIri)
+          val propertyOutputValues = outputResource.findValues(definitionIri(propertyIri))
           ZIO
             .fail(s"Property $propertyIri does not match")
             .unless(propertyOutputValues.size == propertyInputValues.size) *>
@@ -694,7 +693,8 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           response <- resourceResponder(
                         _.getResourceAsTeiV2(
                           resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/thing_with_richtext_with_markup"),
-                          textProperty = "http://www.knora.org/ontology/0001/anything#hasRichtext".toSmartIri,
+                          textProperty =
+                            PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasRichtext"),
                           mappingIri = None,
                           gravsearchTemplateIri = None,
                           headerXSLTIri = None,
@@ -712,7 +712,8 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           response <- resourceResponder(
                         _.getResourceAsTeiV2(
                           resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/qN1igiDRSAemBBktbRHn6g"),
-                          textProperty = "http://www.knora.org/ontology/0001/anything#hasRichtext".toSmartIri,
+                          textProperty =
+                            PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasRichtext"),
                           mappingIri = None,
                           gravsearchTemplateIri = None,
                           headerXSLTIri = None,
@@ -821,7 +822,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                           resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
                           depth = 6,
                           GraphDirection.Both,
-                          excludeProperty = Some(OntologyConstants.KnoraApiV2Complex.IsPartOf.toSmartIri),
+                          excludeProperty = Some(KnownIris.KnoraBase.IsPartOf),
                           requestingUser = anythingUser1,
                         ),
                       )
@@ -837,7 +838,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                           resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/start"),
                           depth = 6,
                           GraphDirection.Both,
-                          excludeProperty = Some(OntologyConstants.KnoraApiV2Complex.IsPartOf.toSmartIri),
+                          excludeProperty = Some(KnownIris.KnoraBase.IsPartOf),
                           requestingUser = incunabulaProjectAdminUser,
                         ),
                       )
@@ -852,7 +853,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                 resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"),
                 depth = 4,
                 GraphDirection.Both,
-                excludeProperty = Some(OntologyConstants.KnoraApiV2Complex.IsPartOf.toSmartIri),
+                excludeProperty = Some(KnownIris.KnoraBase.IsPartOf),
                 requestingUser = anythingUser1,
               ),
             )
@@ -865,7 +866,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                           resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/another-thing"),
                           depth = 4,
                           GraphDirection.Both,
-                          excludeProperty = Some(OntologyConstants.KnoraApiV2Complex.IsPartOf.toSmartIri),
+                          excludeProperty = Some(KnownIris.KnoraBase.IsPartOf),
                           requestingUser = anythingUser1,
                         ),
                       )
@@ -884,7 +885,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         for {
           response <-
             resourceResponder(_.createResource(CreateResourceRequestV2(inputResource, anythingUser2, randomUUID)))
-          actualFromResponse <- response.toResource(resourceIri).map(_.toOntologySchema(ApiV2Complex))
+          actualFromResponse <- response.toResource(resourceIri)
           _                  <- checkCreateResource(
                  inputResourceIri = resourceIri.value,
                  inputResource = inputResource,
@@ -948,7 +949,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasInteger = 5,
                 comment = Some("this is the number five"),
               ),
@@ -956,7 +956,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
             ),
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasInteger = 6,
               ),
             ),
@@ -964,7 +963,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
-                ontologySchema = ApiV2Complex,
                 maybeValueHasString = Some("this is text without standoff"),
                 textValueType = TextValueType.UnformattedText,
               ),
@@ -973,7 +971,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasRichtext".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
-                ontologySchema = ApiV2Complex,
                 maybeValueHasString = Some("this is text with standoff"),
                 standoff = sampleStandoff,
                 mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -985,7 +982,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDecimal".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = DecimalValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasDecimal = BigDecimal("100000000000000.000000000000001"),
               ),
             ),
@@ -993,7 +989,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasDate".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = DateValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasCalendar = CalendarNameGregorian,
                 valueHasStartJDN = 2264907,
                 valueHasStartPrecision = DatePrecisionYear,
@@ -1005,7 +1000,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasBoolean".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = BooleanValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasBoolean = true,
               ),
             ),
@@ -1013,7 +1007,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeometry".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = GeomValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasGeometry =
                   """{"status":"active","lineColor":"#ff3333","lineWidth":2,"points":[{"x":0.08098591549295775,"y":0.16741071428571427},{"x":0.7394366197183099,"y":0.7299107142857143}],"type":"rectangle","original_index":0}""",
               ),
@@ -1022,7 +1015,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInterval".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntervalValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasIntervalStart = BigDecimal("1.2"),
                 valueHasIntervalEnd = BigDecimal("3.4"),
               ),
@@ -1030,14 +1022,12 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           ),
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
-              valueContent =
-                HierarchicalListValueContentV2(ApiV2Complex, "http://rdfh.ch/lists/0001/treeList03", None, None),
+              valueContent = HierarchicalListValueContentV2("http://rdfh.ch/lists/0001/treeList03", None, None),
             ),
           ),
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasColor".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = ColorValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasColor = "#ff3333",
               ),
             ),
@@ -1045,7 +1035,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasUri".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = UriValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasUri = "https://www.knora.org",
               ),
             ),
@@ -1053,7 +1042,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasGeoname".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = GeonameValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasGeonameCode = "2661604",
               ),
             ),
@@ -1061,7 +1049,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = LinkValueContentV2(
-                ontologySchema = ApiV2Complex,
                 referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"),
               ),
             ),
@@ -1203,7 +1190,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0803/incunabula/v2#title".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
-                ontologySchema = ApiV2Complex,
                 maybeValueHasString = Some("test title"),
                 textValueType = TextValueType.UnformattedText,
               ),
@@ -1212,14 +1198,12 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0803/incunabula/v2#publoc".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
-                ontologySchema = ApiV2Complex,
                 maybeValueHasString = Some("test publoc 1"),
                 textValueType = TextValueType.UnformattedText,
               ),
             ),
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
-                ontologySchema = ApiV2Complex,
                 maybeValueHasString = Some("test publoc 2"),
                 textValueType = TextValueType.UnformattedText,
               ),
@@ -1244,7 +1228,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0803/incunabula/v2#title".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
-                ontologySchema = ApiV2Complex,
                 maybeValueHasString = Some("test title"),
                 textValueType = TextValueType.UnformattedText,
               ),
@@ -1253,7 +1236,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0803/incunabula/v2#pagenum".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
-                ontologySchema = ApiV2Complex,
                 maybeValueHasString = Some("test pagenum"),
                 textValueType = TextValueType.UnformattedText,
               ),
@@ -1277,7 +1259,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0803/incunabula/v2#title".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
-                ontologySchema = ApiV2Complex,
                 maybeValueHasString = Some("test title"),
                 textValueType = TextValueType.UnformattedText,
               ),
@@ -1302,7 +1283,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = LinkValueContentV2(
-                ontologySchema = ApiV2Complex,
                 referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/nonexistent-thing"),
               ),
             ),
@@ -1361,7 +1341,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasRichtext".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
-                ontologySchema = ApiV2Complex,
                 maybeValueHasString = Some("this is text with standoff"),
                 standoff = standoffWithInvalidLink,
                 mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -1388,7 +1367,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = HierarchicalListValueContentV2(
-                ApiV2Complex,
                 "http://rdfh.ch/lists/0001/nonexistent-list-node",
                 None,
                 None,
@@ -1412,7 +1390,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         def listValues(property: String, nodes: String*) =
           s"http://0.0.0.0:3333/ontology/0001/anything/v2#$property".toSmartIri -> nodes.map(node =>
             CreateValueInNewResourceV2(
-              HierarchicalListValueContentV2(ApiV2Complex, s"http://rdfh.ch/lists/0001/$node", None, None),
+              HierarchicalListValueContentV2(s"http://rdfh.ch/lists/0001/$node", None, None),
             ),
           )
         def create(values: (SmartIri, Seq[CreateValueInNewResourceV2])*) = {
@@ -1442,7 +1420,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasListItem".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
-                ontologySchema = ApiV2Complex,
                 maybeValueHasString = Some("invalid text value"),
                 textValueType = TextValueType.UnformattedText,
               ),
@@ -1473,7 +1450,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           label = "invalid thing",
           values = Map(
             "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri ->
-              Seq(CreateValueInNewResourceV2(LinkValueContentV2(ApiV2Complex, linkedResourceIri))),
+              Seq(CreateValueInNewResourceV2(LinkValueContentV2(linkedResourceIri))),
           ),
           projectADM = anythingProject,
         )
@@ -1498,8 +1475,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           resourceIri = Some(resourceIri),
           resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
           label = "invalid thing",
-          values =
-            Map(linkProperty -> Seq(CreateValueInNewResourceV2(LinkValueContentV2(ApiV2Complex, linkedResourceIri)))),
+          values = Map(linkProperty -> Seq(CreateValueInNewResourceV2(LinkValueContentV2(linkedResourceIri)))),
           projectADM = anythingProject,
         )
 
@@ -1539,7 +1515,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasInteger = 5,
                 comment = Some("this is the number five"),
               ),
@@ -1747,7 +1722,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           resource = getResponse.resources.head
         } yield assertTrue(
           getResponse.resources.size == 1,
-          resource.resourceClassIri == OntologyConstants.KnoraBase.DeletedResource.toSmartIri,
+          resource.resourceClassIri == KnownIris.KnoraBase.DeletedResource,
           resource.deletionInfo.nonEmpty,
           resource.lastModificationDate.nonEmpty,
           resource.creationDate == createdResourceCreationDate,
@@ -1779,8 +1754,10 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                  _.deleteValueV2(
                    DeleteValueV2(
                      previewHostIri,
-                     ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri),
-                     PropertyIri.unsafeFrom(
+                     KnoraIris.ResourceClassIri.unsafeFrom(
+                       "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+                     ),
+                     KnoraIris.PropertyIri.unsafeFrom(
                        "http://0.0.0.0:3333/ontology/0001/anything/v2#hasRegionPreview".toSmartIri,
                      ),
                      previewValueIri,
@@ -1805,7 +1782,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val sourceIri            = ResourceIri.makeNew(anythingProject.shortcode)
         val thingClassIri        = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri
         val linkValuePropertyIri =
-          PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri)
+          KnoraIris.PropertyIri.unsafeFrom(
+            "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri,
+          )
         val canDeleteTarget = resourceResponder(
           _.canDeleteResource(
             DeleteOrEraseResourceRequestV2(
@@ -1840,18 +1819,18 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                  "candelete link source",
                  Map(
                    linkValuePropertyIri.smartIri -> Seq(
-                     CreateValueInNewResourceV2(LinkValueContentV2(ApiV2Complex, targetIri)),
+                     CreateValueInNewResourceV2(LinkValueContentV2(targetIri)),
                    ),
                  ),
                )
           protection <- canDeleteTarget
           source     <- getResource(sourceIri.value)
-          linkValue   = source.findLinkValues(linkValuePropertyIri).head
+          linkValue   = source.findLinkValues(definitionIri(linkValuePropertyIri.smartIri)).head
           _          <- ZIO.serviceWithZIO[ValuesResponderV2](
                  _.deleteValueV2(
                    DeleteValueV2(
                      sourceIri,
-                     ResourceClassIri.unsafeFrom(thingClassIri),
+                     KnoraIris.ResourceClassIri.unsafeFrom(thingClassIri),
                      linkValuePropertyIri,
                      linkValue.valueIri,
                      valueTypeIri = OntologyConstants.KnoraApiV2Complex.LinkValue.toSmartIri,
@@ -1880,8 +1859,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
             propertyIri -> Seq(
               CreateValueInNewResourceV2(
                 // a-thing is a Thing, not a Region
-                valueContent =
-                  RegionPreviewValueContentV2(ApiV2Complex, ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing")),
+                valueContent = RegionPreviewValueContentV2(ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing")),
               ),
             ),
           ),
@@ -1901,7 +1879,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
             propertyIri -> Seq(
               CreateValueInNewResourceV2(
                 valueContent = RegionPreviewValueContentV2(
-                  ApiV2Complex,
                   ResourceIri.unsafeFrom("http://rdfh.ch/0001/A5NfXW4QRxOnBPULCTvH5w"),
                 ),
               ),
@@ -1912,7 +1889,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         for {
           _      <- resourceResponder(_.createResource(CreateResourceRequestV2(inputResource, anythingUser1, randomUUID)))
           out    <- getResource(resourceIri.value)
-          preview = out.values(propertyIri).head.valueContent
+          preview = out.findValues(definitionIri(propertyIri)).head.valueContent
         } yield assertTrue(
           preview.isInstanceOf[RegionPreviewValueContentV2],
           preview
@@ -1947,7 +1924,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           resource = response.resources.head
         } yield assertTrue(
           response.resources.size == 1,
-          resource.resourceClassIri == OntologyConstants.KnoraBase.DeletedResource.toSmartIri,
+          resource.resourceClassIri == KnownIris.KnoraBase.DeletedResource,
           resource.deletionInfo.map(_.deleteDate).contains(deleteDate),
         )
       },
@@ -2020,7 +1997,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/00FF/images/v2#stueckzahl".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasInteger = 5,
                 comment = Some("this is the number five"),
               ),
@@ -2047,7 +2023,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/00FF/images/v2#stueckzahl".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasInteger = 5,
                 comment = Some("this is the number five"),
               ),
@@ -2074,7 +2049,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/00FF/images/v2#stueckzahl".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasInteger = 5,
                 comment = Some("this is the number five"),
               ),
@@ -2103,7 +2077,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           propertyIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = TextValueContentV2(
-                ontologySchema = ApiV2Complex,
                 maybeValueHasString = Some("this is text with standoff"),
                 standoff = sampleStandoffForErasingResource,
                 mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -2124,7 +2097,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         for {
           _              <- resourceResponder(_.createResource(CreateResourceRequestV2(inputResource, anythingUser2, randomUUID)))
           outputResource <- getResource(resourceIri.value)
-          firstTextValue  = outputResource.values(propertyIri).head.asInstanceOf[ReadTextValueV2]
+          firstTextValue  = outputResource.findValues(definitionIri(propertyIri)).head.asInstanceOf[ReadTextValueV2]
           _               = firstValueIriToErase.set(firstTextValue.valueIri)
           _               = for (standoffTag <- firstTextValue.valueContent.standoff) {
                 standoffTagUUIDsToErase.add(standoffTag.uuid)
@@ -2138,7 +2111,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                                        propertyIri = propertyIri,
                                        valueIri = firstValueIriToErase.asValueIri,
                                        valueContent = TextValueContentV2(
-                                         ontologySchema = ApiV2Complex,
                                          maybeValueHasString = Some("this is some other text with standoff"),
                                          standoff = Vector(sampleStandoffForErasingResource.head),
                                          mappingIri = Some(StandoffMappingIri.StandardMapping),
@@ -2152,7 +2124,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                                  )
           _                = secondValueIriToErase.set(updateValueResponse.valueIri)
           updatedResource <- getResource(resourceIri.value)
-          secondTextValue  = updatedResource.values(propertyIri).head.asInstanceOf[ReadTextValueV2]
+          secondTextValue  = updatedResource.findValues(definitionIri(propertyIri)).head.asInstanceOf[ReadTextValueV2]
           _                = secondValueIriToErase.set(secondTextValue.valueIri)
           _                = for (standoffTag <- firstTextValue.valueContent.standoff) {
                 standoffTagUUIDsToErase.add(standoffTag.uuid)
@@ -2192,14 +2164,15 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
       test("not erase a resource if another resource has a link to it") {
         val resourceWithLinkIri = ResourceIri.makeNew(anythingProject.shortcode)
         val resourceClassIri    =
-          ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)
+          KnoraIris.ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)
         val linkValuePropertyIri =
-          PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri)
+          KnoraIris.PropertyIri.unsafeFrom(
+            "http://0.0.0.0:3333/ontology/0001/anything/v2#hasOtherThingValue".toSmartIri,
+          )
         val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(
           linkValuePropertyIri.smartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = LinkValueContentV2(
-                ontologySchema = ApiV2Complex,
                 referredResourceIri = ResourceIri.unsafeFrom(resourceIriToErase.get),
               ),
             ),
@@ -2216,7 +2189,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         for {
           _              <- resourceResponder(_.createResource(CreateResourceRequestV2(inputResource, anythingUser2, randomUUID)))
           outputResource <- getResource(resourceWithLinkIri.value)
-          linkValue       = outputResource.findLinkValues(linkValuePropertyIri).head
+          linkValue       = outputResource.findLinkValues(definitionIri(linkValuePropertyIri.smartIri)).head
           // Try to erase the first resource.
           eraseRequest = EraseResourceRequestV2(
                            resourceIri = ResourceIri.unsafeFrom(resourceIriToErase.get),
@@ -2230,7 +2203,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                  _.deleteValueV2(
                    DeleteValueV2(
                      resourceWithLinkIri,
-                     ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri),
+                     KnoraIris.ResourceClassIri.unsafeFrom(
+                       "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+                     ),
                      linkValuePropertyIri,
                      linkValue.valueIri,
                      valueTypeIri = OntologyConstants.KnoraApiV2Complex.LinkValue.toSmartIri,
@@ -2334,7 +2309,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           response <-
             resourceResponder(_.createResource(CreateResourceRequestV2(inputResource, anythingUser2, randomUUID)))
           // Check that the response contains the correct metadata.
-          actualFromResponse <- response.toResource(resourceIri).map(_.toOntologySchema(ApiV2Complex))
+          actualFromResponse <- response.toResource(resourceIri)
           _                  <- checkCreateResource(
                  inputResourceIri = resourceIri.value,
                  inputResource = inputResource,
@@ -2362,7 +2337,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           "http://0.0.0.0:3333/ontology/0001/anything/v2#hasInteger".toSmartIri -> Seq(
             CreateValueInNewResourceV2(
               valueContent = IntegerValueContentV2(
-                ontologySchema = ApiV2Complex,
                 valueHasInteger = 5,
                 comment = Some("this is the number five"),
               ),
@@ -2430,7 +2404,6 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
                      resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
                      propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri,
                      valueContent = TextValueContentV2(
-                       ontologySchema = ApiV2Complex,
                        maybeValueHasString = Some(testValue),
                        textValueType = TextValueType.UnformattedText,
                      ),
@@ -2455,7 +2428,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         } yield assertTrue(
           createValuePayloadContent.isDefined,
           createValueEvent.isDefined,
-          payloadContent.valueType == OntologyConstants.KnoraBase.TextValue.toSmartIri,
+          payloadContent.valueType == KnownIris.KnoraBase.TextValue,
           payloadContent.valueHasString == testValue,
           events.size == 10,
         )
@@ -2465,8 +2438,9 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
         val valueToDelete =
           ValueIri.unsafeFrom("http://rdfh.ch/0001/thing-with-history/values/xZisRC3jPkcplt1hQQdb-A")
         val resourceClassIri =
-          ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)
-        val propertyIri   = PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri)
+          KnoraIris.ResourceClassIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)
+        val propertyIri =
+          KnoraIris.PropertyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2#hasText".toSmartIri)
         val deleteComment = "delete value test"
 
         // delete the new value.

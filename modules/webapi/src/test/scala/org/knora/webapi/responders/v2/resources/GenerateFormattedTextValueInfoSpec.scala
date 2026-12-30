@@ -15,7 +15,6 @@ import java.util.UUID
 import dsp.errors.NotFoundException
 import dsp.errors.StandoffInternalException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
@@ -49,7 +48,6 @@ class GenerateFormattedTextValueInfoSpec extends ZIOSpecDefault {
   )
 
   private val formattedText = TextValueContentV2(
-    ontologySchema = ApiV2Complex,
     maybeValueHasString = Some("rho 19 sigma"),
     textValueType = TextValueType.FormattedText,
     valueHasLanguage = None,

@@ -9,8 +9,6 @@ import java.time.Instant
 
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
@@ -18,10 +16,12 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM
 import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.search.QueryIri
 import org.knora.webapi.slice.search.TestQueryIris.toQueryIri
 
-class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
+class SearchResponderV2SpecFullData {
 
   val booksBookIri: String                     = "http://www.knora.org/ontology/0001/books#Book"
   val booksHasTextType: String                 = "http://www.knora.org/ontology/0001/books#hasTextType"
@@ -34,7 +34,7 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
       "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
     userPermission = Permission.ObjectAccess.ChangeRights,
     attachedToUser = testUser1,
-    resourceClassIri = booksBookIri.toSmartIri,
+    resourceClassIri = ClassIri.unsafeFrom(booksBookIri),
     projectADM = SharedTestDataADM.anythingProject,
     creationDate = Instant.parse("2019-11-29T10:00:00.673298Z"),
     values = Map(),
@@ -43,7 +43,7 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
     deletionInfo = None,
   )
   val listValueTemplateReadOtherValue: ReadOtherValueV2 = ReadOtherValueV2(
-    valueContent = HierarchicalListValueContentV2(InternalSchema, "", None, None),
+    valueContent = HierarchicalListValueContentV2("", None, None),
     valueIri = ValueIri.unsafeFrom("http://rdfh.ch/0001/template/values/template"),
     valueHasUUID = UuidUtil.decode("d34d34d3-4d34-d34d-3496-2b2dfef6a5b9"),
     permissions =
@@ -134,14 +134,13 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
           "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
         userPermission = Permission.ObjectAccess.RestrictedView,
         attachedToUser = "http://rdfh.ch/users/91e19f1e01",
-        resourceClassIri = "http://www.knora.org/ontology/0803/incunabula#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         projectADM = SharedTestDataADM.incunabulaProject,
         creationDate = Instant.parse("2016-03-02T15:05:10Z"),
         values = Map(
-          "http://www.knora.org/ontology/0803/incunabula#title".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title") -> Vector(
             ReadTextValueV2(
               valueContent = TextValueContentV2(
-                ontologySchema = InternalSchema,
                 valueHasLanguage = None,
                 comment = None,
                 maybeValueHasString = Some("Zeitgl\u00F6cklein des Lebens und Leidens Christi"),
@@ -171,14 +170,13 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
           "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser",
         userPermission = Permission.ObjectAccess.RestrictedView,
         attachedToUser = "http://rdfh.ch/users/91e19f1e01",
-        resourceClassIri = "http://www.knora.org/ontology/0803/incunabula#book".toSmartIri,
+        resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
         projectADM = SharedTestDataADM.incunabulaProject,
         creationDate = Instant.parse("2016-03-02T15:05:23Z"),
         values = Map(
-          "http://www.knora.org/ontology/0803/incunabula#title".toSmartIri -> Vector(
+          PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title") -> Vector(
             ReadTextValueV2(
               valueContent = TextValueContentV2(
-                ontologySchema = InternalSchema,
                 valueHasLanguage = None,
                 comment = None,
                 maybeValueHasString = Some("Zeitgl\u00F6cklein des Lebens und Leidens Christi"),
@@ -280,10 +278,9 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
         label = "instance of a book with a list value",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/book-instance-02"),
         values = Map(
-          booksHasTextType.toSmartIri -> Vector(
+          PropertyIri.unsafeFrom(booksHasTextType) -> Vector(
             listValueTemplateReadOtherValue.copy(
-              valueContent =
-                HierarchicalListValueContentV2(InternalSchema, "http://rdfh.ch/lists/0001/ynm02-03", None, None),
+              valueContent = HierarchicalListValueContentV2("http://rdfh.ch/lists/0001/ynm02-03", None, None),
               valueIri = ValueIri.unsafeFrom("http://rdfh.ch/0001/book-instance-02/values/has-list-value-01"),
               valueHasUUID = UuidUtil.decode("d34d34d3-4d34-d34d-3496-2b2dfef6a5b9"),
             ),
@@ -299,10 +296,9 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
         label = "Lord of the Rings",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/book-instance-03"),
         values = Map(
-          booksHasTextType.toSmartIri -> Vector(
+          PropertyIri.unsafeFrom(booksHasTextType) -> Vector(
             listValueTemplateReadOtherValue.copy(
-              valueContent =
-                HierarchicalListValueContentV2(InternalSchema, "http://rdfh.ch/lists/0001/ynm02-04", None, None),
+              valueContent = HierarchicalListValueContentV2("http://rdfh.ch/lists/0001/ynm02-04", None, None),
               valueIri = ValueIri.unsafeFrom("http://rdfh.ch/0001/book-instance-03/values/has-list-value-02"),
               valueHasUUID = UuidUtil.decode("d34d3496-2b2d-fef6-a5b9-efdf6a7b5ab3"),
             ),
@@ -313,10 +309,9 @@ class SearchResponderV2SpecFullData(implicit sf: StringFormatter) {
         label = "Treasure Island",
         resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/book-instance-04"),
         values = Map(
-          booksHasTextType.toSmartIri -> Vector(
+          PropertyIri.unsafeFrom(booksHasTextType) -> Vector(
             listValueTemplateReadOtherValue.copy(
-              valueContent =
-                HierarchicalListValueContentV2(InternalSchema, "http://rdfh.ch/lists/0001/ynm02-05", None, None),
+              valueContent = HierarchicalListValueContentV2("http://rdfh.ch/lists/0001/ynm02-05", None, None),
               valueIri = ValueIri.unsafeFrom("http://rdfh.ch/0001/book-instance-04/values/has-list-value-03"),
               valueHasUUID = UuidUtil.decode("d34962b2-dfef-6a5b-9efd-a76f7a7b6ead"),
             ),

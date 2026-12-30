@@ -24,8 +24,7 @@ import scala.util.chaining.scalaUtilChainingOps
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.StandoffSelection
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
+import org.knora.webapi.messages.OntologyConstants.Standoff.StandoffFootnoteTagHasContent
 import org.knora.webapi.messages.admin.responder.listsmessages.ListRootNodeInfoADM
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffTagStringAttributeV2
@@ -33,7 +32,6 @@ import org.knora.webapi.messages.v2.responder.valuemessages.GeolocationValueCont
 import org.knora.webapi.messages.v2.responder.valuemessages.GeonameValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.HierarchicalListValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.LinkValueContentV2
-import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
 import org.knora.webapi.messages.v2.responder.valuemessages.RegionPreviewValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.ValueContentV2
@@ -78,8 +76,7 @@ final case class ExportService(
   private val appConfig: AppConfig,
   private val assetInfoService: AssetInfoService,
 ) {
-  private val footnoteTagIri: SmartIri         = SmartIris.Standoff.StandoffFootnoteTag
-  private val footnoteContentPropIri: SmartIri = SmartIris.Standoff.StandoffFootnoteTagHasContent
+  private val footnoteTagIri: ClassIri = KnownIris.Standoff.StandoffFootnoteTag
 
   // Column headers, single-sourced so the header row and the per-row ListMap keys can never drift apart.
   private val ArkUrlHeader      = "ARK URL"
@@ -113,7 +110,7 @@ final case class ExportService(
       descriptionProp = ResourceMetadataRules.descriptionPropertyIri(project.shortcode)
 
       records <- ZIO.foreach(readResources.resources.toList) { r =>
-                   val description = descriptionProp.flatMap(valuesOf(r, _).headOption)
+                   val description = descriptionProp.flatMap(r.findValues(_).headOption)
                    fileLinkOf(project, r).map { file =>
                      MetadataRecord(
                        id = r.resourceIri.toString,
@@ -173,9 +170,6 @@ final case class ExportService(
       .mapError(new IllegalArgumentException(_))
       .flatMap(assetInfoService.findByAssetRef)
       .catchAll(e => ZIO.logWarning(s"Could not read the sidecar of asset $assetId: ${e.getMessage}").as(None))
-
-  private def valuesOf(resource: ReadResourceV2, internalPropertyIri: String): Seq[ReadValueV2] =
-    resource.values.collectFirst { case (iri, values) if iri.toString == internalPropertyIri => values }.getOrElse(Nil)
 
   def exportResources(
     project: KnoraProject,
@@ -352,7 +346,7 @@ final case class ExportService(
         ) ++
         ListMap.from(
           propsWithInfo.flatMap { (property, info) =>
-            val valueContents = valuesOf(resource, property.propertyIri.value).map(_.valueContent)
+            val valueContents = resource.findValues(property.propertyIri).map(_.valueContent)
             val values        = valueColumns(valueContents, includeIris, linkLabels, vocabularies)
 
             val columnKey = property.requestedIri
@@ -414,10 +408,11 @@ final case class ExportService(
     }
 
   private def textValueColumn(tvc: TextValueContentV2): RegularValue = {
-    val footnoteTags     = tvc.standoff.filter(_.standoffTagClassIri == footnoteTagIri).sortBy(_.startPosition)
+    val footnoteTags =
+      tvc.standoff.filter(_.standoffTagClassIri.toString == footnoteTagIri.value).sortBy(_.startPosition)
     val footnoteContents = footnoteTags.flatMap(
       _.attributes.collectFirst {
-        case StandoffTagStringAttributeV2(iri, value) if iri == footnoteContentPropIri => value
+        case StandoffTagStringAttributeV2(iri, value) if iri.toString == StandoffFootnoteTagHasContent => value
       },
     )
     if (footnoteContents.isEmpty)

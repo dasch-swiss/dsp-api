@@ -25,7 +25,7 @@ object IntegrityRules {
     onlyHistory: Boolean,
   ): Unfiltered => Option[IntegrityViolation] = { unfiltered =>
     val current = unfiltered.resource.toList
-      .flatMap(_.values.getOrElse(property.toInternalSchema, Seq.empty))
+      .flatMap(it => property.toDefinitionIri.fold(_ => Seq.empty, it.findValues))
       .filter(_.deletionInfo.isEmpty)
       .map(_.valueIri)
     Option.when(!onlyHistory && cardinality.min == 1 && current == List(value))(
@@ -42,7 +42,7 @@ object IntegrityRules {
     property: PropertyIri,
     cardinality: Cardinality,
   ): Unfiltered => Option[IntegrityViolation] = { unfiltered =>
-    val loaded = unfiltered.resource.fold(0)(_.values.get(property.toInternalSchema).fold(0)(_.size))
+    val loaded = unfiltered.resource.fold(0)(it => property.toDefinitionIri.fold(_ => 0, it.findValues(_).size))
     Option.when(cardinality.max.exists(_ <= loaded))(IntegrityViolation.CardinalityViolated(resource, property))
   }
 
@@ -56,7 +56,9 @@ object IntegrityRules {
     target: ResourceIri,
   ): Unfiltered => Option[IntegrityViolation] = { unfiltered =>
     unfiltered.resource
-      .flatMap(LinkValueWrites.currentLinkValueOf(_, linkValueProperty.toInternalSchema, target))
+      .flatMap(it =>
+        linkValueProperty.toDefinitionIri.toOption.flatMap(LinkValueWrites.currentLinkValueOf(it, _, target)),
+      )
       .map(_ => IntegrityViolation.DuplicateLink(resource, linkValueProperty, target))
   }
 }

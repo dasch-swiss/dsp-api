@@ -1109,27 +1109,9 @@ final case class OntologyPrefix(shortLabel: String, longLabel: String, namespace
 
 object JsonLDUtil {
 
-  /**
-   * Makes a JSON-LD context containing prefixes for Knora and other ontologies.
-   *
-   * @param fixedPrefixes                  a map of fixed prefixes (e.g. `rdfs` or `knora-base`) to namespaces.
-   * @param knoraOntologiesNeedingPrefixes a set of IRIs of other Knora ontologies that need prefixes.
-   * @return a JSON-LD context.
-   */
   def makeContext(
     fixedPrefixes: Map[String, String],
-    knoraOntologiesNeedingPrefixes: Set[SmartIri] = Set.empty,
-  ): JsonLDObject =
-    makeContextWithPrefixes(
-      fixedPrefixes,
-      knoraOntologiesNeedingPrefixes.map(it =>
-        OntologyPrefix(it.getShortPrefixLabel, it.getLongPrefixLabel, it.toString + '#'),
-      ),
-    )
-
-  def makeContextWithPrefixes(
-    fixedPrefixes: Map[String, String],
-    ontologyPrefixes: Set[OntologyPrefix],
+    ontologyPrefixes: Set[OntologyPrefix] = Set.empty,
   ): JsonLDObject = {
 
     def withoutConflicts(prefixes: Seq[(String, String)]): Option[Map[String, String]] = {

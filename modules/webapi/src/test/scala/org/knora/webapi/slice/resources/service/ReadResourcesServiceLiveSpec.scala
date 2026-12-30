@@ -16,7 +16,6 @@ import java.util.UUID
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.ApiV2Complex
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.StringFormatter
@@ -46,6 +45,8 @@ import org.knora.webapi.slice.admin.repo.service.KnoraProjectRepoLive
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.repo.service.PredicateObjectMapper
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
@@ -155,7 +156,7 @@ class ReadResourcesServiceLiveSpec extends ZIOSpecDefault {
         val nestedResource = ReadResourceV2(
           resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/LOV-6aLYQFW15jwdyS51Yw"),
           label = "Uniform",
-          resourceClassIri = sf.toSmartIri("http://www.knora.org/ontology/0001/anything#Thing"),
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
           projectADM = projectADM,
           permissions = "V knora-admin:UnknownUser|M knora-admin:ProjectMember",
@@ -175,7 +176,6 @@ class ReadResourcesServiceLiveSpec extends ZIOSpecDefault {
           valueCreationDate = Instant.parse("2016-10-17T17:16:04.916Z"),
           valueHasUUID = UUID.fromString("c41f3cbc-ccbe-4dcd-9909-587d2a6eeb57"),
           valueContent = LinkValueContentV2(
-            ontologySchema = InternalSchema,
             referredResourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/LOV-6aLYQFW15jwdyS51Yw"),
             referredResourceExists = true,
             isIncomingLink = false,
@@ -190,13 +190,15 @@ class ReadResourcesServiceLiveSpec extends ZIOSpecDefault {
         val expected = ReadResourceV2(
           resourceIri = resourceIri,
           label = "Sierra",
-          resourceClassIri = sf.toSmartIri("http://www.knora.org/ontology/0001/anything#Thing"),
+          resourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing"),
           attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
           projectADM = projectADM,
           permissions = "V knora-admin:UnknownUser|M knora-admin:ProjectMember",
           userPermission = Permission.ObjectAccess.ChangeRights,
           values = Map(
-            sf.toSmartIri("http://www.knora.org/ontology/0001/anything#isPartOfOtherThingValue") -> Seq(linkValue),
+            PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#isPartOfOtherThingValue") -> Seq(
+              linkValue,
+            ),
           ),
           creationDate = Instant.parse("2016-10-17T17:16:04.916Z"),
           lastModificationDate = None,

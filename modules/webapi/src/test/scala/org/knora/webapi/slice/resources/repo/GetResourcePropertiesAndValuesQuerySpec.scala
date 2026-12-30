@@ -14,12 +14,11 @@ import java.util.UUID
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.StandoffSelection
-import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GetResourcePropertiesAndValuesQuerySpec extends ZIOSpecDefault {
-
-  private val sf = TestStringFormatter.instance
 
   private def canonical(query: String): String = {
     val parsed = QueryFactory.create(query)
@@ -29,7 +28,7 @@ class GetResourcePropertiesAndValuesQuerySpec extends ZIOSpecDefault {
 
   private val resourceIri1 = "http://rdfh.ch/0001/resource1"
   private val resourceIri2 = "http://rdfh.ch/0001/resource2"
-  private val propertyIri  = sf.toSmartIri("http://www.knora.org/ontology/0001/anything#hasText")
+  private val propertyIri  = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText")
   private val valueUuid    = UUID.fromString("12345678-1234-1234-1234-123456789012")
   private val versionDate  = Instant.parse("2019-08-30T10:36:54.024Z")
 
@@ -38,7 +37,7 @@ class GetResourcePropertiesAndValuesQuerySpec extends ZIOSpecDefault {
     preview: Boolean = false,
     withDeleted: Boolean = false,
     standoff: StandoffSelection = StandoffSelection.NoStandoff,
-    maybePropertyIri: Option[org.knora.webapi.messages.SmartIri] = None,
+    maybePropertyIri: Option[PropertyIri] = None,
     maybeValueUuid: Option[UUID] = None,
     maybeVersionDate: Option[Instant] = None,
   ): String =
@@ -978,7 +977,7 @@ class GetResourcePropertiesAndValuesQuerySpec extends ZIOSpecDefault {
       assertTrue(canonical(actual) == canonical(expectedVersionDateWithUuid))
     },
     test("standoffTagFilter - matches the legacy rendering") {
-      val footnoteTagIri = sf.toSmartIri("http://www.knora.org/ontology/standoff#StandoffFootnoteTag")
+      val footnoteTagIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffFootnoteTag")
       val actual         = GetResourcePropertiesAndValuesQuery
         .build(
           resourceIris = Seq(resourceIri1),
@@ -991,7 +990,7 @@ class GetResourcePropertiesAndValuesQuerySpec extends ZIOSpecDefault {
       assertTrue(canonical(actual) == canonical(expectedStandoffTagFilter))
     },
     test("standoffTagFilter - OnlyWithoutStoredXml renders like AllStandoff") {
-      val footnoteTagIri                                  = sf.toSmartIri("http://www.knora.org/ontology/standoff#StandoffFootnoteTag")
+      val footnoteTagIri                                  = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffFootnoteTag")
       def renderWith(standoff: StandoffSelection): String =
         GetResourcePropertiesAndValuesQuery
           .build(
@@ -1008,7 +1007,7 @@ class GetResourcePropertiesAndValuesQuerySpec extends ZIOSpecDefault {
       )
     },
     test("standoffTagFilter - type constraint in SPARQL, no targetHasOriginalXMLID (U-2)") {
-      val footnoteTagIri = sf.toSmartIri("http://www.knora.org/ontology/standoff#StandoffFootnoteTag")
+      val footnoteTagIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffFootnoteTag")
       val actual         = GetResourcePropertiesAndValuesQuery
         .build(
           resourceIris = Seq(resourceIri1),

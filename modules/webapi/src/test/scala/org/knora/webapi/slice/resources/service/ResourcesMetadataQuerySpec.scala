@@ -10,11 +10,8 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
 
 /**
@@ -31,15 +28,10 @@ class ResourcesMetadataQuerySpec extends ZIOSpecDefault {
     parsed.toString
   }
 
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val graph = InternalIri("http://www.knora.org/data/0001/anything")
 
-  private def classIri(iri: String): ResourceClassIri =
-    ResourceClassIri.unsafeFrom(iri.toSmartIri)
-
-  private val thing = classIri("http://www.knora.org/ontology/0001/anything#Thing")
-  private val blue  = classIri("http://www.knora.org/ontology/0001/anything#BlueThing")
+  private val thing = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
+  private val blue  = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#BlueThing")
 
   private val commonPattern =
     """|GRAPH <http://www.knora.org/data/0001/anything> { ?resourceIri a ?classIri ;

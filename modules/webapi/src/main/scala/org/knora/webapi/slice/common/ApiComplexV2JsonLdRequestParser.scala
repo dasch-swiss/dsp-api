@@ -402,7 +402,7 @@ final case class ApiComplexV2JsonLdRequestParser(
             s"File ${fvc.fileValue.internalFilename} has MIME type $mimeType, " +
               s"which is not supported for ${fvc.getClass.getSimpleName}.",
           )
-          .unless(FileValueMimeTypes.isSupported(sipiConfig, fvc.valueType.toInternalSchema.toIri, mimeType))
+          .unless(FileValueMimeTypes.isSupported(sipiConfig, fvc.valueType.value, mimeType))
       case _ => ZIO.unit
     }
 

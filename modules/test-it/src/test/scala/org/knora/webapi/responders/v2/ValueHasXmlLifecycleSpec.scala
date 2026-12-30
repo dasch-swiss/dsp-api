@@ -70,7 +70,7 @@ class ValueHasXmlLifecycleSpec extends E2EZSpec {
                _.resourcesResponderV2.eraseResourceV2(
                  EraseResourceRequestV2(
                    resourceIri = fresh.iri,
-                   resourceClassIri = fresh.resourceClassIri.toComplexSchema,
+                   resourceClassIri = fresh.submittedClassIri.toComplexSchema,
                    maybeLastModificationDate = fresh.lastModificationDate,
                    apiRequestID = uuid,
                  ),
@@ -171,8 +171,8 @@ object ValueHasXmlLifecycleSpec {
       uuid   <- Random.nextUUID
       delete  = DeleteValueV2(
                  resource.iri,
-                 resource.resourceClassIri,
-                 resource.ontologyIri.makeProperty("hasText"),
+                 resource.submittedClassIri,
+                 resource.submittedProperty("hasText"),
                  value.iri,
                  helper.toSmartIri(value.valueClass.value),
                  None,
@@ -188,8 +188,8 @@ object ValueHasXmlLifecycleSpec {
       uuid   <- Random.nextUUID
       erase   = EraseValueHistoryV2(
                 resource.iri,
-                resource.resourceClassIri,
-                resource.ontologyIri.makeProperty("hasText"),
+                resource.submittedClassIri,
+                resource.submittedProperty("hasText"),
                 value.iri,
                 helper.toSmartIri(value.valueClass.value),
                 uuid,
@@ -210,8 +210,8 @@ object ValueHasXmlLifecycleSpec {
       uuid   <- Random.nextUUID
       update  = UpdateValuePermissionsV2(
                  resource.iri,
-                 resource.resourceClassIri.toComplexSchema,
-                 resource.ontologyIri.makeProperty("hasText").toComplexSchema,
+                 resource.submittedClassIri.toComplexSchema,
+                 resource.submittedProperty("hasText").toComplexSchema,
                  value.iri,
                  helper.toSmartIri("http://api.knora.org/ontology/knora-api/v2#TextValue"),
                  permissions,
@@ -225,7 +225,7 @@ object ValueHasXmlLifecycleSpec {
       uuid   <- Random.nextUUID
       _      <- helper.valuesResponder.reorderValues(
              resource.iri,
-             resource.ontologyIri.makeProperty("hasText"),
+             resource.submittedProperty("hasText"),
              ordered.map(_.iri),
              rootUser,
              uuid,

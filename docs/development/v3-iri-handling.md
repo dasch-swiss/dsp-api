@@ -95,9 +95,9 @@ message for people uses `iri.shortName` instead, which needs no converter.
 
 #### Services that still work with `SmartIri`
 
-Resources, values and standoff have not been migrated. Their services take the `SmartIri`-backed types of `KnoraIris`,
-which `IriConverter` reads (`asResourceClassIri`, `asPropertyIriApiV2Complex`). A RestService that already has a typed
-IRI and calls one of them converts it with `SmartIriBridge`. Do not use these in new code outside these areas.
+Creating and editing resources and values, and standoff, have not been migrated. Their services take the `SmartIri`-backed types of `KnoraIris`,
+which `IriConverter` reads (`asResourceClassIri`, `asPropertyIriApiV2Complex`). Do not use these in new code
+outside these areas.
 
 ## URL Encoding
 

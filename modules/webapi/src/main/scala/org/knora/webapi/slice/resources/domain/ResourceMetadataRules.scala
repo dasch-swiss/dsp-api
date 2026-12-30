@@ -5,6 +5,8 @@
 
 package org.knora.webapi.slice.resources.domain
 
+import scala.language.strictEquality
+
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.AudioFileValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.FileValueContentV2
@@ -16,6 +18,7 @@ import org.knora.webapi.messages.v2.responder.valuemessages.TextFileValueContent
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.ValueContentV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 /**
  * Pure rules for deriving resource metadata (file, type of data, description), shared by every producer of it.
@@ -65,12 +68,12 @@ object ResourceMetadataRules {
   /**
    * The IRI of the property holding a project's resource description, for projects that have one configured.
    */
-  def descriptionPropertyIri(shortcode: Shortcode): Option[String] =
+  def descriptionPropertyIri(shortcode: Shortcode): Option[PropertyIri] =
     shortcode.value match {
-      case "0803" => Some("http://www.knora.org/ontology/0803/incunabula#description")
-      case "081C" => Some("http://www.knora.org/ontology/081C/hdm#hasDescription")
-      case "0868" => Some("http://www.knora.org/ontology/0868/SolarEclipses#hasDescription")
-      case "1612" => Some("http://www.knora.org/ontology/1612/Data#TextShort")
+      case "0803" => Some(PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#description"))
+      case "081C" => Some(PropertyIri.unsafeFrom("http://www.knora.org/ontology/081C/hdm#hasDescription"))
+      case "0868" => Some(PropertyIri.unsafeFrom("http://www.knora.org/ontology/0868/SolarEclipses#hasDescription"))
+      case "1612" => Some(PropertyIri.unsafeFrom("http://www.knora.org/ontology/1612/Data#TextShort"))
       case _      => None
     }
 }

@@ -23,8 +23,8 @@ import scala.util.Try
 import dsp.errors.*
 import org.knora.webapi.KnoraBaseVersionString
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.store.triplestoremessages.SparqlExtendedConstructResponse
+import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse
+import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse.LiteralsBySubject
 import org.knora.webapi.messages.util.ErrorHandlingMap
 import org.knora.webapi.messages.util.OntologyUtil
 import org.knora.webapi.messages.util.rdf.JenaConversions
@@ -480,9 +480,8 @@ trait OntologyCache {
   def getCacheData: UIO[OntologyCacheData]
 }
 
-final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef: Ref[OntologyCacheData])(implicit
-  stringFormatter: StringFormatter,
-) extends OntologyCache {
+final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef: Ref[OntologyCacheData])
+    extends OntologyCache {
 
   /**
    * Loads and caches all ontology information.
@@ -553,7 +552,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
               change match {
                 case Some((changed, update)) if changed == ontologyIri =>
                   runInMemory(ontologyIri, update, graph.rdfModel)
-                case _ => graph.asExtended
+                case _ => graph.literalsBySubject
               },
             )
             .map(OntologyGraph(ontologyIri, _))
@@ -567,7 +566,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
     ontologyIri: OntologyIri,
     update: Update,
     graph: RdfModel,
-  ): Task[SparqlExtendedConstructResponse] =
+  ): Task[LiteralsBySubject] =
     ZIO.attempt {
       val name  = ontologyIri.toString
       val model = ModelFactory.createDefaultModel().add(JenaConversions.asJenaDataset(graph).getDefaultModel)
@@ -582,7 +581,7 @@ final case class OntologyCacheLive(triplestore: TriplestoreService, cacheDataRef
           s"The update of $ontologyIri changed nothing on an in-memory copy, so whether the ontologies still load after it was not checked.",
         )
       JenaModel(DatasetFactory.create(after))
-    }.flatMap(SparqlExtendedConstructResponse.make(_))
+    }.flatMap(SparqlConstructResponse.literalsBySubject(_))
 
   /**
    * Rewrites each `knora-base:lastModificationDate` in the lexical form of `Instant.toString`, which the update's date

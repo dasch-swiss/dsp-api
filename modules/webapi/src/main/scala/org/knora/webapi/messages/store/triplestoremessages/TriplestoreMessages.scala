@@ -12,12 +12,12 @@ import zio.json.ast.Json
 
 import java.time.Instant
 import scala.collection.mutable
+import scala.language.strictEquality
 import scala.reflect.ClassTag
 
 import dsp.errors.*
 import org.knora.webapi.*
 import org.knora.webapi.messages.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse.LiteralsBySubject
 import org.knora.webapi.messages.util.ErrorHandlingMap
 import org.knora.webapi.messages.util.rdf.*
@@ -30,13 +30,9 @@ import org.knora.webapi.slice.common.iri.PropertyRef
  * @param statements a map of subject IRIs to statements about each subject.
  */
 case class SparqlConstructResponse(statements: Map[IRI, Seq[(IRI, String)]], rdfModel: RdfModel) {
-  def isEmpty: Boolean                                                                                       = statements.isEmpty
-  def asExtended(implicit sf: StringFormatter): IO[DataConversionException, SparqlExtendedConstructResponse] =
-    SparqlExtendedConstructResponse.make(rdfModel)
+  def isEmpty: Boolean                                                  = statements.isEmpty
   def literalsBySubject: IO[DataConversionException, LiteralsBySubject] =
-    SparqlExtendedConstructResponse.literalsBySubject(rdfModel)(
-      PropertyRef.from(_).fold(msg => throw DataConversionException(msg), identity),
-    )
+    SparqlConstructResponse.literalsBySubject(rdfModel)
 }
 object SparqlConstructResponse {
   type LiteralsByProperty = Map[PropertyRef, Seq[LiteralV2]]
@@ -53,34 +49,11 @@ object SparqlConstructResponse {
     }
     SparqlConstructResponse(statementMap.toMap, rdfModel)
   }
-}
 
-case class SparqlExtendedConstructResponse(
-  statements: Map[SubjectV2, SparqlExtendedConstructResponse.ConstructPredicateObjects],
-)
-object SparqlExtendedConstructResponse {
-
-  /**
-   * A map of predicate IRIs to literal objects.
-   */
-  type ConstructPredicateObjects = Map[SmartIri, Seq[LiteralV2]]
-
-  def make(turtle: String)(implicit
-    stringFormatter: StringFormatter,
-  ): IO[DataConversionException, SparqlExtendedConstructResponse] =
-    make(RdfModel.fromTurtle(turtle))
-
-  def make(
-    rdfModel: RdfModel,
-  )(implicit sf: StringFormatter): IO[DataConversionException, SparqlExtendedConstructResponse] =
-    literalsBySubject(rdfModel)(_.toSmartIri).map(SparqlExtendedConstructResponse(_))
-
-  private[triplestoremessages] def literalsBySubject[P](rdfModel: RdfModel)(
-    toPredicate: IRI => P,
-  ): IO[DataConversionException, Map[SubjectV2, Map[P, Seq[LiteralV2]]]] =
+  def literalsBySubject(rdfModel: RdfModel): IO[DataConversionException, LiteralsBySubject] =
     ZIO.attempt {
-      val statementMap  = mutable.Map.empty[SubjectV2, Map[P, Seq[LiteralV2]]]
-      val predicateIris = mutable.Map.empty[IRI, P]
+      val statementMap  = mutable.Map.empty[SubjectV2, LiteralsByProperty]
+      val predicateIris = mutable.Map.empty[IRI, PropertyRef]
 
       for (st: Statement <- rdfModel) {
         val subject: SubjectV2 = st.subj match {
@@ -88,7 +61,10 @@ object SparqlExtendedConstructResponse {
           case blankNode: BlankNode => BlankNodeSubjectV2(blankNode.id)
         }
 
-        val predicateIri: P = predicateIris.getOrElseUpdate(st.pred.iri, toPredicate(st.pred.iri))
+        val predicateIri: PropertyRef = predicateIris.getOrElseUpdate(
+          st.pred.iri,
+          PropertyRef.from(st.pred.iri).fold(msg => throw DataConversionException(msg), identity),
+        )
 
         val objectLiteral: LiteralV2 = st.obj match {
           case iriNode: IriNode     => IriLiteralV2(value = iriNode.iri)
@@ -142,7 +118,7 @@ object SparqlExtendedConstructResponse {
             }
         }
 
-        val currentStatementsForSubject   = statementMap.getOrElse(subject, Map.empty[P, Seq[LiteralV2]])
+        val currentStatementsForSubject   = statementMap.getOrElse(subject, Map.empty: LiteralsByProperty)
         val currentStatementsForPredicate = currentStatementsForSubject.getOrElse(predicateIri, Seq.empty[LiteralV2])
 
         val updatedPredicateStatements = currentStatementsForPredicate :+ objectLiteral

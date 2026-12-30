@@ -55,7 +55,7 @@ private final class ApiOntologyJsonLd(schema: ApiV2Schema) {
   private val isComplex  = schema == ApiV2Complex
 
   def ontology(ontology: ApiOntology, fallbackLang: String): JsonLDDocument = {
-    val context = JsonLDUtil.makeContextWithPrefixes(
+    val context = JsonLDUtil.makeContext(
       fixedPrefixes = Map(
         OntologyConstants.KnoraApi.KnoraApiOntologyLabel -> vocabulary.prefixExpansion,
         "rdf"                                            -> OntologyConstants.Rdf.RdfPrefixExpansion,

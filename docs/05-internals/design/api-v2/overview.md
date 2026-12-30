@@ -84,12 +84,12 @@ not the value IRI.
 A `Read*` wrapper can be wrapped in another `Read*` wrapper; for
 example, a `ReadResourceV2` contains `ReadValueV2` objects.
 
-Each `*Content*` class should extend `KnoraContentV2` and thus have a
-`toOntologySchema` method or converting itself between internal and
-external schemas, in either direction.
+The `*Content*` classes and `Read*` wrappers of resources and values hold
+definition IRIs as typed IRIs, which have no schema.
 
 Each `Read*` wrapper class should have a method for converting itself to
-JSON-LD in a particular external schema. If the `Read*` wrapper is a
+JSON-LD in a particular external schema, which writes the definition IRIs
+for that schema with a `DefinitionIriConverter`. If the `Read*` wrapper is a
 `KnoraResponseV2`, this method is `toJsonLDDocument`.
 
 ### Smart IRIs

@@ -16,12 +16,13 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.store.triplestoremessages.SparqlExtendedConstructResponse
+import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.util.ConstructResponseRdfData.MappingAndXSLTransformation
 import org.knora.webapi.messages.util.rdf.JsonLDObject
 import org.knora.webapi.messages.util.rdf.JsonLDString
 import org.knora.webapi.messages.util.rdf.JsonLDValue
+import org.knora.webapi.messages.util.rdf.RdfModel
 import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.MappingXMLtoStandoff
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadTextValueV2
@@ -129,7 +130,7 @@ class ConstructResponseUtilV2Spec extends E2EZSpec {
     mappings: Map[StandoffMappingIri, MappingAndXSLTransformation] = Map.empty,
   ) =
     for {
-      response <- SparqlExtendedConstructResponse.make(turtle)
+      response <- SparqlConstructResponse.literalsBySubject(RdfModel.fromTurtle(turtle))
       rdfData  <- constructResponseUtilV2ZIO(_.splitMainResourcesAndValueRdfData(response, anythingAdminUser))
       sequence <- constructResponseUtilV2ZIO(
                     _.createApiResponse(
@@ -154,7 +155,7 @@ class ConstructResponseUtilV2Spec extends E2EZSpec {
           Paths.get("test_data/generated_test_data/constructResponseUtilV2/Zeitglocklein.ttl"),
         )
       for {
-        resourceRequestResponse      <- SparqlExtendedConstructResponse.make(turtleStr)
+        resourceRequestResponse      <- SparqlConstructResponse.literalsBySubject(RdfModel.fromTurtle(turtleStr))
         mainResourcesAndValueRdfData <-
           constructResponseUtilV2ZIO(
             _.splitMainResourcesAndValueRdfData(resourceRequestResponse, incunabulaProjectAdminUser),
@@ -186,7 +187,7 @@ class ConstructResponseUtilV2Spec extends E2EZSpec {
           Paths.get("test_data/generated_test_data/constructResponseUtilV2/visibleThingWithHiddenIntValues.ttl"),
         )
       for {
-        resourceRequestResponse      <- SparqlExtendedConstructResponse.make(turtleStr)
+        resourceRequestResponse      <- SparqlConstructResponse.literalsBySubject(RdfModel.fromTurtle(turtleStr))
         mainResourcesAndValueRdfData <-
           constructResponseUtilV2ZIO(_.splitMainResourcesAndValueRdfData(resourceRequestResponse, anythingAdminUser))
         resourceSequence <- constructResponseUtilV2ZIO(
@@ -216,7 +217,7 @@ class ConstructResponseUtilV2Spec extends E2EZSpec {
           Paths.get("test_data/generated_test_data/constructResponseUtilV2/visibleThingWithHiddenIntValues.ttl"),
         )
       for {
-        resourceRequestResponse      <- SparqlExtendedConstructResponse.make(turtleStr)
+        resourceRequestResponse      <- SparqlConstructResponse.literalsBySubject(RdfModel.fromTurtle(turtleStr))
         mainResourcesAndValueRdfData <-
           constructResponseUtilV2ZIO(
             _.splitMainResourcesAndValueRdfData(resourceRequestResponse, incunabulaProjectAdminUser),
@@ -248,7 +249,7 @@ class ConstructResponseUtilV2Spec extends E2EZSpec {
           Paths.get("test_data/generated_test_data/constructResponseUtilV2/thingWithOneHiddenThing.ttl"),
         )
       for {
-        resourceRequestResponse      <- SparqlExtendedConstructResponse.make(turtleStr)
+        resourceRequestResponse      <- SparqlConstructResponse.literalsBySubject(RdfModel.fromTurtle(turtleStr))
         mainResourcesAndValueRdfData <-
           constructResponseUtilV2ZIO(_.splitMainResourcesAndValueRdfData(resourceRequestResponse, anythingAdminUser))
         resourceSequence <- constructResponseUtilV2ZIO(
@@ -277,7 +278,7 @@ class ConstructResponseUtilV2Spec extends E2EZSpec {
         Paths.get("test_data/generated_test_data/constructResponseUtilV2/thingWithOneHiddenThing.ttl"),
       )
       for {
-        resourceRequestResponse      <- SparqlExtendedConstructResponse.make(turtleStr)
+        resourceRequestResponse      <- SparqlConstructResponse.literalsBySubject(RdfModel.fromTurtle(turtleStr))
         mainResourcesAndValueRdfData <-
           constructResponseUtilV2ZIO(_.splitMainResourcesAndValueRdfData(resourceRequestResponse, anonymousUser))
         resourceSequence <- constructResponseUtilV2ZIO(
@@ -307,7 +308,7 @@ class ConstructResponseUtilV2Spec extends E2EZSpec {
           Paths.get("test_data/generated_test_data/constructResponseUtilV2/thingWithStandoff.ttl"),
         )
       for {
-        resourceRequestResponse      <- SparqlExtendedConstructResponse.make(turtleStr)
+        resourceRequestResponse      <- SparqlConstructResponse.literalsBySubject(RdfModel.fromTurtle(turtleStr))
         mainResourcesAndValueRdfData <-
           constructResponseUtilV2ZIO(_.splitMainResourcesAndValueRdfData(resourceRequestResponse, anythingAdminUser))
         resourceSequence <- constructResponseUtilV2ZIO(
@@ -366,7 +367,7 @@ class ConstructResponseUtilV2Spec extends E2EZSpec {
       val turtleStr: String      =
         FileUtil.readTextFile(Paths.get("test_data/generated_test_data/constructResponseUtilV2/mainQuery1.ttl"))
       for {
-        resourceRequestResponse      <- SparqlExtendedConstructResponse.make(turtleStr)
+        resourceRequestResponse      <- SparqlConstructResponse.literalsBySubject(RdfModel.fromTurtle(turtleStr))
         mainResourcesAndValueRdfData <-
           constructResponseUtilV2ZIO(
             _.splitMainResourcesAndValueRdfData(resourceRequestResponse, incunabulaProjectAdminUser),
@@ -429,7 +430,7 @@ class ConstructResponseUtilV2Spec extends E2EZSpec {
         FileUtil.readTextFile(Paths.get("test_data/generated_test_data/constructResponseUtilV2/mainQuery2.ttl"))
       for {
         mainResourcesAndValueRdfData <-
-          SparqlExtendedConstructResponse.make(turtleStr).flatMap { r =>
+          SparqlConstructResponse.literalsBySubject(RdfModel.fromTurtle(turtleStr)).flatMap { r =>
             constructResponseUtilV2ZIO(_.splitMainResourcesAndValueRdfData(r, incunabulaProjectAdminUser))
           }
         resourceSequence <- constructResponseUtilV2ZIO(

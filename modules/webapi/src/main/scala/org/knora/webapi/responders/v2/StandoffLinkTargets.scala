@@ -7,14 +7,16 @@ package org.knora.webapi.responders.v2
 
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.AssertionException
 import dsp.errors.BadRequestException
 import dsp.errors.OntologyConstraintException
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourcesSequenceV2
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.iri.KnownIris
 
 /**
  * Turns the link targets computed by `TextValueContentV2` into effects. The link-target accessors fail for a value
@@ -40,7 +42,7 @@ object StandoffLinkTargets {
     ZIO.foreach(iris)(iri => ZIO.fromEither(ResourceIri.from(iri))).mapError(BadRequestException.apply)
 
   def isDeleted(resource: ReadResourceV2): Boolean =
-    resource.resourceClassIri.toInternalSchema == SmartIris.KnoraBase.DeletedResource
+    resource.resourceClassIri == KnownIris.KnoraBase.DeletedResource
 
   def deletedAmong(targets: ReadResourcesSequenceV2): Set[ResourceIri] =
     targets.resources.filter(isDeleted).map(_.resourceIri).toSet

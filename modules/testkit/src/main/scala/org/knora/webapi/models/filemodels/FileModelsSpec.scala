@@ -12,7 +12,6 @@ import zio.test.*
 import java.time.Instant
 import java.util.UUID
 
-import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
@@ -314,7 +313,6 @@ object FileModelsSpec extends ZIOSpecDefault {
               FileModelUtil.getFileRepresentationPropertyIri(FileType.DocumentFile()) -> List(
                 CreateValueInNewResourceV2(
                   valueContent = DocumentFileValueContentV2(
-                    ontologySchema = ApiV2Complex,
                     fileValue = FileValueV2(
                       internalFilename = fileNamePDF,
                       internalMimeType = "application/pdf",
@@ -394,7 +392,6 @@ object FileModelsSpec extends ZIOSpecDefault {
                 valuePropertyIRI -> List(
                   CreateValueInNewResourceV2(
                     valueContent = DocumentFileValueContentV2(
-                      ontologySchema = ApiV2Complex,
                       fileValue = FileValueV2(
                         internalFilename = fileNamePDF,
                         internalMimeType = internalMimetype.get,
@@ -431,7 +428,6 @@ object FileModelsSpec extends ZIOSpecDefault {
               FileModelUtil.getFileRepresentationPropertyIri(FileType.StillImageVectorFile) -> List(
                 CreateValueInNewResourceV2(
                   valueContent = StillImageVectorFileValueContentV2(
-                    ontologySchema = ApiV2Complex,
                     fileValue = FileValueV2(
                       internalFilename = fileNameSvg,
                       internalMimeType = "image/svg+xml",

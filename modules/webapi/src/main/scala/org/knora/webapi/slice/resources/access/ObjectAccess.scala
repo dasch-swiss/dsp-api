@@ -147,7 +147,7 @@ final class ObjectAccess(loader: ObjectLoader, ontologyRepo: SmartIriOntologyRep
 
   private def valueOf(request: ObjectRequest[?], resource: ReadResourceV2): Option[ReadValueV2] = {
     def find(property: PropertyIri, value: ValueIri) =
-      resource.values.get(property.toInternalSchema).flatMap(_.find(_.valueIri == value))
+      property.toDefinitionIri.toOption.flatMap(resource.values.get).flatMap(_.find(_.valueIri == value))
     request match {
       case r: UpdateValue       => find(r.property, r.value)
       case r: ChangeValueRights => find(r.property, r.value)
@@ -199,7 +199,7 @@ final class ObjectAccess(loader: ObjectLoader, ontologyRepo: SmartIriOntologyRep
       case _: DeleteValue       => withValue(ValueToDelete(view, _))
       case _: EraseValue        => withValue(ValueToErase(view, _))
       case r: ReorderValues     =>
-        val visible = view.values.getOrElse(r.property.toInternalSchema, Seq.empty).filter(_.deletionInfo.isEmpty)
+        val visible = r.property.toDefinitionIri.fold(_ => Seq.empty, view.findValues).filter(_.deletionInfo.isEmpty)
         ZIO.succeed(ValuesToReorder(view, r.property, visible))
       case r: UpdateResource => ZIO.succeed(ResourceToUpdate(view, r.permissions))
       case _: DeleteResource => ZIO.succeed(ResourceToDelete(view))

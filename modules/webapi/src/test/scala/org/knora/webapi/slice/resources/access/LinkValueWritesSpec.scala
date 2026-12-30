@@ -11,6 +11,9 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
+import org.knora.webapi.messages.IriConversions.*
+import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
@@ -19,9 +22,12 @@ import org.knora.webapi.slice.resources.access.AccessFixtures.*
 @RunWith(classOf[DspZTestJUnitRunner])
 class LinkValueWritesSpec extends ZIOSpecDefault {
 
-  private val target  = ResourceIri.unsafeFrom("http://rdfh.ch/0001/link-target")
-  private val newIri  = ValueIri.unsafeFrom(s"${resourceIri.value}/values/new-version")
-  private val creator = "http://rdfh.ch/users/creator"
+  private given StringFormatter = TestStringFormatter.instance
+
+  private val linkProperty = hasOtherThing.value.toSmartIri
+  private val target       = ResourceIri.unsafeFrom("http://rdfh.ch/0001/link-target")
+  private val newIri       = ValueIri.unsafeFrom(s"${resourceIri.value}/values/new-version")
+  private val creator      = "http://rdfh.ch/users/creator"
 
   private def grantOn(linkValues: ReadValueV2*) = {
     val loaded = resource(Map(hasOtherThingValue -> linkValues))
@@ -29,15 +35,15 @@ class LinkValueWritesSpec extends ZIOSpecDefault {
   }
 
   private def decrement(grant: Grant[?]) =
-    LinkValueWrites.decrement(grant, hasOtherThing, target, creator, "V knora-admin:UnknownUser", ZIO.succeed(newIri))
+    LinkValueWrites.decrement(grant, linkProperty, target, creator, "V knora-admin:UnknownUser", ZIO.succeed(newIri))
 
   private def increment(grant: Grant[?]) =
-    LinkValueWrites.increment(grant, hasOtherThing, target, creator, "V knora-admin:UnknownUser", ZIO.succeed(newIri))
+    LinkValueWrites.increment(grant, linkProperty, target, creator, "V knora-admin:UnknownUser", ZIO.succeed(newIri))
 
   private def changeMetadata(grant: Grant[?]) =
     LinkValueWrites.changeMetadata(
       grant,
-      hasOtherThing,
+      linkProperty,
       target,
       creator,
       "V knora-admin:UnknownUser",

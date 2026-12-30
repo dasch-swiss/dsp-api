@@ -14,7 +14,6 @@ import dsp.errors.BadRequestException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.SchemaRendering.apiV2SchemaWithOption
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
@@ -25,6 +24,7 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
@@ -518,8 +518,9 @@ class SearchResponderV2Spec extends E2EZSpec {
         result <- searchResponder(
                     _.searchResourcesByProjectAndClassV2(
                       projectIri = incunabulaProject.id,
-                      resourceClass = "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri,
-                      orderByProperty = Some("http://0.0.0.0:3333/ontology/0803/incunabula/v2#title".toSmartIri),
+                      resourceClass = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book"),
+                      orderByProperty =
+                        Some(PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#title")),
                       page = 0,
                       schemaAndOptions = SchemaRendering.apiV2SchemaWithOption(MarkupRendering.Xml),
                       requestingUser = incunabulaProjectAdminUser,

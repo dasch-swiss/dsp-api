@@ -11,12 +11,12 @@ import zio.*
 import java.time.Instant
 import java.util.UUID
 import scala.jdk.CollectionConverters.IteratorHasAsScala
+import scala.language.strictEquality
 import scala.util.Try
 
 import dsp.valueobjects.UuidUtil
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants.Xsd
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.util.PermissionUtilADM
 import org.knora.webapi.messages.util.rdf.SparqlSelectResult
@@ -26,12 +26,12 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.admin.domain.service.ProjectService
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.repo.model.FileValueTypeSpecificInfo
 import org.knora.webapi.slice.resources.repo.model.FormattedTextValueType
 import org.knora.webapi.slice.resources.repo.model.ResourceReadyToCreate
@@ -63,13 +63,13 @@ trait ResourcesRepo {
   final def findDeletedById(id: ResourceIri): Task[Option[DeletedResource]] =
     findById(id).map(_.collect { case r: DeletedResource => r })
 
-  def countByResourceClasses(classIris: List[ResourceClassIri], project: KnoraProject): Task[Map[ResourceClassIri, Int]]
+  def countByResourceClasses(classIris: List[ClassIri], project: KnoraProject): Task[Map[ClassIri, Int]]
 }
 
 sealed trait ResourceModel {
   def iri: ResourceIri
   def label: String
-  def resourceClassIri: ResourceClassIri
+  def resourceClassIri: ClassIri
   def hasStandoffLinkTo: Option[ResourceIri]
   def hasStandoffLinkToValue: Option[ValueIri]
   def attachedToUser: UserIri
@@ -85,7 +85,7 @@ object ResourceModel {
   final case class ActiveResource(
     iri: ResourceIri,
     label: String,
-    resourceClassIri: ResourceClassIri,
+    resourceClassIri: ClassIri,
     hasStandoffLinkTo: Option[ResourceIri],
     hasStandoffLinkToValue: Option[ValueIri],
     attachedToUser: UserIri,
@@ -98,7 +98,7 @@ object ResourceModel {
   final case class DeletedResource(
     iri: ResourceIri,
     label: String,
-    resourceClassIri: ResourceClassIri,
+    resourceClassIri: ClassIri,
     hasStandoffLinkTo: Option[ResourceIri],
     hasStandoffLinkToValue: Option[ValueIri],
     attachedToUser: UserIri,
@@ -112,10 +112,7 @@ object ResourceModel {
   ) extends ResourceModel
 }
 
-final case class ResourcesRepoLive(triplestore: TriplestoreService)(implicit val sf: StringFormatter)
-    extends ResourcesRepo {
-  import org.knora.webapi.messages.IriConversions.ConvertibleIri
-
+final case class ResourcesRepoLive(triplestore: TriplestoreService) extends ResourcesRepo {
   def createNewResource(
     dataGraphIri: InternalIri,
     resource: ResourceReadyToCreate,
@@ -145,7 +142,7 @@ final case class ResourcesRepoLive(triplestore: TriplestoreService)(implicit val
     .listProperties()
     .asScala
     .map { stmt =>
-      val p = PropertyIri.unsafeFrom(stmt.getPredicate.toString.toSmartIri)
+      val p = PropertyIri.unsafeFrom(stmt.getPredicate.toString)
       val v = ResourceIri.unsafeFrom(stmt.getObject.toString)
       (p, v)
     }
@@ -156,7 +153,7 @@ final case class ResourcesRepoLive(triplestore: TriplestoreService)(implicit val
     .listProperties()
     .asScala
     .map { stmt =>
-      val p = PropertyIri.unsafeFrom(stmt.getPredicate.toString.toSmartIri)
+      val p = PropertyIri.unsafeFrom(stmt.getPredicate.toString)
       val v = ValueIri.unsafeFrom(stmt.getObject.toString)
       (p, v)
     }
@@ -172,7 +169,7 @@ final case class ResourcesRepoLive(triplestore: TriplestoreService)(implicit val
     val row                    = result.getFirstRowOrThrow
     val isDeleted              = row.getRequired("isDeleted", s => Right(s.toBoolean))
     val label                  = row.getRequired("label")
-    val resourceClassIri       = row.getRequired("clazz", s => ResourceClassIri.from(s.toSmartIri))
+    val resourceClassIri       = row.getRequired("clazz", s => ClassIri.from(s))
     val hasStandoffLinkTo      = row.get("hasStandoffLinkTo", s => ResourceIri.from(s))
     val hasStandoffLinkToValue = row.get("hasStandoffLinkToValue", s => ValueIri.from(s))
     val attachedToUser         = row.getRequired("attachedToUser", UserIri.from)
@@ -218,9 +215,9 @@ final case class ResourcesRepoLive(triplestore: TriplestoreService)(implicit val
   }
 
   def countByResourceClasses(
-    classIris: List[ResourceClassIri],
+    classIris: List[ClassIri],
     project: KnoraProject,
-  ): Task[Map[ResourceClassIri, Int]] =
+  ): Task[Map[ClassIri, Int]] =
     if (classIris.isEmpty) ZIO.succeed(Map.empty)
     else
       val graph = ProjectService.projectDataNamedGraphV2(project)

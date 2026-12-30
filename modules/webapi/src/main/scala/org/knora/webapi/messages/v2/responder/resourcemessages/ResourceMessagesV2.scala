@@ -10,6 +10,7 @@ import zio.ZIO
 
 import java.time.Instant
 import java.util.UUID
+import scala.language.strictEquality
 
 import dsp.errors.*
 import dsp.valueobjects.UuidUtil
@@ -17,7 +18,6 @@ import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.OntologyConstants.*
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
@@ -30,10 +30,15 @@ import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.api.v2.VersionDate
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.service.ArkUrls
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.ontology.domain.service.OntologyPrefixes
 
 /**
  * Represents a IIIF manifest for the images that are `knora-base:isPartOf` the specified
@@ -218,22 +223,6 @@ case class TEIBody(bodyInfo: TextValueContentV2, teiMapping: MappingXMLtoStandof
 }
 
 /**
- * Represents a Knora resource. Any implementation of `ResourceV2` is API operation specific.
- */
-sealed trait ResourceV2 {
-
-  /**
-   * The IRI of the resource class.
-   */
-  def resourceClassIri: SmartIri
-
-  /**
-   * The resource's `rdfs:label`.
-   */
-  def label: String
-}
-
-/**
  * Represents a Knora resource when being read back from the triplestore.
  *
  * @param resourceIri          the IRI of the resource.
@@ -253,78 +242,51 @@ sealed trait ResourceV2 {
 case class ReadResourceV2(
   resourceIri: ResourceIri,
   label: String,
-  resourceClassIri: SmartIri,
+  resourceClassIri: ClassIri,
   attachedToUser: IRI,
   projectADM: Project,
   permissions: String,
   userPermission: Permission.ObjectAccess,
-  values: Map[SmartIri, Seq[ReadValueV2]],
+  values: Map[PropertyIri, Seq[ReadValueV2]],
   creationDate: Instant,
   lastModificationDate: Option[Instant],
   versionDate: Option[Instant],
   deletionInfo: Option[DeletionInfo],
   resourceAuthorship: Seq[Authorship] = Seq.empty,
-) extends ResourceV2
-    with KnoraReadV2[ReadResourceV2] {
+) {
 
-  def findValues(propertyIri: PropertyIri): Seq[ReadValueV2] =
-    values.map { case (iri, vs) => iri.toInternalSchema -> vs }
-      .getOrElse(propertyIri.toInternalSchema, Seq.empty)
+  def findValues(propertyIri: PropertyIri): Seq[ReadValueV2] = values.getOrElse(propertyIri, Seq.empty)
 
   def findLinkValues(propertyIri: PropertyIri): Seq[ReadLinkValueV2] =
     findValues(propertyIri).collect { case value: ReadLinkValueV2 => value }
-
-  override def toOntologySchema(targetSchema: ApiV2Schema): ReadResourceV2 =
-    copy(
-      resourceClassIri = resourceClassIri.toOntologySchema(targetSchema),
-      values = values.map { case (propertyIri, readValues) =>
-        val propertyIriInTargetSchema = propertyIri.toOntologySchema(targetSchema)
-
-        // In the simple schema, use link properties instead of link value properties.
-        val adaptedPropertyIri = if (targetSchema == ApiV2Simple) {
-          // If all the property's values are link values, it's a link value property.
-          val isLinkProp = readValues.forall { readValue =>
-            readValue.valueContent match {
-              case _: LinkValueContentV2 => true
-              case _                     => false
-            }
-          }
-
-          // If it's a link value property, use the corresponding link property.
-          if (isLinkProp) {
-            propertyIriInTargetSchema.fromLinkValuePropToLinkProp
-          } else {
-            propertyIriInTargetSchema
-          }
-        } else {
-          propertyIriInTargetSchema
-        }
-
-        adaptedPropertyIri -> readValues.map(_.toOntologySchema(targetSchema))
-      },
-    )
 
   def toJsonLD(
     targetSchema: ApiV2Schema,
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDObject = {
-    if (!resourceClassIri.getOntologySchema.contains(targetSchema)) {
-      throw DataConversionException(s"ReadClassInfoV2 for resource $resourceIri is not in schema $targetSchema")
+    val converter = DefinitionIriConverter.of(appConfig)
+
+    def writtenProperty(propertyIri: PropertyIri, readValues: Seq[ReadValueV2]): PropertyIri = {
+      def hasOnlyLinks = readValues.forall(_.valueContent match {
+        case _: LinkValueContentV2 => true
+        case _                     => false
+      })
+      if (targetSchema == ApiV2Simple && hasOnlyLinks)
+        propertyIri.toLinkProperty.fold(msg => throw DataConversionException(msg), identity)
+      else propertyIri
     }
 
-    val propertiesAndValuesAsJsonLD: Map[IRI, JsonLDArray] = values.map {
-      case (propIri: SmartIri, readValues: Seq[ReadValueV2]) =>
-        val valuesAsJsonLD: Seq[JsonLDValue] = readValues.map { readValue =>
-          readValue.toJsonLD(
-            targetSchema = targetSchema,
-            projectADM = projectADM,
-            appConfig = appConfig,
-            schemaOptions = schemaOptions,
-          )
-        }
-
-        propIri.toString -> JsonLDArray(valuesAsJsonLD)
+    val propertiesAndValuesAsJsonLD: Map[IRI, JsonLDArray] = values.map { case (propertyIri, readValues) =>
+      val valuesAsJsonLD: Seq[JsonLDValue] = readValues.map(
+        _.toJsonLD(
+          targetSchema = targetSchema,
+          projectADM = projectADM,
+          appConfig = appConfig,
+          schemaOptions = schemaOptions,
+        ),
+      )
+      converter.write(writtenProperty(propertyIri, readValues), targetSchema).value -> JsonLDArray(valuesAsJsonLD)
     }
 
     val metadataForComplexSchema: Map[IRI, JsonLDValue] = if (targetSchema == ApiV2Complex) {
@@ -408,7 +370,7 @@ case class ReadResourceV2(
     JsonLDObject(
       Map(
         JsonLDKeywords.ID   -> JsonLDString(resourceIri.value),
-        JsonLDKeywords.TYPE -> JsonLDString(resourceClassIri.toString),
+        JsonLDKeywords.TYPE -> JsonLDString(converter.write(resourceClassIri, targetSchema).value),
         Rdfs.Label          -> JsonLDString(label),
       ) ++ propertiesAndValuesAsJsonLD ++ metadataForComplexSchema + arkUrlAsJsonLD + versionArkUrlAsJsonLD,
     )
@@ -432,7 +394,7 @@ case class ReadResourceV2(
         ReadResourceV2(
           resourceIri = this.resourceIri,
           label = "Deleted Resource",
-          resourceClassIri = SmartIris.KnoraBase.DeletedResource,
+          resourceClassIri = KnownIris.KnoraBase.DeletedResource,
           attachedToUser = this.attachedToUser,
           projectADM = this.projectADM,
           permissions = this.permissions,
@@ -454,12 +416,12 @@ case class ReadResourceV2(
    */
   def withDeletedValues(versionDate: Option[VersionDate] = None): ReadResourceV2 =
     this.copy(
-      values = this.values.toList.flatMap { case (iri: SmartIri, valueSequence: Seq[ReadValueV2]) =>
+      values = this.values.toList.flatMap { case (iri, valueSequence) =>
         valueSequence.map(value =>
           value.deletionInfo match {
             case Some(DeletionInfo(deletedDate, _))
                 if deletedDate.isBefore(versionDate.map(_.value).getOrElse(Instant.now)) =>
-              (SmartIris.KnoraBase.DeletedValue, value.asDeletedValue())
+              (ReadResourceV2.DeletedValues, value.asDeletedValue())
             case _ => (iri, value)
           },
         )
@@ -474,16 +436,12 @@ case class ReadResourceV2(
       .map(_ => asDeletedResource(versionDate))
       .getOrElse(if (showDeletedValues) this else withDeletedValues(versionDate))
 
-  def isRegionOfValueReferredIri: Option[ResourceIri] = {
-    val isRegionOfValue = PropertyIri.unsafeFrom(SmartIris.KnoraBase.IsRegionOfValue)
+  def isRegionOfValueReferredIri: Option[ResourceIri] =
+    findLinkValues(KnownIris.KnoraBase.IsRegionOfValue).map(_.valueContent.referredResourceIri).headOption
+}
 
-    values
-      .get(isRegionOfValue.smartIri)
-      .toList
-      .flatten
-      .collect { case rlv: ReadLinkValueV2 => rlv.valueContent.referredResourceIri }
-      .headOption
-  }
+object ReadResourceV2 {
+  private val DeletedValues: PropertyIri = PropertyIri.unsafeFrom(KnoraBase.DeletedValue)
 }
 
 /**
@@ -524,7 +482,7 @@ case class CreateResourceV2(
   permissions: Option[String] = None,
   creationDate: Option[Instant] = None,
   resourceAuthorship: Seq[Authorship] = Seq.empty,
-) extends ResourceV2 {
+) {
   lazy val flatValues: Iterable[CreateValueInNewResourceV2] = values.values.flatten
 
   /**
@@ -537,11 +495,7 @@ case class CreateResourceV2(
     copy(
       resourceClassIri = resourceClassIri.toOntologySchema(targetSchema),
       values = values.map { case (propertyIri, valuesToCreate) =>
-        propertyIri.toOntologySchema(targetSchema) -> valuesToCreate.map { valueToCreate =>
-          valueToCreate.copy(
-            valueContent = valueToCreate.valueContent.toOntologySchema(targetSchema),
-          )
-        }
+        propertyIri.toOntologySchema(targetSchema) -> valuesToCreate
       },
     )
 }
@@ -779,13 +733,7 @@ case class ReadResourcesSequenceV2(
   hiddenResourceIris: Set[ResourceIri] = Set.empty,
   mayHaveMoreResults: Boolean = false,
 ) extends KnoraJsonLDResponseV2
-    with KnoraReadV2[ReadResourcesSequenceV2]
     with UpdateResultInProject { self =>
-
-  override def toOntologySchema(targetSchema: ApiV2Schema): ReadResourcesSequenceV2 =
-    copy(
-      resources = resources.map(_.toOntologySchema(targetSchema)),
-    )
 
   def ++(that: ReadResourcesSequenceV2): ReadResourcesSequenceV2 =
     ReadResourcesSequenceV2(
@@ -794,21 +742,17 @@ case class ReadResourcesSequenceV2(
       this.mayHaveMoreResults || that.mayHaveMoreResults,
     )
 
-  private def getOntologiesFromResource(resource: ReadResourceV2): Set[SmartIri] = {
-    val propertyIriOntologies: Set[SmartIri] = resource.values.keySet.map(_.getOntologyFromEntity)
-
-    val valueOntologies: Set[SmartIri] = resource.values.values.flatten.collect {
-      case readLinkValueV2: ReadLinkValueV2 =>
-        readLinkValueV2.valueContent.nestedResource.map(nested => getOntologiesFromResource(nested))
-    }.flatten.flatten.toSet
-
-    propertyIriOntologies ++ valueOntologies + resource.resourceClassIri.getOntologyFromEntity
+  private def ontologiesOf(resource: ReadResourceV2): Set[OntologyIri] = {
+    val ontologiesOfNested = resource.values.values.flatten.collect { case link: ReadLinkValueV2 =>
+      link.valueContent.nestedResource.map(ontologiesOf)
+    }.flatten.flatten
+    resource.values.keySet.map(_.ontologyIri) ++ ontologiesOfNested + resource.resourceClassIri.ontologyIri
   }
 
-  private def generateJsonLD(
+  override def toJsonLDDocument(
     targetSchema: ApiV2Schema,
     appConfig: AppConfig,
-    schemaOptions: Set[Rendering],
+    schemaOptions: Set[Rendering] = Set.empty,
   ): JsonLDDocument = {
     val resourcesJsonObjects: Seq[JsonLDObject] = resources.map { (resource: ReadResourceV2) =>
       resource.toJsonLD(
@@ -817,13 +761,6 @@ case class ReadResourcesSequenceV2(
         schemaOptions = schemaOptions,
       )
     }
-
-    // Make JSON-LD prefixes for the project-specific ontologies used in the response.
-
-    val projectSpecificOntologiesUsed: Set[SmartIri] = resources.flatMap { resource =>
-      getOntologiesFromResource(resource)
-    }.toSet
-      .filter(!_.isKnoraBuiltInDefinitionIri)
 
     // Make the knora-api prefix for the target schema.
 
@@ -841,7 +778,11 @@ case class ReadResourcesSequenceV2(
         "xsd"                          -> Xsd.XsdPrefixExpansion,
         KnoraApi.KnoraApiOntologyLabel -> knoraApiPrefixExpansion,
       ),
-      knoraOntologiesNeedingPrefixes = projectSpecificOntologiesUsed,
+      ontologyPrefixes = OntologyPrefixes.ofProjectOntologies(
+        resources.flatMap(ontologiesOf).toSet,
+        targetSchema,
+        DefinitionIriConverter.of(appConfig),
+      ),
     )
 
     val mayHaveMoreResultsStatement: Option[(IRI, JsonLDBoolean)] = if (mayHaveMoreResults) {
@@ -864,18 +805,6 @@ case class ReadResourcesSequenceV2(
     JsonLDDocument(body = body, context = context)
 
   }
-
-  override def toJsonLDDocument(
-    targetSchema: ApiV2Schema,
-    appConfig: AppConfig,
-    schemaOptions: Set[Rendering] = Set.empty,
-  ): JsonLDDocument =
-    toOntologySchema(targetSchema)
-      .generateJsonLD(
-        targetSchema = targetSchema,
-        appConfig = appConfig,
-        schemaOptions = schemaOptions,
-      )
 
   /**
    * Checks that a [[ReadResourcesSequenceV2]] contains exactly one resource, and returns that resource.
@@ -962,11 +891,7 @@ object ReadResourcesSequenceV2 {
  * @param resourceLabel    the label of the resource.
  * @param resourceClassIri the IRI of the resource's OWL class.
  */
-case class GraphNodeV2(resourceIri: ResourceIri, resourceClassIri: SmartIri, resourceLabel: String)
-    extends KnoraReadV2[GraphNodeV2] {
-  override def toOntologySchema(targetSchema: ApiV2Schema): GraphNodeV2 =
-    copy(resourceClassIri = resourceClassIri.toOntologySchema(targetSchema))
-}
+case class GraphNodeV2(resourceIri: ResourceIri, resourceClassIri: ClassIri, resourceLabel: String)
 
 /**
  * Represents an edge (i.e. a link) in a resource graph.
@@ -975,11 +900,7 @@ case class GraphNodeV2(resourceIri: ResourceIri, resourceClassIri: SmartIri, res
  * @param propertyIri the link property that links the source to the target.
  * @param target      the resource that is the target of the link.
  */
-case class GraphEdgeV2(source: ResourceIri, propertyIri: SmartIri, target: ResourceIri)
-    extends KnoraReadV2[GraphEdgeV2] {
-  override def toOntologySchema(targetSchema: ApiV2Schema): GraphEdgeV2 =
-    copy(propertyIri = propertyIri.toOntologySchema(targetSchema))
-}
+case class GraphEdgeV2(source: ResourceIri, propertyIri: PropertyIri, target: ResourceIri)
 
 /**
  * Represents a graph of resources.
@@ -987,23 +908,13 @@ case class GraphEdgeV2(source: ResourceIri, propertyIri: SmartIri, target: Resou
  * @param nodes the nodes in the graph.
  * @param edges the edges in the graph.
  */
-case class GraphDataGetResponseV2(nodes: Seq[GraphNodeV2], edges: Seq[GraphEdgeV2], ontologySchema: OntologySchema)
-    extends KnoraJsonLDResponseV2
-    with KnoraReadV2[GraphDataGetResponseV2] {
-  private def generateJsonLD(targetSchema: ApiV2Schema): JsonLDDocument = {
-    val sortedNodesInTargetSchema: Seq[GraphNodeV2] =
-      nodes.map(_.toOntologySchema(targetSchema)).sortBy(_.resourceIri.value)
-    val edgesInTargetSchema: Seq[GraphEdgeV2] = edges.map(_.toOntologySchema(targetSchema))
-
-    // Make JSON-LD prefixes for the project-specific ontologies used in the response.
-
-    val resourceOntologiesUsed: Set[SmartIri] = sortedNodesInTargetSchema
-      .map(_.resourceClassIri.getOntologyFromEntity)
-      .toSet
-      .filter(!_.isKnoraBuiltInDefinitionIri)
-    val propertyOntologiesUsed: Set[SmartIri] =
-      edgesInTargetSchema.map(_.propertyIri.getOntologyFromEntity).toSet.filter(!_.isKnoraBuiltInDefinitionIri)
-    val projectSpecificOntologiesUsed = resourceOntologiesUsed ++ propertyOntologiesUsed
+case class GraphDataGetResponseV2(nodes: Seq[GraphNodeV2], edges: Seq[GraphEdgeV2]) extends KnoraJsonLDResponseV2 {
+  override def toJsonLDDocument(
+    targetSchema: ApiV2Schema,
+    appConfig: AppConfig,
+    schemaOptions: Set[Rendering],
+  ): JsonLDDocument = {
+    val converter = DefinitionIriConverter.of(appConfig)
 
     // Make the knora-api prefix for the target schema.
 
@@ -1021,18 +932,22 @@ case class GraphDataGetResponseV2(nodes: Seq[GraphNodeV2], edges: Seq[GraphEdgeV
         "xsd"                          -> Xsd.XsdPrefixExpansion,
         KnoraApi.KnoraApiOntologyLabel -> knoraApiPrefixExpansion,
       ),
-      knoraOntologiesNeedingPrefixes = projectSpecificOntologiesUsed,
+      ontologyPrefixes = OntologyPrefixes.ofProjectOntologies(
+        nodes.map(_.resourceClassIri.ontologyIri).toSet ++ edges.map(_.propertyIri.ontologyIri),
+        targetSchema,
+        converter,
+      ),
     )
 
     // Group the edges by source IRI and add them to the nodes.
 
-    val groupedEdges: Map[ResourceIri, Seq[GraphEdgeV2]] = edgesInTargetSchema.groupBy(_.source)
+    val groupedEdges: Map[ResourceIri, Seq[GraphEdgeV2]] = edges.groupBy(_.source)
 
-    val nodesWithEdges: Seq[JsonLDObject] = sortedNodesInTargetSchema.map { (node: GraphNodeV2) =>
+    val nodesWithEdges: Seq[JsonLDObject] = nodes.sortBy(_.resourceIri.value).map { node =>
       // Convert the node to JSON-LD.
       val jsonLDNodeMap = Map(
         JsonLDKeywords.ID   -> JsonLDString(node.resourceIri.value),
-        JsonLDKeywords.TYPE -> JsonLDString(node.resourceClassIri.toString),
+        JsonLDKeywords.TYPE -> JsonLDString(converter.write(node.resourceClassIri, targetSchema).value),
         Rdfs.Label          -> JsonLDString(node.resourceLabel),
       )
 
@@ -1041,16 +956,16 @@ case class GraphDataGetResponseV2(nodes: Seq[GraphNodeV2], edges: Seq[GraphEdgeV
         case Some(nodeEdges: Seq[GraphEdgeV2]) =>
           // Yes. Convert them to JSON-LD and add them to the node.
 
-          val nodeEdgesGroupedAndSortedByProperty: Vector[(SmartIri, Seq[GraphEdgeV2])] =
-            nodeEdges.groupBy(_.propertyIri).toVector.sortBy(_._1)
-
-          val jsonLDNodeEdges: Map[IRI, JsonLDArray] = nodeEdgesGroupedAndSortedByProperty.map {
-            case (propertyIri: SmartIri, propertyEdges: Seq[GraphEdgeV2]) =>
-              val sortedPropertyEdges = propertyEdges.sortBy(_.target.value)
-              propertyIri.toString -> JsonLDArray(
-                sortedPropertyEdges.map(propertyEdge => JsonLDUtil.iriToJsonLDObject(propertyEdge.target.value)),
+          val jsonLDNodeEdges: Map[IRI, JsonLDArray] = nodeEdges
+            .groupBy(edge => converter.write(edge.propertyIri, targetSchema).value)
+            .toVector
+            .sortBy(_._1)
+            .map { case (propertyIri, propertyEdges) =>
+              propertyIri -> JsonLDArray(
+                propertyEdges.map(_.target.value).sorted.map(JsonLDUtil.iriToJsonLDObject),
               )
-          }.toMap
+            }
+            .toMap
 
           messages.util.rdf.JsonLDObject(jsonLDNodeMap ++ jsonLDNodeEdges)
 
@@ -1067,19 +982,6 @@ case class GraphDataGetResponseV2(nodes: Seq[GraphNodeV2], edges: Seq[GraphEdgeV
     JsonLDDocument(body = body, context = context)
   }
 
-  override def toJsonLDDocument(
-    targetSchema: ApiV2Schema,
-    appConfig: AppConfig,
-    schemaOptions: Set[Rendering],
-  ): JsonLDDocument =
-    toOntologySchema(targetSchema).generateJsonLD(targetSchema)
-
-  override def toOntologySchema(targetSchema: ApiV2Schema): GraphDataGetResponseV2 =
-    GraphDataGetResponseV2(
-      nodes = nodes.map(_.toOntologySchema(targetSchema)),
-      edges = edges.map(_.toOntologySchema(targetSchema)),
-      ontologySchema = targetSchema,
-    )
 }
 
 /**
@@ -1114,9 +1016,9 @@ abstract class ResourceOrValueEventBody
  */
 case class ResourceEventBody(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
+  resourceClassIri: ClassIri,
   label: Option[String] = None,
-  values: Map[SmartIri, Seq[ValueContentV2]] = Map.empty[SmartIri, Seq[ValueContentV2]],
+  values: Map[PropertyIri, Seq[ValueContentV2]] = Map.empty,
   permissions: Option[String] = None,
   lastModificationDate: Option[Instant] = None,
   creationDate: Option[Instant] = None,
@@ -1129,20 +1031,18 @@ case class ResourceEventBody(
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDObject = {
-    val propertiesAndValuesAsJsonLD: Map[IRI, JsonLDArray] = values.map {
-      case (propIri: SmartIri, valueContents: Seq[ValueContentV2]) =>
-        val valueContentsAsJsonLD: Seq[JsonLDValue] = valueContents.map { content =>
-          content
-            .toOntologySchema(targetSchema)
-            .toJsonLDValue(
-              targetSchema = targetSchema,
-              projectADM = projectADM,
-              appConfig = appConfig,
-              schemaOptions = schemaOptions,
-            )
-        }
+    val propertiesAndValuesAsJsonLD: Map[IRI, JsonLDArray] = values.map { case (propIri, valueContents) =>
+      val valueContentsAsJsonLD: Seq[JsonLDValue] = valueContents.map { content =>
+        content
+          .toJsonLDValue(
+            targetSchema = targetSchema,
+            projectADM = projectADM,
+            appConfig = appConfig,
+            schemaOptions = schemaOptions,
+          )
+      }
 
-        propIri.toString -> JsonLDArray(valueContentsAsJsonLD)
+      propIri.toString -> JsonLDArray(valueContentsAsJsonLD)
     }
 
     val resourceLabel: Option[(IRI, JsonLDString)] = label.map { resourceLabel =>
@@ -1192,7 +1092,7 @@ case class ResourceEventBody(
  */
 case class ResourceMetadataEventBody(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
+  resourceClassIri: ClassIri,
   lastModificationDate: Instant,
   newModificationDate: Instant,
 ) extends ResourceOrValueEventBody {
@@ -1233,11 +1133,11 @@ case class ResourceMetadataEventBody(
  */
 case class ValueEventBody(
   resourceIri: ResourceIri,
-  resourceClassIri: SmartIri,
+  resourceClassIri: ClassIri,
   projectADM: Project,
-  propertyIri: SmartIri,
+  propertyIri: PropertyIri,
   valueIri: ValueIri,
-  valueTypeIri: SmartIri,
+  valueTypeIri: ClassIri,
   valueContent: Option[ValueContentV2] = None,
   valueUUID: Option[UUID] = None,
   valueCreationDate: Option[Instant] = None,
@@ -1254,7 +1154,6 @@ case class ValueEventBody(
   ): JsonLDObject = {
     val contentAsJsonLD: Option[(String, JsonLDValue)] = valueContent.map { content =>
       val contentJsonLD = content
-        .toOntologySchema(targetSchema)
         .toJsonLDValue(
           targetSchema = targetSchema,
           projectADM = projectADM,

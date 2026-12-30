@@ -5,10 +5,12 @@
 
 package org.knora.webapi.slice.resources.repo.service
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
@@ -103,9 +105,9 @@ private[service] object ResourceQueries {
   }
 
   /** Count the project's undeleted instances of a single resource class, bound to `?count`. */
-  def countByResourceClass(classIri: ResourceClassIri, projectDataGraph: InternalIri): Select = {
+  def countByResourceClass(classIri: ClassIri, projectDataGraph: InternalIri): Select = {
     val graph = Iri.unsafeFrom(projectDataGraph.value)
-    val clazz = Iri.unsafeFrom(classIri.toInternalSchema.toIri)
+    val clazz = Iri.unsafeFrom(classIri.value)
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |

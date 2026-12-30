@@ -16,14 +16,10 @@ import dsp.errors.ForbiddenException
 import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.ApiV2Schema
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.Rendering
 import org.knora.webapi.StandoffSelection
 import org.knora.webapi.config.KnoraApi
 import org.knora.webapi.config.ShutdownConfig
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
 import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
@@ -39,17 +35,16 @@ import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.api.admin.model.Project
 import org.knora.webapi.slice.api.v2.VersionDate
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.fair.ports.FairFileKind
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class FairResourcesLiveSpec extends ZIOSpecDefault {
-
-  private given sf: StringFormatter = TestStringFormatter.instance
 
   private val api =
     KnoraApi("0.0.0.0", 3333, "https", "api.example.org", 443, 3333, ShutdownConfig(10.seconds, 5.seconds))
@@ -68,18 +63,15 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
       deletionInfo = None,
     )
 
-  // Keys are as an ApiV2Complex read returns them.
-  private def complex(internal: String): String = sf.toSmartIri(internal).toComplexSchema.toString
-  private val descriptionKey                    = complex("http://www.knora.org/ontology/0803/incunabula#description")
-  private val otherKey                          = complex("http://www.knora.org/ontology/0803/incunabula#other")
-  private val bookClass                         = complex("http://www.knora.org/ontology/0803/incunabula#book")
-  private val descriptionProperty               =
-    PropertyIri.unsafeFrom(sf.toSmartIri("http://www.knora.org/ontology/0803/incunabula#description"))
+  private val descriptionKey = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#description")
+  private val otherKey       = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#other")
+  private val bookClass      = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book")
+  private val converter      = DefinitionIriConverter(api.externalOntologyIriHostAndPort)
 
   private def text(s: String): TextValueContentV2 =
-    TextValueContentV2(InternalSchema, Some(s), TextValueType.UnformattedText)
+    TextValueContentV2(Some(s), TextValueType.UnformattedText)
 
-  private def resource(values: (String, ValueContentV2)*): ReadResourceV2 = {
+  private def resource(values: (PropertyIri, ValueContentV2)*): ReadResourceV2 = {
     val project = Project(
       id = KnoraProject.ProjectIri.unsafeFrom("http://rdfh.ch/projects/Lw3FC39BSzCwvmdOaTyLqQ"),
       shortname = Shortname.unsafeFrom("incunabula"),
@@ -96,12 +88,12 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
     ReadResourceV2(
       resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0803/res"),
       label = "Res",
-      resourceClassIri = sf.toSmartIri(bookClass),
+      resourceClassIri = bookClass,
       attachedToUser = "http://rdfh.ch/users/9XBCrDV3SRa7kS1WwynB4Q",
       projectADM = project,
       permissions = "V knora-admin:UnknownUser",
       userPermission = Permission.ObjectAccess.View,
-      values = values.zipWithIndex.map { case ((key, c), i) => sf.toSmartIri(key) -> Seq(readValue(i, c)) }.toMap,
+      values = values.zipWithIndex.map { case ((key, c), i) => key -> Seq(readValue(i, c)) }.toMap,
       creationDate = Instant.parse("2016-10-17T17:16:04.916Z"),
       lastModificationDate = None,
       versionDate = None,
@@ -121,14 +113,14 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
     test("takes the description and the stored file from a resource with a text and a still image value") {
       val r = resource(
         descriptionKey -> text("A book"),
-        otherKey       -> StillImageFileValueContentV2(InternalSchema, legal, 10, 10),
+        otherKey       -> StillImageFileValueContentV2(legal, 10, 10),
       )
-      val fair = FairResourcesLive.toFairResource(r, Some(descriptionProperty), apiBase)
+      val fair = FairResourcesLive.toFairResource(r, converter, apiBase)
       val file = fair.file.get
       assertTrue(
         fair.description == Some("A book"),
         fair.label == "Res",
-        fair.classIri == complex(bookClass),
+        fair.classIri == "http://api.example.org/ontology/0803/incunabula/v2#book",
         fair.authorship == List("Jane Doe"),
         file.kind == FairFileKind.Stored,
         file.typeOfData == Some("Image"),
@@ -138,8 +130,8 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
       )
     },
     test("carries the legal fields of the file value") {
-      val r    = resource(otherKey -> StillImageFileValueContentV2(InternalSchema, legal, 10, 10))
-      val file = FairResourcesLive.toFairResource(r, None, apiBase).file.get
+      val r    = resource(otherKey -> StillImageFileValueContentV2(legal, 10, 10))
+      val file = FairResourcesLive.toFairResource(r, converter, apiBase).file.get
       assertTrue(
         file.licenseIri == Some(LicenseIri.CC_BY_4_0.value),
         file.authorship == List("Photographer"),
@@ -148,12 +140,11 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
     test("describes an external IIIF image without asset id or original URL") {
       val r = resource(
         otherKey -> StillImageExternalFileValueContentV2(
-          InternalSchema,
           FileValueV2("external", "image/jp2"),
           IiifImageRequestUrl.unsafeFrom("https://iiif.example.org/image.jp2/full/max/0/default.jpg"),
         ),
       )
-      val file = FairResourcesLive.toFairResource(r, None, apiBase).file.get
+      val file = FairResourcesLive.toFairResource(r, converter, apiBase).file.get
       assertTrue(
         file.kind == FairFileKind.ExternalIiif,
         file.assetId.isEmpty,
@@ -164,13 +155,13 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
     test("a blank description is no description") {
       val fair = FairResourcesLive.toFairResource(
         resource(descriptionKey -> text("  \n ")),
-        Some(descriptionProperty),
+        converter,
         apiBase,
       )
       assertTrue(fair.description.isEmpty)
     },
     test("has no file and no description when the resource has neither") {
-      val fair = FairResourcesLive.toFairResource(resource(otherKey -> text("x")), Some(descriptionProperty), apiBase)
+      val fair = FairResourcesLive.toFairResource(resource(otherKey -> text("x")), converter, apiBase)
       assertTrue(fair.file.isEmpty, fair.description.isEmpty)
     },
   )
@@ -189,7 +180,7 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
   ) extends ReadResourcesService {
     def readResourcesSequence(
       resourceIris: Seq[ResourceIri],
-      propertyIri: Option[SmartIri],
+      propertyIri: Option[PropertyIri],
       valueUuid: Option[UUID],
       preview: Boolean,
       targetSchema: ApiV2Schema,
@@ -197,13 +188,13 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
       withDeleted: Boolean,
       standoff: StandoffSelection,
       skipRetrievalChecks: Boolean,
-      standoffTagFilter: Option[SmartIri],
+      standoffTagFilter: Option[ClassIri],
     ): Task[ReadResourcesSequenceV2] =
       calls.update(ReadCall(resourceIris, requestingUser, withDeleted, skipRetrievalChecks) :: _) *> result
 
     def readResourcesSequencePar(
       resourceIris: Seq[ResourceIri],
-      propertyIri: Option[SmartIri],
+      propertyIri: Option[PropertyIri],
       valueUuid: Option[UUID],
       preview: Boolean,
       targetSchema: ApiV2Schema,
@@ -211,12 +202,12 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
       withDeleted: Boolean,
       standoff: StandoffSelection,
       skipRetrievalChecks: Boolean,
-      standoffTagFilter: Option[SmartIri],
+      standoffTagFilter: Option[ClassIri],
     ): Task[ReadResourcesSequenceV2] = ZIO.die(new UnsupportedOperationException)
 
     def getResources(
       resourceIris: Seq[ResourceIri],
-      propertyIri: Option[SmartIri],
+      propertyIri: Option[PropertyIri],
       targetSchema: ApiV2Schema,
       schemaOptions: Set[Rendering],
       requestingUser: User,
@@ -224,7 +215,7 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
 
     def getResourcesWithDeletedResource(
       resourceIris: Seq[ResourceIri],
-      propertyIri: Option[SmartIri],
+      propertyIri: Option[PropertyIri],
       valueUuid: Option[UUID],
       versionDate: Option[VersionDate],
       withDeleted: Boolean,
@@ -254,7 +245,7 @@ class FairResourcesLiveSpec extends ZIOSpecDefault {
       calls <- Ref.make(List.empty[ReadCall])
       live   = FairResourcesLive(
                new StubReadResources(result, calls),
-               IriConverter(sf),
+               converter,
                api,
              )
       iri   = ResourceIri.unsafeFrom("http://rdfh.ch/0803/res")

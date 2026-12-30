@@ -20,8 +20,6 @@ import java.util.UUID
 
 import org.knora.sparqlbuilder.Iri
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.IriLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.IriSubjectV2
@@ -29,6 +27,7 @@ import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.store.triplestoremessages.SubjectV2
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.resourceinfo.domain.IriTestConstants.Biblio
 import org.knora.webapi.store.triplestore.TestDatasetBuilder.datasetLayerFromTurtle
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
@@ -117,15 +116,14 @@ class TriplestoreServiceInMemorySpec extends ZIOSpecDefault {
                |}
                |""".stripMargin
           for {
-            sf       <- ZIO.service[StringFormatter]
             response <-
-              ZIO.serviceWithZIO[TriplestoreService](_.query(Construct(query))).flatMap(_.asExtended(using sf))
+              ZIO.serviceWithZIO[TriplestoreService](_.query(Construct(query))).flatMap(_.literalsBySubject)
           } yield {
             val subject: SubjectV2 = IriSubjectV2(value = "http://anArticle")
             assertTrue(
-              response.statements == Map(
+              response == Map(
                 subject -> Map(
-                  "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri(using sf) -> Seq(
+                  KnownIris.Rdf.Type -> Seq(
                     IriLiteralV2(value = "http://www.knora.org/ontology/0801/biblio#Article"),
                   ),
                 ),

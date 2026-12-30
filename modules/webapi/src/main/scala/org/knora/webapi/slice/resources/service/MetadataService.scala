@@ -9,18 +9,21 @@ import zio.*
 
 import java.time.Instant
 import scala.collection.mutable
+import scala.language.strictEquality
 
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.api.v2.metadata.ResourceMetadataDto
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.IndividualIri
 import org.knora.webapi.slice.common.service.ArkUrls
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
@@ -40,7 +43,7 @@ private[service] object ResourcesMetadataQuery {
    * The class constraint sits outside the GRAPH block, so the graph applies to the resource pattern
    * group only; moving it inside changes what the query matches.
    */
-  def build(projectGraph: InternalIri, classIris: List[ResourceClassIri]): Select = {
+  def build(projectGraph: InternalIri, classIris: List[ClassRef]): Select = {
     val graph = Iri.unsafeFrom(projectGraph.value)
 
     Select(
@@ -49,7 +52,7 @@ private[service] object ResourcesMetadataQuery {
                |
                |SELECT DISTINCT $classIriVar $creationDateVar $creatorIriVar $deleteDateVar $labelVar $lastModificationDateVar $resourceIriVar
                |WHERE {
-               |  ${classIris.map(cls => Iri.unsafeFrom(cls.toInternalSchema.toIri)) match {
+               |  ${classIris.map(cls => Iri.unsafeFrom(cls.value)) match {
           case Nil                => sparql"$classIriVar rdfs:subClassOf* knora-base:Resource ."
           case singleClass :: Nil => sparql"$resourceIriVar a $singleClass ."
           case many               => Fragments.union(many.map(cls => sparql"$resourceIriVar a $cls .")*)
@@ -77,10 +80,11 @@ final case class MetadataService(
   private val projectService: KnoraProjectService,
   private val triplestore: TriplestoreService,
   private val arkUrls: ArkUrls,
-)(implicit val sf: StringFormatter) {
+  private val converter: DefinitionIriConverter,
+) {
   def getResourcesMetadata(
     project: KnoraProject,
-    classIris: List[ResourceClassIri],
+    classIris: List[ClassRef],
   ): Task[Seq[ResourceMetadataDto]] = {
     import ResourcesMetadataQuery.*
 
@@ -90,6 +94,9 @@ final case class MetadataService(
     def throwEx(field: String): Nothing = throw new InconsistentRepositoryDataException(
       s"Resource metadata query for project ${project.shortcode} returned inconsistent data for $field",
     )
+    def writtenUser(iri: String): String =
+      IndividualIri.from(iri).fold(_ => iri, converter.write(_, ApiV2Complex).value)
+    def parsedClass(iri: String): ClassIri = ClassIri.from(iri).getOrElse(throwEx(classIriVar.name))
     for {
       rows <-
         triplestore
@@ -107,20 +114,15 @@ final case class MetadataService(
                   val classIri         =
                     complexClassIris.getOrElseUpdate(
                       internalClassIri,
-                      internalClassIri.toSmartIri.toComplexSchema.toIri,
+                      converter.write(parsedClass(internalClassIri), ApiV2Complex).value,
                     )
                   val resourceIri         = row.rowMap.getOrElse(resourceIriVar.name, throwEx(resourceIriVar.name))
                   val parsedResourceIri   = ResourceIri.unsafeFrom(resourceIri)
                   val arkUrl              = arkUrls.forResource(parsedResourceIri)
                   val arkUrlWithTimestamp = arkUrls.forResource(parsedResourceIri, Some(now))
                   val label               = row.rowMap.getOrElse(labelVar.name, throwEx(labelVar.name))
-                  val creatorIri          =
-                    row.rowMap
-                      .getOrElse(creatorIriVar.name, throwEx(creatorIriVar.name))
-                      .toSmartIri
-                      .toComplexSchema
-                      .toIri
-                  val createdAt =
+                  val creatorIri          = writtenUser(row.rowMap.getOrElse(creatorIriVar.name, throwEx(creatorIriVar.name)))
+                  val createdAt           =
                     row.rowMap.get(creationDateVar.name).map(Instant.parse).getOrElse(throwEx(creationDateVar.name))
                   val deletedAt = row.rowMap.get(deleteDateVar.name).map(Instant.parse)
                   val lastModAt = row.rowMap.get(lastModificationDateVar.name).map(Instant.parse)

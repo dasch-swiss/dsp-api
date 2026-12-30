@@ -14,6 +14,7 @@ import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadLinkValueV2
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 
 /**
@@ -132,18 +133,18 @@ object LinkValueWrites {
       )
 
   private def currentLinkValue(grant: Grant[?], linkProperty: SmartIri, target: ResourceIri) =
-    grant.unfiltered.resource.flatMap(currentLinkValueOf(_, linkProperty.fromLinkPropToLinkValueProp, target))
+    for {
+      resource          <- grant.unfiltered.resource
+      linkValueProperty <- PropertyIri.from(linkProperty.fromLinkPropToLinkValueProp.toString).toOption
+      linkValue         <- currentLinkValueOf(resource, linkValueProperty, target)
+    } yield linkValue
 
-  /** The current, not deleted, `LinkValue` of `linkValueProperty` (internal schema) to `target`, if any. */
   private[access] def currentLinkValueOf(
     resource: ReadResourceV2,
-    linkValueProperty: SmartIri,
+    linkValueProperty: PropertyIri,
     target: ResourceIri,
   ): Option[ReadLinkValueV2] =
-    resource.values
-      .get(linkValueProperty)
-      .flatMap(_.collectFirst {
-        case link: ReadLinkValueV2 if link.valueContent.referredResourceIri == target && link.deletionInfo.isEmpty =>
-          link
-      })
+    resource
+      .findLinkValues(linkValueProperty)
+      .find(link => link.valueContent.referredResourceIri == target && link.deletionInfo.isEmpty)
 }

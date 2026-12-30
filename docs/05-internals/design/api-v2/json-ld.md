@@ -10,48 +10,27 @@ the JSON-LD context also specifies the prefixes that will be used when the
 document is returned to the client. The function `JsonLDUtil.makeContext`
 is a convenient way to construct the JSON-LD context.
 
-Since `toJsonLDDocument` has to return an object that uses the specified
-ontology schema, the recommended design is to separate schema conversion as much
-as possible from JSON-LD generation. As a first step, schema conversion (or at the very
-least, the conversion of Knora type IRIs to the target schema) can be done via an
-implementation of `KnoraReadV2`:
+The message holds definition IRIs as typed IRIs without a schema (`ClassIri`, `PropertyIri`). `toJsonLDDocument` writes
+each of them for the target schema with a `DefinitionIriConverter`, which knows the hostname of the server. The document is
+the only copy in that schema; there is no converted copy of the message. The events of a resource's history are the exception:
+their class and property IRIs are written in the internal form.
 
 ```scala
-/**
-  * A trait for read wrappers that can convert themselves to external schemas.
-  *
-  * @tparam C the type of the read wrapper that extends this trait.
-  */
-trait KnoraReadV2[C <: KnoraReadV2[C]] {
-    this: C =>
-    def toOntologySchema(targetSchema: ApiV2Schema): C
+override def toJsonLDDocument(
+  targetSchema: ApiV2Schema,
+  appConfig: AppConfig,
+  schemaOptions: Set[Rendering],
+): JsonLDDocument = {
+  val converter = DefinitionIriConverter.of(appConfig)
+  val body      = JsonLDObject(
+    Map(JsonLDKeywords.TYPE -> JsonLDString(converter.write(resourceClassIri, targetSchema).value)),
+  )
+  val context = JsonLDUtil.makeContext(
+    fixedPrefixes = Map("rdfs" -> Rdfs.RdfsPrefixExpansion),
+    ontologyPrefixes = OntologyPrefixes.ofProjectOntologies(Set(resourceClassIri.ontologyIri), targetSchema, converter),
+  )
+  JsonLDDocument(body = body, context = context)
 }
-```
-
-This means that the response message class has the method `toOntologySchema`, which returns
-a copy of the same message, with Knora type IRIs (and perhaps other content) adjusted
-for the target schema. (See [Smart IRIs](smart-iris.md) on how to convert Knora
-type IRIs to the target schema.)
-
-The response message class could then have a private method called `generateJsonLD`, which
-generates a `JsonLDDocument` that has the correct structure for the target schema, like
-this:
-
-````scala
-private def generateJsonLD(targetSchema: ApiV2Schema, settings: KnoraSettingsImpl, schemaOptions: Set[SchemaOption]): JsonLDDocument
-````
-
-This way, the implementation of `toJsonLDDocument` can call `toOntologySchema`,
-then construct a `JsonLDDocument` from the resulting object. For example:
-
-```scala
-    override def toJsonLDDocument(targetSchema: ApiV2Schema, settings: KnoraSettingsImpl, schemaOptions: Set[SchemaOption] = Set.empty): JsonLDDocument = {
-        toOntologySchema(targetSchema).generateJsonLD(
-            targetSchema = targetSchema,
-            settings = settings,
-            schemaOptions = schemaOptions
-        )
-    }
 ```
 
 ## Selecting the Response Schema

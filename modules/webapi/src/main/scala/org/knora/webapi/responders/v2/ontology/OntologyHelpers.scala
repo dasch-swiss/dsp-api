@@ -17,10 +17,9 @@ import dsp.constants.SalsahGui
 import dsp.errors.*
 import org.knora.webapi.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.store.triplestoremessages.*
+import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse.LiteralsBySubject
 import org.knora.webapi.messages.util.rdf.SparqlSelectResult
 import org.knora.webapi.messages.util.rdf.VariableResultsRow
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
@@ -450,12 +449,10 @@ object OntologyHelpers {
    */
   def constructResponseToClassDefinition(
     classIri: ClassIri,
-    constructResponse: SparqlExtendedConstructResponse,
+    constructResponse: LiteralsBySubject,
   ): ClassDefinition = {
-    val statements = constructResponse.statements
-
     // Get the statements whose subject is the class.
-    val classDefMap = byProperty(statements(IriSubjectV2(classIri.toString)))
+    val classDefMap = constructResponse(IriSubjectV2(classIri.toString))
 
     // Get the IRIs of the class's base classes.
 
@@ -473,12 +470,10 @@ object OntologyHelpers {
     }.toSet
 
     val directCardinalities: Map[PropertyRef, KnoraCardinalityInfo] = restrictionBlankNodeIDs.map { blankNodeID =>
-      val blankNode = byProperty(
-        statements.getOrElse(
-          BlankNodeSubjectV2(blankNodeID.value),
-          throw InconsistentRepositoryDataException(
-            s"Blank node '${blankNodeID.value}' not found in construct query result",
-          ),
+      val blankNode = constructResponse.getOrElse(
+        BlankNodeSubjectV2(blankNodeID.value),
+        throw InconsistentRepositoryDataException(
+          s"Blank node '${blankNodeID.value}' not found in construct query result",
         ),
       )
 
@@ -582,12 +577,9 @@ object OntologyHelpers {
    */
   def constructResponseToClassDefinitions(
     classIris: Set[ClassIri],
-    constructResponse: SparqlExtendedConstructResponse,
+    constructResponse: LiteralsBySubject,
   ): Map[ClassIri, ClassDefinition] =
     classIris.map(classIri => classIri -> constructResponseToClassDefinition(classIri, constructResponse)).toMap
-
-  private def byProperty(statements: Map[SmartIri, Seq[LiteralV2]]): Map[PropertyRef, Seq[LiteralV2]] =
-    statements.map((predicateIri, objects) => orInconsistent(PropertyRef.from(predicateIri.toString)) -> objects)
 
   def getEntityIrisFromOntologyGraphs[A <: EntityIri](
     ontologyGraphs: Iterable[OntologyGraph],
@@ -598,11 +590,11 @@ object OntologyHelpers {
 
     ontologyGraphs.map { ontologyGraph =>
       val entityIrisInGraph: Set[A] =
-        ontologyGraph.constructResponse.statements.foldLeft(Set.empty[A]) {
+        ontologyGraph.constructResponse.foldLeft(Set.empty[A]) {
           case (acc, (subjectIri: IriSubjectV2, subjectStatements)) =>
             val subjectTypeLiterals: Seq[IriLiteralV2] = subjectStatements
               .getOrElse(
-                SmartIris.Rdf.Type,
+                KnownIris.Rdf.Type,
                 throw InconsistentRepositoryDataException(s"Subject $subjectIri has no rdf:type"),
               )
               .collect { case iriLiteral: IriLiteralV2 =>
@@ -1232,7 +1224,7 @@ object OntologyHelpers {
    * @param ontologyIri       the ontology IRI, which is also the IRI of the named graph.
    * @param constructResponse the triplestore's response to a CONSTRUCT query that gets the contents of the named graph.
    */
-  case class OntologyGraph(ontologyIri: OntologyIri, constructResponse: SparqlExtendedConstructResponse)
+  case class OntologyGraph(ontologyIri: OntologyIri, constructResponse: LiteralsBySubject)
 
   /**
    * Extracts property definitions from a SPARQL CONSTRUCT response.
@@ -1243,7 +1235,7 @@ object OntologyHelpers {
    */
   def constructResponseToPropertyDefinitions(
     propertyIris: Set[PropertyIri],
-    constructResponse: SparqlExtendedConstructResponse,
+    constructResponse: LiteralsBySubject,
   ): Map[PropertyIri, PropertyDefinition] =
     propertyIris.map { propertyIri =>
       propertyIri -> OntologyHelpers.constructResponseToPropertyDefinition(
@@ -1261,12 +1253,10 @@ object OntologyHelpers {
    */
   def constructResponseToPropertyDefinition(
     propertyIri: PropertyIri,
-    constructResponse: SparqlExtendedConstructResponse,
+    constructResponse: LiteralsBySubject,
   ): PropertyDefinition = {
-    val statements = constructResponse.statements
-
     // Get the statements whose subject is the property.
-    val propertyDefMap = byProperty(statements(IriSubjectV2(propertyIri.toString)))
+    val propertyDefMap = constructResponse(IriSubjectV2(propertyIri.toString))
 
     val subPropertyOf: Set[PropertyRef] = propertyDefMap.get(KnownIris.Rdfs.SubPropertyOf) match {
       case Some(baseProperties) =>
@@ -1358,7 +1348,7 @@ object OntologyHelpers {
    */
   def constructResponseToIndividuals(
     individualIris: Set[IndividualIri],
-    constructResponse: SparqlExtendedConstructResponse,
+    constructResponse: LiteralsBySubject,
   ): Map[IndividualIri, IndividualDefinition] =
     individualIris.map { individualIri =>
       individualIri -> constructResponseToIndividual(
@@ -1376,12 +1366,10 @@ object OntologyHelpers {
    */
   private def constructResponseToIndividual(
     individualIri: IndividualIri,
-    constructResponse: SparqlExtendedConstructResponse,
+    constructResponse: LiteralsBySubject,
   ): IndividualDefinition = {
-    val statements = constructResponse.statements
-
     // Get the statements whose subject is the individual.
-    val individualMap = byProperty(statements(IriSubjectV2(individualIri.toString)))
+    val individualMap = constructResponse(IriSubjectV2(individualIri.toString))
 
     val predicates: Map[PropertyRef, Predicate] =
       OntologyHelpers.getEntityPredicatesFromConstructResponse(individualMap)

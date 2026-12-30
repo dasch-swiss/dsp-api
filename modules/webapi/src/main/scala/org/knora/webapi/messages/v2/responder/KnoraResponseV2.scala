@@ -256,16 +256,6 @@ trait KnoraContentV2[C <: KnoraContentV2[C]] {
 }
 
 /**
- * A trait for read wrappers that can convert themselves to external schemas.
- *
- * @tparam C the type of the read wrapper that extends this trait.
- */
-trait KnoraReadV2[C <: KnoraReadV2[C]] {
-  this: C =>
-  def toOntologySchema(targetSchema: ApiV2Schema): C
-}
-
-/**
  * Allows the successful result of an update operation to indicate which project was updated.
  */
 trait UpdateResultInProject {

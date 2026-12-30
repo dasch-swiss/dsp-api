@@ -9,9 +9,9 @@ import zio.*
 import zio.test.TestResult
 import zio.test.assertCompletes
 
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 object ResourcesResponseCheckerV2 {
 
@@ -53,10 +53,10 @@ object ResourcesResponseCheckerV2 {
 
         // compare the properties
         // convert Map to a sequence of tuples and sort by property Iri)
-        expectedResource.values.toSeq.sortBy(_._1).zip(receivedResource.values.toSeq.sortBy(_._1)).foreach {
+        expectedResource.values.toSeq.sortBy(_._1.value).zip(receivedResource.values.toSeq.sortBy(_._1.value)).foreach {
           case (
-                (expectedPropIri: SmartIri, expectedPropValues: Seq[ReadValueV2]),
-                (receivedPropIri: SmartIri, receivedPropValues: Seq[ReadValueV2]),
+                (expectedPropIri: PropertyIri, expectedPropValues: Seq[ReadValueV2]),
+                (receivedPropIri: PropertyIri, receivedPropValues: Seq[ReadValueV2]),
               ) =>
             assert(expectedPropIri == receivedPropIri)
 

@@ -10,11 +10,9 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
 
 /**
  * Pins the migrated read queries against the SPARQL the RDF4J SparqlBuilder used to render. The
@@ -22,8 +20,6 @@ import org.knora.webapi.slice.common.domain.InternalIri
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class ResourceQueriesSpec extends ZIOSpecDefault {
-
-  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   /** Parse and re-serialise, dropping prefixes, so prefixed names and full IRIs compare equal. */
   private def canonicalQuery(query: String): String = {
@@ -34,8 +30,8 @@ class ResourceQueriesSpec extends ZIOSpecDefault {
 
   private val resourceIri      = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing")
   private val projectDataGraph = InternalIri("http://www.knora.org/data/0001/anything")
-  private val thingClass       = ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
-  private val blueThingClass   = ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#BlueThing")
+  private val thingClass       = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
+  private val blueThingClass   = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#BlueThing")
 
   private val legacyFindValues =
     """CONSTRUCT { <http://rdfh.ch/0001/a-thing> ?valueProperty ?value . }

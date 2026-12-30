@@ -30,6 +30,7 @@ import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.*
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.AtLeastOne
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ExactlyOne
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.ZeroOrOne
@@ -45,7 +46,7 @@ trait StandoffTagUtilV2 {
    * @return a sequence of [[StandoffTagV2]] objects.
    */
   def createStandoffTagsV2FromConstructResults(
-    standoffAssertions: Map[IRI, Map[SmartIri, LiteralV2]],
+    standoffAssertions: Map[IRI, Map[PropertyRef, LiteralV2]],
     requestingUser: User,
   ): Task[Vector[StandoffTagV2]]
 
@@ -76,12 +77,12 @@ final class StandoffTagUtilV2Live(standoffEntityInfoService: StandoffEntityInfoS
    * @return a sequence of [[StandoffTagV2]] objects.
    */
   override def createStandoffTagsV2FromConstructResults(
-    standoffAssertions: Map[IRI, Map[SmartIri, LiteralV2]],
+    standoffAssertions: Map[IRI, Map[PropertyRef, LiteralV2]],
     requestingUser: User,
   ): Task[Vector[StandoffTagV2]] = {
     val unwrappedStandoffAssertions: Map[IRI, Map[IRI, String]] = standoffAssertions.map {
-      case (standoffTagIri, standoffTagAssertions: Map[SmartIri, LiteralV2]) =>
-        standoffTagIri -> standoffTagAssertions.map { case (predicateIri: SmartIri, literal: LiteralV2) =>
+      case (standoffTagIri, standoffTagAssertions: Map[PropertyRef, LiteralV2]) =>
+        standoffTagIri -> standoffTagAssertions.map { case (predicateIri, literal) =>
           predicateIri.toString -> literal.toString
         }
     }

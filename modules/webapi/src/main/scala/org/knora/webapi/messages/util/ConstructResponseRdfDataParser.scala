@@ -7,41 +7,34 @@ package org.knora.webapi.messages.util
 
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.*
-import org.knora.webapi.messages.store.triplestoremessages.SparqlExtendedConstructResponse.ConstructPredicateObjects
+import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse.LiteralsByProperty
+import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse.LiteralsBySubject
 import org.knora.webapi.messages.util.ConstructResponseRdfData.*
 import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyRef
 
-/**
- * Parser phase of `ConstructResponseUtilV2`: turns a [[SparqlExtendedConstructResponse]] into the
- * `ConstructResponseRdfData` tree (resources, their values, nested dependent resources, incoming links).
- *
- * Conversions of repository IRI strings into typed value objects (e.g. [[ResourceIri]]) fail with an
- * [[InconsistentRepositoryDataException]] — a malformed IRI in CONSTRUCT results means the repository
- * is inconsistent, not a client error.
- */
 private[util] object ConstructResponseRdfDataParser {
 
-  private val inferredPredicates = Set(
-    OntologyConstants.KnoraBase.HasValue,
-    OntologyConstants.KnoraBase.IsMainResource,
-  )
+  private val inferredPredicates: Set[PropertyRef] =
+    Set(KnownIris.KnoraBase.HasValue, KnownIris.KnoraBase.IsMainResource)
 
   /**
    * Transient holder for assertions plus the requesting user's permission on the corresponding entity.
    */
   private final case class RdfWithUserPermission(
-    assertions: ConstructPredicateObjects,
+    assertions: LiteralsByProperty,
     maybeUserPermission: Option[Permission.ObjectAccess],
   )
 
@@ -55,25 +48,23 @@ private[util] object ConstructResponseRdfDataParser {
    * are nested inside link values.
    */
   def splitMainResourcesAndValueRdfData(
-    constructQueryResults: SparqlExtendedConstructResponse,
+    constructQueryResults: LiteralsBySubject,
     requestingUser: User,
-  )(implicit
-    stringFormatter: StringFormatter,
   ): IO[InconsistentRepositoryDataException, MainResourcesAndValueRdfData] = {
 
     // Make sure all the subjects are IRIs, because blank nodes are not used in resources.
-    val resultsWithIriSubjects: Statements = constructQueryResults.statements.map {
-      case (iriSubject: IriSubjectV2, statements: ConstructPredicateObjects) => iriSubject.value -> statements
-      case (otherSubject: SubjectV2, _: ConstructPredicateObjects)           =>
+    val resultsWithIriSubjects: Statements = constructQueryResults.map {
+      case (iriSubject: IriSubjectV2, statements: LiteralsByProperty) => iriSubject.value -> statements
+      case (otherSubject: SubjectV2, _: LiteralsByProperty)           =>
         throw InconsistentRepositoryDataException(s"Unexpected subject: $otherSubject")
     }
 
     // Split statements about resources and other statements (value objects and standoff).
     // Resources are identified by the inferred triple "resourceIri a knora-base:Resource".
     val (resourceStatementsRaw: Statements, nonResourceStatements: Statements) = resultsWithIriSubjects.partition {
-      case (_: IRI, assertions: ConstructPredicateObjects) =>
+      case (_: IRI, assertions: LiteralsByProperty) =>
         assertions
-          .getOrElse(SmartIris.Rdf.Type, Seq.empty)
+          .getOrElse(KnownIris.Rdf.Type, Seq.empty)
           .contains(IriLiteralV2(OntologyConstants.KnoraBase.Resource))
     }
 
@@ -85,7 +76,7 @@ private[util] object ConstructResponseRdfDataParser {
                               .map(_.toMap: ResourceStatements)
 
       flatResourcesWithValues: RdfResources =
-        resourceStatements.map { case (resourceIri: ResourceIri, assertions: ConstructPredicateObjects) =>
+        resourceStatements.map { case (resourceIri: ResourceIri, assertions: LiteralsByProperty) =>
           buildResourceWithValueRdfData(
             resourceIri,
             assertions,
@@ -131,16 +122,16 @@ private[util] object ConstructResponseRdfDataParser {
    */
   private def buildResourceWithValueRdfData(
     resourceIri: ResourceIri,
-    assertions: ConstructPredicateObjects,
+    assertions: LiteralsByProperty,
     requestingUser: User,
     nonResourceStatements: Statements,
-  )(implicit stringFormatter: StringFormatter): (ResourceIri, ResourceWithValueRdfData) = {
+  ): (ResourceIri, ResourceWithValueRdfData) = {
     // Drop inferred statements (every resource is a knora-base:Resource, every value property is a
     // sub-property of knora-base:hasValue, every main resource has knora-base:isMainResource true).
-    val assertionsExplicit: ConstructPredicateObjects = assertions.filterNot { case (pred: SmartIri, _) =>
-      inferredPredicates(pred.toString)
-    }.map { case (pred: SmartIri, objs: Seq[LiteralV2]) =>
-      if (pred.toString == OntologyConstants.Rdf.Type) {
+    val assertionsExplicit: LiteralsByProperty = assertions.filterNot { case (pred, _) =>
+      inferredPredicates(pred)
+    }.map { case (pred, objs) =>
+      if (pred == KnownIris.Rdf.Type) {
         pred -> objs.filterNot {
           case IriLiteralV2(OntologyConstants.KnoraBase.Resource) => true
           case _                                                  => false
@@ -150,23 +141,21 @@ private[util] object ConstructResponseRdfDataParser {
       }
     }
 
-    val isMainResource: Boolean = assertions.get(SmartIris.KnoraBase.IsMainResource) match {
+    val isMainResource: Boolean = assertions.get(KnownIris.KnoraBase.IsMainResource) match {
       case Some(Seq(BooleanLiteralV2(value))) => value
       case _                                  => false
     }
 
-    val valueObjectIris: Set[IRI] = assertions.collect {
-      case (pred: SmartIri, objs: Seq[LiteralV2]) if pred.toString == OntologyConstants.KnoraBase.HasValue =>
-        objs.map {
-          case IriLiteralV2(iri) => iri
-          case other             =>
-            throw InconsistentRepositoryDataException(
-              s"Unexpected object for $resourceIri knora-base:hasValue: $other",
-            )
-        }
-    }.flatten.toSet
+    val valueObjectIris: Set[IRI] = assertions
+      .getOrElse(KnownIris.KnoraBase.HasValue, Seq.empty)
+      .map {
+        case IriLiteralV2(iri) => iri
+        case other             =>
+          throw InconsistentRepositoryDataException(s"Unexpected object for $resourceIri knora-base:hasValue: $other")
+      }
+      .toSet
 
-    val valuePropertyToObjectIris: Map[SmartIri, Seq[IRI]] =
+    val valuePropertyToObjectIris: Map[PropertyIri, Seq[IRI]] =
       mapPropertyIrisToValueIris(assertionsExplicit, valueObjectIris)
 
     val valuePropertyToValueObject: RdfPropertyValues = makeRdfPropertyValuesForResource(
@@ -189,49 +178,36 @@ private[util] object ConstructResponseRdfDataParser {
     )
   }
 
-  private def asStrings(assertions: ConstructPredicateObjects): Seq[(IRI, String)] =
+  private def asStrings(assertions: LiteralsByProperty): Seq[(IRI, String)] =
     assertions.toSeq.flatMap((predicate, objects) => objects.map(predicate.toString -> _.toString))
 
-  /**
-   * Converts a [[ConstructPredicateObjects]] to a map of property IRIs to sequences of value IRIs,
-   * keeping only object IRIs that are known value object IRIs.
-   */
   private def mapPropertyIrisToValueIris(
-    assertionsExplicit: ConstructPredicateObjects,
+    assertionsExplicit: LiteralsByProperty,
     valueObjectIris: Set[IRI],
-  ): Map[SmartIri, Seq[IRI]] =
-    assertionsExplicit.map { case (pred: SmartIri, objs: Seq[LiteralV2]) =>
-      val valueObjIris: Seq[IriLiteralV2] = objs.collect {
-        case iriObj: IriLiteralV2 if valueObjectIris(iriObj.value) => iriObj
-      }
-      pred -> valueObjIris
-    }.filter { case (_: SmartIri, objs: Seq[IriLiteralV2]) =>
-      objs.nonEmpty
-    }.groupBy { case (pred: SmartIri, _: Seq[IriLiteralV2]) =>
-      pred
-    }.map { case (pred: SmartIri, valueAssertions: Map[SmartIri, Seq[IriLiteralV2]]) =>
-      pred -> valueAssertions.values.flatten.map(_.value).toSeq
-    }
+  ): Map[PropertyIri, Seq[IRI]] =
+    assertionsExplicit.collect { case (property: PropertyIri, objs) =>
+      property -> objs.collect { case IriLiteralV2(iri) if valueObjectIris(iri) => iri }
+    }.filter { case (_, valueIris) => valueIris.nonEmpty }
 
   /**
    * Given the assertions that describe a resource and its values, builds an [[RdfPropertyValues]]
    * representing the values, filtered by the requesting user's permissions.
    */
   private def makeRdfPropertyValuesForResource(
-    valuePropertyToObjectIris: Map[SmartIri, Seq[IRI]],
+    valuePropertyToObjectIris: Map[PropertyIri, Seq[IRI]],
     resourceIri: ResourceIri,
     requestingUser: User,
-    assertionsExplicit: ConstructPredicateObjects,
+    assertionsExplicit: LiteralsByProperty,
     nonResourceStatements: Statements,
-  )(implicit stringFormatter: StringFormatter): RdfPropertyValues =
-    valuePropertyToObjectIris.map { case (property: SmartIri, valObjIris: Seq[IRI]) =>
+  ): RdfPropertyValues =
+    valuePropertyToObjectIris.map { case (property, valObjIris) =>
       val rdfWithUserPermissionsForValues: Seq[(IRI, RdfWithUserPermission)] = valObjIris.map { (valObjIri: IRI) =>
-        val valueObjAssertions: ConstructPredicateObjects = nonResourceStatements(valObjIri)
+        val valueObjAssertions: LiteralsByProperty = nonResourceStatements(valObjIri)
 
         // Value objects belong to the parent resource's project; inject the project and compute permissions.
         val resourceProjectLiteral: LiteralV2 = assertionsExplicit
           .getOrElse(
-            SmartIris.KnoraBase.AttachedToProject,
+            KnownIris.KnoraBase.AttachedToProject,
             throw InconsistentRepositoryDataException(s"Resource $resourceIri has no knora-base:attachedToProject"),
           )
           .head
@@ -239,7 +215,7 @@ private[util] object ConstructResponseRdfDataParser {
         val maybeUserPermission = PermissionUtilADM.getUserPermissionFromAssertionsADM(
           entityIri = valObjIri,
           assertions = asStrings(
-            valueObjAssertions + (SmartIris.KnoraBase.AttachedToProject -> Seq(resourceProjectLiteral)),
+            valueObjAssertions + (KnownIris.KnoraBase.AttachedToProject -> Seq(resourceProjectLiteral)),
           ),
           requestingUser = requestingUser,
         )
@@ -254,36 +230,32 @@ private[util] object ConstructResponseRdfDataParser {
         case (valObjIri: IRI, valueRdfWithUserPermission: RdfWithUserPermission) =>
           val valueIri = ValueIri.unsafeFrom(valObjIri)
 
-          val standoffNodeIris: Set[IRI] = valueRdfWithUserPermission.assertions.collect {
-            case (pred: SmartIri, objs: Seq[LiteralV2])
-                if pred.toString == OntologyConstants.KnoraBase.ValueHasStandoff =>
-              objs.map(_.toString)
-          }.flatten.toSet
+          val standoffNodeIris: Set[IRI] = valueRdfWithUserPermission.assertions
+            .getOrElse(KnownIris.KnoraBase.ValueHasStandoff, Seq.empty)
+            .map(_.toString)
+            .toSet
 
           val standoffAssertions: FlatStatements = nonResourceStatements.collect {
-            case (subjIri: IRI, assertions: ConstructPredicateObjects) if standoffNodeIris(subjIri) =>
-              subjIri -> assertions.flatMap { case (pred: SmartIri, objs: Seq[LiteralV2]) =>
-                objs.map(obj => pred -> obj)
-              }
+            case (subjIri: IRI, assertions: LiteralsByProperty) if standoffNodeIris(subjIri) =>
+              subjIri -> assertions.flatMap { case (pred, objs) => objs.map(pred -> _) }
           }
 
           val rdfTypeLiteral: LiteralV2 = valueRdfWithUserPermission.assertions
             .getOrElse(
-              SmartIris.Rdf.Type,
+              KnownIris.Rdf.Type,
               throw InconsistentRepositoryDataException(s"Value $valueIri has no rdf:type"),
             )
             .head
 
-          val valueObjectClass: SmartIri = rdfTypeLiteral
+          val valueObjectClass: ClassIri = rdfTypeLiteral
             .as[IriLiteralV2]()
+            .flatMap(literal => ClassIri.from(literal.value).toOption)
             .getOrElse(
               throw InconsistentRepositoryDataException(s"Unexpected object of $valueIri rdf:type: $rdfTypeLiteral"),
             )
-            .value
-            .toSmartIri
 
           val standoff =
-            if (valueObjectClass.toString == OntologyConstants.KnoraBase.LinkValue) emptyFlatStatements
+            if (valueObjectClass == KnownIris.KnoraBase.LinkValue) emptyFlatStatements
             else standoffAssertions
 
           Some(
@@ -312,12 +284,12 @@ private[util] object ConstructResponseRdfDataParser {
         case (acc: RdfResources, (otherResourceIri: ResourceIri, otherResource: ResourceWithValueRdfData)) =>
           val incomingLinkPropertyAssertions: RdfPropertyValues =
             otherResource.valuePropertyAssertions.foldLeft(emptyRdfPropertyValues) {
-              case (acc: RdfPropertyValues, (prop: SmartIri, otherResourceValues: Seq[ValueRdfData])) =>
+              case (acc: RdfPropertyValues, (prop, otherResourceValues)) =>
                 val incomingLinkValues: Seq[ValueRdfData] = otherResourceValues.foldLeft(Seq.empty[ValueRdfData]) {
                   (acc, value: ValueRdfData) =>
                     if (
-                      value.valueObjectClass.toString == OntologyConstants.KnoraBase.LinkValue && value
-                        .requireIriObject(SmartIris.Rdf.Object) == resourceIri.value
+                      value.valueObjectClass == KnownIris.KnoraBase.LinkValue && value
+                        .requireIriObject(KnownIris.Rdf.Object) == resourceIri.value
                     ) acc :+ value
                     else acc
                 }
@@ -346,7 +318,7 @@ private[util] object ConstructResponseRdfDataParser {
     dependentResourceIrisNotVisible: Set[ResourceIri],
     incomingLinksForResource: Map[ResourceIri, RdfResources],
     alreadyTraversed: Set[ResourceIri] = Set.empty,
-  )(implicit stringFormatter: StringFormatter): IO[InconsistentRepositoryDataException, ResourceWithValueRdfData] = {
+  ): IO[InconsistentRepositoryDataException, ResourceWithValueRdfData] = {
     val resource = visibleResources(resourceIri)
 
     if (depth > 15) ZIO.succeed(resource)
@@ -394,7 +366,7 @@ private[util] object ConstructResponseRdfDataParser {
                       .foreach(incomingLinkAssertions.values.toSeq.flatten) { linkValue =>
                         for {
                           sourceIri <-
-                            asResourceIri(linkValue.requireIriObject(SmartIris.Rdf.Subject))
+                            asResourceIri(linkValue.requireIriObject(KnownIris.Rdf.Subject))
                           source <- nestResources(
                                       depth = depth + 1,
                                       resourceIri = sourceIri,
@@ -409,7 +381,7 @@ private[util] object ConstructResponseRdfDataParser {
                       }
                       .map { incomingLinkValues =>
                         val incomingProps =
-                          SmartIris.KnoraBase.HasIncomingLinkValue -> incomingLinkValues
+                          KnownIris.KnoraBase.HasIncomingLinkValue -> incomingLinkValues
                         resource.copy(
                           valuePropertyAssertions = transformedValuePropertyAssertions + incomingProps,
                         )
@@ -432,11 +404,11 @@ private[util] object ConstructResponseRdfDataParser {
     dependentResourceIrisNotVisible: Set[ResourceIri],
     incomingLinksForResource: Map[ResourceIri, RdfResources],
     alreadyTraversed: Set[ResourceIri],
-  )(implicit stringFormatter: StringFormatter): IO[InconsistentRepositoryDataException, Seq[ValueRdfData]] =
+  ): IO[InconsistentRepositoryDataException, Seq[ValueRdfData]] =
     ZIO.foldLeft(values)(Vector.empty[ValueRdfData]) { (acc, value) =>
-      if (value.valueObjectClass.toString == OntologyConstants.KnoraBase.LinkValue) {
+      if (value.valueObjectClass == KnownIris.KnoraBase.LinkValue) {
         for {
-          dependentResourceIri <- asResourceIri(value.requireIriObject(SmartIris.Rdf.Object))
+          dependentResourceIri <- asResourceIri(value.requireIriObject(KnownIris.Rdf.Object))
           result               <-
             if (alreadyTraversed(dependentResourceIri)) ZIO.succeed(acc :+ value)
             else if (dependentResourceIrisVisible.contains(dependentResourceIri))

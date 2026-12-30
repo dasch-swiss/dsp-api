@@ -5,23 +5,26 @@
 
 package org.knora.webapi.slice.resources.repo
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
 object GetResourcesByClassInProjectPrequery {
 
   def build(
     projectIri: IRI,
-    resourceClassIri: SmartIri,
-    maybeOrderByProperty: Option[SmartIri],
-    maybeOrderByValuePredicate: Option[SmartIri],
+    resourceClassIri: ClassIri,
+    maybeOrderByProperty: Option[PropertyIri],
+    maybeOrderByValuePredicate: Option[PropertyIri],
     offset: Int,
     limit: Int,
   ): Select = {
     val project       = Iri.unsafeFrom(projectIri)
-    val resourceClass = Iri.unsafeFrom(resourceClassIri.toInternalSchema.toIri)
+    val resourceClass = Iri.unsafeFrom(resourceClassIri.value)
 
     // When ordering is requested, the OPTIONAL block binds the resource's lowest value for the
     // order-by property (the inner FILTER NOT EXISTS rules out any smaller one), and the query is
@@ -37,8 +40,8 @@ object GetResourcesByClassInProjectPrequery {
                |    rdf:type $resourceClass .
                |  FILTER NOT EXISTS { ?resource knora-base:isDeleted true . }
                |  ${maybeOrderByProperty.whenSome { orderByProperty =>
-          val orderByProp = Iri.unsafeFrom(orderByProperty.toInternalSchema.toIri)
-          val valuePred   = Iri.unsafeFrom(maybeOrderByValuePredicate.get.toInternalSchema.toIri)
+          val orderByProp = Iri.unsafeFrom(orderByProperty.value)
+          val valuePred   = Iri.unsafeFrom(maybeOrderByValuePredicate.get.value)
           sparql"""|OPTIONAL {
                    |  ?resource $orderByProp ?orderByValue .
                    |  ?orderByValue $valuePred ?orderByValueLiteral .

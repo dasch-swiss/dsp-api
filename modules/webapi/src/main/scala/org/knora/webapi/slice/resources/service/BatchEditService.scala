@@ -25,6 +25,7 @@ import org.knora.webapi.slice.admin.domain.model.Permission
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.ontology.domain.service.SmartIriBridge
 import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
 import org.knora.webapi.slice.resources.domain.BatchEdit
 import org.knora.webapi.slice.resources.domain.BatchEditFailure
@@ -47,6 +48,7 @@ final class BatchEditService(
   readResources: ReadResourcesService,
   resourceUtil: ResourceUtilV2,
   ontologyRepo: SmartIriOntologyRepo,
+  bridge: SmartIriBridge,
 ) {
 
   def apply(user: User, edits: List[BatchEdit]): UIO[List[BatchEditOutcome]] =
@@ -94,7 +96,7 @@ final class BatchEditService(
       _         <- resourcesResponder.updateResourceMetadataV2(
              UpdateResourceMetadataRequestV2(
                resourceIri = e.resource,
-               resourceClassIri = resource.resourceClassIri,
+               resourceClassIri = bridge.toSmartIri(resource.resourceClassIri),
                maybeLastModificationDate = resource.lastModificationDate,
                maybeLabel = Some(e.newLabel),
                requestingUser = user,
@@ -125,15 +127,19 @@ final class BatchEditService(
       ownCreated <- created.get
       _          <- ZIO
              .fail(Rejected(Conflict, "The property is no longer empty."))
-             .when(e.expectEmpty && resource.findValues(e.property).exists(v => !ownCreated.contains(v.valueIri)))
+             .when(e.expectEmpty && valuesOf(resource, e.property).exists(v => !ownCreated.contains(v.valueIri)))
       content  <- newContentForProperty(e.property, e.newValue)
-      response <- valuesResponder.createValueV2(
-                    CreateValueV2(e.resource, resource.resourceClassIri, e.property.smartIri, content),
-                    user,
-                    requestId,
-                  )
+      response <-
+        valuesResponder.createValueV2(
+          CreateValueV2(e.resource, bridge.toSmartIri(resource.resourceClassIri), e.property.smartIri, content),
+          user,
+          requestId,
+        )
       _ <- created.update(_ + response.valueIri)
     } yield response.valueIri
+
+  private def valuesOf(resource: ReadResourceV2, property: PropertyIri): Seq[ReadValueV2] =
+    property.toDefinitionIri.fold(_ => Seq.empty, resource.findValues)
 
   private def updateValue(
     e: BatchEdit.SetValue,
@@ -146,7 +152,7 @@ final class BatchEditService(
       // Before telling whether the version is current, so a caller who may not see the resource learns nothing.
       _       <- resourceUtil.checkResourcePermission(resource, Permission.ObjectAccess.View, user)
       current <- ZIO
-                   .fromOption(resource.findValues(e.property).find(_.valueIri == valueIri))
+                   .fromOption(valuesOf(resource, e.property).find(_.valueIri == valueIri))
                    .orElseFail(Rejected(Conflict, s"The value ${valueIri.value} is no longer the current version."))
       _      <- resourceUtil.checkValuePermission(resource, current, Permission.ObjectAccess.Modify, user)
       stored <- comparable(current.valueContent)
@@ -155,7 +161,13 @@ final class BatchEditService(
            )
       content <- newContent(current.valueContent, e.newValue)
       updated <- valuesResponder.updateValueV2(
-                   UpdateValueContentV2(e.resource, resource.resourceClassIri, e.property.smartIri, valueIri, content),
+                   UpdateValueContentV2(
+                     e.resource,
+                     bridge.toSmartIri(resource.resourceClassIri),
+                     e.property.smartIri,
+                     valueIri,
+                     content,
+                   ),
                    user,
                    requestId,
                  )
@@ -199,10 +211,10 @@ final class BatchEditService(
   }
 
   private def textContent(text: String, comment: Option[String]) =
-    TextValueContentV2(ApiV2Complex, Some(text), TextValueType.UnformattedText, comment = comment)
+    TextValueContentV2(Some(text), TextValueType.UnformattedText, comment = comment)
 
   private def listContent(nodeIri: String, comment: Option[String]) =
-    HierarchicalListValueContentV2(ApiV2Complex, nodeIri, None, comment)
+    HierarchicalListValueContentV2(nodeIri, None, comment)
 
   private def unsupported(valueType: String) =
     Rejected(Invalid, s"Values of type $valueType are not supported; only text and list values are.")

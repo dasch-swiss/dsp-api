@@ -16,7 +16,6 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.SchemaRendering.apiV2SchemaWithOption
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
 import org.knora.webapi.messages.util.search.QueryTraverser
@@ -32,7 +31,6 @@ import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
-import org.knora.webapi.slice.ontology.smartiri.SmartIriEntityInfoService
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.slice.search.FulltextBreadthGuard
 import org.knora.webapi.slice.search.FulltextBreadthGuard.BreadthKey
@@ -104,9 +102,9 @@ class GravsearchFulltextBreadthGuardSpec extends E2EZSpec {
   private val unscopedProbe = SearchFulltextQuery.buildProbe(LuceneQueryString(term), None, None)
 
   // What SearchResponderV2Live needs from the spec environment besides the guard double.
-  private type ResponderDeps = AppConfig & TriplestoreService & ConstructResponseUtilV2 & SmartIriEntityInfoService &
-    QueryTraverser & OntologyInferencer & GravsearchTypeInspectionRunner & InferenceOptimizationService &
-    StringFormatter & DefinitionIriConverter & OntologyRepo & KnoraProjectService & Tracing
+  private type ResponderDeps = AppConfig & TriplestoreService & ConstructResponseUtilV2 & QueryTraverser &
+    OntologyInferencer & GravsearchTypeInspectionRunner & InferenceOptimizationService & DefinitionIriConverter &
+    OntologyRepo & KnoraProjectService & Tracing
 
   private def responderWith(probe: BreadthKey => Task[Long]) =
     for {

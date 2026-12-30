@@ -17,7 +17,7 @@ import org.knora.webapi.slice.common.ApiComplexV2JsonLdRequestParser
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.BaseEndpoints
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 
 final class ResourcesServerEndpoints(resourcesEndpoints: ResourcesEndpoints, restService: ResourcesRestService) {
@@ -47,7 +47,7 @@ final class ResourcesServerEndpoints(resourcesEndpoints: ResourcesEndpoints, res
 object ResourcesServerEndpoints {
 
   type Dependencies = ApiComplexV2JsonLdRequestParser & AuthorizationRestService & BaseEndpoints & GraphRoute &
-    IriConverter & KnoraResponseRenderer & ReadResourcesService & Resources & ResourcesResponderV2 & SearchResponderV2
+    KnoraResponseRenderer & ReadResourcesService & RequestIris & Resources & ResourcesResponderV2 & SearchResponderV2
 
   type Provided = ResourcesServerEndpoints
 

@@ -23,39 +23,10 @@ has the resource IRI and the property IRI, but not the value IRI.
 A read wrapper can be wrapped in another read wrapper; for
 example, a `ReadResourceV2` contains `ReadValueV2` objects.
 
-In general, DSP-API v2 responders deal only with the internal schema.
-(The exception is `OntologyResponderV2`, which can return ontology information
-that exists only in an external schema.) Therefore, a content class needs
-to be able to convert itself from the internal schema to an external schema
-(when it is being used for output) and vice versa (when it is being used for
-input). Each content class class should therefore extend `KnoraContentV2`, and
-thus have a `toOntologySchema` method or converting itself between internal and
-external schemas, in either direction:
+A definition IRI in these classes, such as the class of a `ReadResourceV2`, its properties or the `valueType` of a
+`ValueContentV2`, is a `ClassIri` or a `PropertyIri`. These types have no schema, so a content class has none either, and
+nothing converts what was read from one schema to another. The schema counts only when a message is rendered:
+[JSON-LD](json-ld.md) describes how.
 
-```
-/**
-  * A trait for content classes that can convert themselves between internal and internal schemas.
-  *
-  * @tparam C the type of the content class that extends this trait.
-  */
-trait KnoraContentV2[C <: KnoraContentV2[C]] {
-    this: C =>
-    def toOntologySchema(targetSchema: OntologySchema): C
-}
-```
-
-Since read wrappers are used only for output, they need to be able convert
-themselves only from the internal schema to an external schema. Each read wrapper class
-should extend `KnoraReadV2`, and thus have a method for doing this:
-
-```
-/**
-  * A trait for read wrappers that can convert themselves to external schemas.
-  *
-  * @tparam C the type of the read wrapper that extends this trait.
-  */
-trait KnoraReadV2[C <: KnoraReadV2[C]] {
-    this: C =>
-    def toOntologySchema(targetSchema: ApiV2Schema): C
-}
-```
+The classes for creating and updating resources and values still take class and property IRIs as
+[`SmartIri`](smart-iris.md), except in the value contents. The parser of the requests makes them in the external complex schema.

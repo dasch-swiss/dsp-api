@@ -34,7 +34,7 @@ class ReorderSlotsSpec extends ZIOSpecDefault {
   private val visibleB = intValue("visible-b", "V knora-admin:ProjectMember")
   private val target   = ValuesToReorder(
     resource(Map(hasInteger -> Seq(visibleA, visibleB))),
-    PropertyIri.unsafeFrom(hasInteger),
+    PropertyIri.unsafeFrom(hasInteger.value.toSmartIri),
     Seq(visibleA, visibleB),
   )
   private val (va, vb) = (visibleA.valueIri, visibleB.valueIri)

@@ -50,9 +50,10 @@ object KnoraIris {
   // SmartIris that are part of the API v2 complex schema.
 
   final case class PropertyIri private (smartIri: SmartIri) extends KnoraIri {
-    def ontologyIri: OntologyIri                 = OntologyIri.unsafeFrom(smartIri.getOntologyFromEntity)
-    def fromLinkValuePropToLinkProp: PropertyIri = PropertyIri.unsafeFrom(smartIri.fromLinkValuePropToLinkProp)
-    def fromLinkPropToLinkValueProp: PropertyIri = PropertyIri.unsafeFrom(smartIri.fromLinkPropToLinkValueProp)
+    def ontologyIri: OntologyIri                         = OntologyIri.unsafeFrom(smartIri.getOntologyFromEntity)
+    def toDefinitionIri: Either[String, iri.PropertyIri] = iri.PropertyIri.from(toInternalSchema.toString)
+    def fromLinkValuePropToLinkProp: PropertyIri         = PropertyIri.unsafeFrom(smartIri.fromLinkValuePropToLinkProp)
+    def fromLinkPropToLinkValueProp: PropertyIri         = PropertyIri.unsafeFrom(smartIri.fromLinkPropToLinkValueProp)
 
     override def equals(other: Any): Boolean = super.equals(other)
     override def hashCode(): Int             = super.hashCode()

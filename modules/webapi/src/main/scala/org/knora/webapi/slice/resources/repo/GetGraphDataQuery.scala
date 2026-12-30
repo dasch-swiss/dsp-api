@@ -5,9 +5,11 @@
 
 package org.knora.webapi.slice.resources.repo
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.slice.common.iri.PropertyRef
 
 /**
  * Builds SELECT queries to retrieve graph data for resource link traversal.
@@ -55,7 +57,7 @@ object GetGraphDataQuery {
   def buildTraversal(
     startNodeIri: IRI,
     outbound: Boolean,
-    maybeExcludeLinkProperty: Option[SmartIri],
+    maybeExcludeLinkProperty: Option[PropertyRef],
     limit: Int,
   ): String = {
     val startNode = Iri.unsafeFrom(startNodeIri)
@@ -86,7 +88,7 @@ object GetGraphDataQuery {
               |  ?linkProp rdfs:subPropertyOf* knora-base:hasLinkTo .
               |  $linkPattern
               |  ${maybeExcludeLinkProperty.whenSome { excludeProperty =>
-        val excludedProperty = Iri.unsafeFrom(excludeProperty.toIri)
+        val excludedProperty = Iri.unsafeFrom(excludeProperty.value)
         val excludedLink     =
           if (outbound) sparql"$startNode ?excludedProp ?node ."
           else sparql"?node ?excludedProp $startNode ."

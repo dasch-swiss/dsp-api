@@ -39,7 +39,7 @@ object ResourceId extends WithFrom[String, ResourceId] {
 }
 
 final case class ResourceIri private (override val value: String, shortcode: Shortcode, resourceId: ResourceId)
-    extends StableIri
+    extends StableIri derives CanEqual
 
 object ResourceIri extends WithFrom[String, ResourceIri] {
 

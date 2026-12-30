@@ -16,7 +16,6 @@ import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.rdf.*
-import org.knora.webapi.messages.v2.responder.KnoraContentV2
 import org.knora.webapi.messages.v2.responder.KnoraJsonLDResponseV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
@@ -242,7 +241,7 @@ object StandoffProperties {
 /**
  * A trait representing an attribute attached to a standoff tag.
  */
-sealed trait StandoffTagAttributeV2 extends KnoraContentV2[StandoffTagAttributeV2] {
+sealed trait StandoffTagAttributeV2 {
   def standoffPropertyIri: SmartIri
 
   def stringValue: String
@@ -267,9 +266,6 @@ case class StandoffTagIriAttributeV2(standoffPropertyIri: SmartIri, value: IRI, 
 
   def rdfValue: String = s"<$value>"
 
-  override def toOntologySchema(targetSchema: OntologySchema): StandoffTagAttributeV2 =
-    copy(standoffPropertyIri = standoffPropertyIri.toOntologySchema(targetSchema))
-
   override def toJsonLD: (IRI, JsonLDValue) =
     standoffPropertyIri.toString -> JsonLDUtil.iriToJsonLDObject(value)
 }
@@ -285,9 +281,6 @@ case class StandoffTagUriAttributeV2(standoffPropertyIri: SmartIri, value: Strin
   def stringValue: String = value
 
   def rdfValue: String = s""""${stringValue.toString}"^^xsd:anyURI"""
-
-  override def toOntologySchema(targetSchema: OntologySchema): StandoffTagAttributeV2 =
-    copy(standoffPropertyIri = standoffPropertyIri.toOntologySchema(targetSchema))
 
   override def toJsonLD: (IRI, JsonLDValue) =
     standoffPropertyIri.toString -> JsonLDUtil.datatypeValueToJsonLDObject(
@@ -309,9 +302,6 @@ case class StandoffTagInternalReferenceAttributeV2(standoffPropertyIri: SmartIri
 
   def rdfValue: String = s"<$value>"
 
-  override def toOntologySchema(targetSchema: OntologySchema): StandoffTagAttributeV2 =
-    copy(standoffPropertyIri = standoffPropertyIri.toOntologySchema(targetSchema))
-
   override def toJsonLD: (IRI, JsonLDValue) =
     standoffPropertyIri.toString -> JsonLDUtil.iriToJsonLDObject(value)
 }
@@ -327,9 +317,6 @@ case class StandoffTagStringAttributeV2(standoffPropertyIri: SmartIri, value: St
   def stringValue: String = value
 
   def rdfValue: String = s"""\"\"\"$value\"\"\""""
-
-  override def toOntologySchema(targetSchema: OntologySchema): StandoffTagAttributeV2 =
-    copy(standoffPropertyIri = standoffPropertyIri.toOntologySchema(targetSchema))
 
   override def toJsonLD: (IRI, JsonLDValue) =
     standoffPropertyIri.toString -> JsonLDString(value)
@@ -347,9 +334,6 @@ case class StandoffTagIntegerAttributeV2(standoffPropertyIri: SmartIri, value: I
 
   def rdfValue: String = value.toString
 
-  override def toOntologySchema(targetSchema: OntologySchema): StandoffTagAttributeV2 =
-    copy(standoffPropertyIri = standoffPropertyIri.toOntologySchema(targetSchema))
-
   override def toJsonLD: (IRI, JsonLDValue) =
     standoffPropertyIri.toString -> JsonLDInt(value)
 }
@@ -366,9 +350,6 @@ case class StandoffTagDecimalAttributeV2(standoffPropertyIri: SmartIri, value: B
   def stringValue: String = value.toString
 
   def rdfValue: String = s""""${value.toString}"^^xsd:decimal"""
-
-  override def toOntologySchema(targetSchema: OntologySchema): StandoffTagAttributeV2 =
-    copy(standoffPropertyIri = standoffPropertyIri.toOntologySchema(targetSchema))
 
   override def toJsonLD: (IRI, JsonLDValue) =
     standoffPropertyIri.toString -> JsonLDUtil.datatypeValueToJsonLDObject(
@@ -389,9 +370,6 @@ case class StandoffTagBooleanAttributeV2(standoffPropertyIri: SmartIri, value: B
 
   def rdfValue: String = value.toString
 
-  override def toOntologySchema(targetSchema: OntologySchema): StandoffTagAttributeV2 =
-    copy(standoffPropertyIri = standoffPropertyIri.toOntologySchema(targetSchema))
-
   override def toJsonLD: (IRI, JsonLDValue) =
     standoffPropertyIri.toString -> JsonLDBoolean(value)
 }
@@ -407,9 +385,6 @@ case class StandoffTagTimeAttributeV2(standoffPropertyIri: SmartIri, value: Inst
   def stringValue: String = value.toString
 
   def rdfValue: String = s""""${value.toString}"^^xsd:dateTime"""
-
-  override def toOntologySchema(targetSchema: OntologySchema): StandoffTagAttributeV2 =
-    copy(standoffPropertyIri = standoffPropertyIri.toOntologySchema(targetSchema))
 
   override def toJsonLD: (IRI, JsonLDValue) =
     standoffPropertyIri.toString -> JsonLDUtil.datatypeValueToJsonLDObject(
@@ -446,18 +421,7 @@ case class StandoffTagV2(
   startParentIndex: Option[Int] = None,
   endParentIndex: Option[Int] = None,
   attributes: Seq[StandoffTagAttributeV2] = Seq.empty[StandoffTagAttributeV2],
-) extends KnoraContentV2[StandoffTagV2] {
-  override def toOntologySchema(targetSchema: OntologySchema): StandoffTagV2 = {
-    if (targetSchema != ApiV2Complex) {
-      throw AssertionException(s"Standoff is available only in the complex schema")
-    }
-
-    copy(
-      standoffTagClassIri = standoffTagClassIri.toOntologySchema(targetSchema),
-      attributes = attributes.map(_.toOntologySchema(targetSchema)),
-    )
-  }
-
+) {
   def toJsonLDValue(targetSchema: OntologySchema): JsonLDValue = {
     if (targetSchema != ApiV2Complex) {
       throw AssertionException(s"Standoff is available only in the complex schema")
