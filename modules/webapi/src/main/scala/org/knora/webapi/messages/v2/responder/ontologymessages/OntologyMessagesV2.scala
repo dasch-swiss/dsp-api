@@ -185,9 +185,6 @@ case class ReadClassInfoV2(
 
   lazy val allCardinalities: Map[SmartIri, KnoraCardinalityInfo] =
     inheritedCardinalities ++ entityInfoContent.directCardinalities
-
-  lazy val allResourcePropertyCardinalities: Map[SmartIri, KnoraCardinalityInfo] =
-    allCardinalities.filter((propertyIri, _) => knoraResourceProperties.contains(propertyIri))
 }
 
 case class ReadPropertyInfoV2(

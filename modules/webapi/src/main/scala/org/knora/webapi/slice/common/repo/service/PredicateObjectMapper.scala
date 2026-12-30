@@ -7,18 +7,17 @@ package org.knora.webapi.slice.common.repo.service
 
 import zio.*
 
+import scala.language.strictEquality
+
 import dsp.errors.InconsistentRepositoryDataException
-import org.knora.webapi.IRI
 import org.knora.webapi.messages.store.triplestoremessages.LiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.SparqlExtendedConstructResponse.ConstructPredicateObjects
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse.LiteralsByProperty
+import org.knora.webapi.slice.common.iri.PropertyRef
 
 /**
- * The [[PredicateObjectMapper]] is a service which provides methods to extract values from a [[ConstructPredicateObjects]].
- *
- * @param iriConverter A service that maps between internal and external IRIs.
+ * The [[PredicateObjectMapper]] is a service which provides methods to extract values from a [[LiteralsByProperty]].
  */
-final case class PredicateObjectMapper(private val iriConverter: IriConverter) {
+final class PredicateObjectMapper {
 
   /**
    * Returns an optional list of values for the given key.
@@ -29,12 +28,8 @@ final case class PredicateObjectMapper(private val iriConverter: IriConverter) {
    * @return a list of values, [[None]] if key was not present.
    *         Fails if the value could not be cast to the given type.
    */
-  def getListOption[A <: LiteralV2](key: IRI, propertiesMap: ConstructPredicateObjects): Task[Option[List[A]]] =
-    for {
-      smartIri <- iriConverter.asInternalSmartIri(key)
-      props     = propertiesMap.get(smartIri)
-      values   <- ZIO.foreach(props)(ZIO.foreach(_)(cast[A]).map(_.toList))
-    } yield values
+  def getListOption[A <: LiteralV2](key: PropertyRef, propertiesMap: LiteralsByProperty): Task[Option[List[A]]] =
+    ZIO.foreach(propertiesMap.get(key))(ZIO.foreach(_)(cast[A]).map(_.toList))
 
   private def cast[A <: LiteralV2](prop: LiteralV2): Task[A] =
     ZIO.attempt(prop.asInstanceOf[A]).logError(s"Could not cast $prop.")
@@ -48,7 +43,7 @@ final case class PredicateObjectMapper(private val iriConverter: IriConverter) {
    * @tparam A the type of the values.
    * @return a list of values, an empty list if key was not present or no values are defined.
    */
-  def getList[A <: LiteralV2](key: IRI, propertiesMap: ConstructPredicateObjects): Task[List[A]] =
+  def getList[A <: LiteralV2](key: PropertyRef, propertiesMap: LiteralsByProperty): Task[List[A]] =
     getListOption[A](key, propertiesMap).map(_.getOrElse(List.empty[A]))
 
   /**
@@ -60,7 +55,7 @@ final case class PredicateObjectMapper(private val iriConverter: IriConverter) {
    * @tparam A the type of the values.
    * @return a list of values, fails with an [[InconsistentRepositoryDataException]] if key was not present.
    */
-  def getListOrFail[A <: LiteralV2](key: IRI, propertiesMap: ConstructPredicateObjects): Task[List[A]] =
+  def getListOrFail[A <: LiteralV2](key: PropertyRef, propertiesMap: LiteralsByProperty): Task[List[A]] =
     getListOption[A](key, propertiesMap).some
       .orElseFail(InconsistentRepositoryDataException(s"PropertiesMap has no $key defined."))
 
@@ -76,8 +71,8 @@ final case class PredicateObjectMapper(private val iriConverter: IriConverter) {
    *         Fails with an [[InconsistentRepositoryDataException]] if the list of values was empty.
    */
   def getNonEmptyChunkOrFail[A <: LiteralV2](
-    key: IRI,
-    propertiesMap: ConstructPredicateObjects,
+    key: PropertyRef,
+    propertiesMap: LiteralsByProperty,
   ): Task[NonEmptyChunk[A]] =
     getListOption[A](key, propertiesMap).some
       .orElseFail(InconsistentRepositoryDataException(s"PropertiesMap has no $key defined."))
@@ -97,7 +92,7 @@ final case class PredicateObjectMapper(private val iriConverter: IriConverter) {
    * @tparam A the type of the values.
    * @return a single value, [[None]] if key was not present.
    */
-  def getSingleOption[A <: LiteralV2](key: IRI, propertiesMap: ConstructPredicateObjects): Task[Option[A]] =
+  def getSingleOption[A <: LiteralV2](key: PropertyRef, propertiesMap: LiteralsByProperty): Task[Option[A]] =
     getListOption[A](key, propertiesMap).map(_.flatMap(_.headOption))
 
   /**
@@ -109,7 +104,7 @@ final case class PredicateObjectMapper(private val iriConverter: IriConverter) {
    * @tparam A the type of the values.
    * @return a single value, fails with an [[InconsistentRepositoryDataException]] if key was not present.
    */
-  def getSingleOrFail[A <: LiteralV2](key: IRI, propertiesMap: ConstructPredicateObjects): Task[A] =
+  def getSingleOrFail[A <: LiteralV2](key: PropertyRef, propertiesMap: LiteralsByProperty): Task[A] =
     getSingleOption[A](key, propertiesMap)
       .flatMap(ZIO.fromOption(_))
       .orElseFail(InconsistentRepositoryDataException(s"PropertiesMap has no value for $key defined."))
@@ -119,5 +114,5 @@ final case class PredicateObjectMapper(private val iriConverter: IriConverter) {
 }
 
 object PredicateObjectMapper {
-  val layer: URLayer[IriConverter, PredicateObjectMapper] = ZLayer.fromFunction(PredicateObjectMapper.apply)
+  val layer: ULayer[PredicateObjectMapper] = ZLayer.derive[PredicateObjectMapper]
 }

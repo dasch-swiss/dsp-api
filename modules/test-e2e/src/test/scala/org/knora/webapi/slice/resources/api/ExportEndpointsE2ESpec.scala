@@ -82,7 +82,12 @@ class ExportEndpointsE2ESpec extends E2EZSpec with GoldenTest {
             anythingAdminUser,
           )
           .flatMap(_.assert400V3)
-          .map(err => assertTrue(err.message.contains("http://rdfh.ch/0803/4f11adaf")))
+          .map(err =>
+            assertTrue(
+              err.message == "These resources are not resources of class " +
+                "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book: http://rdfh.ch/0803/4f11adaf",
+            ),
+          )
       },
       test("when there are more than the maximum") {
         val tooMany = List.tabulate(ExportRequest.MaxResourceIris + 1)(i => s"http://rdfh.ch/0803/r$i")
@@ -92,5 +97,30 @@ class ExportEndpointsE2ESpec extends E2EZSpec with GoldenTest {
           .map(err => assertTrue(err.message.contains(s"At most ${ExportRequest.MaxResourceIris}")))
       },
     ),
+    suite("postExportResources should reject with 400")(
+      check400("a resource class without a project", "No project shortcode in IRI")(
+        _.copy(resourceClass = "http://schema.org/Thing"),
+      ),
+      check400("an ontology as the resource class", notAnEntity(incunabula))(_.copy(resourceClass = incunabula)),
+      check400("a resource as the resource class", "Couldn't parse IRI: http://rdfh.ch/0803/c5058f3a")(
+        _.copy(resourceClass = "http://rdfh.ch/0803/c5058f3a"),
+      ),
+      check400("an external property", notAnEntity("http://schema.org/name"))(
+        _.copy(selectedProperties = List("http://schema.org/name")),
+      ),
+      check400("an ontology as a property", notAnEntity(incunabula))(_.copy(selectedProperties = List(incunabula))),
+    ),
   )
+
+  private def incunabula = "http://0.0.0.0:3333/ontology/0803/incunabula/v2"
+
+  private def notAnEntity(iri: String) = s"<$iri> is not the IRI of a class or property of dsp-api"
+
+  private def check400(label: String, message: String)(change: ExportRequest => ExportRequest) =
+    test(label) {
+      TestExportApiClient
+        .postExportResources(change(request), anythingAdminUser)
+        .flatMap(_.assert400V3)
+        .map(err => assertTrue(err.message == message))
+    }
 }

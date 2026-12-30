@@ -55,7 +55,6 @@ import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.User
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.iri.ClassIri
@@ -65,7 +64,6 @@ import org.knora.webapi.slice.common.iri.ExternalIri
 import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.common.iri.OntologyOwner
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.SanitizedSpan
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
@@ -293,8 +291,8 @@ trait SearchResponderV2 {
   def fulltextSearchCountV2(
     searchValue: IRI,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
-    limitToStandoffClass: Option[SmartIri],
+    limitToResourceClass: Option[ClassRef],
+    limitToStandoffClass: Option[ClassIri],
   ): Task[ResourceCountV2]
 
   /**
@@ -314,8 +312,8 @@ trait SearchResponderV2 {
     searchValue: IRI,
     offset: Int,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
-    limitToStandoffClass: Option[SmartIri],
+    limitToResourceClass: Option[ClassRef],
+    limitToStandoffClass: Option[ClassIri],
     returnFiles: Boolean,
     schemaAndOptions: SchemaRendering,
     requestingUser: User,
@@ -332,7 +330,7 @@ trait SearchResponderV2 {
   def searchResourcesByLabelCountV2(
     searchValue: String,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
+    limitToResourceClass: Option[ClassRef],
   ): Task[ResourceCountV2]
 
   /**
@@ -350,7 +348,7 @@ trait SearchResponderV2 {
     searchValue: String,
     offset: Int,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
+    limitToResourceClass: Option[ClassRef],
     targetSchema: ApiV2Schema,
     requestingUser: User,
   ): Task[ReadResourcesSequenceV2]
@@ -388,7 +386,6 @@ final class SearchResponderV2Live(
   inferenceOptimizationService: InferenceOptimizationService,
   stringFormatter: StringFormatter,
   override protected val definitionIriConverter: DefinitionIriConverter,
-  iriConverter: IriConverter,
   constructTransformer: ConstructTransformer,
   ontologyRepo: OntologyRepo,
   projectDataGraphs: ProjectDataGraphs,
@@ -650,15 +647,14 @@ final class SearchResponderV2Live(
   override def fulltextSearchCountV2(
     searchValue: IRI,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
-    limitToStandoffClass: Option[SmartIri],
+    limitToResourceClass: Option[ClassRef],
+    limitToStandoffClass: Option[ClassIri],
   ): Task[ResourceCountV2] =
     for {
-      _                    <- ensureIsFulltextSearch(searchValue)
-      _                    <- validateSearchString(searchValue)
-      _                    <- ensureWildcardTermsLongEnough(searchValue)
-      limitToStandoffClass <- ZIO.foreach(limitToStandoffClass)(ensureStandoffClass)
-      count                <-
+      _     <- ensureIsFulltextSearch(searchValue)
+      _     <- validateSearchString(searchValue)
+      _     <- ensureWildcardTermsLongEnough(searchValue)
+      count <-
         SearchResponderV2Live.withSearchScope(
           ontologyRepo,
           projectDataGraphs,
@@ -673,8 +669,8 @@ final class SearchResponderV2Live(
   private def fulltextSearchCount(
     searchValue: IRI,
     dataGraphs: Option[DataGraphs],
-    limitToResourceClass: Option[ResourceClassIri],
-    limitToStandoffClass: Option[SmartIri],
+    limitToResourceClass: Option[ClassRef],
+    limitToStandoffClass: Option[ClassIri],
   ): Task[ResourceCountV2] =
     for {
       countSparql <- SearchFulltextQuery.build(
@@ -720,18 +716,17 @@ final class SearchResponderV2Live(
     searchValue: String,
     offset: Int,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
-    limitToStandoffClass: Option[SmartIri],
+    limitToResourceClass: Option[ClassRef],
+    limitToStandoffClass: Option[ClassIri],
     returnFiles: Boolean,
     schemaAndOptions: SchemaRendering,
     requestingUser: User,
   ): Task[ReadResourcesSequenceV2] =
     for {
-      _                    <- ensureIsFulltextSearch(searchValue)
-      _                    <- validateSearchString(searchValue)
-      _                    <- ensureWildcardTermsLongEnough(searchValue)
-      limitToStandoffClass <- ZIO.foreach(limitToStandoffClass)(ensureStandoffClass)
-      page                 <- SearchResponderV2Live.withSearchScope(
+      _    <- ensureIsFulltextSearch(searchValue)
+      _    <- validateSearchString(searchValue)
+      _    <- ensureWildcardTermsLongEnough(searchValue)
+      page <- SearchResponderV2Live.withSearchScope(
                 ontologyRepo,
                 projectDataGraphs,
                 limitToProject,
@@ -755,8 +750,8 @@ final class SearchResponderV2Live(
     searchValue: String,
     offset: Int,
     dataGraphs: Option[DataGraphs],
-    limitToResourceClass: Option[ResourceClassIri],
-    limitToStandoffClass: Option[SmartIri],
+    limitToResourceClass: Option[ClassRef],
+    limitToStandoffClass: Option[ClassIri],
     returnFiles: Boolean,
     schemaAndOptions: SchemaRendering,
     requestingUser: User,
@@ -1336,7 +1331,7 @@ final class SearchResponderV2Live(
   override def searchResourcesByLabelCountV2(
     searchValue: String,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
+    limitToResourceClass: Option[ClassRef],
   ): Task[ResourceCountV2] =
     for {
       _          <- validateSearchString(searchValue)
@@ -1367,13 +1362,6 @@ final class SearchResponderV2Live(
           } yield ResourceCountV2(count.toInt)
         }
     } yield count
-
-  private def ensureStandoffClass(standoffClassIri: SmartIri): Task[SmartIri] = {
-    val errMsg = s"Invalid standoff class IRI: $standoffClassIri"
-    if (standoffClassIri.isApiV2ComplexSchema) {
-      iriConverter.asInternalSmartIri(standoffClassIri).orElseFail(BadRequestException(errMsg))
-    } else { ZIO.fail(BadRequestException(errMsg)) }
-  }
 
   private def ensureIsFulltextSearch(searchStr: String) =
     ZIO
@@ -1419,7 +1407,7 @@ final class SearchResponderV2Live(
     searchValue: String,
     offset: Int,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
+    limitToResourceClass: Option[ClassRef],
     targetSchema: ApiV2Schema,
     requestingUser: User,
   ): Task[ReadResourcesSequenceV2] =
@@ -1444,7 +1432,7 @@ final class SearchResponderV2Live(
     searchTerm: FusekiLucenceQuery,
     offset: Int,
     dataGraphs: Option[DataGraphs],
-    limitToResourceClass: Option[ResourceClassIri],
+    limitToResourceClass: Option[ClassRef],
     targetSchema: ApiV2Schema,
     requestingUser: User,
   ): Task[ReadResourcesSequenceV2] = {
@@ -1907,16 +1895,12 @@ object SearchResponderV2Live {
     ontologyRepo: OntologyRepo,
     port: ProjectDataGraphs,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
+    limitToResourceClass: Option[ClassRef],
     ifNothing: => A,
   )(search: Option[DataGraphs] => Task[A]): Task[A] =
     for {
       limitGraph <- ZIO.foreach(limitToProject)(port.dataGraphOf)
-      project    <- ZIO
-                   .foreach(limitToResourceClass.flatMap(cls => ClassIri.from(cls.toInternalSchema.toString).toOption))(
-                     classProject(ontologyRepo, _),
-                   )
-                   .map(_.flatten)
+      project    <- ZIO.foreach(limitToResourceClass)(classProject(ontologyRepo, _)).map(_.flatten)
       classGraph <- ZIO.foreach(project)(port.dataGraphOf).map(_.flatten)
       classScope  = classGraph.fold(LuceneScopeInference.Scope.Unscoped)(graph =>
                      LuceneScopeInference.Scope.Graphs(DataGraphs(graph)),

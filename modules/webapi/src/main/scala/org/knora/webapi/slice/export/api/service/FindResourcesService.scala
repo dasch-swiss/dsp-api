@@ -8,31 +8,33 @@ package org.knora.webapi.slice.api.v3.export_
 import zio.*
 import zio.ZLayer
 
+import scala.language.strictEquality
+
 import dsp.errors.InconsistentRepositoryDataException as InconsistentDataException
 import org.knora.sparqlbuilder.Iri
 import org.knora.webapi.messages.util.ConstructResponseUtilV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
 trait FindResourcesService {
   def findResources(
     project: KnoraProject,
-    classIri: Option[ResourceClassIri],
+    classIri: Option[ClassIri],
   ): Task[Seq[ResourceIri]]
 
   def findResourcesByClass(
     project: KnoraProject,
-    classIri: ResourceClassIri,
+    classIri: ClassIri,
   ): Task[Seq[ResourceIri]] = findResources(project, Some(classIri))
 
   def findResourceIrisOrderedByLabel(
     project: KnoraProject,
-    classIri: ResourceClassIri,
+    classIri: ClassIri,
   ): Task[Seq[(ResourceIri, String)]]
 }
 
@@ -40,11 +42,11 @@ final case class FindResourcesServiceLive(
   private val projectService: KnoraProjectService,
   private val triplestore: TriplestoreService,
   private val constructResponseUtilV2: ConstructResponseUtilV2,
-  private val ontologyRepo: SmartIriOntologyRepo,
+  private val ontologyRepo: OntologyRepo,
 ) extends FindResourcesService {
   def findResources(
     project: KnoraProject,
-    classIri: Option[ResourceClassIri],
+    classIri: Option[ClassIri],
   ): Task[Seq[ResourceIri]] =
     for {
       sparql <- classIri match {
@@ -72,19 +74,19 @@ final case class FindResourcesServiceLive(
   // rdfs:subClassOf* triplestore traversal that times out for projects like BEOL (basicLetter has subclasses
   // across multiple ontologies) — lives in one place and cannot drift between the two query shapes.
   // The class itself is always the head of the list, so the VALUES clause never sees an empty list.
-  private def graphAndClassIrisFor(project: KnoraProject, classIri: ResourceClassIri): Task[(Iri, Seq[Iri])] =
+  private def graphAndClassIrisFor(project: KnoraProject, classIri: ClassIri): Task[(Iri, Seq[Iri])] =
     ontologyRepo.findAllSubclassesBy(classIri).map { subclasses =>
       val projectGraph = projectService.getDataGraphForProject(project)
-      val allClassIris = classIri.toInternalSchema.toIri +: subclasses.map(_.entityInfoContent.classIri.toIri)
+      val allClassIris = classIri.value +: subclasses.map(_.classIri.value)
       (Iri.unsafeFrom(projectGraph.value), allClassIris.map(Iri.unsafeFrom))
     }
 
   // The rendered SPARQL lives in FindResourcesQueries; all three queries there exclude deleted resources
   // (DEV-7008).
-  private def buildClassQuery(project: KnoraProject, classIri: ResourceClassIri): Task[Select] =
+  private def buildClassQuery(project: KnoraProject, classIri: ClassIri): Task[Select] =
     graphAndClassIrisFor(project, classIri).map(FindResourcesQueries.byClass)
 
-  private def buildClassQueryOrderedByLabel(project: KnoraProject, classIri: ResourceClassIri): Task[Select] =
+  private def buildClassQueryOrderedByLabel(project: KnoraProject, classIri: ClassIri): Task[Select] =
     graphAndClassIrisFor(project, classIri).map(FindResourcesQueries.byClassOrderedByLabel)
 
   // Returns (resourceIri, label) pairs sorted by (label, resourceIri) in the JVM. Label ordering is
@@ -94,7 +96,7 @@ final case class FindResourcesServiceLive(
   // link-target labels without issuing a second query.
   def findResourceIrisOrderedByLabel(
     project: KnoraProject,
-    classIri: ResourceClassIri,
+    classIri: ClassIri,
   ): Task[Seq[(ResourceIri, String)]] =
     for {
       sparql <- buildClassQueryOrderedByLabel(project, classIri)
@@ -118,11 +120,11 @@ object FindResourcesService {
 
   val Empty = ZLayer.succeed[FindResourcesService](
     new FindResourcesService {
-      def findResources(project: KnoraProject, classIri: Option[ResourceClassIri]): Task[Seq[ResourceIri]] =
+      def findResources(project: KnoraProject, classIri: Option[ClassIri]): Task[Seq[ResourceIri]] =
         ZIO.succeed(Seq())
       def findResourceIrisOrderedByLabel(
         project: KnoraProject,
-        classIri: ResourceClassIri,
+        classIri: ClassIri,
       ): Task[Seq[(ResourceIri, String)]] = ZIO.succeed(Seq())
     },
   )

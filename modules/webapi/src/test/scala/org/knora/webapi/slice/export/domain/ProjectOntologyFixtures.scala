@@ -5,30 +5,34 @@
 
 package org.knora.webapi.slice.`export`.domain
 
-import dsp.constants.SalsahGui
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.common.iri.KnownIris.KnoraBase.ObjectClassConstraint
+import org.knora.webapi.slice.common.iri.KnownIris.SalsahGui.GuiAttribute
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.common.iri.PropertyRef
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.model.IriObject
+import org.knora.webapi.slice.ontology.domain.model.Ontology
+import org.knora.webapi.slice.ontology.domain.model.OntologyMetadata
+import org.knora.webapi.slice.ontology.domain.model.Predicate
+import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
 
-/** Builders for the `ReadOntologyV2` inputs of `ProjectOntologyShapes.generate`. */
+/** Builders for the `Ontology` inputs of `ProjectOntologyShapes.generate`. */
 object ProjectOntologyFixtures {
 
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
-  def iri(s: String): SmartIri = sf.toSmartIri(s)
-
-  def ontology(ontologyIri: String, classes: Seq[ReadClassInfoV2], props: Seq[ReadPropertyInfoV2]): ReadOntologyV2 =
-    ReadOntologyV2(
-      OntologyMetadataV2(iri(ontologyIri.stripSuffix("#"))),
-      classes.map(c => c.entityInfoContent.classIri -> c).toMap,
-      props.map(p => p.entityInfoContent.propertyIri -> p).toMap,
+  def ontology(ontologyIri: String, classes: Seq[ClassInfo], props: Seq[PropertyInfo]): Ontology =
+    Ontology(
+      OntologyMetadata(OntologyIri.unsafeFrom(ontologyIri.stripSuffix("#"))),
+      classes.map(c => c.classIri -> c).toMap,
+      props.map(p => p.propertyIri -> p).toMap,
     )
 
   /** The cardinalities that every resource class inherits from `knora-base:Resource`. */
@@ -57,14 +61,14 @@ object ProjectOntologyFixtures {
     direct: Map[String, Cardinality] = Map.empty,
     inherited: Map[String, Cardinality] = Map.empty,
     resourceProps: Set[String] = Set.empty,
-  ): ReadClassInfoV2 = {
-    def card(m: Map[String, Cardinality]) = m.map((k, v) => iri(k) -> KnoraCardinalityInfo(v))
-    ReadClassInfoV2(
-      ClassInfoContentV2(iri(classIri), directCardinalities = card(direct), ontologySchema = InternalSchema),
-      allBaseClasses = Seq(iri(classIri)),
+  ): ClassInfo = {
+    def card(m: Map[String, Cardinality]) = m.map((k, v) => PropertyRef.unsafeFrom(k) -> KnoraCardinalityInfo(v))
+    ClassInfo(
+      ClassDefinition(ClassIri.unsafeFrom(classIri), directCardinalities = card(direct)),
+      allBaseClasses = Seq(ClassIri.unsafeFrom(classIri)),
       isResourceClass = true,
       inheritedCardinalities = card(inherited),
-      knoraResourceProperties = resourceProps.map(iri),
+      knoraResourceProperties = resourceProps.map(PropertyIri.unsafeFrom),
     )
   }
 
@@ -73,20 +77,13 @@ object ProjectOntologyFixtures {
     objectClass: Option[String],
     isLinkValueProp: Boolean = false,
     guiAttributes: Seq[String] = Seq.empty,
-  ): ReadPropertyInfoV2 = {
-    val constraint = objectClass.map { c =>
-      val p = iri(KnoraBase.ObjectClassConstraint)
-      p -> PredicateInfoV2(p, Seq(SmartIriLiteralV2(iri(c))))
-    }.toMap
-    val gui = Option
-      .when(guiAttributes.nonEmpty) {
-        val p = iri(SalsahGui.GuiAttribute)
-        p -> PredicateInfoV2(p, guiAttributes.map(PlainStringLiteralV2.apply))
-      }
-      .toMap
-    val predicates = constraint ++ gui
-    ReadPropertyInfoV2(
-      PropertyInfoContentV2(iri(propIri), predicates, ontologySchema = InternalSchema),
+  ): PropertyInfo = {
+    val constraint = objectClass.map(c => Predicate(ObjectClassConstraint, Seq(IriObject(ClassRef.unsafeFrom(c)))))
+    val gui        =
+      Option.when(guiAttributes.nonEmpty)(Predicate(GuiAttribute, guiAttributes.map(PlainStringLiteralV2.apply)))
+    val predicates = (constraint ++ gui).map(it => it.predicateIri -> it).toMap
+    PropertyInfo(
+      PropertyDefinition(PropertyIri.unsafeFrom(propIri), predicates),
       isResourceProp = true,
       isLinkValueProp = isLinkValueProp,
     )

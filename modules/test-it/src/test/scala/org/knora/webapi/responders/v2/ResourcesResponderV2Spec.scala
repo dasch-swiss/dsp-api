@@ -2254,8 +2254,7 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           _ <- eraseAs(anythingAdminUser, anythingProjectIri, eraseRequest)
           // Check that all parts of the resource were erased.
           erasedIrisToCheck =
-            (standoffTagIrisToErase.toSet + resourceIriToErase.get + firstValueIriToErase.get + secondValueIriToErase.get)
-              .map(_.toSmartIri)
+            standoffTagIrisToErase.toSet + resourceIriToErase.get + firstValueIriToErase.get + secondValueIriToErase.get
           _ <- ZIO.foreachDiscard(erasedIrisToCheck) { erasedIriToCheck =>
                  ZIO
                    .fail(new AssertionException(s"IRI $erasedIriToCheck was not erased"))

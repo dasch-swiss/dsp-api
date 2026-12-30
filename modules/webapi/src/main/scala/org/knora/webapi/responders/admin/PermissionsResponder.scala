@@ -11,10 +11,7 @@ import java.util.UUID
 
 import dsp.errors.*
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.OntologyConstants.KnoraAdmin
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.*
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionType.DOAP
 import org.knora.webapi.messages.util.PermissionUtilADM
@@ -46,20 +43,23 @@ import org.knora.webapi.slice.admin.domain.service.KnoraGroupService
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.repo.service.DefaultObjectAccessPermissionRepoLive
 import org.knora.webapi.slice.api.admin.PermissionEndpointsRequests.ChangeDoapRequest
-import org.knora.webapi.slice.common.KnoraIris.KnoraIri
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.DataIri
+import org.knora.webapi.slice.common.iri.EntityIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.api.RequestIris
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 
 final class PermissionsResponder(
   apService: AdministrativePermissionService,
+  converter: DefinitionIriConverter,
   doapService: DefaultObjectAccessPermissionService,
   groupService: KnoraGroupService,
-  iriConverter: IriConverter,
   iriService: IriService,
+  iris: RequestIris,
   projectService: KnoraProjectService,
-)(implicit val sf: StringFormatter) {
+) {
 
   private val PERMISSIONS_GLOBAL_LOCK_IRI = "http://rdfh.ch/permissions"
 
@@ -87,14 +87,15 @@ final class PermissionsResponder(
         _                <- ensureGroupBelongsToProject(group, project)
         newPermissionIri <- iriService
                               .checkOrCreateEntityIri(
-                                createRequest.id.map(_.value.toSmartIri),
+                                createRequest.id.map(_.value),
                                 PermissionIri.makeNew(project.shortcode).value,
                               )
                               .map(PermissionIri.unsafeFrom)
 
-        parts <- ZIO.foreach(Chunk.fromIterable(createRequest.hasPermissions))(adm =>
-                   ZIO.fromEither(AdministrativePermissionPart.from(adm)).mapError(BadRequestException(_)),
-                 )
+        parts <-
+          ZIO.foreach(Chunk.fromIterable(createRequest.hasPermissions))(adm =>
+            ZIO.fromEither(AdministrativePermissionPart.from(adm, iris.classRef)).mapError(BadRequestException(_)),
+          )
         _ <- ZIO.fail(BadRequestException("Admin Permissions need to be supplied.")).when(parts.isEmpty)
 
         _ <- apService.create(
@@ -201,7 +202,7 @@ final class PermissionsResponder(
    */
   private def defaultObjectAccessPermissionsStringForEntityGetADM(
     projectIri: ProjectIri,
-    resourceClassIri: ResourceClassIri,
+    resourceClassIri: ClassIri,
     propertyIri: Option[PropertyIri],
     entityType: EntityType,
     targetUser: User,
@@ -257,9 +258,8 @@ final class PermissionsResponder(
   ): IO[String, DefaultObjectAccessPermission] =
     for {
       permissionIri <-
-        ZIO
-          .foreach(req.id)(iriConverter.asSmartIri)
-          .flatMap(iriService.checkOrCreateEntityIri(_, PermissionIri.makeNew(project.shortcode).value))
+        iriService
+          .checkOrCreateEntityIri(req.id.map(_.value), PermissionIri.makeNew(project.shortcode).value)
           .mapBoth(_.getMessage, PermissionIri.unsafeFrom)
 
       groupIri         <- ZIO.foreach(req.forGroup)(checkGroupExistsInProject(_, project)).mapError(_.getMessage)
@@ -391,7 +391,7 @@ final class PermissionsResponder(
     uuid: UUID,
   ): Task[DefaultObjectAccessPermissionGetResponseADM] =
     val task = updateDoapInternal(permissionIri, req)
-      .flatMap(makeExternal)
+      .map(makeExternal)
       .map(DefaultObjectAccessPermissionGetResponseADM.apply)
     IriLocker.runWithIriLock(uuid, permissionIri.value)(task)
 
@@ -443,41 +443,44 @@ final class PermissionsResponder(
       .unit
 
   /** Built-in ontologies are usable by every project; any other must be one of the project's own. */
-  private def ensureOntologyUsableByProject(entityIri: KnoraIri, project: KnoraProject): Task[Unit] = {
-    val entity = entityIri.smartIri
+  private def ensureOntologyUsableByProject(entityIri: EntityIri, project: KnoraProject): Task[Unit] =
     ZIO
-      .unless(entity.isKnoraBuiltInDefinitionIri)(
+      .unless(entityIri.isBuiltIn)(
         projectService
           .getOntologyGraphsForProject(project)
-          .filterOrFail(_.contains(OntologyIri.unsafeFrom(entity.getOntologyFromEntity).toInternalIri))(
+          .filterOrFail(_.contains(InternalIri(entityIri.ontologyIri.value)))(
             BadRequestException(
-              s"<${entityIri.toComplexSchema}> does not belong to an ontology of project ${project.id.value}.",
+              s"<${converter.write(entityIri, ApiV2Complex)}> does not belong to an ontology of project ${project.id.value}.",
             ),
           ),
       )
       .unit
-  }
 
-  private def checkPropertyIri(propertyIri: IRI): Task[PropertyIri] =
-    iriConverter
-      .asPropertyIri(propertyIri)
-      .filterOrFail(_.smartIri.isKnoraEntityIri)(())
-      .orElseFail(BadRequestException(s"<$propertyIri> is not a Knora property IRI"))
+  private def checkPropertyIri(propertyIri: IRI): IO[BadRequestException, PropertyIri] =
+    ZIO
+      .fromEither(iris.propertyWithSchema(propertyIri))
+      .mapBoth(_ => BadRequestException(s"<$propertyIri> is not a Knora property IRI"), (iri, _) => iri)
 
-  private def checkResourceClassIri(resourceClassIri: IRI): Task[ResourceClassIri] = for {
-    smartIri <- iriConverter
-                  .asSmartIri(resourceClassIri)
-                  .mapError(BadRequestException.apply)
-                  .filterOrFail(_.isKnoraEntityIri)(
-                    BadRequestException(s"<$resourceClassIri> is not a Knora resource class IRI"),
-                  )
-    rcIri <- ZIO.fromEither(ResourceClassIri.from(smartIri)).mapError(BadRequestException.apply)
-  } yield rcIri
+  private def checkResourceClassIri(resourceClassIri: IRI): IO[BadRequestException, ClassIri] =
+    ZIO
+      .fromEither(iris.classWithSchema(resourceClassIri))
+      .mapBoth(
+        _ =>
+          if (converter.read(resourceClassIri).isLeft && DataIri.from(resourceClassIri).isLeft)
+            BadRequestException(s"Couldn't parse IRI: $resourceClassIri")
+          else BadRequestException(s"<$resourceClassIri> is not a Knora resource class IRI"),
+        (iri, _) => iri,
+      )
 
-  private def makeExternal(doap: DefaultObjectAccessPermissionADM): Task[DefaultObjectAccessPermissionADM] = for {
-    forResourceClass <- ZIO.foreach(doap.forResourceClass)(iriConverter.asExternalIri)
-    forProperty      <- ZIO.foreach(doap.forProperty)(iriConverter.asExternalIri)
-  } yield doap.copy(forResourceClass = forResourceClass, forProperty = forProperty)
+  private def makeExternal(doap: DefaultObjectAccessPermissionADM): DefaultObjectAccessPermissionADM =
+    doap.copy(
+      forResourceClass = doap.forResourceClass.map(stored =>
+        iris.classWithSchema(stored).fold(_ => stored, (iri, _) => converter.write(iri, ApiV2Complex).value),
+      ),
+      forProperty = doap.forProperty.map(stored =>
+        iris.propertyWithSchema(stored).fold(_ => stored, (iri, _) => converter.write(iri, ApiV2Complex).value),
+      ),
+    )
 
   def updatePermissionsGroup(
     permissionIri: PermissionIri,
@@ -529,7 +532,9 @@ final class PermissionsResponder(
                 case Left(ap) =>
                   for {
                     parts <- ZIO.foreach(newHasPermissions)(p =>
-                               ZIO.fromEither(AdministrativePermissionPart.from(p)).mapError(BadRequestException(_)),
+                               ZIO
+                                 .fromEither(AdministrativePermissionPart.from(p, iris.classRef))
+                                 .mapError(BadRequestException(_)),
                              )
                     saved <- apService.setParts(ap, parts)
                   } yield AdministrativePermissionGetResponseADM(AdministrativePermissionADM.from(saved))
@@ -602,17 +607,17 @@ final class PermissionsResponder(
    * Gets the default permissions for new values.
    *
    * @param projectIri       the IRI of the project of the containing resource.
-   * @param resourceClassIri the internal IRI of the resource class.
-   * @param propertyIris     the internal IRIs of the properties that points to the values.
+   * @param resourceClassIri the IRI of the resource class.
+   * @param propertyIris     the IRIs of the properties that points to the values.
    * @param targetUser       the user that is creating the value.
    * @return a permission string.
    */
   def newValueDefaultObjectAccessPermissions(
     projectIri: ProjectIri,
-    resourceClassIri: SmartIri,
-    propertyIris: Set[SmartIri],
+    resourceClassIri: ClassIri,
+    propertyIris: Set[PropertyIri],
     targetUser: User,
-  ): Task[Map[SmartIri, DefaultObjectAccessPermissionsStringResponseADM]] =
+  ): Task[Map[PropertyIri, DefaultObjectAccessPermissionsStringResponseADM]] =
     ZIO
       .foreach(propertyIris) { propertyIri =>
         newValueDefaultObjectAccessPermissions(projectIri, resourceClassIri, propertyIri, targetUser)
@@ -624,31 +629,25 @@ final class PermissionsResponder(
    * Gets the default permissions for a new value.
    *
    * @param projectIri       the IRI of the project of the containing resource.
-   * @param resourceClassIri the internal IRI of the resource class.
-   * @param propertyIri      the internal IRI of the property that points to the value.
+   * @param resourceClassIri the IRI of the resource class.
+   * @param propertyIri      the IRI of the property that points to the value.
    * @param targetUser       the user that is creating the value.
    * @return a permission string.
    */
   def newValueDefaultObjectAccessPermissions(
     projectIri: ProjectIri,
-    resourceClassIri: SmartIri,
-    propertyIri: SmartIri,
+    resourceClassIri: ClassIri,
+    propertyIri: PropertyIri,
     targetUser: User,
   ): Task[DefaultObjectAccessPermissionsStringResponseADM] =
     for {
-      _ <- ZIO.unless(resourceClassIri.isKnoraEntityIri) {
-             ZIO.fail(BadRequestException(s"Invalid resource class IRI: $resourceClassIri"))
-           }
-      _ <- ZIO.unless(propertyIri.isKnoraEntityIri) {
-             ZIO.fail(BadRequestException(s"Invalid property IRI: $propertyIri"))
-           }
       _ <- ZIO.when(targetUser.isAnonymousUser) {
              ZIO.fail(BadRequestException("Anonymous Users are not allowed."))
            }
       permission <- defaultObjectAccessPermissionsStringForEntityGetADM(
                       projectIri,
-                      ResourceClassIri.unsafeFrom(resourceClassIri),
-                      Some(PropertyIri.unsafeFrom(propertyIri)),
+                      resourceClassIri,
+                      Some(propertyIri),
                       EntityType.Property,
                       targetUser,
                     )
@@ -656,19 +655,16 @@ final class PermissionsResponder(
 
   def newResourceDefaultObjectAccessPermissions(
     projectIri: ProjectIri,
-    resourceClassIri: SmartIri,
+    resourceClassIri: ClassIri,
     targetUser: User,
   ): Task[DefaultObjectAccessPermissionsStringResponseADM] =
-    ZIO
-      .fail(BadRequestException(s"Invalid resource class IRI: $resourceClassIri"))
-      .when(!resourceClassIri.isKnoraEntityIri) *>
-      defaultObjectAccessPermissionsStringForEntityGetADM(
-        projectIri,
-        ResourceClassIri.unsafeFrom(resourceClassIri),
-        None,
-        EntityType.Resource,
-        targetUser,
-      )
+    defaultObjectAccessPermissionsStringForEntityGetADM(
+      projectIri,
+      resourceClassIri,
+      None,
+      EntityType.Resource,
+      targetUser,
+    )
 }
 
 object PermissionsResponder {

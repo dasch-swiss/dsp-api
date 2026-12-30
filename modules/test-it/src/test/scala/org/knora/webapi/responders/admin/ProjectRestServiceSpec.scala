@@ -17,9 +17,6 @@ import dsp.errors.NotFoundException
 import dsp.valueobjects.Iri
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.*
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
@@ -33,6 +30,8 @@ import org.knora.webapi.slice.api.admin.model.ProjectsEndpointsRequestsAndRespon
 import org.knora.webapi.slice.api.admin.service.ProjectRestService
 import org.knora.webapi.slice.common.api.TestCandidates
 import org.knora.webapi.slice.common.domain.LanguageCode.EN
+import org.knora.webapi.slice.common.iri.OntologyIri
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.util.MutableTestIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -40,14 +39,14 @@ class ProjectRestServiceSpec extends E2EZSpec {
 
   private val projectRestService = ZIO.serviceWithZIO[ProjectRestService]
 
-  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
+  private val iriConverter = DefinitionIriConverter("0.0.0.0:3333")
 
   private val newProjectIri         = new MutableTestIri
   private val notExistingProjectIri = ProjectIri.unsafeFrom("http://rdfh.ch/projects/notexisting")
 
   private def toExternal(project: Project) =
     project.copy(ontologies =
-      project.ontologies.map((iri: String) => iri.toSmartIri.toOntologySchema(ApiV2Complex).toString),
+      project.ontologies.map((iri: String) => iriConverter.write(OntologyIri.unsafeFrom(iri), ApiV2Complex).value),
     )
 
   override val e2eSpec = suite("The ProjectRestService")(

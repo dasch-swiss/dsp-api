@@ -1108,8 +1108,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - A running server writes to ontology graphs only inside `OntologyCache.refreshAfter`, which also refreshes the
         cache when the outcome of the write is unknown; only the startup (`Db`) calls `refreshCache` directly -
         enforcement: review; the late refresh itself is covered by `OntologyCacheRefreshAfterSpec`.
-    - `slice/ontology/smartiri` is a `SmartIri` view of the ontology cache for admin, resources, standoff, search and
-        export until they use the typed IRIs. It is rebuilt with every cache refresh and holds no state of its own - enforcement:
+    - `slice/ontology/smartiri` is a `SmartIri` view of the ontology cache for resources, values and standoff, and for
+        the parts of search that hand over to them, until they use the typed IRIs. It is rebuilt with every cache refresh and holds no state of its own - enforcement:
         review; code inside webapi-ontology does not read it, except `StandoffEntityInfoServiceLive`.
     - Outside callers use `OntologyRepo`, `OntologyCache` or `OntologyCacheHelpers`, never
         `slice.ontology.repo.*Query` classes - enforcement: docs-only. Currently violated by
@@ -1541,7 +1541,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
         `MainQueryResultProcessor`), the SPARQL conventions in `CONVENTIONS.md` and
         `docs/development/sparql-queries.md`, and the target shape for cross-context access in
         `docs/adr/0011-cross-context-access-ports-and-adapters.md` are load-bearing but do not fit in seven files.
-- **Depends on**: webapi-common (`StringFormatter`, `SmartIri`, `IriConverter`, `ConstructResponseUtilV2`,
+- **Depends on**: webapi-common (`StringFormatter`, `SmartIri`, `ConstructResponseUtilV2`,
     `ConstructResponseRdfData`, `KnoraIris`, `dsp.errors.*`), webapi-ontology
     (`OntologyRepo`, `OntologyCacheHelpers`, `OntologyCache`, `ApiEntityService`, `DefinitionIriConverter`,
     `ReadClassInfoV2`, `ReadPropertyInfoV2`),

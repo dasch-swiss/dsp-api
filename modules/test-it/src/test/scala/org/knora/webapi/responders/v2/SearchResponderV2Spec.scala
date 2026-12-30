@@ -23,7 +23,8 @@ import org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2
 import org.knora.webapi.responders.v2.ResourcesResponseCheckerV2.compareReadResourcesSequenceV2Response
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 
@@ -47,11 +48,8 @@ class SearchResponderV2Spec extends E2EZSpec {
   )
 
   private val searchResponderV2SpecFullData = new SearchResponderV2SpecFullData
-  private val bookClassIri                  =
-    ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book".toSmartIri.toComplexSchema)
-  private val resourceBaseClassIri =
-    ResourceClassIri.unsafeFrom("http://www.knora.org/ontology/knora-base#Resource".toSmartIri.toComplexSchema)
-  private val searchResponder = ZIO.serviceWithZIO[SearchResponderV2]
+  private val bookClassIri                  = ClassIri.unsafeFrom("http://www.knora.org/ontology/0803/incunabula#book")
+  private val searchResponder               = ZIO.serviceWithZIO[SearchResponderV2]
 
   override val e2eSpec = suite("The search responder v2")(
     test("perform a fulltext search for 'Narr'") {
@@ -139,7 +137,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                       searchValue = "blue",
                       offset = 0,
                       limitToProject = None,
-                      limitToResourceClass = Some(resourceBaseClassIri),
+                      limitToResourceClass = Some(KnownIris.KnoraBase.Resource),
                       limitToStandoffClass = None,
                       returnFiles = false,
                       apiV2SchemaWithOption(MarkupRendering.Xml),
@@ -154,7 +152,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                     _.fulltextSearchCountV2(
                       searchValue = "blue",
                       limitToProject = None,
-                      limitToResourceClass = Some(resourceBaseClassIri),
+                      limitToResourceClass = Some(KnownIris.KnoraBase.Resource),
                       limitToStandoffClass = None,
                     ),
                   )
@@ -244,7 +242,7 @@ class SearchResponderV2Spec extends E2EZSpec {
     // which only "Es besteht eine Verbindung zu einer Region." (incunabula) satisfies, so the unscoped search has hits
     // and scoping it to anything must drop all of them.
     test("a scoped fulltext search with a standoff restriction equals the unscoped one filtered to the project") {
-      val rootTag                             = "http://api.knora.org/ontology/standoff/v2#StandoffRootTag".toSmartIri
+      val rootTag                             = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffRootTag")
       def search(project: Option[ProjectIri]) =
         searchResponder(
           _.fulltextSearchV2(
@@ -278,7 +276,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                       searchValue = "blue",
                       offset = 0,
                       limitToProject = Some(anythingProjectIri),
-                      limitToResourceClass = Some(resourceBaseClassIri),
+                      limitToResourceClass = Some(KnownIris.KnoraBase.Resource),
                       limitToStandoffClass = None,
                       returnFiles = false,
                       apiV2SchemaWithOption(MarkupRendering.Xml),
@@ -384,7 +382,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                       searchValue = "blue",
                       offset = 0,
                       limitToProject = None,
-                      limitToResourceClass = Some(resourceBaseClassIri),
+                      limitToResourceClass = Some(KnownIris.KnoraBase.Resource),
                       targetSchema = ApiV2Complex,
                       requestingUser = anythingUser1,
                     ),
@@ -397,7 +395,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                     _.searchResourcesByLabelCountV2(
                       searchValue = "blue",
                       limitToProject = None,
-                      limitToResourceClass = Some(resourceBaseClassIri),
+                      limitToResourceClass = Some(KnownIris.KnoraBase.Resource),
                     ),
                   )
       } yield assertTrue(result.numberOfResources == 1)
@@ -448,7 +446,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                     searchValue = "blue",
                     offset = 0,
                     limitToProject = Some(anythingProjectIri),
-                    limitToResourceClass = Some(resourceBaseClassIri),
+                    limitToResourceClass = Some(KnownIris.KnoraBase.Resource),
                     targetSchema = ApiV2Complex,
                     requestingUser = anythingUser1,
                   ),
@@ -457,7 +455,7 @@ class SearchResponderV2Spec extends E2EZSpec {
                    _.searchResourcesByLabelCountV2(
                      searchValue = "blue",
                      limitToProject = Some(anythingProjectIri),
-                     limitToResourceClass = Some(resourceBaseClassIri),
+                     limitToResourceClass = Some(KnownIris.KnoraBase.Resource),
                    ),
                  )
       } yield assertTrue(

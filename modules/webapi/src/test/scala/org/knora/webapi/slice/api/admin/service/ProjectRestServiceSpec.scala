@@ -41,7 +41,6 @@ import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoLive
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.iri.OntologyIri
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.ontology.repo.model.OntologyCacheData
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
@@ -161,7 +160,6 @@ class ProjectRestServiceSpec extends ZIOSpecDefault {
     CacheManager.layer,
     DefaultObjectAccessPermissionRepoLive.layer,
     HeldTriplestore.layer,
-    IriConverter.layer,
     IriService.layer,
     KnoraGroupRepoLive.layer,
     KnoraGroupService.layer,

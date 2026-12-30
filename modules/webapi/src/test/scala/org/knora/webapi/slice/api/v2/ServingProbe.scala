@@ -25,10 +25,11 @@ import org.knora.webapi.responders.v2.ResourceCountV2
 import org.knora.webapi.responders.v2.SearchResponderV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.User
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.FormatOptions
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.search.QueryIri
@@ -158,15 +159,15 @@ class ProbeSearchResponder(probe: ServingProbe) extends SearchResponderV2 {
   def fulltextSearchCountV2(
     searchValue: IRI,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
-    limitToStandoffClass: Option[SmartIri],
+    limitToResourceClass: Option[ClassRef],
+    limitToStandoffClass: Option[ClassIri],
   ): Task[ResourceCountV2] = unused
   def fulltextSearchV2(
     searchValue: IRI,
     offset: Int,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
-    limitToStandoffClass: Option[SmartIri],
+    limitToResourceClass: Option[ClassRef],
+    limitToStandoffClass: Option[ClassIri],
     returnFiles: Boolean,
     schemaAndOptions: SchemaRendering,
     requestingUser: User,
@@ -174,13 +175,13 @@ class ProbeSearchResponder(probe: ServingProbe) extends SearchResponderV2 {
   def searchResourcesByLabelCountV2(
     searchValue: String,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
+    limitToResourceClass: Option[ClassRef],
   ): Task[ResourceCountV2] = unused
   def searchResourcesByLabelV2(
     searchValue: String,
     offset: Int,
     limitToProject: Option[ProjectIri],
-    limitToResourceClass: Option[ResourceClassIri],
+    limitToResourceClass: Option[ClassRef],
     targetSchema: ApiV2Schema,
     requestingUser: User,
   ): Task[ReadResourcesSequenceV2] = unused

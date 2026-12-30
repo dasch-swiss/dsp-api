@@ -15,8 +15,6 @@ import java.util.concurrent.ConcurrentHashMap
 
 import dsp.errors.ApplicationLockException
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.slice.common.KnoraIris.KnoraIri
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.util.JavaUtil
@@ -80,12 +78,6 @@ object IriLocker {
       RequestWrites.onceWritten(ZIO.attempt(decrementOrReleaseLock(iri, apiRequestID)).logError.ignore)
     ZIO.scoped(ZIO.acquireRelease(acquire)(release) *> task)
   }
-
-  def runWithIriLock[A](apiRequestID: UUID, iri: SmartIri)(task: Task[A]): Task[A] =
-    runWithIriLock(apiRequestID, iri.toInternalSchema.toString)(task)
-
-  def runWithIriLock[A](apiRequestID: UUID, iri: KnoraIri)(task: Task[A]): Task[A] =
-    runWithIriLock(apiRequestID, iri.smartIri)(task)
 
   def runWithIriLock[A](apiRequestID: UUID, iri: StringValue)(task: Task[A]): Task[A] =
     runWithIriLock(apiRequestID, iri.value)(task)

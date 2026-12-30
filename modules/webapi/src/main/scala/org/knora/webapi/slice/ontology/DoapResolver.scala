@@ -7,11 +7,15 @@ package org.knora.webapi.slice.ontology
 
 import zio.*
 
-import org.knora.webapi.messages.StringFormatter
+import scala.language.strictEquality
+
+import dsp.errors.BadRequestException
 import org.knora.webapi.messages.util.PermissionUtilADM
 import org.knora.webapi.responders.admin.PermissionsResponder
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
 import org.knora.webapi.slice.admin.domain.model.User
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.ontology.api.RequestIris
 
 /**
  * Supplies the object-access permission string for an imported resource or value, matching the single-resource create
@@ -35,13 +39,14 @@ trait DoapResolver {
 final class DoapResolverLive(
   permissionsResponder: PermissionsResponder,
   permissionUtil: PermissionUtilADM,
-  sf: StringFormatter,
+  iris: RequestIris,
 ) extends DoapResolver {
 
   override def resourceDoap(project: KnoraProject, user: User, resourceClassIri: String): Task[String] =
-    permissionsResponder
-      .newResourceDefaultObjectAccessPermissions(project.id, sf.toSmartIri(resourceClassIri), user)
-      .map(_.permissionLiteral)
+    for {
+      classIri <- readClass(resourceClassIri)
+      doap     <- permissionsResponder.newResourceDefaultObjectAccessPermissions(project.id, classIri, user)
+    } yield doap.permissionLiteral
 
   override def valueDoap(
     project: KnoraProject,
@@ -49,20 +54,24 @@ final class DoapResolverLive(
     resourceClassIri: String,
     propertyIri: String,
   ): Task[String] =
-    permissionsResponder
-      .newValueDefaultObjectAccessPermissions(
-        project.id,
-        sf.toSmartIri(resourceClassIri),
-        sf.toSmartIri(propertyIri),
-        user,
-      )
-      .map(_.permissionLiteral)
+    for {
+      classIri <- readClass(resourceClassIri)
+      property <- ZIO
+                    .fromEither(iris.propertyWithSchema(propertyIri))
+                    .mapBoth(_ => BadRequestException(s"Invalid property IRI: $propertyIri"), (iri, _) => iri)
+      doap <- permissionsResponder.newValueDefaultObjectAccessPermissions(project.id, classIri, property, user)
+    } yield doap.permissionLiteral
+
+  private def readClass(iri: String): Task[ClassIri] =
+    ZIO
+      .fromEither(iris.classWithSchema(iri))
+      .mapBoth(_ => BadRequestException(s"Invalid resource class IRI: $iri"), (classIri, _) => classIri)
 
   override def validate(permissionLiteral: String): Task[String] =
     permissionUtil.validatePermissions(permissionLiteral)
 }
 
 object DoapResolverLive {
-  val layer: URLayer[PermissionsResponder & PermissionUtilADM & StringFormatter, DoapResolver] =
+  val layer: URLayer[PermissionsResponder & PermissionUtilADM & RequestIris, DoapResolver] =
     ZLayer.derive[DoapResolverLive]
 }

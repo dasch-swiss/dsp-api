@@ -17,10 +17,11 @@ import scala.io.Source
 import scala.jdk.CollectionConverters.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.slice.`export`.domain.ProjectOntologyFixtures.*
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality.*
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ProjectOntologyShapesSpec extends ZIOSpecDefault {
@@ -63,9 +64,9 @@ class ProjectOntologyShapesSpec extends ZIOSpecDefault {
     ).map(anyOnt + _) + (kb + "hasComment"),
   )
 
-  private val textValueClass = ReadClassInfoV2(
-    ClassInfoContentV2(iri(anyOnt + "SomeValue"), ontologySchema = InternalSchema),
-    allBaseClasses = Seq(iri(anyOnt + "SomeValue")),
+  private val textValueClass = ClassInfo(
+    ClassDefinition(ClassIri.unsafeFrom(anyOnt + "SomeValue")),
+    allBaseClasses = Seq(ClassIri.unsafeFrom(anyOnt + "SomeValue")),
     isValueClass = true,
   )
 

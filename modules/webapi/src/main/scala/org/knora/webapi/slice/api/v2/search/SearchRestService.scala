@@ -9,6 +9,7 @@ import sttp.model.MediaType
 import zio.*
 
 import scala.annotation.unused
+import scala.language.strictEquality
 
 import dsp.errors.BadRequestException
 import org.knora.webapi.responders.v2.SearchResponderV2
@@ -21,14 +22,16 @@ import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.FormatOptions
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.RenderedResponse
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
+import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.search.SearchTimeoutException
 import org.knora.webapi.store.triplestore.api.FusekiAvailability
 
 final class SearchRestService(
   searchResponderV2: SearchResponderV2,
   renderer: KnoraResponseRenderer,
-  iriConverter: IriConverter,
+  iris: RequestIris,
   storedXmlServing: StoredXmlServing,
 ) {
 
@@ -39,10 +42,8 @@ final class SearchRestService(
     project: Option[ProjectIri],
     limitByResourceClass: Option[InputIri],
   ): Task[(RenderedResponse, MediaType)] = for {
-    resourceClass <- ZIO.foreach(limitByResourceClass.map(_.value))(iri =>
-                       iriConverter.asResourceClassIri(iri).mapError(BadRequestException(_)),
-                     )
-    searchResult <-
+    resourceClass <- ZIO.foreach(limitByResourceClass)(readResourceClass)
+    searchResult  <-
       searchResponderV2.searchResourcesByLabelV2(query, offset.value, project, resourceClass, opts.schema, user)
     response <- renderer.render(searchResult, opts)
   } yield response
@@ -53,10 +54,8 @@ final class SearchRestService(
     project: Option[ProjectIri],
     limitByResourceClass: Option[InputIri],
   ): Task[(RenderedResponse, MediaType)] = for {
-    resourceClass <- ZIO.foreach(limitByResourceClass.map(_.value))(iri =>
-                       iriConverter.asResourceClassIri(iri).mapError(BadRequestException(_)),
-                     )
-    searchResult <-
+    resourceClass <- ZIO.foreach(limitByResourceClass)(readResourceClass)
+    searchResult  <-
       searchResponderV2.searchResourcesByLabelCountV2(query, project, resourceClass)
     response <- renderer.render(searchResult, opts)
   } yield response
@@ -180,13 +179,9 @@ final class SearchRestService(
   ): Task[(RenderedResponse, MediaType)] = {
     val readOptions = storedXmlServing(opts)
     for {
-      resourceClass <- ZIO
-                         .foreach(resourceClass.map(_.value))(iri =>
-                           iriConverter.asResourceClassIri(iri).mapError(BadRequestException(_)),
-                         )
-      standoffClass <-
-        ZIO.foreach(standoffClass.map(_.value))(iriConverter.asSmartIri).mapError(BadRequestException.apply)
-      searchResult <- searchResponderV2.fulltextSearchV2(
+      resourceClass <- ZIO.foreach(resourceClass)(readResourceClass)
+      standoffClass <- ZIO.foreach(standoffClass)(readStandoffClass)
+      searchResult  <- searchResponderV2.fulltextSearchV2(
                         query,
                         offset.value,
                         project,
@@ -209,16 +204,21 @@ final class SearchRestService(
   ): Task[
     (KnoraResponseRenderer.RenderedResponse, MediaType),
   ] = for {
-    resourceClass <- ZIO
-                       .foreach(resourceClass.map(_.value))(iri =>
-                         iriConverter.asResourceClassIri(iri).mapError(BadRequestException(_)),
-                       )
-    standoffClass <-
-      ZIO.foreach(standoffClass.map(_.value))(iriConverter.asSmartIri).mapError(BadRequestException.apply)
-    searchResult <- searchResponderV2.fulltextSearchCountV2(query, project, resourceClass, standoffClass)
-    response     <- renderer.render(searchResult, opts)
+    resourceClass <- ZIO.foreach(resourceClass)(readResourceClass)
+    standoffClass <- ZIO.foreach(standoffClass)(readStandoffClass)
+    searchResult  <- searchResponderV2.fulltextSearchCountV2(query, project, resourceClass, standoffClass)
+    response      <- renderer.render(searchResult, opts)
   } yield response
+
+  private def readResourceClass(iri: InputIri): IO[BadRequestException, ClassRef] =
+    ZIO.fromEither(iris.classRef(iri.value)).mapError(BadRequestException(_))
+
+  private def readStandoffClass(iri: InputIri): IO[BadRequestException, ClassIri] =
+    ZIO
+      .fromEither(iris.complexClass(iri.value))
+      .orElseFail(BadRequestException(s"Invalid standoff class IRI: ${iri.value}"))
 }
+
 object SearchRestService {
   private[search] val layer = ZLayer.derive[SearchRestService]
 }

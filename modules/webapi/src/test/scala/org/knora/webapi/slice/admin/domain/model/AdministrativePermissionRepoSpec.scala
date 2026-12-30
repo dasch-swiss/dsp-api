@@ -13,11 +13,13 @@ import zio.test.assertTrue
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.TestStringFormatter
+import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionADM
 import org.knora.webapi.slice.admin.AdminConstants.permissionsDataNamedGraph
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo
 import org.knora.webapi.slice.admin.repo.service.AdministrativePermissionRepoLive
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.store.triplestore.api.TestTripleStore
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
 
@@ -27,6 +29,35 @@ class AdministrativePermissionRepoSpec extends ZIOSpecDefault {
   private val permissionIri: PermissionIri  = PermissionIri.unsafeFrom("http://rdfh.ch/permissions/0001/1234567890")
   private val permissionIri2: PermissionIri = PermissionIri.unsafeFrom("http://rdfh.ch/permissions/0001/0987654321")
   private val AdministrativePermissionRepo  = ZIO.serviceWithZIO[AdministrativePermissionRepo]
+
+  private def restrictedTo(iri: String) = AdministrativePermissionPart.from(
+    PermissionADM(Permission.Administrative.ProjectResourceCreateRestricted.token, Some(iri)),
+    TestDefinitionIris.requestIris.classRef,
+  )
+
+  private val partFrom = suite("AdministrativePermissionPart.from")(
+    test("stores the internal IRI of the class that restricts the creation of resources") {
+      val internal = "http://www.knora.org/ontology/0001/anything#Thing"
+      val expected = Right(AdministrativePermissionPart.ResourceCreateRestricted(Chunk(InternalIri(internal))))
+      assertTrue(
+        restrictedTo(internal) == expected,
+        restrictedTo("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing") == expected,
+      )
+    },
+    test("accepts an external class") {
+      val external = "http://xmlns.com/foaf/0.1/Person"
+      assertTrue(
+        restrictedTo(external) ==
+          Right(AdministrativePermissionPart.ResourceCreateRestricted(Chunk(InternalIri(external)))),
+      )
+    },
+    test("refuses an ontology and a resource") {
+      assertTrue(
+        restrictedTo("http://0.0.0.0:3333/ontology/0001/anything/v2").isLeft,
+        restrictedTo("http://rdfh.ch/0001/a-thing").isLeft,
+      )
+    },
+  )
 
   private val findById = suite("findById")(
     test("should return None if the permission does not exist") {
@@ -195,6 +226,6 @@ class AdministrativePermissionRepoSpec extends ZIOSpecDefault {
     },
   )
 
-  val spec = suite("ProjectAdminPermissionRepo")(findById, findAll, save)
+  val spec = suite("ProjectAdminPermissionRepo")(partFrom, findById, findAll, save)
     .provide(AdministrativePermissionRepoLive.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer)
 }

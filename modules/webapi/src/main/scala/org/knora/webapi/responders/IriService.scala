@@ -12,16 +12,12 @@ import scala.language.strictEquality
 import dsp.errors.*
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.GroupIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.UserIri
-import org.knora.webapi.slice.common.KnoraIris.KnoraIri
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.EntityIri
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.repo.CheckIriExistsQuery
 import org.knora.webapi.slice.ontology.repo.IsClassUsedInDataQuery
 import org.knora.webapi.slice.ontology.repo.IsEntityUsedQuery
@@ -37,9 +33,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService
  * will be subject to further refactoring once we extract more services.
  */
 final case class IriService(
-  private val iriConverter: IriConverter,
   private val triplestore: TriplestoreService,
-  private val stringFormatter: StringFormatter,
 ) {
 
   /**
@@ -66,18 +60,15 @@ final case class IriService(
 
   def checkOrCreateNewUserIri(entityIri: Option[UserIri]): Task[UserIri] =
     for {
-      // check the custom IRI; if not given, create an unused IRI
-      customUserIri <- ZIO.foreach(entityIri.map(_.value))(iriConverter.asSmartIri)
-      userIriStr    <- checkOrCreateEntityIri(customUserIri, UserIri.makeNew.value)
-      userIri       <- ZIO
+      userIriStr <- checkOrCreateEntityIri(entityIri.map(_.value), UserIri.makeNew.value)
+      userIri    <- ZIO
                    .fromEither(UserIri.from(userIriStr))
                    .orElseFail(BadRequestException(s"Invalid User IRI: $userIriStr"))
     } yield userIri
 
   def checkOrCreateNewGroupIri(entityIri: Option[GroupIri], shortcode: Shortcode): Task[GroupIri] =
     for {
-      iriToSmartIri            <- ZIO.foreach(entityIri.map(_.value))(iriConverter.asSmartIri)
-      checkedCustomIriOrNewIri <- checkOrCreateEntityIri(iriToSmartIri, GroupIri.makeNew(shortcode).value)
+      checkedCustomIriOrNewIri <- checkOrCreateEntityIri(entityIri.map(_.value), GroupIri.makeNew(shortcode).value)
       iri                      <- ZIO
                .fromEither(GroupIri.from(checkedCustomIriOrNewIri))
                .orElseFail(BadRequestException(s"Invalid Group IRI: $checkedCustomIriOrNewIri"))
@@ -91,14 +82,13 @@ final case class IriService(
    * @param iriFormatter the stringFormatter method that must be used to create a random IRI.
    * @return IRI of the entity.
    */
-  def checkOrCreateEntityIri(entityIri: Option[SmartIri], iriFormatter: => IRI): Task[IRI] =
+  def checkOrCreateEntityIri(entityIri: Option[IRI], iriFormatter: => IRI): Task[IRI] =
     entityIri match {
-      case Some(customEntityIri: SmartIri) =>
-        val entityIriAsString = customEntityIri.toString
+      case Some(entityIriAsString) =>
         for {
           _ <- ZIO
                  .fail(DuplicateValueException(s"IRI: '$entityIriAsString' already exists, try another one."))
-                 .whenZIO(checkIriExists(customEntityIri))
+                 .whenZIO(checkIriExists(entityIriAsString))
 
           // Check that given entityIRI ends with a UUID
           ending: String = UuidUtil.fromIri(entityIriAsString)
@@ -132,8 +122,6 @@ final case class IriService(
   }
 
   def checkIriExists(iri: IRI): Task[Boolean]         = triplestore.query(CheckIriExistsQuery.build(iri))
-  def checkIriExists(iri: KnoraIri): Task[Boolean]    = checkIriExists(iri.smartIri)
-  def checkIriExists(iri: SmartIri): Task[Boolean]    = triplestore.query(CheckIriExistsQuery.build(iri))
   def checkIriExists(iri: StringValue): Task[Boolean] = checkIriExists(iri.value)
 }
 

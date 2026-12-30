@@ -9,15 +9,14 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.InternalSchema
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.PropertyInfoContentV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadPropertyInfoV2
 import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsClassification.ProjectOntologyIndex
 import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsClassification.ValueKind
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.model.PropertyDefinition
+import org.knora.webapi.slice.ontology.domain.model.PropertyInfo
 
 /**
  * Tests for [[ViewRestrictionsClassification]].
@@ -27,12 +26,10 @@ import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsClassificatio
  * downstream check that would catch the mistake, hence direct tests rather than trusting the E2E spec, whose
  * fixture cannot distinguish "correctly excluded" from "wrongly dropped".
  *
- * No triplestore and no ontology cache: the flags `ReadPropertyInfoV2` carries are set directly.
+ * No triplestore and no ontology cache: the flags `PropertyInfo` carries are set directly.
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class ViewRestrictionsClassificationSpec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private def property(
     iri: String,
@@ -41,12 +38,9 @@ class ViewRestrictionsClassificationSpec extends ZIOSpecDefault {
     isLinkValueProp: Boolean = false,
     isFileValueProp: Boolean = false,
     isStandoffInternalReferenceProperty: Boolean = false,
-  ): ReadPropertyInfoV2 =
-    ReadPropertyInfoV2(
-      entityInfoContent = PropertyInfoContentV2(
-        propertyIri = sf.toSmartIri(iri),
-        ontologySchema = InternalSchema,
-      ),
+  ): PropertyInfo =
+    PropertyInfo(
+      definition = PropertyDefinition(PropertyIri.unsafeFrom(iri)),
       isResourceProp = isResourceProp,
       isLinkProp = isLinkProp,
       isLinkValueProp = isLinkValueProp,
@@ -54,9 +48,9 @@ class ViewRestrictionsClassificationSpec extends ZIOSpecDefault {
       isStandoffInternalReferenceProperty = isStandoffInternalReferenceProperty,
     )
 
-  private def classInfo(iri: String, isResourceClass: Boolean): ReadClassInfoV2 =
-    ReadClassInfoV2(
-      entityInfoContent = ClassInfoContentV2(classIri = sf.toSmartIri(iri), ontologySchema = InternalSchema),
+  private def classInfo(iri: String, isResourceClass: Boolean): ClassInfo =
+    ClassInfo(
+      definition = ClassDefinition(ClassIri.unsafeFrom(iri)),
       allBaseClasses = Seq.empty,
       isResourceClass = isResourceClass,
     )

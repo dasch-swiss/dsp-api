@@ -400,6 +400,11 @@ class PermissionRestServiceE2ESpec extends E2EZSpec {
           assert(_)(E2EZSpec.failsWithMessageContaining[BadRequestException]("is not a Knora resource class IRI")),
         )
       },
+      test("return 'BadRequest' for a default object access permission for a class that is not an IRI") {
+        createDoap(forResourceClass = Some("not an iri")).exit.map(
+          assert(_)(E2EZSpec.failsWithMessageContaining[BadRequestException]("Couldn't parse IRI: not an iri")),
+        )
+      },
       test("create a default object access permission for a built-in group") {
         createDoap(forGroup = Some(KnoraGroupRepo.builtIn.ProjectAdmin.id)).exit.map(e => assertTrue(e.isSuccess))
       },

@@ -8,11 +8,13 @@ package org.knora.webapi.slice.search.repo
 import zio.IO
 import zio.ZIO
 
+import scala.language.strictEquality
+
 import dsp.errors.SparqlGenerationException
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.ClassRef
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.util.ApacheLuceneSupport.LuceneQueryString
@@ -38,10 +40,10 @@ object SearchFulltextQuery {
   // breadth probe measures exactly the candidate set the real query starts from and cannot drift from it.
   private def standoffFilterClause(
     searchTerms: LuceneQueryString,
-    limitToStandoffClass: Option[SmartIri],
+    limitToStandoffClass: Option[ClassIri],
   ): Fragment =
     limitToStandoffClass.whenSome { standoffClassIri =>
-      val standoffIri = Iri.unsafeFrom(standoffClassIri.toInternalSchema.toIri)
+      val standoffIri = Iri.unsafeFrom(standoffClassIri.value)
       // Each individual term enters the REGEX through a typed literal hole, which escapes it.
       val regexFilters = searchTerms.getSingleTerms.map { term =>
         sparql"""FILTER REGEX(?markedup, ${Literal.string(term)}, "i")"""
@@ -69,7 +71,7 @@ object SearchFulltextQuery {
    */
   def buildProbe(
     searchTerms: LuceneQueryString,
-    limitToStandoffClass: Option[SmartIri],
+    limitToStandoffClass: Option[ClassIri],
     dataGraphs: Option[DataGraphs],
   ): Select =
     Select.searchProbe(
@@ -136,8 +138,8 @@ object SearchFulltextQuery {
   def build(
     searchTerms: LuceneQueryString,
     dataGraphs: Option[DataGraphs],
-    limitToResourceClass: Option[ResourceClassIri],
-    limitToStandoffClass: Option[SmartIri],
+    limitToResourceClass: Option[ClassRef],
+    limitToStandoffClass: Option[ClassIri],
     returnFiles: Boolean,
     separator: Option[Char],
     limit: Int,
@@ -188,7 +190,7 @@ object SearchFulltextQuery {
                  |    BIND(COALESCE(?containingResource, ?subjectWithListValue, ?matchingSubject) AS ?resource)
                  |    ?resource knora-base:creationDate ?resourceCreationDate .
                  |    ${limitToResourceClass.whenSome(cls => sparql"""|?resource a ?resourceClass .
-                     |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.smartIri.toInternalSchema.toIri)} .""")}
+                     |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.value)} .""")}
                  |    ${sparql"""|OPTIONAL {
                                        |    ?fileValueProp rdfs:subPropertyOf* knora-base:hasFileValue .
                                        |    ?resource ?fileValueProp ?valueObject .

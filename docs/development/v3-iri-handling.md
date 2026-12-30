@@ -82,6 +82,9 @@ final class OntologyMappingRestService(iris: RequestIris, ...) {
 If a client sends an internal IRI (e.g. `http://www.knora.org/ontology/0001/anything`) instead of the complex form
 (e.g. `http://0.0.0.0:3333/ontology/0001/anything/v2`), the answer is a 400.
 
+The CSV export (`POST /v3/export/resources`) is the exception: `resourceClass` and `selectedProperties` may be in any
+schema, so `ExportRestService` reads them with `classRef` and `propertyWithSchema`.
+
 The string says that an IRI names an entity, not whether that entity is a class or a property, nor that it exists. The
 RestService finds that out in the ontology cache.
 
@@ -92,9 +95,9 @@ message for people uses `iri.shortName` instead, which needs no converter.
 
 #### Services that still work with `SmartIri`
 
-Resources, search and export have not been migrated. Their RestServices read with
-`IriConverter.asOntologyIriApiV2Complex`, `asResourceClassIriApiV2Complex` and `asPropertyIriApiV2Complex`, which return
-the `SmartIri`-backed types of `KnoraIris`. Do not use them in new code outside these areas.
+Resources, values and standoff have not been migrated. Their services take the `SmartIri`-backed types of `KnoraIris`,
+which `IriConverter` reads (`asResourceClassIri`, `asPropertyIriApiV2Complex`). A RestService that already has a typed
+IRI and calls one of them converts it with `SmartIriBridge`. Do not use these in new code outside these areas.
 
 ## URL Encoding
 

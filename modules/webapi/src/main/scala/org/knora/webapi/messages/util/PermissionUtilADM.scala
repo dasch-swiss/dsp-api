@@ -16,11 +16,8 @@ import dsp.errors.InconsistentRepositoryDataException
 import dsp.errors.NotFoundException
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionType
-import org.knora.webapi.messages.store.triplestoremessages.LiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.SparqlExtendedConstructResponse.ConstructPredicateObjects
 import org.knora.webapi.messages.util.PermissionUtilADM.formatPermissionADMs
 import org.knora.webapi.messages.util.PermissionUtilADM.parsePermissions
 import org.knora.webapi.slice.admin.domain.model.GroupIri
@@ -248,40 +245,6 @@ object PermissionUtilADM {
           compare(project.value, customPermissions, defaultPermissions, requestingUser) == AGreaterThanB,
       )
       .unit
-
-  /**
-   * Given data from a [[org.knora.webapi.messages.store.triplestoremessages.SparqlExtendedConstructResponse]], determines the permissions that a user has on a entity,
-   * and returns an [[Permission.ObjectAccess]].
-   *
-   * @param entityIri      the IRI of the entity.
-   * @param assertions     a [[Seq]] containing all the permission-relevant predicates and objects
-   *                       pertaining to the entity. The predicates must include
-   *                       [[OntologyConstants.KnoraBase.AttachedToUser]] and
-   *                       [[OntologyConstants.KnoraBase.AttachedToProject]], and should include
-   *                       [[OntologyConstants.KnoraBase.HasPermissions]].
-   *                       Other predicates may be included, but they will be ignored, so there is no need to filter
-   *                       them before passing them to this function.
-   * @param requestingUser the profile of the user making the request.
-   * @return a code representing the user's permission level for the entity.
-   */
-  def getUserPermissionFromConstructAssertionsADM(
-    entityIri: IRI,
-    assertions: ConstructPredicateObjects,
-    requestingUser: User,
-  ): Option[Permission.ObjectAccess] = {
-    val assertionsAsStrings: Seq[(IRI, String)] = assertions.toSeq.flatMap {
-      case (pred: SmartIri, objs: Seq[LiteralV2]) =>
-        objs.map { obj =>
-          pred.toString -> obj.toString
-        }
-    }
-
-    getUserPermissionFromAssertionsADM(
-      entityIri = entityIri,
-      assertions = assertionsAsStrings,
-      requestingUser = requestingUser,
-    )
-  }
 
   /**
    * Determines the permissions that a user has on a entity, and returns an [[Permission.ObjectAccess]].
