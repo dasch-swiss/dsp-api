@@ -1401,6 +1401,34 @@ class ResourcesResponderV2Spec extends E2EZSpec { self =>
           actual => assert(actual)(failsWithA[NotFoundException]),
         )
       },
+      test("not create a resource with a list value whose node is not in the list that its property names") {
+        def listValues(property: String, nodes: String*) =
+          s"http://0.0.0.0:3333/ontology/0001/anything/v2#$property".toSmartIri -> nodes.map(node =>
+            CreateValueInNewResourceV2(
+              HierarchicalListValueContentV2(ApiV2Complex, s"http://rdfh.ch/lists/0001/$node", None, None),
+            ),
+          )
+        def create(values: (SmartIri, Seq[CreateValueInNewResourceV2])*) = {
+          val resource = CreateResourceV2(
+            resourceIri = Some(ResourceIri.makeNew(anythingProject.shortcode)),
+            resourceClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+            label = "thing with list values",
+            values = values.toMap,
+            projectADM = anythingProject,
+          )
+          resourceResponder(_.createResource(CreateResourceRequestV2(resource, anythingUser2, randomUUID))).exit
+        }
+        for {
+          right <- create(
+                     listValues("hasListItem", "treeList01", "treeList10"),
+                     listValues("hasOtherListItem", "otherTreeList01"),
+                   )
+          wrong <- create(
+                     listValues("hasListItem", "treeList01", "otherTreeList01"),
+                     listValues("hasOtherListItem", "otherTreeList01"),
+                   )
+        } yield assertTrue(right.isSuccess) && assert(wrong)(failsWithA[BadRequestException])
+      },
       test("not create a resource with a value that's the wrong type for the property") {
         val resourceIri                                                 = ResourceIri.makeNew(anythingProject.shortcode)
         val inputValues: Map[SmartIri, Seq[CreateValueInNewResourceV2]] = Map(

@@ -323,9 +323,22 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
         ds           <- DatasetOps.fromJsonLd(jsonLd)
         meta         <- extractOntologyMetadata(ds.defaultModel)
         propertyInfo <- extractPropertyInfo(ds, meta)
-        _            <- sanityCheckCreate(propertyInfo)
-      } yield CreatePropertyRequestV2(propertyInfo, meta.lastModificationDate, apiRequestId)
+        guiObject    <- sanityCheckCreate(propertyInfo)
+      } yield CreatePropertyRequestV2(
+        withGuiAttributes(propertyInfo, guiObject),
+        meta.lastModificationDate,
+        apiRequestId,
+      )
     }
+
+  private def withGuiAttributes(propertyInfo: PropertyInfoContentV2, guiObject: GuiObject): PropertyInfoContentV2 = {
+    val attributes = guiObject.guiAttributes.toSeq.map(attribute => StringLiteralV2.from(attribute.value))
+    val predicate  = SmartIris.SalsahGui.External.GuiAttribute
+    propertyInfo.copy(predicates =
+      propertyInfo.predicates - predicate ++
+        Option.when(attributes.nonEmpty)(predicate -> PredicateInfoV2(predicate, attributes)),
+    )
+  }
 
   private def extractPropertyInfo(ds: Dataset, meta: OntologyMetadata): ZIO[Scope, String, PropertyInfoContentV2] =
     for {
@@ -346,7 +359,7 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
     ZIO.foreach(subclasses)(iriConverter.asResourceClassIri)
   }
 
-  private def sanityCheckCreate(propertyInfo: PropertyInfoContentV2): ZIO[Scope, String, Unit] = for {
+  private def sanityCheckCreate(propertyInfo: PropertyInfoContentV2): ZIO[Scope, String, GuiObject] = for {
     _ <- ZIO.fail("No predicates found").when(propertyInfo.predicates.isEmpty)
 
     isPropertyIri    = Validation.fromEither(PropertyIri.from(propertyInfo.propertyIri))
@@ -376,19 +389,20 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
         case Some(info) => ensureOnlyStringLiteralsWithLanguage(info.objects, "rdfs:comment")
     guiObjectValid = ensureValidGuiObject(propertyInfo.predicates)
 
-    _ <- Validation
-           .validate(
-             isPropertyIri,
-             validSubjectType,
-             hasObjectType,
-             subPropertyOfNotEmpty,
-             subjectClassConstraintIsIri,
-             labelsAreValid,
-             commentIsValid,
-             guiObjectValid,
-           )
-           .toZIO
-  } yield ()
+    guiObject <- Validation
+                   .validate(
+                     isPropertyIri,
+                     validSubjectType,
+                     hasObjectType,
+                     subPropertyOfNotEmpty,
+                     subjectClassConstraintIsIri,
+                     labelsAreValid,
+                     commentIsValid,
+                     guiObjectValid,
+                   )
+                   .map(_._8)
+                   .toZIO
+  } yield guiObject
 
   private def isApiV2ComplexEntityIri(s: SmartIri, failMsg: String): Validation[String, SmartIri] =
     if s.isKnoraApiV2EntityIri && s.isApiV2ComplexSchema then Validation.succeed(s)
@@ -438,8 +452,12 @@ final class OntologyV2RequestParser(iriConverter: IriConverter) {
     val guiAttrStr    = guiAttributes.collect { case sl: StringLiteralV2 => sl.value }.toSet
     val guiElementStr =
       guiElement.flatMap(_.objects.headOption).collect { case SmartIriLiteralV2(value) => value.toInternalSchema.toIri }
-    val validGui = GuiObject.makeFromStrings(guiAttrStr, guiElementStr).mapError(_.getMessage)
-    Validation.validate(guiElementVal, guiAttributeVal, validGui).map { case (_, _, gui) => gui }
+    val validGui   = GuiObject.makeFromStrings(guiAttrStr, guiElementStr).mapError(_.getMessage)
+    val noInternal = Validation
+      .fromPredicateWith("Unexpected internal salsah-gui predicate")(predicates)(
+        _.keySet.intersect(Set(SmartIris.SalsahGui.GuiElementProp, SmartIris.SalsahGui.GuiAttribute)).isEmpty,
+      )
+    Validation.validate(guiElementVal, guiAttributeVal, noInternal, validGui).map { case (_, _, _, gui) => gui }
   }
 
   def changePropertyGuiElementRequest(

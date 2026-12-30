@@ -42,120 +42,64 @@ class DeleteNodeQuerySpec extends ZIOSpecDefault {
   private val testNodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/test-node")
 
   override def spec: Spec[TestEnvironment, Any] = suite("DeleteNodeQuerySpec")(
-    suite("buildForChildNode")(
-      test("should produce correct query for deleting child node") {
-        val actual = DeleteNodeQuery.buildForChildNode(testNodeIri, testProject).sparql
-        assertTrue(
-          canonical(actual) == canonical(
-            """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-              |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-              |DELETE { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/lists/0001/test-node> ?p ?o .
-              |?parentNode knora-base:hasSubListNode <http://rdfh.ch/lists/0001/test-node> . } }
-              |WHERE { <http://rdfh.ch/lists/0001/test-node> a knora-base:ListNode ;
-              |    ?p ?o .
-              |?parentNode a knora-base:ListNode ;
-              |    knora-base:hasSubListNode <http://rdfh.ch/lists/0001/test-node> . }""".stripMargin,
-          ),
-        )
-      },
-      test("should produce correct query for different node IRI") {
-        val differentNodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/another-node")
-        val actual           = DeleteNodeQuery.buildForChildNode(differentNodeIri, testProject).sparql
-        assertTrue(
-          canonical(actual) == canonical(
-            """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-              |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-              |DELETE { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/lists/0001/another-node> ?p ?o .
-              |?parentNode knora-base:hasSubListNode <http://rdfh.ch/lists/0001/another-node> . } }
-              |WHERE { <http://rdfh.ch/lists/0001/another-node> a knora-base:ListNode ;
-              |    ?p ?o .
-              |?parentNode a knora-base:ListNode ;
-              |    knora-base:hasSubListNode <http://rdfh.ch/lists/0001/another-node> . }""".stripMargin,
-          ),
-        )
-      },
-      test("should produce correct query for different project") {
-        val otherProject = KnoraProject(
-          ProjectIri.unsafeFrom("http://rdfh.ch/projects/0803"),
-          Shortname.unsafeFrom("incunabula"),
-          Shortcode.unsafeFrom("0803"),
-          None,
-          NonEmptyChunk(Description.unsafeFrom(StringLiteralV2.from("Incunabula project"))),
-          List.empty,
-          None,
-          SelfJoin.CannotJoin,
-          None,
-          Set.empty,
-          Set.empty,
-        )
-        val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0803/book-list-node")
-        val actual  = DeleteNodeQuery.buildForChildNode(nodeIri, otherProject).sparql
-        assertTrue(
-          canonical(actual) == canonical(
-            """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-              |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-              |DELETE { GRAPH <http://www.knora.org/data/0803/incunabula> { <http://rdfh.ch/lists/0803/book-list-node> ?p ?o .
-              |?parentNode knora-base:hasSubListNode <http://rdfh.ch/lists/0803/book-list-node> . } }
-              |WHERE { <http://rdfh.ch/lists/0803/book-list-node> a knora-base:ListNode ;
-              |    ?p ?o .
-              |?parentNode a knora-base:ListNode ;
-              |    knora-base:hasSubListNode <http://rdfh.ch/lists/0803/book-list-node> . }""".stripMargin,
-          ),
-        )
-      },
-    ),
-    suite("buildForRootNode")(
-      test("should produce correct query for deleting root node") {
-        val actual = DeleteNodeQuery.buildForRootNode(testNodeIri, testProject).sparql
-        assertTrue(
-          canonical(actual) == canonical(
-            """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-              |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-              |DELETE { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/lists/0001/test-node> ?p ?o . } }
-              |WHERE { <http://rdfh.ch/lists/0001/test-node> a knora-base:ListNode ;
-              |    ?p ?o . }""".stripMargin,
-          ),
-        )
-      },
-      test("should produce correct query for different node IRI") {
-        val differentNodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/root-node")
-        val actual           = DeleteNodeQuery.buildForRootNode(differentNodeIri, testProject).sparql
-        assertTrue(
-          canonical(actual) == canonical(
-            """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-              |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-              |DELETE { GRAPH <http://www.knora.org/data/0001/anything> { <http://rdfh.ch/lists/0001/root-node> ?p ?o . } }
-              |WHERE { <http://rdfh.ch/lists/0001/root-node> a knora-base:ListNode ;
-              |    ?p ?o . }""".stripMargin,
-          ),
-        )
-      },
-      test("should produce correct query for different project") {
-        val otherProject = KnoraProject(
-          ProjectIri.unsafeFrom("http://rdfh.ch/projects/0803"),
-          Shortname.unsafeFrom("incunabula"),
-          Shortcode.unsafeFrom("0803"),
-          None,
-          NonEmptyChunk(Description.unsafeFrom(StringLiteralV2.from("Incunabula project"))),
-          List.empty,
-          None,
-          SelfJoin.CannotJoin,
-          None,
-          Set.empty,
-          Set.empty,
-        )
-        val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0803/root-book-list")
-        val actual  = DeleteNodeQuery.buildForRootNode(nodeIri, otherProject).sparql
-        assertTrue(
-          canonical(actual) == canonical(
-            """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-              |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-              |DELETE { GRAPH <http://www.knora.org/data/0803/incunabula> { <http://rdfh.ch/lists/0803/root-book-list> ?p ?o . } }
-              |WHERE { <http://rdfh.ch/lists/0803/root-book-list> a knora-base:ListNode ;
-              |    ?p ?o . }""".stripMargin,
-          ),
-        )
-      },
-    ),
+    test("should delete a root node, all nodes below it and the link from its parent") {
+      val actual = DeleteNodeQuery.deleteRootNode(testNodeIri, testProject).sparql
+      assertTrue(
+        canonical(actual) == canonical(
+          """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+            |WITH <http://www.knora.org/data/0001/anything>
+            |DELETE { ?node ?p ?o .
+            |?parentNode knora-base:hasSubListNode <http://rdfh.ch/lists/0001/test-node> . }
+            |WHERE { <http://rdfh.ch/lists/0001/test-node> knora-base:hasSubListNode* ?node .
+            |?node a knora-base:ListNode ;
+            |    ?p ?o .
+            |OPTIONAL { ?parentNode knora-base:hasSubListNode <http://rdfh.ch/lists/0001/test-node> . } }""".stripMargin,
+        ),
+      )
+    },
+    test("should also shift the siblings after a child node to the left") {
+      val actual = DeleteNodeQuery
+        .deleteChildNode(testNodeIri, ListIri.unsafeFrom("http://rdfh.ch/lists/0001/parent"), 2, testProject)
+        .sparql
+      assertTrue(
+        canonical(actual) == canonical(
+          """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+            |WITH <http://www.knora.org/data/0001/anything>
+            |DELETE { ?node ?p ?o .
+            |?parentNode knora-base:hasSubListNode <http://rdfh.ch/lists/0001/test-node> . }
+            |WHERE { <http://rdfh.ch/lists/0001/test-node> knora-base:hasSubListNode* ?node .
+            |?node a knora-base:ListNode ;
+            |    ?p ?o .
+            |OPTIONAL { ?parentNode knora-base:hasSubListNode <http://rdfh.ch/lists/0001/test-node> . } } ;
+            |WITH <http://www.knora.org/data/0001/anything>
+            |DELETE { ?sibling knora-base:listNodePosition ?position . }
+            |INSERT { ?sibling knora-base:listNodePosition ?shiftedPosition . }
+            |WHERE { <http://rdfh.ch/lists/0001/parent> knora-base:hasSubListNode ?sibling .
+            |?sibling knora-base:listNodePosition ?position .
+            |FILTER(?position >= 3)
+            |BIND(?position + -1 AS ?shiftedPosition) }""".stripMargin,
+        ),
+      )
+    },
+    test("should delete from the graph of the given project") {
+      val otherProject = testProject.copy(
+        shortcode = Shortcode.unsafeFrom("0803"),
+        shortname = Shortname.unsafeFrom("incunabula"),
+      )
+      val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0803/book-list-node")
+      val actual  = DeleteNodeQuery.deleteRootNode(nodeIri, otherProject).sparql
+      assertTrue(
+        canonical(actual) == canonical(
+          """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+            |WITH <http://www.knora.org/data/0803/incunabula>
+            |DELETE { ?node ?p ?o .
+            |?parentNode knora-base:hasSubListNode <http://rdfh.ch/lists/0803/book-list-node> . }
+            |WHERE { <http://rdfh.ch/lists/0803/book-list-node> knora-base:hasSubListNode* ?node .
+            |?node a knora-base:ListNode ;
+            |    ?p ?o .
+            |OPTIONAL { ?parentNode knora-base:hasSubListNode <http://rdfh.ch/lists/0803/book-list-node> . } }""".stripMargin,
+        ),
+      )
+    },
   )
 }

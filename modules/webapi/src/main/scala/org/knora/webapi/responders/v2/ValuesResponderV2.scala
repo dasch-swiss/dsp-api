@@ -160,7 +160,7 @@ final class ValuesResponderV2(
       // The object of the adjusted property (the value, or the target of the link) must have the correct type for the
       // adjusted property's knora-base:objectClassConstraint.
       _ <- checkPropertyObjectClassConstraint(adjustedInternalPropertyInfo, submittedInternalValueContent, grant.caller)
-      _ <- ifIsListValueThenCheckItPointsToListNodeWhichIsNotARootNode(submittedInternalValueContent)
+      _ <- checkListValue(submittedInternalValueContent, adjustedInternalPropertyInfo, None)
       _ <- submittedInternalValueContent match {
              case textValueContent: TextValueContentV2 =>
                StandoffLinkTargets
@@ -225,21 +225,21 @@ final class ValuesResponderV2(
     )
   }
 
-  private def ifIsListValueThenCheckItPointsToListNodeWhichIsNotARootNode(valueContent: ValueContentV2) =
-    valueContent match {
-      case listValue: HierarchicalListValueContentV2 =>
-        resourceUtilV2.checkListNodeExistsAndIsRootNode(listValue.valueHasListNode).flatMap {
-          // it doesn't have isRootNode property - it's a child node
-          case Right(false) => ZIO.unit
-          // it does have isRootNode property - it's a root node
-          case Right(true) =>
-            val msg = s"<${listValue.valueHasListNode}> is a root node. Root nodes cannot be set as values."
-            ZIO.fail(BadRequestException(msg))
-          // it doesn't exists or isn't valid list
-          case Left(_) =>
-            val msg = s"<${listValue.valueHasListNode}> does not exist or is not a ListNode."
-            ZIO.fail(NotFoundException(msg))
+  private def checkListValue(
+    submitted: ValueContentV2,
+    property: ReadPropertyInfoV2,
+    current: Option[ValueContentV2],
+  ): Task[Unit] =
+    submitted match {
+      case list: HierarchicalListValueContentV2 =>
+        val isSameNode = current.exists {
+          case currentList: HierarchicalListValueContentV2 => currentList.valueHasListNode == list.valueHasListNode
+          case _                                           => false
         }
+        resourceUtilV2.checkListNode(
+          list.valueHasListNode,
+          Option.unless(isSameNode)(property.entityInfoContent),
+        )
       case _ => ZIO.unit
     }
 
@@ -548,7 +548,7 @@ final class ValuesResponderV2(
       // The object of the adjusted property (the value, or the target of the link) must have the correct type for the
       // adjusted property's knora-base:objectClassConstraint.
       _ <- checkPropertyObjectClassConstraint(adjustedInternalPropertyInfo, submittedInternalValueContent, grant.caller)
-      _ <- ifIsListValueThenCheckItPointsToListNodeWhichIsNotARootNode(submittedInternalValueContent)
+      _ <- checkListValue(submittedInternalValueContent, adjustedInternalPropertyInfo, Some(currentValue.valueContent))
       _ <- submittedInternalValueContent match {
              case textValueContent: TextValueContentV2 =>
                StandoffLinkTargets
