@@ -1,7 +1,9 @@
 import { Constants, StoredProject } from '@dasch-swiss/dsp-js';
 import { AdminAPIApiService } from '@dasch-swiss/vre/3rd-party-services/open-api';
+import { UserService } from '@dasch-swiss/vre/core/session';
 import { AllProjectsService } from '@dasch-swiss/vre/pages/user-settings/user';
 import { of } from 'rxjs';
+import { makeUserServiceStub } from '../stories.helpers';
 
 export const MEMBER_PROJECT_IRI = 'http://rdfh.ch/projects/0001';
 
@@ -17,6 +19,7 @@ const memberUser = {
 
 /** Providers for `MembershipComponent`: the user is project admin of Alpha; Beta is free to join. */
 export const makeMembershipProviders = (adminApi: Partial<AdminAPIApiService> = {}) => [
+  { provide: UserService, useValue: makeUserServiceStub() },
   {
     provide: AdminAPIApiService,
     useValue: {

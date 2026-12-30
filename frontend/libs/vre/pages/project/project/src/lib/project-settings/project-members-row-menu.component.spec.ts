@@ -78,6 +78,7 @@ describe('ProjectMembersRowMenuComponent', () => {
   const reloadUser = jest.fn();
   const reloadProjectMembers = jest.fn();
   const removeFromProjectMembership = jest.fn();
+  const removeMember = jest.fn();
 
   let router: Router;
 
@@ -99,6 +100,8 @@ describe('ProjectMembersRowMenuComponent', () => {
     reloadUser.mockReturnValue(of(signedInUser));
     removeFromProjectMembership.mockImplementation((id: string) => of({ user: { id } }));
 
+    removeMember.mockReturnValue(of({}));
+
     TestBed.configureTestingModule({
       imports: [ProjectMembersRowMenuComponent],
       providers: [
@@ -111,7 +114,10 @@ describe('ProjectMembersRowMenuComponent', () => {
           { path: '**', component: EmptyPageComponent },
         ]),
         { provide: UserService, useValue: {} },
-        { provide: AdminAPIApiService, useValue: {} },
+        {
+          provide: AdminAPIApiService,
+          useValue: { deleteAdminUsersIriUseririProjectMembershipsProjectiri: removeMember },
+        },
         { provide: UserApiService, useValue: { removeFromProjectMembership } },
         { provide: CollaborationPageService, useValue: { reloadProjectMembers } },
         { provide: DialogService, useValue: { afterConfirmation: () => of(true) } },
@@ -129,5 +135,34 @@ describe('ProjectMembersRowMenuComponent', () => {
 
     expect(reloadUser).toHaveBeenCalledTimes(1);
     expect(router.url).toBe('/project/0001-uuid');
+  });
+
+  it.each([false, true])(
+    'reloads the account and opens the home page after someone removes themselves (system admin: %s)',
+    async systemAdmin => {
+      const me = { ...signedInUser, systemAdmin } as ReadUser;
+      const component = createFor(me, me);
+      await router.navigateByUrl(settingsUrl);
+
+      component.askToRemoveFromProject(me);
+      await settle();
+
+      expect(removeMember).toHaveBeenCalledWith(me.id, project.id);
+      expect(reloadUser).toHaveBeenCalledTimes(1);
+      expect(router.url).toBe('/');
+    }
+  );
+
+  it('stays on the page and reloads the members after someone else is removed', async () => {
+    const other = { id: 'http://rdfh.ch/users/other', username: 'other' } as ReadUser;
+    const component = createFor(other);
+    await router.navigateByUrl(settingsUrl);
+
+    component.askToRemoveFromProject(other);
+    await settle();
+
+    expect(reloadProjectMembers).toHaveBeenCalledTimes(1);
+    expect(reloadUser).not.toHaveBeenCalled();
+    expect(router.url).toBe(settingsUrl);
   });
 });
