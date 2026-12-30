@@ -11,21 +11,16 @@ import zio.test.*
 import scala.util.Try
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
 import org.knora.webapi.slice.search.DataGraphs
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GraphPatternSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private val luceneStatement = StatementPattern(
     QueryVariable("mainRes"),
-    IriRef(OntologyConstants.Fuseki.luceneQueryPredicate.toSmartIri),
+    IriRef(KnownIris.Fuseki.LuceneQuery),
     LuceneQueryArgs("Zeitglöcklein", 10000),
   )
 
@@ -68,8 +63,8 @@ class GraphPatternSpec extends ZIOSpecDefault {
     test("rejects a statement other than a Lucene lookup") {
       val typeStatement = StatementPattern(
         QueryVariable("mainRes"),
-        IriRef(OntologyConstants.Rdf.Type.toSmartIri),
-        IriRef(OntologyConstants.KnoraBase.Resource.toSmartIri),
+        IriRef(KnownIris.Rdf.Type),
+        IriRef(KnownIris.KnoraBase.Resource),
       )
       val result = Try(GraphPattern(DataGraphs(incunabula), typeStatement))
       assertTrue(result.isFailure)

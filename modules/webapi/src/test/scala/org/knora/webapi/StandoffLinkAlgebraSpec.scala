@@ -25,14 +25,11 @@ import zio.test.*
 import scala.jdk.CollectionConverters.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
-import org.knora.webapi.messages.util.search.IriRef
 import org.knora.webapi.messages.util.search.gravsearch.mainquery.GravsearchMainQueryGenerator
 import org.knora.webapi.slice.resources.repo.GetResourcePropertiesAndValuesQuery
 import org.knora.webapi.slice.resources.repo.SearchResultResourcesQuery
+import org.knora.webapi.slice.search.TestQueryIris.toDataIri
 
 /**
  * Guards the placement rule of [[StandoffLink]] against the optimizer: the NOT EXISTS filter must be applied to
@@ -41,8 +38,6 @@ import org.knora.webapi.slice.resources.repo.SearchResultResourcesQuery
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class StandoffLinkAlgebraSpec extends ZIOSpecDefault {
-
-  private given StringFormatter = TestStringFormatter.instance
 
   private val valueHasStandoff = OntologyConstants.KnoraBase.ValueHasStandoff
 
@@ -130,9 +125,9 @@ class StandoffLinkAlgebraSpec extends ZIOSpecDefault {
   private val gravsearchMainQuery: String =
     GravsearchMainQueryGenerator
       .createMainQuery(
-        Set(IriRef("http://rdfh.ch/0001/resource1".toSmartIri)),
+        Set("http://rdfh.ch/0001/resource1".toDataIri),
         Set.empty,
-        Set("http://rdfh.ch/0001/resource1/values/value1"),
+        Set("http://rdfh.ch/0001/resource1/values/value1".toDataIri),
         StandoffSelection.OnlyWithoutStoredXml,
       )
       .toSparql

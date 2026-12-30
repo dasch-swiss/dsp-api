@@ -76,6 +76,17 @@ class GravsearchMainResourceE2ESpec extends E2EZSpec {
         TestApiClient.postSparql(searchUri, query).map(response => assertTrue(response.code.code == 200))
       },
     ),
+    test("marking a variable that matches only an ontology entity, finds nothing") {
+      val query =
+        """PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>
+          |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+          |CONSTRUCT { ?r knora-api:isMainResource true . }
+          |WHERE { ?r rdfs:label ?label . FILTER knora-api:matchLabel(?r, "+Audio +Thing") }""".stripMargin
+      TestApiClient
+        .postJsonLdDocument(searchUri, query, None)
+        .flatMap(_.assert200)
+        .map(response => assertTrue(response.body.value.isEmpty))
+    },
     rejectedOnBothEndpoints(
       "as the only statement in the WHERE clause",
       """PREFIX knora-api: <http://api.knora.org/ontology/knora-api/simple/v2#>

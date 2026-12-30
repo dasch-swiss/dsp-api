@@ -5,29 +5,32 @@
 
 package org.knora.webapi.messages.util.search
 
+import scala.language.strictEquality
+
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
+import org.knora.webapi.slice.common.Value.StringValue
+import org.knora.webapi.slice.common.iri.ExternalIri
 import org.knora.webapi.slice.search.DataGraphs
+import org.knora.webapi.slice.search.QueryIri
+import org.knora.webapi.slice.search.SparqlIri
 
-/**
- * Represents something that can generate SPARQL source code.
- */
-sealed trait SparqlGenerator {
-  def toSparql: String
+sealed trait SparqlGenerator[+I <: StringValue] {
+  def asText: String
+
+  final def toSparql(using I <:< SparqlIri): String = asText
 }
 
 /**
  * Represents something that can be the subject, predicate, or object of a triple pattern in a query.
  */
-sealed trait Entity extends Expression
+sealed trait Entity[+I <: StringValue] extends Expression[I]
 
 /**
  * Represents something that can be returned by a SELECT query.
  */
-trait SelectQueryColumn extends Entity
+trait SelectQueryColumn extends Entity[Nothing]
 
 /**
  * Represents a variable in a query.
@@ -35,7 +38,7 @@ trait SelectQueryColumn extends Entity
  * @param variableName the name of the variable.
  */
 case class QueryVariable(variableName: String) extends SelectQueryColumn {
-  override def toSparql: String = s"?$variableName"
+  override def asText: String = s"?$variableName"
 
   override def getVariables: Set[QueryVariable] = Set(this)
 }
@@ -52,8 +55,8 @@ case class GroupConcat(inputVariable: QueryVariable, separator: Char, outputVari
 
   val outputVariable: QueryVariable = QueryVariable(outputVariableName)
 
-  override def toSparql: String =
-    s"""(GROUP_CONCAT(DISTINCT(IF(BOUND(${inputVariable.toSparql}), STR(${inputVariable.toSparql}), "")); SEPARATOR='$separator') AS ${outputVariable.toSparql})"""
+  override def asText: String =
+    s"""(GROUP_CONCAT(DISTINCT(IF(BOUND(${inputVariable.asText}), STR(${inputVariable.asText}), "")); SEPARATOR='$separator') AS ${outputVariable.asText})"""
 
   override def getVariables: Set[QueryVariable] = Set(inputVariable)
 }
@@ -80,8 +83,8 @@ case class Count(inputVariable: QueryVariable, distinct: Boolean, outputVariable
     ""
   }
 
-  override def toSparql: String =
-    s"(COUNT($distinctAsStr ${inputVariable.toSparql}) AS ${outputVariable.toSparql})"
+  override def asText: String =
+    s"(COUNT($distinctAsStr ${inputVariable.asText}) AS ${outputVariable.asText})"
 
   override def getVariables: Set[QueryVariable] = Set(inputVariable, outputVariable)
 }
@@ -91,17 +94,14 @@ case class Count(inputVariable: QueryVariable, distinct: Boolean, outputVariable
  *
  * @param iri the IRI.
  */
-case class IriRef(iri: SmartIri, propertyPathOperator: Option[Char] = None) extends Entity {
+case class IriRef[+I <: StringValue](iri: I, propertyPathOperator: Option[Char] = None) extends Entity[I] {
 
-  override def toSparql: String =
+  override def asText: String =
     if (propertyPathOperator.nonEmpty) {
-      s"${iri.toSparql}${propertyPathOperator.get}"
+      s"<$iri>${propertyPathOperator.get}"
     } else {
-      iri.toSparql
+      s"<$iri>"
     }
-
-  def toOntologySchema(targetSchema: OntologySchema): IriRef =
-    copy(iri = iri.toOntologySchema(targetSchema))
 
   override def getVariables: Set[QueryVariable] = Set.empty
 }
@@ -112,16 +112,16 @@ case class IriRef(iri: SmartIri, propertyPathOperator: Option[Char] = None) exte
  * @param value    the raw (SPARQL-unescaped) literal value; rendering escapes it.
  * @param datatype the value's XSD type IRI.
  */
-case class XsdLiteral(value: String, datatype: SmartIri) extends Entity {
-  override def toSparql: String = {
+case class XsdLiteral[+I <: StringValue](value: String, datatype: I) extends Entity[I] {
+  override def asText: String = {
     // We use xsd:dateTimeStamp in Gravsearch, but xsd:dateTime in the triplestore.
-    val transformedDatatype = if (datatype.toString == OntologyConstants.Xsd.DateTimeStamp) {
-      SmartIris.Xsd.DateTime
+    val transformedDatatype = if (datatype.value == OntologyConstants.Xsd.DateTimeStamp) {
+      OntologyConstants.Xsd.DateTime
     } else {
-      datatype
+      datatype.value
     }
 
-    "\"" + SparqlStringLiteral.escape(value) + "\"^^" + transformedDatatype.toSparql
+    "\"" + SparqlStringLiteral.escape(value) + s"\"^^<$transformedDatatype>"
   }
 
   override def getVariables: Set[QueryVariable] = Set.empty
@@ -134,8 +134,8 @@ case class XsdLiteral(value: String, datatype: SmartIri) extends Entity {
  * @param term  the raw (SPARQL-unescaped) Lucene query string; rendering escapes it.
  * @param limit the maximum number of Lucene hits.
  */
-final case class LuceneQueryArgs(term: String, limit: Int) extends Entity {
-  override def toSparql: String = s"(\"${SparqlStringLiteral.escape(term)}\" $limit)"
+final case class LuceneQueryArgs(term: String, limit: Int) extends Entity[SparqlIri] {
+  override def asText: String = s"(\"${SparqlStringLiteral.escape(term)}\" $limit)"
 
   override def getVariables: Set[QueryVariable] = Set.empty
 }
@@ -157,7 +157,7 @@ object SparqlStringLiteral {
 /**
  * Represents a statement pattern or block pattern in a query.
  */
-sealed trait QueryPattern extends SparqlGenerator
+sealed trait QueryPattern[+I <: StringValue] extends SparqlGenerator[I] derives CanEqual
 
 /**
  * Represents a statement pattern in a query.
@@ -166,21 +166,9 @@ sealed trait QueryPattern extends SparqlGenerator
  * @param pred       the predicate of the statement.
  * @param obj        the object of the statement.
  */
-case class StatementPattern(subj: Entity, pred: Entity, obj: Entity) extends QueryPattern {
-  override def toSparql: String = s"${subj.toSparql} ${pred.toSparql} ${obj.toSparql} .\n"
-
-  def toOntologySchema(targetSchema: OntologySchema): StatementPattern =
-    copy(
-      subj = entityToOntologySchema(subj, targetSchema),
-      pred = entityToOntologySchema(pred, targetSchema),
-      obj = entityToOntologySchema(obj, targetSchema),
-    )
-
-  private def entityToOntologySchema(entity: Entity, targetSchema: OntologySchema): Entity =
-    entity match {
-      case iriRef: IriRef => iriRef.toOntologySchema(targetSchema)
-      case other          => other
-    }
+case class StatementPattern[+I <: StringValue](subj: Entity[I], pred: Entity[I], obj: Entity[I])
+    extends QueryPattern[I] {
+  override def asText: String = s"${subj.asText} ${pred.asText} ${obj.asText} .\n"
 }
 
 /**
@@ -189,15 +177,16 @@ case class StatementPattern(subj: Entity, pred: Entity, obj: Entity) extends Que
  * @param variable   the variable in the BIND.
  * @param expression the expression to be bound to the variable.
  */
-case class BindPattern(variable: QueryVariable, expression: Expression) extends QueryPattern {
-  override def toSparql: String =
-    s"BIND(${expression.toSparql} AS ${variable.toSparql})\n"
+case class BindPattern[+I <: StringValue](variable: QueryVariable, expression: Expression[I]) extends QueryPattern[I] {
+  override def asText: String =
+    s"BIND(${expression.asText} AS ${variable.asText})\n"
 }
 
 /**
  * Represents the supported logical operators in a [[CompareExpression]].
  */
 object CompareExpressionOperator extends Enumeration {
+  given CanEqual[Value, Value] = CanEqual.derived
 
   val EQUALS: CompareExpressionOperator.Value = Value("=")
 
@@ -230,7 +219,7 @@ object CompareExpressionOperator extends Enumeration {
 /**
  * Represents an expression that can be used in a FILTER.
  */
-sealed trait Expression extends SparqlGenerator {
+sealed trait Expression[+I <: StringValue] extends SparqlGenerator[I] derives CanEqual {
 
   /**
    * Returns the set of query variables used in this expression.
@@ -245,9 +234,12 @@ sealed trait Expression extends SparqlGenerator {
  * @param operator the operator.
  * @param rightArg the right argument.
  */
-case class CompareExpression(leftArg: Expression, operator: CompareExpressionOperator.Value, rightArg: Expression)
-    extends Expression {
-  override def toSparql: String = s"(${leftArg.toSparql} $operator ${rightArg.toSparql})"
+case class CompareExpression[+I <: StringValue](
+  leftArg: Expression[I],
+  operator: CompareExpressionOperator.Value,
+  rightArg: Expression[I],
+) extends Expression[I] {
+  override def asText: String = s"(${leftArg.asText} $operator ${rightArg.asText})"
 
   override def getVariables: Set[QueryVariable] = leftArg.getVariables ++ rightArg.getVariables
 }
@@ -258,8 +250,8 @@ case class CompareExpression(leftArg: Expression, operator: CompareExpressionOpe
  * @param leftArg  the left argument.
  * @param rightArg the right argument.
  */
-case class AndExpression(leftArg: Expression, rightArg: Expression) extends Expression {
-  override def toSparql: String = s"(${leftArg.toSparql} && ${rightArg.toSparql})"
+case class AndExpression[+I <: StringValue](leftArg: Expression[I], rightArg: Expression[I]) extends Expression[I] {
+  override def asText: String = s"(${leftArg.asText} && ${rightArg.asText})"
 
   override def getVariables: Set[QueryVariable] = leftArg.getVariables ++ rightArg.getVariables
 }
@@ -270,8 +262,8 @@ case class AndExpression(leftArg: Expression, rightArg: Expression) extends Expr
  * @param leftArg  the left argument.
  * @param rightArg the right argument.
  */
-case class OrExpression(leftArg: Expression, rightArg: Expression) extends Expression {
-  override def toSparql: String = s"(${leftArg.toSparql} || ${rightArg.toSparql})"
+case class OrExpression[+I <: StringValue](leftArg: Expression[I], rightArg: Expression[I]) extends Expression[I] {
+  override def asText: String = s"(${leftArg.asText} || ${rightArg.asText})"
 
   override def getVariables: Set[QueryVariable] = leftArg.getVariables ++ rightArg.getVariables
 }
@@ -298,8 +290,8 @@ case object MinusOperator extends ArithmeticOperator {
 /**
  * Represents an integer literal.
  */
-case class IntegerLiteral(value: Int) extends Expression {
-  override def toSparql: String = value.toString
+case class IntegerLiteral(value: Int) extends Expression[Nothing] {
+  override def asText: String = value.toString
 
   override def getVariables: Set[QueryVariable] = Set.empty
 }
@@ -307,9 +299,12 @@ case class IntegerLiteral(value: Int) extends Expression {
 /**
  * Represents an arithmetic expression.
  */
-case class ArithmeticExpression(leftArg: Expression, operator: ArithmeticOperator, rightArg: Expression)
-    extends Expression {
-  override def toSparql: String = s"""${leftArg.toSparql} $operator ${rightArg.toSparql}"""
+case class ArithmeticExpression[+I <: StringValue](
+  leftArg: Expression[I],
+  operator: ArithmeticOperator,
+  rightArg: Expression[I],
+) extends Expression[I] {
+  override def asText: String = s"""${leftArg.asText} $operator ${rightArg.asText}"""
 
   override def getVariables: Set[QueryVariable] = leftArg.getVariables ++ rightArg.getVariables
 }
@@ -321,15 +316,16 @@ case class ArithmeticExpression(leftArg: Expression, operator: ArithmeticOperato
  * @param pattern  the raw (SPARQL-unescaped) REGEX pattern; rendering escapes it.
  * @param modifier the raw REGEX flags, if any; rendering escapes them.
  */
-case class RegexFunction(textExpr: Expression, pattern: String, modifier: Option[String]) extends Expression {
-  override def toSparql: String = {
+case class RegexFunction[+I <: StringValue](textExpr: Expression[I], pattern: String, modifier: Option[String])
+    extends Expression[I] {
+  override def asText: String = {
     val escapedPattern = SparqlStringLiteral.escape(pattern)
     modifier match {
       case Some(modifierStr) =>
-        s"""regex(${textExpr.toSparql}, "$escapedPattern", "${SparqlStringLiteral.escape(modifierStr)}")"""
+        s"""regex(${textExpr.asText}, "$escapedPattern", "${SparqlStringLiteral.escape(modifierStr)}")"""
 
       case None =>
-        s"""regex(${textExpr.toSparql}, "$escapedPattern")"""
+        s"""regex(${textExpr.asText}, "$escapedPattern")"""
     }
   }
 
@@ -341,8 +337,8 @@ case class RegexFunction(textExpr: Expression, pattern: String, modifier: Option
  *
  * @param textValueVar the variable representing the text value to be restricted to the specified language.
  */
-case class LangFunction(textValueVar: QueryVariable) extends Expression {
-  override def toSparql: String = s"""lang(${textValueVar.toSparql})"""
+case class LangFunction(textValueVar: QueryVariable) extends Expression[Nothing] {
+  override def asText: String = s"""lang(${textValueVar.asText})"""
 
   override def getVariables: Set[QueryVariable] = Set(textValueVar)
 }
@@ -354,10 +350,13 @@ case class LangFunction(textValueVar: QueryVariable) extends Expression {
  * @param startExpression  an expression representing the 1-based index of the first character of the substring.
  * @param lengthExpression the length of the substring.
  */
-case class SubStrFunction(textLiteralVar: QueryVariable, startExpression: Expression, lengthExpression: Expression)
-    extends Expression {
-  override def toSparql: String =
-    s"""substr(${textLiteralVar.toSparql}, ${startExpression.toSparql}, ${lengthExpression.toSparql})"""
+case class SubStrFunction[+I <: StringValue](
+  textLiteralVar: QueryVariable,
+  startExpression: Expression[I],
+  lengthExpression: Expression[I],
+) extends Expression[I] {
+  override def asText: String =
+    s"""substr(${textLiteralVar.asText}, ${startExpression.asText}, ${lengthExpression.asText})"""
 
   override def getVariables: Set[QueryVariable] = Set(textLiteralVar)
 }
@@ -367,8 +366,8 @@ case class SubStrFunction(textLiteralVar: QueryVariable, startExpression: Expres
  *
  * @param textLiteralVar the variable containing the string literal possibly with a language tag from which the string is to be taken.
  */
-case class StrFunction(textLiteralVar: QueryVariable) extends Expression {
-  override def toSparql: String = s"""str(${textLiteralVar.toSparql})"""
+case class StrFunction(textLiteralVar: QueryVariable) extends Expression[Nothing] {
+  override def asText: String = s"""str(${textLiteralVar.asText})"""
 
   override def getVariables: Set[QueryVariable] = Set(textLiteralVar)
 }
@@ -379,8 +378,9 @@ case class StrFunction(textLiteralVar: QueryVariable) extends Expression {
  * @param functionIri the IRI of the function.
  * @param args        the arguments passed to the function.
  */
-case class FunctionCallExpression(functionIri: IriRef, args: Seq[Entity]) extends Expression {
-  override def toSparql: String = s"${functionIri.iri.toSparql}(${args.map(_.toSparql).mkString(", ")})"
+case class FunctionCallExpression[+I <: StringValue](functionIri: IriRef[I], args: Seq[Entity[I]])
+    extends Expression[I] {
+  override def asText: String = s"<${functionIri.iri}>(${args.map(_.asText).mkString(", ")})"
 
   /**
    * Gets the argument at the given position as a [[QueryVariable]].
@@ -412,7 +412,7 @@ case class FunctionCallExpression(functionIri: IriRef, args: Seq[Entity]) extend
    * @param xsdDatatype the argeument's datatype.
    * @return an [[XsdLiteral]].
    */
-  def getArgAsLiteral(pos: Int, xsdDatatype: SmartIri): XsdLiteral = {
+  def getArgAsLiteral(pos: Int, xsdDatatype: ExternalIri): XsdLiteral[I] = {
 
     if (args.size <= pos)
       throw GravsearchException(
@@ -420,7 +420,7 @@ case class FunctionCallExpression(functionIri: IriRef, args: Seq[Entity]) extend
       )
 
     args(pos) match {
-      case literal: XsdLiteral if literal.datatype == xsdDatatype => literal
+      case literal: XsdLiteral[I] if literal.datatype.value == xsdDatatype.value => literal
 
       case other => throw GravsearchException(s"Literal of type $xsdDatatype required as function argument: $other")
 
@@ -428,16 +428,16 @@ case class FunctionCallExpression(functionIri: IriRef, args: Seq[Entity]) extend
 
   }
 
-  override def getVariables: Set[QueryVariable] = args.toSet.flatMap((arg: Entity) => arg.getVariables)
+  override def getVariables: Set[QueryVariable] = args.toSet.flatMap((arg: Entity[I]) => arg.getVariables)
 }
 
 /**
  * @param args the candidate expressions, evaluated in order; COALESCE returns the first bound one.
  */
-case class CoalesceFunction(args: Seq[Entity]) extends Expression {
-  override def toSparql: String = s"COALESCE(${args.map(_.toSparql).mkString(", ")})"
+case class CoalesceFunction[+I <: StringValue](args: Seq[Entity[I]]) extends Expression[I] {
+  override def asText: String = s"COALESCE(${args.map(_.asText).mkString(", ")})"
 
-  override def getVariables: Set[QueryVariable] = args.toSet.flatMap((arg: Entity) => arg.getVariables)
+  override def getVariables: Set[QueryVariable] = args.toSet.flatMap((arg: Entity[I]) => arg.getVariables)
 }
 
 /**
@@ -445,8 +445,8 @@ case class CoalesceFunction(args: Seq[Entity]) extends Expression {
  *
  * @param expression the expression in the FILTER.
  */
-case class FilterPattern(expression: Expression) extends QueryPattern {
-  override def toSparql: String = s"FILTER(${expression.toSparql})\n"
+case class FilterPattern[+I <: StringValue](expression: Expression[I]) extends QueryPattern[I] {
+  override def asText: String = s"FILTER(${expression.asText})\n"
 }
 
 /**
@@ -455,10 +455,10 @@ case class FilterPattern(expression: Expression) extends QueryPattern {
  * @param variable the variable that the values will be assigned to.
  * @param values   the IRIs that will be assigned to the variable.
  */
-case class ValuesPattern(variable: QueryVariable, values: Set[IriRef]) extends QueryPattern {
+case class ValuesPattern(variable: QueryVariable, values: Set[IriRef[SparqlIri]]) extends QueryPattern[SparqlIri] {
   // Sorted to keep the rendered query byte-stable for the golden snapshots, independent of Set iteration order.
-  override def toSparql: String =
-    s"VALUES ${variable.toSparql} { ${values.toSeq.map(_.toSparql).sorted.mkString(" ")} }\n"
+  override def asText: String =
+    s"VALUES ${variable.asText} { ${values.toSeq.map(_.asText).sorted.mkString(" ")} }\n"
 }
 
 /**
@@ -466,11 +466,11 @@ case class ValuesPattern(variable: QueryVariable, values: Set[IriRef]) extends Q
  *
  * @param blocks the blocks of patterns contained in the UNION.
  */
-case class UnionPattern(blocks: Seq[Seq[QueryPattern]]) extends QueryPattern {
-  override def toSparql: String = {
-    val blocksAsStrings = blocks.map { (block: Seq[QueryPattern]) =>
-      val queryPatternStrings: Seq[String] = block.map { (queryPattern: QueryPattern) =>
-        queryPattern.toSparql
+case class UnionPattern[+I <: StringValue](blocks: Seq[Seq[QueryPattern[I]]]) extends QueryPattern[I] {
+  override def asText: String = {
+    val blocksAsStrings = blocks.map { (block: Seq[QueryPattern[I]]) =>
+      val queryPatternStrings: Seq[String] = block.map { (queryPattern: QueryPattern[I]) =>
+        queryPattern.asText
       }
 
       queryPatternStrings.mkString
@@ -485,10 +485,10 @@ case class UnionPattern(blocks: Seq[Seq[QueryPattern]]) extends QueryPattern {
  *
  * @param patterns the patterns in the OPTIONAL block.
  */
-case class OptionalPattern(patterns: Seq[QueryPattern]) extends QueryPattern {
-  override def toSparql: String = {
-    val queryPatternStrings: Seq[String] = patterns.map { (queryPattern: QueryPattern) =>
-      queryPattern.toSparql
+case class OptionalPattern[+I <: StringValue](patterns: Seq[QueryPattern[I]]) extends QueryPattern[I] {
+  override def asText: String = {
+    val queryPatternStrings: Seq[String] = patterns.map { (queryPattern: QueryPattern[I]) =>
+      queryPattern.asText
     }
 
     "OPTIONAL {\n" + queryPatternStrings.mkString + "}\n"
@@ -500,8 +500,8 @@ case class OptionalPattern(patterns: Seq[QueryPattern]) extends QueryPattern {
  *
  * @param patterns the patterns contained in the FILTER NOT EXISTS.
  */
-case class FilterNotExistsPattern(patterns: Seq[QueryPattern]) extends QueryPattern {
-  override def toSparql: String = s"FILTER NOT EXISTS {\n ${patterns.map(_.toSparql).mkString}\n}\n"
+case class FilterNotExistsPattern[+I <: StringValue](patterns: Seq[QueryPattern[I]]) extends QueryPattern[I] {
+  override def asText: String = s"FILTER NOT EXISTS {\n ${patterns.map(_.asText).mkString}\n}\n"
 }
 
 /**
@@ -509,25 +509,21 @@ case class FilterNotExistsPattern(patterns: Seq[QueryPattern]) extends QueryPatt
  *
  * @param patterns the patterns contained in the MINUS.
  */
-case class MinusPattern(patterns: Seq[QueryPattern]) extends QueryPattern {
-  override def toSparql: String = s"MINUS {\n ${patterns.map(_.toSparql).mkString}\n}\n"
+case class MinusPattern[+I <: StringValue](patterns: Seq[QueryPattern[I]]) extends QueryPattern[I] {
+  override def asText: String = s"MINUS {\n ${patterns.map(_.asText).mkString}\n}\n"
 }
 
 /**
  * Represents a fully opaque group of patterns, rendered verbatim as `{ ... }`. Every traversal pass
- * (both [[org.knora.webapi.messages.util.search.gravsearch.prequery.GravsearchQueryOptimisation]]
- * optimizations, the [[org.knora.webapi.messages.util.search.gravsearch.transformers.OntologyInferencer]]
+ * (the [[org.knora.webapi.messages.util.search.gravsearch.transformers.OntologyInferencer]]
  * inference pass, and [[org.knora.webapi.messages.util.search.gravsearch.transformers.PrequeryPatternOrdering]])
- * treats a `GroupPattern` as an opaque leaf and passes it through unchanged. [[QueryTraverser]],
- * [[org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil]] and `PrequeryPatternOrdering`
- * match on it explicitly (the first two exhaustively), as they do for [[SubSelectPattern]] and [[GraphPattern]]; a new
- * opaque pattern needs a case in each. Used to emit hand-proven SPARQL
+ * treats a `GroupPattern` as an opaque leaf and passes it through unchanged. Used to emit hand-proven SPARQL
  * shapes whose interior must survive unmodified, e.g. the `matchFulltext` function's expansion.
  *
  * @param patterns the patterns contained in the group, rendered verbatim in document order.
  */
-case class GroupPattern(patterns: Seq[QueryPattern]) extends QueryPattern {
-  override def toSparql: String = "{\n" + patterns.map(_.toSparql).mkString + "}\n"
+case class GroupPattern(patterns: Seq[QueryPattern[SparqlIri]]) extends QueryPattern[SparqlIri] {
+  override def asText: String = "{\n" + patterns.map(_.asText).mkString + "}\n"
 }
 
 /**
@@ -538,9 +534,10 @@ case class GroupPattern(patterns: Seq[QueryPattern]) extends QueryPattern {
  * @param variable the single projected variable.
  * @param patterns the subquery's WHERE patterns, rendered verbatim in document order.
  */
-case class SubSelectPattern(variable: QueryVariable, patterns: Seq[QueryPattern]) extends QueryPattern {
-  override def toSparql: String =
-    s"{\nSELECT DISTINCT ${variable.toSparql} WHERE {\n" + patterns.map(_.toSparql).mkString + "}\n}\n"
+case class SubSelectPattern(variable: QueryVariable, patterns: Seq[QueryPattern[SparqlIri]])
+    extends QueryPattern[SparqlIri] {
+  override def asText: String =
+    s"{\nSELECT DISTINCT ${variable.asText} WHERE {\n" + patterns.map(_.asText).mkString + "}\n}\n"
 }
 
 /**
@@ -551,8 +548,7 @@ case class SubSelectPattern(variable: QueryVariable, patterns: Seq[QueryPattern]
  * (`docs/adr/0012-graph-scoped-lucene-text-lookups.md`): every other pattern stays on the union graph, because
  * ontology-backed patterns (`rdf:type`, `rdfs:subClassOf*`) match nothing inside a project data graph.
  *
- * Opaque like [[GroupPattern]]: [[QueryTraverser]] and
- * [[org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil]] pass it through unchanged, so
+ * Opaque like [[GroupPattern]], so
  * inference never expands the wrapped statement. Unlike a [[SubSelectPattern]] it exposes the bindings of its
  * statement: [[org.knora.webapi.messages.util.search.gravsearch.transformers.PrequeryPatternOrdering]] ranks it exactly
  * as it ranks the bare statement, whatever the number of graphs.
@@ -560,17 +556,17 @@ case class SubSelectPattern(variable: QueryVariable, patterns: Seq[QueryPattern]
  * @param graphs    the data graphs the statement is evaluated against.
  * @param statement the single wrapped statement.
  */
-case class GraphPattern(graphs: DataGraphs, statement: StatementPattern) extends QueryPattern {
+case class GraphPattern(graphs: DataGraphs, statement: StatementPattern[SparqlIri]) extends QueryPattern[SparqlIri] {
   require(
     statement.pred match {
-      case IriRef(pred, None) => pred.toIri == OntologyConstants.Fuseki.luceneQueryPredicate
+      case IriRef(pred, None) => pred.value == OntologyConstants.Fuseki.luceneQueryPredicate
       case _                  => false
     },
-    s"GraphPattern wraps only a Lucene text:query statement, got: ${statement.toSparql}",
+    s"GraphPattern wraps only a Lucene text:query statement, got: ${statement.asText}",
   )
 
-  override def toSparql: String = {
-    val blocks = graphs.iris.map(iri => s"GRAPH ${iri.render} {\n${statement.toSparql}}\n")
+  override def asText: String = {
+    val blocks = graphs.iris.map(iri => s"GRAPH ${iri.render} {\n${statement.asText}}\n")
     if (blocks.size == 1) blocks.head else "{\n" + blocks.mkString("} UNION {\n") + "}\n"
   }
 }
@@ -578,8 +574,8 @@ case class GraphPattern(graphs: DataGraphs, statement: StatementPattern) extends
 object GraphPattern {
 
   /** The Lucene `lookup`, wrapped in a [[GraphPattern]] when data graphs are given. */
-  def scoped(lookup: StatementPattern, dataGraphs: Option[DataGraphs]): QueryPattern =
-    dataGraphs.fold[QueryPattern](lookup)(GraphPattern(_, lookup))
+  def scoped(lookup: StatementPattern[SparqlIri], dataGraphs: Option[DataGraphs]): QueryPattern[SparqlIri] =
+    dataGraphs.fold[QueryPattern[SparqlIri]](lookup)(GraphPattern(_, lookup))
 }
 
 /**
@@ -588,9 +584,11 @@ object GraphPattern {
  * @param statements  the statements in the CONSTRUCT clause.
  * @param querySchema if this is a Gravsearch query, represents the Knora API v2 ontology schema used in the query.
  */
-case class ConstructClause(statements: Seq[StatementPattern], querySchema: Option[ApiV2Schema] = None)
-    extends SparqlGenerator {
-  override def toSparql: String = "CONSTRUCT {\n" + statements.map(_.toSparql).mkString + "} "
+case class ConstructClause[+I <: StringValue](
+  statements: Seq[StatementPattern[I]],
+  querySchema: Option[ApiV2Schema] = None,
+) extends SparqlGenerator[I] {
+  override def asText: String = "CONSTRUCT {\n" + statements.map(_.asText).mkString + "} "
 }
 
 /**
@@ -601,12 +599,12 @@ case class ConstructClause(statements: Seq[StatementPattern], querySchema: Optio
  *                         in the WHERE clause, i.e. not in MINUS or FILTER NOT EXISTS.
  * @param querySchema      if this is a Gravsearch query, represents the Knora API v2 ontology schema used in the query.
  */
-case class WhereClause(
-  patterns: Seq[QueryPattern],
-  positiveEntities: Set[Entity] = Set.empty[Entity],
+case class WhereClause[+I <: StringValue](
+  patterns: Seq[QueryPattern[I]],
+  positiveEntities: Set[Entity[QueryIri]] = Set.empty,
   querySchema: Option[ApiV2Schema] = None,
-) extends SparqlGenerator {
-  override def toSparql: String = "WHERE {\n" + patterns.map(_.toSparql).mkString + "}\n"
+) extends SparqlGenerator[I] {
+  override def asText: String = "WHERE {\n" + patterns.map(_.asText).mkString + "}\n"
 }
 
 /**
@@ -615,12 +613,12 @@ case class WhereClause(
  * @param queryVariable the variable used for ordering.
  * @param isAscending   indicates if the order is ascending or descending.
  */
-case class OrderCriterion(queryVariable: QueryVariable, isAscending: Boolean) extends SparqlGenerator {
-  override def toSparql: String =
+case class OrderCriterion(queryVariable: QueryVariable, isAscending: Boolean) extends SparqlGenerator[Nothing] {
+  override def asText: String =
     if (isAscending) {
-      s"ASC(${queryVariable.toSparql})"
+      s"ASC(${queryVariable.asText})"
     } else {
-      s"DESC(${queryVariable.toSparql})"
+      s"DESC(${queryVariable.asText})"
     }
 }
 
@@ -629,8 +627,8 @@ case class OrderCriterion(queryVariable: QueryVariable, isAscending: Boolean) ex
  *
  * @param defaultGraph the graph to be used as the default graph in the query.
  */
-case class FromClause(defaultGraph: IriRef) extends SparqlGenerator {
-  override def toSparql: String = s"FROM ${defaultGraph.toSparql}\n"
+case class FromClause(defaultGraph: IriRef[SparqlIri]) extends SparqlGenerator[SparqlIri] {
+  override def asText: String = s"FROM ${defaultGraph.asText}\n"
 }
 
 /**
@@ -643,24 +641,24 @@ case class FromClause(defaultGraph: IriRef) extends SparqlGenerator {
  * @param offset          if this is a Gravsearch query, represents the OFFSET specified in the query.
  * @param querySchema     if this is a Gravsearch query, represents the Knora API v2 ontology schema used in the query.
  */
-case class ConstructQuery(
-  constructClause: ConstructClause,
+case class ConstructQuery[+I <: StringValue](
+  constructClause: ConstructClause[I],
   fromClause: Option[FromClause] = None,
-  whereClause: WhereClause,
+  whereClause: WhereClause[I],
   orderBy: Seq[OrderCriterion] = Seq.empty[OrderCriterion],
   offset: Long = 0,
   querySchema: Option[ApiV2Schema] = None,
-) extends SparqlGenerator {
-  override def toSparql: String = {
+) extends SparqlGenerator[I] {
+  override def asText: String = {
     val stringBuilder = new StringBuilder
 
     stringBuilder
-      .append(constructClause.toSparql)
-      .append(fromClause.map(_.toSparql).getOrElse(""))
-      .append(whereClause.toSparql)
+      .append(constructClause.asText)
+      .append(fromClause.map(_.asText).getOrElse(""))
+      .append(whereClause.asText)
 
     if (orderBy.nonEmpty) {
-      val _ = stringBuilder.append("ORDER BY ").append(orderBy.map(_.toSparql).mkString(" ")).append("\n")
+      val _ = stringBuilder.append("ORDER BY ").append(orderBy.map(_.asText).mkString(" ")).append("\n")
     }
 
     if (offset > 0) {
@@ -686,13 +684,13 @@ case class SelectQuery(
   variables: Seq[SelectQueryColumn],
   useDistinct: Boolean = true,
   fromClause: Option[FromClause] = None,
-  whereClause: WhereClause,
+  whereClause: WhereClause[SparqlIri],
   groupBy: Seq[QueryVariable] = Seq.empty[QueryVariable],
   orderBy: Seq[OrderCriterion] = Seq.empty[OrderCriterion],
   limit: Option[Int] = None,
   offset: Long = 0,
-) extends SparqlGenerator {
-  override def toSparql: String = {
+) extends SparqlGenerator[SparqlIri] {
+  override def asText: String = {
     val stringBuilder = new StringBuilder
 
     stringBuilder.append("SELECT ")
@@ -703,17 +701,17 @@ case class SelectQuery(
     }
 
     stringBuilder
-      .append(variables.map(_.toSparql).mkString(" "))
+      .append(variables.map(_.asText).mkString(" "))
       .append("\n")
-      .append(fromClause.map(_.toSparql).getOrElse(""))
-      .append(whereClause.toSparql)
+      .append(fromClause.map(_.asText).getOrElse(""))
+      .append(whereClause.asText)
 
     if (groupBy.nonEmpty) {
-      val _ = stringBuilder.append("GROUP BY ").append(groupBy.map(_.toSparql).mkString(" ")).append("\n")
+      val _ = stringBuilder.append("GROUP BY ").append(groupBy.map(_.asText).mkString(" ")).append("\n")
     }
 
     if (orderBy.nonEmpty) {
-      val _ = stringBuilder.append("ORDER BY ").append(orderBy.map(_.toSparql).mkString(" ")).append("\n")
+      val _ = stringBuilder.append("ORDER BY ").append(orderBy.map(_.asText).mkString(" ")).append("\n")
     }
 
     if (offset > 0) {

@@ -3,6 +3,22 @@
 For a detailed overview of Gravsearch, see
 [Gravsearch: Transforming SPARQL to query humanities data](https://journals.sagepub.com/doi/full/10.3233/SW-200386).
 
+## IRIs in a Query
+
+The syntax tree in `SparqlQuery.scala` has the kind of IRI it contains as a type parameter:
+
+- `ConstructQuery[QueryIri]` is a query as the user wrote it. A `QueryIri` is a `DataIri`, an `ExternalIri` such as
+  `rdfs:label`, or a `QueriedEntity`: a class, property or individual of one of our ontologies, with the API IRI that was
+  sent. Type inspection looks up the definitions of the API schema with that IRI. It does not write the IRI again from the
+  internal form, because that is not always the same IRI: `knora-api:TextValue` does not exist in the simple schema, and
+  its internal form is written as `xsd:string` there.
+- `SelectQuery` and `ConstructQuery[SparqlIri]` are queries for the triplestore. A `SparqlIri` is a `DataIri`, an
+  `ExternalIri` or an internal definition IRI.
+
+Only a query of the second kind has the method `toSparql`, so an API IRI in the generated SPARQL is a compile error. Every
+query has `asText`, for error messages. `SparqlIriTranslation` and the prequery generators translate the first kind into
+the second. Whether an entity becomes a class, a property or an individual depends on its place in the query.
+
 ## Type Inspection
 
 The code that converts Gravsearch queries into SPARQL queries, and processes the query results, needs to know the
@@ -37,7 +53,7 @@ There are two type inspectors in the pipeline:
 - `AnnotationReadingGravsearchTypeInspector`: reads
    [type annotations](../../../03-endpoints/api-v2/query-language.md#type-annotations) included in a Gravsearch query.
 - `InferringGravsearchTypeInspector`: infers the types of entities from the context in which they are used, as well
-  as from ontology information that it requests from `OntologyResponderV2`.
+  as from ontology information that it requests from `ApiEntityService`.
 
 Each type inspector takes as input, and returns as output, an `IntermediateTypeInspectionResult`, which
 associates each `TypeableEntity` with zero or more types. Initially, each `TypeableEntity` has no types. 
@@ -76,7 +92,7 @@ This inspector first uses `QueryTraverser` to traverse the WHERE clause, assembl
 usage information about typeable entities in a visitor called `UsageIndexCollectingWhereVisitor`. The `UsageIndex` contains,
 for example, an index of all the entities that are used as subjects, predicates, or objects, along with the
 statements in which they are used. It also contains sets of all the Knora class and property IRIs
-that are used in the WHERE clause. `InferringGravsearchTypeInspector` then asks `OntologyResponderV2` for information
+that are used in the WHERE clause. `InferringGravsearchTypeInspector` then asks `ApiEntityService` for information
 about those classes and properties, as well as about the classes that are subject types or object types of those properties.
 
 Next, the inspector runs inference rules (which extend `InferenceRule`) on each `TypeableEntity`. Each rule
@@ -674,12 +690,12 @@ it goes through the passes described above:
 
 Both problems disappear if nothing after the handler ever looks inside the expansion. `GroupPattern` (in
 `SparqlQuery.scala`) is a `QueryPattern` that exists for exactly this: it renders its contents verbatim inside
-`{ ... }`, and every pass that matches on `QueryPattern` either has a wildcard fallback that returns it
-unchanged, or (for the two passes that match exhaustively — `QueryTraverser.transformWherePatterns` and
-`GravsearchTypeInspectionUtil.transformPattern`) has an explicit case added that does the same. The inner
+`{ ... }`, and every pass over the generated query either returns it unchanged or, in
+`PrequeryPatternOrdering`, treats it as one unit. A query as the user wrote it cannot contain one (see [IRIs in a Query](#iris-in-a-query)), so type
+inspection does not handle it. The inner
 `SELECT DISTINCT` is a `SubSelectPattern`, opaque in the same way and only ever emitted inside the group. A
-`GraphPattern` (see [Project scoping](#project-scoping), above) is opaque in the same way too: both exhaustive
-passes return it unchanged, and `PrequeryPatternOrdering`'s exhaustive matches treat it as one unit that, unlike a
+`GraphPattern` (see [Project scoping](#project-scoping), above) is opaque in the same way too:
+`SelectTransformer` returns it unchanged, and `PrequeryPatternOrdering`'s exhaustive matches treat it as one unit that, unlike a
 subquery, exposes the variables of the statement it wraps. The `OntologyInferencer`, `GravsearchQueryOptimisation`,
 and `InferenceOptimizationService` passes never see a `GroupPattern`'s interior at all, so the handler can emit
 the same statement shapes `SearchFulltextQuery` already proves correct, unmodified.

@@ -15,14 +15,17 @@ import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
 import scala.jdk.CollectionConverters.*
 import scala.jdk.OptionConverters.*
+import scala.language.strictEquality
 
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.search.*
+import org.knora.webapi.slice.common.iri.DataIri
+import org.knora.webapi.slice.common.iri.ExternalIri
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
+import org.knora.webapi.slice.search.QueriedEntity
+import org.knora.webapi.slice.search.QueryIri
 
 /**
  * Parses a Gravsearch query. The syntax that is accepted is that of a SPARQL CONSTRUCT query, with some restrictions:
@@ -45,8 +48,8 @@ object GravsearchParser {
    * @param query the Gravsearch string to be parsed.
    * @return a [[ConstructQuery]].
    */
-  def parseQuery(query: String)(implicit stringFormatter: StringFormatter): ConstructQuery = {
-    val visitor = new ConstructQueryModelVisitor
+  def parseQuery(query: String, converter: DefinitionIriConverter): ConstructQuery[QueryIri] = {
+    val visitor = new ConstructQueryModelVisitor(converter)
 
     val parsedQuery =
       try {
@@ -95,7 +98,7 @@ object GravsearchParser {
    *
    * @param isInNegation Indicates if the element currently processed is in a context of negation (FILTER NOT EXISTS or MINUS).
    */
-  class ConstructQueryModelVisitor(isInNegation: Boolean = false)(implicit stringFormatter: StringFormatter)
+  class ConstructQueryModelVisitor(converter: DefinitionIriConverter, isInNegation: Boolean = false)
       extends algebra.QueryModelVisitor[GravsearchException] {
 
     // Represents a statement pattern in the CONSTRUCT clause. Each string could be a variable name or a parser-generated
@@ -111,8 +114,8 @@ object GravsearchParser {
       collection.mutable.ArrayBuffer.empty[ConstructStatementWithConstants]
 
     // A sequence of statement patterns in the WHERE clause.
-    private val wherePatterns: collection.mutable.ArrayBuffer[QueryPattern] =
-      collection.mutable.ArrayBuffer.empty[QueryPattern]
+    private val wherePatterns: collection.mutable.ArrayBuffer[QueryPattern[QueryIri]] =
+      collection.mutable.ArrayBuffer.empty[QueryPattern[QueryIri]]
 
     // A sequence of `OrderCriterion` representing the Order By statement.
     private val orderBy: collection.mutable.ArrayBuffer[OrderCriterion] =
@@ -122,10 +125,10 @@ object GravsearchParser {
     private var offset: Long = 0
 
     // Entities mentioned positively (i.e. not only in a FILTER NOT EXISTS or MINUS) in the WHERE clause.
-    private val positiveEntities: collection.mutable.Set[Entity] = collection.mutable.Set.empty[Entity]
+    private val positiveEntities: collection.mutable.Set[Entity[QueryIri]] =
+      collection.mutable.Set.empty[Entity[QueryIri]]
 
-    // A set of all IRIs found by the visitor. Used to determine whether the Knora API v2 complex schema is used.
-    private val allIris: collection.mutable.Set[SmartIri] = collection.mutable.Set.empty[SmartIri]
+    private val schemas: collection.mutable.Set[ApiV2Schema] = collection.mutable.Set.empty[ApiV2Schema]
 
     /**
      * After this visitor has visited the parse tree, this method returns a [[ConstructQuery]] representing
@@ -133,7 +136,7 @@ object GravsearchParser {
      *
      * @return a [[ConstructQuery]].
      */
-    def makeConstructQuery: ConstructQuery = {
+    def makeConstructQuery: ConstructQuery[QueryIri] = {
 
       /**
        * Given a source name used in an [[algebra.ProjectionElem]], checks whether it's the name of a constant whose
@@ -151,7 +154,7 @@ object GravsearchParser {
         }
 
       // Convert each ConstructStatementWithConstants to a StatementPattern for use in the CONSTRUCT clause.
-      val constructStatements: Seq[StatementPattern] = constructStatementsWithConstants.toVector.map {
+      val constructStatements: Seq[StatementPattern[QueryIri]] = constructStatementsWithConstants.toVector.map {
         (constructStatementWithConstant: ConstructStatementWithConstants) =>
           StatementPattern(
             subj = makeEntityFromVar(nameToVar(constructStatementWithConstant.subj)),
@@ -160,7 +163,7 @@ object GravsearchParser {
           )
       }
 
-      val querySchema = if (allIris.exists(_.getOntologySchema.contains(ApiV2Complex))) {
+      val querySchema = if (schemas.contains(ApiV2Complex)) {
         ApiV2Complex
       } else {
         ApiV2Simple
@@ -182,30 +185,26 @@ object GravsearchParser {
     /**
      * Returns the WHERE patterns found in the query.
      */
-    private def getWherePatterns: Seq[QueryPattern] =
+    private def getWherePatterns: Seq[QueryPattern[QueryIri]] =
       wherePatterns.toSeq
 
     private def unsupported(node: algebra.QueryModelNode): Unit =
       throw GravsearchException(s"SPARQL feature not supported in Gravsearch query: $node")
 
-    private def checkIriSchema(smartIri: SmartIri): Unit = {
-      if (smartIri.isKnoraOntologyIri) {
-        throw GravsearchException(s"Ontology IRI not allowed in Gravsearch query: $smartIri")
-      }
+    private def readIri(iri: String): QueryIri =
+      QueryIri.read(iri, converter).fold(msg => throw GravsearchException(msg), identity)
 
-      if (smartIri.isKnoraEntityIri) {
-        smartIri.getOntologySchema match {
-          case Some(_: ApiV2Schema) => val _ = allIris.add(smartIri)
-          case _                    => throw GravsearchException(s"Ontology schema not allowed in Gravsearch query: $smartIri")
-        }
+    private def readIriAndSchema(iri: String): QueryIri = {
+      val queryIri = readIri(iri)
+      queryIri match {
+        case entity: QueriedEntity       => schemas += entity.schema
+        case _: DataIri | _: ExternalIri => ()
       }
+      queryIri
     }
 
-    private def makeIri(rdf4jIri: rdf4j.model.IRI): IriRef = {
-      val smartIri: SmartIri =
-        rdf4jIri.stringValue.toSmartIriWithErr(throw GravsearchException(s"Invalid IRI: ${rdf4jIri.stringValue}"))
-      checkIriSchema(smartIri)
-      val iriRef = IriRef(smartIri)
+    private def makeIri(rdf4jIri: rdf4j.model.IRI): IriRef[QueryIri] = {
+      val iriRef = IriRef(readIriAndSchema(rdf4jIri.stringValue))
 
       if (!isInNegation) {
         positiveEntities += iriRef
@@ -234,7 +233,7 @@ object GravsearchParser {
      * @param objVar the [[algebra.Var]] to be converted.
      * @return a [[Entity]].
      */
-    private def makeEntityFromVar(objVar: algebra.Var): Entity =
+    private def makeEntityFromVar(objVar: algebra.Var): Entity[QueryIri] =
       if (objVar.isAnonymous || objVar.isConstant) {
         makeEntityFromValue(objVar.getValue)
       } else {
@@ -247,15 +246,12 @@ object GravsearchParser {
      * @param value the value to be converted.
      * @return a [[Entity]].
      */
-    private def makeEntityFromValue(value: rdf4j.model.Value): Entity =
+    private def makeEntityFromValue(value: rdf4j.model.Value): Entity[QueryIri] =
       value match {
         case iri: rdf4j.model.IRI => makeIri(iri)
 
         case literal: rdf4j.model.Literal =>
-          val datatype = literal.getDatatype.stringValue
-            .toSmartIriWithErr(throw GravsearchException(s"Invalid datatype: ${literal.getDatatype.stringValue}"))
-          checkIriSchema(datatype)
-          XsdLiteral(value = literal.stringValue, datatype = datatype)
+          XsdLiteral(value = literal.stringValue, datatype = readIriAndSchema(literal.getDatatype.stringValue))
 
         case other => throw GravsearchException(s"Unsupported Value: $other with class ${other.getClass.getName}")
       }
@@ -275,9 +271,9 @@ object GravsearchParser {
     }
 
     override def meet(node: algebra.StatementPattern): Unit = {
-      val subj: Entity = makeEntityFromVar(node.getSubjectVar)
-      val pred: Entity = makeEntityFromVar(node.getPredicateVar)
-      val obj: Entity  = makeEntityFromVar(node.getObjectVar)
+      val subj: Entity[QueryIri] = makeEntityFromVar(node.getSubjectVar)
+      val pred: Entity[QueryIri] = makeEntityFromVar(node.getPredicateVar)
+      val obj: Entity[QueryIri]  = makeEntityFromVar(node.getObjectVar)
 
       if (Option(node.getContextVar).nonEmpty) {
         throw GravsearchException("Named graphs are not supported in search queries")
@@ -298,10 +294,10 @@ object GravsearchParser {
      * @param patterns the patterns inside the block.
      * @return the same patterns.
      */
-    private def checkBlockPatterns(patterns: Seq[QueryPattern]): Seq[QueryPattern] = {
+    private def checkBlockPatterns(patterns: Seq[QueryPattern[QueryIri]]): Seq[QueryPattern[QueryIri]] = {
       for (pattern <- patterns) {
         pattern match {
-          case _: UnionPattern | _: OptionalPattern =>
+          case _: UnionPattern[QueryIri] | _: OptionalPattern[QueryIri] =>
             throw GravsearchException(s"Nested blocks are not allowed in search queries, found $pattern")
           case _ => ()
         }
@@ -312,26 +308,26 @@ object GravsearchParser {
 
     override def meet(node: algebra.Union): Unit = {
       // Get the block of query patterns on the left side of the UNION.
-      val leftPatterns: Seq[QueryPattern] = node.getLeftArg match {
+      val leftPatterns: Seq[QueryPattern[QueryIri]] = node.getLeftArg match {
         case _: algebra.Union => throw GravsearchException("Nested UNIONs are not allowed in search queries")
 
         case otherLeftArg =>
-          val leftArgVisitor = new ConstructQueryModelVisitor(isInNegation = isInNegation)
+          val leftArgVisitor = new ConstructQueryModelVisitor(converter, isInNegation = isInNegation)
           otherLeftArg.visit(leftArgVisitor)
           positiveEntities ++= leftArgVisitor.positiveEntities
-          allIris ++= leftArgVisitor.allIris
+          schemas ++= leftArgVisitor.schemas
           checkBlockPatterns(leftArgVisitor.getWherePatterns)
       }
 
       // Get the block(s) of query patterns on the right side of the UNION.
-      val rightPatterns: Seq[Seq[QueryPattern]] = node.getRightArg match {
+      val rightPatterns: Seq[Seq[QueryPattern[QueryIri]]] = node.getRightArg match {
         case rightArgUnion: algebra.Union =>
           // If the right arg is also a UNION, recursively get its blocks. This represents a sequence of
           // UNIONs rather than a nested UNION.
-          val rightArgVisitor = new ConstructQueryModelVisitor(isInNegation = isInNegation)
+          val rightArgVisitor = new ConstructQueryModelVisitor(converter, isInNegation = isInNegation)
           rightArgUnion.visit(rightArgVisitor)
           positiveEntities ++= rightArgVisitor.positiveEntities
-          allIris ++= rightArgVisitor.allIris
+          schemas ++= rightArgVisitor.schemas
           val rightWherePatterns = rightArgVisitor.getWherePatterns
 
           if (rightWherePatterns.size > 1) {
@@ -339,16 +335,16 @@ object GravsearchParser {
           }
 
           rightWherePatterns.head match {
-            case rightUnionPattern: UnionPattern => rightUnionPattern.blocks
-            case other                           =>
+            case rightUnionPattern: UnionPattern[QueryIri] => rightUnionPattern.blocks
+            case other                                     =>
               throw GravsearchException(s"Right argument of UNION is not a UnionPattern as expected: $other")
           }
 
         case otherRightArg =>
-          val rightArgVisitor = new ConstructQueryModelVisitor(isInNegation = isInNegation)
+          val rightArgVisitor = new ConstructQueryModelVisitor(converter, isInNegation = isInNegation)
           otherRightArg.visit(rightArgVisitor)
           positiveEntities ++= rightArgVisitor.positiveEntities
-          allIris ++= rightArgVisitor.allIris
+          schemas ++= rightArgVisitor.schemas
           Seq(checkBlockPatterns(rightArgVisitor.getWherePatterns))
       }
 
@@ -506,11 +502,13 @@ object GravsearchParser {
             // It's a BIND. Accept it if it refers to a Knora data IRI.
             valueConstant.getValue match {
               case iri: rdf4j.model.IRI =>
-                val variable         = makeQueryVariable(node.getName)
-                val iriValue: IriRef = makeIri(iri)
+                val variable                   = makeQueryVariable(node.getName)
+                val iriValue: IriRef[QueryIri] = makeIri(iri)
 
-                if (!iriValue.iri.isKnoraDataIri) {
-                  throw GravsearchException(s"Unsupported IRI in BIND: ${iriValue.iri}")
+                iriValue.iri match {
+                  case _: DataIri                        => ()
+                  case _: ExternalIri | _: QueriedEntity =>
+                    throw GravsearchException(s"Unsupported IRI in BIND: ${iriValue.iri}")
                 }
 
                 val bindPattern = BindPattern(
@@ -544,10 +542,10 @@ object GravsearchParser {
       node.getLeftArg.visit(this)
 
       // Get the patterns inside the MINUS.
-      val subQueryVisitor = new ConstructQueryModelVisitor(isInNegation = true)
+      val subQueryVisitor = new ConstructQueryModelVisitor(converter, isInNegation = true)
       node.getRightArg.visit(subQueryVisitor)
       wherePatterns.append(MinusPattern(subQueryVisitor.getWherePatterns))
-      allIris ++= subQueryVisitor.allIris
+      schemas ++= subQueryVisitor.schemas
     }
 
     override def meet(deleteData: algebra.DeleteData): Unit =
@@ -609,7 +607,7 @@ object GravsearchParser {
     override def meet(node: algebra.CompareAny): Unit =
       unsupported(node)
 
-    private def makeFilterExpression(valueExpr: algebra.ValueExpr): Expression = {
+    private def makeFilterExpression(valueExpr: algebra.ValueExpr): Expression[QueryIri] = {
       valueExpr match {
         case compare: algebra.Compare =>
           val leftArg  = makeFilterExpression(compare.getLeftArg)
@@ -648,15 +646,13 @@ object GravsearchParser {
         case sparqlVar: algebra.Var => makeEntityFromVar(sparqlVar)
 
         case functionCall: algebra.FunctionCall =>
-          val functionIri = IriRef(
-            functionCall.getURI.toSmartIriWithErr(throw GravsearchException(s"Invalid IRI: ${functionCall.getURI}")),
-          )
+          val functionIri = IriRef(readIri(functionCall.getURI))
 
-          val args: Seq[Entity] = functionCall.getArgs.asScala
+          val args: Seq[Entity[QueryIri]] = functionCall.getArgs.asScala
             .map(arg => makeFilterExpression(arg))
             .map {
-              case entity: Entity => entity
-              case other          => throw GravsearchException(s"Unsupported argument in function: $other")
+              case entity: (IriRef[QueryIri] | XsdLiteral[QueryIri] | SelectQueryColumn) => entity
+              case other                                                                 => throw GravsearchException(s"Unsupported argument in function: $other")
             }
             .toSeq
 
@@ -739,12 +735,12 @@ object GravsearchParser {
     }
 
     override def meet(node: algebra.Filter): Unit = {
-      def makeFilterNotExists(not: algebra.Not): FilterNotExistsPattern =
+      def makeFilterNotExists(not: algebra.Not): FilterNotExistsPattern[QueryIri] =
         not.getArg match {
           case exists: algebra.Exists =>
-            val subQueryVisitor = new ConstructQueryModelVisitor(isInNegation = true)
+            val subQueryVisitor = new ConstructQueryModelVisitor(converter, isInNegation = true)
             exists.getSubQuery.visit(subQueryVisitor)
-            allIris ++= subQueryVisitor.allIris
+            schemas ++= subQueryVisitor.schemas
             FilterNotExistsPattern(subQueryVisitor.getWherePatterns)
 
           case _ => throw GravsearchException(s"Unsupported NOT expression: $not")
@@ -754,7 +750,7 @@ object GravsearchParser {
       node.getArg.visit(this)
 
       // Is this a FILTER with an expression, or a FILTER NOT EXISTS?
-      val filterQueryPattern: QueryPattern = node.getCondition match {
+      val filterQueryPattern: QueryPattern[QueryIri] = node.getCondition match {
         case not: algebra.Not =>
           // It's a FILTER NOT EXISTS.
           makeFilterNotExists(not)
@@ -812,7 +808,7 @@ object GravsearchParser {
       node.getLeftArg.visit(this)
 
       // Visit the nodes that are in the OPTIONAL.
-      val rightArgVisitor = new ConstructQueryModelVisitor(isInNegation = isInNegation)
+      val rightArgVisitor = new ConstructQueryModelVisitor(converter, isInNegation = isInNegation)
       node.getRightArg.visit(rightArgVisitor)
 
       // If the OPTIONAL has a condition, construct a FILTER to represent the condition.
@@ -823,7 +819,7 @@ object GravsearchParser {
       }
 
       positiveEntities ++= rightArgVisitor.positiveEntities
-      allIris ++= rightArgVisitor.allIris
+      schemas ++= rightArgVisitor.schemas
       wherePatterns.append(OptionalPattern(rightArgVisitor.getWherePatterns ++ filterPattern))
     }
 

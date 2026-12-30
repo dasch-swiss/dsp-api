@@ -6,10 +6,12 @@
 package org.knora.webapi.messages.util.search.gravsearch.transformers
 
 import scala.annotation.tailrec
+import scala.language.strictEquality
 
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
+import org.knora.webapi.slice.search.SparqlIri
 
 /**
  * Orders the patterns of one Gravsearch prequery WHERE block so that Fuseki (TDB2, no `stats.opt`)
@@ -123,7 +125,10 @@ object PrequeryPatternOrdering {
    * recursed into; a `GraphPattern` ranks exactly like the statement it wraps. A promotable Lucene `UNION` is a unit
    * whose branches are ordered before it is ranked (see the tier table). Preserves the size of the input.
    */
-  def order(patterns: Seq[QueryPattern], outerBound: Set[QueryVariable] = Set.empty): Seq[QueryPattern] =
+  def order(
+    patterns: Seq[QueryPattern[SparqlIri]],
+    outerBound: Set[QueryVariable] = Set.empty,
+  ): Seq[QueryPattern[SparqlIri]] =
     orderGroup(patterns, outerBound)
 
   private val unselectiveTechnicalClasses: Set[String] =
@@ -149,31 +154,31 @@ object PrequeryPatternOrdering {
   }
 
   private case class Buckets(
-    binds: Vector[BindPattern],
+    binds: Vector[BindPattern[SparqlIri]],
     values: Vector[ValuesPattern],
-    units: Vector[QueryPattern],
-    blocks: Vector[OptionalPattern | UnionPattern | MinusPattern],
-    filters: Vector[FilterPattern],
-    notExists: Vector[FilterNotExistsPattern],
+    units: Vector[QueryPattern[SparqlIri]],
+    blocks: Vector[OptionalPattern[SparqlIri] | UnionPattern[SparqlIri] | MinusPattern[SparqlIri]],
+    filters: Vector[FilterPattern[SparqlIri]],
+    notExists: Vector[FilterNotExistsPattern[SparqlIri]],
   )
 
-  private def partition(patterns: Seq[QueryPattern]): Buckets = {
+  private def partition(patterns: Seq[QueryPattern[SparqlIri]]): Buckets = {
     val promotable = promotableLuceneUnions(patterns)
     patterns.foldLeft(Buckets(Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty)) {
       (acc, p) =>
         p match {
-          case b: BindPattern                              => acc.copy(binds = acc.binds :+ b)
-          case v: ValuesPattern                            => acc.copy(values = acc.values :+ v)
-          case s: StatementPattern                         => acc.copy(units = acc.units :+ s)
-          case g: GroupPattern                             => acc.copy(units = acc.units :+ g)
-          case sub: SubSelectPattern                       => acc.copy(units = acc.units :+ sub)
-          case g: GraphPattern                             => acc.copy(units = acc.units :+ g)
-          case un: UnionPattern if promotable.contains(un) => acc.copy(units = acc.units :+ un)
-          case blk: OptionalPattern                        => acc.copy(blocks = acc.blocks :+ blk)
-          case blk: UnionPattern                           => acc.copy(blocks = acc.blocks :+ blk)
-          case blk: MinusPattern                           => acc.copy(blocks = acc.blocks :+ blk)
-          case f: FilterPattern                            => acc.copy(filters = acc.filters :+ f)
-          case fne: FilterNotExistsPattern                 => acc.copy(notExists = acc.notExists :+ fne)
+          case b: BindPattern[SparqlIri]                              => acc.copy(binds = acc.binds :+ b)
+          case v: ValuesPattern                                       => acc.copy(values = acc.values :+ v)
+          case s: StatementPattern[SparqlIri]                         => acc.copy(units = acc.units :+ s)
+          case g: GroupPattern                                        => acc.copy(units = acc.units :+ g)
+          case sub: SubSelectPattern                                  => acc.copy(units = acc.units :+ sub)
+          case g: GraphPattern                                        => acc.copy(units = acc.units :+ g)
+          case un: UnionPattern[SparqlIri] if promotable.contains(un) => acc.copy(units = acc.units :+ un)
+          case blk: OptionalPattern[SparqlIri]                        => acc.copy(blocks = acc.blocks :+ blk)
+          case blk: UnionPattern[SparqlIri]                           => acc.copy(blocks = acc.blocks :+ blk)
+          case blk: MinusPattern[SparqlIri]                           => acc.copy(blocks = acc.blocks :+ blk)
+          case f: FilterPattern[SparqlIri]                            => acc.copy(filters = acc.filters :+ f)
+          case fne: FilterNotExistsPattern[SparqlIri]                 => acc.copy(notExists = acc.notExists :+ fne)
         }
     }
   }
@@ -187,39 +192,40 @@ object PrequeryPatternOrdering {
    * `docs/05-internals/design/api-v2/gravsearch.md`, "A Lucene `UNION` is a unit"). Over-approximates with every
    * variable mentioned anywhere in the `UNION` or the block.
    */
-  private def promotableLuceneUnions(patterns: Seq[QueryPattern]): Set[UnionPattern] = {
+  private def promotableLuceneUnions(patterns: Seq[QueryPattern[SparqlIri]]): Set[UnionPattern[SparqlIri]] = {
     val statementBound = patterns.collect {
-      case s: StatementPattern => vars(s)
-      case g: GraphPattern     => vars(g)
+      case s: StatementPattern[SparqlIri] => vars(s)
+      case g: GraphPattern                => vars(g)
     }.flatten.toSet
     val optionalOrMinusVars = patterns.collect {
-      case o: OptionalPattern => vars(o)
-      case m: MinusPattern    => vars(m)
+      case o: OptionalPattern[SparqlIri] => vars(o)
+      case m: MinusPattern[SparqlIri]    => vars(m)
     }.flatten.toSet
     patterns.collect {
-      case un: UnionPattern if isLuceneUnion(un) && vars(un).intersect(optionalOrMinusVars).subsetOf(statementBound) =>
+      case un: UnionPattern[SparqlIri]
+          if isLuceneUnion(un) && vars(un).intersect(optionalOrMinusVars).subsetOf(statementBound) =>
         un
     }.toSet
   }
 
   /** The variables a pattern binds or references; block patterns recurse into their contents. */
-  private def vars(p: QueryPattern): Set[QueryVariable] = p match {
-    case StatementPattern(subj, pred, obj) => Seq(subj, pred, obj).collect { case v: QueryVariable => v }.toSet
-    case v: ValuesPattern                  => Set(v.variable)
-    case b: BindPattern                    => Set(b.variable)
-    case f: FilterPattern                  => f.expression.getVariables
-    case o: OptionalPattern                => o.patterns.flatMap(vars).toSet
-    case u: UnionPattern                   => u.blocks.flatMap(_.flatMap(vars)).toSet
-    case m: MinusPattern                   => m.patterns.flatMap(vars).toSet
-    case fne: FilterNotExistsPattern       => fne.patterns.flatMap(vars).toSet
-    case g: GroupPattern                   => g.patterns.flatMap(vars).toSet
-    case sub: SubSelectPattern             => Set(sub.variable) // only the projection is visible outside
-    case g: GraphPattern                   => vars(g.statement)
+  private def vars(p: QueryPattern[SparqlIri]): Set[QueryVariable] = p match {
+    case StatementPattern(subj, pred, obj)      => Seq(subj, pred, obj).collect { case v: QueryVariable => v }.toSet
+    case v: ValuesPattern                       => Set(v.variable)
+    case b: BindPattern[SparqlIri]              => Set(b.variable)
+    case f: FilterPattern[SparqlIri]            => f.expression.getVariables
+    case o: OptionalPattern[SparqlIri]          => o.patterns.flatMap(vars).toSet
+    case u: UnionPattern[SparqlIri]             => u.blocks.flatMap(_.flatMap(vars)).toSet
+    case m: MinusPattern[SparqlIri]             => m.patterns.flatMap(vars).toSet
+    case fne: FilterNotExistsPattern[SparqlIri] => fne.patterns.flatMap(vars).toSet
+    case g: GroupPattern                        => g.patterns.flatMap(vars).toSet
+    case sub: SubSelectPattern                  => Set(sub.variable) // only the projection is visible outside
+    case g: GraphPattern                        => vars(g.statement)
   }
 
   /** `Some(subj)` iff `u` is an `rdf:type` statement with variable subject `subj`; see the object's Scaladoc. */
-  private def typeUnitSubject(u: QueryPattern): Option[QueryVariable] = u match {
-    case StatementPattern(subj: QueryVariable, IriRef(pred, _), _) if pred.toIri == OntologyConstants.Rdf.Type =>
+  private def typeUnitSubject(u: QueryPattern[SparqlIri]): Option[QueryVariable] = u match {
+    case StatementPattern(subj: QueryVariable, IriRef(pred, _), _) if pred.value == OntologyConstants.Rdf.Type =>
       Some(subj)
     case _ => None
   }
@@ -229,24 +235,24 @@ object PrequeryPatternOrdering {
    * type statement whose object variable is bound by a `VALUES` enumeration is exempt (T5) even if that
    * enumeration happens to contain only these two classes, because the enumeration can drive the scan.
    */
-  private def isUnselectiveTechnicalType(u: QueryPattern): Boolean = u match {
+  private def isUnselectiveTechnicalType(u: QueryPattern[SparqlIri]): Boolean = u match {
     case StatementPattern(_: QueryVariable, IriRef(pred, _), IriRef(obj, _)) =>
-      pred.toIri == OntologyConstants.Rdf.Type && unselectiveTechnicalClasses.contains(obj.toIri)
+      pred.value == OntologyConstants.Rdf.Type && unselectiveTechnicalClasses.contains(obj.value)
     case _ => false
   }
 
-  private def isPropertyPath(u: QueryPattern): Boolean = u match {
+  private def isPropertyPath(u: QueryPattern[SparqlIri]): Boolean = u match {
     case StatementPattern(_, IriRef(_, Some(_)), _) => true
     case _                                          => false
   }
 
   /** True iff `pred` is the Fuseki full-text-search predicate (`text:query`). */
-  private def isLuceneQueryPredicate(pred: Entity): Boolean = pred match {
-    case IriRef(iri, _) => iri.toIri == OntologyConstants.Fuseki.luceneQueryPredicate
+  private def isLuceneQueryPredicate(pred: Entity[SparqlIri]): Boolean = pred match {
+    case IriRef(iri, _) => iri.value == OntologyConstants.Fuseki.luceneQueryPredicate
     case _              => false
   }
 
-  private def containsLucene(patterns: Seq[QueryPattern]): Boolean = patterns.exists {
+  private def containsLucene(patterns: Seq[QueryPattern[SparqlIri]]): Boolean = patterns.exists {
     case StatementPattern(_, pred, _) => isLuceneQueryPredicate(pred)
     case inner: GroupPattern          => containsLucene(inner.patterns)
     case sub: SubSelectPattern        => containsLucene(sub.patterns)
@@ -258,53 +264,53 @@ object PrequeryPatternOrdering {
    * True iff every branch of `u` holds a unit that ranks T1, so that `u` itself is a T1 unit; see the object's
    * Scaladoc. A nested Lucene `UNION` counts, since the branch's own ordering promotes it.
    */
-  private def isLuceneUnion(u: UnionPattern): Boolean =
+  private def isLuceneUnion(u: UnionPattern[SparqlIri]): Boolean =
     u.blocks.nonEmpty && u.blocks.forall(_.exists {
-      case inner: UnionPattern => isLuceneUnion(inner)
-      case p                   => containsLucene(Seq(p))
+      case inner: UnionPattern[SparqlIri] => isLuceneUnion(inner)
+      case p                              => containsLucene(Seq(p))
     })
 
   /** Tier of an `rdf:type` unit whose subject is a variable; see the object's Scaladoc for the rules. */
-  private def typeTier(s: StatementPattern, valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): Int =
+  private def typeTier(s: StatementPattern[SparqlIri], valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): Int =
     if (isUnselectiveTechnicalType(s)) 7
     else
       s.obj match {
         case IriRef(iri, _) =>
-          if (isProjectDataOntologyIri(iri.toIri)) 4 else 7
+          if (isProjectDataOntologyIri(iri.value)) 4 else 7
         case v: QueryVariable =>
-          val iris = valuesByVar.getOrElse(v, Seq.empty).flatMap(_.values).map(_.iri.toIri)
+          val iris = valuesByVar.getOrElse(v, Seq.empty).flatMap(_.values).map(_.iri.value)
           if (iris.nonEmpty && iris.forall(isProjectDataOntologyIri)) 4
           else if (iris.nonEmpty) 5
           else 7
         case _ => 7
       }
 
-  private def statementTier(s: StatementPattern, valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): Int =
+  private def statementTier(s: StatementPattern[SparqlIri], valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): Int =
     s.pred match {
       case pred if isLuceneQueryPredicate(pred)                        => 1
-      case IriRef(pred, _) if pred.toIri == OntologyConstants.Rdf.Type =>
+      case IriRef(pred, _) if pred.value == OntologyConstants.Rdf.Type =>
         s.subj match {
-          case _: IriRef        => 2
-          case _: QueryVariable => typeTier(s, valuesByVar)
-          case _                => 7
+          case _: IriRef[SparqlIri] => 2
+          case _: QueryVariable     => typeTier(s, valuesByVar)
+          case _                    => 7
         }
       case IriRef(pred, _)
-          if pred.toIri == OntologyConstants.Rdfs.SubClassOf || pred.toIri == OntologyConstants.Rdfs.SubPropertyOf =>
+          if pred.value == OntologyConstants.Rdfs.SubClassOf || pred.value == OntologyConstants.Rdfs.SubPropertyOf =>
         7
-      case IriRef(pred, _) if pred.toIri == OntologyConstants.KnoraBase.AttachedToProject => 6
+      case IriRef(pred, _) if pred.value == OntologyConstants.KnoraBase.AttachedToProject => 6
       case IriRef(_, _)                                                                   =>
-        if (s.subj.isInstanceOf[IriRef] || s.obj.isInstanceOf[IriRef]) 2
-        else if (s.obj.isInstanceOf[XsdLiteral]) 3
+        if (s.subj.isInstanceOf[IriRef[SparqlIri]] || s.obj.isInstanceOf[IriRef[SparqlIri]]) 2
+        else if (s.obj.isInstanceOf[XsdLiteral[SparqlIri]]) 3
         else 7
       case _ => 7 // a variable predicate is never promoted to T2 (Fact 1's bound-object corollary)
     }
 
-  private def tierNum(u: QueryPattern, valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): Int = u match {
-    case g: GroupPattern       => if (containsLucene(g.patterns)) 1 else 7
-    case sub: SubSelectPattern => if (containsLucene(sub.patterns)) 1 else 7
-    case un: UnionPattern      => if (isLuceneUnion(un)) 1 else 7
-    case s: StatementPattern   => statementTier(s, valuesByVar)
-    case _                     => 7
+  private def tierNum(u: QueryPattern[SparqlIri], valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): Int = u match {
+    case g: GroupPattern                => if (containsLucene(g.patterns)) 1 else 7
+    case sub: SubSelectPattern          => if (containsLucene(sub.patterns)) 1 else 7
+    case un: UnionPattern[SparqlIri]    => if (isLuceneUnion(un)) 1 else 7
+    case s: StatementPattern[SparqlIri] => statementTier(s, valuesByVar)
+    case _                              => 7
   }
 
   /** True iff `v` has a non-empty attached `VALUES`, restricting it independently of the greedy loop's `bound` set. */
@@ -329,11 +335,14 @@ object PrequeryPatternOrdering {
    * data ontology, not because type statements are special-cased out. A mixed `VALUES` (any non-project
    * entry, e.g. a `knora-base` IRI) or an empty one stays false.
    */
-  private def hasProjectDataPredicate(u: QueryPattern, valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): Boolean =
+  private def hasProjectDataPredicate(
+    u: QueryPattern[SparqlIri],
+    valuesByVar: Map[QueryVariable, Seq[ValuesPattern]],
+  ): Boolean =
     u match {
-      case StatementPattern(_, IriRef(pred, _), _)  => isProjectDataOntologyIri(pred.toIri)
+      case StatementPattern(_, IriRef(pred, _), _)  => isProjectDataOntologyIri(pred.value)
       case StatementPattern(_, v: QueryVariable, _) =>
-        val iris = valuesByVar.getOrElse(v, Seq.empty).flatMap(_.values).map(_.iri.toIri)
+        val iris = valuesByVar.getOrElse(v, Seq.empty).flatMap(_.values).map(_.iri.value)
         iris.nonEmpty && iris.forall(isProjectDataOntologyIri)
       case _ => false
     }
@@ -358,7 +367,7 @@ object PrequeryPatternOrdering {
    * emitting the unit adds to `bound`: `varsOf`, except for a Lucene `UNION` (see `unitKey`).
    */
   private case class UnitKey(
-    unit: QueryPattern,
+    unit: QueryPattern[SparqlIri],
     tier: Int,
     pathRank: Int,
     predicateRank: Int,
@@ -378,8 +387,8 @@ object PrequeryPatternOrdering {
    * the variable `subj`; see the object's Scaladoc for why such a statement is deferred until `subj` is
    * bound.
    */
-  private def rdfObjectDeferSubject(u: QueryPattern): Option[QueryVariable] = u match {
-    case StatementPattern(subj: QueryVariable, IriRef(pred, _), _) if pred.toIri == OntologyConstants.Rdf.Object =>
+  private def rdfObjectDeferSubject(u: QueryPattern[SparqlIri]): Option[QueryVariable] = u match {
+    case StatementPattern(subj: QueryVariable, IriRef(pred, _), _) if pred.value == OntologyConstants.Rdf.Object =>
       Some(subj)
     case _ => None
   }
@@ -389,40 +398,42 @@ object PrequeryPatternOrdering {
    * wrapping a Lucene statement never changes its rank against another unit. A Lucene `UNION` binds only the
    * variables every branch binds (`unionBound`): a variable of one branch is unbound in the rows of the others.
    */
-  private def unitKey(u: QueryPattern, valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): UnitKey = u match {
-    case g: GraphPattern  => unitKey(g.statement, valuesByVar).copy(unit = g)
-    case un: UnionPattern => plainUnitKey(un, valuesByVar).copy(bindsVars = unionBound(un))
-    case _                => plainUnitKey(u, valuesByVar)
-  }
+  private def unitKey(u: QueryPattern[SparqlIri], valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): UnitKey =
+    u match {
+      case g: GraphPattern             => unitKey(g.statement, valuesByVar).copy(unit = g)
+      case un: UnionPattern[SparqlIri] => plainUnitKey(un, valuesByVar).copy(bindsVars = unionBound(un))
+      case _                           => plainUnitKey(u, valuesByVar)
+    }
 
   /** The variables every row of `un` binds: those every branch binds outside an `OPTIONAL`, `MINUS` or `FILTER`. */
-  private def unionBound(un: UnionPattern): Set[QueryVariable] = un.blocks.map(branchBound).reduce(_ intersect _)
+  private def unionBound(un: UnionPattern[SparqlIri]): Set[QueryVariable] =
+    un.blocks.map(branchBound).reduce(_ intersect _)
 
   /**
    * The variables a branch binds in every row: its statements, bare or in a `GRAPH`, its `BIND`s, its nested groups
    * and the variables every branch of a nested `UNION` binds. A `VALUES` counts as unbound, as at group level.
    */
-  private def branchBound(patterns: Seq[QueryPattern]): Set[QueryVariable] = patterns.flatMap {
-    case s: StatementPattern => vars(s)
-    case g: GraphPattern     => vars(g)
-    case b: BindPattern      => vars(b)
-    case g: GroupPattern     => branchBound(g.patterns)
-    case un: UnionPattern    => unionBound(un)
-    case _                   => Set.empty
+  private def branchBound(patterns: Seq[QueryPattern[SparqlIri]]): Set[QueryVariable] = patterns.flatMap {
+    case s: StatementPattern[SparqlIri] => vars(s)
+    case g: GraphPattern                => vars(g)
+    case b: BindPattern[SparqlIri]      => vars(b)
+    case g: GroupPattern                => branchBound(g.patterns)
+    case un: UnionPattern[SparqlIri]    => unionBound(un)
+    case _                              => Set.empty
   }.toSet
 
   /**
    * Never sees a top-level [[GraphPattern]]: `unitKey` unwraps it first, so `tierNum` and `hasProjectDataPredicate`
    * need no case for one. `containsLucene` keeps its case, for a `GraphPattern` nested in a group or subquery.
    */
-  private def plainUnitKey(u: QueryPattern, valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): UnitKey = {
+  private def plainUnitKey(u: QueryPattern[SparqlIri], valuesByVar: Map[QueryVariable, Seq[ValuesPattern]]): UnitKey = {
     val t                                                      = tierNum(u, valuesByVar)
     val (restrictedCount, loopVars): (Int, Seq[QueryVariable]) = u match {
       case StatementPattern(subj, pred, obj) =>
         val terms      = Seq(subj, pred, obj)
         val restricted = terms.count {
-          case _: IriRef                                              => true
-          case _: XsdLiteral                                          => true
+          case _: IriRef[SparqlIri]                                   => true
+          case _: XsdLiteral[SparqlIri]                               => true
           case _: LuceneQueryArgs                                     => true
           case v: QueryVariable if isValuesRestricted(v, valuesByVar) => true
           case _                                                      => false
@@ -512,17 +523,17 @@ object PrequeryPatternOrdering {
 
   /** Emits `units` (step 3) in greedy tier/connectivity order, without attaching any `VALUES`. */
   private def emitUnits(
-    units: Seq[QueryPattern],
+    units: Seq[QueryPattern[SparqlIri]],
     valuesByVar: Map[QueryVariable, Seq[ValuesPattern]],
     bound0: Set[QueryVariable],
-  ): (Seq[QueryPattern], Set[QueryVariable]) = {
+  ): (Seq[QueryPattern[SparqlIri]], Set[QueryVariable]) = {
 
     @tailrec
     def loop(
       remaining: Vector[UnitKey],
       bound: Set[QueryVariable],
-      acc: Vector[QueryPattern],
-    ): (Vector[QueryPattern], Set[QueryVariable]) =
+      acc: Vector[QueryPattern[SparqlIri]],
+    ): (Vector[QueryPattern[SparqlIri]], Set[QueryVariable]) =
       if (remaining.isEmpty) (acc, bound)
       else {
         val idx    = pickNext(remaining, bound)
@@ -534,9 +545,12 @@ object PrequeryPatternOrdering {
   }
 
   /** Inserts each block-attached `VALUES` immediately before the first element that references it. */
-  private def attachValues(elems: Seq[QueryPattern], blockAttached: Seq[ValuesPattern]): Seq[QueryPattern] = {
+  private def attachValues(
+    elems: Seq[QueryPattern[SparqlIri]],
+    blockAttached: Seq[ValuesPattern],
+  ): Seq[QueryPattern[SparqlIri]] = {
     val byVar    = blockAttached.groupBy(_.variable)
-    val (_, out) = elems.foldLeft((Set.empty[QueryVariable], Vector.empty[QueryPattern])) {
+    val (_, out) = elems.foldLeft((Set.empty[QueryVariable], Vector.empty[QueryPattern[SparqlIri]])) {
       case ((attached, acc), elem) =>
         val toAttach = byVar.keySet.diff(attached).filter(vars(elem).contains).toSeq.sortBy(_.variableName)
         (attached ++ toAttach, (acc ++ toAttach.flatMap(byVar)) :+ elem)
@@ -545,15 +559,18 @@ object PrequeryPatternOrdering {
   }
 
   private def recurseBlock(
-    block: OptionalPattern | UnionPattern | MinusPattern,
+    block: OptionalPattern[SparqlIri] | UnionPattern[SparqlIri] | MinusPattern[SparqlIri],
     bound: Set[QueryVariable],
-  ): QueryPattern = block match {
+  ): QueryPattern[SparqlIri] = block match {
     case OptionalPattern(ps) => OptionalPattern(orderGroup(ps, bound))
     case UnionPattern(bs)    => UnionPattern(bs.map(orderGroup(_, bound)))
     case MinusPattern(ps)    => MinusPattern(orderGroup(ps, Set.empty))
   }
 
-  private def orderGroup(patterns: Seq[QueryPattern], outerBound: Set[QueryVariable]): Seq[QueryPattern] = {
+  private def orderGroup(
+    patterns: Seq[QueryPattern[SparqlIri]],
+    outerBound: Set[QueryVariable],
+  ): Seq[QueryPattern[SparqlIri]] = {
     val b           = partition(patterns)
     val valuesByVar = b.values.groupBy(_.variable)
 
@@ -574,8 +591,8 @@ object PrequeryPatternOrdering {
     val bound0 = outerBound ++ b.binds.flatMap(vars).toSet
     val units  = b.units.map {
       // Ordered before `emitUnits` ranks it: the rendered-text tie-break must see the ordered form.
-      case un: UnionPattern => recurseBlock(un, bound0)
-      case other            => other
+      case un: UnionPattern[SparqlIri] => recurseBlock(un, bound0)
+      case other                       => other
     }
     val (orderedUnits, boundAfterUnits) = emitUnits(units, valuesByVar, bound0)
     val unitsWithValues                 = attachValues(orderedUnits, unitAttached)

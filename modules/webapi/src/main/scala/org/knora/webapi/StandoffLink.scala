@@ -5,14 +5,17 @@
 
 package org.knora.webapi
 
+import scala.language.strictEquality
+
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.FilterNotExistsPattern
 import org.knora.webapi.messages.util.search.GroupPattern
 import org.knora.webapi.messages.util.search.IriRef
 import org.knora.webapi.messages.util.search.QueryPattern
 import org.knora.webapi.messages.util.search.QueryVariable
 import org.knora.webapi.messages.util.search.StatementPattern
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.search.SparqlIri
 
 /**
  * The triple that binds the standoff node of a text value in the standoff branch of a resource query.
@@ -61,10 +64,10 @@ object StandoffLink {
     else link
   }
 
-  def patterns(standoff: StandoffSelection, value: QueryVariable, node: QueryVariable): Seq[QueryPattern] = {
+  def patterns(standoff: StandoffSelection, value: QueryVariable, node: QueryVariable): Seq[QueryPattern[SparqlIri]] = {
     val link = StatementPattern(
       subj = value,
-      pred = IriRef(SmartIris.KnoraBase.ValueHasStandoff),
+      pred = IriRef(KnownIris.KnoraBase.ValueHasStandoff),
       obj = node,
     )
     if (standoff == StandoffSelection.OnlyWithoutStoredXml)
@@ -76,7 +79,7 @@ object StandoffLink {
               Seq(
                 StatementPattern(
                   subj = value,
-                  pred = IriRef(SmartIris.KnoraBase.ValueHasXml),
+                  pred = IriRef(KnownIris.KnoraBase.ValueHasXml),
                   obj = StoredXml,
                 ),
               ),

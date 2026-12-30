@@ -18,7 +18,6 @@ import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.rdf.JsonLD
 import org.knora.webapi.messages.util.search.ConstructQuery
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourcesSequenceV2
@@ -30,7 +29,10 @@ import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer
 import org.knora.webapi.slice.common.api.KnoraResponseRenderer.FormatOptions
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.resources.service.ReadResourcesService
+import org.knora.webapi.slice.search.QueryIri
+import org.knora.webapi.slice.search.TestQueryIris
 
 /**
  * Records what the read dependencies of a client REST service receive and what its renderer is asked to render.
@@ -105,8 +107,8 @@ object ServingProbe {
 
 /** A [[SearchResponderV2]] whose rendering-aware reads are recorded by the probe; every other method dies. */
 class ProbeSearchResponder(probe: ServingProbe) extends SearchResponderV2 {
-  protected def tracing: Tracing                 = null
-  protected def stringFormatter: StringFormatter = TestStringFormatter.instance
+  protected def tracing: Tracing                               = null
+  protected def definitionIriConverter: DefinitionIriConverter = TestQueryIris.converter
 
   private def unused = ZIO.dieMessage("not used by this spec")
 
@@ -117,13 +119,13 @@ class ProbeSearchResponder(probe: ServingProbe) extends SearchResponderV2 {
     limitToProject: Option[ProjectIri],
   ): Task[ReadResourcesSequenceV2] = probe.read(rendering)
   def gravsearchV2(
-    query: ConstructQuery,
+    query: ConstructQuery[QueryIri],
     schemaAndOptions: SchemaRendering,
     user: User,
     limitToProject: Option[ProjectIri],
   ): Task[ReadResourcesSequenceV2] = unused
   def gravsearchCountV2(
-    query: ConstructQuery,
+    query: ConstructQuery[QueryIri],
     user: User,
     limitToProject: Option[ProjectIri],
   ): Task[ResourceCountV2] = unused

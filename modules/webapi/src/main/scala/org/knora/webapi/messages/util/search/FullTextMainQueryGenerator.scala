@@ -5,10 +5,12 @@
 
 package org.knora.webapi.messages.util.search
 
+import scala.language.strictEquality
+
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.slice.common.iri.DataIri
+import org.knora.webapi.slice.common.iri.KnownIris
+import org.knora.webapi.slice.search.SparqlIri
 
 object FullTextMainQueryGenerator {
 
@@ -65,42 +67,42 @@ object FullTextMainQueryGenerator {
    * @return a [[ConstructQuery]].
    */
   def createMainQuery(
-    resourceIris: Set[IRI],
-    valueObjectIris: Set[IRI],
+    resourceIris: Set[DataIri],
+    valueObjectIris: Set[DataIri],
     standoffSelection: StandoffSelection,
-  )(implicit stringFormatter: StringFormatter): ConstructQuery = {
+  ): ConstructQuery[SparqlIri] = {
     import FullTextSearchConstants.*
 
     // WHERE patterns for the resources: check that the resource are a knora-base:Resource and that it is not marked as deleted
-    val wherePatternsForResources = Seq(
+    val wherePatternsForResources: Seq[QueryPattern[SparqlIri]] = Seq(
       ValuesPattern(
         resourceVar,
-        resourceIris.map(iri => IriRef(iri.toSmartIri)),
+        resourceIris.map(iri => IriRef(iri)),
       ), // a ValuePattern that binds the resource IRIs to the resource variable
       StatementPattern(
         subj = resourceVar,
-        pred = IriRef(SmartIris.Rdf.Type),
-        obj = IriRef(SmartIris.KnoraBase.Resource),
+        pred = IriRef(KnownIris.Rdf.Type),
+        obj = IriRef(KnownIris.KnoraBase.Resource),
       ),
       StatementPattern(
         subj = resourceVar,
-        pred = IriRef(SmartIris.KnoraBase.IsDeleted),
-        obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
+        pred = IriRef(KnownIris.KnoraBase.IsDeleted),
+        obj = XsdLiteral(value = "false", datatype = KnownIris.Xsd.Boolean),
       ),
       StatementPattern(subj = resourceVar, pred = resourcePropVar, obj = resourceObjectVar),
     )
 
     //  mark resources as the main resource and a knora-base:Resource in CONSTRUCT clause and return direct assertions about resources
-    val constructPatternsForResources = Seq(
+    val constructPatternsForResources: Seq[StatementPattern[SparqlIri]] = Seq(
       StatementPattern(
         subj = resourceVar,
-        pred = IriRef(SmartIris.KnoraBase.IsMainResource),
-        obj = XsdLiteral(value = "true", datatype = SmartIris.Xsd.Boolean),
+        pred = IriRef(KnownIris.KnoraBase.IsMainResource),
+        obj = XsdLiteral(value = "true", datatype = KnownIris.Xsd.Boolean),
       ),
       StatementPattern(
         subj = resourceVar,
-        pred = IriRef(SmartIris.Rdf.Type),
-        obj = IriRef(SmartIris.KnoraBase.Resource),
+        pred = IriRef(KnownIris.Rdf.Type),
+        obj = IriRef(KnownIris.KnoraBase.Resource),
       ),
       StatementPattern(subj = resourceVar, pred = resourcePropVar, obj = resourceObjectVar),
     )
@@ -109,18 +111,18 @@ object FullTextMainQueryGenerator {
       // value objects are to be queried
 
       // WHERE patterns for statements about the resources' values
-      val wherePatternsForValueObjects = Seq(
-        ValuesPattern(resourceValueObject, valueObjectIris.map(iri => IriRef(iri.toSmartIri))),
+      val wherePatternsForValueObjects: Seq[QueryPattern[SparqlIri]] = Seq(
+        ValuesPattern(resourceValueObject, valueObjectIris.map(iri => IriRef(iri))),
         StatementPattern(
           subj = resourceVar,
-          pred = IriRef(SmartIris.KnoraBase.HasValue),
+          pred = IriRef(KnownIris.KnoraBase.HasValue),
           obj = resourceValueObject,
         ),
         StatementPattern(subj = resourceVar, pred = resourceValueProp, obj = resourceValueObject),
         StatementPattern(
           subj = resourceValueObject,
-          pred = IriRef(SmartIris.KnoraBase.IsDeleted),
-          obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
+          pred = IriRef(KnownIris.KnoraBase.IsDeleted),
+          obj = XsdLiteral(value = "false", datatype = KnownIris.Xsd.Boolean),
         ),
         StatementPattern(
           subj = resourceValueObject,
@@ -130,10 +132,10 @@ object FullTextMainQueryGenerator {
       )
 
       // return assertions about value objects
-      val constructPatternsForValueObjects = Seq(
+      val constructPatternsForValueObjects: Seq[StatementPattern[SparqlIri]] = Seq(
         StatementPattern(
           subj = resourceVar,
-          pred = IriRef(SmartIris.KnoraBase.HasValue),
+          pred = IriRef(KnownIris.KnoraBase.HasValue),
           obj = resourceValueObject,
         ),
         StatementPattern(subj = resourceVar, pred = resourceValueProp, obj = resourceValueObject),
@@ -141,40 +143,40 @@ object FullTextMainQueryGenerator {
       )
 
       // WHERE patterns for querying the first page of standoff in each text value
-      val wherePatternsForStandoff: Seq[QueryPattern] = if (standoffSelection.loadsStandoff) {
+      val wherePatternsForStandoff: Seq[QueryPattern[SparqlIri]] = if (standoffSelection.loadsStandoff) {
         Seq(
-          ValuesPattern(resourceValueObject, valueObjectIris.map(iri => IriRef(iri.toSmartIri))),
+          ValuesPattern(resourceValueObject, valueObjectIris.map(iri => IriRef(iri))),
         ) ++ StandoffLink.patterns(standoffSelection, resourceValueObject, standoffNodeVar) ++ Seq(
           StatementPattern(subj = standoffNodeVar, pred = standoffPropVar, obj = standoffValueVar),
           StatementPattern(
             subj = standoffNodeVar,
-            pred = IriRef(SmartIris.KnoraBase.StandoffTagHasStartIndex),
+            pred = IriRef(KnownIris.KnoraBase.StandoffTagHasStartIndex),
             obj = standoffStartIndexVar,
           ),
           FilterPattern(
             CompareExpression(
               leftArg = standoffStartIndexVar,
               operator = CompareExpressionOperator.GREATER_THAN_OR_EQUAL_TO,
-              rightArg = XsdLiteral(value = "0", datatype = SmartIris.Xsd.Integer),
+              rightArg = XsdLiteral(value = "0", datatype = KnownIris.Xsd.Integer),
             ),
           ),
         )
       } else {
-        Seq.empty[QueryPattern]
+        Seq.empty[QueryPattern[SparqlIri]]
       }
 
       // return standoff
-      val constructPatternsForStandoff: Seq[StatementPattern] = if (standoffSelection.loadsStandoff) {
+      val constructPatternsForStandoff: Seq[StatementPattern[SparqlIri]] = if (standoffSelection.loadsStandoff) {
         Seq(
           StatementPattern(
             subj = resourceValueObject,
-            pred = IriRef(SmartIris.KnoraBase.ValueHasStandoff),
+            pred = IriRef(KnownIris.KnoraBase.ValueHasStandoff),
             obj = standoffNodeVar,
           ),
           StatementPattern(subj = standoffNodeVar, pred = standoffPropVar, obj = standoffValueVar),
         )
       } else {
-        Seq.empty[StatementPattern]
+        Seq.empty[StatementPattern[SparqlIri]]
       }
 
       ConstructQuery(

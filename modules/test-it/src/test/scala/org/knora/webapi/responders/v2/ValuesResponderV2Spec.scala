@@ -29,7 +29,6 @@ import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionYear
 import org.knora.webapi.messages.util.PermissionUtilADM
-import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
 import org.knora.webapi.messages.v2.responder.resourcemessages.*
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.*
@@ -42,6 +41,7 @@ import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
+import org.knora.webapi.slice.search.TestQueryIris
 import org.knora.webapi.slice.search.repo.GetResourceWithSpecifiedPropertiesGravsearchQuery
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -205,7 +205,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         propertyIris = propertyIrisForGravsearch.map(PropertyIri.unsafeFrom),
       )
     for {
-      query        <- ZIO.attempt(GravsearchParser.parseQuery(gravsearchQuery))
+      query        <- ZIO.attempt(TestQueryIris.parseQuery(gravsearchQuery))
       schema        = SchemaRendering.apiV2SchemaWithOption(MarkupRendering.Xml)
       searchResult <- searchResponder(_.gravsearchV2(query, schema, requestingUser))
       result       <- searchResult.toResource(ResourceIri.unsafeFrom(resourceIri))

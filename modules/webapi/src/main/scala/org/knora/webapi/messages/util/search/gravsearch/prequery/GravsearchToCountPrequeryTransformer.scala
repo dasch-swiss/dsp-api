@@ -8,9 +8,12 @@ package org.knora.webapi.messages.util.search.gravsearch.prequery
 import zio.Task
 import zio.ZIO
 
+import scala.language.strictEquality
+
 import org.knora.webapi.ApiV2Schema
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionResult
+import org.knora.webapi.slice.search.QueryIri
 
 /**
  * Transforms a preprocessed CONSTRUCT query into a SELECT query that returns only the IRIs and sort order of the main resources that matched
@@ -23,7 +26,7 @@ import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInsp
  * @param luceneScope          see [[AbstractPrequeryGenerator]].
  */
 class GravsearchToCountPrequeryTransformer(
-  constructClause: ConstructClause,
+  constructClause: ConstructClause[QueryIri],
   typeInspectionResult: GravsearchTypeInspectionResult,
   querySchema: ApiV2Schema,
   searchValueMinLength: Int,

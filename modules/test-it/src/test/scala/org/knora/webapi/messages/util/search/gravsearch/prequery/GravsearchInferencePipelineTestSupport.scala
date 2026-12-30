@@ -10,7 +10,6 @@ import zio.*
 import dsp.errors.AssertionException
 import org.knora.webapi.ApiV2Schema
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.BindPattern
 import org.knora.webapi.messages.util.search.ConstructClause
 import org.knora.webapi.messages.util.search.Entity
@@ -31,7 +30,6 @@ import org.knora.webapi.messages.util.search.UnionPattern
 import org.knora.webapi.messages.util.search.ValuesPattern
 import org.knora.webapi.messages.util.search.WhereClause
 import org.knora.webapi.messages.util.search.XsdLiteral
-import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
 import org.knora.webapi.messages.util.search.gravsearch.GravsearchQueryChecker
 import org.knora.webapi.messages.util.search.gravsearch.transformers.OntologyInferencer
 import org.knora.webapi.messages.util.search.gravsearch.transformers.SelectTransformer
@@ -42,7 +40,10 @@ import org.knora.webapi.responders.v2.SearchResponderV2Live
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.ProjectDataGraphsLive
-import org.knora.webapi.slice.ontology.smartiri.SmartIriOntologyRepo
+import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.search.QueryIri
+import org.knora.webapi.slice.search.SparqlIri
+import org.knora.webapi.slice.search.TestQueryIris
 
 /**
  * Shared by [[GravsearchToPrequeryTransformerE2ESpec]] and [[GravsearchToCountPrequeryTransformerE2ESpec]]:
@@ -82,7 +83,7 @@ object GravsearchInferencePipelineTestSupport {
   def transformQueryWithInference(
     query: String,
     buildTransformer: (
-      ConstructClause,
+      ConstructClause[QueryIri],
       GravsearchTypeInspectionResult,
       ApiV2Schema,
       AppConfig,
@@ -92,11 +93,11 @@ object GravsearchInferencePipelineTestSupport {
     limitResultsToProject: Option[ProjectIri] = None,
   ): ZIO[
     AppConfig & QueryTraverser & GravsearchTypeInspectionRunner & OntologyInferencer & InferenceOptimizationService &
-      SmartIriOntologyRepo & KnoraProjectService,
+      OntologyRepo & KnoraProjectService,
     Throwable,
     SelectQuery,
   ] = for {
-    parsedQuery          <- ZIO.attempt(GravsearchParser.parseQuery(query)(using TestStringFormatter.instance))
+    parsedQuery          <- ZIO.attempt(TestQueryIris.parseQuery(query))
     sanitizedWhereClause <- GravsearchTypeInspectionUtil.removeTypeAnnotations(parsedQuery.whereClause)
     typeInspectionResult <-
       ZIO.serviceWithZIO[GravsearchTypeInspectionRunner](_.inspectTypes(parsedQuery.whereClause))
@@ -138,12 +139,12 @@ object GravsearchInferencePipelineTestSupport {
 
   /** Derives the scope the way the responder does, so a golden pins what production generates. */
   private def luceneScopeFor(
-    constructClause: ConstructClause,
+    constructClause: ConstructClause[QueryIri],
     limitResultsToProject: Option[ProjectIri],
-    inputWhere: WhereClause,
-  ): ZIO[SmartIriOntologyRepo & KnoraProjectService, Throwable, Option[LuceneScope]] =
+    inputWhere: WhereClause[QueryIri],
+  ): ZIO[OntologyRepo & KnoraProjectService, Throwable, Option[LuceneScope]] =
     for {
-      ontologyRepo   <- ZIO.service[SmartIriOntologyRepo]
+      ontologyRepo   <- ZIO.service[OntologyRepo]
       projectService <- ZIO.service[KnoraProjectService]
       scope          <- SearchResponderV2Live.deriveLuceneScope(
                  ontologyRepo,
@@ -160,16 +161,16 @@ object GravsearchInferencePipelineTestSupport {
    * (nested patterns start at column 0), so a text grep on the query string cannot tell top-level order.
    */
   def shapeSummary(query: SelectQuery): String = {
-    def entityKind(entity: Entity): String = entity match {
-      case _: QueryVariable => "var"
-      case _: IriRef        => "iri"
-      case _: XsdLiteral    => "lit"
-      case _                => "other"
+    def entityKind(entity: Entity[SparqlIri]): String = entity match {
+      case _: QueryVariable         => "var"
+      case _: IriRef[SparqlIri]     => "iri"
+      case _: XsdLiteral[SparqlIri] => "lit"
+      case _                        => "other"
     }
 
-    def predicateSummary(pred: Entity): String = pred match {
-      case _: QueryVariable => "?var"
-      case iriRef: IriRef   =>
+    def predicateSummary(pred: Entity[SparqlIri]): String = pred match {
+      case _: QueryVariable          => "?var"
+      case iriRef: IriRef[SparqlIri] =>
         val iriStr         = iriRef.iri.toString
         val separatorIndex = if (iriStr.contains("#")) iriStr.lastIndexOf('#') else iriStr.lastIndexOf('/')
         val localName      = iriStr.substring(separatorIndex + 1)
@@ -177,18 +178,18 @@ object GravsearchInferencePipelineTestSupport {
       case _ => "other"
     }
 
-    def patternSummary(pattern: QueryPattern): String = pattern match {
-      case StatementPattern(subj, pred, obj) => s"STMT ${entityKind(subj)} ${predicateSummary(pred)} ${entityKind(obj)}"
-      case ValuesPattern(_, values)          => s"VALUES (${values.size})"
-      case _: BindPattern                    => "BIND"
-      case _: FilterPattern                  => "FILTER"
-      case _: FilterNotExistsPattern         => "FNE"
-      case _: OptionalPattern                => "OPTIONAL"
-      case _: UnionPattern                   => "UNION"
-      case _: MinusPattern                   => "MINUS"
-      case _: GroupPattern                   => "GROUP"
-      case _: SubSelectPattern               => "SUBSELECT"
-      case _: GraphPattern                   => "GRAPH"
+    def patternSummary(pattern: QueryPattern[SparqlIri]): String = pattern match {
+      case StatementPattern(subj, pred, obj)    => s"STMT ${entityKind(subj)} ${predicateSummary(pred)} ${entityKind(obj)}"
+      case ValuesPattern(_, values)             => s"VALUES (${values.size})"
+      case _: BindPattern[SparqlIri]            => "BIND"
+      case _: FilterPattern[SparqlIri]          => "FILTER"
+      case _: FilterNotExistsPattern[SparqlIri] => "FNE"
+      case _: OptionalPattern[SparqlIri]        => "OPTIONAL"
+      case _: UnionPattern[SparqlIri]           => "UNION"
+      case _: MinusPattern[SparqlIri]           => "MINUS"
+      case _: GroupPattern                      => "GROUP"
+      case _: SubSelectPattern                  => "SUBSELECT"
+      case _: GraphPattern                      => "GRAPH"
     }
 
     query.whereClause.patterns.map(patternSummary).mkString("\n")

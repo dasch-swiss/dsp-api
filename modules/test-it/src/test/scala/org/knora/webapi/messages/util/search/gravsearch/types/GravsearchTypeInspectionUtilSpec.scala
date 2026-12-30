@@ -12,9 +12,10 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.ApiV2Simple
 import org.knora.webapi.E2EZSpec
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.util.search.*
-import org.knora.webapi.messages.util.search.gravsearch.GravsearchParser
+import org.knora.webapi.slice.search.QueryIri
+import org.knora.webapi.slice.search.TestQueryIris
+import org.knora.webapi.slice.search.TestQueryIris.toQueryIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GravsearchTypeInspectionUtilSpec extends E2EZSpec {
@@ -58,49 +59,49 @@ class GravsearchTypeInspectionUtilSpec extends E2EZSpec {
           |    <http://rdfh.ch/beol/6edJwtTSR8yjAWnYmt6AtA> a knora-api:Resource .
           |}
           |""".stripMargin
-      val expected: WhereClause = WhereClause(
+      val expected: WhereClause[QueryIri] = WhereClause(
         patterns = Vector(
           StatementPattern(
             subj = QueryVariable(variableName = "letter"),
-            pred = IriRef(iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
-            obj = IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri),
+            pred = IriRef(iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri),
+            obj = IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri),
           ),
           StatementPattern(
             subj = QueryVariable(variableName = "letter"),
-            pred = IriRef(iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
-            obj = IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri),
+            pred = IriRef(iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri),
+            obj = IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toQueryIri),
           ),
           StatementPattern(
             subj = QueryVariable(variableName = "letter"),
             pred = QueryVariable(variableName = "linkingProp1"),
-            obj = IriRef(iri = "http://rdfh.ch/beol/oU8fMNDJQ9SGblfBl5JamA".toSmartIri),
+            obj = IriRef(iri = "http://rdfh.ch/beol/oU8fMNDJQ9SGblfBl5JamA".toQueryIri),
           ),
           StatementPattern(
-            subj = IriRef(iri = "http://rdfh.ch/beol/oU8fMNDJQ9SGblfBl5JamA".toSmartIri),
-            pred = IriRef(iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
-            obj = IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri),
+            subj = IriRef(iri = "http://rdfh.ch/beol/oU8fMNDJQ9SGblfBl5JamA".toQueryIri),
+            pred = IriRef(iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri),
+            obj = IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri),
           ),
           StatementPattern(
             subj = QueryVariable(variableName = "letter"),
             pred = QueryVariable(variableName = "linkingProp2"),
-            obj = IriRef(iri = "http://rdfh.ch/beol/6edJwtTSR8yjAWnYmt6AtA".toSmartIri),
+            obj = IriRef(iri = "http://rdfh.ch/beol/6edJwtTSR8yjAWnYmt6AtA".toQueryIri),
           ),
           StatementPattern(
-            subj = IriRef(iri = "http://rdfh.ch/beol/6edJwtTSR8yjAWnYmt6AtA".toSmartIri),
-            pred = IriRef(iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
-            obj = IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri),
+            subj = IriRef(iri = "http://rdfh.ch/beol/6edJwtTSR8yjAWnYmt6AtA".toQueryIri),
+            pred = IriRef(iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri),
+            obj = IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri),
           ),
           FilterPattern(expression =
             OrExpression(
               leftArg = CompareExpression(
                 leftArg = QueryVariable(variableName = "linkingProp1"),
                 operator = CompareExpressionOperator.EQUALS,
-                rightArg = IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri),
+                rightArg = IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri),
               ),
               rightArg = CompareExpression(
                 leftArg = QueryVariable(variableName = "linkingProp1"),
                 operator = CompareExpressionOperator.EQUALS,
-                rightArg = IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toSmartIri),
+                rightArg = IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toQueryIri),
               ),
             ),
           ),
@@ -109,35 +110,35 @@ class GravsearchTypeInspectionUtilSpec extends E2EZSpec {
               leftArg = CompareExpression(
                 leftArg = QueryVariable(variableName = "linkingProp2"),
                 operator = CompareExpressionOperator.EQUALS,
-                rightArg = IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri),
+                rightArg = IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri),
               ),
               rightArg = CompareExpression(
                 leftArg = QueryVariable(variableName = "linkingProp2"),
                 operator = CompareExpressionOperator.EQUALS,
-                rightArg = IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toSmartIri),
+                rightArg = IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toQueryIri),
               ),
             ),
           ),
         ),
         positiveEntities = Set(
-          IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toSmartIri),
-          IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toSmartIri),
-          IriRef(iri = "http://rdfh.ch/beol/6edJwtTSR8yjAWnYmt6AtA".toSmartIri),
-          IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toSmartIri),
-          IriRef(iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri),
-          IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#hasLinkTo".toSmartIri),
+          IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasRecipient".toQueryIri),
+          IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#letter".toQueryIri),
+          IriRef(iri = "http://rdfh.ch/beol/6edJwtTSR8yjAWnYmt6AtA".toQueryIri),
+          IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#objectType".toQueryIri),
+          IriRef(iri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toQueryIri),
+          IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#hasLinkTo".toQueryIri),
           QueryVariable(variableName = "letter"),
-          IriRef(iri = "http://rdfh.ch/beol/oU8fMNDJQ9SGblfBl5JamA".toSmartIri),
+          IriRef(iri = "http://rdfh.ch/beol/oU8fMNDJQ9SGblfBl5JamA".toQueryIri),
           QueryVariable(variableName = "linkingProp2"),
           QueryVariable(variableName = "linkingProp1"),
-          IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toSmartIri),
-          IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toSmartIri),
-          IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toSmartIri),
+          IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#Resource".toQueryIri),
+          IriRef(iri = "http://api.knora.org/ontology/knora-api/simple/v2#isMainResource".toQueryIri),
+          IriRef(iri = "http://0.0.0.0:3333/ontology/0801/beol/simple/v2#hasAuthor".toQueryIri),
         ),
         querySchema = Some(ApiV2Simple),
       )
       for {
-        parsedQuery <- ZIO.attempt(GravsearchParser.parseQuery(queryWithExplicitTypeAnnotations))
+        parsedQuery <- ZIO.attempt(TestQueryIris.parseQuery(queryWithExplicitTypeAnnotations))
         actual      <- GravsearchTypeInspectionUtil.removeTypeAnnotations(parsedQuery.whereClause)
       } yield assertTrue(actual == expected)
     },

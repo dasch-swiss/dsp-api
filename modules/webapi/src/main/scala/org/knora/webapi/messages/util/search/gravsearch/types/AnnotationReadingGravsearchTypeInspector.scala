@@ -8,14 +8,17 @@ package org.knora.webapi.messages.util.search.gravsearch.types
 import zio.Task
 import zio.ZIO
 
+import scala.language.strictEquality
+
 import dsp.errors.AssertionException
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.util.search.*
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil.TypeAnnotationProperties
 import org.knora.webapi.messages.util.search.gravsearch.types.GravsearchTypeInspectionUtil.TypeAnnotationProperty
+import org.knora.webapi.slice.common.iri.ApiRef
+import org.knora.webapi.slice.search.QueryIri
 
 /**
  * A inspector that relies on Gravsearch type annotations. There are two kinds of type annotations:
@@ -41,7 +44,7 @@ final case class AnnotationReadingGravsearchTypeInspector(private val queryTrave
   private case class GravsearchTypeAnnotation(
     typeableEntity: TypeableEntity,
     annotationProp: TypeAnnotationProperty,
-    typeIri: SmartIri,
+    typeIri: ApiRef,
     isResource: Boolean = false,
     isValue: Boolean = false,
   )
@@ -55,7 +58,7 @@ final case class AnnotationReadingGravsearchTypeInspector(private val queryTrave
    */
   def inspectTypes(
     previousResult: IntermediateTypeInspectionResult,
-    whereClause: WhereClause,
+    whereClause: WhereClause[QueryIri],
   ): Task[IntermediateTypeInspectionResult] =
     for {
       // Get all the type annotations.
@@ -76,9 +79,9 @@ final case class AnnotationReadingGravsearchTypeInspector(private val queryTrave
             typeAnnotation.annotationProp match {
               case TypeAnnotationProperties.RdfType =>
                 val isResource =
-                  OntologyConstants.KnoraApi.KnoraApiV2ResourceIris.contains(typeAnnotation.typeIri.toString)
+                  OntologyConstants.KnoraApi.KnoraApiV2ResourceIris.contains(typeAnnotation.typeIri.value)
                 val isValue =
-                  GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(typeAnnotation.typeIri.toString)
+                  GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(typeAnnotation.typeIri.value)
                 acc.addTypes(
                   typeAnnotation.typeableEntity,
                   Set(NonPropertyTypeInfo(typeAnnotation.typeIri, isResourceType = isResource, isValueType = isValue)),
@@ -86,9 +89,9 @@ final case class AnnotationReadingGravsearchTypeInspector(private val queryTrave
 
               case TypeAnnotationProperties.ObjectType =>
                 val isResource =
-                  OntologyConstants.KnoraApi.KnoraApiV2ResourceIris.contains(typeAnnotation.typeIri.toString)
+                  OntologyConstants.KnoraApi.KnoraApiV2ResourceIris.contains(typeAnnotation.typeIri.value)
                 val isValue =
-                  GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(typeAnnotation.typeIri.toString)
+                  GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(typeAnnotation.typeIri.value)
                 acc.addTypes(
                   typeAnnotation.typeableEntity,
                   Set(
@@ -109,7 +112,7 @@ final case class AnnotationReadingGravsearchTypeInspector(private val queryTrave
   private class AnnotationCollectingWhereVisitor(querySchema: ApiV2Schema)
       extends WhereVisitor[Vector[GravsearchTypeAnnotation]] {
     override def visitStatementInWhere(
-      statementPattern: StatementPattern,
+      statementPattern: StatementPattern[QueryIri],
       acc: Vector[GravsearchTypeAnnotation],
     ): Vector[GravsearchTypeAnnotation] =
       if (GravsearchTypeInspectionUtil.canBeAnnotationStatement(statementPattern)) {
@@ -119,7 +122,7 @@ final case class AnnotationReadingGravsearchTypeInspector(private val queryTrave
       }
 
     override def visitFilter(
-      filterPattern: FilterPattern,
+      filterPattern: FilterPattern[QueryIri],
       acc: Vector[GravsearchTypeAnnotation],
     ): Vector[GravsearchTypeAnnotation] = acc
   }
@@ -132,14 +135,14 @@ final case class AnnotationReadingGravsearchTypeInspector(private val queryTrave
    * @return an [[GravsearchTypeAnnotation]].
    */
   private def annotationStatementToAnnotation(
-    statementPattern: StatementPattern,
+    statementPattern: StatementPattern[QueryIri],
     querySchema: ApiV2Schema,
   ): GravsearchTypeAnnotation = {
     val typeableEntity: TypeableEntity = GravsearchTypeInspectionUtil.toTypeableEntity(statementPattern.subj)
 
-    val annotationPropIri: SmartIri = statementPattern.pred match {
+    val annotationPropIri: QueryIri = statementPattern.pred match {
       case IriRef(iri, _) =>
-        if (iri.isApiV2Schema(querySchema)) iri
+        if (QueryIri.isInSchema(iri, querySchema)) iri
         else throw GravsearchException(s"Invalid schema in IRI: $iri")
       case other => throw AssertionException(s"Not a type annotation predicate: $other")
     }
@@ -149,10 +152,10 @@ final case class AnnotationReadingGravsearchTypeInspector(private val queryTrave
         .fromIri(annotationPropIri)
         .getOrElse(throw AssertionException(s"Not a type annotation predicate: $annotationPropIri"))
 
-    val typeIri: SmartIri = statementPattern.obj match {
+    val typeIri: ApiRef = statementPattern.obj match {
       case IriRef(iri, _) =>
-        if (iri.isApiV2Schema(querySchema)) iri
-        else throw GravsearchException(s"Invalid schema in IRI: $iri")
+        if (!QueryIri.isInSchema(iri, querySchema)) throw GravsearchException(s"Invalid schema in IRI: $iri")
+        QueryIri.toApiRef(iri).getOrElse(throw AssertionException(s"Not a valid type in a type annotation: $iri"))
       case other => throw AssertionException(s"Not a valid type in a type annotation: $other")
     }
 

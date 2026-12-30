@@ -12,21 +12,16 @@ import scala.util.Try
 
 import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.GraphPattern
 import org.knora.webapi.messages.util.search.IriRef
 import org.knora.webapi.messages.util.search.LuceneQueryArgs
 import org.knora.webapi.messages.util.search.QueryVariable
 import org.knora.webapi.messages.util.search.StatementPattern
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.KnownIris
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class DataGraphsSpec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val anything   = InternalIri("http://www.knora.org/data/0001/anything")
   private val beol       = InternalIri("http://www.knora.org/data/0801/beol")
@@ -34,7 +29,7 @@ class DataGraphsSpec extends ZIOSpecDefault {
 
   private val luceneStatement = StatementPattern(
     QueryVariable("mainRes"),
-    IriRef(OntologyConstants.Fuseki.luceneQueryPredicate.toSmartIri),
+    IriRef(KnownIris.Fuseki.LuceneQuery),
     LuceneQueryArgs("Zeitglöcklein", 10000),
   )
   private val lookup = Fragment.raw(luceneStatement.toSparql.trim)
