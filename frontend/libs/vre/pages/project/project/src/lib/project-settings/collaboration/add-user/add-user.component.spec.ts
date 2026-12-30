@@ -5,6 +5,7 @@ import { KnoraApiConnection, ReadUser } from '@dasch-swiss/dsp-js';
 import { UserApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { AdminAPIApiService } from '@dasch-swiss/vre/3rd-party-services/open-api';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
+import { UserService } from '@dasch-swiss/vre/core/session';
 import { ProjectService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -18,6 +19,7 @@ describe('AddUserComponent', () => {
   let mockUserApiService: jest.Mocked<UserApiService>;
   let mockProjectService: jest.Mocked<ProjectService>;
   let mockCollaborationPageService: jest.Mocked<CollaborationPageService>;
+  let mockUserService: { currentUser: ReadUser; reloadUser: jest.Mock };
 
   const mockUser1 = {
     id: 'http://rdfh.ch/users/user1',
@@ -80,6 +82,8 @@ describe('AddUserComponent', () => {
       reloadProjectMembers: jest.fn(),
     } as any;
 
+    mockUserService = { currentUser: mockUser2, reloadUser: jest.fn().mockReturnValue(of(mockUser2)) };
+
     await TestBed.configureTestingModule({
       imports: [AddUserComponent],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -90,6 +94,7 @@ describe('AddUserComponent', () => {
         { provide: ProjectService, useValue: mockProjectService },
         { provide: UserApiService, useValue: mockUserApiService },
         { provide: CollaborationPageService, useValue: mockCollaborationPageService },
+        { provide: UserService, useValue: mockUserService },
         provideTranslateService(),
         TranslateService,
       ],
@@ -181,6 +186,14 @@ describe('AddUserComponent', () => {
         done();
       }, 100);
     });
+  });
+
+  it('reloads the account only when people add themselves', () => {
+    component.addUser(mockUser1.id);
+    expect(mockUserService.reloadUser).not.toHaveBeenCalled();
+
+    component.addUser(mockUser2.id);
+    expect(mockUserService.reloadUser).toHaveBeenCalledTimes(1);
   });
 
   describe('isMember', () => {

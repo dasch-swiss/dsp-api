@@ -10,6 +10,7 @@ import { KnoraApiConnection, ReadUser } from '@dasch-swiss/dsp-js';
 import { UserApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { AdminAPIApiService } from '@dasch-swiss/vre/3rd-party-services/open-api';
 import { DspApiConnectionToken, DspDialogConfig } from '@dasch-swiss/vre/core/config';
+import { UserService } from '@dasch-swiss/vre/core/session';
 import { CreateUserDialogComponent } from '@dasch-swiss/vre/pages/system/system';
 import { ProjectService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { AppProgressIndicatorComponent } from '@dasch-swiss/vre/ui/progress-indicator';
@@ -108,6 +109,7 @@ export class AddUserComponent {
     private readonly _dialog: MatDialog,
     private readonly _projectService: ProjectService,
     private readonly _userApiService: UserApiService,
+    private readonly _userService: UserService,
     public readonly collaborationPageService: CollaborationPageService
   ) {}
 
@@ -138,6 +140,9 @@ export class AddUserComponent {
     this._dspApiConnection.admin.usersEndpoint.addUserToProjectMembership(userId, this.projectIri).subscribe(() => {
       this.collaborationPageService.reloadProjectMembers();
       this.reloadListSubject.next(null);
+      if (userId === this._userService.currentUser?.id) {
+        this._userService.reloadUser().subscribe();
+      }
     });
   }
 

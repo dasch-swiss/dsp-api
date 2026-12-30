@@ -155,7 +155,11 @@ export class ProjectMembersRowMenuComponent {
         )
       )
       .subscribe(() => {
-        this._refresh();
+        if (user.id === this._userService.currentUser?.id) {
+          this._userService.reloadUser().subscribe(() => this._router.navigate([RouteConstants.home]));
+        } else {
+          this._refresh();
+        }
       });
   }
 
