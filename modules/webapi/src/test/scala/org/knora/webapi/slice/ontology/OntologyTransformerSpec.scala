@@ -28,7 +28,6 @@ import dsp.errors.NotFoundException
 import dsp.valueobjects.UuidUtil
 import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.InternalSchema
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.core.TestAppConfig
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
@@ -37,9 +36,6 @@ import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
 import org.knora.webapi.messages.util.standoff.XMLToStandoffUtil
-import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueType
@@ -50,8 +46,12 @@ import org.knora.webapi.slice.common.PlaceholderIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.jena.DatasetOps
 import org.knora.webapi.slice.common.jena.ModelOps
+import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
+import org.knora.webapi.slice.ontology.domain.model.ClassInfo
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
 import org.knora.webapi.slice.resources.repo.service.value.queries.InsertValueQueryBuilder
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 import org.knora.webapi.slice.standoff.service.StandoffMappingServiceInMemory
@@ -1132,7 +1132,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
   private val standoffInternalRefTag = KnoraBase.StandoffInternalReferenceTag
 
   private def xmlTag(name: String, cls: String, sep: Boolean, dataType: Option[XMLStandoffDataTypeClass] = None) =
-    XMLTag(name, XMLTagToStandoffClass(cls, Map.empty, dataType), separatorRequired = sep)
+    XMLTag(name, XMLTagToStandoffClass(ClassIri.unsafeFrom(cls), Map.empty, dataType), separatorRequired = sep)
 
   private val standardMapping: MappingXMLtoStandoff =
     MappingXMLtoStandoff(
@@ -1161,25 +1161,25 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     )
 
   private def standoffClassInfo(iri: String, dataType: Option[StandoffDataTypeClasses.Value]) = {
-    val smartIri = TestStringFormatter.instance.toSmartIri(iri)
-    smartIri -> ReadClassInfoV2(
-      entityInfoContent = ClassInfoContentV2(classIri = smartIri, ontologySchema = InternalSchema),
+    val classIri = ClassIri.unsafeFrom(iri)
+    classIri -> ClassInfo(
+      ClassDefinition(classIri),
       allBaseClasses = Seq.empty,
       isStandoffClass = true,
       standoffDataType = dataType,
     )
   }
 
-  private val standardMappingEntities: StandoffEntityInfoGetResponseV2 =
-    StandoffEntityInfoGetResponseV2(
-      standoffClassInfoMap = Map(
+  private val standardMappingEntities: EntityInfos =
+    EntityInfos(
+      classes = Map(
         standoffClassInfo(standoffRootTag, None),
         standoffClassInfo(standoffParaTag, None),
         standoffClassInfo(standoffBoldTag, None),
         standoffClassInfo(standoffLinkTag, Some(StandoffDataTypeClasses.StandoffLinkTag)),
         standoffClassInfo(standoffInternalRefTag, Some(StandoffDataTypeClasses.StandoffInternalReferenceTag)),
       ),
-      standoffPropertyInfoMap = Map.empty,
+      properties = Map.empty,
     )
 
   private val standardMappingResponse =
@@ -1679,7 +1679,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
         rawXml,
         standardMappingResponse,
         acceptStandoffLinksToClientIDs = false,
-      )(using TestStringFormatter.instance)
+      )
     val textValue = TextValueContentV2(
       maybeValueHasString = Some(tws.text),
       textValueType = TextValueType.FormattedText,

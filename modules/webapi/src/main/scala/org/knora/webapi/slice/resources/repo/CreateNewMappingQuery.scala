@@ -44,7 +44,7 @@ object CreateNewMappingQuery {
                        |$attrIri a knora-base:MappingXMLAttribute ;
                        |  knora-base:mappingHasXMLAttributename ${Literal.string(attr.attributeName)} ;
                        |  knora-base:mappingHasXMLNamespace ${Literal.string(attr.namespace)} ;
-                       |  knora-base:mappingHasStandoffProperty ${Iri.unsafeFrom(attr.standoffProperty)} ."""
+                       |  knora-base:mappingHasStandoffProperty ${Iri.unsafeFrom(attr.standoffProperty.value)} ."""
             }.joinLines
           }
           val datatypeClassTriples = ele.standoffDataTypeClass.map { dtc =>
@@ -60,7 +60,7 @@ object CreateNewMappingQuery {
                      |  knora-base:mappingHasXMLTagname ${Literal.string(ele.tagName)} ;
                      |  knora-base:mappingHasXMLNamespace ${Literal.string(ele.namespace)} ;
                      |  knora-base:mappingHasXMLClass ${Literal.string(ele.className)} ;
-                     |  knora-base:mappingHasStandoffClass ${Iri.unsafeFrom(ele.standoffClass)} ;
+                     |  knora-base:mappingHasStandoffClass ${Iri.unsafeFrom(ele.standoffClass.value)} ;
                      |  knora-base:mappingElementRequiresSeparator ${Literal.bool(ele.separatorRequired)} ."""
           (Seq(elementCore) ++ attributeTriples ++ datatypeClassTriples).joinLines
         }.joinLines}

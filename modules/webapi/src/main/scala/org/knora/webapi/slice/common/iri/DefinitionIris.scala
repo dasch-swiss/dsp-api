@@ -125,6 +125,7 @@ sealed trait EntityRef extends DefinitionRef
 
 object EntityRef {
   given CanEqual[EntityRef, ExternalIri] = CanEqual.derived
+  given CanEqual[ExternalIri, EntityRef] = CanEqual.derived
 }
 
 sealed trait ClassRef extends EntityRef derives CanEqual

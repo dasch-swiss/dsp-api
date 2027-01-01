@@ -30,7 +30,9 @@ object KnownIris {
   }
 
   object Standoff {
-    val StandoffFootnoteTag: ClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffFootnoteTag)
+    val StandoffFootnoteTag: ClassIri              = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffFootnoteTag)
+    val StandoffFootnoteTagHasContent: PropertyIri =
+      PropertyIri.unsafeFrom(OntologyConstants.Standoff.StandoffFootnoteTagHasContent)
   }
 
   object Owl {
@@ -47,7 +49,9 @@ object KnownIris {
 
   object Xsd {
     val Boolean: ExternalIri       = ExternalIri.unsafeFrom(OntologyConstants.Xsd.Boolean)
+    val DateTime: ExternalIri      = ExternalIri.unsafeFrom(OntologyConstants.Xsd.DateTime)
     val DateTimeStamp: ExternalIri = ExternalIri.unsafeFrom(OntologyConstants.Xsd.DateTimeStamp)
+    val Decimal: ExternalIri       = ExternalIri.unsafeFrom(OntologyConstants.Xsd.Decimal)
     val Integer: ExternalIri       = ExternalIri.unsafeFrom(OntologyConstants.Xsd.Integer)
     val String: ExternalIri        = ExternalIri.unsafeFrom(OntologyConstants.Xsd.String)
     val Uri: ExternalIri           = ExternalIri.unsafeFrom(OntologyConstants.Xsd.Uri)
@@ -103,7 +107,12 @@ object KnownIris {
     val StandoffTagHasLink: PropertyIri          = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasLink)
     val StandoffTagHasOriginalXMLID: PropertyIri =
       PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasOriginalXMLID)
-    val StandoffTagHasStart: PropertyIri      = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasStart)
+    val StandoffTagHasStart: PropertyIri     = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasStart)
+    val StandoffTagHasEndIndex: PropertyIri  = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasEndIndex)
+    val StandoffTagHasEndParent: PropertyIri =
+      PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasEndParent)
+    val StandoffTagHasUUID: PropertyIri       = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasUUID)
+    val XMLToStandoffMapping: ClassIri        = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.XMLToStandoffMapping)
     val StandoffTagHasStartIndex: PropertyIri =
       PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasStartIndex)
     val StandoffTagHasStartParent: PropertyIri =

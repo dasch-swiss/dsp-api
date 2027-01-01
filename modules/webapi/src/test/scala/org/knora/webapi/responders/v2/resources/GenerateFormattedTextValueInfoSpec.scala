@@ -15,10 +15,7 @@ import java.util.UUID
 import dsp.errors.NotFoundException
 import dsp.errors.StandoffInternalException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.standoffmessages.MappingXMLtoStandoff
 import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffTagV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.XMLTag
@@ -26,15 +23,18 @@ import org.knora.webapi.messages.v2.responder.standoffmessages.XMLTagToStandoffC
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueContentV2
 import org.knora.webapi.messages.v2.responder.valuemessages.TextValueType
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.resources.repo.model.TypeSpecificValueInfo.FormattedTextValueInfo
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GenerateFormattedTextValueInfoSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
-
   private def xmlTag(name: String, standoffClassIri: String) =
-    XMLTag(name, XMLTagToStandoffClass(standoffClassIri, dataType = None), separatorRequired = false)
+    XMLTag(
+      name,
+      XMLTagToStandoffClass(ClassIri.unsafeFrom(standoffClassIri), dataType = None),
+      separatorRequired = false,
+    )
 
   // A hermetic mapping covering exactly the root and bold tags of formattedText.
   private val coveringMapping = MappingXMLtoStandoff(
@@ -53,7 +53,7 @@ class GenerateFormattedTextValueInfoSpec extends ZIOSpecDefault {
     valueHasLanguage = None,
     standoff = Vector(
       StandoffTagV2(
-        standoffTagClassIri = OntologyConstants.Standoff.StandoffRootTag.toSmartIri,
+        standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
         startPosition = 0,
         endPosition = 12,
         uuid = UUID.randomUUID(),
@@ -61,7 +61,7 @@ class GenerateFormattedTextValueInfoSpec extends ZIOSpecDefault {
         startIndex = 0,
       ),
       StandoffTagV2(
-        standoffTagClassIri = OntologyConstants.Standoff.StandoffBoldTag.toSmartIri,
+        standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
         startPosition = 4,
         endPosition = 6,
         uuid = UUID.randomUUID(),

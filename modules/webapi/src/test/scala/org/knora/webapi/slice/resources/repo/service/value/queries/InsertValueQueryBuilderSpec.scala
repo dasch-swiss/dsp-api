@@ -22,7 +22,6 @@ import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionDay
@@ -38,13 +37,13 @@ import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 
 object InsertValueQueryBuilderTestSupport {
-  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   object TestDataFactory {
     val testDataGraph   = InternalIri("http://0.0.0.0:3333/data/0001/thing")
@@ -183,7 +182,7 @@ object InsertValueQueryBuilderTestSupport {
     def createTextValueWithStandoff(withComment: Boolean = false): TextValueContentV2 = {
       val standoffTags = Vector(
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffBoldTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
           startPosition = 0,
           endPosition = 4,
           uuid = testValueUUID,
@@ -191,7 +190,7 @@ object InsertValueQueryBuilderTestSupport {
           startIndex = 0,
         ),
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffParagraphTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffParagraphTag),
           startPosition = 0,
           endPosition = 23,
           uuid = testValueUUID,
@@ -213,7 +212,7 @@ object InsertValueQueryBuilderTestSupport {
     def createTextValueWithCustomMapping(withComment: Boolean = false): TextValueContentV2 = {
       val standoffTags = Vector(
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffBoldTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
           startPosition = 0,
           endPosition = 4,
           uuid = testValueUUID,
@@ -235,7 +234,7 @@ object InsertValueQueryBuilderTestSupport {
     def createTextValueWithStandoffLink(withComment: Boolean = false): TextValueContentV2 = {
       val standoffTags = Vector(
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.KnoraBase.StandoffLinkTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffLinkTag),
           dataType = Some(StandoffDataTypeClasses.StandoffLinkTag),
           startPosition = 0,
           endPosition = 4,
@@ -244,13 +243,13 @@ object InsertValueQueryBuilderTestSupport {
           startIndex = 0,
           attributes = Vector(
             StandoffTagIriAttributeV2(
-              standoffPropertyIri = sf.toSmartIri(OntologyConstants.KnoraBase.StandoffTagHasLink),
+              standoffPropertyIri = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasLink),
               value = "http://0.0.0.0:3333/0001/thing/linkedResource",
             ),
           ),
         ),
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffParagraphTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffParagraphTag),
           startPosition = 0,
           endPosition = 28,
           uuid = testValueUUID,
@@ -271,7 +270,11 @@ object InsertValueQueryBuilderTestSupport {
 
     // A hermetic mapping covering exactly the root and bold tags used by createTextValueWithStoredXml.
     private def xmlTag(name: String, standoffClassIri: String) =
-      XMLTag(name, XMLTagToStandoffClass(standoffClassIri, dataType = None), separatorRequired = false)
+      XMLTag(
+        name,
+        XMLTagToStandoffClass(ClassIri.unsafeFrom(standoffClassIri), dataType = None),
+        separatorRequired = false,
+      )
 
     private val storedXmlMapping: MappingXMLtoStandoff =
       MappingXMLtoStandoff(
@@ -291,7 +294,7 @@ object InsertValueQueryBuilderTestSupport {
         valueHasLanguage = None,
         standoff = Vector(
           StandoffTagV2(
-            standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffRootTag),
+            standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
             startPosition = 0,
             endPosition = 13,
             uuid = testValueUUID,
@@ -299,7 +302,7 @@ object InsertValueQueryBuilderTestSupport {
             startIndex = 0,
           ),
           StandoffTagV2(
-            standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffBoldTag),
+            standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
             startPosition = 5,
             endPosition = 7,
             uuid = testValueUUID,
@@ -334,7 +337,7 @@ object InsertValueQueryBuilderTestSupport {
     def createTextValueWithVirtualHierarchyStandoff(withComment: Boolean = false): TextValueContentV2 = {
       val standoffTags = Vector(
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffBoldTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
           startPosition = 8,
           endPosition = 14,
           uuid = testValueUUID,
@@ -343,7 +346,7 @@ object InsertValueQueryBuilderTestSupport {
           endIndex = Some(2),
         ),
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffItalicTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffItalicTag),
           startPosition = 15,
           endPosition = 21,
           uuid = testValueUUID,
@@ -352,7 +355,7 @@ object InsertValueQueryBuilderTestSupport {
           endIndex = Some(3),
         ),
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffParagraphTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffParagraphTag),
           startPosition = 0,
           endPosition = 26,
           uuid = testValueUUID,
@@ -373,7 +376,7 @@ object InsertValueQueryBuilderTestSupport {
     def createTextValueWithHierarchicalStandoff(withComment: Boolean = false): TextValueContentV2 = {
       val standoffTags = Vector(
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffParagraphTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffParagraphTag),
           startPosition = 0,
           endPosition = 35,
           uuid = testValueUUID,
@@ -381,7 +384,7 @@ object InsertValueQueryBuilderTestSupport {
           startIndex = 0,
         ),
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffBoldTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
           startPosition = 5,
           endPosition = 15,
           uuid = testValueUUID,
@@ -390,7 +393,7 @@ object InsertValueQueryBuilderTestSupport {
           startParentIndex = Some(0),
         ),
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffItalicTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffItalicTag),
           startPosition = 20,
           endPosition = 30,
           uuid = testValueUUID,
@@ -413,7 +416,7 @@ object InsertValueQueryBuilderTestSupport {
     def createTextValueWithXMLIDStandoff(withComment: Boolean = false): TextValueContentV2 = {
       val standoffTags = Vector(
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffBoldTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
           startPosition = 0,
           endPosition = 4,
           uuid = testValueUUID,
@@ -421,7 +424,7 @@ object InsertValueQueryBuilderTestSupport {
           startIndex = 0,
         ),
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffItalicTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffItalicTag),
           startPosition = 10,
           endPosition = 16,
           uuid = testValueUUID,
@@ -429,7 +432,7 @@ object InsertValueQueryBuilderTestSupport {
           startIndex = 1,
         ),
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffParagraphTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffParagraphTag),
           startPosition = 0,
           endPosition = 21,
           uuid = testValueUUID,
@@ -450,7 +453,7 @@ object InsertValueQueryBuilderTestSupport {
     def createTextValueWithStandoffInteger(withComment: Boolean = false): TextValueContentV2 = {
       val standoffTags = Vector(
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.KnoraBase.StandoffIntegerTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffIntegerTag),
           dataType = Some(StandoffDataTypeClasses.StandoffIntegerTag),
           startPosition = 0,
           endPosition = 2,
@@ -459,13 +462,13 @@ object InsertValueQueryBuilderTestSupport {
           startIndex = 0,
           attributes = Vector(
             StandoffTagIntegerAttributeV2(
-              standoffPropertyIri = sf.toSmartIri(OntologyConstants.KnoraBase.ValueHasInteger),
+              standoffPropertyIri = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasInteger),
               value = 42,
             ),
           ),
         ),
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffParagraphTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffParagraphTag),
           startPosition = 0,
           endPosition = 22,
           uuid = testValueUUID,
@@ -486,7 +489,7 @@ object InsertValueQueryBuilderTestSupport {
     def createTextValueWithStandoffTime(withComment: Boolean = false): TextValueContentV2 = {
       val standoffTags = Vector(
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.KnoraBase.StandoffTimeTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTimeTag),
           dataType = Some(StandoffDataTypeClasses.StandoffTimeTag),
           startPosition = 0,
           endPosition = 10,
@@ -495,13 +498,13 @@ object InsertValueQueryBuilderTestSupport {
           startIndex = 0,
           attributes = Vector(
             StandoffTagTimeAttributeV2(
-              standoffPropertyIri = sf.toSmartIri(OntologyConstants.KnoraBase.ValueHasTimeStamp),
+              standoffPropertyIri = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.ValueHasTimeStamp),
               value = Instant.parse("2023-08-01T14:30:00Z"),
             ),
           ),
         ),
         StandoffTagV2(
-          standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffParagraphTag),
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffParagraphTag),
           startPosition = 0,
           endPosition = 24,
           uuid = testValueUUID,

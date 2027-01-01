@@ -10,7 +10,6 @@ import zio.*
 
 import dsp.errors.BadRequestException
 import dsp.errors.StandoffInternalException
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
 import org.knora.webapi.responders.v2.StandoffResponderV2
 import org.knora.webapi.slice.api.v2.mapping.CreateStandoffMappingForm
@@ -29,7 +28,7 @@ final class StandoffRestService(
   requestParser: ApiComplexV2JsonLdRequestParser,
   standoffResponder: StandoffResponderV2,
   mappingService: StandoffMappingService,
-)(implicit stringFormatter: StringFormatter) {
+) {
   def createMapping(
     candidate: ProjectCandidate,
   )(mappingForm: CreateStandoffMappingForm, opts: FormatOptions): ZIO[Any, Throwable, (RenderedResponse, MediaType)] =

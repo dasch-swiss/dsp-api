@@ -21,7 +21,6 @@ import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.messages.Crs
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.CalendarNameGregorian
@@ -125,7 +124,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
   // Fixtures must be well-formed standoff: a single root tag at index 0 and parent indices on every other tag.
   private val sampleStandoff: Vector[StandoffTagV2] = Vector(
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.Standoff.StandoffRootTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
       startPosition = 0,
       endPosition = 11,
       uuid = randomUUID(),
@@ -133,7 +132,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       startIndex = 0,
     ),
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.Standoff.StandoffBoldTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
       startPosition = 0,
       endPosition = 7,
       uuid = randomUUID(),
@@ -145,7 +144,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
   private val sampleStandoffModified: Vector[StandoffTagV2] = Vector(
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.Standoff.StandoffRootTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
       startPosition = 0,
       endPosition = 11,
       uuid = randomUUID(),
@@ -153,7 +152,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       startIndex = 0,
     ),
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.Standoff.StandoffBoldTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffBoldTag),
       startPosition = 1,
       endPosition = 7,
       uuid = randomUUID(),
@@ -168,7 +167,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
     textLength: Int = 11,
   ): Vector[StandoffTagV2] = Vector(
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.Standoff.StandoffRootTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
       startPosition = 0,
       endPosition = textLength,
       uuid = randomUUID(),
@@ -176,7 +175,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       startIndex = 0,
     ),
     StandoffTagV2(
-      standoffTagClassIri = OntologyConstants.KnoraBase.StandoffLinkTag.toSmartIri,
+      standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffLinkTag),
       dataType = Some(StandoffDataTypeClasses.StandoffLinkTag),
       startPosition = 0,
       endPosition = 7,
@@ -186,7 +185,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
       startParentIndex = Some(0),
       attributes = Vector(
         StandoffTagIriAttributeV2(
-          standoffPropertyIri = OntologyConstants.KnoraBase.StandoffTagHasLink.toSmartIri,
+          standoffPropertyIri = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasLink),
           value = linkedResourceIri,
         ),
       ),
@@ -1964,7 +1963,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
       val standoff = Seq(
         StandoffTagV2(
-          standoffTagClassIri = OntologyConstants.Standoff.StandoffRootTag.toSmartIri,
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
           startPosition = 0,
           endPosition = valueHasString.length,
           uuid = randomUUID(),
@@ -1973,12 +1972,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         ),
         StandoffTagV2(
           dataType = Some(StandoffDataTypeClasses.StandoffLinkTag),
-          standoffTagClassIri = OntologyConstants.KnoraBase.StandoffLinkTag.toSmartIri,
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffLinkTag),
           startPosition = 31,
           endPosition = 39,
           attributes = Vector(
             StandoffTagIriAttributeV2(
-              standoffPropertyIri = OntologyConstants.KnoraBase.StandoffTagHasLink.toSmartIri,
+              standoffPropertyIri = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasLink),
               value = zeitgloeckleinIri.value,
             ),
           ),
@@ -2046,7 +2045,7 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
 
       val standoff = Seq(
         StandoffTagV2(
-          standoffTagClassIri = OntologyConstants.Standoff.StandoffRootTag.toSmartIri,
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
           startPosition = 0,
           endPosition = valueHasString.length,
           uuid = randomUUID(),
@@ -2055,12 +2054,12 @@ class ValuesResponderV2Spec extends E2EZSpec { self =>
         ),
         StandoffTagV2(
           dataType = Some(StandoffDataTypeClasses.StandoffLinkTag),
-          standoffTagClassIri = OntologyConstants.KnoraBase.StandoffLinkTag.toSmartIri,
+          standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffLinkTag),
           startPosition = 30,
           endPosition = 38,
           attributes = Vector(
             StandoffTagIriAttributeV2(
-              standoffPropertyIri = OntologyConstants.KnoraBase.StandoffTagHasLink.toSmartIri,
+              standoffPropertyIri = PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.StandoffTagHasLink),
               value = zeitgloeckleinIri.value,
             ),
           ),

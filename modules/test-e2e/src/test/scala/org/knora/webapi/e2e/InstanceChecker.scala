@@ -13,15 +13,16 @@ import scala.collection.mutable
 import dsp.errors.AssertionException
 import dsp.errors.BadRequestException
 import org.knora.webapi.*
+import org.knora.webapi.e2e.v2.ontology.ClassInfoContentV2
 import org.knora.webapi.e2e.v2.ontology.InputOntologyParsingModeV2.KnoraOutputParsingModeV2
 import org.knora.webapi.e2e.v2.ontology.InputOntologyV2
+import org.knora.webapi.e2e.v2.ontology.PropertyInfoContentV2
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.*
 import org.knora.webapi.messages.util.rdf.*
-import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.ontology.api.ApiOntologyRules
 import org.knora.webapi.testservices.ResponseOps.assert200

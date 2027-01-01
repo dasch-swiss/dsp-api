@@ -122,8 +122,7 @@ final case class ReadResourcesServiceLive(
   private val constructResponseUtilV2: ConstructResponseUtilV2,
   private val standoffTagUtilV2: StandoffTagUtilV2,
   private val triplestore: TriplestoreService,
-)(implicit val stringFormatter: StringFormatter)
-    extends ReadResourcesService {
+) extends ReadResourcesService {
 
   private given CanEqual[UUID, UUID] = CanEqual.derived
 

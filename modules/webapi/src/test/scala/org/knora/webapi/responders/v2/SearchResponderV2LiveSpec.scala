@@ -52,10 +52,10 @@ import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyCacheHelpers
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
+import org.knora.webapi.slice.ontology.domain.service.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheLive
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
-import org.knora.webapi.slice.ontology.smartiri.StandoffEntityInfoServiceLive
 import org.knora.webapi.slice.search.DataGraphs
 import org.knora.webapi.slice.search.FulltextBreadthGuard
 import org.knora.webapi.slice.search.ports.ProjectDataGraphs
@@ -421,7 +421,6 @@ class SearchResponderV2LiveSpec extends ZIOSpecDefault with GoldenTest {
     ApiEntityService.layer,
     OntologyCacheHelpers.layer,
     TestDefinitionIris.converterLayer,
-    TestDefinitionIris.smartIriViewLayer,
     StandoffMappingServiceFake.layer,
     StandoffTagUtilV2Live.layer,
     TestStringFormatter.layer,

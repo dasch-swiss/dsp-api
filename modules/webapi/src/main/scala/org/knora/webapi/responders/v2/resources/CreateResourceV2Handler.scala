@@ -514,10 +514,10 @@ final class CreateResourceV2Handler(
             case StandoffTagDecimalAttributeV2(_, value) => StandoffAttributeValue.DecimalAttribute(value)
             case StandoffTagBooleanAttributeV2(_, value) => StandoffAttributeValue.BooleanAttribute(value)
             case StandoffTagTimeAttributeV2(_, value)    => StandoffAttributeValue.TimeAttribute(value)
-          StandoffAttribute(InternalIri(attr.standoffPropertyIri.toString), v)
+          StandoffAttribute(InternalIri(attr.standoffPropertyIri.value), v)
         }
         StandoffTagInfo(
-          standoffTagClassIri = InternalIri(standoffTag.standoffNode.standoffTagClassIri.toString),
+          standoffTagClassIri = InternalIri(standoffTag.standoffNode.standoffTagClassIri.value),
           standoffTagInstanceIri = InternalIri(standoffTag.standoffTagInstanceIri),
           startParentIri = standoffTag.startParentIri.map(InternalIri.apply),
           endParentIri = standoffTag.endParentIri.map(InternalIri.apply),

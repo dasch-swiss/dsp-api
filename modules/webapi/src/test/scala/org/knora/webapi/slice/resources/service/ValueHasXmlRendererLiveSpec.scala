@@ -15,21 +15,18 @@ import dsp.errors.InconsistentRepositoryDataException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.LiteralV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyRef
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
 import org.knora.webapi.slice.standoff.service.StandoffMappingService
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ValueHasXmlRendererLiveSpec extends ZIOSpecDefault {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val text = "Hello"
 
@@ -39,7 +36,7 @@ class ValueHasXmlRendererLiveSpec extends ZIOSpecDefault {
         "text" -> Map(
           "noClass" -> XMLTag(
             "text",
-            XMLTagToStandoffClass(OntologyConstants.Standoff.StandoffRootTag, dataType = None),
+            XMLTagToStandoffClass(ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag), dataType = None),
             separatorRequired = false,
           ),
         ),
@@ -49,7 +46,7 @@ class ValueHasXmlRendererLiveSpec extends ZIOSpecDefault {
   )
 
   private val rootTag: StandoffTagV2 = StandoffTagV2(
-    standoffTagClassIri = sf.toSmartIri(OntologyConstants.Standoff.StandoffRootTag),
+    standoffTagClassIri = ClassIri.unsafeFrom(OntologyConstants.Standoff.StandoffRootTag),
     uuid = UUID.fromString("12345678-90ab-cdef-1234-567890abcdef"),
     originalXMLID = None,
     startPosition = 0,
@@ -71,13 +68,13 @@ class ValueHasXmlRendererLiveSpec extends ZIOSpecDefault {
 
   private val mappingService: StandoffMappingService = new StandoffMappingService {
     override def getMappingV2(mappingIri: StandoffMappingIri): Task[GetMappingResponseV2] =
-      ZIO.succeed(GetMappingResponseV2(mappingIri, mapping, StandoffEntityInfoGetResponseV2(Map.empty, Map.empty)))
+      ZIO.succeed(GetMappingResponseV2(mappingIri, mapping, EntityInfos(Map.empty, Map.empty)))
 
     override def getXSLTransformation(xslTransformationIri: IRI): Task[String] = ZIO.die(new NotImplementedError)
 
     override def getStandoffEntitiesFromMappingV2(
       mappingXMLtoStandoff: MappingXMLtoStandoff,
-    ): Task[StandoffEntityInfoGetResponseV2] = ZIO.die(new NotImplementedError)
+    ): Task[EntityInfos] = ZIO.die(new NotImplementedError)
   }
 
   private def renderer(tags: Vector[StandoffTagV2]) = ValueHasXmlRendererLive(mappingService, tagUtil(tags))

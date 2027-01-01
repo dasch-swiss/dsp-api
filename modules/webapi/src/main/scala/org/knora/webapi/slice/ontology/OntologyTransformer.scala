@@ -619,7 +619,7 @@ final class OntologyTransformer(
       tws <-
         ZIO.attempt(
           StandoffTagUtilV2
-            .convertXMLtoStandoffTagV2(xml, mapping, acceptStandoffLinksToClientIDs = false)(using sf),
+            .convertXMLtoStandoffTagV2(xml, mapping, acceptStandoffLinksToClientIDs = false),
         )
       tags        <- ZIO.foreach(tws.standoffTagV2)(tag => idSource.makeStandoffTagUuid.map(uuid => tag.copy(uuid = uuid)))
       owner       <- ZIO.attempt(owningResource(model, v))
@@ -713,7 +713,7 @@ final class OntologyTransformer(
     val standoffTagHasOriginalXMLID = model.createProperty(KnoraBase.StandoffTagHasOriginalXMLID)
     val standoffTagHasUUID          = model.createProperty(KnoraBase.StandoffTagHasUUID)
 
-    tagRes.addProperty(rdfType, model.createResource(tag.standoffTagClassIri.toString))
+    tagRes.addProperty(rdfType, model.createResource(tag.standoffTagClassIri.value))
     tagRes.addProperty(standoffTagHasStart, intLiteral(model, tag.startPosition))
     tagRes.addProperty(standoffTagHasEnd, intLiteral(model, tag.endPosition))
     tagRes.addProperty(standoffTagHasStartIndex, intLiteral(model, tag.startIndex))
@@ -736,7 +736,7 @@ final class OntologyTransformer(
     attr: StandoffTagAttributeV2,
     xmlIdToIri: Map[String, String],
   ): Unit = {
-    val p = model.createProperty(attr.standoffPropertyIri.toString)
+    val p = model.createProperty(attr.standoffPropertyIri.value)
     val _ = attr match {
       case a: StandoffTagIriAttributeV2               => tagRes.addProperty(p, model.createResource(a.value))
       case a: StandoffTagInternalReferenceAttributeV2 =>

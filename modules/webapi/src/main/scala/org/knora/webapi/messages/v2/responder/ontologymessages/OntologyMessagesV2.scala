@@ -5,47 +5,10 @@
 
 package org.knora.webapi.messages.v2.responder.ontologymessages
 
-import eu.timepit.refined.types.string.NonEmptyString
-
-import java.time.Instant
-
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.store.triplestoremessages.LanguageTaggedStringLiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.OntologyLiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
-import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
-import org.knora.webapi.messages.v2.responder.standoffmessages.StandoffDataTypeClasses
-import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
-
-case class StandoffEntityInfoGetResponseV2(
-  standoffClassInfoMap: Map[SmartIri, ReadClassInfoV2],
-  standoffPropertyInfoMap: Map[SmartIri, ReadPropertyInfoV2],
-)
-
-case class ReadOntologyV2(
-  ontologyMetadata: OntologyMetadataV2,
-  classes: Map[SmartIri, ReadClassInfoV2] = Map.empty,
-  properties: Map[SmartIri, ReadPropertyInfoV2] = Map.empty,
-)
-
-case class PredicateInfoV2(predicateIri: SmartIri, objects: Seq[OntologyLiteralV2] = Seq.empty) {
-
-  def getIriObject(): Option[SmartIri] = objects match {
-    case Seq(SmartIriLiteralV2(iri)) => Some(iri)
-    case _                           => None
-  }
-
-  override def hashCode(): Int = (predicateIri, objects.toSet).hashCode
-
-  override def equals(that: Any): Boolean = that match {
-    case other: PredicateInfoV2 => predicateIri == other.predicateIri && objects.toSet == other.objects.toSet
-    case _                      => false
-  }
-}
 
 /**
  * Represents the OWL cardinalities that Knora supports.
@@ -133,79 +96,3 @@ object OwlCardinality extends Enumeration {
     knoraCardinality2OwlCardinalityMap(knoraCardinality.cardinality).copy(guiOrder = knoraCardinality.guiOrder)
 
 }
-
-sealed trait EntityInfoContentV2 {
-  def predicates: Map[SmartIri, PredicateInfoV2]
-
-  def getIriObject(predicateIri: SmartIri): Option[SmartIri] = predicates.get(predicateIri).flatMap(_.getIriObject())
-
-  def getPredicateIriObject(predicateIri: SmartIri): Option[SmartIri] =
-    predicates.get(predicateIri).flatMap(_.objects.collectFirst { case SmartIriLiteralV2(iri) => iri })
-
-  def getPredicateObjectsWithLangs(predicateIri: SmartIri): Map[String, String] =
-    predicates
-      .get(predicateIri)
-      .toSeq
-      .flatMap(_.objects)
-      .collect { case LanguageTaggedStringLiteralV2(str, lang) => lang.value -> str }
-      .toMap
-}
-
-case class ReadClassInfoV2(
-  entityInfoContent: ClassInfoContentV2,
-  allBaseClasses: Seq[SmartIri],
-  isResourceClass: Boolean = false,
-  isStandoffClass: Boolean = false,
-  isValueClass: Boolean = false,
-  canBeInstantiated: Boolean = false,
-  inheritedCardinalities: Map[SmartIri, KnoraCardinalityInfo] = Map.empty,
-  standoffDataType: Option[StandoffDataTypeClasses.Value] = None,
-  knoraResourceProperties: Set[SmartIri] = Set.empty,
-  linkProperties: Set[SmartIri] = Set.empty,
-  linkValueProperties: Set[SmartIri] = Set.empty,
-  fileValueProperties: Set[SmartIri] = Set.empty,
-) {
-
-  lazy val allCardinalities: Map[SmartIri, KnoraCardinalityInfo] =
-    inheritedCardinalities ++ entityInfoContent.directCardinalities
-}
-
-case class ReadPropertyInfoV2(
-  entityInfoContent: PropertyInfoContentV2,
-  isResourceProp: Boolean = false,
-  isEditable: Boolean = false,
-  isLinkProp: Boolean = false,
-  isLinkValueProp: Boolean = false,
-  isFileValueProp: Boolean = false,
-  isStandoffInternalReferenceProperty: Boolean = false,
-)
-
-case class ClassInfoContentV2(
-  classIri: SmartIri,
-  predicates: Map[SmartIri, PredicateInfoV2] = Map.empty,
-  directCardinalities: Map[SmartIri, KnoraCardinalityInfo] = Map.empty,
-  subClassOf: Set[SmartIri] = Set.empty,
-  ontologySchema: OntologySchema,
-) extends EntityInfoContentV2
-
-case class PropertyInfoContentV2(
-  propertyIri: SmartIri,
-  predicates: Map[SmartIri, PredicateInfoV2] = Map.empty,
-  subPropertyOf: Set[SmartIri] = Set.empty,
-  ontologySchema: OntologySchema,
-) extends EntityInfoContentV2
-
-case class IndividualInfoContentV2(
-  individualIri: SmartIri,
-  predicates: Map[SmartIri, PredicateInfoV2],
-  ontologySchema: OntologySchema,
-) extends EntityInfoContentV2
-
-case class OntologyMetadataV2(
-  ontologyIri: SmartIri,
-  projectIri: Option[ProjectIri] = None,
-  label: Option[String] = None,
-  comment: Option[NonEmptyString] = None,
-  lastModificationDate: Option[Instant] = None,
-  ontologyVersion: Option[String] = None,
-)

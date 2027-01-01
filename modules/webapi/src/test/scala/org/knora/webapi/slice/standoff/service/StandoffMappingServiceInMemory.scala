@@ -9,10 +9,10 @@ import zio.*
 
 import dsp.errors.NotFoundException
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.GetMappingResponseV2
 import org.knora.webapi.messages.v2.responder.standoffmessages.MappingXMLtoStandoff
 import org.knora.webapi.slice.common.StandoffMappingIri
+import org.knora.webapi.slice.ontology.domain.service.EntityInfos
 
 /**
  * Deterministic [[StandoffMappingService]] test double: serves the mappings it was given from memory and dies on the
@@ -29,7 +29,7 @@ final class StandoffMappingServiceInMemory(responses: Map[StandoffMappingIri, Ge
 
   override def getStandoffEntitiesFromMappingV2(
     mappingXMLtoStandoff: MappingXMLtoStandoff,
-  ): Task[StandoffEntityInfoGetResponseV2] =
+  ): Task[EntityInfos] =
     ZIO.dieMessage("getStandoffEntitiesFromMappingV2 is not stubbed in StandoffMappingServiceInMemory")
 }
 

@@ -15,7 +15,7 @@ import dsp.valueobjects.Iri.IRI
 /**
  * Validates the target URI of a standoff link (`knora-base:valueHasUri`).
  *
- * Unlike `Iri.validateAndEscapeIri`, which validates every SmartIri and so rejects `//` in the path, this accepts it,
+ * Unlike `Iri.validateAndEscapeIri`, which rejects `//` in the path, this accepts it,
  * as in archived URLs such as `https://web.archive.org/web/<timestamp>/https://example.org/`.
  */
 object StandoffLinkUri {

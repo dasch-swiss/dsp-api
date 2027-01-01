@@ -370,8 +370,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     (`ServiceName`), webapi-sipi-client (`dsp.errors` in `SipiServiceLive` and `SipiException`), ingest
     (`IngestServerEndpoints` uses `ClosesOnUnreadBody`), testkit, test-it, test-e2e, bulk-import (planned, ADR-0016).
     Every slice's main sources import it. Files under `modules/webapi` (main and test) naming each, by word match:
-    `dsp.errors` 211, `OntologyConstants` 129, `InternalIri` 90, `StringFormatter` 56, `dsp.valueobjects` 65, `LanguageCode` 45,
-    `SmartIri` 25, `KnoraIris` 4, `IriConverter` 14.
+    `dsp.errors` 211, `OntologyConstants` 129, `InternalIri` 90, `StringFormatter` 35, `dsp.valueobjects` 65, `LanguageCode` 45,
+    `SmartIri` 13, `KnoraIris` 3, `IriConverter` 12.
 - **Boundary rules**:
     - The foundation must not import Projects, Identity and Access, Data Model, Resources, HTTP delivery,
         responders or application composition (MODULARIZATION-PLAN.md Phase 1 gate) - enforcement: docs-only.
@@ -1038,17 +1038,15 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `OntologyTransformer`, `ConversionContext`, `DoapResolver`, `DoapResolverLive`, `StandoffEntityInfoService`,
     `PredicateRepository`, `IdSource`, `Cardinality`, `OntologyName`, `RepresentationClass`, `FairClassesLive`,
     `Ontology`, `ClassInfo`, `PropertyInfo`, `DefinitionIriConverter`, `RequestIris`, `ApiDefinitionMaker`,
-    `ApiEntityService`, `ApiOntologyRules`, `ComplexOntologyRules`, `SimpleOntologyRules`, `ApiOntologyJsonLd`, `SmartIriBridge`,
-    `SmartIriOntologyCache`, `OwlCardinality`,
+    `ApiEntityService`, `ApiOntologyRules`, `ComplexOntologyRules`, `SimpleOntologyRules`, `ApiOntologyJsonLd`, `OwlCardinality`,
     `ListGetResponseV2`, `NodeGetResponseV2`, `ServeStoredXml`, `StandoffSelection`
 - **Public interface**: `OntologyModule.layer` / `.Provided` (`ApiDefinitionMaker & ApiEntityService &
     CardinalityService & DefinitionIriConverter & OntologyCache & OntologyCacheHelpers & OntologyRepo & OntologyTriplestoreHelpers &
-    RequestIris & SmartIriBridge & SmartIriOntologyCache & StandoffEntityInfoService & ValueRepo`), plus `OntologyResponderV2`,
+    RequestIris & StandoffEntityInfoService & ValueRepo`), plus `OntologyResponderV2`,
     `OntologyTransformer`, `CardinalityHandler`, `IdSource` and `DoapResolver` wired separately in `LayersLive`; `OntologyTransformer.toKnoraBase` with its
     `ConversionContext`, the bulk-import conversion webapi-export calls; the value types `Cardinality`,
     `OntologyName`, `RepresentationClass`, `OntologyMappingExternalIri`; the read models `Ontology`,
-    `ClassInfo`, `PropertyInfo`, `OntologyMetadata`, and for standoff, which still works with `SmartIri`, `ReadClassInfoV2`, `ReadPropertyInfoV2`,
-    `StandoffEntityInfoGetResponseV2`; the internal `ServeStoredXml` rendering option (webapi-api
+    `ClassInfo`, `PropertyInfo`, `OntologyMetadata`, `EntityInfos`; the internal `ServeStoredXml` rendering option (webapi-api
     states who may add it); `SchemaOptions.serveStoredXml`, read by `StandoffSelection.from`, which derives which
     standoff a resource query loads (webapi-resources' `StandoffLink` applies it).
 - **Local-context kit**:
@@ -1107,8 +1105,6 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - A running server writes to ontology graphs only inside `OntologyCache.refreshAfter`, which also refreshes the
         cache when the outcome of the write is unknown; only the startup (`Db`) calls `refreshCache` directly -
         enforcement: review; the late refresh itself is covered by `OntologyCacheRefreshAfterSpec`.
-    - `slice/ontology/smartiri` is a `SmartIri` view of the ontology cache for standoff, until it uses the typed IRIs. It is rebuilt with every
-        cache refresh and holds no state of its own - enforcement: review; code inside webapi-ontology does not read it, except `StandoffEntityInfoServiceLive`.
     - Outside callers use `OntologyRepo`, `OntologyCache` or `OntologyCacheHelpers`, never
         `slice.ontology.repo.*Query` classes - enforcement: docs-only. Currently violated by
         `responders/IriService.scala` in webapi-common (`CheckIriExistsQuery`, `IsClassUsedInDataQuery`,
@@ -1430,7 +1426,8 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     - `modules/webapi/src/main/scala/org/knora/webapi/slice/resources/repo/CreateNewMappingQuery.scala`
     - `modules/webapi/src/main/scala/org/knora/webapi/core/LayersLive.scala`
     - `modules/webapi/src/main/resources/mappingXMLToStandoff.xsd`
-- **Depends on**: webapi-ontology (`StandoffEntityInfoService`), webapi-resources (reach-in:
+- **Depends on**: webapi-ontology (`StandoffEntityInfoService`, `EntityInfos`, `DefinitionIriConverter`),
+    webapi-resources (reach-in:
     `GetMappingQuery`, `CreateNewMappingQuery`, `MappingElement`, `MappingXMLAttribute`,
     `MappingStandoffDatatypeClass` live under `slice/resources/repo`), webapi-admin (`KnoraProjectService`,
     `ProjectService` for named-graph resolution), webapi-infrastructure (`CacheManager.onClearAll`),
@@ -1440,7 +1437,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
     `CreateResourceV2Handler`, `InsertValueQueryBuilder`, `ValueHasXmlRenderer`),
     webapi-common (`ConstructResponseUtilV2` calls `StandoffTagUtilV2`; `ConstructResponseRdfData`,
     `ApiComplexV2JsonLdRequestParser`, `StringFormatter` via `XmlPatterns`), webapi-ontology
-    (`OntologyTransformer`, `OntologyHelpers`, `OntologyMessagesV2`), webapi-search (`SearchResponderV2Module`),
+    (`OntologyTransformer`, `OntologyHelpers`, `OntologyDefinitions`), webapi-search (`SearchResponderV2Module`),
     webapi-export (`ExportService`), webapi-api (`StandoffRestService`, `StandoffServerEndpoints`), webapi-app,
     testkit (target-level only: it wraps `//modules/webapi:webapi`; no source import), test-it, test-e2e.
 - **Boundary rules**:

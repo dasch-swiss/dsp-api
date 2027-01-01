@@ -11,6 +11,8 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.slice.common.StandoffMappingElementIri
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.repo.model.MappingElement
 import org.knora.webapi.slice.resources.repo.model.MappingStandoffDatatypeClass
 import org.knora.webapi.slice.resources.repo.model.MappingXMLAttribute
@@ -32,7 +34,7 @@ class CreateNewMappingQuerySpec extends ZIOSpecDefault {
     tagName = "p",
     namespace = "noNamespace",
     className = "noClass",
-    standoffClass = "http://www.knora.org/ontology/standoff#StandoffParagraphTag",
+    standoffClass = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffParagraphTag"),
     attributes = Seq.empty,
     standoffDataTypeClass = None,
     mappingElementIri =
@@ -44,12 +46,12 @@ class CreateNewMappingQuerySpec extends ZIOSpecDefault {
     tagName = "a",
     namespace = "noNamespace",
     className = "noClass",
-    standoffClass = "http://www.knora.org/ontology/standoff#StandoffHyperlinkTag",
+    standoffClass = ClassIri.unsafeFrom("http://www.knora.org/ontology/standoff#StandoffHyperlinkTag"),
     attributes = Seq(
       MappingXMLAttribute(
         attributeName = "href",
         namespace = "noNamespace",
-        standoffProperty = "http://www.knora.org/ontology/knora-base#valueHasUri",
+        standoffProperty = PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#valueHasUri"),
         mappingXMLAttributeElementIri = StandoffMappingElementIri.unsafeFrom(
           "http://rdfh.ch/projects/0001/mappings/testMapping/elements/2/attributes/1",
         ),

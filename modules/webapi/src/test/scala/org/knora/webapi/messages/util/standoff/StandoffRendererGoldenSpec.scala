@@ -14,9 +14,9 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
+import org.knora.webapi.slice.common.iri.ClassIri
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 /**
  * Pins the exact output of [[StandoffTagUtilV2.convertStandoffTagV2ToXML]]. The output is stored as
@@ -29,8 +29,6 @@ import org.knora.webapi.messages.v2.responder.standoffmessages.*
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class StandoffRendererGoldenSpec extends ZIOSpecDefault with GoldenTest {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val text =
     "First bold italic link & <less> \"quoted\" end.\nSecond event see five target."
@@ -54,7 +52,7 @@ class StandoffRendererGoldenSpec extends ZIOSpecDefault with GoldenTest {
     attributes: Seq[StandoffTagAttributeV2] = Seq.empty,
   ): StandoffTagV2 =
     StandoffTagV2(
-      standoffTagClassIri = sf.toSmartIri(classIri),
+      standoffTagClassIri = ClassIri.unsafeFrom(classIri),
       dataType = dataType,
       uuid = new UUID(0L, index.toLong),
       originalXMLID = originalXMLID,
@@ -80,7 +78,7 @@ class StandoffRendererGoldenSpec extends ZIOSpecDefault with GoldenTest {
     val (refS, refE)       = span("see")
     val (fiveS, fiveE)     = span("five")
     val (targetS, targetE) = span("target")
-    val fiveAttributes     = (1 to 5).map(n => StandoffTagStringAttributeV2(sf.toSmartIri(fiveProp(n)), s"v$n"))
+    val fiveAttributes     = (1 to 5).map(n => StandoffTagStringAttributeV2(PropertyIri.unsafeFrom(fiveProp(n)), s"v$n"))
     Vector(
       tag(OntologyConstants.Standoff.StandoffRootTag, 0, None, 0, text.length),
       tag(OntologyConstants.Standoff.StandoffParagraphTag, 1, Some(0), 0, firstParagraphEnd),
@@ -93,7 +91,7 @@ class StandoffRendererGoldenSpec extends ZIOSpecDefault with GoldenTest {
         linkS,
         linkE,
         dataType = Some(StandoffDataTypeClasses.StandoffLinkTag),
-        attributes = Seq(StandoffTagIriAttributeV2(sf.toSmartIri(link), "http://rdfh.ch/0001/linkTarget")),
+        attributes = Seq(StandoffTagIriAttributeV2(PropertyIri.unsafeFrom(link), "http://rdfh.ch/0001/linkTarget")),
       ),
       tag(OntologyConstants.Standoff.StandoffParagraphTag + "2", 5, Some(0), firstParagraphEnd + 1, text.length),
       tag(
@@ -102,7 +100,7 @@ class StandoffRendererGoldenSpec extends ZIOSpecDefault with GoldenTest {
         Some(5),
         eventS,
         eventE,
-        attributes = Seq(StandoffTagStringAttributeV2(sf.toSmartIri(description), "a \"quote\" & <tag>")),
+        attributes = Seq(StandoffTagStringAttributeV2(PropertyIri.unsafeFrom(description), "a \"quote\" & <tag>")),
       ),
       tag(
         OntologyConstants.KnoraBase.StandoffInternalReferenceTag,
@@ -111,7 +109,7 @@ class StandoffRendererGoldenSpec extends ZIOSpecDefault with GoldenTest {
         refS,
         refE,
         dataType = Some(StandoffDataTypeClasses.StandoffInternalReferenceTag),
-        attributes = Seq(StandoffTagInternalReferenceAttributeV2(sf.toSmartIri(internalRef), "target-1")),
+        attributes = Seq(StandoffTagInternalReferenceAttributeV2(PropertyIri.unsafeFrom(internalRef), "target-1")),
       ),
       tag(fiveClass, 8, Some(5), fiveS, fiveE, attributes = fiveAttributes),
       tag(anchorClass, 9, Some(5), targetS, targetE, originalXMLID = Some("target-1")),
@@ -126,7 +124,11 @@ class StandoffRendererGoldenSpec extends ZIOSpecDefault with GoldenTest {
   ): XMLTag =
     XMLTag(
       name,
-      XMLTagToStandoffClass(classIri, Map("noNamespace" -> attributes).filter(_._2.nonEmpty), dataType),
+      XMLTagToStandoffClass(
+        ClassIri.unsafeFrom(classIri),
+        Map("noNamespace" -> attributes.view.mapValues(PropertyIri.unsafeFrom).toMap).filter(_._2.nonEmpty),
+        dataType,
+      ),
       separatorRequired = false,
     )
 

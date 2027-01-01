@@ -28,7 +28,6 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.Geolocation
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.*
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.util.*
 import org.knora.webapi.messages.util.rdf.*
@@ -1216,7 +1215,7 @@ object TextValueContentV2 {
     maybeValueHasLanguage: Option[IRI],
     maybeMappingResponse: Option[GetMappingResponseV2],
     comment: Option[String],
-  )(implicit stringFormatter: StringFormatter) =
+  ) =
     (maybeValueAsString, maybeTextValueAsXml, maybeMappingResponse) match {
       case (Some(valueAsString), None, None) => // Text without standoff.
         ZIO.succeed(
@@ -1272,7 +1271,7 @@ object TextValueContentV2 {
 
   def from(
     r: Resource,
-  )(implicit stringFormatter: StringFormatter): ZIO[StandoffMappingService, IRI, TextValueContentV2] = for {
+  ): ZIO[StandoffMappingService, IRI, TextValueContentV2] = for {
     standoffMappingService <- ZIO.service[StandoffMappingService]
     rawValueAsString       <- ZIO.fromEither(r.objectStringOption(ValueAsString))
     maybeValueAsString      = rawValueAsString.filterNot(_.isBlank)

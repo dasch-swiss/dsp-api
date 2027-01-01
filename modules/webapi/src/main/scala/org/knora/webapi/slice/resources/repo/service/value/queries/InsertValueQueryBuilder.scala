@@ -291,7 +291,7 @@ object InsertValueQueryBuilder {
         Fragments.combine(
           Some(
             sparql"""|$value knora-base:valueHasStandoff $tagIri .
-                     |$tagIri a ${Iri.unsafeFrom(node.standoffTagClassIri.toIri)} ;
+                     |$tagIri a ${Iri.unsafeFrom(node.standoffTagClassIri.value)} ;
                      |  knora-base:standoffTagHasStartIndex ${Literal.int(node.startIndex)} ;
                      |  knora-base:standoffTagHasUUID ${uuidLiteral(node.uuid)} ;
                      |  knora-base:standoffTagHasStart ${Literal.int(node.startPosition)} ;
@@ -303,7 +303,7 @@ object InsertValueQueryBuilder {
           node.originalXMLID.map(id => sparql"$tagIri knora-base:standoffTagHasOriginalXMLID ${Literal.string(id)} ."),
           Option.when(node.attributes.nonEmpty)(
             node.attributes
-              .map(a => sparql"$tagIri ${Iri.unsafeFrom(a.standoffPropertyIri.toIri)} ${attributeValue(a)} .")
+              .map(a => sparql"$tagIri ${Iri.unsafeFrom(a.standoffPropertyIri.value)} ${attributeValue(a)} .")
               .joinLines,
           ),
         )
