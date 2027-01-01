@@ -26,7 +26,7 @@ jobs:
       # would never run. SHA-pinned since this action handles private-key material.
       - name: Mint App token (write, dsp-api only)
         id: app-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510  # v3.3.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
         with:
           app-id: ${{ secrets.DASCH_BOT_APP_ID }}
           private-key: ${{ secrets.DASCH_BOT_APP_PRIVATE_KEY }}
@@ -39,7 +39,7 @@ jobs:
       # them in docker-publish.yml's paths-ignore or in the `api` excludes of
       # .github/change-filters.yml, or each of its releases publishes the API.
       - name: Run release please action
-        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848  # v5.0.1
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc  # v5.0.4
         with:
           token: ${{ steps.app-token.outputs.token }}
           config-file: .github/release-please/config.json
