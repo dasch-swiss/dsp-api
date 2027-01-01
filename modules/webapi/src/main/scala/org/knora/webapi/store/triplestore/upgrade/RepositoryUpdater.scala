@@ -30,11 +30,13 @@ final class RepositoryUpdater(triplestore: TriplestoreService) {
   private[upgrade] def upgradeTo(requiredVersion: Int): Task[RepositoryUpdatedResponse] =
     getRepositoryVersion.flatMap {
       case Some(version) if version == requiredVersion =>
-        ZIO.succeed(RepositoryUpdatedResponse(s"Repository is up to date at $KnoraBaseVersionString"))
+        refuseSharedOntologies.as(RepositoryUpdatedResponse(s"Repository is up to date at $KnoraBaseVersionString"))
       case Some(version) if version > requiredVersion =>
         refuse(s"Repository version is higher than the current version of dsp-api: $version > $requiredVersion")
       case Some(version) if version >= oldestSupportedVersion =>
-        replaceBuiltInGraphs(s"Repository not up to date. Found: $version, Required: $requiredVersion")
+        refuseSharedOntologies *> replaceBuiltInGraphs(
+          s"Repository not up to date. Found: $version, Required: $requiredVersion",
+        )
       case Some(version) =>
         refuse(s"The repository has version $version. $upgradeThroughOlderRelease")
       case None =>
@@ -43,6 +45,21 @@ final class RepositoryUpdater(triplestore: TriplestoreService) {
           replaceBuiltInGraphs(s"Repository is empty. Required: $requiredVersion"),
         )
     }
+
+  private def refuseSharedOntologies: Task[Unit] =
+    triplestore
+      .query(RepositoryUpdater.sharedOntologiesQuery)
+      .map(_.map(row => s"<${row.getRequired("s")}> in graph <${row.getRequired("g")}>"))
+      .flatMap { found =>
+        ZIO.unless(found.isEmpty)(
+          refuse(
+            "This version of dsp-api does not support shared ontologies, but the repository still refers to them: " +
+              s"${found.mkString(", ")}. Nothing was changed. This list can be incomplete. Start the previous release " +
+              "of dsp-api again and clean up the data, see 'Removal of shared ontologies' in the migration guide.",
+          ),
+        )
+      }
+      .unit
 
   private val upgradeThroughOlderRelease =
     s"This version of dsp-api can only upgrade a repository from version $oldestSupportedVersion on. " +
@@ -81,6 +98,29 @@ object RepositoryUpdater {
              |WHERE {
              |  <http://www.knora.org/ontology/knora-base> knora-base:ontologyVersion ?knoraBaseVersion .
              |}""".render,
+  )
+
+  private val sharedOntologiesQuery: Select = Select(
+    sparql"""|PREFIX knora-admin: <http://www.knora.org/ontology/knora-admin#>
+             |PREFIX owl: <http://www.w3.org/2002/07/owl#>
+             |
+             |SELECT DISTINCT ?g ?s
+             |WHERE {
+             |  {
+             |    GRAPH ?g { ?s a owl:Ontology . }
+             |    FILTER(STRSTARTS(STR(?s), "http://www.knora.org/ontology/shared/"))
+             |  } UNION {
+             |    GRAPH ?g { ?s ?p knora-admin:DefaultSharedOntologiesProject . }
+             |  } UNION {
+             |    { SELECT DISTINCT ?g WHERE { GRAPH ?g { ?ontology a owl:Ontology . } } }
+             |    GRAPH ?g { ?s ?p ?o . }
+             |    FILTER(
+             |      STRSTARTS(STR(?p), "http://www.knora.org/ontology/shared/") ||
+             |      (isIRI(?o) && STRSTARTS(STR(?o), "http://www.knora.org/ontology/shared/"))
+             |    )
+             |  }
+             |}
+             |LIMIT 10""".render,
   )
 
   private val hasDataQuery: Ask = {

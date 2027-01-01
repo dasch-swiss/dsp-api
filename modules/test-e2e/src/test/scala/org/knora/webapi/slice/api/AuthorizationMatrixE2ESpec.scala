@@ -1414,6 +1414,13 @@ class AuthorizationMatrixE2ESpec extends E2EZSpec {
       outcomes(unauthorized, forbidden, forbidden, forbidden, forbidden, allowed),
     )(uri"/v2/values/erasehistory"),
     Row[Unit](
+      "GET /admin/maintenance",
+      outcomes(unauthorized, forbidden, forbidden, forbidden, forbidden, allowed),
+      prepare = ZIO.unit,
+      send = (_, user) => get(uri"/admin/maintenance")(user),
+      readBack = None,
+    ),
+    Row[Unit](
       "POST /admin/sparql/query",
       outcomes(unauthorized, forbidden, forbidden, forbidden, forbidden, allowed),
       prepare = ZIO.unit,

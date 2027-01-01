@@ -20,6 +20,8 @@ import org.knora.webapi.slice.admin.domain.service.maintenance.MaintenanceServic
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyRequest
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyResponse
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftModeDto
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.PendingMaintenanceActionDto
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.PendingMaintenanceResponse
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.PlainTextValuesDto
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.RelaxedCardinalityDto
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.ReplaceUserIriRequest
@@ -47,7 +49,18 @@ final case class MaintenanceRestService(
   private val authorizationRestService: AuthorizationRestService,
   private val iriConverter: IriConverter,
   private val liftDescriptionPropertyService: LiftDescriptionPropertyService,
+  private val pendingMaintenanceService: PendingMaintenanceService,
 ) {
+
+  def pendingMaintenance: Task[PendingMaintenanceResponse] =
+    pendingMaintenanceService.checkAll.map { checks =>
+      def collect(projects: MaintenanceCheck => List[Shortcode]) =
+        checks.collect {
+          case check if projects(check).nonEmpty =>
+            PendingMaintenanceActionDto(check.action, projects(check).map(_.value))
+        }
+      PendingMaintenanceResponse(collect(_.needed), collect(_.failed))
+    }
 
   def executeMaintenanceAction(user: User)(action: String, jsonMaybe: Option[Json]): Task[Unit] =
     action match {

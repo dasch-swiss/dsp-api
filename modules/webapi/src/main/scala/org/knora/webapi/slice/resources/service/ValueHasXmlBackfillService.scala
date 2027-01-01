@@ -34,6 +34,8 @@ final class ValueHasXmlBackfillService private[service] (
       else RequestWrites.forkDetached(runAll(projects).ensuring(running.set(false)))
     }
 
+  def isNeeded(project: KnoraProject): Task[Boolean] = repo.hasCandidates(project)
+
   /** Runs the backfill of each project in sequence; a project whose run fails does not stop the next one. */
   def runAll(projects: Seq[KnoraProject]): UIO[ValueHasXmlBackfillSummary] =
     for {

@@ -6,6 +6,7 @@
 package org.knora.webapi.slice.resources.repo
 
 import org.knora.sparqlbuilder.*
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
@@ -17,6 +18,25 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
  */
 object ValueHasXmlBackfillQuery {
 
+  private def candidates(graph: Iri): Fragment =
+    sparql"""|GRAPH $graph {
+             |  ?v a knora-base:TextValue ;
+             |     knora-base:valueHasMapping ?m .
+             |  FILTER EXISTS { ?v knora-base:valueHasStandoff ?n }
+             |  FILTER NOT EXISTS { ?v knora-base:valueHasXml ?x }
+             |}"""
+
+  def hasCandidates(graph: Iri): Ask =
+    Ask(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |
+               |ASK
+               |WHERE {
+               |  ${candidates(graph)}
+               |}""".render,
+      SparqlTimeout.Maintenance,
+    )
+
   /**
    * Selects text values that have a mapping and standoff but no `valueHasXml`. Deleted values and previous
    * versions are included.
@@ -27,12 +47,7 @@ object ValueHasXmlBackfillQuery {
                |
                |SELECT DISTINCT ?v
                |WHERE {
-               |  GRAPH $graph {
-               |    ?v a knora-base:TextValue ;
-               |       knora-base:valueHasMapping ?m .
-               |    FILTER EXISTS { ?v knora-base:valueHasStandoff ?n }
-               |    FILTER NOT EXISTS { ?v knora-base:valueHasXml ?x }
-               |  }
+               |  ${candidates(graph)}
                |}""".render,
       SparqlTimeout.Maintenance,
     )

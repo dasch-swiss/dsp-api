@@ -69,6 +69,12 @@ class RepositoryUpdaterSpec extends ZIOSpecDefault {
       after == before,
     )
 
+  private def accepts(content: String) =
+    for {
+      _    <- TestTripleStore.setDatasetFromTriG(knoraBase(KnoraBaseVersionString) + content)
+      exit <- upgradeTo(KnoraBaseVersion).exit
+    } yield assertTrue(exit.isSuccess)
+
   private def failingFrom(call: Int, store: TestTripleStore, calls: Ref[Int]): TriplestoreService =
     new TriplestoreService {
       export store.{
@@ -156,6 +162,73 @@ class RepositoryUpdaterSpec extends ZIOSpecDefault {
     },
     test("refuses a repository with an invalid version") {
       refuses(knoraBase("PR 1307") + projectData, "Invalid repository version: PR 1307")
+    },
+    test("refuses a repository with a shared ontology") {
+      refuses(
+        knoraBase(KnoraBaseVersionString) + projectData +
+          """<http://www.knora.org/ontology/shared/example> {
+            |  <http://www.knora.org/ontology/shared/example> a <http://www.w3.org/2002/07/owl#Ontology> .
+            |}""".stripMargin,
+        "<http://www.knora.org/ontology/shared/example> in graph <http://www.knora.org/ontology/shared/example>",
+      )
+    },
+    test("refuses a repository with an ontology that uses a shared ontology") {
+      refuses(
+        knoraBase(KnoraBaseVersionString) +
+          """<http://www.knora.org/ontology/0001/anything> {
+            |  <http://www.knora.org/ontology/0001/anything> a <http://www.w3.org/2002/07/owl#Ontology> .
+            |  <http://www.knora.org/ontology/0001/anything#Thing> <http://www.w3.org/2000/01/rdf-schema#subClassOf>
+            |    <http://www.knora.org/ontology/shared/example#Box> .
+            |}""".stripMargin,
+        "<http://www.knora.org/ontology/0001/anything#Thing> in graph <http://www.knora.org/ontology/0001/anything>",
+      )
+    },
+    test("refuses a repository with data of the project for shared ontologies") {
+      refuses(
+        knoraBase("knora-base v60") +
+          """<http://www.knora.org/data/admin> {
+            |  <http://rdfh.ch/users/a> <http://www.knora.org/ontology/knora-admin#isInProject>
+            |    <http://www.knora.org/ontology/knora-admin#DefaultSharedOntologiesProject> .
+            |}""".stripMargin,
+        "<http://rdfh.ch/users/a> in graph <http://www.knora.org/data/admin>",
+      )
+    },
+    test("refuses a repository with an ontology that uses a property of a shared ontology") {
+      refuses(
+        knoraBase(KnoraBaseVersionString) +
+          """<http://www.knora.org/ontology/0001/anything> {
+            |  <http://www.knora.org/ontology/0001/anything> a <http://www.w3.org/2002/07/owl#Ontology> .
+            |  <http://www.knora.org/ontology/0001/anything#Thing>
+            |    <http://www.knora.org/ontology/shared/example#note> "note" .
+            |}""".stripMargin,
+        "<http://www.knora.org/ontology/0001/anything#Thing> in graph <http://www.knora.org/ontology/0001/anything>",
+      )
+    },
+    test("names the version first when a repository is older than version 60 and has a shared ontology") {
+      refuses(
+        knoraBase("knora-base v59") +
+          """<http://www.knora.org/ontology/shared/example> {
+            |  <http://www.knora.org/ontology/shared/example> a <http://www.w3.org/2002/07/owl#Ontology> .
+            |}""".stripMargin,
+        "Start the latest v41 release of dsp-api",
+      )
+    },
+    test("accepts the entry of the project for shared ontologies that older versions left in knora-admin") {
+      accepts(
+        """<http://www.knora.org/ontology/knora-admin> {
+          |  <http://www.knora.org/ontology/knora-admin> a <http://www.w3.org/2002/07/owl#Ontology> .
+          |  <http://www.knora.org/ontology/knora-admin#DefaultSharedOntologiesProject>
+          |    a <http://www.knora.org/ontology/knora-admin#knoraProject> .
+          |}""".stripMargin,
+      )
+    },
+    test("accepts an ontology with a text that looks like the IRI of a shared ontology") {
+      accepts(
+        """<http://www.knora.org/ontology/0001/anything> {
+          |  <http://www.knora.org/ontology/0001/anything> a <http://www.w3.org/2002/07/owl#Ontology> ;
+          |    <http://www.w3.org/2000/01/rdf-schema#comment> "http://www.knora.org/ontology/shared/example" .
+          |}""".stripMargin,
+      )
     },
     test("completes an interrupted load into an empty repository at the next start") {
       interruptedReload("", KnoraBaseVersion)

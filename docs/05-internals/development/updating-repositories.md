@@ -14,6 +14,11 @@ Maintenance actions are started through the [maintenance endpoint](../../03-endp
 To add one, start from `MaintenanceServerEndpoints` and `MaintenanceRestService`. `ValueHasXmlBackfillService` is an
 example to copy.
 
+Also add the action to the checks in `PendingMaintenanceService`, so that operators see on which servers it is still
+needed. The check must be an `ASK` query for one project that finds exactly what the action would change. If it also finds
+what the action leaves alone on purpose, the action is reported forever. Data that the action should change but cannot, such
+as a text that the backfill cannot render, may stay reported: someone has to look at it.
+
 The new code must work with the old data until the maintenance action has run. The action runs at some time after the
 release is deployed, at a different time on each server, and it can take long. Until then, and while it runs, DSP-API
 serves requests on old data, on new data, or on a mixture of both.
@@ -35,8 +40,13 @@ At startup, `org.knora.webapi.store.triplestore.upgrade.RepositoryUpdater` compa
 | Version before 60, or no version, but data        | Refuses to start and changes nothing                 |
 | Newer version than DSP-API needs                  | Refuses to start and changes nothing                 |
 | Invalid version string                            | Refuses to start and changes nothing                 |
+| Version 60 or later, but uses shared ontologies   | Refuses to start and changes nothing                 |
 
 A repository is empty if it has no graphs other than built-in ones.
+
+DSP-API opens its port only after these checks, and a refusal takes the server down. Add a check here only if DSP-API
+cannot work with the data at all, and if the query takes well under a second on the largest server. Everything else is a
+maintenance action with a check in `PendingMaintenanceService`.
 
 Repositories older than version 60 need changes to their data that only older releases of DSP-API can make.
 Start the latest v41 release on them first, see the

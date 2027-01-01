@@ -205,7 +205,7 @@ object TriplestoreService {
       def timeout: SparqlTimeout = Standard
     }
 
-    case class Ask(sparql: String) extends SparqlQuery
+    case class Ask(sparql: String, override val timeout: SparqlTimeout = SparqlTimeout.Standard) extends SparqlQuery
 
     case class Select(sparql: String, override val timeout: SparqlTimeout = SparqlTimeout.Standard) extends SparqlQuery
     object Select {
