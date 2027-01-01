@@ -62,7 +62,7 @@ export class LanguageSwitcherComponent {
     if (user) {
       this._userApiService.updateBasicInformation(user.id, { lang: language }).subscribe({
         next: () => {
-          user.lang = language;
+          this._userService.updateLanguage(language);
         },
       });
     }

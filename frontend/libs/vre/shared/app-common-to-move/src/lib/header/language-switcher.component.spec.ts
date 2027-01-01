@@ -11,14 +11,14 @@ describe('LanguageSwitcherComponent.selectLanguage', () => {
 
   let component: LanguageSwitcherComponent;
   let localization: { currentLanguage: string };
-  let userService: { currentUser: typeof mockUser | null };
+  let userService: { currentUser: typeof mockUser | null; updateLanguage: jest.Mock };
   let userApi: { updateBasicInformation: jest.Mock };
   let notification: { openSnackBar: jest.Mock };
   let translateService: { onLangChange: Subject<unknown>; instant: jest.Mock };
 
   beforeEach(() => {
     localization = { currentLanguage: 'en' };
-    userService = { currentUser: { ...mockUser } };
+    userService = { currentUser: { ...mockUser }, updateLanguage: jest.fn() };
     userApi = { updateBasicInformation: jest.fn().mockReturnValue(of({})) };
     notification = { openSnackBar: jest.fn() };
     translateService = { onLangChange: new Subject(), instant: jest.fn().mockReturnValue('localized snackbar') };
@@ -38,10 +38,10 @@ describe('LanguageSwitcherComponent.selectLanguage', () => {
     expect(userApi.updateBasicInformation).toHaveBeenCalledWith(mockUser.id, { lang: 'de' });
   });
 
-  it('syncs UserService.currentUser.lang in memory on successful persist', () => {
+  it('updates the language of the signed-in person once it is saved', () => {
     component.selectLanguage('fr');
 
-    expect(userService.currentUser!.lang).toBe('fr');
+    expect(userService.updateLanguage).toHaveBeenCalledWith('fr');
   });
 
   it('does not call the API for anonymous users', () => {
@@ -52,12 +52,11 @@ describe('LanguageSwitcherComponent.selectLanguage', () => {
     expect(userApi.updateBasicInformation).not.toHaveBeenCalled();
   });
 
-  it('does not mutate user.lang when the persist call fails', () => {
+  it('keeps the language of the signed-in person when saving fails', () => {
     userApi.updateBasicInformation.mockReturnValueOnce(throwError(() => new Error('network')));
-    const before = userService.currentUser!.lang;
 
     expect(() => component.selectLanguage('rm')).not.toThrow();
 
-    expect(userService.currentUser!.lang).toBe(before);
+    expect(userService.updateLanguage).not.toHaveBeenCalled();
   });
 });

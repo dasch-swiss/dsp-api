@@ -47,6 +47,12 @@ export class UserService {
     return this.loadUser(currentUser.id, 'iri');
   }
 
+  updateLanguage(lang: string): void {
+    if (this.currentUser) {
+      this._user$.next({ ...this.currentUser, lang });
+    }
+  }
+
   logout(): void {
     this._user$.next(null);
   }
