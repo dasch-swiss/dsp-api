@@ -14,6 +14,7 @@ import zio.prelude.Validation
 import java.net.URI
 
 import dsp.valueobjects.UuidUtil
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.webapi.slice.admin.domain.model.LicenseIri.AI_GENERATED
 import org.knora.webapi.slice.admin.domain.model.LicenseIri.BORIS
 import org.knora.webapi.slice.admin.domain.model.LicenseIri.CC_0_1_0
@@ -75,7 +76,7 @@ object Authorship                                                extends StringV
     fromValidations("Authorship", Authorship.apply, List(nonEmpty, noLineBreaks, maxLength(1_000)))(str)
 }
 
-final case class LicenseIri private (override val value: String) extends StringValue derives CanEqual
+final case class LicenseIri private (override val value: String) extends StringValue, ValidIri derives CanEqual
 object LicenseIri                                                extends StringValueCompanion[LicenseIri] {
   given JsonCodec[LicenseIri] = ZioJsonCodec.stringCodec(LicenseIri.from)
   given Schema[LicenseIri]    = Schema.string

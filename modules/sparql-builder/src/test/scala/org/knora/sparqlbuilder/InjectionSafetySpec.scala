@@ -8,6 +8,9 @@ package org.knora.sparqlbuilder
 import org.junit.runner.RunWith
 import zio.test.*
 
+import scala.compiletime.testing.typeCheckErrors
+import scala.util.Try
+
 import org.knora.testrunner.DspZTestJUnitRunner
 
 /**
@@ -17,11 +20,13 @@ import org.knora.testrunner.DspZTestJUnitRunner
  *
  * 1. Raw strings reach SPARQL only via `Fragment.raw("...")`, the explicit escape hatch.
  * 2. Lucene queries must be passed as `Literal.string()`, which escapes special characters.
- * 3. The `sparql"..."` interpolator accepts only `SparqlValue | Fragment`, so a raw `String`
+ * 3. The `sparql"..."` interpolator accepts only `SparqlValue | ValidIri | Fragment`, so a raw `String`
  *    is a compile error.
  */
 @RunWith(classOf[DspZTestJUnitRunner])
 class InjectionSafetySpec extends ZIOSpecDefault {
+
+  private final case class ThingIri(value: String) extends ValidIri
 
   override def spec = suite("Injection Safety")(
     sparqlInjectionSuite,
@@ -54,13 +59,29 @@ class InjectionSafetySpec extends ZIOSpecDefault {
         !rendered.contains("\n} INSERT"),
       )
     },
-    test("raw strings CANNOT be interpolated directly (compile-time safety)") {
-      // This test documents that `sparql"$rawString"` is a compile error.
-      // We can't test compile errors at runtime, but we demonstrate the type constraint:
-      val rawString: String = "DELETE WHERE { ?s ?p ?o }"
-      // sparql"$rawString" // This would NOT compile — String is not SparqlValue | Fragment
-      val escaped = Fragment.raw(rawString)
-      assertTrue(escaped.render == rawString)
+    test("a raw string does not compile in a template, a typed value does") {
+      assertTrue(
+        typeCheckErrors("""sparql"${"DELETE WHERE { ?s ?p ?o }"}" """).exists(_.message.contains("Interpolatable")),
+        typeCheckErrors("""sparql"${Literal.string("text")}" """).isEmpty,
+      )
+    },
+    test("a ValidIri of another module renders like an Iri") {
+      val thing = ThingIri("http://rdfh.ch/0001/a-thing")
+      assertTrue(
+        sparql"?s ?p $thing .".render == "?s ?p <http://rdfh.ch/0001/a-thing> .",
+        Fragments.values(Variable("s"), List(thing)).render ==
+          Fragments.values(Variable("s"), List(Iri.unsafeFrom(thing.value))).render,
+        Fragments.filterIn(Variable("s"), List(thing)).render ==
+          Fragments.filterIn(Variable("s"), List(Iri.unsafeFrom(thing.value))).render,
+      )
+    },
+    test("a ValidIri that breaks its promise is refused instead of rendered") {
+      val broken = ThingIri("http://rdfh.ch/a> . ?s ?p ?o . <http://rdfh.ch/b")
+      assertTrue(
+        Try(sparql"?s ?p $broken .").isFailure,
+        Try(Fragments.values(Variable("s"), List(broken))).isFailure,
+        Try(Fragments.filterIn(Variable("s"), List(broken))).isFailure,
+      )
     },
     test("int literals cannot cause injection") {
       val lit  = Literal.int(42)

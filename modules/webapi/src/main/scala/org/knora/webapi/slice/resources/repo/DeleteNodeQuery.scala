@@ -20,34 +20,30 @@ object DeleteNodeQuery {
                |${deleteWithAllLevelsBelow(nodeIri, project)}""".render,
     )
 
-  def deleteChildNode(nodeIri: ListIri, parentIri: ListIri, position: Int, project: KnoraProject): Update = {
-    val parent = Iri.unsafeFrom(parentIri.value)
+  def deleteChildNode(nodeIri: ListIri, parentIri: ListIri, position: Int, project: KnoraProject): Update =
     Update(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
                |${deleteWithAllLevelsBelow(nodeIri, project)} ;
                |
-               |${SiblingPositions.shift(graphOf(project), parent, position + 1, None, -1)}""".render,
+               |${SiblingPositions.shift(graphOf(project), parentIri, position + 1, None, -1)}""".render,
     )
-  }
 
   private def graphOf(project: KnoraProject): Iri =
     Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
 
-  private def deleteWithAllLevelsBelow(nodeIri: ListIri, project: KnoraProject): Fragment = {
-    val node = Iri.unsafeFrom(nodeIri.value)
+  private def deleteWithAllLevelsBelow(nodeIri: ListIri, project: KnoraProject): Fragment =
     sparql"""|WITH ${graphOf(project)}
              |DELETE {
              |  ?node ?p ?o .
-             |  ?parentNode knora-base:hasSubListNode $node .
+             |  ?parentNode knora-base:hasSubListNode $nodeIri .
              |}
              |WHERE {
-             |  $node knora-base:hasSubListNode* ?node .
+             |  $nodeIri knora-base:hasSubListNode* ?node .
              |  ?node a knora-base:ListNode ;
              |    ?p ?o .
              |  OPTIONAL {
-             |    ?parentNode knora-base:hasSubListNode $node .
+             |    ?parentNode knora-base:hasSubListNode $nodeIri .
              |  }
              |}"""
-  }
 }

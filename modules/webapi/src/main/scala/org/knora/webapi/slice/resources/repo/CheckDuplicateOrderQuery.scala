@@ -14,7 +14,6 @@ object CheckDuplicateOrderQuery {
 
   def build(resourceIri: InternalIri, propertyIri: PropertyIri, order: Int): Ask = {
     val resource   = Iri.unsafeFrom(resourceIri.value)
-    val property   = Iri.unsafeFrom(propertyIri.value)
     val orderValue = Literal.int(order)
     Ask(
       // OPTIONAL so values lacking knora-base:isDeleted (e.g. legacy data) are treated as non-deleted.
@@ -22,7 +21,7 @@ object CheckDuplicateOrderQuery {
                |
                |ASK
                |WHERE {
-               |  $resource $property ?existingValue .
+               |  $resource $propertyIri ?existingValue .
                |  ?existingValue knora-base:valueHasOrder $orderValue .
                |  OPTIONAL { ?existingValue knora-base:isDeleted ?isDeleted . }
                |  FILTER ( !bound(?isDeleted) || ?isDeleted = false )

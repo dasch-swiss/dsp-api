@@ -19,11 +19,9 @@ object DeletePropertyCommentsQuery {
     linkValuePropertyIri: Option[PropertyIri],
     lmd: LastModificationDate,
   ): UIO[String] = Clock.instant.map { now =>
-    val ontology          = Iri.unsafeFrom(propertyIri.ontologyIri.value)
-    val property          = Iri.unsafeFrom(propertyIri.value)
-    val linkValueProperty = linkValuePropertyIri.map(iri => Iri.unsafeFrom(iri.value))
-    val previousDate      = Literal.dateTime(lmd.value)
-    val currentDate       = Literal.dateTime(now)
+    val ontology     = propertyIri.ontologyIri
+    val previousDate = Literal.dateTime(lmd.value)
+    val currentDate  = Literal.dateTime(now)
 
     sparql"""|PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
               |PREFIX owl: <http://www.w3.org/2002/07/owl#>
@@ -32,9 +30,9 @@ object DeletePropertyCommentsQuery {
               |
               |DELETE {
               |  GRAPH $ontology {
-              |    $property rdfs:comment ?comments .
+              |    $propertyIri rdfs:comment ?comments .
               |    $ontology knora-base:lastModificationDate $previousDate .
-              |    ${linkValueProperty.whenSome(iri => sparql"$iri rdfs:comment ?comments .")}
+              |    ${linkValuePropertyIri.whenSome(iri => sparql"$iri rdfs:comment ?comments .")}
               |  }
               |}
               |INSERT {
@@ -46,7 +44,7 @@ object DeletePropertyCommentsQuery {
               |  GRAPH $ontology {
               |    $ontology a owl:Ontology ;
               |      knora-base:lastModificationDate $previousDate .
-              |    $property rdfs:comment ?comments .
+              |    $propertyIri rdfs:comment ?comments .
               |  }
               |}""".render
   }

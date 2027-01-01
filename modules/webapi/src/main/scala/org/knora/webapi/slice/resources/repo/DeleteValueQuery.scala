@@ -65,10 +65,6 @@ object DeleteValueQuery {
       }
       .as {
         val dataGraph   = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-        val resource    = Iri.unsafeFrom(resourceIri.value)
-        val property    = Iri.unsafeFrom(propertyIri.value)
-        val value       = Iri.unsafeFrom(valueIri.value)
-        val user        = Iri.unsafeFrom(requestingUser.value)
         val currentTs   = Literal.dateTime(currentTime)
         val indexed     = linkUpdates.zipWithIndex
         val linkValueOf = (i: Int) => Variable(s"linkValue$i")
@@ -83,39 +79,39 @@ object DeleteValueQuery {
                    |DELETE {
                    |  GRAPH $dataGraph {
                    |    # Delete the resource's last modification date so we can update it
-                   |    $resource knora-base:lastModificationDate ?resourceLastModificationDate .
-                   |    $value knora-base:isDeleted false .
+                   |    $resourceIri knora-base:lastModificationDate ?resourceLastModificationDate .
+                   |    $valueIri knora-base:isDeleted false .
                    |    ${
             // Delete the direct link when the standoff reference is gone, and always detach the
             // current LinkValue from the resource plus its UUID (the new version carries it over).
             indexed.map { case (lu, i) =>
-              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.value)
-              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toLinkValueProperty.value)
+              val linkProperty      = lu.linkPropertyIri
+              val linkValueProperty = lu.linkPropertyIri.toLinkValueProperty
               val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
-              sparql"""|${sparql"$resource $linkProperty $linkTarget .".when(lu.deleteDirectLink)}
-                     |$resource $linkValueProperty ${linkValueOf(i)} .
+              sparql"""|${sparql"$resourceIri $linkProperty $linkTarget .".when(lu.deleteDirectLink)}
+                     |$resourceIri $linkValueProperty ${linkValueOf(i)} .
                      |${linkValueOf(i)} knora-base:valueHasUUID ${linkUuidOf(i)} ."""
             }.joinLines}
                    |  }
                    |}
                    |INSERT {
                    |  GRAPH $dataGraph {
-                   |    $value knora-base:isDeleted true ;
-                   |      knora-base:deletedBy $user ;
+                   |    $valueIri knora-base:isDeleted true ;
+                   |      knora-base:deletedBy $requestingUser ;
                    |      knora-base:deleteDate $currentTs .
                    |    ${maybeDeleteComment.whenSome(c =>
-              sparql"$value knora-base:deleteComment ${Literal.string(c)} .",
+              sparql"$valueIri knora-base:deleteComment ${Literal.string(c)} .",
             )}
                    |    ${
             // Add a new LinkValue version for each resource reference in standoff markup.
             indexed.map { case (lu, i) =>
-              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.value)
-              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toLinkValueProperty.value)
+              val linkProperty      = lu.linkPropertyIri
+              val linkValueProperty = lu.linkPropertyIri.toLinkValueProperty
               val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
-              val newLinkValue      = Iri.unsafeFrom(lu.newLinkValueIri.value)
+              val newLinkValue      = lu.newLinkValueIri
               val newValueCreator   = Iri.unsafeFrom(lu.newLinkValueCreator)
               sparql"""|$newLinkValue a knora-base:LinkValue .
-                     |$newLinkValue rdf:subject $resource .
+                     |$newLinkValue rdf:subject $resourceIri .
                      |$newLinkValue rdf:predicate $linkProperty .
                      |$newLinkValue rdf:object $linkTarget .
                      |$newLinkValue knora-base:valueHasString ${Literal.string(lu.linkTargetIri)} .
@@ -133,29 +129,29 @@ object DeleteValueQuery {
                      |$newLinkValue knora-base:previousValue ${linkValueOf(i)} .
                      |$newLinkValue knora-base:valueHasUUID ${linkUuidOf(i)} .
                      |# Attach the new LinkValue to its containing resource
-                     |$resource $linkValueProperty $newLinkValue ."""
+                     |$resourceIri $linkValueProperty $newLinkValue ."""
             }.joinLines}
                    |    # Update the resource's last modification date
-                   |    $resource knora-base:lastModificationDate $currentTs .
+                   |    $resourceIri knora-base:lastModificationDate $currentTs .
                    |  }
                    |}
                    |WHERE {
-                   |  $resource $property $value .
-                   |  $value a ?valueClass ;
+                   |  $resourceIri $propertyIri $valueIri .
+                   |  $valueIri a ?valueClass ;
                    |    knora-base:isDeleted false .
                    |  ?valueClass rdfs:subClassOf* knora-base:Value .
                    |  ${
             // Check the state of any LinkValues to be updated for resource references.
             indexed.map { case (lu, i) =>
-              val linkProperty      = Iri.unsafeFrom(lu.linkPropertyIri.value)
-              val linkValueProperty = Iri.unsafeFrom(lu.linkPropertyIri.toLinkValueProperty.value)
+              val linkProperty      = lu.linkPropertyIri
+              val linkValueProperty = lu.linkPropertyIri.toLinkValueProperty
               val linkTarget        = Iri.unsafeFrom(lu.linkTargetIri)
               sparql"""|# Make sure the relevant direct link exists between the two resources
-                     |$resource $linkProperty $linkTarget .
+                     |$resourceIri $linkProperty $linkTarget .
                      |# Make sure a LinkValue exists describing the direct link with the correct reference count
-                     |$resource $linkValueProperty ${linkValueOf(i)} .
+                     |$resourceIri $linkValueProperty ${linkValueOf(i)} .
                      |${linkValueOf(i)} a knora-base:LinkValue ;
-                     |  rdf:subject $resource ;
+                     |  rdf:subject $resourceIri ;
                      |  rdf:predicate $linkProperty ;
                      |  rdf:object $linkTarget ;
                      |  knora-base:valueHasRefCount ${Literal.int(lu.currentReferenceCount)} ;
@@ -163,7 +159,7 @@ object DeleteValueQuery {
                      |  knora-base:valueHasUUID ${linkUuidOf(i)} ."""
             }.joinLines}
                    |  # Get the resource's last modification date, if it has one, so we can update it
-                   |  OPTIONAL { $resource knora-base:lastModificationDate ?resourceLastModificationDate . }
+                   |  OPTIONAL { $resourceIri knora-base:lastModificationDate ?resourceLastModificationDate . }
                    |}""".render,
         )
       }

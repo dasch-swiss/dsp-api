@@ -11,13 +11,14 @@ import zio.test.*
 
 import org.knora.sparqlbuilder.Iri
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.slice.common.iri.ClassIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ResourcesWithDirectDescriptionQuerySpec extends ZIOSpecDefault {
 
   private val graph   = Iri.unsafeFrom("http://www.knora.org/data/0001/anything")
-  private val thing   = Iri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
-  private val another = Iri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Another")
+  private val thing   = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
+  private val another = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Another")
 
   override def spec: Spec[TestEnvironment, Any] = suite("ResourcesWithDirectDescriptionQuerySpec")(
     test("renders the class set and the non-deleted description filter") {

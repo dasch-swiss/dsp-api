@@ -16,8 +16,12 @@ sealed trait SparqlValue {
   def toFragment: Fragment = Fragment.fromParts(Vector(Fragment.ValuePart(render)))
 }
 
+trait ValidIri {
+  def value: String
+}
+
 /** A SPARQL IRI — rendered as `<uri>`. */
-final case class Iri private (value: String) extends SparqlValue {
+final case class Iri private (value: String) extends SparqlValue, ValidIri {
   def render: String = s"<$value>"
 }
 

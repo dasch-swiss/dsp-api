@@ -24,8 +24,7 @@ object GetResourceInfoQuery {
    * after both date patterns, since a filter splits the group where its variables are bound.
    */
   def build(projectIri: ProjectIri, resourceClass: Option[InternalIri], cutoff: Option[Instant]): Select = {
-    val project = Iri.unsafeFrom(projectIri.value)
-    val clazz   = resourceClass.map(c => Iri.unsafeFrom(c.value))
+    val clazz = resourceClass.map(c => Iri.unsafeFrom(c.value))
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
@@ -34,7 +33,7 @@ object GetResourceInfoQuery {
                |WHERE {
                |  ${clazz.whenSome(c => sparql"VALUES ?resourceClass { $c }")}
                |  ?resource a ?resourceClass ;
-               |    knora-base:attachedToProject $project ;
+               |    knora-base:attachedToProject $projectIri ;
                |    knora-base:creationDate ?creationDate ;
                |    knora-base:isDeleted ?isDeleted .
                |  OPTIONAL { ?resource knora-base:lastModificationDate ?lastModificationDate . }

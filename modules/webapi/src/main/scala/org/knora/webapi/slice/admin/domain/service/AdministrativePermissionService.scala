@@ -12,7 +12,6 @@ import zio.ZLayer
 
 import dsp.errors.DuplicateValueException
 import dsp.errors.UpdateNotPerformedException
-import org.knora.sparqlbuilder.Iri
 import org.knora.webapi.slice.admin.domain.model.AdministrativePermission
 import org.knora.webapi.slice.admin.domain.model.AdministrativePermissionPart
 import org.knora.webapi.slice.admin.domain.model.AdministrativePermissionRepo
@@ -52,7 +51,7 @@ final class AdministrativePermissionService(repo: AdministrativePermissionRepo, 
   def delete(entity: AdministrativePermission): Task[Unit] = for {
     _ <- ZIO
            .fail(UpdateNotPerformedException(s"Permission ${entity.id} is in use and cannot be deleted."))
-           .whenZIO(triplestore.isIriInObjectPosition(Iri.unsafeFrom(entity.id.value)))
+           .whenZIO(triplestore.isIriInObjectPosition(entity.id))
     _ <- repo.delete(entity)
   } yield ()
 

@@ -26,28 +26,27 @@ object AdminDataQuery {
    */
   def buildWithReferencedUsers(project: ProjectIri, referencedUserIris: Set[UserIri]): Construct = {
     val adminGraph = Iri.unsafeFrom(adminDataNamedGraph.value)
-    val projectIri = Iri.unsafeFrom(project.value)
     val user       = Variable("user")
     // Sorted so that the rendered VALUES rows are deterministic for a given set of users.
-    val userIris = referencedUserIris.toList.map(_.value).sorted.map(Iri.unsafeFrom)
+    val userIris = referencedUserIris.toList.sortBy(_.value)
 
     Construct(
       sparql"""|PREFIX knora-admin: <http://www.knora.org/ontology/knora-admin#>
                |
                |CONSTRUCT {
-               |  $projectIri ?projectPred ?projectObj .
+               |  $project ?projectPred ?projectObj .
                |  $user ?userPred ?userObj .
                |  ?group ?groupPred ?groupObj .
                |}
                |WHERE {
                |  GRAPH $adminGraph {
                |    {
-               |      $projectIri a knora-admin:knoraProject ;
+               |      $project a knora-admin:knoraProject ;
                |        ?projectPred ?projectObj .
                |    } UNION {
                |      $user a knora-admin:User ;
                |        ?userPred ?userObj ;
-               |        knora-admin:isInProject $projectIri .
+               |        knora-admin:isInProject $project .
                |    }${Option
           .when(userIris.nonEmpty)(sparql"""| UNION {
                                             |      $user a knora-admin:User ;
@@ -57,7 +56,7 @@ object AdminDataQuery {
           .whenSome(identity)} UNION {
                |      ?group a knora-admin:UserGroup ;
                |        ?groupPred ?groupObj ;
-               |        knora-admin:belongsToProject $projectIri .
+               |        knora-admin:belongsToProject $project .
                |    }
                |  }
                |}""".render,

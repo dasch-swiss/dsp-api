@@ -10,10 +10,8 @@ import zio.*
 import zio.test.*
 
 import java.net.URI
-import java.util.UUID
 
 import dsp.errors.BadRequestException
-import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.slice.common.iri.DataIri
@@ -29,7 +27,6 @@ class JsonLDObjectSpec extends ZIOSpecDefault {
         intValueSuite +
         booleanValueSuite +
         idValueSuite +
-        uuidValueSuite +
         uriValueSuite,
     )
 
@@ -68,11 +65,6 @@ class JsonLDObjectSpec extends ZIOSpecDefault {
         actual <- ZIO.attempt(emptyJsonLdObject.requireIriInObject(someKey, noValidation)).exit
       } yield assertTrue(actual == Exit.fail(BadRequestException("No someKey provided")))
     },
-    test("getIdIriInObject should return None") {
-      for {
-        actual <- emptyJsonLdObject.getIriInObject(someKey)
-      } yield assertTrue(actual.isEmpty)
-    },
   )
 
   private def iriValueWhenGivenCorrectValues = {
@@ -91,11 +83,6 @@ class JsonLDObjectSpec extends ZIOSpecDefault {
       test("requireIriInObject contains expected value") {
         for {
           actual <- ZIO.attempt(jsonLdObjectWithIriInObject.requireIriInObject(someKey, noValidation))
-        } yield assertTrue(actual.contains(someResourceIri))
-      },
-      test("getIdIriInObject contains expected value") {
-        for {
-          actual <- jsonLdObjectWithIriInObject.getIriInObject(someKey)
         } yield assertTrue(actual.contains(someResourceIri))
       },
     )
@@ -129,13 +116,6 @@ class JsonLDObjectSpec extends ZIOSpecDefault {
           actual <- ZIO.attempt(jsonLdObjectWithIriInObject.requireIriInObject(someKey, noValidation)).exit
         } yield assertTrue(
           actual == Exit.fail(BadRequestException(expectedError)),
-        )
-      },
-      test("getIdIriInObject fails with correct error messageexpected value") {
-        for {
-          actual <- jsonLdObjectWithIriInObject.getIriInObject(someKey).exit
-        } yield assertTrue(
-          actual == Exit.fail(expectedError),
         )
       },
     )
@@ -406,46 +386,6 @@ class JsonLDObjectSpec extends ZIOSpecDefault {
       test("getRequiredIdValueAsKnoraDataIri should fail with correct error message") {
         for {
           actual <- jsonLdObject.getRequiredIdValueAsKnoraDataIri.exit
-        } yield assertTrue(actual == Exit.fail(expectedError))
-      },
-    )
-  }
-
-  // uuid value related tests
-  private val uuidValueSuite = suite("getting uuid values")(
-    uuidValueSuiteGivenAnEmptyMap + uuidValueSuiteGivenValidValue + uuidValueSuiteGivenInvalidValue,
-  )
-
-  private def uuidValueSuiteGivenAnEmptyMap =
-    suite("when given an empty map")(
-      test("getUuid should return None") {
-        for {
-          actual <- emptyJsonLdObject.getUuid(someKey)
-        } yield assertTrue(actual.isEmpty)
-      },
-    )
-
-  private def uuidValueSuiteGivenValidValue = {
-    val someUuid     = UUID.randomUUID()
-    val jsonLdObject = JsonLDObject(Map(someKey -> JsonLDString(UuidUtil.base64Encode(someUuid))))
-    suite("when given a valid value")(
-      test("getUuid should return None") {
-        for {
-          actual <- jsonLdObject.getUuid(someKey)
-        } yield assertTrue(actual.contains(someUuid))
-      },
-    )
-  }
-
-  private def uuidValueSuiteGivenInvalidValue = {
-    val invalid       = "not a uuid"
-    val expectedError = "Invalid someKey: not a uuid"
-    val jsonLdObject  = JsonLDObject(Map(someKey -> JsonLDString(invalid)))
-    suite("when given an invalid value")(
-      // uuid value
-      test("getUuid should fail with correct error message") {
-        for {
-          actual <- jsonLdObject.getUuid(someKey).exit
         } yield assertTrue(actual == Exit.fail(expectedError))
       },
     )

@@ -24,7 +24,7 @@ object GetResourceWithSpecifiedPropertiesGravsearchQuery {
              |  ?resource knora-api:isMainResource true .
              |  ${propertyPatterns.joinLines}
              |} WHERE {
-             |  BIND(${Iri.unsafeFrom(resourceIri.value)} AS ?resource)
+             |  BIND($resourceIri AS ?resource)
              |  ?resource a knora-api:Resource .
              |  ${propertyPatterns.map(Fragments.optional).joinLines}
              |}""".render

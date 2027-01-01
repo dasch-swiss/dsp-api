@@ -74,11 +74,11 @@ final case class FindResourcesServiceLive(
   // rdfs:subClassOf* triplestore traversal that times out for projects like BEOL (basicLetter has subclasses
   // across multiple ontologies) — lives in one place and cannot drift between the two query shapes.
   // The class itself is always the head of the list, so the VALUES clause never sees an empty list.
-  private def graphAndClassIrisFor(project: KnoraProject, classIri: ClassIri): Task[(Iri, Seq[Iri])] =
+  private def graphAndClassIrisFor(project: KnoraProject, classIri: ClassIri): Task[(Iri, Seq[ClassIri])] =
     ontologyRepo.findAllSubclassesBy(classIri).map { subclasses =>
       val projectGraph = projectService.getDataGraphForProject(project)
-      val allClassIris = classIri.value +: subclasses.map(_.classIri.value)
-      (Iri.unsafeFrom(projectGraph.value), allClassIris.map(Iri.unsafeFrom))
+      val allClassIris = classIri +: subclasses.map(_.classIri)
+      (Iri.unsafeFrom(projectGraph.value), allClassIris)
     }
 
   // The rendered SPARQL lives in FindResourcesQueries; all three queries there exclude deleted resources

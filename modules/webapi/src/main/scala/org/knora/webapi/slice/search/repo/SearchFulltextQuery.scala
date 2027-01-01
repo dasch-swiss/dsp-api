@@ -43,7 +43,6 @@ object SearchFulltextQuery {
     limitToStandoffClass: Option[ClassIri],
   ): Fragment =
     limitToStandoffClass.whenSome { standoffClassIri =>
-      val standoffIri = Iri.unsafeFrom(standoffClassIri.value)
       // Each individual term enters the REGEX through a typed literal hole, which escapes it.
       val regexFilters = searchTerms.getSingleTerms.map { term =>
         sparql"""FILTER REGEX(?markedup, ${Literal.string(term)}, "i")"""
@@ -52,7 +51,7 @@ object SearchFulltextQuery {
       sparql"""|?matchingSubject a knora-base:TextValue ;
                |    knora-base:valueHasString ?literal ;
                |    knora-base:valueHasStandoff ?standoffNode .
-               |?standoffNode a $standoffIri ;
+               |?standoffNode a $standoffClassIri ;
                |    knora-base:standoffTagHasStart ?start ;
                |    knora-base:standoffTagHasEnd ?end .
                |BIND(SUBSTR(?literal, ?start+1, ?end - ?start) AS ?markedup)
@@ -190,7 +189,7 @@ object SearchFulltextQuery {
                  |    BIND(COALESCE(?containingResource, ?subjectWithListValue, ?matchingSubject) AS ?resource)
                  |    ?resource knora-base:creationDate ?resourceCreationDate .
                  |    ${limitToResourceClass.whenSome(cls => sparql"""|?resource a ?resourceClass .
-                     |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.value)} .""")}
+                     |?resourceClass rdfs:subClassOf* $cls .""")}
                  |    ${sparql"""|OPTIONAL {
                                        |    ?fileValueProp rdfs:subPropertyOf* knora-base:hasFileValue .
                                        |    ?resource ?fileValueProp ?valueObject .

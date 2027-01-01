@@ -12,13 +12,11 @@ import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 
 object GetOntologyGraphQuery {
-  def build(ontologyIri: OntologyIri): Construct = {
-    val ontologyGraph = Iri.unsafeFrom(ontologyIri.value)
+  def build(ontologyIri: OntologyIri): Construct =
     Construct(
       sparql"""|CONSTRUCT { ?s ?p ?o . }
                |WHERE {
-               |  GRAPH $ontologyGraph { ?s ?p ?o . }
+               |  GRAPH $ontologyIri { ?s ?p ?o . }
                |}""".render,
     )
-  }
 }

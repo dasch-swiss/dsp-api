@@ -44,22 +44,19 @@ final case class ReplaceUserIriAction(triplestoreService: TriplestoreService, ca
 
   private[maintenance] def existsInAdminGraph(iri: UserIri): Ask = {
     val adminGraph = Iri.unsafeFrom(AdminConstants.adminDataNamedGraph.value)
-    val user       = Iri.unsafeFrom(iri.value)
-    Ask(sparql"ASK { GRAPH $adminGraph { $user ?p ?o . } }".render)
+    Ask(sparql"ASK { GRAPH $adminGraph { $iri ?p ?o . } }".render)
   }
 
   private[maintenance] def replaceUpdate(oldIri: UserIri, newIri: UserIri): Update = {
     val adminGraph = Iri.unsafeFrom(AdminConstants.adminDataNamedGraph.value)
-    val oldUser    = Iri.unsafeFrom(oldIri.value)
-    val newUser    = Iri.unsafeFrom(newIri.value)
     Update(
       sparql"""|WITH $adminGraph
-               |DELETE { $oldUser ?p ?o . }
-               |INSERT { $newUser ?p ?o . }
-               |WHERE { $oldUser ?p ?o . };
-               |DELETE { GRAPH ?g { ?s ?p2 $oldUser . } }
-               |INSERT { GRAPH ?g { ?s ?p2 $newUser . } }
-               |WHERE { GRAPH ?g { ?s ?p2 $oldUser . } }""".render,
+               |DELETE { $oldIri ?p ?o . }
+               |INSERT { $newIri ?p ?o . }
+               |WHERE { $oldIri ?p ?o . };
+               |DELETE { GRAPH ?g { ?s ?p2 $oldIri . } }
+               |INSERT { GRAPH ?g { ?s ?p2 $newIri . } }
+               |WHERE { GRAPH ?g { ?s ?p2 $oldIri . } }""".render,
       SparqlTimeout.Maintenance,
     )
   }

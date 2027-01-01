@@ -41,11 +41,9 @@ object ChangeResourceMetadataQuery {
       }
 
     newModificationDateEffect.map { newModificationDate =>
-      val dataGraph     = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-      val resource      = Iri.unsafeFrom(resourceIri.value)
-      val resourceClass = Iri.unsafeFrom(resourceClassIri.value)
-      val newDate       = Literal.dateTime(newModificationDate.value)
-      val currentDate   = maybeLastModificationDate.map(lmd => Literal.dateTime(lmd.value))
+      val dataGraph   = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
+      val newDate     = Literal.dateTime(newModificationDate.value)
+      val currentDate = maybeLastModificationDate.map(lmd => Literal.dateTime(lmd.value))
 
       // WITH <graph> scopes the named graph to the WHERE clause too, not just DELETE/INSERT;
       // an ungraphed WHERE matches the default graph, which is empty (so the update no-ops) on a
@@ -59,25 +57,25 @@ object ChangeResourceMetadataQuery {
                  |
                  |WITH $dataGraph
                  |DELETE {
-                 |  ${currentDate.whenSome(d => sparql"$resource knora-base:lastModificationDate $d .")}
-                 |  ${maybeLabel.whenSome(_ => sparql"$resource rdfs:label ?oldLabel .")}
-                 |  ${maybePermissions.whenSome(_ => sparql"$resource knora-base:hasPermissions ?oldPermissions .")}
+                 |  ${currentDate.whenSome(d => sparql"$resourceIri knora-base:lastModificationDate $d .")}
+                 |  ${maybeLabel.whenSome(_ => sparql"$resourceIri rdfs:label ?oldLabel .")}
+                 |  ${maybePermissions.whenSome(_ => sparql"$resourceIri knora-base:hasPermissions ?oldPermissions .")}
                  |}
                  |INSERT {
-                 |  $resource knora-base:lastModificationDate $newDate .
-                 |  ${maybeLabel.whenSome(label => sparql"$resource rdfs:label ${Literal.string(label)} .")}
+                 |  $resourceIri knora-base:lastModificationDate $newDate .
+                 |  ${maybeLabel.whenSome(label => sparql"$resourceIri rdfs:label ${Literal.string(label)} .")}
                  |  ${maybePermissions.whenSome(p =>
-          sparql"$resource knora-base:hasPermissions ${Literal.string(p)} .",
+          sparql"$resourceIri knora-base:hasPermissions ${Literal.string(p)} .",
         )}
                  |}
                  |WHERE {
-                 |  $resource a $resourceClass .
+                 |  $resourceIri a $resourceClassIri .
                  |  ${currentDate.fold(
-          sparql"FILTER NOT EXISTS { $resource knora-base:lastModificationDate ?anyLastModificationDate . }",
-        )(d => sparql"$resource knora-base:lastModificationDate $d .")}
-                 |  ${maybeLabel.whenSome(_ => sparql"OPTIONAL { $resource rdfs:label ?oldLabel . }")}
+          sparql"FILTER NOT EXISTS { $resourceIri knora-base:lastModificationDate ?anyLastModificationDate . }",
+        )(d => sparql"$resourceIri knora-base:lastModificationDate $d .")}
+                 |  ${maybeLabel.whenSome(_ => sparql"OPTIONAL { $resourceIri rdfs:label ?oldLabel . }")}
                  |  ${maybePermissions.whenSome(_ =>
-          sparql"OPTIONAL { $resource knora-base:hasPermissions ?oldPermissions . }",
+          sparql"OPTIONAL { $resourceIri knora-base:hasPermissions ?oldPermissions . }",
         )}
                  |}""".render
 

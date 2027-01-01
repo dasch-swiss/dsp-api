@@ -142,6 +142,11 @@ baseClasses.exists(_ == KnownIris.KnoraBase.Resource)
 `iri.shortName` gives `0001/anything:Thing` or `knora-api:hasValue`. It needs no converter and no hostname. Data that
 clients evaluate contains the full IRI, written by `DefinitionIriConverter` at the API boundary.
 
+### 10. In a SPARQL query, use the typed IRI itself
+
+`sparql"$resourceIri a $classIri ."` needs no `Iri.unsafeFrom(resourceIri.value)`. Which types can do this, and what a new
+type must guarantee for it, is in [sparql-queries.md](sparql-queries.md#put-a-typed-iri-into-a-query-as-it-is).
+
 ## Summary by layer
 
 | Layer | Preferred | Error mapping |

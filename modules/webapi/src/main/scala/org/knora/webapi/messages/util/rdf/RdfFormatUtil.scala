@@ -21,8 +21,6 @@ import scala.util.Try
 
 import dsp.errors.BadRequestException
 import org.knora.webapi.IRI
-import org.knora.webapi.Rendering
-import org.knora.webapi.SchemaOptions
 
 /**
  * A trait for supported RDF formats.
@@ -170,49 +168,57 @@ object RdfFormatUtil {
   /**
    * Converts an [[RdfModel]] to a string.
    *
-   * @param rdfModel      the model to be formatted.
-   * @param rdfFormat     the format to be used.
-   * @param schemaOptions the schema options that were submitted with the request.
-   * @param prettyPrint   if `true`, the output should be pretty-printed.
+   * @param rdfModel    the model to be formatted.
+   * @param rdfFormat   the format to be used.
+   * @param prettyPrint if `true`, the output should be pretty-printed.
    * @return a string representation of the RDF model.
    */
-  def format(
-    rdfModel: RdfModel,
-    rdfFormat: RdfFormat,
-    schemaOptions: Set[Rendering] = Set.empty,
-    prettyPrint: Boolean = true,
-  ): String =
-    rdfFormat match {
-      case JsonLD =>
-        // Use JsonLDUtil to convert to JSON-LD.
-        val jsonLDDocument: JsonLDDocument = JsonLDUtil.fromRdfModel(
-          model = rdfModel,
-          flatJsonLD = SchemaOptions.returnFlatJsonLD(schemaOptions),
-        )
-
-        // Format the document as a string.
-        if (prettyPrint) {
-          jsonLDDocument.toPrettyString()
-        } else {
-          jsonLDDocument.toCompactString()
-        }
-
-      case nonJsonLD: NonJsonLD =>
-        // Some formats can't represent named graphs.
-        if (rdfModel.getContexts.nonEmpty) {
-          nonJsonLD match {
-            case _: QuadFormat => ()
-            case _             => throw BadRequestException(s"Named graphs are not supported in $rdfFormat")
-          }
-        }
-
-        // Use an implementation-specific function to convert to formats other than JSON-LD.
-        formatNonJsonLD(
-          rdfModel = rdfModel,
-          rdfFormat = nonJsonLD,
-          prettyPrint = prettyPrint,
-        )
+  def format(rdfModel: RdfModel, rdfFormat: NonJsonLD, prettyPrint: Boolean = true): String = {
+    // Some formats can't represent named graphs.
+    if (rdfModel.getContexts.nonEmpty) {
+      rdfFormat match {
+        case _: QuadFormat => ()
+        case _             => throw BadRequestException(s"Named graphs are not supported in $rdfFormat")
+      }
     }
+
+    val datasetGraph: jena.sparql.core.DatasetGraph = JenaConversions.asJenaDataset(rdfModel).asDatasetGraph
+    val stringWriter: StringWriter                  = new StringWriter
+
+    rdfFormat match {
+      case Turtle =>
+        val jenaRdfFormat: jena.riot.RDFFormat = if (prettyPrint) {
+          jena.riot.RDFFormat.TURTLE_PRETTY
+        } else {
+          jena.riot.RDFFormat.TURTLE_FLAT
+        }
+
+        jena.riot.RDFDataMgr.write(stringWriter, datasetGraph.getDefaultGraph, jenaRdfFormat)
+
+      case RdfXml =>
+        val jenaRdfFormat: jena.riot.RDFFormat = if (prettyPrint) {
+          jena.riot.RDFFormat.RDFXML_PRETTY
+        } else {
+          jena.riot.RDFFormat.RDFXML_PLAIN
+        }
+
+        jena.riot.RDFDataMgr.write(stringWriter, datasetGraph.getDefaultGraph, jenaRdfFormat)
+
+      case TriG =>
+        val jenaRdfFormat: jena.riot.RDFFormat = if (prettyPrint) {
+          jena.riot.RDFFormat.TRIG_PRETTY
+        } else {
+          jena.riot.RDFFormat.TRIG_FLAT
+        }
+
+        jena.riot.RDFDataMgr.write(stringWriter, datasetGraph, jenaRdfFormat)
+
+      case NQuads =>
+        jena.riot.RDFDataMgr.write(stringWriter, datasetGraph, jena.riot.RDFFormat.NQUADS)
+    }
+
+    stringWriter.toString
+  }
 
   /**
    * Reads RDF data in Turtle format from an [[RdfSource]], adds a named graph IRI to each statement,
@@ -299,54 +305,6 @@ object RdfFormatUtil {
       .errorHandler(jena.riot.system.ErrorHandlerFactory.errorHandlerStrictNoLogging)
       .parse(jenaModel.getDataset)
     jenaModel
-  }
-
-  /**
-   * Converts an [[RdfModel]] to a string in a format other than JSON-LD.
-   *
-   * @param rdfModel    the model to be formatted.
-   * @param rdfFormat   the format to be used.
-   * @param prettyPrint if `true`, the output should be pretty-printed.
-   * @return a string representation of the RDF model.
-   */
-  protected def formatNonJsonLD(rdfModel: RdfModel, rdfFormat: NonJsonLD, prettyPrint: Boolean): String = {
-
-    val datasetGraph: jena.sparql.core.DatasetGraph = JenaConversions.asJenaDataset(rdfModel).asDatasetGraph
-    val stringWriter: StringWriter                  = new StringWriter
-
-    rdfFormat match {
-      case Turtle =>
-        val jenaRdfFormat: jena.riot.RDFFormat = if (prettyPrint) {
-          jena.riot.RDFFormat.TURTLE_PRETTY
-        } else {
-          jena.riot.RDFFormat.TURTLE_FLAT
-        }
-
-        jena.riot.RDFDataMgr.write(stringWriter, datasetGraph.getDefaultGraph, jenaRdfFormat)
-
-      case RdfXml =>
-        val jenaRdfFormat: jena.riot.RDFFormat = if (prettyPrint) {
-          jena.riot.RDFFormat.RDFXML_PRETTY
-        } else {
-          jena.riot.RDFFormat.RDFXML_PLAIN
-        }
-
-        jena.riot.RDFDataMgr.write(stringWriter, datasetGraph.getDefaultGraph, jenaRdfFormat)
-
-      case TriG =>
-        val jenaRdfFormat: jena.riot.RDFFormat = if (prettyPrint) {
-          jena.riot.RDFFormat.TRIG_PRETTY
-        } else {
-          jena.riot.RDFFormat.TRIG_FLAT
-        }
-
-        jena.riot.RDFDataMgr.write(stringWriter, datasetGraph, jenaRdfFormat)
-
-      case NQuads =>
-        jena.riot.RDFDataMgr.write(stringWriter, datasetGraph, jena.riot.RDFFormat.NQUADS)
-    }
-
-    stringWriter.toString
   }
 
   def rdfFormatToJenaParsingLang(rdfFormat: NonJsonLD): jena.riot.Lang =

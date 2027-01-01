@@ -10,7 +10,6 @@ import zio.ZIO
 import zio.ZLayer
 
 import dsp.errors.UpdateNotPerformedException
-import org.knora.sparqlbuilder.Iri
 import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermission
 import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermission.DefaultObjectAccessPermissionPart
 import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermission.ForWhat
@@ -46,7 +45,7 @@ final class DefaultObjectAccessPermissionService(
   def delete(entity: DefaultObjectAccessPermission): Task[Unit] = for {
     _ <- ZIO
            .fail(UpdateNotPerformedException(s"Permission ${entity.id} is in use and cannot be deleted."))
-           .whenZIO(triplestore.isIriInObjectPosition(Iri.unsafeFrom(entity.id.value)))
+           .whenZIO(triplestore.isIriInObjectPosition(entity.id))
     _ <- repo.delete(entity)
   } yield ()
 

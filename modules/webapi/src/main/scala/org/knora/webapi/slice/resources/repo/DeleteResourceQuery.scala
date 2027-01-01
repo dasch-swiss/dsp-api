@@ -23,8 +23,6 @@ object DeleteResourceQuery {
     requestingUser: UserIri,
   ): String = {
     val dataGraph     = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-    val resource      = Iri.unsafeFrom(resourceIri.value)
-    val deletingUser  = Iri.unsafeFrom(requestingUser.value)
     val deletionDate  = Literal.dateTime(currentTime)
     val deleteComment = maybeDeleteComment.map(Literal.string)
 
@@ -34,25 +32,25 @@ object DeleteResourceQuery {
               |
               |DELETE {
               |  GRAPH $dataGraph {
-              |    $resource knora-base:lastModificationDate ?resourceLastModificationDate .
-              |    $resource knora-base:isDeleted false .
+              |    $resourceIri knora-base:lastModificationDate ?resourceLastModificationDate .
+              |    $resourceIri knora-base:isDeleted false .
               |  }
               |}
               |INSERT {
               |  GRAPH $dataGraph {
-              |    $resource knora-base:isDeleted true .
-              |    $resource knora-base:deletedBy $deletingUser .
-              |    $resource knora-base:deleteDate $deletionDate .
-              |    ${deleteComment.whenSome(comment => sparql"$resource knora-base:deleteComment $comment .")}
-              |    $resource knora-base:lastModificationDate $deletionDate .
+              |    $resourceIri knora-base:isDeleted true .
+              |    $resourceIri knora-base:deletedBy $requestingUser .
+              |    $resourceIri knora-base:deleteDate $deletionDate .
+              |    ${deleteComment.whenSome(comment => sparql"$resourceIri knora-base:deleteComment $comment .")}
+              |    $resourceIri knora-base:lastModificationDate $deletionDate .
               |  }
               |}
               |WHERE {
-              |  $resource rdf:type ?resourceClass .
-              |  $resource knora-base:isDeleted false .
+              |  $resourceIri rdf:type ?resourceClass .
+              |  $resourceIri knora-base:isDeleted false .
               |  ?resourceClass rdfs:subClassOf* knora-base:Resource .
               |  OPTIONAL {
-              |    $resource knora-base:lastModificationDate ?resourceLastModificationDate .
+              |    $resourceIri knora-base:lastModificationDate ?resourceLastModificationDate .
               |  }
               |}""".render
   }

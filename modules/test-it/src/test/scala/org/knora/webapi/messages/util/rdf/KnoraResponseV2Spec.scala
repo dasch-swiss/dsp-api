@@ -18,7 +18,6 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.v2.responder.KnoraJsonLDResponseV2
-import org.knora.webapi.messages.v2.responder.KnoraTurtleResponseV2
 import org.knora.webapi.util.FileUtil
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -26,21 +25,6 @@ class KnoraResponseV2Spec extends ZIOSpecDefault {
 
   private val appConfig =
     Unsafe.unsafe(implicit u => Runtime.default.unsafe.run(AppConfig.parseConfig).getOrThrowFiberFailure())
-
-  private val turtle =
-    """<http://rdfh.ch/foo1> a <http://example.org/foo#Foo>;
-      |  <http://example.org/foo#hasBar> [ a <http://example.org/foo#Bar>;
-      |      <http://www.w3.org/2000/01/rdf-schema#label> "bar 1"
-      |    ];
-      |  <http://example.org/foo#hasOtherFoo> <http://rdfh.ch/foo2>;
-      |  <http://www.w3.org/2000/01/rdf-schema#label> "foo 1" .
-      |
-      |<http://rdfh.ch/foo2> a <http://example.org/foo#Foo>;
-      |  <http://example.org/foo#hasBar> [ a <http://example.org/foo#Bar>;
-      |      <http://www.w3.org/2000/01/rdf-schema#label> "bar 2"
-      |    ];
-      |  <http://example.org/foo#hasIndex> 3;
-      |  <http://www.w3.org/2000/01/rdf-schema#label> "foo 2" .""".stripMargin
 
   private val hierarchicalJsonLD = JsonLDDocument(
     JsonLDObject(
@@ -115,11 +99,6 @@ class KnoraResponseV2Spec extends ZIOSpecDefault {
   )
 
   /**
-   * A test implementation of [[KnoraTurtleResponseV2]].
-   */
-  case class TurtleTestResponse(turtle: String) extends KnoraTurtleResponseV2
-
-  /**
    * A test implementation of [[KnoraJsonLDResponseV2]].
    */
   case class JsonLDTestResponse(jsonLDDocument: JsonLDDocument) extends KnoraJsonLDResponseV2 {
@@ -132,37 +111,6 @@ class KnoraResponseV2Spec extends ZIOSpecDefault {
   }
 
   val spec: Spec[Any, Nothing] = suite("KnoraResponseV2")(
-    test("convert Turtle to JSON-LD") {
-      // Read a Turtle file representing a resource. TODO: Use sample project metadata for this test.
-      val turtle: String =
-        FileUtil.readTextFile(
-          Paths.get("test_data/generated_test_data/resourcesR2RV2/BookReiseInsHeiligeLand.ttl"),
-        )
-
-      // Wrap it in a KnoraTurtleResponseV2.
-      val turtleTestResponse = TurtleTestResponse(turtle)
-
-      // Ask the KnoraTurtleResponseV2 to convert the content to JSON-LD.
-      val jsonLD: String = turtleTestResponse.format(
-        rdfFormat = JsonLD,
-        targetSchema = InternalSchema,
-        schemaOptions = Set.empty,
-        appConfig = appConfig,
-      )
-
-      // Parse the JSON-LD to a JsonLDDocument.
-      val parsedJsonLD: JsonLDDocument = JsonLDUtil.parseJsonLD(jsonLD)
-
-      // Read an isomorphic JSON-LD file and parse it to a JsonLDDocument.
-      val expectedJsonLD: String =
-        FileUtil.readTextFile(
-          Paths.get("test_data/generated_test_data/resourcesR2RV2/BookReiseInsHeiligeLand.jsonld"),
-        )
-      val parsedExpectedJsonLD: JsonLDDocument = JsonLDUtil.parseJsonLD(expectedJsonLD)
-
-      // Compare the two documents.
-      assertTrue(parsedJsonLD.body == parsedExpectedJsonLD.body)
-    },
     test("convert JSON-LD to Turtle") {
       // Read a JSON-LD file representing a resource.
       val jsonLD: String =
@@ -200,17 +148,11 @@ class KnoraResponseV2Spec extends ZIOSpecDefault {
 
       assertTrue(JsonLDUtil.parseJsonLD(actual).body == flatJsonLD.body)
     },
-    test("convert Turtle to a hierarchical JSON-LD document") {
-      val actual = TurtleTestResponse(turtle)
-        .format(JsonLD, InternalSchema, Set(JsonLdRendering.Hierarchical), appConfig)
+    test("keep a hierarchical JsonLDDocument hierarchical") {
+      val actual = JsonLDTestResponse(hierarchicalJsonLD)
+        .format(JsonLD, ApiV2Complex, Set(JsonLdRendering.Hierarchical), appConfig)
 
       assertTrue(JsonLDUtil.parseJsonLD(actual).body == hierarchicalJsonLD.body)
-    },
-    test("convert Turtle to a flat JSON-LD document") {
-      val actual = TurtleTestResponse(turtle)
-        .format(JsonLD, InternalSchema, Set(JsonLdRendering.Flat), appConfig)
-
-      assertTrue(JsonLDUtil.parseJsonLD(actual).body == flatJsonLD.body)
     },
   )
 }

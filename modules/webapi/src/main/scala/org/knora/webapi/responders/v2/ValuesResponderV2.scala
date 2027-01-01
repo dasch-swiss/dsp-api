@@ -1089,7 +1089,7 @@ final class ValuesResponderV2(
       query <- DeleteLinkQuery
                  .build(
                    ProjectService.projectDataNamedGraphV2(resource.projectADM).value,
-                   resource.resourceIri.value,
+                   resource.resourceIri,
                    linkUpdate,
                    deleteComment,
                    deleteDate.getOrElse(Instant.now),

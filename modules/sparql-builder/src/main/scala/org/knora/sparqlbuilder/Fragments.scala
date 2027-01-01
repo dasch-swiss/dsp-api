@@ -35,8 +35,8 @@ object Fragments {
     sparql"FILTER($expr)"
 
   /** Create a FILTER that tests whether a variable is one of the supplied IRIs or literals. */
-  def filterIn(variable: Variable, values: Iterable[Iri | Literal]): Fragment = {
-    val valueList = Fragment.join(values.map(_.toFragment), Fragment.raw(", "))
+  def filterIn(variable: Variable, values: Iterable[ValidIri | Literal]): Fragment = {
+    val valueList = Fragment.join(values.map(value => sparql"$value"), Fragment.raw(", "))
     sparql"FILTER ($variable IN ($valueList))"
   }
 
@@ -49,7 +49,7 @@ object Fragments {
     fragments.flatten.joinLines
 
   /** Create a single-variable VALUES clause from IRIs or literals. */
-  def values(variable: Variable, values: Iterable[Iri | Literal]): Fragment = {
+  def values(variable: Variable, values: Iterable[ValidIri | Literal]): Fragment = {
     val valueList = values.map(value => sparql"$value").reduce(_ ++ sparql" " ++ _)
     sparql"VALUES $variable { $valueList }"
   }

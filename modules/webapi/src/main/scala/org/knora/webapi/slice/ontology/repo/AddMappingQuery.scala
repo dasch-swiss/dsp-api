@@ -48,8 +48,6 @@ object AddMappingQuery {
     externalObjectIris: List[OntologyMappingExternalIri],
     now: Instant,
   ): Update = {
-    val ontology    = Iri.unsafeFrom(ontologyIri.value)
-    val subject     = Iri.unsafeFrom(subjectIri.value)
     val currentDate = Literal.dateTime(now)
     Update(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -57,20 +55,20 @@ object AddMappingQuery {
                |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
                |
                |DELETE {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate ?oldDate .
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate ?oldDate .
                |  }
                |}
                |INSERT {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $currentDate .
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $currentDate .
                |    ${externalObjectIris
-          .map(ext => sparql"$subject ${predicate.iri} ${Iri.unsafeFrom(ext.value)} .")
+          .map(ext => sparql"$subjectIri ${predicate.iri} $ext .")
           .joinLines}
                |  }
                |}
                |WHERE {
-               |  OPTIONAL { $ontology knora-base:lastModificationDate ?oldDate . }
+               |  OPTIONAL { $ontologyIri knora-base:lastModificationDate ?oldDate . }
                |}""".render,
     )
   }

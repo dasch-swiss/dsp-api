@@ -51,9 +51,6 @@ object RemoveMappingQuery {
     externalObjectIri: OntologyMappingExternalIri,
     now: Instant,
   ): Update = {
-    val ontology    = Iri.unsafeFrom(ontologyIri.value)
-    val subject     = Iri.unsafeFrom(subjectIri.value)
-    val external    = Iri.unsafeFrom(externalObjectIri.value)
     val currentDate = Literal.dateTime(now)
 
     Update(
@@ -62,18 +59,18 @@ object RemoveMappingQuery {
                |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
                |
                |DELETE {
-               |  GRAPH $ontology {
-               |    $subject ${predicate.iri} $external .
-               |    $ontology knora-base:lastModificationDate ?oldDate .
+               |  GRAPH $ontologyIri {
+               |    $subjectIri ${predicate.iri} $externalObjectIri .
+               |    $ontologyIri knora-base:lastModificationDate ?oldDate .
                |  }
                |}
                |INSERT {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $currentDate .
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $currentDate .
                |  }
                |}
                |WHERE {
-               |  OPTIONAL { $ontology knora-base:lastModificationDate ?oldDate . }
+               |  OPTIONAL { $ontologyIri knora-base:lastModificationDate ?oldDate . }
                |}""".render,
     )
   }

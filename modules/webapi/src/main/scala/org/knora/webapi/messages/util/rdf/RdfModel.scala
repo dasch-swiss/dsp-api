@@ -7,7 +7,6 @@ package org.knora.webapi.messages.util.rdf
 
 import scala.util.control.Exception.allCatch
 
-import dsp.errors.InvalidRdfException
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
 
@@ -121,60 +120,6 @@ trait Statement {
   def obj: RdfNode
 
   def context: Option[IRI]
-
-  /**
-   * Returns the object of this statement as an [[RdfResource]].
-   */
-  def getResourceObject: RdfResource =
-    obj match {
-      case rdfResource: RdfResource => rdfResource
-      case _                        => throw InvalidRdfException(s"The object of $pred is not a resource")
-    }
-
-  /**
-   * Returns the object of this statement as a [[BlankNode]].
-   */
-  def getBlankNodeObject: BlankNode =
-    obj match {
-      case blankNode: BlankNode => blankNode
-      case _                    => throw InvalidRdfException(s"The object of $pred is not a blank node")
-    }
-
-  /**
-   * Returns the boolean value of the object of this statement.
-   */
-  def getBooleanObject: Boolean = {
-    def invalid: Nothing = throw InvalidRdfException(s"The object of $pred is not a boolean value")
-
-    obj match {
-      case datatypeLiteral: DatatypeLiteral => datatypeLiteral.booleanValue(invalid)
-      case _                                => invalid
-    }
-  }
-
-  /**
-   * Returns the integer value of the object of this statement.
-   */
-  def getIntegerObject: BigInt = {
-    def invalid: Nothing = throw InvalidRdfException(s"The object of $pred is not an integer")
-
-    obj match {
-      case datatypeLiteral: DatatypeLiteral => datatypeLiteral.integerValue(invalid)
-      case _                                => invalid
-    }
-  }
-
-  /**
-   * Returns the decimal value of the object of this statement.
-   */
-  def getDecimalObject: BigDecimal = {
-    def invalid: Nothing = throw InvalidRdfException(s"The object of $pred is not a decimal")
-
-    obj match {
-      case datatypeLiteral: DatatypeLiteral => datatypeLiteral.decimalValue(invalid)
-      case _                                => invalid
-    }
-  }
 }
 
 /**
@@ -190,16 +135,6 @@ trait RdfModel extends Iterable[Statement] {
    * @param statement the statement to be added.
    */
   def addStatement(statement: Statement): Unit
-
-  /**
-   * Adds all the statements from another model to this model.
-   *
-   * @param otherModel another [[RdfModel]].
-   */
-  def addStatementsFromModel(otherModel: RdfModel): Unit =
-    for (statement <- otherModel) {
-      addStatement(statement)
-    }
 
   /**
    * Constructs a statement and adds it to the model.
@@ -228,14 +163,6 @@ trait RdfModel extends Iterable[Statement] {
   ): Iterator[Statement]
 
   /**
-   * Checks whether the model contains the specified statement.
-   *
-   * @param statement the statement.
-   * @return `true` if the model contains the statement.
-   */
-  def contains(statement: Statement): Boolean
-
-  /**
    * Returns a set of all the subjects in the model.
    */
   def getSubjects: Set[RdfResource]
@@ -247,13 +174,6 @@ trait RdfModel extends Iterable[Statement] {
    * @param namespace the namespace.
    */
   def setNamespace(prefix: String, namespace: IRI): Unit
-
-  /**
-   * Returns the namespace declarations in the model.
-   *
-   * @return a map of prefixes to namespaces.
-   */
-  def getNamespaces: Map[String, IRI]
 
   /**
    * Returns `true` if this model is empty.
@@ -276,11 +196,6 @@ trait RdfModel extends Iterable[Statement] {
    * @return the number of statements in the model.
    */
   def size: Int
-
-  /**
-   * Empties this model.
-   */
-  def clear(): Unit
 
   override def hashCode(): Int = super.hashCode()
 

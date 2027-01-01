@@ -25,12 +25,8 @@ object ChangePropertyGuiElementQuery {
     lastModificationDate: Instant,
     currentTime: Instant,
   ): Update = {
-    val ontology = Iri.unsafeFrom(ontologyIri.value)
-    val property = Iri.unsafeFrom(propertyIri.value)
     // A link property's link value property carries the same GUI element and attributes,
     // so it is cleared and re-set alongside the property itself.
-    val linkProperty  = maybeLinkValuePropertyIri.map(iri => Iri.unsafeFrom(iri.value))
-    val guiElement    = maybeNewGuiElement.map(iri => Iri.unsafeFrom(iri.value))
     val guiAttributes = newGuiAttributes.toList.map(Literal.string)
     val previousDate  = Literal.dateTime(lastModificationDate)
     val currentDate   = Literal.dateTime(currentTime)
@@ -41,37 +37,41 @@ object ChangePropertyGuiElementQuery {
                |PREFIX salsah-gui: <http://www.knora.org/ontology/salsah-gui#>
                |
                |DELETE {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $previousDate .
-               |    $property salsah-gui:guiElement ?oldGuiElement .
-               |    $property salsah-gui:guiAttribute ?oldGuiAttribute .
-               |    ${linkProperty.whenSome(lp => sparql"$lp salsah-gui:guiElement ?oldLinkValuePropertyGuiElement .")}
-               |    ${linkProperty.whenSome(lp =>
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $previousDate .
+               |    $propertyIri salsah-gui:guiElement ?oldGuiElement .
+               |    $propertyIri salsah-gui:guiAttribute ?oldGuiAttribute .
+               |    ${maybeLinkValuePropertyIri.whenSome(lp =>
+          sparql"$lp salsah-gui:guiElement ?oldLinkValuePropertyGuiElement .",
+        )}
+               |    ${maybeLinkValuePropertyIri.whenSome(lp =>
           sparql"$lp salsah-gui:guiAttribute ?oldLinkValuePropertyGuiAttribute .",
         )}
                |  }
                |}
                |INSERT {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $currentDate .
-               |    ${guiElement.whenSome(e => sparql"$property salsah-gui:guiElement $e .")}
-               |    ${guiAttributes.map(a => sparql"$property salsah-gui:guiAttribute $a .").joinLines}
-               |    ${linkProperty.whenSome(lp => guiElement.whenSome(e => sparql"$lp salsah-gui:guiElement $e ."))}
-               |    ${linkProperty.whenSome(lp =>
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $currentDate .
+               |    ${maybeNewGuiElement.whenSome(e => sparql"$propertyIri salsah-gui:guiElement $e .")}
+               |    ${guiAttributes.map(a => sparql"$propertyIri salsah-gui:guiAttribute $a .").joinLines}
+               |    ${maybeLinkValuePropertyIri.whenSome(lp =>
+          maybeNewGuiElement.whenSome(e => sparql"$lp salsah-gui:guiElement $e ."),
+        )}
+               |    ${maybeLinkValuePropertyIri.whenSome(lp =>
           guiAttributes.map(a => sparql"$lp salsah-gui:guiAttribute $a .").joinLines,
         )}
                |  }
                |}
                |WHERE {
-               |  GRAPH $ontology {
-               |    $ontology a owl:Ontology ;
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri a owl:Ontology ;
                |      knora-base:lastModificationDate $previousDate .
-               |    OPTIONAL { $property salsah-gui:guiElement ?oldGuiElement . }
-               |    OPTIONAL { $property salsah-gui:guiAttribute ?oldGuiAttribute . }
-               |    ${linkProperty.whenSome(lp =>
+               |    OPTIONAL { $propertyIri salsah-gui:guiElement ?oldGuiElement . }
+               |    OPTIONAL { $propertyIri salsah-gui:guiAttribute ?oldGuiAttribute . }
+               |    ${maybeLinkValuePropertyIri.whenSome(lp =>
           sparql"OPTIONAL { $lp salsah-gui:guiElement ?oldLinkValuePropertyGuiElement . }",
         )}
-               |    ${linkProperty.whenSome(lp =>
+               |    ${maybeLinkValuePropertyIri.whenSome(lp =>
           sparql"OPTIONAL { $lp salsah-gui:guiAttribute ?oldLinkValuePropertyGuiAttribute . }",
         )}
                |  }

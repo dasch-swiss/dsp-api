@@ -1234,7 +1234,7 @@ final class SearchResponderV2Live(
 
       // Do a SELECT prequery to get the IRIs of the requested page of resources.
       prequery = GetResourcesByClassInProjectPrequery.build(
-                   projectIri = projectIri.value,
+                   projectIri = projectIri,
                    resourceClassIri = resourceClass,
                    maybeOrderByProperty = orderByProperty,
                    maybeOrderByValuePredicate = maybeOrderByValuePredicate,

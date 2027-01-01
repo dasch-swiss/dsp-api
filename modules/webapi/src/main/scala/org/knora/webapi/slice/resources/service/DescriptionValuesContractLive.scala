@@ -50,10 +50,11 @@ final case class DescriptionValuesContractLive(
     classesToCheckForDirectDescriptions: Set[ClassIri],
   ): IO[ContractFailure, DescriptionValuesSurvey] =
     for {
-      graph     <- authorizeAndFindGraph(caller, shortcode)
-      prop      <- toIri(property.value)
-      rows      <- unavailable(triplestore.query(DescriptionValuesSurveyQuery.build(graph, prop)).map(_.results.bindings))
-      classes   <- ZIO.foreach(classesToCheckForDirectDescriptions.toSeq)(c => toIri(c.value))
+      graph <- authorizeAndFindGraph(caller, shortcode)
+      rows  <- unavailable(
+                triplestore.query(DescriptionValuesSurveyQuery.build(graph, property)).map(_.results.bindings),
+              )
+      classes    = classesToCheckForDirectDescriptions.toSeq
       resources <- if (classes.isEmpty) ZIO.succeed(Seq.empty[String])
                    else
                      unavailable(
@@ -72,9 +73,8 @@ final case class DescriptionValuesContractLive(
     for {
       graph   <- authorizeAndFindGraph(caller, shortcode)
       _       <- ZIO.fail(Refused(s"The batch size must be positive, got $batchSize")).when(batchSize < 1)
-      prop    <- toIri(property.value)
       mapping <- unavailable(mappingService.getMappingV2(StandoffMappingIri.StandardMapping))
-      total   <- convertBatches(graph, prop, batchSize, mapping, 0, Set.empty)
+      total   <- convertBatches(graph, property, batchSize, mapping, 0, Set.empty)
     } yield total
 
   override def moveToDescription(
@@ -84,19 +84,18 @@ final case class DescriptionValuesContractLive(
   ): IO[ContractFailure, Int] =
     for {
       graph <- authorizeAndFindGraph(caller, shortcode)
-      prop  <- toIri(property.value)
       count <- unavailable(
                  triplestore
-                   .query(MoveValuesToDescriptionQuery.count(graph, prop))
+                   .query(MoveValuesToDescriptionQuery.count(graph, property))
                    .map(_.getFirstRowOrThrow.getRequired("count").toInt),
                )
       now <- Clock.instant
-      _   <- unavailable(triplestore.query(MoveValuesToDescriptionQuery.build(graph, prop, now))).when(count > 0)
+      _   <- unavailable(triplestore.query(MoveValuesToDescriptionQuery.build(graph, property, now))).when(count > 0)
     } yield count
 
   private def convertBatches(
     graph: Iri,
-    property: Iri,
+    property: PropertyIri,
     batchSize: Int,
     mapping: GetMappingResponseV2,
     converted: Int,

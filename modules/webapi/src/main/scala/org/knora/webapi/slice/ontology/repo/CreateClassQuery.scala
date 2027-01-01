@@ -19,8 +19,7 @@ object CreateClassQuery {
 
   def build(classDef: ClassDefinition, lastModificationDate: Instant): UIO[Update] = Clock.instant.map { now =>
     val ontologyIri  = classDef.classIri.ontologyIri
-    val ontology     = Iri.unsafeFrom(ontologyIri.value)
-    val classIri     = Iri.unsafeFrom(classDef.classIri.value)
+    val classIri     = classDef.classIri
     val previousDate = Literal.dateTime(lastModificationDate)
     val currentDate  = Literal.dateTime(now)
 
@@ -33,23 +32,23 @@ object CreateClassQuery {
                |PREFIX salsah-gui: <http://www.knora.org/ontology/salsah-gui#>
                |
                |DELETE {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $previousDate .
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $previousDate .
                |  }
                |}
                |INSERT {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $currentDate .
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $currentDate .
                |    ${classDef.subClassOf.toSeq
-          .map(superClass => sparql"$classIri rdfs:subClassOf ${Iri.unsafeFrom(superClass.value)} .")
+          .map(superClass => sparql"$classIri rdfs:subClassOf $superClass .")
           .joinLines}
                |    ${predicateTriples(classIri, classDef.predicates.values)}
                |    ${cardinalityTriples(classIri, classDef.directCardinalities)}
                |  }
                |}
                |WHERE {
-               |  GRAPH $ontology {
-               |    $ontology a owl:Ontology ;
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri a owl:Ontology ;
                |      knora-base:lastModificationDate $previousDate .
                |  }
                |  FILTER NOT EXISTS { $classIri a ?existingClassType . }

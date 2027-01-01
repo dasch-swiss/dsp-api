@@ -7,10 +7,11 @@ package org.knora.webapi.slice.admin.repo.service
 
 import zio.Task
 
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
-abstract class CachingEntityRepo[E <: EntityWithId[Id], Id <: StringValue](
+abstract class CachingEntityRepo[E <: EntityWithId[Id], Id <: StringValue & ValidIri](
   private val triplestore: TriplestoreService,
   private val mapper: RdfEntityMapper[E],
   private val cache: EntityCache[Id, E],

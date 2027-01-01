@@ -12,15 +12,13 @@ import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 object DeleteOntologyQuery {
-  def build(ontologyIri: OntologyIri): Update = {
-    val ontologyGraph = Iri.unsafeFrom(ontologyIri.value)
+  def build(ontologyIri: OntologyIri): Update =
     Update(
       sparql"""|DELETE {
-               |  GRAPH $ontologyGraph { ?s ?p ?o . }
+               |  GRAPH $ontologyIri { ?s ?p ?o . }
                |}
                |WHERE {
-               |  GRAPH $ontologyGraph { ?s ?p ?o . }
+               |  GRAPH $ontologyIri { ?s ?p ?o . }
                |}""".render,
     )
-  }
 }

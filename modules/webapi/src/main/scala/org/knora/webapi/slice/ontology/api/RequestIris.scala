@@ -11,6 +11,7 @@ import scala.language.strictEquality
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.ApiV2Simple
 import org.knora.webapi.OntologySchema
+import org.knora.webapi.messages.OntologyConstants.InternalOntologyLabels
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.ClassRef
 import org.knora.webapi.slice.common.iri.ExternalIri
@@ -18,7 +19,6 @@ import org.knora.webapi.slice.common.iri.IriParts
 import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.common.iri.PropertyRef
-import org.knora.webapi.slice.ontology.domain.model.OntologyName
 import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.ReadIri
 
@@ -39,7 +39,7 @@ final class RequestIris(converter: DefinitionIriConverter) {
   def ontology(iri: String): Either[String, OntologyIri] = ontologyWithSchema(iri).map(_._1)
 
   def hasInternalOntologyName(iri: String): Boolean =
-    IriParts.of(iri).ontologyPath.exists(_.exists(segment => OntologyName(segment).isInternal))
+    IriParts.of(iri).ontologyPath.exists(_.exists(InternalOntologyLabels.contains))
 
   def complexOntology(iri: String): Either[String, OntologyIri] =
     ontologyWithSchema(iri).flatMap((ontologyIri, schema) => onlyComplex(iri, schema).map(_ => ontologyIri))

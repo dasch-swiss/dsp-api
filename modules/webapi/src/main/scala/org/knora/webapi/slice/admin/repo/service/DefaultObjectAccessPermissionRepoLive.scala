@@ -54,31 +54,29 @@ final case class DefaultObjectAccessPermissionRepoLive(
     )
 
   override def findByProject(projectIri: ProjectIri): Task[Chunk[DefaultObjectAccessPermission]] =
-    findAllByPattern(sparql"$s knora-admin:forProject ${Iri.unsafeFrom(projectIri.value)} .")
+    findAllByPattern(sparql"$s knora-admin:forProject $projectIri .")
 
   def findByProjectAndForWhat(projectIri: ProjectIri, forWhat: ForWhat): Task[Option[DefaultObjectAccessPermission]] =
     findOneByPattern(forWhatPattern(projectIri, forWhat))
 
   /** The lookup pattern for a project's permission of a given [[ForWhat]] shape. */
-  private[service] def forWhatPattern(projectIri: ProjectIri, forWhat: ForWhat): Fragment = {
-    val project = Iri.unsafeFrom(projectIri.value)
+  private[service] def forWhatPattern(projectIri: ProjectIri, forWhat: ForWhat): Fragment =
     forWhat match {
       case Group(g) =>
-        sparql"$s knora-admin:forProject $project ; knora-admin:forGroup ${Iri.unsafeFrom(g.value)} ."
+        sparql"$s knora-admin:forProject $projectIri ; knora-admin:forGroup $g ."
       case ResourceClass(rc) =>
-        sparql"""|$s knora-admin:forProject $project ;
+        sparql"""|$s knora-admin:forProject $projectIri ;
                  |  knora-admin:forResourceClass ${Iri.unsafeFrom(rc.value)} .
                  |FILTER NOT EXISTS { $s knora-admin:forProperty ${Variable("prop")} . }"""
       case Property(prop) =>
-        sparql"""|$s knora-admin:forProject $project ;
+        sparql"""|$s knora-admin:forProject $projectIri ;
                  |  knora-admin:forProperty ${Iri.unsafeFrom(prop.value)} .
                  |FILTER NOT EXISTS { $s knora-admin:forResourceClass ${Variable("rc")} . }"""
       case ResourceClassAndProperty(rc, prop) =>
-        sparql"""|$s knora-admin:forProject $project ;
+        sparql"""|$s knora-admin:forProject $projectIri ;
                  |  knora-admin:forResourceClass ${Iri.unsafeFrom(rc.value)} ;
                  |  knora-admin:forProperty ${Iri.unsafeFrom(prop.value)} ."""
     }
-  }
 }
 
 object DefaultObjectAccessPermissionRepoLive {
@@ -134,13 +132,13 @@ object DefaultObjectAccessPermissionRepoLive {
     }
 
     override def toTriples(entity: DefaultObjectAccessPermission): Fragment = {
-      val id = Iri.unsafeFrom(entity.id.value)
+      val id = entity.id
       sparql"""|$id a knora-admin:DefaultObjectAccessPermission ;
-               |  knora-admin:forProject ${Iri.unsafeFrom(entity.forProject.value)} ;
+               |  knora-admin:forProject ${entity.forProject} ;
                |  ${Iri.unsafeFrom(KnoraBase.HasPermissions)} ${Literal.string(toStringLiteral(entity.permission))} .
                |${entity.forWhat match {
           case ForWhat.Group(g) =>
-            sparql"$id knora-admin:forGroup ${Iri.unsafeFrom(g.value)} ."
+            sparql"$id knora-admin:forGroup $g ."
           case ForWhat.ResourceClass(rc) =>
             sparql"$id knora-admin:forResourceClass ${Iri.unsafeFrom(rc.value)} ."
           case ForWhat.Property(p) =>

@@ -5,14 +5,12 @@
 
 package org.knora.webapi.util.rdf
 
-import org.apache.jena
 import org.junit.runner.RunWith
 import zio.test.Spec
 import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
 
 import java.io.BufferedInputStream
-import java.io.StringReader
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -46,24 +44,9 @@ class RdfFormatUtilSpec extends ZIOSpecDefault {
       .getRequiredString(JsonLDKeywords.TYPE)
       .fold(msg => throw BadRequestException(msg), identity) == "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book"
 
-  private def parseToJsonLDDocument(
-    rdfStr: String,
-    rdfFormat: RdfFormat,
-  ): JsonLDDocument =
-    rdfFormat match {
-      case JsonLD =>
-        JsonLDUtil.parseJsonLD(rdfStr)
-
-      case nonJsonLD: NonJsonLD =>
-        val model: JenaModel = JenaModelFactory.makeEmptyModel
-        jena.riot.RDFParser
-          .create()
-          .source(new StringReader(rdfStr))
-          .lang(RdfFormatUtil.rdfFormatToJenaParsingLang(nonJsonLD))
-          .errorHandler(jena.riot.system.ErrorHandlerFactory.errorHandlerStrictNoLogging)
-          .parse(model.getDataset)
-        JsonLDUtil.fromRdfModel(model)
-    }
+  private val jsonLDDocument: JsonLDDocument = JsonLDUtil.parseJsonLD(
+    FileUtil.readTextFile(Paths.get("test_data/generated_test_data/resourcesR2RV2/BookReiseInsHeiligeLand.jsonld")),
+  )
 
   val spec: Spec[Any, Nothing] = suite("RdfFormatUtil")(
     test("parse RDF in Turtle format, producing an RdfModel, then format it as Turtle again") {
@@ -79,54 +62,42 @@ class RdfFormatUtilSpec extends ZIOSpecDefault {
       val ok2                  = checkModelForRdfTypeBook(outputModel)
       assertTrue(ok1, ok2, outputModel == inputModel)
     },
-    test("parse RDF in JSON-LD format, producing an RdfModel, then format it as JSON-LD again") {
+    test("parse RDF in JSON-LD format, producing the same RdfModel as the Turtle format") {
       val input: String =
         FileUtil.readTextFile(
           Paths.get("test_data/generated_test_data/resourcesR2RV2/BookReiseInsHeiligeLand.jsonld"),
         )
-      val inputModel = RdfModel.fromJsonLD(input)
-      val ok1        = checkModelForRdfTypeBook(inputModel)
-
-      val output: String = RdfFormatUtil.format(rdfModel = inputModel, rdfFormat = JsonLD)
-      val outputModel    = RdfModel.fromJsonLD(output)
-      val ok2            = checkModelForRdfTypeBook(outputModel)
-      assertTrue(ok1, ok2, outputModel == inputModel)
+      val inputModel    = RdfModel.fromJsonLD(input)
+      val expectedModel = RdfModel.fromTurtle(
+        FileUtil.readTextFile(Paths.get("test_data/generated_test_data/resourcesR2RV2/BookReiseInsHeiligeLand.ttl")),
+      )
+      assertTrue(checkModelForRdfTypeBook(inputModel), inputModel == expectedModel)
     },
-    test("parse RDF in Turtle format, producing a JsonLDDocument, then format it as Turtle again") {
-      val inputTurtle: String =
-        FileUtil.readTextFile(
-          Paths.get("test_data/generated_test_data/resourcesR2RV2/BookReiseInsHeiligeLand.ttl"),
-        )
-      val inputModel                          = RdfModel.fromTurtle(inputTurtle)
-      val inputJsonLDDocument: JsonLDDocument =
-        parseToJsonLDDocument(inputTurtle, Turtle)
-      val ok1 = checkJsonLDDocumentForRdfTypeBook(inputJsonLDDocument)
-
-      val jsonLDOutputModel: RdfModel = inputJsonLDDocument.toRdfModel
-      val ok2                         = checkModelForRdfTypeBook(jsonLDOutputModel)
-
-      val outputTurtle: String = RdfFormatUtil.format(rdfModel = jsonLDOutputModel, rdfFormat = Turtle)
-      val turtleOutputModel    = RdfModel.fromTurtle(outputTurtle)
-      val ok3                  = checkModelForRdfTypeBook(turtleOutputModel)
-      assertTrue(ok1, ok2, ok3, jsonLDOutputModel == inputModel, turtleOutputModel == inputModel)
+    test("format a JsonLDDocument as Turtle") {
+      val expectedModel = RdfModel.fromTurtle(
+        FileUtil.readTextFile(Paths.get("test_data/generated_test_data/resourcesR2RV2/BookReiseInsHeiligeLand.ttl")),
+      )
+      val jsonLDModel = jsonLDDocument.toRdfModel
+      val outputModel = RdfModel.fromTurtle(RdfFormatUtil.format(rdfModel = jsonLDModel, rdfFormat = Turtle))
+      assertTrue(
+        checkModelForRdfTypeBook(jsonLDModel),
+        checkModelForRdfTypeBook(outputModel),
+        jsonLDModel == expectedModel,
+        outputModel == expectedModel,
+      )
     },
-    test("parse RDF in RDF/XML format, producing a JsonLDDocument, then format it as RDF/XML again") {
-      val inputRdfXml: String =
-        FileUtil.readTextFile(
-          Paths.get("test_data/generated_test_data/resourcesR2RV2/BookReiseInsHeiligeLand.rdf"),
-        )
-      val inputModel                          = RdfModel.fromRdfXml(inputRdfXml)
-      val inputJsonLDDocument: JsonLDDocument =
-        parseToJsonLDDocument(inputRdfXml, RdfXml)
-      val ok1 = checkJsonLDDocumentForRdfTypeBook(inputJsonLDDocument)
-
-      val jsonLDOutputModel: RdfModel = inputJsonLDDocument.toRdfModel
-      val ok2                         = checkModelForRdfTypeBook(jsonLDOutputModel)
-
-      val outputRdfXml: String = RdfFormatUtil.format(rdfModel = jsonLDOutputModel, rdfFormat = RdfXml)
-      val rdfXmlOutputModel    = RdfModel.fromRdfXml(outputRdfXml)
-      val ok3                  = checkModelForRdfTypeBook(rdfXmlOutputModel)
-      assertTrue(ok1, ok2, ok3, jsonLDOutputModel == inputModel, rdfXmlOutputModel == inputModel)
+    test("format a JsonLDDocument as RDF/XML") {
+      val expectedModel = RdfModel.fromRdfXml(
+        FileUtil.readTextFile(Paths.get("test_data/generated_test_data/resourcesR2RV2/BookReiseInsHeiligeLand.rdf")),
+      )
+      val jsonLDModel = jsonLDDocument.toRdfModel
+      val outputModel = RdfModel.fromRdfXml(RdfFormatUtil.format(rdfModel = jsonLDModel, rdfFormat = RdfXml))
+      assertTrue(
+        checkModelForRdfTypeBook(jsonLDModel),
+        checkModelForRdfTypeBook(outputModel),
+        jsonLDModel == expectedModel,
+        outputModel == expectedModel,
+      )
     },
     test("parse RDF in TriG format") {
       val graphIri  = "http://example.org/data#"
@@ -186,19 +157,12 @@ class RdfFormatUtilSpec extends ZIOSpecDefault {
       assertTrue(checkModelForRdfTypeBook(rdfModel = quadsModel, context = Some(graphIri)))
     },
     test("parse RDF in JSON-LD format, producing a JsonLDDocument, then format it as JSON-LD again") {
-      val inputTurtle: String =
-        FileUtil.readTextFile(
-          Paths.get("test_data/generated_test_data/resourcesR2RV2/BookReiseInsHeiligeLand.jsonld"),
-        )
-      val inputJsonLDDocument: JsonLDDocument =
-        parseToJsonLDDocument(inputTurtle, JsonLD)
-      val ok1 = checkJsonLDDocumentForRdfTypeBook(inputJsonLDDocument)
-
-      val outputJsonLD: String                 = inputJsonLDDocument.toPrettyString()
-      val outputJsonLDDocument: JsonLDDocument =
-        parseToJsonLDDocument(outputJsonLD, JsonLD)
-      val ok2 = checkJsonLDDocumentForRdfTypeBook(outputJsonLDDocument)
-      assertTrue(ok1, ok2, inputJsonLDDocument == outputJsonLDDocument)
+      val outputJsonLDDocument: JsonLDDocument = JsonLDUtil.parseJsonLD(jsonLDDocument.toPrettyString())
+      assertTrue(
+        checkJsonLDDocumentForRdfTypeBook(jsonLDDocument),
+        checkJsonLDDocumentForRdfTypeBook(outputJsonLDDocument),
+        jsonLDDocument == outputJsonLDDocument,
+      )
     },
     test("use prefixes and custom datatypes") {
       val inputJsonLD: String =

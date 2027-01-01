@@ -22,7 +22,7 @@ object IsEntityUsedQuery {
                |
                |ASK
                |WHERE {
-               |  ?s ?p ${Iri.unsafeFrom(entityIri.value)} .
+               |  ?s ?p $entityIri .
                |  ${sparql"FILTER(!(?p = rdf:subject || ?p = rdf:object))".when(ignoreRdfSubjectAndObject)}
                |}""".render,
     )

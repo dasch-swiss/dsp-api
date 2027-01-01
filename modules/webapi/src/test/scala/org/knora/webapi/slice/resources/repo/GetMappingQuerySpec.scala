@@ -10,6 +10,7 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.slice.common.StandoffMappingIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GetMappingQuerySpec extends ZIOSpecDefault {
@@ -20,7 +21,7 @@ class GetMappingQuerySpec extends ZIOSpecDefault {
     parsed.toString
   }
 
-  private val testMappingIri = "http://rdfh.ch/standoff/mappings/StandardMapping"
+  private val testMappingIri = StandoffMappingIri.unsafeFrom("http://rdfh.ch/standoff/mappings/StandardMapping")
 
   override def spec: Spec[TestEnvironment, Any] = suite("GetMappingQuerySpec")(
     test("should produce correct CONSTRUCT query for a mapping IRI") {
@@ -72,7 +73,7 @@ class GetMappingQuerySpec extends ZIOSpecDefault {
       )
     },
     test("should produce correct CONSTRUCT query for a different mapping IRI") {
-      val differentMappingIri = "http://rdfh.ch/projects/0001/mappings/CustomMapping"
+      val differentMappingIri = StandoffMappingIri.unsafeFrom("http://rdfh.ch/projects/0001/mappings/CustomMapping")
       val actual              = GetMappingQuery.build(differentMappingIri).sparql
       assertTrue(
         canonical(actual) == canonical(

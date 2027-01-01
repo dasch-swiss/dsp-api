@@ -127,6 +127,8 @@ Three facts limit the design:
 - `getOntologyFromEntity` worked on any IRI, and callers filtered the result. With typed IRIs, an external IRI has no
   ontology, and most of these filters go away. `GravsearchQueryChecker` needs the namespace of external IRIs, to refuse `rdf`,
   `rdfs` and `owl` in a CONSTRUCT clause.
+- A definition IRI, an external IRI and a data IRI can stand in a `sparql"..."` query as they are, because their validation refuses
+  what would end an IRI in SPARQL. An `ApiIri` cannot, so putting one into a query by mistake does not compile (point 7).
 - Callers that take the schema from an IRI must pass it separately.
 - Migrating the ontology code, and the resource and graph messages, is a restructuring (point 4), not an exchange of types.
 - `CONTEXT.md` says that the written form of a definition IRI varies, not the IRI itself, and lists individuals. The phases in

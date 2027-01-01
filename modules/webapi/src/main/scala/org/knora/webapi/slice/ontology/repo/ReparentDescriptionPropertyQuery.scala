@@ -22,8 +22,7 @@ object ReparentDescriptionPropertyQuery {
 
   def build(propertyIri: PropertyIri, lastModificationDate: Instant): UIO[Update] =
     Clock.instant.map { now =>
-      val ontology     = Iri.unsafeFrom(propertyIri.ontologyIri.value)
-      val property     = Iri.unsafeFrom(propertyIri.value)
+      val ontology     = propertyIri.ontologyIri
       val previousDate = Literal.dateTime(lastModificationDate)
       val currentDate  = Literal.dateTime(now)
 
@@ -36,15 +35,15 @@ object ReparentDescriptionPropertyQuery {
                  |DELETE {
                  |  GRAPH $ontology {
                  |    $ontology knora-base:lastModificationDate $previousDate .
-                 |    $property rdfs:subPropertyOf knora-base:hasValue .
-                 |    $property salsah-gui:guiElement ?oldGuiElement .
-                 |    $property salsah-gui:guiAttribute ?oldGuiAttribute .
+                 |    $propertyIri rdfs:subPropertyOf knora-base:hasValue .
+                 |    $propertyIri salsah-gui:guiElement ?oldGuiElement .
+                 |    $propertyIri salsah-gui:guiAttribute ?oldGuiAttribute .
                  |  }
                  |}
                  |INSERT {
                  |  GRAPH $ontology {
                  |    $ontology knora-base:lastModificationDate $currentDate .
-                 |    $property rdfs:subPropertyOf knora-base:hasDescription ;
+                 |    $propertyIri rdfs:subPropertyOf knora-base:hasDescription ;
                  |      salsah-gui:guiElement salsah-gui:Richtext .
                  |  }
                  |}
@@ -52,9 +51,9 @@ object ReparentDescriptionPropertyQuery {
                  |  GRAPH $ontology {
                  |    $ontology a owl:Ontology ;
                  |      knora-base:lastModificationDate $previousDate .
-                 |    FILTER EXISTS { $property a ?propertyType }
-                 |    OPTIONAL { $property salsah-gui:guiElement ?oldGuiElement . }
-                 |    OPTIONAL { $property salsah-gui:guiAttribute ?oldGuiAttribute . }
+                 |    FILTER EXISTS { $propertyIri a ?propertyType }
+                 |    OPTIONAL { $propertyIri salsah-gui:guiElement ?oldGuiElement . }
+                 |    OPTIONAL { $propertyIri salsah-gui:guiAttribute ?oldGuiAttribute . }
                  |  }
                  |}""".render,
       )

@@ -25,8 +25,6 @@ object ReplaceClassCardinalitiesQuery {
     lastModificationDate: Instant,
     currentTime: Instant,
   ): Update = {
-    val ontology     = Iri.unsafeFrom(ontologyIri.value)
-    val clazz        = Iri.unsafeFrom(classIri.value)
     val previousDate = Literal.dateTime(lastModificationDate)
     val currentDate  = Literal.dateTime(currentTime)
 
@@ -42,18 +40,18 @@ object ReplaceClassCardinalitiesQuery {
                |PREFIX salsah-gui: <http://www.knora.org/ontology/salsah-gui#>
                |
                |DELETE {
-               |  GRAPH $ontology {
-               |    $clazz rdfs:subClassOf ?restriction .
+               |  GRAPH $ontologyIri {
+               |    $classIri rdfs:subClassOf ?restriction .
                |    ?restriction ?restrictionPred ?restrictionObj .
                |  }
                |}
                |WHERE {
-               |  GRAPH $ontology {
-               |    $ontology a owl:Ontology ;
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri a owl:Ontology ;
                |      knora-base:lastModificationDate $previousDate .
-               |    $clazz a owl:Class .
+               |    $classIri a owl:Class .
                |    OPTIONAL {
-               |      $clazz rdfs:subClassOf ?restriction .
+               |      $classIri rdfs:subClassOf ?restriction .
                |      ?restriction a owl:Restriction ;
                |        ?restrictionPred ?restrictionObj .
                |      FILTER ( isBlank(?restriction) )
@@ -68,21 +66,21 @@ object ReplaceClassCardinalitiesQuery {
                |PREFIX salsah-gui: <http://www.knora.org/ontology/salsah-gui#>
                |
                |DELETE {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $previousDate .
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $previousDate .
                |  }
                |}
                |INSERT {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $currentDate .
-               |    ${cardinalityTriples(clazz, newCardinalities)}
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $currentDate .
+               |    ${cardinalityTriples(classIri, newCardinalities)}
                |  }
                |}
                |WHERE {
-               |  GRAPH $ontology {
-               |    $ontology a owl:Ontology ;
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri a owl:Ontology ;
                |      knora-base:lastModificationDate $previousDate .
-               |    $clazz a owl:Class .
+               |    $classIri a owl:Class .
                |  }
                |}""".render,
     )

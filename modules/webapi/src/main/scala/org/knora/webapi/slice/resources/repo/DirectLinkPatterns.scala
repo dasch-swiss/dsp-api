@@ -9,13 +9,13 @@ import org.knora.sparqlbuilder.*
 
 object DirectLinkPatterns {
 
-  def directLinkOf(linkValue: Iri | Variable, target: Iri | Variable): Fragment =
+  def directLinkOf(linkValue: ValidIri | Variable, target: ValidIri | Variable): Fragment =
     sparql"""|$linkValue rdf:predicate ?linkProp .
              |?linkSource ?linkValueProp $linkValue ;
              |  ?directLinkProp $target .
              |FILTER(?directLinkProp = ?linkProp || STR(?linkValueProp) = CONCAT(STR(?directLinkProp), "Value"))"""
 
-  def otherCurrentLinkValue(linkValue: Iri | Variable, target: Iri | Variable): Fragment =
+  def otherCurrentLinkValue(linkValue: ValidIri | Variable, target: ValidIri | Variable): Fragment =
     sparql"""|?linkSource ?otherLinkValueProp ?otherLinkValue .
              |?otherLinkValue rdf:object $target ;
              |  rdf:predicate ?otherLinkProp ;

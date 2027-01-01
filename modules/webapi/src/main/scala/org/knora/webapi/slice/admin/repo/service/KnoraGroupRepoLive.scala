@@ -62,7 +62,7 @@ final case class KnoraGroupRepoLive(
       .map(_.orElse(KnoraGroupRepo.builtIn.findOneBy(_.groupName == name)))
 
   override def findByProjectIri(projectIri: ProjectIri): Task[Chunk[KnoraGroup]] =
-    findAllByPattern(sparql"$s knora-admin:belongsToProject ${Iri.unsafeFrom(projectIri.value)} .")
+    findAllByPattern(sparql"$s knora-admin:belongsToProject $projectIri .")
 }
 
 object KnoraGroupRepoLive {
@@ -92,16 +92,14 @@ object KnoraGroupRepoLive {
       )
 
     override def toTriples(group: KnoraGroup): Fragment = {
-      val id = Iri.unsafeFrom(group.id.value)
+      val id = group.id
       sparql"""|$id a knora-admin:UserGroup ;
                |  knora-admin:groupName ${Literal.string(group.groupName.value)} .
                |${group.groupDescriptions.value
           .map(d => sparql"$id knora-admin:groupDescriptions ${toLiteral(d)} .")
           .joinLines}
                |$id knora-admin:status ${Literal.bool(group.status.value)} .
-               |${group.belongsToProject.whenSome(p =>
-          sparql"$id knora-admin:belongsToProject ${Iri.unsafeFrom(p.value)} .",
-        )}
+               |${group.belongsToProject.whenSome(p => sparql"$id knora-admin:belongsToProject $p .")}
                |$id knora-admin:hasSelfJoinEnabled ${Literal.bool(group.hasSelfJoinEnabled.value)} ."""
     }
   }

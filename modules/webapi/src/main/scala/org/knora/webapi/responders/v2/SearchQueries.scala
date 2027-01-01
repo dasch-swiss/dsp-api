@@ -75,7 +75,7 @@ object SearchQueries {
                |    ${labelLookupClause(luceneQuery, dataGraphs)}
                |    ?resource knora-base:creationDate ?resourceCreationDate .
                |    ${limitToResourceClass.whenSome(cls => sparql"""|?resource a ?resourceClass .
-                     |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.value)} .""")}
+                     |?resourceClass rdfs:subClassOf* $cls .""")}
                |    FILTER NOT EXISTS { ?resource knora-base:isDeleted true . }
                |}""".render,
     )
@@ -123,7 +123,7 @@ object SearchQueries {
                |            ${labelLookupClause(luceneQuery, dataGraphs)}
                |            ?resource rdfs:label ?label .
                |            ${limitToResourceClass.whenSome(cls => sparql"""|?resource a ?resourceClass .
-                     |?resourceClass rdfs:subClassOf* ${Iri.unsafeFrom(cls.value)} .""")}
+                     |?resourceClass rdfs:subClassOf* $cls .""")}
                |            FILTER NOT EXISTS { ?resource knora-base:isDeleted true . }
                |        }
                |        ORDER BY ?resource

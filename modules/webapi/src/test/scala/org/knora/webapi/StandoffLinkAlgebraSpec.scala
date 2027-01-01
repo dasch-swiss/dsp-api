@@ -27,6 +27,7 @@ import scala.jdk.CollectionConverters.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.util.search.gravsearch.mainquery.GravsearchMainQueryGenerator
+import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.resources.repo.GetResourcePropertiesAndValuesQuery
 import org.knora.webapi.slice.resources.repo.SearchResultResourcesQuery
 import org.knora.webapi.slice.search.TestQueryIris.toDataIri
@@ -99,7 +100,7 @@ class StandoffLinkAlgebraSpec extends ZIOSpecDefault {
   private val getResourcePropertiesAndValues: String =
     GetResourcePropertiesAndValuesQuery
       .build(
-        resourceIris = Seq("http://rdfh.ch/0001/resource1"),
+        resourceIris = Seq(ResourceIri.unsafeFrom("http://rdfh.ch/0001/resource1")),
         preview = false,
         withDeleted = false,
         standoff = StandoffSelection.OnlyWithoutStoredXml,
@@ -109,7 +110,7 @@ class StandoffLinkAlgebraSpec extends ZIOSpecDefault {
   private val versionedResourcePropertiesAndValues: String =
     GetResourcePropertiesAndValuesQuery
       .build(
-        resourceIris = Seq("http://rdfh.ch/0001/resource1"),
+        resourceIris = Seq(ResourceIri.unsafeFrom("http://rdfh.ch/0001/resource1")),
         preview = false,
         withDeleted = false,
         standoff = StandoffSelection.OnlyWithoutStoredXml,

@@ -20,7 +20,6 @@ object EraseResourceQuery {
    */
   def build(project: Project, resourceIri: ResourceIri): Update = {
     val graph = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-    val res   = Iri.unsafeFrom(resourceIri.value)
     Update(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -28,24 +27,24 @@ object EraseResourceQuery {
                |
                |DELETE {
                |  GRAPH $graph {
-               |    $res ?resourcePred ?resourceObj .
+               |    $resourceIri ?resourcePred ?resourceObj .
                |    ?value ?valuePred ?valueObj .
                |    ?standoff ?standoffPred ?standoffObj .
-               |    ${RemoveLinksToResourceQuery.deletedTriples(res)}
+               |    ${RemoveLinksToResourceQuery.deletedTriples(resourceIri)}
                |  }
                |}
                |WHERE {
                |  GRAPH $graph {
-               |    $res a ?resourceClass .
+               |    $resourceIri a ?resourceClass .
                |  }
                |  ?resourceClass rdfs:subClassOf* knora-base:Resource .
                |  {
                |    GRAPH $graph {
-               |      $res ?resourcePred ?resourceObj .
+               |      $resourceIri ?resourcePred ?resourceObj .
                |    }
                |  } UNION {
                |    GRAPH $graph {
-               |      $res ?valueProp ?currentValue .
+               |      $resourceIri ?valueProp ?currentValue .
                |      ?currentValue a ?currentValueClass .
                |      ?currentValue knora-base:previousValue* ?value .
                |      ?value ?valuePred ?valueObj .
@@ -53,14 +52,14 @@ object EraseResourceQuery {
                |    ?currentValueClass rdfs:subClassOf* knora-base:Value .
                |  } UNION {
                |    GRAPH $graph {
-               |      $res ?valueProp ?currentTextValue .
+               |      $resourceIri ?valueProp ?currentTextValue .
                |      ?currentTextValue a knora-base:TextValue ;
                |        knora-base:previousValue* ?textValue .
                |      ?textValue knora-base:valueHasStandoff ?standoff .
                |      ?standoff ?standoffPred ?standoffObj .
                |    }
                |  } UNION
-               |  ${RemoveLinksToResourceQuery.matchedTriples(graph, res)}
+               |  ${RemoveLinksToResourceQuery.matchedTriples(graph, resourceIri)}
                |}""".render,
     )
   }

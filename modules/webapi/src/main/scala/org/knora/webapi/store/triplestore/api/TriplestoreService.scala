@@ -11,7 +11,7 @@ import zio.stream.ZStream
 
 import java.util.Arrays
 
-import org.knora.sparqlbuilder.Iri
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.sparqlbuilder.sparql
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.rdf.QuadFormat
@@ -31,7 +31,7 @@ import org.knora.webapi.store.triplestore.errors.TriplestoreResponseException
 
 trait TriplestoreService {
 
-  def isIriInObjectPosition(iri: Iri): Task[Boolean] =
+  def isIriInObjectPosition(iri: ValidIri): Task[Boolean] =
     query(Ask(sparql"ASK WHERE { ?s ?p $iri . }".render))
 
   /**

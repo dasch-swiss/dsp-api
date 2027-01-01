@@ -93,15 +93,13 @@ object ChangeLinkTargetQuery {
            )
     } yield {
       val dataGraph         = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-      val linkSource        = Iri.unsafeFrom(linkSourceIri.value)
-      val linkProperty      = Iri.unsafeFrom(linkUpdateForCurrentLink.linkPropertyIri.value)
+      val linkProperty      = linkUpdateForCurrentLink.linkPropertyIri
       val linkValueProperty =
-        Iri.unsafeFrom(linkUpdateForCurrentLink.linkPropertyIri.toLinkValueProperty.value)
+        linkUpdateForCurrentLink.linkPropertyIri.toLinkValueProperty
       val linkTargetForCurrentLink   = Iri.unsafeFrom(linkUpdateForCurrentLink.linkTargetIri)
       val linkTargetForNewLink       = Iri.unsafeFrom(linkUpdateForNewLink.linkTargetIri)
-      val newLinkValueForCurrentLink = Iri.unsafeFrom(linkUpdateForCurrentLink.newLinkValueIri.value)
-      val newLinkValueForNewLink     = Iri.unsafeFrom(linkUpdateForNewLink.newLinkValueIri.value)
-      val deletedByUser              = Iri.unsafeFrom(requestingUser.value)
+      val newLinkValueForCurrentLink = linkUpdateForCurrentLink.newLinkValueIri
+      val newLinkValueForNewLink     = linkUpdateForNewLink.newLinkValueIri
       val creatorOfCurrentLinkValue  = Iri.unsafeFrom(linkUpdateForCurrentLink.newLinkValueCreator)
       val creatorOfNewLinkValue      = Iri.unsafeFrom(linkUpdateForNewLink.newLinkValueCreator)
       val currentTimeLiteral         = Literal.dateTime(currentTime)
@@ -124,11 +122,11 @@ object ChangeLinkTargetQuery {
                  |DELETE {
                  |  GRAPH $dataGraph {
                  |    # Delete the link source's last modification date so we can update it
-                 |    $linkSource knora-base:lastModificationDate ?linkSourceLastModificationDate .
+                 |    $linkSourceIri knora-base:lastModificationDate ?linkSourceLastModificationDate .
                  |    # Delete the current direct link
-                 |    $linkSource $linkProperty $linkTargetForCurrentLink .
+                 |    $linkSourceIri $linkProperty $linkTargetForCurrentLink .
                  |    # Detach the current LinkValue from the link source
-                 |    $linkSource $linkValueProperty ?currentLinkValueForCurrentLink .
+                 |    $linkSourceIri $linkValueProperty ?currentLinkValueForCurrentLink .
                  |    # Delete the UUID and the permissions from the current version of the link value
                  |    ?currentLinkValueForCurrentLink knora-base:valueHasUUID ?currentLinkUUID .
                  |    ?currentLinkValueForCurrentLink knora-base:hasPermissions ?currentLinkPermissions .
@@ -138,7 +136,7 @@ object ChangeLinkTargetQuery {
                  |  GRAPH $dataGraph {
                  |    # Insert a new version of the current LinkValue, marked as deleted
                  |    $newLinkValueForCurrentLink a knora-base:LinkValue .
-                 |    $newLinkValueForCurrentLink rdf:subject $linkSource .
+                 |    $newLinkValueForCurrentLink rdf:subject $linkSourceIri .
                  |    $newLinkValueForCurrentLink rdf:predicate $linkProperty .
                  |    $newLinkValueForCurrentLink rdf:object $linkTargetForCurrentLink .
                  |    $newLinkValueForCurrentLink knora-base:valueHasString $currentLinkTargetString .
@@ -147,16 +145,16 @@ object ChangeLinkTargetQuery {
                  |    $newLinkValueForCurrentLink knora-base:previousValue ?currentLinkValueForCurrentLink .
                  |    $newLinkValueForCurrentLink knora-base:valueHasUUID ?currentLinkUUID .
                  |    $newLinkValueForCurrentLink knora-base:deleteDate $currentTimeLiteral .
-                 |    $newLinkValueForCurrentLink knora-base:deletedBy $deletedByUser .
+                 |    $newLinkValueForCurrentLink knora-base:deletedBy $requestingUser .
                  |    $newLinkValueForCurrentLink knora-base:isDeleted true .
                  |    $newLinkValueForCurrentLink knora-base:attachedToUser $creatorOfCurrentLinkValue .
                  |    $newLinkValueForCurrentLink knora-base:hasPermissions $currentLinkPermissions .
-                 |    $linkSource $linkValueProperty $newLinkValueForCurrentLink .
+                 |    $linkSourceIri $linkValueProperty $newLinkValueForCurrentLink .
                  |    # Insert the new direct link
-                 |    $linkSource $linkProperty $linkTargetForNewLink .
+                 |    $linkSourceIri $linkProperty $linkTargetForNewLink .
                  |    # Insert a LinkValue describing the new link
                  |    $newLinkValueForNewLink a knora-base:LinkValue .
-                 |    $newLinkValueForNewLink rdf:subject $linkSource .
+                 |    $newLinkValueForNewLink rdf:subject $linkSourceIri .
                  |    $newLinkValueForNewLink rdf:predicate $linkProperty .
                  |    $newLinkValueForNewLink rdf:object $linkTargetForNewLink .
                  |    $newLinkValueForNewLink knora-base:valueHasString $newLinkTargetString .
@@ -171,22 +169,22 @@ object ChangeLinkTargetQuery {
                  |    $newLinkValueForNewLink knora-base:attachedToUser $creatorOfNewLinkValue .
                  |    $newLinkValueForNewLink knora-base:hasPermissions $newLinkPermissions .
                  |    # Attach the new LinkValue to its containing resource
-                 |    $linkSource $linkValueProperty $newLinkValueForNewLink .
+                 |    $linkSourceIri $linkValueProperty $newLinkValueForNewLink .
                  |    # Update the link source's last modification date
-                 |    $linkSource knora-base:lastModificationDate $currentTimeLiteral .
+                 |    $linkSourceIri knora-base:lastModificationDate $currentTimeLiteral .
                  |  }
                  |}
                  |WHERE {
                  |  # Check that the link source is a knora-base:Resource and is not deleted
-                 |  $linkSource a ?linkSourceClass .
+                 |  $linkSourceIri a ?linkSourceClass .
                  |  ?linkSourceClass rdfs:subClassOf* knora-base:Resource .
-                 |  $linkSource knora-base:isDeleted false .
+                 |  $linkSourceIri knora-base:isDeleted false .
                  |  # Make sure the current direct link exists
-                 |  $linkSource $linkProperty $linkTargetForCurrentLink .
+                 |  $linkSourceIri $linkProperty $linkTargetForCurrentLink .
                  |  # Make sure a LinkValue exists for the current link with the correct reference count
-                 |  $linkSource $linkValueProperty ?currentLinkValueForCurrentLink .
+                 |  $linkSourceIri $linkValueProperty ?currentLinkValueForCurrentLink .
                  |  ?currentLinkValueForCurrentLink a knora-base:LinkValue ;
-                 |    rdf:subject $linkSource ;
+                 |    rdf:subject $linkSourceIri ;
                  |    rdf:predicate $linkProperty ;
                  |    rdf:object $linkTargetForCurrentLink ;
                  |    knora-base:valueHasRefCount $currentRefCount ;
@@ -196,12 +194,12 @@ object ChangeLinkTargetQuery {
                  |  # Get the order from the current link value, if it has one
                  |  OPTIONAL { ?currentLinkValueForCurrentLink knora-base:valueHasOrder ?order . }
                  |  # Do nothing if a direct link already exists to the new target
-                 |  FILTER NOT EXISTS { $linkSource $linkProperty $linkTargetForNewLink . }
+                 |  FILTER NOT EXISTS { $linkSourceIri $linkProperty $linkTargetForNewLink . }
                  |  # Do nothing if an active LinkValue already exists for the new target
                  |  FILTER NOT EXISTS {
-                 |    $linkSource $linkValueProperty ?currentLinkValueForNewLink .
+                 |    $linkSourceIri $linkValueProperty ?currentLinkValueForNewLink .
                  |    ?currentLinkValueForNewLink a knora-base:LinkValue ;
-                 |      rdf:subject $linkSource ;
+                 |      rdf:subject $linkSourceIri ;
                  |      rdf:predicate $linkProperty ;
                  |      rdf:object $linkTargetForNewLink ;
                  |      knora-base:isDeleted false .
@@ -214,7 +212,7 @@ object ChangeLinkTargetQuery {
                  |  $linkProperty knora-base:objectClassConstraint ?expectedTargetClass .
                  |  ?linkTargetClass rdfs:subClassOf* ?expectedTargetClass .
                  |  # Get the link source's last modification date, if it has one, so we can update it
-                 |  OPTIONAL { $linkSource knora-base:lastModificationDate ?linkSourceLastModificationDate . }
+                 |  OPTIONAL { $linkSourceIri knora-base:lastModificationDate ?linkSourceLastModificationDate . }
                  |}""".render,
       )
 

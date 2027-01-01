@@ -16,6 +16,7 @@ import org.knora.webapi.*
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.common.NewStandoffMapping
+import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.TestCandidates
 import org.knora.webapi.slice.resources.repo.GetMappingQuery
@@ -88,7 +89,7 @@ class StandoffResponderV2Spec extends E2EZSpec {
           )
         expectedMappingIRI = f"${anythingProjectIri.value}/mappings/$mappingName"
         mappingFromDB     <- ZIO.serviceWithZIO[TriplestoreService](
-                           _.query(GetMappingQuery.build(response.mappingIri)),
+                           _.query(GetMappingQuery.build(StandoffMappingIri.unsafeFrom(response.mappingIri))),
                          )
       } yield assertTrue(
         mappingFromDB.statements.nonEmpty,

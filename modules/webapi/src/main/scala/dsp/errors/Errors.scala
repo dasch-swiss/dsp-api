@@ -218,14 +218,6 @@ object GravsearchException {
 case class InvalidJsonLDException(msg: String, cause: Throwable = null) extends RequestRejectedException(msg, cause)
 
 /**
- * An exception indication that the RDF submitted to the API v2 was invalid.
- *
- * @param msg   a description of the error.
- * @param cause the cause for the error
- */
-case class InvalidRdfException(msg: String, cause: Throwable = null) extends RequestRejectedException(msg, cause)
-
-/**
  * An exception indication that the validation of one or more values submitted to the API v2 failed.
  *
  * @param msg   a description of the error.

@@ -945,7 +945,7 @@ final class ResourcesResponderV2(
     // Get the start node.
     val query =
       GetGraphDataQuery.buildStartNodeOnly(
-        resourceIri.value,
+        resourceIri,
         appConfig.v2.graphRoute.maxGraphBreadth,
       )
 

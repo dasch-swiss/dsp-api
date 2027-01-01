@@ -10,16 +10,14 @@ import org.knora.webapi.slice.admin.domain.model.ListProperties.ListIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 
 object GetListNodeQuery {
-  def build(nodeIri: ListIri): Construct = {
-    val node = Iri.unsafeFrom(nodeIri.value)
+  def build(nodeIri: ListIri): Construct =
     Construct(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
-               |CONSTRUCT { $node ?p ?o . }
+               |CONSTRUCT { $nodeIri ?p ?o . }
                |WHERE {
-               |  $node a knora-base:ListNode ;
+               |  $nodeIri a knora-base:ListNode ;
                |        ?p ?o .
                |}""".render,
     )
-  }
 }

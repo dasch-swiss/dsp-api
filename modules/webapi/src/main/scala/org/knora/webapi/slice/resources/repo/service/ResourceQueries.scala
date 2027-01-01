@@ -22,19 +22,18 @@ private[service] object ResourceQueries {
    * `knora-base:Value` subclass. The subject is additionally constrained to be a resource so that
    * the query returns nothing for an IRI that is not one.
    */
-  def findValues(resourceIri: ResourceIri): Construct = {
-    val resource = Iri.unsafeFrom(resourceIri.value)
+  def findValues(resourceIri: ResourceIri): Construct =
     Construct(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
                |CONSTRUCT {
-               |  $resource ?valueProperty ?value .
+               |  $resourceIri ?valueProperty ?value .
                |}
                |WHERE {
-               |  $resource ?valueProperty ?value .
+               |  $resourceIri ?valueProperty ?value .
                |  {
-               |    $resource a ?resourceClass .
+               |    $resourceIri a ?resourceClass .
                |    ?resourceClass rdfs:subClassOf knora-base:Resource .
                |  }
                |  {
@@ -43,25 +42,23 @@ private[service] object ResourceQueries {
                |  }
                |}""".render,
     )
-  }
 
   /**
    * Construct every resource the resource links to directly: same shape as [[findValues]], but the
    * object is an instance of a `knora-base:Resource` subclass rather than of a value class.
    */
-  def findLinks(resourceIri: ResourceIri): Construct = {
-    val resource = Iri.unsafeFrom(resourceIri.value)
+  def findLinks(resourceIri: ResourceIri): Construct =
     Construct(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
                |CONSTRUCT {
-               |  $resource ?valueProperty ?value .
+               |  $resourceIri ?valueProperty ?value .
                |}
                |WHERE {
-               |  $resource ?valueProperty ?value .
+               |  $resourceIri ?valueProperty ?value .
                |  {
-               |    $resource a ?resourceClass .
+               |    $resourceIri a ?resourceClass .
                |    ?resourceClass rdfs:subClassOf knora-base:Resource .
                |  }
                |  {
@@ -70,14 +67,12 @@ private[service] object ResourceQueries {
                |  }
                |}""".render,
     )
-  }
 
   /**
    * Select the resource's metadata. `SELECT *` is deliberate: the variable names bound here are the
    * ones `ResourcesRepoLive.mapToResource` reads out of the result row by name.
    */
-  def findById(resourceIri: ResourceIri): Select = {
-    val resource = Iri.unsafeFrom(resourceIri.value)
+  def findById(resourceIri: ResourceIri): Select =
     Select(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -85,36 +80,34 @@ private[service] object ResourceQueries {
                |SELECT *
                |WHERE {
                |  {
-               |    $resource a ?clazz ;
+               |    $resourceIri a ?clazz ;
                |      rdfs:label ?label ;
                |      knora-base:isDeleted ?isDeleted ;
                |      knora-base:attachedToUser ?attachedToUser ;
                |      knora-base:attachedToProject ?attachedToProject ;
                |      knora-base:creationDate ?creationDate ;
                |      knora-base:hasPermissions ?hasPermissions .
-               |    OPTIONAL { $resource knora-base:lastModificationDate ?lastModificationDate . }
-               |    OPTIONAL { $resource knora-base:hasStandoffLinkTo ?hasStandoffLinkTo . }
-               |    OPTIONAL { $resource knora-base:hasStandoffLinkToValue ?hasStandoffLinkToValue . }
-               |    OPTIONAL { $resource knora-base:deleteDate ?deleteDate . }
-               |    OPTIONAL { $resource knora-base:deleteComment ?deleteComment . }
-               |    OPTIONAL { $resource knora-base:deletedBy ?deletedBy . }
+               |    OPTIONAL { $resourceIri knora-base:lastModificationDate ?lastModificationDate . }
+               |    OPTIONAL { $resourceIri knora-base:hasStandoffLinkTo ?hasStandoffLinkTo . }
+               |    OPTIONAL { $resourceIri knora-base:hasStandoffLinkToValue ?hasStandoffLinkToValue . }
+               |    OPTIONAL { $resourceIri knora-base:deleteDate ?deleteDate . }
+               |    OPTIONAL { $resourceIri knora-base:deleteComment ?deleteComment . }
+               |    OPTIONAL { $resourceIri knora-base:deletedBy ?deletedBy . }
                |  }
                |  ?clazz rdfs:subClassOf knora-base:Resource .
                |}""".render,
     )
-  }
 
   /** Count the project's undeleted instances of a single resource class, bound to `?count`. */
   def countByResourceClass(classIri: ClassIri, projectDataGraph: InternalIri): Select = {
     val graph = Iri.unsafeFrom(projectDataGraph.value)
-    val clazz = Iri.unsafeFrom(classIri.value)
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
                |SELECT (COUNT(?s) AS ?count)
                |WHERE {
                |  GRAPH $graph {
-               |    ?s a $clazz .
+               |    ?s a $classIri .
                |    FILTER NOT EXISTS { ?s knora-base:isDeleted true . }
                |  }
                |}""".render,

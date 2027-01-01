@@ -25,8 +25,6 @@ object AddCardinalitiesToClassQuery {
     lastModificationDate: Instant,
     currentTime: Instant,
   ): Update = {
-    val ontology     = Iri.unsafeFrom(ontologyIri.value)
-    val classRdfIri  = Iri.unsafeFrom(classIri.value)
     val previousDate = Literal.dateTime(lastModificationDate)
     val currentDate  = Literal.dateTime(currentTime)
 
@@ -39,21 +37,21 @@ object AddCardinalitiesToClassQuery {
                |PREFIX salsah-gui: <http://www.knora.org/ontology/salsah-gui#>
                |
                |DELETE {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $previousDate .
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $previousDate .
                |  }
                |}
                |INSERT {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $currentDate .
-               |    ${cardinalityTriples(classRdfIri, cardinalitiesToAdd)}
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $currentDate .
+               |    ${cardinalityTriples(classIri, cardinalitiesToAdd)}
                |  }
                |}
                |WHERE {
-               |  GRAPH $ontology {
-               |    $ontology a owl:Ontology ;
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri a owl:Ontology ;
                |      knora-base:lastModificationDate $previousDate .
-               |    $classRdfIri a owl:Class .
+               |    $classIri a owl:Class .
                |  }
                |}""".render,
     )

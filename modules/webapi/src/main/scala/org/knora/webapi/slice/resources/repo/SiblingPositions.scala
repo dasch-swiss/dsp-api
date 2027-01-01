@@ -9,7 +9,7 @@ import org.knora.sparqlbuilder.*
 
 private[repo] object SiblingPositions {
 
-  def shift(graph: Iri, parent: Iri, from: Int, to: Option[Int], by: Int): Fragment =
+  def shift(graph: Iri, parent: ValidIri, from: Int, to: Option[Int], by: Int): Fragment =
     sparql"""|WITH $graph
              |DELETE {
              |  ?sibling knora-base:listNodePosition ?position .

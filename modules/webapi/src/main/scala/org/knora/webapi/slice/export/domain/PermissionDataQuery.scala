@@ -14,14 +14,13 @@ object PermissionDataQuery {
 
   def build(project: ProjectIri): Construct = {
     val permissionsGraph = Iri.unsafeFrom(permissionsDataNamedGraph.value)
-    val projectIri       = Iri.unsafeFrom(project.value)
     Construct(
       sparql"""|PREFIX knora-admin: <http://www.knora.org/ontology/knora-admin#>
                |
                |CONSTRUCT { ?s ?p ?o . }
                |WHERE {
                |  GRAPH $permissionsGraph {
-               |    ?s knora-admin:forProject $projectIri ;
+               |    ?s knora-admin:forProject $project ;
                |      ?p ?o .
                |  }
                |}""".render,

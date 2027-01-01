@@ -15,18 +15,17 @@ object DeleteListNodeCommentsQuery {
 
   def build(nodeIri: ListIri, project: KnoraProject): Update = {
     val graph = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-    val node  = Iri.unsafeFrom(nodeIri.value)
     Update(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                |
                |DELETE {
                |  GRAPH $graph {
-               |    $node rdfs:comment ?comments .
+               |    $nodeIri rdfs:comment ?comments .
                |  }
                |}
                |WHERE {
                |  GRAPH $graph {
-               |    $node rdfs:comment ?comments .
+               |    $nodeIri rdfs:comment ?comments .
                |  }
                |}""".render,
     )

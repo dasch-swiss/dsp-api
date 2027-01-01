@@ -11,6 +11,7 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.slice.common.StandoffMappingElementIri
+import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.slice.resources.repo.model.MappingElement
@@ -27,7 +28,7 @@ class CreateNewMappingQuerySpec extends ZIOSpecDefault {
   }
 
   private val dataNamedGraph = "http://www.knora.org/data/0001/anything"
-  private val mappingIri     = "http://rdfh.ch/projects/0001/mappings/testMapping"
+  private val mappingIri     = StandoffMappingIri.unsafeFrom("http://rdfh.ch/projects/0001/mappings/testMapping")
   private val label          = "Test Mapping"
 
   private val simpleElement = MappingElement(
@@ -76,7 +77,7 @@ class CreateNewMappingQuerySpec extends ZIOSpecDefault {
       val actual = CreateNewMappingQuery
         .build(
           dataNamedGraph = dataNamedGraph,
-          mappingIri = mappingIri,
+          mapping = mappingIri,
           label = label,
           defaultXSLTransformation = None,
           mappingElements = Seq(simpleElement),
@@ -104,7 +105,7 @@ class CreateNewMappingQuerySpec extends ZIOSpecDefault {
       val actual = CreateNewMappingQuery
         .build(
           dataNamedGraph = dataNamedGraph,
-          mappingIri = mappingIri,
+          mapping = mappingIri,
           label = label,
           defaultXSLTransformation = Some("http://rdfh.ch/projects/0001/xsl/testTransformation"),
           mappingElements = Seq(simpleElement, elementWithAttributes),

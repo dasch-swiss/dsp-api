@@ -6,6 +6,7 @@
 package org.knora.webapi.slice.resources.repo
 
 import org.knora.sparqlbuilder.*
+import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
 
@@ -15,8 +16,8 @@ object ResourcesWithDirectDescriptionQuery {
    * Selects the resources of the given resource classes that have a non-deleted `knora-base:hasDescription`
    * value of their own.
    */
-  def build(dataGraph: Iri, resourceClasses: Seq[Iri]): Select = {
-    val classes = Fragment.join(resourceClasses.map(_.toFragment))
+  def build(dataGraph: Iri, resourceClasses: Seq[ClassIri]): Select = {
+    val classes = Fragment.join(resourceClasses.map(c => sparql"$c"))
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>

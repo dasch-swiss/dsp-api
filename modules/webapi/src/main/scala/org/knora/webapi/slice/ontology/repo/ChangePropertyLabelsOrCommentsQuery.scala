@@ -26,11 +26,9 @@ object ChangePropertyLabelsOrCommentsQuery {
     lastModificationDate: LastModificationDate,
   ): UIO[Update] =
     Clock.instant.map { now =>
-      val ontology = Iri.unsafeFrom(propertyIri.ontologyIri.value)
-      val property = Iri.unsafeFrom(propertyIri.value)
+      val ontology = propertyIri.ontologyIri
       // A link property's link value property carries the same labels/comments,
       // so its old values are replaced alongside the property's own.
-      val linkValueProp     = maybeLinkValuePropertyIri.map(iri => Iri.unsafeFrom(iri.value))
       val labelOrCommentIri = Iri.unsafeFrom(labelOrComment.toString) // rdfs:label or rdfs:comment
       val previousDate      = Literal.dateTime(lastModificationDate.value)
       val currentDate       = Literal.dateTime(now)
@@ -45,22 +43,26 @@ object ChangePropertyLabelsOrCommentsQuery {
                  |DELETE {
                  |  GRAPH $ontology {
                  |    $ontology knora-base:lastModificationDate $previousDate .
-                 |    $property $labelOrCommentIri ?oldValues .
-                 |    ${linkValueProp.whenSome(p => sparql"$p $labelOrCommentIri ?oldLinkValueValues .")}
+                 |    $propertyIri $labelOrCommentIri ?oldValues .
+                 |    ${maybeLinkValuePropertyIri.whenSome(p => sparql"$p $labelOrCommentIri ?oldLinkValueValues .")}
                  |  }
                  |}
                  |INSERT {
                  |  GRAPH $ontology {
                  |    $ontology knora-base:lastModificationDate $currentDate .
-                 |    ${newLiterals.map(l => sparql"$property $labelOrCommentIri $l .").joinLines}
-                 |    ${linkValueProp.whenSome(p => newLiterals.map(l => sparql"$p $labelOrCommentIri $l .").joinLines)}
+                 |    ${newLiterals.map(l => sparql"$propertyIri $labelOrCommentIri $l .").joinLines}
+                 |    ${maybeLinkValuePropertyIri.whenSome(p =>
+            newLiterals.map(l => sparql"$p $labelOrCommentIri $l .").joinLines,
+          )}
                  |  }
                  |}
                  |WHERE {
                  |  $ontology a owl:Ontology ;
                  |    knora-base:lastModificationDate $previousDate .
-                 |  OPTIONAL { $property $labelOrCommentIri ?oldValues . }
-                 |  ${linkValueProp.whenSome(p => sparql"OPTIONAL { $p $labelOrCommentIri ?oldLinkValueValues . }")}
+                 |  OPTIONAL { $propertyIri $labelOrCommentIri ?oldValues . }
+                 |  ${maybeLinkValuePropertyIri.whenSome(p =>
+            sparql"OPTIONAL { $p $labelOrCommentIri ?oldLinkValueValues . }",
+          )}
                  |}""".render,
       )
     }

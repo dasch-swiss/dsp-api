@@ -26,23 +26,20 @@ object CountPropertyUsedWithClassQuery {
    * @param classIri    the IRI of the class to check instances of
    * @return a Select query
    */
-  def build(propertyIri: PropertyIri, classIri: ClassIri): Select = {
-    val property = Iri.unsafeFrom(propertyIri.value)
-    val clazz    = Iri.unsafeFrom(classIri.value)
+  def build(propertyIri: PropertyIri, classIri: ClassIri): Select =
 
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
                |SELECT ?subject (COUNT(?object) AS ?count)
                |WHERE {
-               |  ?subject a $clazz .
+               |  ?subject a $classIri .
                |  MINUS { ?subject knora-base:isDeleted true . }
                |  OPTIONAL {
-               |    ?subject $property ?object .
+               |    ?subject $propertyIri ?object .
                |    MINUS { ?object knora-base:isDeleted true . }
                |  }
                |}
                |GROUP BY ?subject""".render,
     )
-  }
 }

@@ -57,12 +57,12 @@ final case class AdministrativePermissionRepoLive(
     projectIri: ProjectIri,
   ): Task[Option[AdministrativePermission]] =
     findOneByPattern(
-      sparql"""|$s knora-admin:forGroup ${Iri.unsafeFrom(groupIri.value)} ;
-               |  knora-admin:forProject ${Iri.unsafeFrom(projectIri.value)} .""",
+      sparql"""|$s knora-admin:forGroup $groupIri ;
+               |  knora-admin:forProject $projectIri .""",
     )
 
   override def findByProject(projectIri: ProjectIri): Task[Chunk[AdministrativePermission]] =
-    findAllByPattern(sparql"$s knora-admin:forProject ${Iri.unsafeFrom(projectIri.value)} .")
+    findAllByPattern(sparql"$s knora-admin:forProject $projectIri .")
 }
 
 object AdministrativePermissionRepoLive {
@@ -117,10 +117,10 @@ object AdministrativePermissionRepoLive {
         .map(_.flatten)
 
     override def toTriples(entity: AdministrativePermission): Fragment = {
-      val id = Iri.unsafeFrom(entity.id.value)
+      val id = entity.id
       sparql"""|$id a knora-admin:AdministrativePermission ;
-               |  knora-admin:forGroup ${Iri.unsafeFrom(entity.forGroup.value)} ;
-               |  knora-admin:forProject ${Iri.unsafeFrom(entity.forProject.value)} ;
+               |  knora-admin:forGroup ${entity.forGroup} ;
+               |  knora-admin:forProject ${entity.forProject} ;
                |  ${Iri.unsafeFrom(KnoraBase.HasPermissions)} ${Literal.string(
           toStringLiteral(entity.permissions),
         )} ."""

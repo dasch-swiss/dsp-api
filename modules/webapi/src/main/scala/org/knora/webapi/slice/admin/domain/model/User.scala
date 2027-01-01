@@ -17,6 +17,7 @@ import scala.util.matching.Regex
 
 import dsp.valueobjects.Iri
 import dsp.valueobjects.UuidUtil
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.webapi.messages.OntologyConstants.KnoraAdmin.KnoraAdminPrefixExpansion
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.messages.admin.responder.usersmessages.UserInformationType
@@ -151,7 +152,7 @@ object User {
   implicit val userCodec: JsonCodec[User] = DeriveJsonCodec.gen[User]
 }
 
-final case class UserIri private (value: String) extends StringValue
+final case class UserIri private (value: String) extends StringValue, ValidIri
 
 object UserIri extends StringValueCompanion[UserIri] {
 

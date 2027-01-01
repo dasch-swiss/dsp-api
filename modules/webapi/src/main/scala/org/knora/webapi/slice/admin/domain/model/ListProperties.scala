@@ -12,6 +12,7 @@ import zio.json.JsonCodec
 
 import dsp.valueobjects.Iri
 import dsp.valueobjects.UuidUtil
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.slice.api.admin.Codecs.TapirCodec
 import org.knora.webapi.slice.api.admin.Codecs.ZioJsonCodec
@@ -24,7 +25,7 @@ import org.knora.webapi.slice.common.WithFrom
 
 object ListProperties {
 
-  final case class ListIri private (value: String) extends StringValue
+  final case class ListIri private (value: String) extends StringValue, ValidIri
 
   object ListIri extends StringValueCompanion[ListIri] {
 

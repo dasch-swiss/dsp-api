@@ -17,16 +17,15 @@ object GetResourceValueVersionHistoryQuery {
     withDeletedResource: Boolean = false,
     maybeStartDate: Option[Instant] = None,
     maybeEndDate: Option[Instant] = None,
-  ): String = {
-    val resource = Iri.unsafeFrom(resourceIri.value)
+  ): String =
 
     sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
               |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
               |
               |SELECT DISTINCT ?versionDate ?author
               |WHERE {
-              |  $resource ?property ?currentValue .
-              |  ${sparql"$resource knora-base:isDeleted false .".unless(withDeletedResource)}
+              |  $resourceIri ?property ?currentValue .
+              |  ${sparql"$resourceIri knora-base:isDeleted false .".unless(withDeletedResource)}
               |  ?property rdfs:subPropertyOf* knora-base:hasValue .
               |  ?currentValue knora-base:previousValue* ?valueObject .
               |  {
@@ -42,12 +41,11 @@ object GetResourceValueVersionHistoryQuery {
               |    ?valueObject knora-base:deletedBy ?author .
               |  }
               |  ${sparql"""|UNION {
-                             |  $resource knora-base:deleteDate ?versionDate .
-                             |  $resource knora-base:attachedToUser ?author .
+                             |  $resourceIri knora-base:deleteDate ?versionDate .
+                             |  $resourceIri knora-base:attachedToUser ?author .
                              |}""".when(withDeletedResource)}
               |  ${maybeStartDate.whenSome(date => sparql"FILTER(?versionDate >= ${Literal.dateTime(date)})")}
               |  ${maybeEndDate.whenSome(date => sparql"FILTER(?versionDate < ${Literal.dateTime(date)})")}
               |}
               |ORDER BY DESC(?versionDate)""".render
-  }
 }

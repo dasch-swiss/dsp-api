@@ -249,11 +249,11 @@ class CachingEntityRepoSpec extends ZIOSpecDefault {
     cache(c => entities.map(_.id).map(id => c.cache.get(id).isEmpty).forall(b => b))
 }
 
-final case class TestId(value: String)                extends StringValue
+final case class TestId(value: String)                extends StringValue, ValidIri
 final case class TestEntity(id: TestId, name: String) extends EntityWithId[TestId]
 final case class TestMapper()                         extends RdfEntityMapper[TestEntity] {
   override def toTriples(entity: TestEntity): Fragment =
-    sparql"""|${Iri.unsafeFrom(entity.id.value)} a ${Iri.unsafeFrom(TestRepo.resourceClass)} ;
+    sparql"""|${entity.id} a ${Iri.unsafeFrom(TestRepo.resourceClass)} ;
              |  ${TestRepo.propertyIri} ${Literal.string(entity.name)} ."""
 
   override def toEntity(resource: RdfResource): IO[Errors.RdfError, TestEntity] =

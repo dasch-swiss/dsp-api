@@ -36,7 +36,6 @@ object InsertValueQueryBuilder {
   ): Update = {
     val valueType    = value.valueType.value
     val resource     = Iri.unsafeFrom(resourceIri.value)
-    val property     = Iri.unsafeFrom(propertyIri.value)
     val newValue     = Iri.unsafeFrom(newValueIri.value)
     val creator      = Iri.unsafeFrom(valueCreator.value)
     val created      = Literal.dateTime(creationDate)
@@ -53,7 +52,7 @@ object InsertValueQueryBuilder {
                |DELETE {
                |  GRAPH ?dataNamedGraph {
                |    ?resource knora-base:lastModificationDate ?resourceLastModificationDate .
-               |    ${sparql"""|?resource $property ?currentValue .
+               |    ${sparql"""|?resource $propertyIri ?currentValue .
                                |?currentValue knora-base:valueHasUUID ?currentValueUuid ;
                                |  knora-base:hasPermissions ?currentValuePermissions .""".when(currentValue.isDefined)}
                |    ${links.flatMap(deletedLinkTriples).joinLines}
@@ -62,7 +61,7 @@ object InsertValueQueryBuilder {
                |INSERT {
                |  GRAPH ?dataNamedGraph {
                |    ?resource knora-base:lastModificationDate $created .
-               |    $resource $property $newValue .
+               |    $resource $propertyIri $newValue .
                |    $newValue a ${Iri.unsafeFrom(valueType)} ;
                |      knora-base:isDeleted false ;
                |      knora-base:valueHasString ${Literal.string(value.valueHasString)} ;
@@ -103,7 +102,7 @@ object InsertValueQueryBuilder {
                |  ${(currentValue, valueHasOrder) match {
           case (Some(_), _)        => keepCurrentOrder
           case (None, Some(order)) => sparql"BIND(${Literal.int(order)} AS ?nextOrder)"
-          case (None, None)        => appendAfterHighestOrder(resource, property)
+          case (None, None)        => appendAfterHighestOrder(resource, propertyIri)
         }}
                |}""".render,
     )
@@ -113,7 +112,7 @@ object InsertValueQueryBuilder {
     sparql"""|OPTIONAL { ?currentValue knora-base:valueHasOrder ?existingOrder . }
              |BIND(IF(BOUND(?existingOrder), ?existingOrder, 0) AS ?nextOrder)"""
 
-  private def appendAfterHighestOrder(resource: Iri, property: Iri): Fragment =
+  private def appendAfterHighestOrder(resource: Iri, property: PropertyIri): Fragment =
     sparql"""|{
              |  SELECT (MAX(?order) AS ?maxOrder) (IF(BOUND(?maxOrder), ?maxOrder + 1, 0) AS ?nextOrder)
              |  WHERE {
@@ -130,10 +129,10 @@ object InsertValueQueryBuilder {
   }
 
   private final case class LinkUpdate(update: SparqlTemplateLinkUpdate, index: Int) {
-    val property: Iri                  = Iri.unsafeFrom(update.linkPropertyIri.value)
-    val linkValueProperty: Iri         = Iri.unsafeFrom(update.linkPropertyIri.toLinkValueProperty.value)
+    val property                       = update.linkPropertyIri
+    val linkValueProperty              = update.linkPropertyIri.toLinkValueProperty
     val target: Iri                    = Iri.unsafeFrom(update.linkTargetIri)
-    val newLinkValue: Iri              = Iri.unsafeFrom(update.newLinkValueIri.value)
+    val newLinkValue                   = update.newLinkValueIri
     val linkValue: Variable            = Variable(s"linkValue$index")
     val linkValueUuid: Variable        = Variable(s"linkValueUUID$index")
     val linkValuePermissions: Variable = Variable(s"linkValuePermissions$index")
@@ -259,7 +258,7 @@ object InsertValueQueryBuilder {
     case v: GeolocationValueContentV2 =>
       sparql"$value knora-base:valueHasGeolocation ${Literal.string(v.valueHasGeolocation)} ."
     case v: RegionPreviewValueContentV2 =>
-      sparql"$value knora-base:isRegionPreviewOf ${Iri.unsafeFrom(v.regionIri.value)} ."
+      sparql"$value knora-base:isRegionPreviewOf ${v.regionIri} ."
     case _: LinkValueContentV2 | _: DeletedValueContentV2 => Fragment.empty
   }
 
@@ -271,7 +270,7 @@ object InsertValueQueryBuilder {
     Fragments.combine(
       Some(sparql"$value knora-base:hasTextValueType $textValueType ."),
       text.valueHasLanguage.map(l => sparql"$value knora-base:valueHasLanguage ${Literal.string(l)} ."),
-      markup.flatMap(_.mappingIri).map(m => sparql"$value knora-base:valueHasMapping ${Iri.unsafeFrom(m.value)} ."),
+      markup.flatMap(_.mappingIri).map(m => sparql"$value knora-base:valueHasMapping $m ."),
       markup
         .flatMap(_.computedMaxStandoffStartIndex)
         .map(i => sparql"$value knora-base:valueHasMaxStandoffStartIndex ${Literal.int(i)} ."),
@@ -291,7 +290,7 @@ object InsertValueQueryBuilder {
         Fragments.combine(
           Some(
             sparql"""|$value knora-base:valueHasStandoff $tagIri .
-                     |$tagIri a ${Iri.unsafeFrom(node.standoffTagClassIri.value)} ;
+                     |$tagIri a ${node.standoffTagClassIri} ;
                      |  knora-base:standoffTagHasStartIndex ${Literal.int(node.startIndex)} ;
                      |  knora-base:standoffTagHasUUID ${uuidLiteral(node.uuid)} ;
                      |  knora-base:standoffTagHasStart ${Literal.int(node.startPosition)} ;
@@ -303,7 +302,7 @@ object InsertValueQueryBuilder {
           node.originalXMLID.map(id => sparql"$tagIri knora-base:standoffTagHasOriginalXMLID ${Literal.string(id)} ."),
           Option.when(node.attributes.nonEmpty)(
             node.attributes
-              .map(a => sparql"$tagIri ${Iri.unsafeFrom(a.standoffPropertyIri.value)} ${attributeValue(a)} .")
+              .map(a => sparql"$tagIri ${a.standoffPropertyIri} ${attributeValue(a)} .")
               .joinLines,
           ),
         )
@@ -336,7 +335,7 @@ object InsertValueQueryBuilder {
       file.originalFilename.map(n => sparql"$value knora-base:originalFilename ${Literal.string(n)} ."),
       file.originalMimeType.map(m => sparql"$value knora-base:originalMimeType ${Literal.string(m)} ."),
       file.copyrightHolder.map(c => sparql"$value knora-base:hasCopyrightHolder ${Literal.string(c.value)} ."),
-      file.licenseIri.map(l => sparql"$value knora-base:hasLicense ${Iri.unsafeFrom(l.value)} ."),
+      file.licenseIri.map(l => sparql"$value knora-base:hasLicense $l ."),
       dimX.map(x => sparql"$value knora-base:dimX ${Literal.int(x)} ."),
       dimY.map(y => sparql"$value knora-base:dimY ${Literal.int(y)} ."),
       externalUrl.map(u => sparql"$value knora-base:externalUrl ${Literal.string(u.value.toString)} ."),

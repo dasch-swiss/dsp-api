@@ -11,7 +11,6 @@ import jakarta.json.*
 import jakarta.json.stream.JsonGenerator
 import org.apache.commons.lang3.builder.HashCodeBuilder
 import zio.IO
-import zio.Task
 import zio.ZIO
 
 import java.io.StringReader
@@ -19,18 +18,13 @@ import java.io.StringWriter
 import java.net.URI
 import java.net.URL
 import java.util
-import java.util.UUID
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
-import scala.util.control.Exception.*
-import scala.util.matching.Regex
 
 import dsp.errors.*
 import dsp.valueobjects.Iri
-import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.ValueHasComment
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.common.domain.LanguageCode
@@ -40,7 +34,7 @@ import org.knora.webapi.util.WithAsIs
 /*
 
 The classes in this file provide a Scala API for formatting and parsing JSON-LD, and for converting
-between JSON-LD documents and RDF models. These classes also provide Knora-specific JSON-LD functionality
+JSON-LD documents to RDF models. These classes also provide Knora-specific JSON-LD functionality
 to facilitate reading data from Knora API requests and constructing Knora API responses.
 
 The implementation uses the jakarta.json API and a Java implementation of the JSON-LD API
@@ -640,22 +634,6 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
       .map(_.toIri(validationFun))
 
   /**
-   * Gets the IRI of the object value of this JSON-LD at a specific key.
-   *
-   * @param key the key of the optional value.
-   * @return the IRI of the object value of this JSON-LD at a specific key.
-   *         Returns [[None]] if the key is not found.
-   *         Fails if the value is not a [[JsonLDObject]].
-   *         Fails if the [[JsonLDObject]] does not have an [[JsonLDKeywords.ID]].
-   */
-  def getIriInObject(key: String): IO[String, Option[String]] =
-    getObject(key) match {
-      case Right(Some(obj)) => ZIO.fromEither(obj.getIri.map(Some(_)))
-      case Right(None)      => ZIO.none
-      case Left(e)          => ZIO.fail(e)
-    }
-
-  /**
    * Gets a required datatype value (contained in a JSON-LD object) of a property of this JSON-LD object, throwing
    * [[BadRequestException]] if the property is not found or if its value is not a JSON-LD object.
    * Then parses the object's literal value with the specified validation function, throwing
@@ -804,12 +782,6 @@ case class JsonLDObject(value: Map[String, JsonLDValue]) extends JsonLDValue {
 
   def getRequiredIdValueAsKnoraDataIri: IO[String, DataIri] =
     getIdValueAsKnoraDataIri.someOrFail(s"No ${JsonLDKeywords.ID} provided")
-
-  def getUuid(key: String): IO[String, Option[UUID]] =
-    ZIO.fromEither(getString(key)).flatMap {
-      case Some(str) => ZIO.fromTry(UuidUtil.base64Decode(str)).mapBoth(_ => s"Invalid $key: $str", Some(_))
-      case None      => ZIO.none
-    }
 }
 
 object JsonLDObject {
@@ -1242,326 +1214,5 @@ object JsonLDUtil {
       case obj: JsonLDObject => JsonLDDocument(body = obj, context = JsonLDObject(Map.empty[IRI, JsonLDValue]))
       case _                 => throw BadRequestException(s"Expected JSON-LD object: $jsonObject")
     }
-  }
-
-  /**
-   * Converts an [[RdfModel]] to a [[JsonLDDocument]]. There can be more than one valid
-   * way to nest objects in the converted JSON-LD. This implementation takes the following
-   * approach:
-   *
-   * - Inline blank nodes wherever they are used.
-   * - Nest each entity in the first encountered entity that refers to it, and refer to it by IRI elsewhere.
-   * - Don't nest an entity with an IRI inside a blank node.
-   * - Don't inline ontology entities.
-   * - After nesting, if more than one top-level entity remains, wrap them all in a `@graph`.
-   *
-   * An error is returned if the same blank node is used more than once.
-   *
-   * @param model      the [[RdfModel]] to be read.
-   * @param flatJsonLD if `true`, produce a flat JSON-LD document.
-   * @return the corresponding [[JsonLDDocument]].
-   */
-  def fromRdfModel(model: RdfModel, flatJsonLD: Boolean = false): JsonLDDocument = {
-    if (model.getContexts.nonEmpty) {
-      throw BadRequestException("Named graphs in JSON-LD are not supported")
-    }
-
-    // Make a JSON-LD context from the model's namespaces.
-    val contextMap: Map[IRI, JsonLDString] = model.getNamespaces.map { case (prefix, namespace) =>
-      prefix -> JsonLDString(namespace)
-    }
-
-    val context: JsonLDObject = JsonLDObject(contextMap)
-
-    // Is the model empty?
-    val body: JsonLDObject = if (model.isEmpty) {
-      // Yes. Just make an empty JSON-LD object.
-      JsonLDObject.empty
-    } else {
-      // Get the set of subjects in the model.
-      val subjects: Set[RdfResource] = model.getSubjects
-
-      // Make a Set to collect the subjects that have already been processed.
-      val processedSubjects: collection.mutable.Set[RdfResource] = collection.mutable.Set.empty
-
-      // Make a Map to collect the top-level entities. We first assume that an entity is at the top level,
-      // and add it to this collection. Later, it can be inlined (nested inside another entity) and removed
-      // from this collection.
-      val topLevelEntities: collection.mutable.Map[RdfResource, JsonLDObject] = collection.mutable.Map.empty
-
-      // Make a JSON-LD object for each entity, inlining them as we go along.
-      for (subj: RdfResource <- subjects) {
-        // Have we already processed this subject?
-        if (!processedSubjects.contains(subj)) {
-          // No. Get the statements about it.
-          val statements: Set[Statement] = model.find(Some(subj), None, None).toSet
-
-          // Make a JsonLDObject representing the entity and any nested entities.
-          val jsonLDObject: JsonLDObject = entityToJsonLDObject(
-            subj = subj,
-            statements = statements,
-            model = model,
-            topLevelEntities = topLevelEntities,
-            processedSubjects = processedSubjects,
-            flatJsonLD = flatJsonLD,
-          )
-
-          // Add it to the collection of top-level entities.
-          topLevelEntities += (subj -> jsonLDObject)
-        }
-      }
-
-      // Is there just one top-level entity?
-      if (topLevelEntities.size == 1) {
-        // Yes. Use it as the body of the document.
-        topLevelEntities.values.head
-      } else {
-        // No. Make a @graph.
-        JsonLDObject(Map(JsonLDKeywords.GRAPH -> JsonLDArray(topLevelEntities.values.toSeq)))
-      }
-    }
-
-    JsonLDDocument(body = body, context = context, isFlat = flatJsonLD)
-  }
-
-  private val DefinitionIriStart: Regex = "^http://[^/]+/ontology/".r
-
-  private def isDefinitionIri(iri: IRI): Boolean = DefinitionIriStart.findPrefixOf(iri).isDefined
-
-  /**
-   * Converts an RDF entity to a [[JsonLDObject]] representing the statements about the entity.
-   *
-   * @param subj              the subject of the entity.
-   * @param statements        the statements representing the entity.
-   * @param model             the [[RdfModel]] that is being read.
-   * @param topLevelEntities  the top-level entities that have been constructed so far.
-   * @param processedSubjects the subjects that have already been processed.
-   * @param flatJsonLD        if `true`, produce flat JSON-LD.
-   * @return the JSON-LD object that was constructed.
-   */
-  private def entityToJsonLDObject(
-    subj: RdfResource,
-    statements: Set[Statement],
-    model: RdfModel,
-    topLevelEntities: collection.mutable.Map[RdfResource, JsonLDObject],
-    processedSubjects: collection.mutable.Set[RdfResource],
-    flatJsonLD: Boolean,
-  ): JsonLDObject = {
-    // Mark the subject as processed.
-    processedSubjects += subj
-
-    // Does this entity have an IRI, or is it a blank node?
-    val idContent: Map[String, JsonLDValue] = subj match {
-      case iriNode: IriNode =>
-        // It has an IRI. Use it for the @id.
-        Map(JsonLDKeywords.ID -> JsonLDString(iriNode.iri))
-
-      case _: BlankNode =>
-        // It's a blank node. Don't make an @id.
-        Map.empty[String, JsonLDValue]
-    }
-
-    // Group the statements by predicate.
-    val groupedByPred: Map[IriNode, Set[Statement]] = statements.groupBy(_.pred)
-
-    // Make JSON-LD content representing the predicates and their objects.
-    val predsAndObjs: Map[IRI, JsonLDValue] = groupedByPred.keySet.map { (pred: IriNode) =>
-      val predStatements: Set[Statement] = groupedByPred(pred)
-      val predIri: IRI                   = pred.iri
-
-      // Is the predicate rdf:type?
-      val (jsonLDKey: String, jsonLDObjs: Vector[JsonLDValue]) = if (predIri == OntologyConstants.Rdf.Type) {
-        // Yes. Add @type.
-        val typeList: Vector[JsonLDString] = predStatements.map { statement =>
-          statement.obj match {
-            case iriNode: IriNode => JsonLDString(iriNode.iri)
-            case other            => throw InvalidRdfException(s"Unexpected object of rdf:type: $other")
-          }
-        }.toVector
-
-        JsonLDKeywords.TYPE -> typeList
-      } else {
-        // The predicate is not rdf:type. Convert its objects.
-        val objs: Vector[JsonLDValue] = predStatements
-          .map(_.obj)
-          .map {
-            case resource: RdfResource =>
-              // The object is an entity. Recurse to get it and inline it here.
-              referencedRdfResourceToJsonLDValue(
-                resource = resource,
-                model = model,
-                topLevelEntities = topLevelEntities,
-                referrerIsBlankNode = idContent.isEmpty,
-                processedSubjects = processedSubjects,
-                flatJsonLD = flatJsonLD,
-              )
-
-            case literal: RdfLiteral => rdfLiteralToJsonLDValue(literal)
-          }
-          .toVector
-
-        predIri -> objs
-      }
-
-      // Does the predicate have just one object?
-      if (jsonLDObjs.size == 1) {
-        // Yes.
-        jsonLDKey -> jsonLDObjs.head
-      } else {
-        // No. Make a JSON-LD array.
-        jsonLDKey -> JsonLDArray(jsonLDObjs)
-      }
-    }.toMap
-
-    JsonLDObject(idContent ++ predsAndObjs)
-  }
-
-  /**
-   * Converts an [[RdfLiteral]] to a [[JsonLDValue]].
-   *
-   * @param literal the literal to be converted.
-   * @return the corresponding JSON-LD value.
-   */
-  private def rdfLiteralToJsonLDValue(literal: RdfLiteral): JsonLDValue =
-    literal match {
-      case stringWithLanguage: StringWithLanguage =>
-        objectWithLangToJsonLDObject(obj = stringWithLanguage.value, lang = stringWithLanguage.language)
-
-      case datatypeLiteral: DatatypeLiteral =>
-        // Is there a native JSON-LD type for this literal?
-        val datatypeIri: IRI      = datatypeLiteral.datatype
-        val datatypeValue: String = datatypeLiteral.value
-
-        datatypeIri match {
-          case OntologyConstants.Xsd.String => JsonLDString(datatypeValue)
-
-          case OntologyConstants.Xsd.Int | OntologyConstants.Xsd.Integer =>
-            JsonLDInt(
-              allCatch
-                .opt(datatypeValue.toInt)
-                .getOrElse(throw InvalidRdfException(s"Invalid integer: $datatypeValue")),
-            )
-
-          case OntologyConstants.Xsd.Boolean =>
-            JsonLDBoolean(
-              allCatch
-                .opt(datatypeValue.toBoolean)
-                .getOrElse(throw InvalidRdfException(s"Invalid boolean: $datatypeValue")),
-            )
-
-          case _ =>
-            // There's no native JSON-LD type for this literal.
-            // Make a JSON-LD object representing a datatype value.
-            datatypeValueToJsonLDObject(value = datatypeValue, datatype = datatypeIri)
-        }
-    }
-
-  /**
-   * Given an [[RdfResource]] that is referred to by another entity, make a [[JsonLDValue]] to
-   * represent the referenced resource. This will be either a complete entity for nesting, or just
-   * the referenced resource's IRI.
-   *
-   * @param resource            the resource to be converted.
-   * @param model               the [[RdfModel]] that is being read.
-   * @param topLevelEntities    the top-level entities that have been constructed so far.
-   * @param referrerIsBlankNode `true` if the referrer is a blank node. If the referenced resource has an IRI,
-   *                            it will not be inlined.
-   * @param processedSubjects   the subjects that have already been processed.
-   * @param flatJsonLD          if `true` and the resource has an IRI, do not inline it, regardless of the referrer.
-   * @return a JSON-LD value representing the resource.
-   */
-  private def referencedRdfResourceToJsonLDValue(
-    resource: RdfResource,
-    model: RdfModel,
-    topLevelEntities: collection.mutable.Map[RdfResource, JsonLDObject],
-    referrerIsBlankNode: Boolean,
-    processedSubjects: collection.mutable.Set[RdfResource],
-    flatJsonLD: Boolean,
-  ): JsonLDValue = {
-
-    /**
-     * Inlines a resource if possible, otherwise calls the specified function.
-     *
-     * @param nonInliningFunction a function to be called if the resource cannot be inlined.
-     * @return a [[JsonLDValue]] representing the resource.
-     */
-    def inlineResource(nonInliningFunction: => JsonLDValue): JsonLDValue =
-      // How we deal with circular references: the referenced resource is not yet in topLevelEntities, but it
-      // is already marked as processed. Therefore we will return its IRI rather than inlining it.
-
-      // Is this entity already in topLevelEntities?
-      topLevelEntities.get(resource) match {
-        case Some(jsonLDObject) =>
-          // Yes. Remove it from the top level so it can be inlined.
-          topLevelEntities -= resource
-          jsonLDObject
-
-        case None =>
-          // No. See if it's in the model.
-          val resourceStatements: Set[Statement] = model.find(Some(resource), None, None).toSet
-
-          // Is it in the model and not yet marked as processed?
-          if (resourceStatements.nonEmpty && !processedSubjects.contains(resource)) {
-            // Yes. Recurse to get it so it can be inlined.
-            entityToJsonLDObject(
-              subj = resource,
-              statements = resourceStatements,
-              model = model,
-              topLevelEntities = topLevelEntities,
-              processedSubjects = processedSubjects,
-              flatJsonLD = flatJsonLD,
-            )
-          } else {
-            // No. Do something else with it.
-            nonInliningFunction
-          }
-      }
-
-    // Is this resource an IRI?
-    resource match {
-      case iriNode: IriNode =>
-        // Yes. Are any of the following true?
-        // - We were asked for flat JSON-LD.
-        // - The resource IRI is the IRI of an ontology or of one of its entities.
-        // - The referrer is a blank node.
-        if (
-          flatJsonLD ||
-          isDefinitionIri(iriNode.iri) ||
-          referrerIsBlankNode
-        ) {
-          // Yes. Don't try to inline the resource, just return its IRI.
-          iriToJsonLDObject(iriNode.iri)
-        } else {
-          // No. Try to inline it.
-          inlineResource(iriToJsonLDObject(iriNode.iri))
-        }
-
-      case _: BlankNode =>
-        // It's a blank node. It should be possible to inline it. If not, return an empty blank node.
-        inlineResource(JsonLDObject.empty)
-    }
-  }
-
-  /**
-   * Extracts the comment from a JSON-LD object by looking for the key [[ValueHasComment]].
-   * If the comment is present, it is converted to a SPARQL-escaped string.
-   *
-   * @param jsonLDObject The JSON-LD object.
-   * @return The comment, if found.
-   *         [[None]] if the comment is not present.
-   *         Fails with a [[BadRequestException]] if the comment is present but invalid.
-   */
-  def getComment(jsonLDObject: JsonLDObject): Task[Option[String]] = {
-    val key = ValueHasComment
-    ZIO
-      .fromEither(jsonLDObject.getString(key))
-      .mapError(BadRequestException(_))
-      .flatMap(
-        ZIO.foreach(_)(value =>
-          ZIO
-            .fromOption(Iri.toSparqlEncodedString(value))
-            .orElseFail(BadRequestException(s"Invalid $key: $value")),
-        ),
-      )
   }
 }

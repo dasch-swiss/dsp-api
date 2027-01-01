@@ -16,6 +16,7 @@ import org.knora.webapi.E2EZSpec
 import org.knora.webapi.StandoffSelection
 import org.knora.webapi.messages.util.search.FullTextMainQueryGenerator
 import org.knora.webapi.messages.util.search.gravsearch.mainquery.GravsearchMainQueryGenerator
+import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.search.TestQueryIris.toDataIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
@@ -36,7 +37,7 @@ class StoredXmlStandoffSelectionSemanticsSpec extends E2EZSpec {
   private val rdfs     = "http://www.w3.org/2000/01/rdf-schema#"
   private val xsd      = "http://www.w3.org/2001/XMLSchema#"
 
-  private val resource   = "http://rdfh.ch/0001/stored-xml-selection/resource"
+  private val resource   = "http://rdfh.ch/0001/stored-xml-selection"
   private val withXml    = s"$resource/values/with-xml"
   private val withoutXml = s"$resource/values/without-xml"
   private val nodesOf    = Map(withXml -> Seq("a", "b"), withoutXml -> Seq("c", "d")).map { case (v, ids) =>
@@ -98,13 +99,14 @@ class StoredXmlStandoffSelectionSemanticsSpec extends E2EZSpec {
     Builder(
       "current values",
       selection =>
-        GetResourcePropertiesAndValuesQuery.build(Seq(resource), preview = false, withDeleted = false, selection),
+        GetResourcePropertiesAndValuesQuery
+          .build(Seq(ResourceIri.unsafeFrom(resource)), preview = false, withDeleted = false, selection),
     ),
     Builder(
       "versioned values",
       selection =>
         GetResourcePropertiesAndValuesQuery.build(
-          Seq(resource),
+          Seq(ResourceIri.unsafeFrom(resource)),
           preview = false,
           withDeleted = false,
           selection,

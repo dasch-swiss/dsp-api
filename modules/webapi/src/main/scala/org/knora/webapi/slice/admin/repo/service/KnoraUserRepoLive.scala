@@ -68,15 +68,15 @@ final case class KnoraUserRepoLive(
     super.findById(id).map(_.orElse(KnoraUserRepo.builtIn.findOneBy(_.id == id)))
 
   override def findByProjectAdminMembership(projectIri: ProjectIri): Task[Chunk[KnoraUser]] =
-    findAllByPattern(sparql"$s knora-admin:isInProjectAdminGroup ${Iri.unsafeFrom(projectIri.value)} .")
+    findAllByPattern(sparql"$s knora-admin:isInProjectAdminGroup $projectIri .")
       .map(_ ++ KnoraUserRepo.builtIn.findAllBy(_.isInProjectAdminGroup.contains(projectIri)))
 
   override def findByProjectMembership(projectIri: ProjectIri): Task[Chunk[KnoraUser]] =
-    findAllByPattern(sparql"$s knora-admin:isInProject ${Iri.unsafeFrom(projectIri.value)} .")
+    findAllByPattern(sparql"$s knora-admin:isInProject $projectIri .")
       .map(_ ++ KnoraUserRepo.builtIn.findAllBy(_.isInProject.contains(projectIri)))
 
   override def findByGroupMembership(groupIri: GroupIri): Task[Chunk[KnoraUser]] =
-    findAllByPattern(sparql"$s knora-admin:isInGroup ${Iri.unsafeFrom(groupIri.value)} .")
+    findAllByPattern(sparql"$s knora-admin:isInGroup $groupIri .")
       .map(_ ++ KnoraUserRepo.builtIn.findAllBy(_.isInGroup.contains(groupIri)))
 
   override def findByEmail(mail: Email): Task[Option[KnoraUser]] =
@@ -127,7 +127,7 @@ object KnoraUserRepoLive {
       )
 
     override def toTriples(u: KnoraUser): Fragment = {
-      val id = Iri.unsafeFrom(u.id.value)
+      val id = u.id
       sparql"""|$id a knora-admin:User ;
                |  knora-admin:username ${Literal.string(u.username.value)} ;
                |  knora-admin:email ${Literal.string(u.email.value)} ;
@@ -137,10 +137,10 @@ object KnoraUserRepoLive {
                |  knora-admin:status ${Literal.bool(u.status.value)} ;
                |  knora-admin:password ${Literal.string(u.password.value)} ;
                |  knora-admin:isInSystemAdminGroup ${Literal.bool(u.isInSystemAdminGroup.value)} .
-               |${u.isInProject.map(p => sparql"$id knora-admin:isInProject ${Iri.unsafeFrom(p.value)} .").joinLines}
-               |${u.isInGroup.map(g => sparql"$id knora-admin:isInGroup ${Iri.unsafeFrom(g.value)} .").joinLines}
+               |${u.isInProject.map(p => sparql"$id knora-admin:isInProject $p .").joinLines}
+               |${u.isInGroup.map(g => sparql"$id knora-admin:isInGroup $g .").joinLines}
                |${u.isInProjectAdminGroup
-          .map(p => sparql"$id knora-admin:isInProjectAdminGroup ${Iri.unsafeFrom(p.value)} .")
+          .map(p => sparql"$id knora-admin:isInProjectAdminGroup $p .")
           .joinLines}"""
     }
   }

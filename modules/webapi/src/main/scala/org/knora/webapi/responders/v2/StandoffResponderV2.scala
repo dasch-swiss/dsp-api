@@ -283,7 +283,7 @@ final class StandoffResponderV2(
       _ <- standoffMappingService.getStandoffEntitiesFromMappingV2(mappingXMLToStandoff)
 
       // check if the mapping IRI already exists
-      getExistingMappingQuery  = GetMappingQuery.build(mappingIri.value)
+      getExistingMappingQuery  = GetMappingQuery.build(mappingIri)
       existingMappingResponse <- triplestore.query(getExistingMappingQuery)
 
       _ <- ZIO
@@ -292,7 +292,7 @@ final class StandoffResponderV2(
 
       createNewMappingQuery = CreateNewMappingQuery.build(
                                 dataNamedGraph = namedGraph,
-                                mappingIri = mappingIri.value,
+                                mapping = mappingIri,
                                 label = mapping.label,
                                 defaultXSLTransformation = defaultXSLTransformation,
                                 mappingElements = mappingElements,

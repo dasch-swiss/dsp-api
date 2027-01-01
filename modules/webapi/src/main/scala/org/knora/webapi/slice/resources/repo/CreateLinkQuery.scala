@@ -59,12 +59,11 @@ object CreateLinkQuery {
       _ <- failIf(linkUpdate.linkValueExists, "linkUpdate.linkValueExists must be false in this SPARQL template")
     } yield {
       val dataGraph         = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-      val resource          = Iri.unsafeFrom(resourceIri.value)
-      val linkProperty      = Iri.unsafeFrom(linkUpdate.linkPropertyIri.value)
+      val linkProperty      = linkUpdate.linkPropertyIri
       val linkValueProperty =
-        Iri.unsafeFrom(linkUpdate.linkPropertyIri.toLinkValueProperty.value)
+        linkUpdate.linkPropertyIri.toLinkValueProperty
       val linkTarget       = Iri.unsafeFrom(linkUpdate.linkTargetIri)
-      val newLinkValue     = Iri.unsafeFrom(linkUpdate.newLinkValueIri.value)
+      val newLinkValue     = linkUpdate.newLinkValueIri
       val newValueCreator  = Iri.unsafeFrom(linkUpdate.newLinkValueCreator)
       val creationDateTime = Literal.dateTime(creationDate)
 
@@ -78,18 +77,18 @@ object CreateLinkQuery {
                  |DELETE {
                  |  GRAPH $dataGraph {
                  |    # Delete the link source's last modification date so we can update it
-                 |    $resource knora-base:lastModificationDate ?resourceLastModificationDate .
+                 |    $resourceIri knora-base:lastModificationDate ?resourceLastModificationDate .
                  |  }
                  |}
                  |INSERT {
                  |  GRAPH $dataGraph {
                  |    # Update the link source's last modification date
-                 |    $resource knora-base:lastModificationDate $creationDateTime .
+                 |    $resourceIri knora-base:lastModificationDate $creationDateTime .
                  |    # Insert a direct link between the source and target resources
-                 |    $resource $linkProperty $linkTarget .
+                 |    $resourceIri $linkProperty $linkTarget .
                  |    # Insert a LinkValue describing the link
                  |    $newLinkValue a knora-base:LinkValue .
-                 |    $newLinkValue rdf:subject $resource .
+                 |    $newLinkValue rdf:subject $resourceIri .
                  |    $newLinkValue rdf:predicate $linkProperty .
                  |    $newLinkValue rdf:object $linkTarget .
                  |    $newLinkValue knora-base:valueHasString ${Literal.string(linkUpdate.linkTargetIri)} .
@@ -101,7 +100,7 @@ object CreateLinkQuery {
                  |    $newLinkValue knora-base:attachedToUser $newValueCreator .
                  |    $newLinkValue knora-base:hasPermissions ${Literal.string(linkUpdate.newLinkValuePermissions)} .
                  |    # Attach the new LinkValue to its containing resource
-                 |    $resource $linkValueProperty $newLinkValue .
+                 |    $resourceIri $linkValueProperty $newLinkValue .
                  |    ${maybeComment.whenSome(comment =>
             sparql"$newLinkValue knora-base:valueHasComment ${Literal.string(comment)} .",
           )}
@@ -109,11 +108,11 @@ object CreateLinkQuery {
                  |}
                  |WHERE {
                  |  # Check that the resource exists, is not deleted, and is a knora-base:Resource
-                 |  $resource a ?resourceClass ;
+                 |  $resourceIri a ?resourceClass ;
                  |    knora-base:isDeleted false .
                  |  ?resourceClass rdfs:subClassOf* knora-base:Resource .
                  |  # Get the link source's last modification date, if it has one, so we can update it
-                 |  OPTIONAL { $resource knora-base:lastModificationDate ?resourceLastModificationDate . }
+                 |  OPTIONAL { $resourceIri knora-base:lastModificationDate ?resourceLastModificationDate . }
                  |  ${sparql"""|# Make sure the link target is a knora-base:Resource
                              |$linkTarget a ?linkTargetClass .
                              |?linkTargetClass rdfs:subClassOf* knora-base:Resource .
@@ -130,7 +129,7 @@ object CreateLinkQuery {
             sparql"""|{
                    |  SELECT (MAX(?order) AS ?maxOrder) (IF(BOUND(?maxOrder), ?maxOrder + 1, 0) AS ?nextOrder)
                    |  WHERE {
-                   |    $resource $linkValueProperty ?otherLinkValue .
+                   |    $resourceIri $linkValueProperty ?otherLinkValue .
                    |    ?otherLinkValue knora-base:valueHasOrder ?order ;
                    |      knora-base:isDeleted false .
                    |  }
