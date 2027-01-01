@@ -80,7 +80,6 @@ trait KnoraJsonLDResponseV2 extends KnoraResponseV2 {
         RdfFormatUtil.format(
           rdfModel = rdfModel,
           rdfFormat = nonJsonLD,
-          schemaOptions = schemaOptions,
         )
     }
   }
@@ -96,47 +95,6 @@ trait KnoraJsonLDResponseV2 extends KnoraResponseV2 {
     appConfig: AppConfig,
     schemaOptions: Set[Rendering],
   ): JsonLDDocument
-}
-
-/**
- * A trait for Knora API V2 response messages that are constructed as
- * strings in Turtle format in the internal schema.
- */
-trait KnoraTurtleResponseV2 extends KnoraResponseV2 {
-
-  /**
-   * A string containing RDF data in Turtle format.
-   */
-  protected val turtle: String
-
-  override def format(
-    rdfFormat: RdfFormat,
-    targetSchema: OntologySchema,
-    schemaOptions: Set[Rendering],
-    appConfig: AppConfig,
-  ): String = {
-    if (targetSchema != InternalSchema) {
-      throw AssertionException(s"Response can be returned only in the internal schema")
-    }
-
-    // Which response format was requested?
-    rdfFormat match {
-      case Turtle =>
-        // Turtle. Return the Turtle string as is.
-        turtle
-
-      case _ =>
-        // Some other format. Parse the Turtle to an RdfModel.
-        val rdfModel: RdfModel = RdfModel.fromTurtle(turtle)
-
-        // Return the model in the requested format.
-        RdfFormatUtil.format(
-          rdfModel = rdfModel,
-          rdfFormat = rdfFormat,
-          schemaOptions = schemaOptions,
-        )
-    }
-  }
 }
 
 /**

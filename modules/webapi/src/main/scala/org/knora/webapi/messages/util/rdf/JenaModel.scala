@@ -195,9 +195,6 @@ class JenaModel(private val dataset: jena.query.Dataset) extends RdfModel {
       ),
     )
 
-  override def contains(statement: Statement): Boolean =
-    datasetGraph.contains(JenaConversions.asJenaQuad(statement))
-
   override def setNamespace(prefix: String, namespace: IRI): Unit = {
     def setNamespaceInGraph(graph: jena.graph.Graph): Unit = {
       val prefixMapping: jena.shared.PrefixMapping = graph.getPrefixMapping
@@ -212,26 +209,6 @@ class JenaModel(private val dataset: jena.query.Dataset) extends RdfModel {
       val graph: jena.graph.Graph = datasetGraph.getGraph(graphNode)
       setNamespaceInGraph(graph)
     }
-  }
-
-  override def getNamespaces: Map[String, IRI] = {
-    def getNamespacesFromGraph(graph: jena.graph.Graph): Map[String, IRI] = {
-      val prefixMapping: jena.shared.PrefixMapping = graph.getPrefixMapping
-      prefixMapping.getNsPrefixMap.asScala.toMap
-    }
-
-    // Get the namespaces from the default graph.
-    val defaultGraphNamespaces: Map[String, IRI] = getNamespacesFromGraph(datasetGraph.getDefaultGraph)
-
-    // Get the namespaces used in all the named graphs in the dataset.
-    val namedGraphNamespaces: Map[String, IRI] = datasetGraph.listGraphNodes.asScala.flatMap {
-      (graphNode: jena.graph.Node) =>
-        val graph: jena.graph.Graph                  = datasetGraph.getGraph(graphNode)
-        val prefixMapping: jena.shared.PrefixMapping = graph.getPrefixMapping
-        prefixMapping.getNsPrefixMap.asScala
-    }.toMap
-
-    defaultGraphNamespaces ++ namedGraphNamespaces
   }
 
   override def isEmpty: Boolean = dataset.isEmpty
@@ -286,9 +263,6 @@ class JenaModel(private val dataset: jena.query.Dataset) extends RdfModel {
 
   override def iterator: Iterator[Statement] =
     new StatementIterator(datasetGraph.find)
-
-  override def clear(): Unit =
-    datasetGraph.clear()
 }
 
 /**

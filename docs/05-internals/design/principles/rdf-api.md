@@ -23,8 +23,9 @@ The API is in the package `org.knora.webapi.messages.util.rdf`. It includes:
 - `RdfFormatUtil`, which parses and formats RDF models.
 
 - `JsonLDUtil`, which provides specialised functionality for working
-  with RDF in JSON-LD format, and for converting between RDF models
-  and JSON-LD documents. `RdfFormatUtil` uses `JsonLDUtil` when appropriate.
+  with RDF in JSON-LD format, and for converting JSON-LD documents
+  to RDF models. There is no conversion in the other direction: `RdfFormatUtil`
+  parses JSON-LD with `JsonLDUtil`, but formats a model only in the other formats.
   
 - `ShaclValidator`, which validates RDF models using SHACL shapes.
 
