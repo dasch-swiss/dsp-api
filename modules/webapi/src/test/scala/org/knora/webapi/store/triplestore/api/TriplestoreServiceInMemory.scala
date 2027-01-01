@@ -35,7 +35,6 @@ import java.nio.file.Paths
 import scala.jdk.CollectionConverters.*
 
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse
 import org.knora.webapi.messages.util.rdf.*
@@ -83,8 +82,7 @@ object TestTripleStore {
     ZIO.serviceWithZIO[TestTripleStore](_.printDataset(prefix))
 }
 
-final case class TriplestoreServiceInMemory(datasetRef: Ref[Dataset])(implicit val sf: StringFormatter)
-    extends TestTripleStore {
+final case class TriplestoreServiceInMemory(datasetRef: Ref[Dataset]) extends TestTripleStore {
 
   // TDB2 stores transaction state in a ThreadLocal: begin / commit / abort / end
   // must all run on the same OS thread. ZIO.attemptBlocking pins the synchronous
@@ -477,7 +475,7 @@ object TriplestoreServiceInMemory {
 
   val emptyDatasetRefLayer: ULayer[Ref[Dataset]] = ZLayer.fromZIO(createEmptyDataset.flatMap(Ref.make(_)))
 
-  val layer: ZLayer[Ref[Dataset] & StringFormatter, Nothing, TriplestoreServiceInMemory] =
+  val layer: ZLayer[Ref[Dataset], Nothing, TriplestoreServiceInMemory] =
     ZLayer.derive[TriplestoreServiceInMemory]
 
   val emptyLayer = emptyDatasetRefLayer >>> layer

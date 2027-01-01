@@ -10,7 +10,6 @@ import scala.util.control.Exception.allCatch
 import dsp.errors.InvalidRdfException
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
 
 /**
  * Represents an RDF subject, predicate, or object.
@@ -130,15 +129,6 @@ trait Statement {
     obj match {
       case rdfResource: RdfResource => rdfResource
       case _                        => throw InvalidRdfException(s"The object of $pred is not a resource")
-    }
-
-  /**
-   * Returns the object of this statement as an [[IriNode]].
-   */
-  def getIriObject: IriNode =
-    obj match {
-      case iriNode: IriNode => iriNode
-      case _                => throw InvalidRdfException(s"The object of $pred is not an IRI")
     }
 
   /**
@@ -301,8 +291,8 @@ trait RdfModel extends Iterable[Statement] {
     }
 }
 object RdfModel {
-  def from(str: String, format: NonJsonLD): RdfModel                                  = RdfFormatUtil.parseNonJsonLDToRdfModel(str, format)
-  def fromJsonLD(jsonLD: String)(implicit stringFormatter: StringFormatter): RdfModel =
+  def from(str: String, format: NonJsonLD): RdfModel = RdfFormatUtil.parseNonJsonLDToRdfModel(str, format)
+  def fromJsonLD(jsonLD: String): RdfModel           =
     RdfFormatUtil.parseToRdfModel(jsonLD, JsonLD)
   def fromRdfXml(rdfXml: String): RdfModel = from(rdfXml, RdfXml)
   def fromTurtle(turtle: String): RdfModel = from(turtle, Turtle)

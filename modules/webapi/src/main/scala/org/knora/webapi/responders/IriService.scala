@@ -79,7 +79,7 @@ final case class IriService(
    * If no custom IRI was given, creates a random unused IRI.
    *
    * @param entityIri    the optional custom IRI of the entity.
-   * @param iriFormatter the stringFormatter method that must be used to create a random IRI.
+   * @param iriFormatter creates a random IRI.
    * @return IRI of the entity.
    */
   def checkOrCreateEntityIri(entityIri: Option[IRI], iriFormatter: => IRI): Task[IRI] =

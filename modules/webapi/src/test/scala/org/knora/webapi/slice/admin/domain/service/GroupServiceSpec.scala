@@ -12,7 +12,6 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.Group
@@ -80,7 +79,6 @@ class GroupServiceSpec extends ZIOSpecDefault {
       OntologyRepoLive.layer,
       PasswordService.layer,
       ProjectService.layer,
-      TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyLayer,
     )
 }

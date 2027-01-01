@@ -14,7 +14,6 @@ import zio.test.*
 import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.OntologyConstants.KnoraAdmin.KnoraAdminPrefixExpansion
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.AdminConstants
 import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermission
 import org.knora.webapi.slice.admin.domain.model.DefaultObjectAccessPermission.DefaultObjectAccessPermissionPart
@@ -145,6 +144,5 @@ class DefaultObjectAccessPermissionRepoLiveSpec extends ZIOSpecDefault {
   ).provide(
     DefaultObjectAccessPermissionRepoLive.layer,
     TriplestoreServiceInMemory.emptyLayer,
-    TestStringFormatter.layer,
   )
 }

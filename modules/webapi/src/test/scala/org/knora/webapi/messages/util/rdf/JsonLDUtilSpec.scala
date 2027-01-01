@@ -14,13 +14,10 @@ import zio.test.*
 import java.nio.file.Paths
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.util.FileUtil
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class JsonLDUtilSpec extends ZIOSpecDefault {
-  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   // Read a test_data fixture from the classpath (packaged for Bazel via //test_data:fixtures),
   // falling back to the repo-relative filesystem path.
@@ -212,6 +209,32 @@ class JsonLDUtilSpec extends ZIOSpecDefault {
         jsonLDOutputModel == jsonLDExpectedModel,
         jsonLDOutputModel == inputModel,
         expectedJsonLDDocument.body == outputJsonLD.body,
+      )
+    },
+    test("nest what a resource refers to, but not an ontology entity, whatever its schema and host") {
+      def objectFor(iri: String): Option[JsonLDValue] = {
+        val turtle = s"""<http://rdfh.ch/foo1> <http://example.org/foo#refersTo> <$iri> .
+                        |<$iri> <http://www.w3.org/2000/01/rdf-schema#label> "label" .
+                        |""".stripMargin
+        val body       = JsonLDUtil.fromRdfModel(RdfModel.fromTurtle(turtle)).body
+        val candidates = body +: body.getArray(JsonLDKeywords.GRAPH).toList.flatMap(_.value).collect {
+          case obj: JsonLDObject => obj
+        }
+        candidates.flatMap(_.value.get("http://example.org/foo#refersTo")).headOption
+      }
+      def reference(iri: String)       = JsonLDObject(Map(JsonLDKeywords.ID -> JsonLDString(iri)))
+      val label                        = "http://www.w3.org/2000/01/rdf-schema#label" -> JsonLDString("label")
+      def nested(iri: String)          = JsonLDObject(reference(iri).value + label)
+      val definitionIris: List[String] = List(
+        "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
+        "http://api.knora.org/ontology/knora-api/simple/v2#Resource",
+        "http://www.knora.org/ontology/0001/anything#Thing",
+        "http://www.knora.org/ontology/0001/anything",
+      )
+      val otherIris: List[String] = List("http://rdfh.ch/foo2", "http://example.org/foo#Foo")
+      assertTrue(
+        definitionIris.flatMap(objectFor) == definitionIris.map(reference),
+        otherIris.flatMap(objectFor) == otherIris.map(nested),
       )
     },
     test("correctly convert an RDF model to JSON-LD if it contains a circular reference") {

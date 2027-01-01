@@ -16,8 +16,6 @@ import dsp.errors.NotFoundException
 import org.knora.webapi.ApiV2Schema
 import org.knora.webapi.OntologySchema
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.responders.v2.OntologyResponderV2
 import org.knora.webapi.responders.v2.ontology.OntologyHelpers
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
@@ -54,7 +52,6 @@ final class OntologiesRestService(
   restCardinalityService: RestCardinalityService,
   requestParser: OntologyV2RequestParser,
   renderer: KnoraResponseRenderer,
-  sf: StringFormatter,
   appConfig: AppConfig,
 ) {
 
@@ -66,14 +63,7 @@ final class OntologiesRestService(
   ): Task[(RenderedResponse, MediaType)] = {
     val urlPath = serverUri.pathToString
     for {
-      iri <- if (sf.isBuiltInApiV2OntologyUrlPath(urlPath)) {
-               ZIO.succeed(OntologyConstants.KnoraApi.ApiOntologyHostname + urlPath)
-             } else if (sf.isProjectSpecificApiV2OntologyUrlPath(urlPath)) {
-               ZIO.succeed("http://" + appConfig.knoraApi.externalOntologyIriHostAndPort + urlPath)
-             } else {
-               ZIO.fail(BadRequestException(s"Invalid or unknown URL path for external ontology: $urlPath"))
-             }
-      requested                  <- ZIO.fromEither(iris.ontologyWithSchema(iri)).mapError(BadRequestException.apply)
+      requested                  <- ZIO.fromEither(iris.ontologyAtUrlPath(urlPath)).mapError(BadRequestException.apply)
       ontologyIriAndSchema       <- withApiSchema(requested, s"Invalid external ontology IRI: ${serverUri.toString}")
       (ontologyIri, targetSchema) = ontologyIriAndSchema
       result                     <- ontologyResponder.getWholeOntology(ontologyIri, targetSchema, userLang(allLanguages, user))
@@ -129,7 +119,7 @@ final class OntologiesRestService(
     _                          <- ZIO.fail(BadRequestException(invalid)).when(iris.hasInternalOntologyName(ontologyIriDto.value))
     result                     <- ontologyResponder.getWholeOntology(ontologyIri, targetSchema, userLang(allLanguages, user))
     response                    = ApiOntologyDocument(definitionMaker.makeOntology(result, targetSchema))
-                 .format(opts.copy(schema = targetSchema), appConfig)(using sf)
+                 .format(opts.copy(schema = targetSchema), appConfig)
   } yield (response, MediaType("application", "ld+json"))
 
   def createClass(candidate: ProjectCandidate)(

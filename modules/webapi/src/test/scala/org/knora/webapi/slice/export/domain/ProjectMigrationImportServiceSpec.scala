@@ -35,7 +35,6 @@ import org.knora.webapi.KnoraBaseVersion
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.core.TestAppConfig
 import org.knora.webapi.http.version.BuildInfo
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
 import org.knora.webapi.slice.admin.domain.service.*
@@ -498,7 +497,6 @@ class ProjectMigrationImportServiceSpec extends ZIOSpecDefault {
     CacheManager.layer,
     KnoraUserRepoLive.layer,
     Scope.default,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.emptyLayer,
   )
 

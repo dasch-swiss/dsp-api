@@ -11,7 +11,6 @@ import zio.*
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsTestFixtures.*
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsRepo
 import org.knora.webapi.slice.api.PageAndSize
@@ -255,7 +254,6 @@ class ViewRestrictionsServiceSpec extends ZIOSpecDefault {
     ViewRestrictionsRepo.layer,
     ontologyCacheLayer,
     OntologyRepoLive.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,
   )
 
@@ -266,7 +264,6 @@ class ViewRestrictionsServiceSpec extends ZIOSpecDefault {
       ViewRestrictionsRepo.layer,
       ontologyCacheLayer,
       OntologyRepoLive.layer,
-      TestStringFormatter.layer,
       TriplestoreServiceInMemory.layer,
     )
 

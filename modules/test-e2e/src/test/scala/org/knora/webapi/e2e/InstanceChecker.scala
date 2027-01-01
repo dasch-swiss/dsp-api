@@ -17,14 +17,13 @@ import org.knora.webapi.e2e.v2.ontology.ClassInfoContentV2
 import org.knora.webapi.e2e.v2.ontology.InputOntologyParsingModeV2.KnoraOutputParsingModeV2
 import org.knora.webapi.e2e.v2.ontology.InputOntologyV2
 import org.knora.webapi.e2e.v2.ontology.PropertyInfoContentV2
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.*
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.ontology.api.ApiOntologyRules
+import org.knora.webapi.slice.ontology.domain.service.ReadIri
+import org.knora.webapi.slice.search.TestQueryIris
 import org.knora.webapi.testservices.ResponseOps.assert200
 import org.knora.webapi.testservices.TestApiClient
 
@@ -32,15 +31,15 @@ import org.knora.webapi.testservices.TestApiClient
  * A test utility for checking whether an instance of an RDF class returned in a Knora response corresponds to the
  * class definition.
  */
-case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { self =>
+case class InstanceChecker() { self =>
 
   private val instanceInspector: JsonLDInstanceInspector = JsonLDInstanceInspector()
 
   // A cache of class definitions.
-  private val classDefCache: mutable.Map[SmartIri, ClassInfoContentV2] = mutable.Map.empty
+  private val classDefCache: mutable.Map[String, ClassInfoContentV2] = mutable.Map.empty
 
   // A cache of property definitions.
-  private val propertyDefCache: mutable.Map[SmartIri, PropertyInfoContentV2] = mutable.Map.empty
+  private val propertyDefCache: mutable.Map[String, PropertyInfoContentV2] = mutable.Map.empty
 
   /**
    * Checks that an instance of an RDF class returned in a Knora response corresponds to the class definition.
@@ -48,26 +47,26 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
    * @param instanceResponse a Knora response containing the instance to be checked.
    * @param expectedClassIri the IRI of the expected class.
    */
-  def check(instanceResponse: String, expectedClassIri: SmartIri) = {
+  def check(instanceResponse: String, expectedClassIri: String) = {
     val instanceElement: InstanceElement = instanceInspector.toElement(instanceResponse)
     for {
       definitions <- getDefinitions(expectedClassIri)
 
       // A map of class IRIs to their immediate base classes.
-      directSubClassOfRelations: Map[SmartIri, Set[SmartIri]] = definitions.classDefs.map { case (classIri, classDef) =>
-                                                                  classIri -> classDef.subClassOf
-                                                                }
+      directSubClassOfRelations: Map[String, Set[String]] = definitions.classDefs.map { case (classIri, classDef) =>
+                                                              classIri -> classDef.subClassOf
+                                                            }
 
-      allSubClassOfRelations: Map[SmartIri, Seq[SmartIri]] = definitions.classDefs.keySet.map { classIri =>
-                                                               // get all hierarchically ordered base classes
-                                                               val baseClasses: Seq[SmartIri] =
-                                                                 OntologyUtil.getAllBaseDefs(
-                                                                   classIri,
-                                                                   directSubClassOfRelations,
-                                                                 )
-                                                               // prepend the classIri to the sequence of base classes because a class is also a subclass of itself.
-                                                               (classIri, classIri +: baseClasses)
-                                                             }.toMap
+      allSubClassOfRelations: Map[String, Seq[String]] = definitions.classDefs.keySet.map { classIri =>
+                                                           // get all hierarchically ordered base classes
+                                                           val baseClasses: Seq[String] =
+                                                             OntologyUtil.getAllBaseDefs(
+                                                               classIri,
+                                                               directSubClassOfRelations,
+                                                             )
+                                                           // prepend the classIri to the sequence of base classes because a class is also a subclass of itself.
+                                                           (classIri, classIri +: baseClasses)
+                                                         }.toMap
 
       definitionsWithSubClassOf = definitions.copy(subClassOf = allSubClassOfRelations)
 
@@ -88,7 +87,7 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
    */
   private def checkRec(
     instanceElement: InstanceElement,
-    classIri: SmartIri,
+    classIri: String,
     definitions: Definitions,
   ): ZIO[Any, Throwable, Unit] =
     for {
@@ -103,7 +102,7 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
       classDef <- ZIO.attempt(definitions.getClassDef(classIri, msg => throw AssertionException(msg)))
 
       // Make a map of property IRIs to property names used in the instance.
-      propertyIrisToInstancePropertyNames: Map[SmartIri, String] =
+      propertyIrisToInstancePropertyNames: Map[String, String] =
         classDef.directCardinalities.keySet.map { propertyIri =>
           propertyIri -> instanceInspector.propertyIriToInstancePropertyName(propertyIri)
         }.toMap
@@ -138,19 +137,18 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
       // Check the objects of the instance's properties.
       _ <- ZIO.foreachDiscard(propertyIrisToInstancePropertyNames) { case (propertyIri, instancePropertyName) =>
              // Get the expected type of the property's objects.
-             val objectType: SmartIri = if (propertyIri.isKnoraApiV2EntityIri) {
+             val objectType: String = if (InstanceChecker.isApiEntity(propertyIri)) {
                val propertyDef = definitions.getPropertyDef(propertyIri, msg => throw AssertionException(msg))
                getObjectType(propertyDef).getOrElse(
                  throw AssertionException(s"Property $propertyIri has no knora-api:objectType"),
                )
              } else {
-               OntologyConstants.Xsd.String.toSmartIri
+               OntologyConstants.Xsd.String
              }
 
-             val objectTypeStr                          = objectType.toString
              val objectTypeIsKnoraDefinedClass: Boolean = isKnoraDefinedClass(objectType)
              val objectTypeIsKnoraDatatype: Boolean     =
-               OntologyConstants.KnoraApiV2Simple.KnoraDatatypes.contains(objectTypeStr)
+               OntologyConstants.KnoraApiV2Simple.KnoraDatatypes.contains(objectType)
              val objectsOfProp: Vector[InstanceElement] =
                instanceElement.propertyObjects.getOrElse(instancePropertyName, Vector.empty)
 
@@ -165,7 +163,7 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
                  s"Property $instancePropertyName has an object of type ${obj.elementType}$literalContentMsg, but type $objectType was expected"
 
                // Are we expecting an instance of a Knora class that isn't a datatype?
-               if (objectType.isKnoraApiV2EntityIri && !objectTypeIsKnoraDatatype) {
+               if (InstanceChecker.isApiEntity(objectType) && !objectTypeIsKnoraDatatype) {
                  // Yes. Is it a class that Knora serves?
                  if (objectTypeIsKnoraDefinedClass) {
                    // Yes. If we got an IRI, accept it. Otherwise, recurse.
@@ -208,7 +206,7 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
    * @param classIri      the class IRI.
    * @return a [[Definitions]] instance containing the relevant definitions.
    */
-  private def getDefinitions(classIri: SmartIri): ZIO[TestApiClient, Throwable, Definitions] =
+  private def getDefinitions(classIri: String): ZIO[TestApiClient, Throwable, Definitions] =
     getDefinitionsRec(classIri = classIri, definitions = Definitions())
 
   /**
@@ -219,7 +217,7 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
    * @return a [[Definitions]] instance containing the relevant definitions.
    */
   private def getDefinitionsRec(
-    classIri: SmartIri,
+    classIri: String,
     definitions: Definitions,
   ): ZIO[TestApiClient, Throwable, Definitions] =
     // Get the definition of classIri.
@@ -230,30 +228,30 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
       baseClassIris = classDef.subClassOf.filter(baseClassIri => isKnoraDefinedClass(baseClassIri))
 
       // Get the IRIs of the Knora properties on which that class has cardinalities.
-      propertyIrisFromCardinalities: Set[SmartIri] =
-        (classDef.directCardinalities.keySet -- definitions.propertyDefs.keySet).filter(_.isKnoraApiV2EntityIri)
+      propertyIrisFromCardinalities: Set[String] =
+        (classDef.directCardinalities.keySet -- definitions.propertyDefs.keySet).filter(InstanceChecker.isApiEntity)
 
       // Get the definitions of those properties.
-      propertyDefsFromCardinalities: Map[SmartIri, PropertyInfoContentV2] <-
+      propertyDefsFromCardinalities: Map[String, PropertyInfoContentV2] <-
         ZIO
           .foreach(propertyIrisFromCardinalities.toSeq)(p => getPropertyDef(p).map(p -> _))
           .map(_.toMap)
 
       // Get the IRIs of the Knora classes that are object types of those properties and that are available in the
       // class's ontology schema.
-      classIrisFromObjectTypes: Set[SmartIri] = propertyDefsFromCardinalities.values.foldLeft(Set.empty[SmartIri]) {
-                                                  case (acc, propertyDef) =>
-                                                    getObjectType(propertyDef) match {
-                                                      case Some(objectType) =>
-                                                        if (isKnoraDefinedClass(objectType)) {
-                                                          acc + objectType
-                                                        } else {
-                                                          acc
-                                                        }
+      classIrisFromObjectTypes: Set[String] = propertyDefsFromCardinalities.values.foldLeft(Set.empty[String]) {
+                                                case (acc, propertyDef) =>
+                                                  getObjectType(propertyDef) match {
+                                                    case Some(objectType) =>
+                                                      if (isKnoraDefinedClass(objectType)) {
+                                                        acc + objectType
+                                                      } else {
+                                                        acc
+                                                      }
 
-                                                      case None => acc
-                                                    }
-                                                }
+                                                    case None => acc
+                                                  }
+                                              }
 
       // Update definitions with the class and property definitions we've got so far.
       updatedDefs: Definitions = definitions.copy(
@@ -281,41 +279,15 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
    * @param classIri the class IRI.
    * @return `true` if Knora should have the definition of the class.
    */
-  private def isKnoraDefinedClass(classIri: SmartIri): Boolean =
+  private def isKnoraDefinedClass(classIri: String): Boolean =
     // There are some Knora classes whose definitions we refer to but don't actually serve, e.g.
     // knora-api:XMLToStandoffMapping. The ontology transformation rules list the internal classes that
     // aren't available in each external schema. But these lists include knora-base classes
     // that are converted to custom datatypes in the simple schema, so we first need to check
     // if we're talking about one of those.
-    if (classIri.isKnoraApiV2EntityIri) {
-      val objectTypeInternal = ClassIri.unsafeFrom(classIri.toOntologySchema(InternalSchema).toString)
-
-      classIri.getOntologySchema.get match {
-        case ApiV2Simple =>
-          if (OntologyConstants.KnoraApiV2Simple.KnoraDatatypes.contains(classIri.toString)) {
-            // It's a custom data type.
-            true
-          } else if (!ApiOntologyRules.of(ApiV2Simple).internalClassesToRemove.contains(objectTypeInternal)) {
-            // It isn't a custom data type, and isn't one of the classes removed from the schema.
-            true
-          } else {
-            // It's one of the classes removed from the schema.
-            false
-          }
-
-        case ApiV2Complex =>
-          if (!ApiOntologyRules.of(ApiV2Complex).internalClassesToRemove.contains(objectTypeInternal)) {
-            // It isn't one of the classes removed from the schema.
-            true
-          } else {
-            // It's one of the classes removed from the schema.
-            false
-          }
-
-        case _ => throw AssertionException("Unreachable code")
-      }
-    } else {
-      false
+    InstanceChecker.apiEntity(classIri).exists { (internalClassIri, schema) =>
+      OntologyConstants.KnoraApiV2Simple.KnoraDatatypes.contains(classIri) ||
+      !ApiOntologyRules.of(schema).internalClassesToRemove.contains(internalClassIri)
     }
 
   /**
@@ -324,7 +296,7 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
    * @param classIri      the class IRI.
    * @return the class definition.
    */
-  private def getClassDef(classIri: SmartIri) =
+  private def getClassDef(classIri: String) =
     ZIO.fromOption(self.classDefCache.get(classIri)).orElse {
       for {
         jsonLDDocument <- TestApiClient.getJsonLdDocument(uri"/v2/ontologies/classes/$classIri").flatMap(_.assert200)
@@ -347,7 +319,7 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
    * @param propertyIri   the property IRI.
    * @return the property definition.
    */
-  private def getPropertyDef(propertyIri: SmartIri) =
+  private def getPropertyDef(propertyIri: String) =
     ZIO.fromOption(self.propertyDefCache.get(propertyIri)).orElse {
       for {
         jsonLDDocument <-
@@ -372,14 +344,21 @@ case class InstanceChecker()(implicit val stringFormatter: StringFormatter) { se
    * @param propertyDef the property definition.
    * @return the property's `knora-api:objectType`, if it has one.
    */
-  private def getObjectType(propertyDef: PropertyInfoContentV2): Option[SmartIri] =
+  private def getObjectType(propertyDef: PropertyInfoContentV2): Option[String] =
     propertyDef
-      .getPredicateIriObject(OntologyConstants.KnoraApiV2Complex.ObjectType.toSmartIri)
-      .orElse(propertyDef.getPredicateIriObject(OntologyConstants.KnoraApiV2Simple.ObjectType.toSmartIri))
+      .getPredicateIriObject(OntologyConstants.KnoraApiV2Complex.ObjectType)
+      .orElse(propertyDef.getPredicateIriObject(OntologyConstants.KnoraApiV2Simple.ObjectType))
 }
 
 object InstanceChecker {
-  def make(implicit sf: StringFormatter): InstanceChecker = new InstanceChecker()
+  def make: InstanceChecker = new InstanceChecker()
+
+  def apiEntity(iri: String): Option[(ClassIri, ApiV2Schema)] =
+    TestQueryIris.converter.read(iri).toOption.collect { case ReadIri.Entity(ontologyIri, name, schema: ApiV2Schema) =>
+      (ClassIri(ontologyIri, name), schema)
+    }
+
+  def isApiEntity(iri: String): Boolean = apiEntity(iri).isDefined
 }
 
 /**
@@ -396,7 +375,7 @@ case class InstanceElement(
   propertyObjects: Map[String, Vector[InstanceElement]] = Map.empty,
 )
 
-case class JsonLDInstanceInspector()(implicit private val stringFormatter: StringFormatter) {
+case class JsonLDInstanceInspector() {
 
   def toElement(response: String): InstanceElement =
     jsonLDObjectToElement(JsonLDUtil.parseJsonLD(response).body)
@@ -463,30 +442,27 @@ case class JsonLDInstanceInspector()(implicit private val stringFormatter: Strin
     InstanceElement(elementType = elementType, propertyObjects = propertyObjects)
   }
 
-  def propertyIriToInstancePropertyName(propertyIri: SmartIri): String =
-    propertyIri.toString
+  def propertyIriToInstancePropertyName(propertyIri: String): String =
+    propertyIri
 
   def elementIsIri(element: InstanceElement): Boolean =
     element.elementType == OntologyConstants.Xsd.Uri
 
   def elementHasCompatibleType(
     element: InstanceElement,
-    expectedType: SmartIri,
+    expectedType: String,
     definitions: Definitions,
-  ): Boolean = {
-    val expectedTypeStr: IRI = expectedType.toString
-
+  ): Boolean =
     // Is the element's type a Knora class?
-    if (expectedType.isKnoraApiV2EntityIri) {
+    if (InstanceChecker.isApiEntity(expectedType)) {
       // Yes. It's compatible if its type is a subclass of the expected type.
-      definitions.getBaseClasses(element.elementType.toSmartIri).contains(expectedType)
+      definitions.getBaseClasses(element.elementType).contains(expectedType)
     } else {
       // The element's type isn't a Knora class. It's compatible if it's the same as the expected type, or if
       // we expected an xsd:integer and we got an xsd:nonNegativeInteger.
-      element.elementType == expectedTypeStr ||
-      (element.elementType == OntologyConstants.Xsd.NonNegativeInteger && expectedTypeStr == OntologyConstants.Xsd.Integer)
+      element.elementType == expectedType ||
+      (element.elementType == OntologyConstants.Xsd.NonNegativeInteger && expectedType == OntologyConstants.Xsd.Integer)
     }
-  }
 }
 
 /**
@@ -498,16 +474,16 @@ case class JsonLDInstanceInspector()(implicit private val stringFormatter: Strin
  *                     a subclass of itself.
  */
 case class Definitions(
-  classDefs: Map[SmartIri, ClassInfoContentV2] = Map.empty,
-  propertyDefs: Map[SmartIri, PropertyInfoContentV2] = Map.empty,
-  subClassOf: Map[SmartIri, Seq[SmartIri]] = Map.empty,
+  classDefs: Map[String, ClassInfoContentV2] = Map.empty,
+  propertyDefs: Map[String, PropertyInfoContentV2] = Map.empty,
+  subClassOf: Map[String, Seq[String]] = Map.empty,
 ) {
-  def getClassDef(classIri: SmartIri, errorFun: String => Nothing): ClassInfoContentV2 =
+  def getClassDef(classIri: String, errorFun: String => Nothing): ClassInfoContentV2 =
     classDefs.getOrElse(classIri, errorFun(s"No definition for class $classIri"))
 
-  def getPropertyDef(propertyIri: SmartIri, errorFun: String => Nothing): PropertyInfoContentV2 =
+  def getPropertyDef(propertyIri: String, errorFun: String => Nothing): PropertyInfoContentV2 =
     propertyDefs.getOrElse(propertyIri, errorFun(s"No definition for property $propertyIri"))
 
-  def getBaseClasses(classIri: SmartIri): Seq[SmartIri] =
+  def getBaseClasses(classIri: String): Seq[String] =
     subClassOf.getOrElse(classIri, Seq.empty)
 }

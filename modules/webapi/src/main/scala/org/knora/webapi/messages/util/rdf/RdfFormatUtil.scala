@@ -23,7 +23,6 @@ import dsp.errors.BadRequestException
 import org.knora.webapi.IRI
 import org.knora.webapi.Rendering
 import org.knora.webapi.SchemaOptions
-import org.knora.webapi.messages.StringFormatter
 
 /**
  * A trait for supported RDF formats.
@@ -156,7 +155,7 @@ object RdfFormatUtil {
    * @param rdfFormat the format of the string.
    * @return the corresponding [[RdfModel]].
    */
-  def parseToRdfModel(rdfStr: String, rdfFormat: RdfFormat)(implicit stringFormatter: StringFormatter): RdfModel =
+  def parseToRdfModel(rdfStr: String, rdfFormat: RdfFormat): RdfModel =
     rdfFormat match {
       case JsonLD =>
         // Use JsonLDUtil to parse JSON-LD, and to convert the
@@ -182,7 +181,7 @@ object RdfFormatUtil {
     rdfFormat: RdfFormat,
     schemaOptions: Set[Rendering] = Set.empty,
     prettyPrint: Boolean = true,
-  )(implicit stringFormatter: StringFormatter): String =
+  ): String =
     rdfFormat match {
       case JsonLD =>
         // Use JsonLDUtil to convert to JSON-LD.

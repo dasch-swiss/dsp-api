@@ -14,8 +14,6 @@ import java.time.Instant
 
 import dsp.errors.SparqlGenerationException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.iri.PropertyIri
@@ -29,8 +27,6 @@ class DeleteLinkQuerySpec extends ZIOSpecDefault {
     update.getPrefixMapping.clearNsPrefixMap()
     update.toString
   }
-
-  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val testDataNamedGraph        = "http://www.knora.org/data/0001/anything"
   private val testLinkSourceIri         = "http://rdfh.ch/0001/thing1"

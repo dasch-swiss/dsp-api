@@ -22,7 +22,8 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM.rootUser
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.api.admin.model.ProjectsEndpointsRequestsAndResponses.ProjectCreateRequest
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
+import org.knora.webapi.slice.ontology.domain.service.ReadIri
+import org.knora.webapi.slice.search.TestQueryIris
 import org.knora.webapi.testservices.ResponseOps.assert200
 import org.knora.webapi.testservices.TestApiClient
 
@@ -63,7 +64,7 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
     ZIO.serviceWithZIO[KnoraProjectService](_.createProject(createRequest)).map(_.id)
   }
 
-  private def createOntology(projectIri: ProjectIri): ZIO[TestApiClient, Throwable, (OntologyIri, String)] = {
+  private def createOntology(projectIri: ProjectIri): ZIO[TestApiClient, Throwable, (String, String)] = {
     val payload =
       s"""|{
           |  "knora-api:ontologyName" : "$ontologyName",
@@ -85,12 +86,14 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
       ontologyIri <- ZIO
                        .fromEither(document.body.getRequiredString(JsonLDKeywords.ID))
                        .mapError(new AssertionError(_))
-                       .mapAttempt(str => OntologyIri.unsafeFrom(sf.toSmartIri(str)))
+                       .filterOrFail(TestQueryIris.converter.read(_).exists(_.isInstanceOf[ReadIri.Ontology]))(
+                         new AssertionError("The @id of the new ontology is not the IRI of an ontology"),
+                       )
     } yield (ontologyIri, getLastModificationDate(document))
   }
 
   private def createClass(
-    ontologyIri: OntologyIri,
+    ontologyIri: String,
     className: String,
     superClass: Option[String],
     lastModificationDate: String,
@@ -137,7 +140,7 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
   }
 
   private def createProperty(
-    ontologyIri: OntologyIri,
+    ontologyIri: String,
     propertyName: String,
     lastModificationDate: String,
     superProperty: String = "knora-api:hasValue",
@@ -185,7 +188,7 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
   }
 
   private def addRequiredCardinalityToClass(
-    ontologyIri: OntologyIri,
+    ontologyIri: String,
     className: String,
     propertyName: String,
     lastModificationDate: String,
@@ -228,7 +231,7 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
   }
 
   private def cardinalitiesOfClass(
-    ontologyIri: OntologyIri,
+    ontologyIri: String,
     className: String,
     propertyNames: List[String],
     lastModificationDate: String,
@@ -266,7 +269,7 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
   }
 
   private def putCardinalities(
-    ontologyIri: OntologyIri,
+    ontologyIri: String,
     className: String,
     propertyNames: List[String],
     lastModificationDate: String,
@@ -277,7 +280,7 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
   )
 
   private def replaceCardinalities(
-    ontologyIri: OntologyIri,
+    ontologyIri: String,
     className: String,
     propertyNames: List[String],
     lastModificationDate: String,
@@ -287,7 +290,7 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
     .map(getLastModificationDate)
 
   private def deleteCardinality(
-    ontologyIri: OntologyIri,
+    ontologyIri: String,
     className: String,
     propertyName: String,
     lastModificationDate: String,
@@ -300,7 +303,7 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
 
   private def createResource(
     projectIri: ProjectIri,
-    ontologyIri: OntologyIri,
+    ontologyIri: String,
     className: String,
     linkTo: Option[(String, String)] = None,
   ) = {
@@ -332,7 +335,7 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
 
   private def createValue(
     projectIri: ProjectIri,
-    ontologyIri: OntologyIri,
+    ontologyIri: String,
     className: String,
     propertyNames: List[String],
   ) = {

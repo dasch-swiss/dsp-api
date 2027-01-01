@@ -170,7 +170,7 @@ object StandoffMappingElementIri extends WithFrom[String, StandoffMappingElement
  *
  * Two forms exist:
  *   - project-scoped: `http://rdfh.ch/projects/<projectId>/mappings/<name>`,
- *     created via `StringFormatter.makeProjectMappingIri`.
+ *     created via [[StandoffMappingIri.from]].
  *   - built-in: `http://rdfh.ch/standoff/mappings/<name>` — the only instances
  *     are `StandardMapping` and `TEIMapping` (see `OntologyConstants.KnoraBase`).
  */

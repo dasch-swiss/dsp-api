@@ -15,7 +15,6 @@ import java.nio.file.Paths
 import dsp.errors.AssertionException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.util.FileUtil
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -27,14 +26,14 @@ class InstanceCheckerSpec extends E2EZSpec {
     test("accept a JSON-LD instance of anything:Thing") {
       val testDing = FileUtil.readTextFile(Paths.get("test_data/generated_test_data/resourcesR2RV2/Testding.jsonld"))
       jsonLDInstanceChecker
-        .check(testDing, "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)
+        .check(testDing, "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing")
         .as(assertCompletes)
     },
     test("reject a JSON-LD instance of anything:Thing (in the complex schema) with an extra property") {
       jsonLDInstanceChecker
         .check(
           complexThingWithExtraProperty,
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
         )
         .exit
         .map(
@@ -55,7 +54,7 @@ class InstanceCheckerSpec extends E2EZSpec {
       jsonLDInstanceChecker
         .check(
           instanceResponse = complexThingWithExtraPropertyObject,
-          expectedClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          expectedClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
         )
         .exit
         .map(
@@ -76,7 +75,7 @@ class InstanceCheckerSpec extends E2EZSpec {
       jsonLDInstanceChecker
         .check(
           complexThingWithInvalidLiteralType,
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
         )
         .exit
         .map(
@@ -97,7 +96,7 @@ class InstanceCheckerSpec extends E2EZSpec {
       jsonLDInstanceChecker
         .check(
           instanceResponse = complexThingWithInvalidObjectType,
-          expectedClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          expectedClassIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
         )
         .exit
         .map(
@@ -120,7 +119,7 @@ class InstanceCheckerSpec extends E2EZSpec {
       jsonLDInstanceChecker
         .check(
           complexThingWithInvalidUseOfObjectInsteadOfIri,
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing",
         )
         .exit
         .map(
@@ -141,7 +140,7 @@ class InstanceCheckerSpec extends E2EZSpec {
       jsonLDInstanceChecker
         .check(
           simpleThingWithInvalidDatatype,
-          "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing",
         )
         .exit
         .map(
@@ -162,7 +161,7 @@ class InstanceCheckerSpec extends E2EZSpec {
       jsonLDInstanceChecker
         .check(
           simpleThingWithMissingLabel,
-          "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri,
+          "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing",
         )
         .exit
         .map(

@@ -30,6 +30,12 @@ final class RequestIris(converter: DefinitionIriConverter) {
       case _                                     => Left(s"<$iri> is not a Knora ontology IRI")
     }
 
+  def ontologyAtUrlPath(urlPath: String): Either[String, (OntologyIri, OntologySchema)] =
+    converter
+      .ontologyAtUrlPath(urlPath)
+      .toRight(s"Invalid or unknown URL path for external ontology: $urlPath")
+      .flatMap(ontologyWithSchema)
+
   def ontology(iri: String): Either[String, OntologyIri] = ontologyWithSchema(iri).map(_._1)
 
   def hasInternalOntologyName(iri: String): Boolean =

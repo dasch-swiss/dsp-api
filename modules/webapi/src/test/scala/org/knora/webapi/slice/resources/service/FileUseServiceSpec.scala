@@ -12,7 +12,6 @@ import java.util.UUID
 
 import dsp.errors.BadRequestException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
@@ -215,6 +214,5 @@ class FileUseServiceSpec extends ZIOSpecDefault {
     FileUseService.layer,
     ingestWithJpxFiles,
     TriplestoreServiceInMemory.emptyLayer,
-    TestStringFormatter.layer,
   ) @@ TestAspect.sequential @@ TestAspect.withLiveClock
 }

@@ -16,7 +16,7 @@ import dsp.errors.BadRequestException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.E2EZSpec
-import org.knora.webapi.messages.IriConversions.*
+import org.knora.webapi.messages.store.triplestoremessages.IriLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.util.rdf.JsonLDUtil
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
@@ -29,35 +29,35 @@ class InputOntologyV2Spec extends E2EZSpec {
 
   private val PropertyDef = InputOntologyV2(
     ontologyMetadata = OntologyMetadataV2(
-      ontologyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri,
+      ontologyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2",
       label = None,
       lastModificationDate = Some(Instant.parse("2017-12-19T15:23:42.166Z")),
     ),
     properties = Map(
-      "http://0.0.0.0:3333/ontology/0001/anything/v2#hasName".toSmartIri -> PropertyInfoContentV2(
-        propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasName".toSmartIri,
+      "http://0.0.0.0:3333/ontology/0001/anything/v2#hasName" -> PropertyInfoContentV2(
+        propertyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#hasName",
         predicates = Map(
-          "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri -> PredicateInfoV2(
-            predicateIri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
-            objects = Seq(SmartIriLiteralV2("http://www.w3.org/2002/07/owl#ObjectProperty".toSmartIri)),
+          "http://www.w3.org/1999/02/22-rdf-syntax-ns#type" -> PredicateInfoV2(
+            predicateIri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+            objects = Seq(IriLiteralV2("http://www.w3.org/2002/07/owl#ObjectProperty")),
           ),
-          "http://api.knora.org/ontology/knora-api/v2#subjectType".toSmartIri -> PredicateInfoV2(
-            predicateIri = "http://api.knora.org/ontology/knora-api/v2#subjectType".toSmartIri,
-            objects = Seq(SmartIriLiteralV2("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri)),
+          "http://api.knora.org/ontology/knora-api/v2#subjectType" -> PredicateInfoV2(
+            predicateIri = "http://api.knora.org/ontology/knora-api/v2#subjectType",
+            objects = Seq(IriLiteralV2("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing")),
           ),
-          "http://api.knora.org/ontology/knora-api/v2#objectType".toSmartIri -> PredicateInfoV2(
-            predicateIri = "http://api.knora.org/ontology/knora-api/v2#objectType".toSmartIri,
-            objects = Seq(SmartIriLiteralV2("http://api.knora.org/ontology/knora-api/v2#TextValue".toSmartIri)),
+          "http://api.knora.org/ontology/knora-api/v2#objectType" -> PredicateInfoV2(
+            predicateIri = "http://api.knora.org/ontology/knora-api/v2#objectType",
+            objects = Seq(IriLiteralV2("http://api.knora.org/ontology/knora-api/v2#TextValue")),
           ),
-          "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri -> PredicateInfoV2(
-            predicateIri = "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri,
+          "http://www.w3.org/2000/01/rdf-schema#label" -> PredicateInfoV2(
+            predicateIri = "http://www.w3.org/2000/01/rdf-schema#label",
             objects = Seq(
               StringLiteralV2.from("has name", EN),
               StringLiteralV2.from("hat Namen", DE),
             ),
           ),
-          "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri -> PredicateInfoV2(
-            predicateIri = "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri,
+          "http://www.w3.org/2000/01/rdf-schema#comment" -> PredicateInfoV2(
+            predicateIri = "http://www.w3.org/2000/01/rdf-schema#comment",
             objects = Seq(
               StringLiteralV2.from("The name of a 'Thing'", EN),
               StringLiteralV2.from("Der Name eines Dinges", DE),
@@ -65,8 +65,8 @@ class InputOntologyV2Spec extends E2EZSpec {
           ),
         ),
         subPropertyOf = Set(
-          "http://api.knora.org/ontology/knora-api/v2#hasValue".toSmartIri,
-          "http://schema.org/name".toSmartIri,
+          "http://api.knora.org/ontology/knora-api/v2#hasValue",
+          "http://schema.org/name",
         ),
         ontologySchema = ApiV2Complex,
       ),
@@ -75,33 +75,33 @@ class InputOntologyV2Spec extends E2EZSpec {
 
   private val ClassDef = InputOntologyV2(
     classes = Map(
-      "http://0.0.0.0:3333/ontology/0001/anything/v2#WildThing".toSmartIri -> ClassInfoContentV2(
+      "http://0.0.0.0:3333/ontology/0001/anything/v2#WildThing" -> ClassInfoContentV2(
         predicates = Map(
-          "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri -> PredicateInfoV2(
-            predicateIri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type".toSmartIri,
-            objects = Seq(SmartIriLiteralV2("http://www.w3.org/2002/07/owl#Class".toSmartIri)),
+          "http://www.w3.org/1999/02/22-rdf-syntax-ns#type" -> PredicateInfoV2(
+            predicateIri = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+            objects = Seq(IriLiteralV2("http://www.w3.org/2002/07/owl#Class")),
           ),
-          "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri -> PredicateInfoV2(
-            predicateIri = "http://www.w3.org/2000/01/rdf-schema#label".toSmartIri,
+          "http://www.w3.org/2000/01/rdf-schema#label" -> PredicateInfoV2(
+            predicateIri = "http://www.w3.org/2000/01/rdf-schema#label",
             objects = Seq(StringLiteralV2.from("wild thing", EN)),
           ),
-          "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri -> PredicateInfoV2(
-            predicateIri = "http://www.w3.org/2000/01/rdf-schema#comment".toSmartIri,
+          "http://www.w3.org/2000/01/rdf-schema#comment" -> PredicateInfoV2(
+            predicateIri = "http://www.w3.org/2000/01/rdf-schema#comment",
             objects = Seq(StringLiteralV2.from("A thing that is wild", EN)),
           ),
         ),
-        classIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#WildThing".toSmartIri,
+        classIri = "http://0.0.0.0:3333/ontology/0001/anything/v2#WildThing",
         ontologySchema = ApiV2Complex,
         directCardinalities = Map(
-          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasName".toSmartIri -> KnoraCardinalityInfo(
+          "http://0.0.0.0:3333/ontology/0001/anything/v2#hasName" -> KnoraCardinalityInfo(
             ZeroOrOne,
           ),
         ),
-        subClassOf = Set("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri),
+        subClassOf = Set("http://0.0.0.0:3333/ontology/0001/anything/v2#Thing"),
       ),
     ),
     ontologyMetadata = OntologyMetadataV2(
-      ontologyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri,
+      ontologyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2",
       lastModificationDate = Some(Instant.parse("2017-12-19T15:23:42.166Z")),
     ),
     properties = Map(),

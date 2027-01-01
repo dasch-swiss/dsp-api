@@ -19,7 +19,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.Triplestore
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.store.triplestore.api.HeldFuseki.*
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.RawSparqlRequest
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
@@ -113,6 +112,6 @@ object HeldFuseki {
     layer.tap { env =>
       ZIO
         .serviceWithZIO[TriplestoreServiceInMemory](env.get[HeldFuseki].backedBy)
-        .provide(TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer)
+        .provide(TriplestoreServiceInMemory.emptyLayer)
     }
 }

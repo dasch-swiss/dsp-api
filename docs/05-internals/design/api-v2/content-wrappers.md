@@ -23,10 +23,7 @@ has the resource IRI and the property IRI, but not the value IRI.
 A read wrapper can be wrapped in another read wrapper; for
 example, a `ReadResourceV2` contains `ReadValueV2` objects.
 
-A definition IRI in these classes, such as the class of a `ReadResourceV2`, its properties or the `valueType` of a
+A definition IRI in these classes and in those for creating and updating, such as the class of a `ReadResourceV2`, its properties or the `valueType` of a
 `ValueContentV2`, is a `ClassIri` or a `PropertyIri`. These types have no schema, so a content class has none either, and
 nothing converts what was read from one schema to another. The schema counts only when a message is rendered:
 [JSON-LD](json-ld.md) describes how.
-
-The classes for creating and updating resources and values still take class and property IRIs as
-[`SmartIri`](smart-iris.md), except in the value contents. The parser of the requests makes them in the external complex schema.

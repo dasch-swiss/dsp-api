@@ -11,7 +11,6 @@ import zio.*
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.OntologyIri
@@ -161,7 +160,6 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
     OntologyCacheFake.emptyCache,
     OntologyRepoLive.layer,
     PredicateRepositoryLive.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,
   )
 
@@ -227,7 +225,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                                 newCardinality,
                               ),
                             )
-                } yield assertTrue(actual == Left(List(SuperClassCheckFailure(List(InternalIri(d.classIri.value))))))
+                } yield assertTrue(actual == Left(List(SuperClassCheckFailure(List(d.classIri)))))
               }
             },
             test(
@@ -268,7 +266,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                       ),
                     )
                 } yield assertTrue(
-                  actual == Left(List(SuperClassCheckFailure(superClasses = List(InternalIri(d.classIri.value))))),
+                  actual == Left(List(SuperClassCheckFailure(superClasses = List(d.classIri)))),
                 )
               }
             },
@@ -309,7 +307,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                                 newCardinality,
                               ),
                             )
-                } yield assertTrue(actual == Left(List(SuperClassCheckFailure(List(InternalIri(d.classIri.value))))))
+                } yield assertTrue(actual == Left(List(SuperClassCheckFailure(List(d.classIri)))))
               }
             },
             test(
@@ -392,7 +390,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                       newCardinality,
                     ),
                   )
-              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(InternalIri(d.subclassIri.value))))))
+              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(d.subclassIri)))))
             }
           },
           test(
@@ -455,7 +453,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                       newCardinality,
                     ),
                   )
-              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(InternalIri(d.subclassIri.value))))))
+              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(d.subclassIri)))))
             }
           },
           test(
@@ -497,7 +495,7 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
                       newCardinality,
                     ),
                   )
-              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(InternalIri(d.subclassIri.value))))))
+              } yield assertTrue(actual == Left(List(SubclassCheckFailure(List(d.subclassIri)))))
             }
           },
         ),
@@ -535,8 +533,8 @@ class CardinalityServiceLiveSpec extends ZIOSpecDefault {
               actual == Left(
                 List(
                   CurrentClassFailure(
+                    ClassIri.unsafeFrom(Anything.Class.Thing.value),
                     List(
-                      Anything.Class.Thing,
                       InternalIri(value = "http://anotherThing"),
                       InternalIri(value = "http://aThing"),
                     ),

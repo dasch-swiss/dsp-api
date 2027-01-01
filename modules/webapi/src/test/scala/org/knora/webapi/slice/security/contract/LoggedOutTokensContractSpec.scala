@@ -13,7 +13,6 @@ import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.TokenId
 import org.knora.webapi.slice.security.LoggedOutTokensLive
@@ -46,7 +45,7 @@ class LoggedOutTokensContractSpec extends ZIOSpecDefault {
 
   val spec: Spec[Any, Any] = suite("LoggedOutTokens contract")(
     contractSuite("LoggedOutTokensLive", live)
-      .provide(CacheManager.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer),
+      .provide(CacheManager.layer, TriplestoreServiceInMemory.emptyLayer),
     contractSuite("LoggedOutTokensInMemory", inMemory),
   )
 }

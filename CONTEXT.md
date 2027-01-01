@@ -198,9 +198,6 @@ context only through the contract the owning context publishes, called from the 
 gateway
 ([ADR-0011](docs/adr/0011-cross-context-access-ports-and-adapters.md) decisions 6 and 7).
 
-`SmartIri` remains a temporary compatibility implementation while callers move to the explicit
-families and the shared-kernel identifier types.
-
 ## Authorization
 
 Authorization is deliberately distributed:
@@ -221,8 +218,6 @@ This keeps the shared policy module deep and small while preserving locality for
 The current blocker is not merely target declaration. Several high-fanout files look foundational
 while importing domain or delivery meaning:
 
-- `messages/StringFormatter.scala` combines validation, identifiers, and schema-aware
-  `SmartIri` behaviour;
 - `messages/OntologyConstants.scala` combines generic RDF vocabulary with context-specific
   Data Model, Resources, and administration vocabulary;
 - `dsp.errors.Errors` gives context-specific errors global ownership;

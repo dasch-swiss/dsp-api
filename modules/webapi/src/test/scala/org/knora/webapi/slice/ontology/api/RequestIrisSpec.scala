@@ -36,6 +36,18 @@ class RequestIrisSpec extends ZIOSpecDefault {
         requestIris.propertyWithSchema(s"$simple#hasText") == Right((hasText, ApiV2Simple)),
       )
     },
+    test("reads the ontology that a URL path names") {
+      val otherPath = "/ontology/0001/anything"
+      val noName    = "/ontology/0001/owl/v2"
+      assertTrue(
+        requestIris.ontologyAtUrlPath("/ontology/0001/anything/simple/v2") == Right((ontology, ApiV2Simple)),
+        requestIris.ontologyAtUrlPath("/ontology/knora-api/v2") ==
+          OntologyIri.from("http://www.knora.org/ontology/knora-base").map((_, ApiV2Complex)),
+        requestIris.ontologyAtUrlPath(otherPath) ==
+          Left(s"Invalid or unknown URL path for external ontology: $otherPath"),
+        requestIris.ontologyAtUrlPath(noName) == Left(s"Couldn't parse IRI: http://0.0.0.0:3333$noName"),
+      )
+    },
     test("accepts an external IRI only where another vocabulary may occur") {
       assertTrue(
         requestIris.classRef(external) == ExternalIri.from(external),

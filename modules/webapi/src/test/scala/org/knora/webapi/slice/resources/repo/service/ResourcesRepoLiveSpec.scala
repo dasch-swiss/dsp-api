@@ -20,7 +20,6 @@ import dsp.valueobjects.UuidUtil
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionDay
 import org.knora.webapi.messages.v2.responder.valuemessages.FileValueV2
@@ -1492,7 +1491,6 @@ class ResourcesRepoLiveSpec extends ZIOSpecDefault {
         } yield assertTrue(counts.isEmpty)
       },
     ).provide(
-      TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyDatasetRefLayer,
       TriplestoreServiceInMemory.layer,
       ResourcesRepoLive.layer,

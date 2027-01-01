@@ -33,7 +33,6 @@ ownership or useful compilation locality.
 The work cannot begin by translating current directories into BUILD targets. Several files form a
 false foundation:
 
-- `StringFormatter` and `SmartIri` combine validation, identifiers, and Data Model behaviour;
 - `OntologyConstants` combines generic and context-specific RDF vocabulary;
 - global errors import multiple domain types;
 - `common` and root values depend upward while being imported broadly.
@@ -104,8 +103,8 @@ Work:
 - Move identifier value types (`ProjectIri`, `UserIri`, `ResourceIri`, and the rest) to the shared
   kernel; do not create provider-published identifier contracts
   ([ADR-0011](./docs/adr/0011-cross-context-access-ports-and-adapters.md)).
-- Move schema conversion and ontology-aware IRI behaviour into Data Model.
-- Decompose `StringFormatter`; retain `SmartIri` temporarily as a compatibility shim.
+- Schema conversion and ontology-aware IRI behaviour are in Data Model (`DefinitionIriConverter`); `StringFormatter` and
+  `SmartIri` are gone ([ADR-0018](./docs/adr/0018-definition-iris.md)).
 - Split `OntologyConstants` by ownership instead of extracting it intact.
 - Separate generic RDF execution into the RDF platform and keep context-specific vocabulary/query
   construction in context-owned adapters.
@@ -294,7 +293,7 @@ Completion:
 1. Land the context map, vocabulary, guardrails, dependency analysis, and measurements.
 2. Relocate one root primitive family to an explicit owner and create the first small target.
 3. Split global error ownership.
-4. Introduce the Data IRI / Definition IRI distinction and begin shrinking `SmartIri`.
+4. Introduce the Data IRI / Definition IRI distinction (done, [ADR-0018](./docs/adr/0018-definition-iris.md)).
 5. Split RDF vocabulary ownership behind compatibility facades.
 6. Publish the first contracts (Resources & Values for `InstanceUsage`, Projects and Identity &
    Access for Project Migration's admin data) and declare the consumers' gateways.

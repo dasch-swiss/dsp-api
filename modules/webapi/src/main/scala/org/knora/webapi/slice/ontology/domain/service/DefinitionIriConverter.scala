@@ -9,6 +9,7 @@ import zio.URLayer
 import zio.ZLayer
 
 import scala.language.strictEquality
+import scala.util.matching.Regex
 
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.ApiV2Schema
@@ -16,10 +17,12 @@ import org.knora.webapi.ApiV2Simple
 import org.knora.webapi.InternalSchema
 import org.knora.webapi.OntologySchema
 import org.knora.webapi.config.AppConfig
+import org.knora.webapi.messages.OntologyConstants.BuiltInOntologyLabels
 import org.knora.webapi.messages.OntologyConstants.CorrespondingIris
 import org.knora.webapi.messages.OntologyConstants.KnoraApi
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Simple
+import org.knora.webapi.messages.XmlPatterns
 import org.knora.webapi.slice.common.iri.ApiIri
 import org.knora.webapi.slice.common.iri.ApiRef
 import org.knora.webapi.slice.common.iri.DefinitionIri
@@ -58,6 +61,13 @@ final class DefinitionIriConverter(projectOntologiesHost: String) {
         case Some(renamed)                                                   => ApiIri(renamed, schema)
         case None                                                            => ApiIri(writeEntity(entityIri.ontologyIri, entityIri.name, schema), schema)
       }
+  }
+
+  def ontologyAtUrlPath(urlPath: String): Option[String] = urlPath match {
+    case DefinitionIriConverter.OntologyUrlPath(name) if BuiltInOntologyLabels.contains(name) =>
+      Some(s"${KnoraApi.ApiOntologyHostname}$urlPath")
+    case DefinitionIriConverter.OntologyUrlPath(_) => Some(s"http://$projectOntologiesHost$urlPath")
+    case _                                         => None
   }
 
   private def readApiIri(parts: IriParts): Either[String, ReadIri] =
@@ -110,6 +120,9 @@ final class DefinitionIriConverter(projectOntologiesHost: String) {
 object DefinitionIriConverter {
   def of(config: AppConfig): DefinitionIriConverter =
     DefinitionIriConverter(config.knoraApi.externalOntologyIriHostAndPort)
+
+  private val OntologyUrlPath: Regex =
+    s"^/ontology/(?:\\p{XDigit}{4}/)?(${XmlPatterns.nCNamePattern})(?:/simple)?/v2$$".r
 
   private val renamedEntities: Map[String, (OntologyIri, Option[EntityName])] = for {
     ((_, targetSchema), renamed) <- CorrespondingIris if targetSchema == InternalSchema

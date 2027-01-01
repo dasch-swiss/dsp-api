@@ -19,7 +19,6 @@ import dsp.errors.InconsistentRepositoryDataException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.listsmessages.ChildNodeDeleteResponseADM
 import org.knora.webapi.messages.admin.responder.listsmessages.ListGetResponseADM
 import org.knora.webapi.messages.admin.responder.listsmessages.ListNodeGetResponseADM
@@ -605,7 +604,6 @@ class ListNodeWritesSpec extends ZIOSpecDefault {
       OntologyRepoInMemory.emptyLayer,
       PasswordService.layer,
       PredicateObjectMapper.layer,
-      TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyLayer,
     ) @@ TestAspect.sequential
 }

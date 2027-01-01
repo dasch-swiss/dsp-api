@@ -14,8 +14,6 @@ import zio.telemetry.opentelemetry.tracing.Tracing
 
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.core.TestAppConfig
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse
 import org.knora.webapi.messages.util.rdf.QuadFormat
@@ -172,7 +170,7 @@ object SparqlPassthroughTestEnv {
     )
 
   private def make(
-    store: ZLayer[StringFormatter, Nothing, TriplestoreService],
+    store: ULayer[TriplestoreService],
     authenticator: Authenticator,
     overrides: (String, Any)*,
   ): ULayer[Env] =
@@ -194,7 +192,6 @@ object SparqlPassthroughTestEnv {
       PasswordService.layer,
       SparqlPassthroughEndpoints.layer,
       SparqlPassthroughRestService.layer,
-      TestStringFormatter.layer,
       store,
       ZLayer.succeed(authenticator),
     )

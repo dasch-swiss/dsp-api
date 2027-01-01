@@ -15,7 +15,6 @@ import org.knora.webapi.E2EZSpec
 import org.knora.webapi.e2e.InstanceChecker
 import org.knora.webapi.e2e.v2.ResourcesRouteV2E2ESpec.aThingWithHistoryIri
 import org.knora.webapi.e2e.v2.ResourcesRouteV2E2ESpec.reiseInsHeiligeLandIri
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.rdf.RdfModel
 import org.knora.webapi.slice.common.ResourceIri
@@ -46,14 +45,14 @@ class ResourcesEndpointsGetResourcesE2ESpec extends E2EZSpec {
   private val instanceChecker: InstanceChecker = InstanceChecker.make
 
   private val thingResourceClassIri =
-    "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing".toSmartIri
+    "http://0.0.0.0:3333/ontology/0001/anything/v2#Thing"
   private val thingSimpleResourceClassIri =
-    "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing".toSmartIri
+    "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing"
 
   private val bookResourceClassIri =
-    "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book".toSmartIri
+    "http://0.0.0.0:3333/ontology/0803/incunabula/v2#book"
   private val bookSimpleResourceClassIri =
-    "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book".toSmartIri
+    "http://0.0.0.0:3333/ontology/0803/incunabula/simple/v2#book"
 
   private val getV2ResourcesSuite = suite("GET /v2/resources")(
     test("for the book 'Reise ins Heilige Land' using the complex schema in JSON-LD") {

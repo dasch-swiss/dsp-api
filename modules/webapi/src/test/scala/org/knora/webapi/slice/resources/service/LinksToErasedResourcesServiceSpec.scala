@@ -12,7 +12,6 @@ import zio.test.*
 import dsp.errors.ConflictException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.SparqlConstructResponse
 import org.knora.webapi.messages.util.rdf.SparqlSelectResult
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
@@ -285,6 +284,6 @@ class LinksToErasedResourcesServiceSpec extends ZIOSpecDefault {
 
   override def spec: Spec[TestEnvironment & Scope, Any] =
     suite("LinksToErasedResourcesService")(runSuite, failureSuite, startSuite)
-      .provide(LinksToErasedResourcesService.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer) @@
+      .provide(LinksToErasedResourcesService.layer, TriplestoreServiceInMemory.emptyLayer) @@
       TestAspect.sequential
 }

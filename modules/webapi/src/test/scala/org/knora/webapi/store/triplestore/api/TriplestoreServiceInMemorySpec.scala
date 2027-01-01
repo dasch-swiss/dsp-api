@@ -20,7 +20,6 @@ import java.util.UUID
 
 import org.knora.sparqlbuilder.Iri
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.IriLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.IriSubjectV2
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
@@ -422,7 +421,7 @@ class TriplestoreServiceInMemorySpec extends ZIOSpecDefault {
           } yield assertTrue { val fileExists = Files.exists(testFile.toFile.toPath); fileExists }
         }
       }),
-    ).provide(TriplestoreServiceInMemory.layer, datasetLayerFromTurtle(testDataSet), TestStringFormatter.layer)
+    ).provide(TriplestoreServiceInMemory.layer, datasetLayerFromTurtle(testDataSet))
 
   private def rawQuery(sparql: String, accept: Option[String] = None) =
     ZIO.serviceWithZIO[TriplestoreService](_.rawQuery(RawSparqlRequest(sparql, accept, Map.empty)))

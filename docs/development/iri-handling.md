@@ -107,24 +107,19 @@ private val resourceIri = ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing")
 assertTrue(actual.iri == ResourceIri.unsafeFrom("http://rdfh.ch/0001/a-thing"))
 ```
 
-### 7. For a fixed IRI, use `KnownIris` or `SmartIris`
+### 7. For a fixed IRI, use `KnownIris`
 
-Code that works with definition IRIs takes the IRIs of built-in classes and properties and of standard vocabularies from
-`KnownIris` (`slice/common/iri/KnownIris.scala`), where each has its type. The rest of this section is for code that still
-works with `SmartIri`.
-
-In main code, never convert a constant with `.toSmartIri`. The object `SmartIris` holds the IRIs of the built-in
-ontologies and the standard vocabularies as ready `SmartIri` values, so the code needs no `StringFormatter` for them.
-A constant that is missing is added there, built from the string in `OntologyConstants` (or, for `salsah-gui`, in
-`dsp.constants.SalsahGui`). It must not belong to a project ontology (`SmartIrisSpec`);
-[Smart IRIs](../05-internals/design/api-v2/smart-iris.md#implementation) explains why.
+`KnownIris` (`slice/common/iri/KnownIris.scala`) holds the IRIs of built-in classes and properties and of the standard
+vocabularies, each with its type. In main code, never make a typed IRI from a constant yourself. A constant that is missing is
+added there, built from the string in `OntologyConstants` (or, for `salsah-gui`, in `dsp.constants.SalsahGui`).
+The one exception is `ReadResourceV2.DeletedValues`: it uses the class `knora-base:DeletedValue` as a property.
 
 ```scala
 // BAD
-OntologyConstants.KnoraBase.IsDeleted.toSmartIri
+PropertyIri.unsafeFrom(OntologyConstants.KnoraBase.IsDeleted)
 
 // GOOD
-SmartIris.KnoraBase.IsDeleted
+KnownIris.KnoraBase.IsDeleted
 ```
 
 ### 8. Compare definition IRIs so that the compiler can check it

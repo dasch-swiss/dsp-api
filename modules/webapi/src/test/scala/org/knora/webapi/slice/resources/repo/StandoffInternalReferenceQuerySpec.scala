@@ -16,7 +16,6 @@ import scala.jdk.CollectionConverters.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.StandoffSelection
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.store.triplestore.api.TestTripleStore
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreServiceInMemory
@@ -137,7 +136,6 @@ class StandoffInternalReferenceQuerySpec extends ZIOSpecDefault {
         assertOwnTargetsOnly(SearchResultResourcesQuery.build(Seq(resource1), standoff = StandoffSelection.AllStandoff))
       },
     ).provide(
-      TestStringFormatter.layer,
       TriplestoreServiceInMemory.emptyDatasetRefLayer,
       TriplestoreServiceInMemory.layer,
     )

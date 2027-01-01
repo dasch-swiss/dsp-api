@@ -12,7 +12,6 @@ import zio.nio.file.Path
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsTestFixtures.anythingProject
@@ -88,7 +87,6 @@ class UnreferencedAssetsServiceSpec extends ZIOSpecDefault {
 
   private val layers = ZLayer.makeSome[Ref[Dataset], UnreferencedAssetsService](
     AssetReferencesRepo.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,
     UnreferencedAssetsService.layer,
     ZLayer.succeed(ingest),

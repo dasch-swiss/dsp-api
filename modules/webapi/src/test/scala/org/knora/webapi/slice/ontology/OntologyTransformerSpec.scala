@@ -32,7 +32,6 @@ import org.knora.webapi.TestDataFactory
 import org.knora.webapi.core.TestAppConfig
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
 import org.knora.webapi.messages.OntologyConstants.Rdf
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
 import org.knora.webapi.messages.util.standoff.XMLToStandoffUtil
@@ -49,6 +48,7 @@ import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.jena.DatasetOps
 import org.knora.webapi.slice.common.jena.ModelOps
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.ontology.domain.model.ClassDefinition
 import org.knora.webapi.slice.ontology.domain.model.ClassInfo
 import org.knora.webapi.slice.ontology.domain.service.EntityInfos
@@ -2675,7 +2675,34 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     },
   )
 
+  private val iriForms = suite("Forms of an IRI")(
+    test("stores every form of a definition IRI in its internal form, and other IRIs as they are") {
+      runTransform(
+        jsonLd =
+          s"""
+             |[{
+             |    "@id": "$resourceIri",
+             |    "@type": "http://0.0.0.0:3333/ontology/00ff/onto/v2#Example",
+             |    "http://0.0.0.0:3333/ontology/00FF/onto/simple/v2#one": { "@id": "http://www.knora.org/ontology/00ff/onto#Two" },
+             |    "http://schema.org/about": { "@id": "https://example.org/a?b=c" }
+             |}]""".stripMargin,
+        expectedTurtle = s"""
+                            | PREFIX onto: <http://www.knora.org/ontology/00FF/onto#>
+                            | <$resourceIri> a onto:Example ;
+                            |   onto:one onto:Two ;
+                            |   <http://schema.org/about> <https://example.org/a?b=c> .
+                            |""".stripMargin,
+      )
+    },
+    test("refuses an IRI that is no definition IRI although it is on the host of the ontologies") {
+      val wrong = "http://0.0.0.0:3333/ontology/9999/onto/v2#1Example"
+      runTransformStage2Failure(s"""[{ "@id": "$resourceIri", "@type": "$wrong" }]""")
+        .map(exit => assertTrue(messageOf(exit) == s"Failed to transform RDF: Couldn't parse IRI: $wrong"))
+    },
+  )
+
   override def spec = suite("OntologyTransformerSpec")(
+    iriForms,
     simpleScalarValues,
     iriRefValues,
     textValues,
@@ -2700,8 +2727,8 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     fileValuesStage2,
   ).provide(
     OntologyTransformer.layer,
+    TestDefinitionIris.converterLayer,
     DoapResolverInMemory.layer(defaultDoap, defaultDoap, validatedDoap),
-    TestStringFormatter.layer,
     TestAppConfig.layer(),
     IdSourceInMemory.layer,
     standoffMappingServiceStub,

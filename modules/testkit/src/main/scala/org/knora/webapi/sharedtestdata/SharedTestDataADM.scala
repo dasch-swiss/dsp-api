@@ -9,10 +9,7 @@ import java.time.Instant
 
 import dsp.constants.SalsahGui
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
@@ -31,16 +28,14 @@ import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectRepo
 import org.knora.webapi.slice.api.admin.model.Project
-import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.common.domain.LanguageCode.EN
+import org.knora.webapi.slice.common.iri.OntologyIri
 
 /**
  * This object holds the same user which are loaded with 'test_data/project_data/admin-data.ttl'. Using this object
  * in tests, allows easier updating of details as they change over time.
  */
 object SharedTestDataADM {
-
-  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   /**
    * **********************************
@@ -539,7 +534,7 @@ object SharedTestDataADM {
   val anythingProjectIri: ProjectIri   = ProjectIri.unsafeFrom("http://rdfh.ch/projects/0001")
   val anythingShortcode: Shortcode     = Shortcode.unsafeFrom("0001")
   val anythingOntologyIri: OntologyIri =
-    OntologyIri.unsafeFrom(SharedOntologyTestDataADM.ANYTHING_ONTOLOGY_IRI.toSmartIri)
+    OntologyIri.unsafeFrom(SharedOntologyTestDataADM.ANYTHING_ONTOLOGY_IRI)
 
   val anythingRdfData: RdfDataObject = RdfDataObject(
     path = "test_data/project_data/anything-data.ttl",

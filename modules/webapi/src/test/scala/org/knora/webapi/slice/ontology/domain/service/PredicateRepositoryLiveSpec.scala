@@ -12,7 +12,6 @@ import zio.test.*
 import zio.test.Assertion.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
@@ -61,7 +60,6 @@ class PredicateRepositoryLiveSpec extends ZIOSpecDefault {
 
   private val commonLayers = ZLayer.makeSome[Ref[Dataset], PredicateRepositoryLive](
     PredicateRepositoryLive.layer,
-    TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,
   )
 

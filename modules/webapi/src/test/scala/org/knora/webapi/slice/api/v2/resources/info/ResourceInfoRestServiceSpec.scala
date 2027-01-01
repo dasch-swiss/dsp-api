@@ -16,7 +16,6 @@ import java.time.temporal.ChronoUnit.DAYS
 import dsp.errors.BadRequestException
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.api.admin.model.Order
 import org.knora.webapi.slice.api.admin.model.Order.*
@@ -25,7 +24,7 @@ import org.knora.webapi.slice.api.admin.model.OrderBy.*
 import org.knora.webapi.slice.api.v2.IriDto
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.domain.InternalIri
-import org.knora.webapi.slice.common.service.IriConverter
+import org.knora.webapi.slice.ontology.domain.TestDefinitionIris
 import org.knora.webapi.slice.resources.domain.ResourceInfo
 import org.knora.webapi.slice.resources.repo.ResourceInfoRepoFake
 import org.knora.webapi.slice.resources.repo.ResourceInfoRepoFake.knownProjectIRI
@@ -73,6 +72,47 @@ class ResourceInfoRestServiceSpec extends ZIOSpecDefault {
         } yield assertTrue(
           actual == Exit.fail(BadRequestException("Invalid resourceClass: Couldn't parse IRI: invalid-resource-class")),
         )
+      },
+      test("refuses a resourceClass that is the IRI of an ontology or of a resource") {
+        val ontologyIri = "http://0.0.0.0:3333/ontology/0001/anything/v2"
+        val resourceIri = "http://rdfh.ch/0001/aaa"
+        for {
+          _        <- seed
+          ontology <- find(resourceClass = Some(IriDto(ontologyIri))).exit
+          resource <- find(resourceClass = Some(IriDto(resourceIri))).exit
+        } yield assertTrue(
+          ontology == Exit.fail(
+            BadRequestException(
+              s"Invalid resourceClass: <$ontologyIri> is not the IRI of a class or property of dsp-api",
+            ),
+          ),
+          resource == Exit.fail(BadRequestException(s"Invalid resourceClass: Couldn't parse IRI: $resourceIri")),
+        )
+      },
+      test("refuses an internal class IRI of a project ontology without a shortcode") {
+        val classIri = "http://www.knora.org/ontology/anything#Thing"
+        for {
+          actual <- find(resourceClass = Some(IriDto(classIri))).exit
+        } yield assertTrue(
+          actual == Exit.fail(BadRequestException(s"Invalid resourceClass: Couldn't parse IRI: $classIri")),
+        )
+      },
+      test("finds the same class by its IRI in every schema") {
+        val forms = List(
+          "http://www.knora.org/ontology/0001/anything#Thing",
+          "http://0.0.0.0:3333/ontology/0001/anything/simple/v2#Thing",
+          thingExternal,
+        )
+        for {
+          _      <- seed
+          actual <- ZIO.foreach(forms)(iri => find(resourceClass = Some(IriDto(iri))))
+        } yield assertTrue(actual.map(_.resources.map(_.resourceIri)) == List.fill(3)(List(aaa, ccc).map(_.iri.value)))
+      },
+      test("returns an empty list for a class of another vocabulary") {
+        for {
+          _      <- seed
+          actual <- find(resourceClass = Some(IriDto("https://schema.org/Person")))
+        } yield assertTrue(actual.resources.isEmpty)
       },
       test("should return an empty list for an unknown project") {
         for {
@@ -196,9 +236,8 @@ class ResourceInfoRestServiceSpec extends ZIOSpecDefault {
         } yield assertTrue(actual.asOf == now, empty.asOf == now)
       },
     ).provide(
-      IriConverter.layer,
-      TestStringFormatter.layer,
       ResourceInfoRestService.layer,
+      TestDefinitionIris.converterLayer,
       ResourceInfoRepoFake.layer,
     )
 }

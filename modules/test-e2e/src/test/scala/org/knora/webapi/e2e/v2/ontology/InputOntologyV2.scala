@@ -15,14 +15,9 @@ import dsp.errors.BadRequestException
 import dsp.valueobjects.Iri
 import org.knora.webapi.*
 import org.knora.webapi.e2e.v2.ontology.InputOntologyParsingModeV2.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex
 import org.knora.webapi.messages.OntologyConstants.Rdfs
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.SmartIris
-import org.knora.webapi.messages.StringFormatter
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.store.triplestoremessages.*
 import org.knora.webapi.messages.util.rdf.*
@@ -30,6 +25,8 @@ import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.OwlCardinalityInfo
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
+import org.knora.webapi.slice.ontology.domain.service.ReadIri
+import org.knora.webapi.slice.search.TestQueryIris
 
 /**
  * Represents a parsing mode used by [[InputOntologyV2]].
@@ -67,10 +64,10 @@ enum InputOntologyParsingModeV2 {
  */
 case class InputOntologyV2(
   ontologyMetadata: OntologyMetadataV2,
-  classes: Map[SmartIri, ClassInfoContentV2] = Map.empty[SmartIri, ClassInfoContentV2],
-  properties: Map[SmartIri, PropertyInfoContentV2] = Map.empty[SmartIri, PropertyInfoContentV2],
-  individuals: Map[SmartIri, IndividualInfoContentV2] = Map.empty[SmartIri, IndividualInfoContentV2],
-  datatypes: Map[SmartIri, DatatypeInfoV2] = Map.empty,
+  classes: Map[String, ClassInfoContentV2] = Map.empty[String, ClassInfoContentV2],
+  properties: Map[String, PropertyInfoContentV2] = Map.empty[String, PropertyInfoContentV2],
+  individuals: Map[String, IndividualInfoContentV2] = Map.empty[String, IndividualInfoContentV2],
+  datatypes: Map[String, DatatypeInfoV2] = Map.empty,
 ) {
 
   /**
@@ -99,7 +96,7 @@ case class InputOntologyV2(
       datatypes = datatypes,
     )
 
-  private def unescape(predicates: Map[SmartIri, PredicateInfoV2]): Map[SmartIri, PredicateInfoV2] =
+  private def unescape(predicates: Map[String, PredicateInfoV2]): Map[String, PredicateInfoV2] =
     predicates.map { (predicateIri, predicateInfo) =>
       predicateIri -> predicateInfo.copy(objects = predicateInfo.objects.map {
         case LanguageTaggedStringLiteralV2(str, lang) => StringLiteralV2.from(Iri.fromSparqlEncodedString(str), lang)
@@ -109,7 +106,7 @@ case class InputOntologyV2(
     }
 }
 
-final case class DatatypeInfoV2(onDatatype: SmartIri, pattern: Option[String] = None)
+final case class DatatypeInfoV2(onDatatype: String, pattern: Option[String] = None)
 
 /**
  * Processes JSON-LD received either from the client or from the API server. This is intended to support
@@ -120,7 +117,17 @@ final case class DatatypeInfoV2(onDatatype: SmartIri, pattern: Option[String] = 
  */
 object InputOntologyV2 {
 
-  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
+  private val definitionIri: (String, => Nothing) => String =
+    (iri, errorFun) => TestQueryIris.converter.read(iri).fold(_ => errorFun, _ => iri)
+
+  private def schemaOfEntity(iri: String): Option[OntologySchema] =
+    TestQueryIris.converter.read(iri).toOption.collect { case ReadIri.Entity(_, _, schema) => schema }
+
+  private def isOntologyInApi(iri: String): Boolean =
+    TestQueryIris.converter.read(iri).exists {
+      case ReadIri.Ontology(_, schema) => schema != InternalSchema
+      case _                           => false
+    }
 
   /**
    * Constructs an [[InputOntologyV2]] based on a JSON-LD document.
@@ -133,11 +140,11 @@ object InputOntologyV2 {
     jsonLDDocument: JsonLDDocument,
     parsingMode: InputOntologyParsingModeV2 = ClientInputParsingModeV2,
   ): InputOntologyV2 = {
-    val ontologyObj: JsonLDObject     = jsonLDDocument.body
-    val externalOntologyIri: SmartIri =
-      ontologyObj.requireStringWithValidation(JsonLDKeywords.ID, stringFormatter.toSmartIriWithErr)
+    val ontologyObj: JsonLDObject   = jsonLDDocument.body
+    val externalOntologyIri: String =
+      ontologyObj.requireStringWithValidation(JsonLDKeywords.ID, definitionIri)
 
-    if (!(externalOntologyIri.isKnoraApiV2DefinitionIri && externalOntologyIri.isKnoraOntologyIri)) {
+    if (!isOntologyInApi(externalOntologyIri)) {
       throw BadRequestException(s"Invalid ontology IRI: $externalOntologyIri")
     }
 
@@ -175,47 +182,47 @@ object InputOntologyV2 {
     maybeGraph match {
       case Some(graph) =>
         // Make a list of (entity definition, entity type IRI)
-        val entitiesWithTypes: Seq[(JsonLDObject, SmartIri)] = graph.value.map {
+        val entitiesWithTypes: Seq[(JsonLDObject, String)] = graph.value.map {
           case jsonLDObj: JsonLDObject =>
             val entityType =
-              jsonLDObj.requireStringWithValidation(JsonLDKeywords.TYPE, stringFormatter.toSmartIriWithErr)
+              jsonLDObj.requireStringWithValidation(JsonLDKeywords.TYPE, definitionIri)
             (jsonLDObj, entityType)
 
           case _ => throw BadRequestException("@graph must contain only JSON-LD objects")
         }
 
-        val classes: Map[SmartIri, ClassInfoContentV2] = entitiesWithTypes.collect {
-          case (jsonLDObj, entityType) if OntologyConstants.ClassTypes.contains(entityType.toString) =>
+        val classes: Map[String, ClassInfoContentV2] = entitiesWithTypes.collect {
+          case (jsonLDObj, entityType) if OntologyConstants.ClassTypes.contains(entityType) =>
             val classInfoContent = ClassInfoContentV2Builder.fromJsonLDObject(jsonLDObj, parsingMode)
             classInfoContent.classIri -> classInfoContent
         }.toMap
 
-        val datatypes: Map[SmartIri, DatatypeInfoV2] = entitiesWithTypes.collect {
-          case (jsonLDObj, entityType) if OntologyConstants.ClassTypes.contains(entityType.toString) =>
+        val datatypes: Map[String, DatatypeInfoV2] = entitiesWithTypes.collect {
+          case (jsonLDObj, entityType) if OntologyConstants.ClassTypes.contains(entityType) =>
             ClassInfoContentV2Builder
               .datatypeFromJsonLDObject(jsonLDObj)
-              .map(jsonLDObj.requireStringWithValidation(JsonLDKeywords.ID, stringFormatter.toSmartIriWithErr) -> _)
+              .map(jsonLDObj.requireStringWithValidation(JsonLDKeywords.ID, definitionIri) -> _)
         }.flatten.toMap
 
-        val properties: Map[SmartIri, PropertyInfoContentV2] = entitiesWithTypes.collect {
-          case (jsonLDObj, entityType) if OntologyConstants.PropertyTypes.contains(entityType.toString) =>
+        val properties: Map[String, PropertyInfoContentV2] = entitiesWithTypes.collect {
+          case (jsonLDObj, entityType) if OntologyConstants.PropertyTypes.contains(entityType) =>
             val propertyInfoContent = PropertyInfoContentV2Builder.fromJsonLDObject(jsonLDObj, parsingMode)
             propertyInfoContent.propertyIri -> propertyInfoContent
         }.toMap
 
         val individuals = entitiesWithTypes.collect {
-          case (jsonLDObj, entityType) if entityType.toString == OntologyConstants.Owl.NamedIndividual =>
+          case (jsonLDObj, entityType) if entityType == OntologyConstants.Owl.NamedIndividual =>
             val individualInfoContent = IndividualInfoContentV2Builder.fromJsonLDObject(jsonLDObj)
             individualInfoContent.individualIri -> individualInfoContent
         }.toMap
 
         // Check whether any entities are in the wrong ontology.
 
-        val entityIris: Iterable[SmartIri] = classes.values.map(_.classIri) ++ properties.values.map(_.propertyIri) ++
+        val entityIris: Iterable[String] = classes.values.map(_.classIri) ++ properties.values.map(_.propertyIri) ++
           individuals.values.map(_.individualIri)
 
-        val entityIrisInWrongOntology: Set[SmartIri] = entityIris.filter { entityIri =>
-          entityIri.getOntologyFromEntity != externalOntologyIri
+        val entityIrisInWrongOntology: Set[String] = entityIris.filter { entityIri =>
+          entityIri.takeWhile(_ != '#') != externalOntologyIri
         }.toSet
 
         if (entityIrisInWrongOntology.nonEmpty) {
@@ -244,15 +251,14 @@ object InputOntologyV2 {
   object ClassInfoContentV2Builder {
 
     def datatypeFromJsonLDObject(jsonLDClassDef: JsonLDObject): Option[DatatypeInfoV2] =
-      jsonLDClassDef.maybeIriInObject(OntologyConstants.Owl.OnDatatype, stringFormatter.toSmartIriWithErr).map {
-        (onDatatype: SmartIri) =>
-          val pattern: Option[String] = jsonLDClassDef
-            .getObject(OntologyConstants.Owl.WithRestrictions)
-            .fold(e => throw BadRequestException(e), identity)
-            .map(
-              _.getRequiredString(OntologyConstants.Xsd.Pattern).fold(msg => throw BadRequestException(msg), identity),
-            )
-          DatatypeInfoV2(onDatatype, pattern)
+      jsonLDClassDef.maybeIriInObject(OntologyConstants.Owl.OnDatatype, definitionIri).map { onDatatype =>
+        val pattern: Option[String] = jsonLDClassDef
+          .getObject(OntologyConstants.Owl.WithRestrictions)
+          .fold(e => throw BadRequestException(e), identity)
+          .map(
+            _.getRequiredString(OntologyConstants.Xsd.Pattern).fold(msg => throw BadRequestException(msg), identity),
+          )
+        DatatypeInfoV2(onDatatype, pattern)
       }
 
     // The predicates that are allowed in a class definition that is read from JSON-LD representing client input.
@@ -282,10 +288,10 @@ object InputOntologyV2 {
      * @return a [[ClassInfoContentV2]] representing the class definition.
      */
     def fromJsonLDObject(jsonLDClassDef: JsonLDObject, parsingMode: InputOntologyParsingModeV2): ClassInfoContentV2 = {
-      val classIri: SmartIri =
-        jsonLDClassDef.requireStringWithValidation(JsonLDKeywords.ID, stringFormatter.toSmartIriWithErr)
+      val classIri: String =
+        jsonLDClassDef.requireStringWithValidation(JsonLDKeywords.ID, definitionIri)
       val ontologySchema: OntologySchema =
-        classIri.getOntologySchema.getOrElse(throw BadRequestException(s"Invalid class IRI: $classIri"))
+        schemaOfEntity(classIri).getOrElse(throw BadRequestException(s"Invalid class IRI: $classIri"))
 
       // Parse differently depending on parsing mode.
       val filteredClassDef: JsonLDObject = parsingMode match {
@@ -310,7 +316,7 @@ object InputOntologyV2 {
           jsonLDClassDef
       }
 
-      val (subClassOf: Set[SmartIri], directCardinalities: Map[SmartIri, KnoraCardinalityInfo]) =
+      val (subClassOf: Set[String], directCardinalities: Map[String, KnoraCardinalityInfo]) =
         filteredClassDef.getArray(Rdfs.SubClassOf) match {
           case Some(valueArray: JsonLDArray) =>
             val arrayElemsAsObjs: Seq[JsonLDObject] = valueArray.value.map {
@@ -319,10 +325,10 @@ object InputOntologyV2 {
             }
 
             // Get the base classes from the objects of rdfs:subClassOf.
-            val baseClasses: Set[SmartIri] = arrayElemsAsObjs.filter { jsonLDObj =>
+            val baseClasses: Set[String] = arrayElemsAsObjs.filter { jsonLDObj =>
               jsonLDObj.isIri
             }.map { jsonLDObj =>
-              jsonLDObj.toIri(stringFormatter.toSmartIriWithErr)
+              jsonLDObj.toIri(definitionIri)
             }.toSet
 
             // The restrictions are the object of rdfs:subClassOf that have type owl:Restriction.
@@ -331,13 +337,12 @@ object InputOntologyV2 {
                 false
               } else {
                 jsonLDObj
-                  .requireStringWithValidation(JsonLDKeywords.TYPE, stringFormatter.toSmartIriWithErr)
-                  .toString == OntologyConstants.Owl.Restriction
+                  .requireStringWithValidation(JsonLDKeywords.TYPE, definitionIri) == OntologyConstants.Owl.Restriction
               }
             }
 
-            val cardinalities: Map[SmartIri, KnoraCardinalityInfo] =
-              restrictions.foldLeft(Map.empty[SmartIri, KnoraCardinalityInfo]) { case (acc, restriction) =>
+            val cardinalities: Map[String, KnoraCardinalityInfo] =
+              restrictions.foldLeft(Map.empty[String, KnoraCardinalityInfo]) { case (acc, restriction) =>
                 val isInherited =
                   restriction.value.get(KnoraApiV2Complex.IsInherited).contains(JsonLDBoolean(true))
 
@@ -388,7 +393,7 @@ object InputOntologyV2 {
                     }
 
                   val onProperty =
-                    restriction.requireIriInObject(OntologyConstants.Owl.OnProperty, stringFormatter.toSmartIriWithErr)
+                    restriction.requireIriInObject(OntologyConstants.Owl.OnProperty, definitionIri)
                   val guiOrder = restriction
                     .getInt(SalsahGui.External.GuiOrder)
                     .fold(msg => throw BadRequestException(msg), identity)
@@ -400,7 +405,7 @@ object InputOntologyV2 {
                   )
 
                   val knoraCardinalityInfo = OwlCardinality.owlCardinality2KnoraCardinality(
-                    propertyIri = onProperty.toString,
+                    propertyIri = onProperty,
                     owlCardinality = owlCardinalityInfo,
                   )
 
@@ -410,7 +415,7 @@ object InputOntologyV2 {
 
             (baseClasses, cardinalities)
 
-          case None => (Set.empty[SmartIri], Map.empty[SmartIri, KnoraCardinalityInfo])
+          case None => (Set.empty[String], Map.empty[String, KnoraCardinalityInfo])
         }
 
       ClassInfoContentV2(
@@ -453,10 +458,10 @@ object InputOntologyV2 {
       jsonLDPropertyDef: JsonLDObject,
       parsingMode: InputOntologyParsingModeV2,
     ): PropertyInfoContentV2 = {
-      val propertyIri: SmartIri =
-        jsonLDPropertyDef.requireStringWithValidation(JsonLDKeywords.ID, stringFormatter.toSmartIriWithErr)
+      val propertyIri: String =
+        jsonLDPropertyDef.requireStringWithValidation(JsonLDKeywords.ID, definitionIri)
       val ontologySchema: OntologySchema =
-        propertyIri.getOntologySchema.getOrElse(throw BadRequestException(s"Invalid property IRI: $propertyIri"))
+        schemaOfEntity(propertyIri).getOrElse(throw BadRequestException(s"Invalid property IRI: $propertyIri"))
 
       // Parse differently depending on the parsing mode.
       val filteredPropertyDef: JsonLDObject = parsingMode match {
@@ -481,14 +486,14 @@ object InputOntologyV2 {
           jsonLDPropertyDef
       }
 
-      val subPropertyOf: Set[SmartIri] = filteredPropertyDef.getArray(Rdfs.SubPropertyOf) match {
+      val subPropertyOf: Set[String] = filteredPropertyDef.getArray(Rdfs.SubPropertyOf) match {
         case Some(valueArray: JsonLDArray) =>
           valueArray.value.map {
-            case superPropertyIriObj: JsonLDObject => superPropertyIriObj.toIri(stringFormatter.toSmartIriWithErr)
+            case superPropertyIriObj: JsonLDObject => superPropertyIriObj.toIri(definitionIri)
             case other                             => throw BadRequestException(s"Expected a property IRI: $other")
           }.toSet
 
-        case None => Set.empty[SmartIri]
+        case None => Set.empty[String]
       }
 
       PropertyInfoContentV2(
@@ -502,9 +507,9 @@ object InputOntologyV2 {
 
   object IndividualInfoContentV2Builder {
     def fromJsonLDObject(jsonLDIndividualDef: JsonLDObject): IndividualInfoContentV2 = {
-      val individualIri: SmartIri =
-        jsonLDIndividualDef.requireStringWithValidation(JsonLDKeywords.ID, stringFormatter.toSmartIriWithErr)
-      val ontologySchema: OntologySchema = individualIri.getOntologySchema.getOrElse(
+      val individualIri: String =
+        jsonLDIndividualDef.requireStringWithValidation(JsonLDKeywords.ID, definitionIri)
+      val ontologySchema: OntologySchema = schemaOfEntity(individualIri).getOrElse(
         throw BadRequestException(s"Invalid named individual IRI: $individualIri"),
       )
 
@@ -522,20 +527,21 @@ object InputOntologyV2 {
     StringLiteralV2.from(value)
   }
 
-  private def predicatesFromJsonLDObject(jsonLDObject: JsonLDObject): Map[SmartIri, PredicateInfoV2] = {
-    val entityType: SmartIri =
-      jsonLDObject.requireStringWithValidation(JsonLDKeywords.TYPE, stringFormatter.toSmartIriWithErr)
+  private def predicatesFromJsonLDObject(jsonLDObject: JsonLDObject): Map[String, PredicateInfoV2] = {
+    val entityType: String =
+      jsonLDObject.requireStringWithValidation(JsonLDKeywords.TYPE, definitionIri)
 
-    val rdfType: (SmartIri, PredicateInfoV2) = SmartIris.Rdf.Type -> PredicateInfoV2(
-      predicateIri = SmartIris.Rdf.Type,
-      objects = Seq(SmartIriLiteralV2(entityType)),
+    val rdfType: (String, PredicateInfoV2) = OntologyConstants.Rdf.Type -> PredicateInfoV2(
+      predicateIri = OntologyConstants.Rdf.Type,
+      objects = Seq(IriLiteralV2(entityType)),
     )
 
     val predicates =
       jsonLDObject.value - JsonLDKeywords.ID - JsonLDKeywords.TYPE - Rdfs.SubClassOf - Rdfs.SubPropertyOf - OntologyConstants.Owl.WithRestrictions
 
-    predicates.map { case (predicateIriStr: IRI, predicateValue: JsonLDValue) =>
-      val predicateIri = predicateIriStr.toSmartIri
+    predicates.map { case (predicateIriStr, predicateValue) =>
+      val predicateIri =
+        definitionIri(predicateIriStr, throw BadRequestException(s"Invalid predicate IRI: $predicateIriStr"))
 
       val predicateInfo: PredicateInfoV2 = predicateValue match {
         case JsonLDString(objStr) =>
@@ -554,7 +560,7 @@ object InputOntologyV2 {
           if (objObj.isIri) {
             PredicateInfoV2(
               predicateIri = predicateIri,
-              objects = Seq(SmartIriLiteralV2(objObj.toIri(stringFormatter.toSmartIriWithErr))),
+              objects = Seq(IriLiteralV2(objObj.toIri(definitionIri))),
             )
           } else if (objObj.isStringWithLang) {
             PredicateInfoV2(
@@ -589,7 +595,7 @@ object InputOntologyV2 {
               predicateIri = predicateIri,
               objects = objArray.value.map {
                 case jsonObjElem: JsonLDObject =>
-                  SmartIriLiteralV2(jsonObjElem.toIri(stringFormatter.toSmartIriWithErr))
+                  IriLiteralV2(jsonObjElem.toIri(definitionIri))
                 case other => throw AssertionException(s"Invalid object for predicate $predicateIriStr: $other")
               },
             )

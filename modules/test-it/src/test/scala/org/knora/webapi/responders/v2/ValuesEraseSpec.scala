@@ -17,7 +17,6 @@ import scala.collection.SortedSet
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceRequestV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateResourceV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.CreateValueInNewResourceV2
@@ -298,8 +297,6 @@ final case class TestHelper(
   valuesResponder: ValuesResponderV2,
   triplestoreService: TriplestoreService,
   requestParser: ApiComplexV2JsonLdRequestParser,
-)(implicit
-  val sf: StringFormatter,
 ) {
   def getProjectTriples(
     selectForGraph: String => String = graph => s"""

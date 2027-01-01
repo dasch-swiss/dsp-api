@@ -14,11 +14,11 @@ import scala.language.strictEquality
 
 import dsp.errors.BadRequestException.invalidQueryParamValue
 import dsp.errors.NotFoundException
+import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex.KnoraApiV2PrefixExpansion
 import org.knora.webapi.messages.util.rdf.JsonLDArray
 import org.knora.webapi.messages.util.rdf.JsonLDObject
 import org.knora.webapi.messages.util.rdf.JsonLDString
-import org.knora.webapi.messages.util.rdf.JsonLDValue
 import org.knora.webapi.messages.v2.responder.CanDoResponseV2
 import org.knora.webapi.responders.v2.ontology.OntologyHelpers
 import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityService.classIriKey
@@ -28,17 +28,17 @@ import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.api.ProjectAdminGrant
 import org.knora.webapi.slice.common.api.ProjectCandidate
 import org.knora.webapi.slice.common.iri.ClassIri
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.api.RequestIris
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 import org.knora.webapi.slice.ontology.domain.service.CardinalityService
 import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanSetCardinalityCheckResult
+import org.knora.webapi.slice.ontology.domain.service.DefinitionIriConverter
 import org.knora.webapi.slice.ontology.domain.service.OntologyRepo
 
 final class RestCardinalityService(
   auth: AuthorizationRestService,
   cardinalityService: CardinalityService,
-  iriConverter: IriConverter,
+  converter: DefinitionIriConverter,
   iris: RequestIris,
   ontologyRepo: OntologyRepo,
 ) {
@@ -69,56 +69,45 @@ final class RestCardinalityService(
       newCardinality <- parseCardinality(cardinality).orElseFail(invalidQueryParamValue(newCardinalityKey))
       propertyIri    <-
         ZIO.fromEither(iris.propertyWithSchema(propertyIri)).mapBoth(_ => invalidQueryParamValue(propertyIriKey), _._1)
-      result   <- cardinalityService.canSetCardinality(classIri, propertyIri, newCardinality)
-      response <- toCanDoResponseV2(result)
-    } yield response
+      result <- cardinalityService.canSetCardinality(classIri, propertyIri, newCardinality)
+    } yield toCanDoResponseV2(result)
 
   private def parseCardinality(cardinality: String): IO[Option[Nothing], Cardinality] =
     ZIO.fromOption(Cardinality.fromString(cardinality))
 
   private def toCanDoResponseV2(
     result: Either[List[CanSetCardinalityCheckResult.Failure], CanSetCardinalityCheckResult.Success.type],
-  ): Task[CanDoResponseV2] = result match {
-    case Right(_)       => ZIO.succeed(CanDoResponseV2.yes)
+  ): CanDoResponseV2 = result match {
+    case Right(_)       => CanDoResponseV2.yes
     case Left(failures) =>
-      for {
-        reason  <- ZIO.foreach(failures)(toExternalErrorMessage).map(_.mkString(" "))
-        context <- ZIO.foreach(failures)(toExternalContext)
-      } yield CanDoResponseV2.no(
-        reason,
-        JsonLDObject(Map(s"${canSetResponsePrefix}CheckFailure" -> JsonLDArray(context))),
+      CanDoResponseV2.no(
+        failures.map(toExternalErrorMessage).mkString(" "),
+        JsonLDObject(Map(s"${canSetResponsePrefix}CheckFailure" -> JsonLDArray(failures.map(toExternalContext)))),
       )
   }
 
-  private def toExternalErrorMessage(failure: CanSetCardinalityCheckResult.Failure): Task[String] = {
-    val externalIris = getExternalIris(failure).map(_.mkString(","))
+  private def toExternalErrorMessage(failure: CanSetCardinalityCheckResult.Failure): String = {
+    val externalIris = getExternalIris(failure).mkString(",")
     failure match {
       case _: CanSetCardinalityCheckResult.SubclassCheckFailure =>
-        externalIris.map(iris => s"${failure.reason} Please fix subclasses first: $iris.")
+        s"${failure.reason} Please fix subclasses first: $externalIris."
       case _: CanSetCardinalityCheckResult.SuperClassCheckFailure =>
-        externalIris.map(iris => s"${failure.reason} Please fix super-classes first: $iris.")
+        s"${failure.reason} Please fix super-classes first: $externalIris."
       case _: CanSetCardinalityCheckResult.CurrentClassFailure =>
-        externalIris.map(classIri => s"${failure.reason} Please fix cardinalities for class $classIri first.")
-      case _ => externalIris.map(iris => s"${failure.reason}. Affected IRIs: $iris.")
+        s"${failure.reason} Please fix cardinalities for class $externalIris first."
+      case _ => s"${failure.reason}. Affected IRIs: $externalIris."
     }
   }
 
-  private def getExternalIris(failure: CanSetCardinalityCheckResult.Failure): Task[List[String]] =
-    ZIO.foreach(failure.failureAffectedIris)(iriConverter.asExternalIri)
+  private def getExternalIris(failure: CanSetCardinalityCheckResult.Failure): List[String] =
+    failure.affectedClasses.map(converter.write(_, ApiV2Complex).value) ++ failure.affectedInstances.map(_.value)
 
-  private def toExternalContext(failure: CanSetCardinalityCheckResult.Failure): Task[JsonLDObject] =
-    for {
-      externalIrisValues <- getExternalIris(failure).map(iris => JsonLDArray(iris.map(iriValue)))
-      messageKey          = getMessageKeyKey(failure)
-    } yield JsonLDObject(
-      Map[String, JsonLDValue](
-        messageKey -> externalIrisValues,
-      ),
-    )
+  private def toExternalContext(failure: CanSetCardinalityCheckResult.Failure): JsonLDObject =
+    JsonLDObject(Map(getMessageKeyKey(failure) -> JsonLDArray(getExternalIris(failure).map(iriValue))))
 
   private def getMessageKeyKey(failure: CanSetCardinalityCheckResult.Failure): String = {
     val middle = failure match {
-      case CanSetCardinalityCheckResult.CurrentClassFailure(_)    => "Persistence"
+      case CanSetCardinalityCheckResult.CurrentClassFailure(_, _) => "Persistence"
       case CanSetCardinalityCheckResult.KnoraOntologyCheckFailure => "KnoraOntology"
       case CanSetCardinalityCheckResult.SubclassCheckFailure(_)   => "OntologySubclass"
       case CanSetCardinalityCheckResult.SuperClassCheckFailure(_) => "OntologySuperClass"

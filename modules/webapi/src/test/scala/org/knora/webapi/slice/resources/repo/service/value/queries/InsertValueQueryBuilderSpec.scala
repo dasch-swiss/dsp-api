@@ -22,7 +22,6 @@ import dsp.errors.NotFoundException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.CalendarNameGregorian
 import org.knora.webapi.messages.util.DatePrecisionDay
 import org.knora.webapi.messages.v2.responder.standoffmessages.MappingXMLtoStandoff
@@ -39,7 +38,6 @@ import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
-import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 
@@ -55,6 +53,8 @@ object InsertValueQueryBuilderTestSupport {
     val testPermissions =
       "CR knora-admin:Creator|M knora-admin:ProjectMember|V knora-admin:KnownUser|RV knora-admin:UnknownUser"
     val testCreationDate = Instant.parse("2023-08-01T10:30:00Z")
+
+    val currentValueIri: InternalIri = InternalIri("http://rdfh.ch/0803/861b5644b302")
 
     def createBuilderQuery(
       value: ValueContentV2,
@@ -781,11 +781,10 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
         },
         test("with stored XML on the update path emits exactly one valueHasXml triple with the fixture XML") {
           for {
-            currentValueIri <- ZIO.serviceWithZIO[IriConverter](_.asInternalIri("http://rdfh.ch/0803/861b5644b302"))
-            builderQuery    <- ZIO.attempt(
+            builderQuery <- ZIO.attempt(
                               TestDataFactory.createBuilderQuery(
                                 TestDataFactory.createTextValueWithStoredXml,
-                                newUuidOrCurrentIri = Right(currentValueIri),
+                                newUuidOrCurrentIri = Right(TestDataFactory.currentValueIri),
                               ),
                             )
           } yield assertTrue(
@@ -1205,40 +1204,37 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
     suite("With currentValue")(
       test("Basic case") {
         for {
-          testValue       <- ZIO.succeed(TestDataFactory.createTextValue())
-          currentValueIri <- ZIO.serviceWithZIO[IriConverter](_.asInternalIri("http://rdfh.ch/0803/861b5644b302"))
-          builderQuery    <- ZIO.attempt(
+          testValue    <- ZIO.succeed(TestDataFactory.createTextValue())
+          builderQuery <- ZIO.attempt(
                             TestDataFactory.createBuilderQuery(
                               testValue,
-                              newUuidOrCurrentIri = Right(currentValueIri),
+                              newUuidOrCurrentIri = Right(TestDataFactory.currentValueIri),
                             ),
                           )
         } yield assertGolden(builderQuery, "currentValue")
       },
       test("With link updates") {
         for {
-          testValue       <- ZIO.succeed(TestDataFactory.createTextValue())
-          linkUpdates     <- ZIO.succeed(Seq(TestDataFactory.createSparqlTemplateLinkUpdate()))
-          currentValueIri <- ZIO.serviceWithZIO[IriConverter](_.asInternalIri("http://rdfh.ch/0803/861b5644b302"))
-          builderQuery    <- ZIO.attempt(
+          testValue    <- ZIO.succeed(TestDataFactory.createTextValue())
+          linkUpdates  <- ZIO.succeed(Seq(TestDataFactory.createSparqlTemplateLinkUpdate()))
+          builderQuery <- ZIO.attempt(
                             TestDataFactory.createBuilderQuery(
                               testValue,
                               linkUpdates = linkUpdates,
-                              newUuidOrCurrentIri = Right(currentValueIri),
+                              newUuidOrCurrentIri = Right(TestDataFactory.currentValueIri),
                             ),
                           )
         } yield assertGolden(replaceUuidPatterns(builderQuery), "currentValue__withLinkUpdates")
       },
       test("With a deleted link update") {
         for {
-          testValue       <- ZIO.succeed(TestDataFactory.createTextValue())
-          linkUpdates     <- ZIO.succeed(Seq(TestDataFactory.createSparqlTemplateLinkUpdate(newReferenceCount = 0)))
-          currentValueIri <- ZIO.serviceWithZIO[IriConverter](_.asInternalIri("http://rdfh.ch/0803/861b5644b302"))
-          builderQuery    <- ZIO.attempt(
+          testValue    <- ZIO.succeed(TestDataFactory.createTextValue())
+          linkUpdates  <- ZIO.succeed(Seq(TestDataFactory.createSparqlTemplateLinkUpdate(newReferenceCount = 0)))
+          builderQuery <- ZIO.attempt(
                             TestDataFactory.createBuilderQuery(
                               testValue,
                               linkUpdates = linkUpdates,
-                              newUuidOrCurrentIri = Right(currentValueIri),
+                              newUuidOrCurrentIri = Right(TestDataFactory.currentValueIri),
                             ),
                           )
         } yield assertGolden(replaceUuidPatterns(builderQuery), "currentValue__withLinkUpdatesDeleted")
@@ -1247,12 +1243,11 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
     suite("Cross-type update")(
       test("WHERE clause uses ?currentValueType (not ?valueType) for current value type check") {
         for {
-          testValue       <- ZIO.succeed(TestDataFactory.createStillImageExternalFileValue())
-          currentValueIri <- ZIO.serviceWithZIO[IriConverter](_.asInternalIri("http://rdfh.ch/0803/861b5644b302"))
-          builderQuery    <- ZIO.attempt(
+          testValue    <- ZIO.succeed(TestDataFactory.createStillImageExternalFileValue())
+          builderQuery <- ZIO.attempt(
                             TestDataFactory.createBuilderQuery(
                               testValue,
-                              newUuidOrCurrentIri = Right(currentValueIri),
+                              newUuidOrCurrentIri = Right(TestDataFactory.currentValueIri),
                             ),
                           )
         } yield assertTrue(
@@ -1327,5 +1322,5 @@ class InsertValueQueryBuilderSpec extends ZIOSpecDefault with GoldenTest {
         )
       },
     ),
-  ).provide(IriConverter.layer, TestStringFormatter.layer)
+  )
 }
