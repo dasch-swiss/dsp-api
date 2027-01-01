@@ -6,7 +6,6 @@
 package org.knora.webapi.slice.api.v3.resources
 import zio.*
 
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.api.v3.NotFound
@@ -23,7 +22,7 @@ class ResourcesRestServiceV3(
   ontologyRepo: OntologyRepo,
   ontologyRestService: OntologyRestServiceV3,
   resourcesRepo: ResourcesRepo,
-)(implicit val sf: StringFormatter) {
+) {
 
   def resourcesPerOntology(projectIri: ProjectIri): IO[V3ErrorInfo, List[OntologyAndResourceClasses]] =
     for {

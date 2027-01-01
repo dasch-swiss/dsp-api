@@ -33,9 +33,10 @@ import org.knora.webapi.TestDataFactory
 import org.knora.webapi.core.TestAppConfig
 import org.knora.webapi.messages.OntologyConstants.KnoraBase
 import org.knora.webapi.messages.OntologyConstants.Rdf
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.util.standoff.StandoffTagUtilV2
+import org.knora.webapi.messages.util.standoff.XMLToStandoffUtil
 import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
@@ -1160,7 +1161,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     )
 
   private def standoffClassInfo(iri: String, dataType: Option[StandoffDataTypeClasses.Value]) = {
-    val smartIri = StringFormatter.getInitializedTestInstance.toSmartIri(iri)
+    val smartIri = TestStringFormatter.instance.toSmartIri(iri)
     smartIri -> ReadClassInfoV2(
       entityInfoContent = ClassInfoContentV2(classIri = smartIri, ontologySchema = InternalSchema),
       allBaseClasses = Seq.empty,
@@ -1317,7 +1318,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
              |
              | <$valueIri>
              |     a                                        knora-base:TextValue ;
-             |     knora-base:valueHasString                "text bold${StringFormatter.INFORMATION_SEPARATOR_TWO}" ;
+             |     knora-base:valueHasString                "text bold${XMLToStandoffUtil.INFORMATION_SEPARATOR_TWO}" ;
              |     knora-base:valueHasXml                   "<?xml version=\\"1.0\\" encoding=\\"UTF-8\\"?>\\n<text><p>text <strong>bold</strong></p></text>" ;
              |     knora-base:valueHasMapping               <http://rdfh.ch/standoff/mappings/StandardMapping> ;
              |     knora-base:hasTextValueType              knora-base:FormattedText ;
@@ -1678,7 +1679,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
         rawXml,
         standardMappingResponse,
         acceptStandoffLinksToClientIDs = false,
-      )
+      )(using TestStringFormatter.instance)
     val textValue = TextValueContentV2(
       ontologySchema = InternalSchema,
       maybeValueHasString = Some(tws.text),
@@ -2250,6 +2251,16 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
   private def filenameInner(filename: String): String =
     s""""${knoraApi}fileValueHasFilename": { "@type": "${xsd}string", "@value": "$filename" }"""
 
+  private def ingestReports(filename: String, internalMimeType: String) =
+    ZIO.serviceWithZIO[SipiServiceMock](
+      _.setReturnValue(
+        SipiMockMethodName.GetFileMetadataFromDspIngest,
+        ZIO.succeed(
+          SipiServiceMock.defaultFileMetadata.copy(internalFilename = filename, internalMimeType = internalMimeType),
+        ),
+      ),
+    )
+
   private val fileValuesStage2 = suite("Stage 2 — file values")(
     test("StillImageFileValue emits base fields + dimX/dimY and drops fileValueHasFilename") {
       runTransformStage2(
@@ -2268,13 +2279,13 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
       )
     },
     test("DocumentFileValue emits base fields + optional dimX/dimY and no pageCount") {
-      runTransformStage2(
+      ingestReports("testasset.pdf", "application/pdf") *> runTransformStage2(
         fileValueJsonLd("DocumentFileValue", filenameInner("testasset.pdf")),
         expectedStage2SingleValue(
           "testFile",
           "DocumentFileValue",
           s"""knora-base:internalFilename "testasset.pdf" ;
-             |     knora-base:internalMimeType "image/jp2" ;
+             |     knora-base:internalMimeType "application/pdf" ;
              |     knora-base:originalFilename "test2.tiff" ;
              |     knora-base:originalMimeType "image/tiff" ;
              |     knora-base:dimX             512 ;
@@ -2284,13 +2295,13 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
       )
     },
     test("AudioFileValue (Other) emits base fields only — no dimX/dimY/duration/fps") {
-      runTransformStage2(
+      ingestReports("testasset.mp3", "audio/mpeg") *> runTransformStage2(
         fileValueJsonLd("AudioFileValue", filenameInner("testasset.mp3")),
         expectedStage2SingleValue(
           "testFile",
           "AudioFileValue",
           s"""knora-base:internalFilename "testasset.mp3" ;
-             |     knora-base:internalMimeType "image/jp2" ;
+             |     knora-base:internalMimeType "audio/mpeg" ;
              |     knora-base:originalFilename "test2.tiff" ;
              |     knora-base:originalMimeType "image/tiff"""".stripMargin,
           "testasset.mp3",
@@ -2346,6 +2357,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     },
     test("optional ingest fields absent → no originalFilename/originalMimeType/dimX/dimY") {
       val minimalMeta = FileMetadataSipiResponse(
+        internalFilename = "testasset.pdf",
         originalFilename = None,
         originalMimeType = None,
         internalMimeType = "application/pdf",
@@ -2398,6 +2410,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
     },
     test("StillImageFileValue with no ingest width/height falls back to dimX/dimY 0") {
       val noDimsMeta = FileMetadataSipiResponse(
+        internalFilename = "testasset.jp2",
         originalFilename = None,
         originalMimeType = None,
         internalMimeType = "image/jp2",
@@ -2591,6 +2604,48 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
                 )
       } yield assertTrue(messageOf(exit).contains("Couldn't parse IRI"))
     },
+    test("filenames that ingest does not report are rejected, all of them in one message") {
+      val jsonLd =
+        s"""
+           |[{
+           |    "@id": "$resourceIri",
+           |    "@type": "${onto}Example",
+           |    "rdfs:label": "test",
+           |    "${onto}testFile": {
+           |      "@id": "$valueIri",
+           |      "@type": "${knoraApi}StillImageFileValue",
+           |      ${filenameInner("testasset.jpx")}
+           |    },
+           |    "${onto}testDocument": {
+           |      "@id": "$valueIri2",
+           |      "@type": "${knoraApi}DocumentFileValue",
+           |      ${filenameInner("testasset.pdf")}
+           |    },
+           |    "@context": {
+           |       "rdfs": "http://www.w3.org/2000/01/rdf-schema#"
+           |    }
+           |}]""".stripMargin
+      runTransformStage2Failure(jsonLd)
+        .map(messageOf)
+        .map(message =>
+          assertTrue(
+            message.contains(s"The filename 'testasset.jpx' of $valueIri is not"),
+            message.contains(s"The filename 'testasset.pdf' of $valueIri2 is not"),
+          ),
+        )
+    },
+    test("a file whose MIME type does not fit the type of the value is rejected") {
+      checkAll(Gen.fromIterable(List("StillImageFileValue", "StillImageVectorFileValue"))) { valueType =>
+        for {
+          _    <- ingestReports("testasset.mp3", "audio/mpeg")
+          exit <- runTransformStage2Failure(fileValueJsonLd(valueType, filenameInner("testasset.mp3")))
+        } yield assertTrue(
+          messageOf(exit).contains(
+            s"The file 'testasset.mp3' of $valueIri has MIME type audio/mpeg, which is not supported for $valueType.",
+          ),
+        )
+      }
+    },
     test("a DDDFileValue rejects the whole batch before any other file value is fetched") {
       // Hermetic rejection: assertNoInteraction fails on any ingest call, so a message of "not yet implemented"
       // (not "No interaction expected") proves the ordinary StillImageFileValue was never fetched.
@@ -2647,7 +2702,7 @@ class OntologyTransformerSpec extends ZIOSpecDefault {
   ).provide(
     OntologyTransformer.layer,
     DoapResolverInMemory.layer(defaultDoap, defaultDoap, validatedDoap),
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TestAppConfig.layer(),
     IdSourceInMemory.layer,
     standoffMappingServiceStub,

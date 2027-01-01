@@ -123,7 +123,6 @@ erDiagram
         string ontologyName
         string label
         string comment "optional"
-        boolean isShared
         date lastModificationDate
     }
     ResourceClass {

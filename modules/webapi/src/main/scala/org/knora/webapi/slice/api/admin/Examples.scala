@@ -141,6 +141,7 @@ object Examples {
       groups = Seq(group),
       projects = Seq(project),
       permissions = PermissionsDataADM.apply(Map.empty),
+      systemAdmin = Some(false),
     )
     val groupGetMembersResponse: GroupMembersGetResponseADM = GroupMembersGetResponseADM.from(Seq(user))
   }

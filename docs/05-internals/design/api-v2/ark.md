@@ -99,8 +99,10 @@ http://ark.dasch.swiss/ark:/72163/1/0001/0C=0L1kORryKzJAJxxRyRQY/4OOf3qJUTnCDXlP
 
 ### Serving ARK URLs
 
-`SmartIri` converts Knora resource IRIs to ARK URLs. This conversion is invoked in `ReadResourceV2.toJsonLD`,
-when returning a resource's metadata in JSON-LD format.
+`org.knora.webapi.slice.common.service.ArkUrls` makes the ARK URLs of projects, resources and values from the
+configured resolver and NAAN. `ReadResourceV2.toJsonLD` and `ReadValueV2.toJsonLD` use it when returning a
+resource or value in JSON-LD format; the CSV and OAI exports, the resource metadata route and the landing pages
+use it as well.
 
 ### Resolving Knora ARK URLs
 

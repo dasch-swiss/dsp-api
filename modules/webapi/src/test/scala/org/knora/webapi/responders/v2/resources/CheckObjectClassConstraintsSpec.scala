@@ -11,11 +11,12 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class CheckObjectClassConstraintsSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val thing     = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
   private val blueThing = "http://www.knora.org/ontology/0001/anything#BlueThing".toSmartIri

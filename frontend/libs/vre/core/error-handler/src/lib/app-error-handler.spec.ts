@@ -381,10 +381,76 @@ describe('AppErrorHandler', () => {
       expect(openSnackBar).toHaveBeenCalledWith('core.errorHandler.beingUpdated', 'error');
     });
 
+    it.each([
+      ['HttpClient', false],
+      ['the JS-LIB', true],
+    ])('says "check first" when a part of the request may have been saved, from %s', (_label, isJsLib) => {
+      const body = { message: 'Check first.', errors: [{ code: 'write_outcome_unknown', message: 'Check first.' }] };
+      const headers = new HttpHeaders({ 'Retry-After': '5' });
+      const jsLib = jsLibError(503, body);
+      (jsLib.error as AjaxError).xhr.getResponseHeader = (name: string) => headers.get(name);
+
+      handler.handleError(isJsLib ? jsLib : new HttpErrorResponse({ status: 503, headers, error: body }));
+
+      expect(openSnackBar).toHaveBeenCalledTimes(1);
+      expect(openSnackBar).toHaveBeenCalledWith('core.errorHandler.writeOutcomeUnknown', 'error');
+    });
+
+    it('keeps "being updated" for a 503 with Retry-After and another code', () => {
+      const error = { message: 'Busy.', errors: [{ code: 'service_unavailable', message: 'Busy.' }] };
+      const headers = new HttpHeaders({ 'Retry-After': '5', 'DSP-Not-Processed': 'true' });
+
+      handler.handleError(new HttpErrorResponse({ status: 503, headers, error }));
+
+      expect(openSnackBar).toHaveBeenCalledWith('core.errorHandler.beingUpdated', 'error');
+    });
+
     it('keeps "contact support" for a 503 without Retry-After, such as a search timeout', () => {
       handler.handleError(unavailable({}));
 
       expect(openSnackBar).toHaveBeenCalledWith('core.errorHandler.contactSupport', 'error');
+    });
+  });
+
+  describe('504', () => {
+    const outcomeUnknown = {
+      message: 'The change may or may not have been saved.',
+      errors: [{ code: 'write_outcome_unknown', message: 'The change may or may not have been saved.', details: {} }],
+    };
+    const gatewayTimeout = (body: unknown) =>
+      new HttpErrorResponse({
+        status: 504,
+        statusText: 'Gateway Timeout',
+        url: 'https://api.dasch.swiss/v2/values',
+        error: body,
+      });
+
+    it.each([
+      ['an HttpErrorResponse', gatewayTimeout(outcomeUnknown)],
+      ['an ApiResponseError wrapping an AjaxError', jsLibError(504, outcomeUnknown)],
+    ])('says that the change may have been saved when the outcome of a write is unknown: %s', (_label, error) => {
+      handler.handleError(error);
+
+      expect(openSnackBar).toHaveBeenCalledTimes(1);
+      expect(openSnackBar).toHaveBeenCalledWith('core.errorHandler.writeOutcomeUnknown', 'error');
+    });
+
+    it.each([
+      ['no body', null],
+      ['a page of a proxy', '<html><head><title>504 Gateway Time-out</title></head></html>'],
+      ['a message without errors', { message: 'The query took too long.' }],
+      ['errors that are not a list', { errors: 'write_outcome_unknown' }],
+      ['an empty entry in errors', { errors: [null] }],
+      ['another code', { message: 'Too slow.', errors: [{ code: 'query_timeout' }] }],
+    ])('keeps the timeout text for any other 504: %s', (_label, body) => {
+      handler.handleError(gatewayTimeout(body));
+      handler.handleError(jsLibError(504, body));
+
+      expect(openSnackBar.mock.calls).toEqual([
+        ['core.errorHandler.timeout', 'error'],
+        ['core.errorHandler.timeout', 'error'],
+      ]);
+      expect(instant).toHaveBeenCalledWith('core.errorHandler.timeout', { url: 'https://api.dasch.swiss/v2/values' });
     });
   });
 });

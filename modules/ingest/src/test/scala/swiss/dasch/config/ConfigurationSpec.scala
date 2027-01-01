@@ -18,20 +18,23 @@ import org.knora.testrunner.DspZTestJUnitRunner
 @RunWith(classOf[DspZTestJUnitRunner])
 class ConfigurationSpec extends ZIOSpecDefault {
 
+  private val defaultTempDir = "/storage/ingest"
+
   /** `${?VAR}` substitutions find root keys before environment variables, so these stand in for the environment. */
   private def loadWith(env: Map[String, String]) =
     Configuration
       .fromTypesafeConfig(
         ConfigFactory.parseResources("ingest.conf").withFallback(ConfigFactory.parseMap(env.asJava)).resolve(),
+        defaultTempDir,
       )
       .build
 
   val spec = suite("Configuration")(
     test("loads the defaults from ingest.conf") {
       for {
-        env <- Configuration.layer.build
+        env <- Configuration.layer(defaultTempDir).build
       } yield assertTrue(
-        env.get[StorageConfig] == StorageConfig("/opt/images", "/opt/temp"),
+        env.get[StorageConfig] == StorageConfig("/opt/images", defaultTempDir),
         env.get[SipiConfig] == SipiConfig(
           useLocalDev = false,
           localDevImage = "daschswiss/knora-sipi:latest",
@@ -47,6 +50,7 @@ class ConfigurationSpec extends ZIOSpecDefault {
         env <- loadWith(
                  Map(
                    "INGEST_STORAGE_ASSET_DIR"     -> "/data/images",
+                   "INGEST_STORAGE_TEMP_DIR"      -> "/data/temp",
                    "INGEST_SIPI_USE_LOCAL_DEV"    -> "true",
                    "INGEST_ALLOW_ERASE_PROJECTS"  -> "true",
                    "INGEST_EXECUTOR_CPU_SHARE"    -> "1",
@@ -54,11 +58,20 @@ class ConfigurationSpec extends ZIOSpecDefault {
                  ),
                )
       } yield assertTrue(
-        env.get[StorageConfig].assetDir == "/data/images",
+        env.get[StorageConfig] == StorageConfig("/data/images", "/data/temp"),
         env.get[SipiConfig].useLocalDev,
         env.get[SipiConfig].maxImagePixels.contains(500_000_000L),
         env.get[Features].allowEraseProjects,
         env.get[ExecutorConfig] == ExecutorConfig(1.0),
+      )
+    },
+    test("keeps the default temp folder when INGEST_STORAGE_TEMP_DIR is blank") {
+      for {
+        empty  <- loadWith(Map("INGEST_STORAGE_TEMP_DIR" -> ""))
+        spaces <- loadWith(Map("INGEST_STORAGE_TEMP_DIR" -> "  "))
+      } yield assertTrue(
+        empty.get[StorageConfig].tempDir == defaultTempDir,
+        spaces.get[StorageConfig].tempDir == defaultTempDir,
       )
     },
     test("fails for a cpu-share outside (0, 1]") {

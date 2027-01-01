@@ -16,7 +16,6 @@ import zio.test.assertTrue
 import java.util.UUID
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class XMLToStandoffUtilSpec extends ZIOSpecDefault {
@@ -131,7 +130,7 @@ class XMLToStandoffUtilSpec extends ZIOSpecDefault {
       )
 
       // make sure that there are as many information separator two as there are paragraphs (there are three paragraphs)
-      assertTrue(StringFormatter.INFORMATION_SEPARATOR_TWO.toString.r.findAllIn(textWithStandoff.text).length == 3)
+      assertTrue(XMLToStandoffUtil.INFORMATION_SEPARATOR_TWO.toString.r.findAllIn(textWithStandoff.text).length == 3)
 
     },
     test(
@@ -160,7 +159,7 @@ class XMLToStandoffUtilSpec extends ZIOSpecDefault {
       )
 
       // make sure that there are as many information separator two as there are paragraphs (there are three paragraphs)
-      assertTrue(StringFormatter.INFORMATION_SEPARATOR_TWO.toString.r.findAllIn(textWithStandoff.text).length == 1)
+      assertTrue(XMLToStandoffUtil.INFORMATION_SEPARATOR_TWO.toString.r.findAllIn(textWithStandoff.text).length == 1)
 
     },
   )

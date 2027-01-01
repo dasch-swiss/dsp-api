@@ -15,7 +15,7 @@ nav:
       - The SALSAH GUI Ontology: 02-dsp-ontologies/salsah-gui.md
   - DSP-API Endpoints:
       - OpenAPI Documentation: 03-endpoints/openapi.md
-      - Service Unavailable (503): 03-endpoints/service-unavailable.md
+      - Service Unavailable (503, 504): 03-endpoints/service-unavailable.md
       - DSP-API V2:
           - Introduction: 03-endpoints/api-v2/introduction.md
           - Authentication: 03-endpoints/api-v2/authentication.md
@@ -82,6 +82,7 @@ nav:
       - 0014 Service identity for exports: adr/0014-service-identity-for-exports.md
       - 0015 Move dsp-app into dsp-api under frontend/: adr/0015-move-dsp-app-into-frontend.md
       - 0016 Bulk Import as its own context, run as a saga: adr/0016-bulk-import-saga.md
+      - 0017 Project exports on disk: adr/0017-project-exports-on-disk.md
   - DSP Internals:
       - Design:
           - DSP-API Design Principles:

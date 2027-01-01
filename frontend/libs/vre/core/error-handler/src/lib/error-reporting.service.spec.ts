@@ -213,6 +213,15 @@ describe('ErrorReportingService', () => {
       expect(captureException).not.toHaveBeenCalled();
     });
 
+    it('reports a 503 of a write that may have been saved in part, although it carries Retry-After', () => {
+      const body = { message: 'Check first.', errors: [{ code: 'write_outcome_unknown', message: 'Check first.' }] };
+      const headers = new HttpHeaders({ 'Retry-After': '5' });
+
+      service.report(new HttpErrorResponse({ status: 503, url: '/v2/values', headers, error: body }));
+
+      expect(captureException).toHaveBeenCalledTimes(1);
+    });
+
     it('still reports a 503 without Retry-After, such as a search timeout', () => {
       service.report(new HttpErrorResponse({ status: 503, url: 'https://api.dasch.swiss/v2/search/x' }));
 

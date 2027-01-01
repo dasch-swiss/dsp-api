@@ -20,7 +20,7 @@ private[domain] object DataTaskStorage {
     val tempPath = baseDir / "temp"
     ZIO.acquireRelease(Files.createDirectories(tempPath).logError.orDie.as(tempPath)) { (path: Path) =>
       ZIO.logInfo(s"$taskId: Deleting temp directory $path") *>
-        Files.deleteRecursive(path).logError(s"$taskId: Failed deleting temp directory $path").orDie
+        Files.deleteRecursive(path).logError(s"$taskId: Failed deleting temp directory $path").ignore
     }
   }
 }

@@ -98,7 +98,6 @@ object KnoraIris {
     def isInternal: Boolean        = ontologyName.isInternal
     def isExternal: Boolean        = !isInternal
     def isBuiltIn: Boolean         = ontologyName.isBuiltIn
-    def isShared: Boolean          = toInternalSchema.toIri.split("/")(4) == "shared"
     def asComplex: OntologyIri     = OntologyIri.unsafeFrom(smartIri.toComplexSchema)
 
     override def equals(other: Any): Boolean = super.equals(other)
@@ -107,15 +106,12 @@ object KnoraIris {
   object OntologyIri {
     def makeNew(
       ontologyName: OntologyName,
-      isShared: Boolean,
       shortcode: Option[Shortcode],
       sf: StringFormatter,
     ): OntologyIri = {
       val sb = new StringBuilder()
       sb.append(OntologyConstants.KnoraInternal.InternalOntologyStart + "/")
-      if (isShared) { sb.append("shared/") }
-      val sharedOntologiesShortcode = "0000"
-      shortcode.map(_.value).filter(v => v != sharedOntologiesShortcode).foreach(v => sb.append(s"$v/"))
+      shortcode.map(_.value).foreach(v => sb.append(s"$v/"))
       sb.append(ontologyName.value)
       unsafeFrom(sf.toSmartIri(sb.toString()))
     }

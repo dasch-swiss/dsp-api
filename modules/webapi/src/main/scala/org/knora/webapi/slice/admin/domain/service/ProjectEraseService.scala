@@ -35,6 +35,7 @@ final case class ProjectEraseService(
 
   def eraseProject(project: KnoraProject, keepAssets: Boolean): Task[Unit] = for {
     _              <- ZIO.logInfo(s"${logPrefix(project)} Erasing project")
+    _              <- ingestClient.clearImportMarker(project.shortcode)
     groupsToDelete <- groupService.findByProject(project)
     _              <- cleanUpUsersAndGroups(project, groupsToDelete)
     _              <- cleanUpPermissions(project)
@@ -92,8 +93,7 @@ final case class ProjectEraseService(
   private def removeOntologyAndDataGraphs(project: KnoraProject) = for {
     graphsToDelete <- projectService.getNamedGraphsForProject(project)
     _              <- ZIO.logInfo(s"${logPrefix(project)} Removing graphs ${graphsToDelete.map(_.value)}")
-    _              <- ZIO.foreachDiscard(graphsToDelete)(triplestore.dropGraphByIri)
-    _              <- ontologyCache.refreshCache()
+    _              <- ontologyCache.refreshAfter(ZIO.foreachDiscard(graphsToDelete)(triplestore.dropGraphByIri))
   } yield ()
 }
 

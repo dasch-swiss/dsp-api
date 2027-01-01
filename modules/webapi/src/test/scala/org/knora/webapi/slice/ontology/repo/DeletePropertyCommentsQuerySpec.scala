@@ -15,6 +15,7 @@ import java.time.Instant
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 
@@ -27,7 +28,7 @@ class DeletePropertyCommentsQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val testPropertyIri = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasName".toSmartIri)
   private val testLmd         = LastModificationDate.from(Instant.parse("2024-01-15T10:30:00Z"))

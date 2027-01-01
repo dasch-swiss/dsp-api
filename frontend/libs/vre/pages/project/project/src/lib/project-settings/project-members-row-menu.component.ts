@@ -15,6 +15,7 @@ import {
   EditUserDialogComponent,
   EditUserDialogProps,
 } from '@dasch-swiss/vre/pages/user-settings/user';
+import { UserPermissions } from '@dasch-swiss/vre/shared/app-common';
 import { ProjectService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { DialogService } from '@dasch-swiss/vre/ui/ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -90,15 +91,16 @@ export class ProjectMembersRowMenuComponent {
         this._refresh();
       } else {
         this._userService.reloadUser().subscribe(() => {
-          const isSysAdmin = ProjectService.IsMemberOfSystemAdminGroup(currentUser.permissions?.groupsPerProject || {});
-          if (isSysAdmin) {
+          if (UserPermissions.hasSysAdminRights(currentUser)) {
             this._refresh();
           } else {
             this._router
               .navigateByUrl(RouteConstants.refreshRelative, {
                 skipLocationChange: true,
               })
-              .then(() => this._router.navigate([`${RouteConstants.projectRelative}/${this.project.id}`]));
+              .then(() =>
+                this._router.navigate([RouteConstants.projectRelative, ProjectService.IriToUuid(this.project.id)])
+              );
           }
         });
       }
@@ -153,7 +155,11 @@ export class ProjectMembersRowMenuComponent {
         )
       )
       .subscribe(() => {
-        this._refresh();
+        if (user.id === this._userService.currentUser?.id) {
+          this._userService.reloadUser().subscribe(() => this._router.navigate([RouteConstants.home]));
+        } else {
+          this._refresh();
+        }
       });
   }
 

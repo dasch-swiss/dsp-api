@@ -6,23 +6,17 @@
 package org.knora.webapi.messages.util.search
 
 import org.junit.runner.RunWith
-import zio.Runtime
-import zio.Unsafe
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class SparqlLiteralRenderingSpec extends ZIOSpecDefault {
-  private implicit val stringFormatter: StringFormatter = {
-    val config = Unsafe.unsafe(implicit u => Runtime.default.unsafe.run(AppConfig.parseConfig).getOrThrowFiberFailure())
-    StringFormatter.init(config)
-    StringFormatter.getGeneralInstance
-  }
+  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
 
   private val xsdString = OntologyConstants.Xsd.String.toSmartIri
   private val textVar   = QueryVariable("text")

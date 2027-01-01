@@ -13,6 +13,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
@@ -23,7 +24,7 @@ import org.knora.webapi.slice.ontology.repo.service.OntologyCache
 @RunWith(classOf[DspZTestJUnitRunner])
 class OntologyHelpersSpec extends E2EZSpec {
 
-  private implicit val sf: StringFormatter = StringFormatter.getGeneralInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   override val rdfDataObjects: List[RdfDataObject] = List(
     RdfDataObject(

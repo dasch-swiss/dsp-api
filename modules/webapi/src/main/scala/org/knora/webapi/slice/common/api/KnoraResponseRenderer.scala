@@ -43,7 +43,7 @@ import org.knora.webapi.slice.common.api.KnoraResponseRenderer.RenderedResponse
  */
 final class KnoraResponseRenderer(config: AppConfig, stringFormatter: StringFormatter) {
   def render(response: KnoraResponseV2, opts: FormatOptions): Task[(RenderedResponse, MediaType)] =
-    ZIO.attempt(response.format(opts, config)).map((_, opts.rdfFormat.mediaType))
+    ZIO.attempt(response.format(opts, config)(using stringFormatter)).map((_, opts.rdfFormat.mediaType))
 
   /**
    * Transforms all ontology IRIs from an [[AdminKnoraResponseADM]] into their external format.

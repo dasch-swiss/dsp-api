@@ -7,7 +7,7 @@ import { ResourceBrowserComponent } from '@dasch-swiss/vre/pages/data-browser';
 import { ResourceResultService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { AppProgressIndicatorComponent } from '@dasch-swiss/vre/ui/progress-indicator';
 import { CenteredBoxComponent, NoResultsFoundComponent, SearchFailedComponent } from '@dasch-swiss/vre/ui/ui';
-import { BehaviorSubject, catchError, combineLatest, map, Observable, of, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, catchError, combineLatest, filter, map, Observable, of, switchMap, tap } from 'rxjs';
 
 @Component({
   selector: 'app-search-result',
@@ -28,7 +28,7 @@ import { BehaviorSubject, catchError, combineLatest, map, Observable, of, switch
     } @else if (!resources && loading()) {
       <app-progress-indicator />
     } @else if (resources) {
-      @if (resources.length === 0) {
+      @if (resources.length === 0 && !keepsViewer()) {
         <app-centered-box>
           <app-no-results-found [message]="noResultMessage" />
         </app-centered-box>
@@ -38,7 +38,8 @@ import { BehaviorSubject, catchError, combineLatest, map, Observable, of, switch
           [searchKeyword]="query"
           [showProjectShortname]="showProjectShortname"
           [showResourceClass]="true"
-          [loading]="loading()" />
+          [loading]="loading()"
+          (afterResourceDeleted)="onResourceDeleted($event)" />
       }
     }
   `,
@@ -52,6 +53,7 @@ export class SearchResultComponent implements OnChanges {
 
   readonly loading = signal(true);
   readonly failed = signal(false);
+  readonly keepsViewer = signal(false);
   /** dsp-api's own account of the failure, when it gave one fit to show. */
   readonly failureReason = signal<string | undefined>(undefined);
 
@@ -81,8 +83,14 @@ export class SearchResultComponent implements OnChanges {
   ngOnChanges() {
     this.loading.set(true);
     this.failed.set(false);
+    this.keepsViewer.set(false);
 
     this.resources$ = this._retrySubject.pipe(switchMap(() => this._search$()));
+  }
+
+  onResourceDeleted({ viewerIsEmpty }: { viewerIsEmpty: boolean }) {
+    this.keepsViewer.set(!viewerIsEmpty);
+    this._retrySubject.next();
   }
 
   onRetry() {
@@ -110,18 +118,24 @@ export class SearchResultComponent implements OnChanges {
           this.failureReason.set(undefined);
         }),
         switchMap(pageNumber =>
-          this._dspApiConnection.v2.search.doFulltextSearch(this.query, pageNumber, this.searchInProjectParam)
+          this._dspApiConnection.v2.search
+            .doFulltextSearch(this.query, pageNumber, this.searchInProjectParam)
+            .pipe(map(response => ({ response, pageNumber })))
         )
       ),
       this._numberOfAllResults$(this.query),
     ]).pipe(
-      map(([resourceResponse, countResponse]) => {
+      filter(
+        ([{ pageNumber }, countResponse]) =>
+          !this._resourceResultService.leavePagePastTheEnd(pageNumber, countResponse?.numberOfResults ?? null)
+      ),
+      map(([{ response }, countResponse]) => {
         // A failed count is reported as unknown, never substituted with this page's length: that would
         // assert "25 results" over a 10,000-hit search and, landing exactly on the page-size boundary,
         // would also silently drop the paginator.
         this._resourceResultService.numberOfResults = countResponse?.numberOfResults ?? null;
         this.loading.set(false);
-        return resourceResponse.resources;
+        return response.resources;
       }),
       catchError((error: unknown) => {
         // Drop any previously known total: after a failed page change the old count describes results
@@ -133,6 +147,7 @@ export class SearchResultComponent implements OnChanges {
         this.failureReason.set(userFacingReason(error));
         this.loading.set(false);
         this.failed.set(true);
+        this.keepsViewer.set(false);
         // Last, so the failure state is committed before the global handler runs and a throw there
         // cannot bring the eternal spinner back (DEV-6872). It would still error this stream and
         // leave retry dead, which is why `AppErrorHandler.handleError` is written not to throw.

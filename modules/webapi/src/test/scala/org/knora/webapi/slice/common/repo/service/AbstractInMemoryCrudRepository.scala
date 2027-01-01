@@ -17,7 +17,7 @@ abstract class AbstractInMemoryCrudRepository[Entity, Id](entities: Ref[Chunk[En
    * @return the saved entity.
    */
   override def save(entity: Entity): Task[Entity] =
-    entities.update(_.appended(entity)).as(entity)
+    entities.update(_.filterNot(getId(_) == getId(entity)).appended(entity)).as(entity)
 
   /**
    * Deletes a given entity.

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@angular/core';
-import { KnoraApiConnection } from '@dasch-swiss/dsp-js';
+import { Constants, KnoraApiConnection, ReadResource } from '@dasch-swiss/dsp-js';
 import { UserApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { AdminAPIApiService } from '@dasch-swiss/vre/3rd-party-services/open-api';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
@@ -42,6 +42,12 @@ export class ResourceFetcherService {
   _scrollToTop = new Subject<void>();
   scrollToTop$ = this._scrollToTop.asObservable();
 
+  private readonly _erasedSubject = new Subject<void>();
+  readonly erased$ = this._erasedSubject.asObservable();
+
+  private readonly _incomingResourceGoneSubject = new Subject<ReadResource>();
+  readonly incomingResourceGone$ = this._incomingResourceGoneSubject.asObservable();
+
   constructor(
     @Inject(DspApiConnectionToken) private readonly _dspApiConnection: KnoraApiConnection,
     private readonly _adminApiService: AdminAPIApiService,
@@ -72,8 +78,37 @@ export class ResourceFetcherService {
     this.loadResource(resourceIri);
   }
 
+  resourceErased(resource: ReadResource) {
+    if (resource.id === this._resourceSubject.value?.res.id) {
+      this._erasedSubject.next();
+    } else {
+      this._incomingResourceGone(resource);
+    }
+  }
+
+  resourceDeleted(resource: ReadResource) {
+    if (resource.id === this._resourceSubject.value?.res.id) {
+      this.reload();
+    } else {
+      this._incomingResourceGone(Object.assign(new ReadResource(), resource, { type: Constants.DeletedResource }));
+    }
+  }
+
   scrollToTop() {
     this._scrollToTop.next();
+  }
+
+  linkedResourceDeleted(resource: ReadResource) {
+    if (resource.type === Constants.DeletedResource) {
+      this.resourceDeleted(resource);
+    } else {
+      this.resourceErased(resource);
+    }
+  }
+
+  private _incomingResourceGone(resource: ReadResource) {
+    this._incomingResourceGoneSubject.next(resource);
+    this.reload();
   }
 
   private _getResource(resourceIri: string, resourceVersion?: string) {

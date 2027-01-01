@@ -1,5 +1,9 @@
 # TEI/XML: Converting Standoff to TEI/XML
 
+!!! warning
+    The TEI/XML route is deprecated and will be removed on **1 March 2027**.
+    See [the migration guide](../../../10-migration-guides/index.md#teixml).
+
 ## General
 
 DSP-API offers a way to convert standoff markup to TEI/XML.

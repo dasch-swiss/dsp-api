@@ -185,10 +185,12 @@ class TriplestoreServiceRawQueryIT extends E2EZSpec {
       // Scoped, so the extra client is closed with the test rather than left to the garbage collector.
       backend <- HttpClientZioBackend.scoped()
       fuseki  <- FusekiAvailability.make
+      queue   <- TriplestoreWriteQueue.make
     } yield TriplestoreServiceLive(
       tuneConnection(config).copy(sparqlPassthrough = tuneGuardrails(config.sparqlPassthrough)),
       backend,
       fuseki,
       TriplestoreServiceLive.ProbeBackend(backend),
+      queue,
     )
 }

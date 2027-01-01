@@ -16,12 +16,13 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.E2EZSpec
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class StandoffTagUtilV2Spec extends E2EZSpec {
-  private implicit val sf: StringFormatter = StringFormatter.getGeneralInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   val standoff1: Vector[StandoffTagV2] = Vector(
     StandoffTagV2(

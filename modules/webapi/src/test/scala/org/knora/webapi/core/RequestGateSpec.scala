@@ -30,9 +30,11 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.config.KnoraApi
 import org.knora.webapi.config.ShutdownConfig
 import org.knora.webapi.slice.common.api.BaseEndpoints
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.StubFuseki
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 /**
  * A real server, wired like the running one (server layer, gate layer, interceptor chain), is stopped by closing its
@@ -124,7 +126,11 @@ class RequestGateSpec extends ZIOSpecDefault {
 
   private final class Handlers(val started: Promise[Nothing, Unit], val release: Promise[Nothing, Unit])
 
-  private def endpoints(h: Handlers, triplestore: TriplestoreService): List[ZServerEndpoint[Any, ZioStreams]] = {
+  private def endpoints(
+    h: Handlers,
+    triplestore: TriplestoreService,
+    fuseki: StubFuseki,
+  ): List[ZServerEndpoint[Any, ZioStreams]] = {
     def ok(path: EndpointInput[Unit]) =
       endpoint.get.in(path).out(stringBody).zServerLogic[Any](_ => ZIO.succeed("ok"))
     // The API's shared error outputs, so a failed triplestore call is answered as the API answers it.
@@ -138,6 +144,23 @@ class RequestGateSpec extends ZIOSpecDefault {
     List(
       querying("query", ZIO.unit),
       querying("query-slow", h.started.succeed(()) *> h.release.await),
+      BaseEndpoints(null, null)
+        .publicPolicyEndpoint("test")
+        .get
+        .in("write-twice")
+        .out(stringBody)
+        .zServerLogic[Any](_ =>
+          triplestore.query(Update("INSERT")) *>
+            RequestWrites.forkDetached(triplestore.query(Update(StubFuseki.unansweredUpdate)).ignore) *>
+            fuseki.awaitUnanswered *> triplestore.query(Update("INSERT")).as("written"),
+        ),
+      endpoint.get
+        .in("write")
+        .out(stringBody)
+        .zServerLogic[Any](_ =>
+          (RequestWrites.anySent <* triplestore.query(Update("INSERT")).orDie)
+            .zipWith(RequestWrites.anySent)((before, after) => s"$before,$after"),
+        ),
       ok("fast"),
       ok("health"),
       ok("version"),
@@ -172,7 +195,7 @@ class RequestGateSpec extends ZIOSpecDefault {
         )
       routes =
         ZioHttpInterpreter(DspApiServer.serverOptions(ctxStore))
-          .toHttp(endpoints(handlers, deps.get[TriplestoreService]))
+          .toHttp(endpoints(handlers, deps.get[TriplestoreService], deps.get[StubFuseki]))
       port <- Server.install(routes @@ env.get[RequestGate].middleware).provideEnvironment(env)
     } yield Running(port, scope, handlers, deps.get[StubFuseki])
 
@@ -321,6 +344,24 @@ class RequestGateSpec extends ZIOSpecDefault {
         next.isGateRefusal,
         recovery.body == "queried",
         statuses.forall(_ != 500),
+      )
+    },
+    test("records for each request whether it has sent a write") {
+      for {
+        r      <- start(10.seconds, 5.seconds)
+        first  <- request(r.port, "GET", "/write")
+        second <- request(r.port, "GET", "/write")
+      } yield assertTrue(first.body == "false,true", second.body == "false,true")
+    },
+    test("answers a request whose second write is refused with 503 without DSP-Not-Processed") {
+      for {
+        r        <- start(10.seconds, 5.seconds)
+        response <- request(r.port, "GET", "/write-twice")
+      } yield assertTrue(
+        response.status == 503,
+        response.header("Retry-After").contains("5"),
+        response.header("DSP-Not-Processed").isEmpty,
+        response.body.contains("write_outcome_unknown"),
       )
     },
     test("refuses a large upload at once and closes its connection; the next connection is answered") {

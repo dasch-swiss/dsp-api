@@ -7,7 +7,7 @@ import { DspResource, generateDspResource } from '@dasch-swiss/vre/shared/app-co
 import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { delay, of } from 'rxjs';
+import { delay, NEVER, of } from 'rxjs';
 import { expect, waitFor } from 'storybook/test';
 
 import { PropertiesDisplayService } from '../../properties/properties-display/property-value/properties-display.service';
@@ -73,6 +73,7 @@ const sharedProviders = [
     useValue: {
       reload: () => {},
       scrollToTop: () => {},
+      incomingResourceGone$: NEVER,
       attachedUser$: of(null),
       userCanEdit$: of(false),
       userCanDelete$: of(false),

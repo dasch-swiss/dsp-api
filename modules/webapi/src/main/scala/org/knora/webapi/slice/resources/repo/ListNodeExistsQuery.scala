@@ -31,4 +31,14 @@ object ListNodeExistsQuery {
                |    knora-base:isRootNode true .
                |}""".render,
     )
+
+  def nodeExistsInBranch(nodeIri: ListIri, branchIri: ListIri): Ask =
+    Ask(
+      sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+               |
+               |ASK
+               |WHERE {
+               |  ${Iri.unsafeFrom(nodeIri.value)} ^knora-base:hasSubListNode* ${Iri.unsafeFrom(branchIri.value)} .
+               |}""".render,
+    )
 }

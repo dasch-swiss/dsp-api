@@ -16,11 +16,12 @@ import org.knora.webapi.Rendering
 import org.knora.webapi.ServeStoredXml
 import org.knora.webapi.StandoffSelection
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class FullTextMainQueryGeneratorSpec extends ZIOSpecDefault {
 
-  StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private def canonical(query: String): String = {
     val parsed = QueryFactory.create(query)

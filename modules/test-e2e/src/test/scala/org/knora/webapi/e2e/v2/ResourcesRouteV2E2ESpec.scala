@@ -46,6 +46,7 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.slice.admin.domain.model.LicenseIri
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.testservices.RequestsUpdates.addSimpleSchemaQueryParam
 import org.knora.webapi.testservices.RequestsUpdates.addVersionQueryParam
 import org.knora.webapi.testservices.ResponseOps.assert200
@@ -323,7 +324,7 @@ class ResourcesRouteV2E2ESpec extends E2EZSpec {
                                         ValuesValidator.xsdDateTimeStampToInstant(s).getOrElse(errorFun),
                                     ),
                                   )
-                   arkTimestamp            <- ZIO.succeed(sf.formatArkTimestamp(versionDate))
+                   arkTimestamp            <- ZIO.succeed(ArkUrls.formatTimestamp(versionDate))
                    versionResponseAsString <-
                      TestApiClient
                        .getJsonLd(uri"/v2/resources/$aThingWithHistoryIri", addVersionQueryParam(arkTimestamp))

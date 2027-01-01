@@ -9,6 +9,7 @@ import { MatOption, MatSelect } from '@angular/material/select';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Constants, StoredProject } from '@dasch-swiss/dsp-js';
 import { AdminAPIApiService, PermissionsDataADM, Project, UserDto } from '@dasch-swiss/vre/3rd-party-services/open-api';
+import { UserService } from '@dasch-swiss/vre/core/session';
 import { AllProjectsService } from '@dasch-swiss/vre/pages/user-settings/user';
 import { BehaviorSubject, combineLatest, map, Observable, Subject, switchMap, takeUntil } from 'rxjs';
 import { AutocompleteItem } from '../autocomplete-item.interface';
@@ -102,7 +103,8 @@ export class MembershipComponent implements OnDestroy, OnChanges {
 
   constructor(
     private readonly _adminApiService: AdminAPIApiService,
-    private readonly _allProjectsService: AllProjectsService
+    private readonly _allProjectsService: AllProjectsService,
+    private readonly _userService: UserService
   ) {}
 
   ngOnChanges() {
@@ -150,6 +152,9 @@ export class MembershipComponent implements OnDestroy, OnChanges {
 
   private _refreshUserProjects() {
     this._refreshSubject.next(null);
+    if (this.userId === this._userService.currentUser?.id) {
+      this._userService.reloadUser().subscribe();
+    }
   }
 
   private _getProjects(projects: StoredProject[], user: UserDto): AutocompleteItem[] {
@@ -157,7 +162,6 @@ export class MembershipComponent implements OnDestroy, OnChanges {
       .filter(
         p =>
           p.id !== Constants.SystemProjectIRI &&
-          p.id !== Constants.DefaultSharedOntologyIRI &&
           user.projects!.every(userProject => (userProject.id as unknown as string) !== p.id)
       )
       .map(p => ({

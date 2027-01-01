@@ -1,3 +1,4 @@
+import { AsyncPipe } from '@angular/common';
 import { Component } from '@angular/core';
 import { ResourceResultService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { PagerComponent } from '@dasch-swiss/vre/ui/ui';
@@ -16,7 +17,10 @@ import { TranslatePipe } from '@ngx-translate/core';
           {{ 'pages.dataBrowser.resourcesList.countUnavailable' | translate }}
         </div>
       } @else if (numberOfResults > resourceResultService.MAX_RESULTS_PER_PAGE) {
-        <app-pager (pageIndexChanged)="updatePageIndex($event)" [numberOfAllResults]="numberOfResults" />
+        <app-pager
+          (pageIndexChanged)="updatePageIndex($event)"
+          [currentPageIndex]="(resourceResultService.pageIndex$ | async) ?? 0"
+          [numberOfAllResults]="numberOfResults" />
       } @else {
         <div class="results-count">
           {{ 'pages.dataBrowser.resourcesList.resultsCount' | translate: { count: numberOfResults } }}
@@ -25,7 +29,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     </div>
   `,
   styleUrls: ['./result-count.component.css'],
-  imports: [PagerComponent, TranslatePipe],
+  imports: [AsyncPipe, PagerComponent, TranslatePipe],
 })
 export class ResultCountComponent {
   constructor(public resourceResultService: ResourceResultService) {}

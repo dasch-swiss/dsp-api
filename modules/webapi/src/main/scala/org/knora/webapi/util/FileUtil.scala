@@ -9,7 +9,6 @@ import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.Paths
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import scala.io.BufferedSource
@@ -19,9 +18,7 @@ import scala.util.Failure
 import scala.util.Success
 import scala.util.Try
 
-import dsp.errors.FileWriteException
 import dsp.errors.NotFoundException
-import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.util.rdf.JsonLDDocument
 import org.knora.webapi.messages.util.rdf.JsonLDUtil
 import org.knora.webapi.messages.util.rdf.RdfModel
@@ -123,31 +120,5 @@ object FileUtil {
       case Success(_)  => byteArrayOutputStream.toByteArray
       case Failure(ex) => throw ex
     }
-  }
-
-  /**
-   * Creates an empty file in the default temporary-file directory specified in the application's configuration
-   *
-   * @param appConfig     the application's configuration
-   * @param fileExtension the extension to be used for the temporary file name, if any,
-   * @return the location where the file has been written to.
-   */
-  def createTempFile(fileExtension: Option[String] = None, appConfig: AppConfig): Path = {
-    val tempDataDir = Paths.get(appConfig.tmpDatadir)
-
-    // check if the location for writing temporary files exists
-    if (!Files.exists(tempDataDir)) {
-      throw FileWriteException(s"Data directory ${appConfig.tmpDatadir} does not exist on server")
-    }
-
-    val extension = fileExtension.getOrElse("bin")
-
-    val file: Path = Files.createTempFile(tempDataDir, "tmp_", "." + extension)
-
-    if (!Files.isWritable(file)) {
-      throw FileWriteException(s"File $file cannot be written.")
-    }
-
-    file
   }
 }

@@ -14,6 +14,7 @@ import java.util.UUID
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
 import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
 import org.knora.webapi.messages.v2.responder.valuemessages.*
@@ -30,7 +31,7 @@ import org.knora.webapi.slice.resources.IiifImageRequestUrl
 @RunWith(classOf[DspZTestJUnitRunner])
 class ResourceMetadataRulesSpec extends ZIOSpecDefault {
 
-  private given sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private given sf: StringFormatter = TestStringFormatter.instance
 
   private def fileValue(name: String): FileValueV2 = FileValueV2(name, "image/jp2")
 

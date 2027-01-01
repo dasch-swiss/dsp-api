@@ -4,9 +4,9 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatFormField } from '@angular/material/form-field';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { ReadUser } from '@dasch-swiss/dsp-js';
-import { AdminAPIApiService } from '@dasch-swiss/vre/3rd-party-services/open-api';
-import { AppError } from '@dasch-swiss/vre/core/error-handler';
+import { AdminAPIApiService, Group } from '@dasch-swiss/vre/3rd-party-services/open-api';
 import { TranslatePipe } from '@ngx-translate/core';
+import { concat, finalize } from 'rxjs';
 import { CollaborationPageService } from '../collaboration-page.service';
 
 @Component({
@@ -19,7 +19,7 @@ import { CollaborationPageService } from '../collaboration-page.service';
             [placeholder]="'pages.project.collaboration.permissionGroup' | translate"
             [formControl]="groupCtrl"
             multiple
-            (selectionChange)="updateGroupsMembership($event.value)">
+            (selectionChange)="updateGroupsMembership(groups, $event.value)">
             @for (group of groups; track group) {
               <mat-option [value]="group.id" [disabled]="!user.status">
                 {{ group.name }}
@@ -50,48 +50,33 @@ export class SelectGroupComponent implements OnInit {
   groups$ = this._collaborationPageService.groups$;
   groupCtrl!: FormControl<string[] | null>;
 
+  private _selectedGroupIds: string[] = [];
+
   constructor(
     private readonly _adminApiService: AdminAPIApiService,
     private readonly _collaborationPageService: CollaborationPageService
   ) {}
 
   ngOnInit() {
-    this.groupCtrl = new FormControl<string[]>(this._getPermissions());
+    this._selectedGroupIds = this.user.permissions?.groupsPerProject?.[this.projectId] ?? [];
+    this.groupCtrl = new FormControl<string[]>(this._selectedGroupIds);
   }
 
-  updateGroupsMembership(newGroups: string[]): void {
-    const userGroups = this.user.groups || [];
-    if (newGroups.length > userGroups.length) {
-      const groupIdAdded = newGroups.find(groupId =>
-        userGroups.map(group => group.id).every(_groupId => _groupId !== groupId)
+  updateGroupsMembership(projectGroups: Group[], selectedGroupIds: string[]): void {
+    const previousGroupIds = this._selectedGroupIds;
+    this._selectedGroupIds = selectedGroupIds;
+
+    const changes = projectGroups
+      .map(group => group.id)
+      .filter(groupId => previousGroupIds.includes(groupId) !== selectedGroupIds.includes(groupId))
+      .map(groupId =>
+        selectedGroupIds.includes(groupId)
+          ? this._adminApiService.postAdminUsersIriUseririGroupMembershipsGroupiri(this.user.id, groupId)
+          : this._adminApiService.deleteAdminUsersIriUseririGroupMembershipsGroupiri(this.user.id, groupId)
       );
-      if (!groupIdAdded) {
-        throw new AppError('Group should exist');
-      }
-      this._adminApiService
-        .postAdminUsersIriUseririGroupMembershipsGroupiri(this.user.id, groupIdAdded)
-        .subscribe(() => {
-          this._collaborationPageService.reloadProjectMembers();
-        });
-    } else if (newGroups.length < userGroups.length) {
-      const groupIdRemoved = userGroups.find(group => newGroups.indexOf(group.id) === -1);
 
-      if (!groupIdRemoved) {
-        throw new AppError('Group should exist');
-      }
-      this._adminApiService
-        .deleteAdminUsersIriUseririGroupMembershipsGroupiri(this.user.id, groupIdRemoved.id)
-        .subscribe(() => {
-          this._collaborationPageService.reloadProjectMembers();
-        });
-    }
-  }
-
-  private _getPermissions() {
-    if (this.user.permissions?.groupsPerProject) {
-      return this.user.permissions?.groupsPerProject[this.projectId];
-    } else {
-      return [];
-    }
+    concat(...changes)
+      .pipe(finalize(() => this._collaborationPageService.reloadProjectMembers()))
+      .subscribe();
   }
 }

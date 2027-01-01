@@ -12,18 +12,20 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.config.Ark
 import org.knora.webapi.config.FairConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.fair.domain.ResourceFacts
 import org.knora.webapi.slice.fair.ports.*
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class ResourceFactsBuilderSpec extends ZIOSpecDefault {
 
-  private val config =
+  private val arkUrls = ArkUrls(Ark("http://0.0.0.0:3336", 72163))
+  private val config  =
     FairConfig(Some("https://app.example.org"), "https://app.example.org/index.html", "https://example.org/oai", "")
 
   private val id    = "0b03b0a6e6be"
@@ -66,20 +68,14 @@ class ResourceFactsBuilderSpec extends ZIOSpecDefault {
     projects: FairProjectsInMemory = FairProjectsInMemory(Map(project.shortcode -> project)),
     assets: FairAssetsInMemory,
   ): Task[Option[ResourceFacts]] =
-    ZIO
-      .service[StringFormatter]
-      .flatMap(sf =>
-        ResourceFactsBuilder(
-          resources,
-          projects,
-          FairClassesInMemory(Map(resource.classIri -> FairClass(Map("en" -> label), requiresFile = false))),
-          assets,
-          config,
-          sf,
-        )
-          .build(shortcode, resourceId),
-      )
-      .provide(StringFormatter.test)
+    ResourceFactsBuilder(
+      resources,
+      projects,
+      FairClassesInMemory(Map(resource.classIri -> FairClass(Map("en" -> label), requiresFile = false))),
+      assets,
+      config,
+      arkUrls,
+    ).build(shortcode, resourceId)
 
   private def runPlain(
     resources: FairResourcesInMemory,

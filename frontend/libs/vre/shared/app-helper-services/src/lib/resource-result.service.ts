@@ -53,4 +53,18 @@ export class ResourceResultService {
   updatePageIndex(newIndex: number): void {
     this._pageIndexSubject.next(newIndex);
   }
+
+  leavePagePastTheEnd(pageIndex: number, numberOfResults: number | null): boolean {
+    if (numberOfResults === null) {
+      return false;
+    }
+
+    const lastPageIndex = Math.max(Math.ceil(numberOfResults / this.MAX_RESULTS_PER_PAGE) - 1, 0);
+    if (pageIndex <= lastPageIndex) {
+      return false;
+    }
+
+    this.updatePageIndex(lastPageIndex);
+    return true;
+  }
 }

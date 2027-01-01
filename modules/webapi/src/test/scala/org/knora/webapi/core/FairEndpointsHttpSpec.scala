@@ -21,14 +21,15 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.config.Ark
 import org.knora.webapi.config.FairConfig
 import org.knora.webapi.config.KnoraApi
 import org.knora.webapi.config.ShutdownConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.api.BaseEndpoints
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.fair.api.FairEndpoints
 import org.knora.webapi.slice.fair.api.FairRestService
 import org.knora.webapi.slice.fair.api.FairServerEndpoints
@@ -54,7 +55,8 @@ class FairEndpointsHttpSpec extends ZIOSpecDefault {
 
   private val fairConfig =
     FairConfig(Some("https://app.example.org"), "https://app.example.org/index.html", "https://example.org/oai", "")
-  private val api =
+  private val arkUrls = ArkUrls(Ark("http://0.0.0.0:3336", 72163))
+  private val api     =
     KnoraApi("0.0.0.0", 3333, "https", "api.example.org", 443, 5555, ShutdownConfig(10.seconds, 5.seconds))
 
   private val shell = "<html><head><title>x</title></head><body>app</body></html>"
@@ -112,10 +114,9 @@ class FairEndpointsHttpSpec extends ZIOSpecDefault {
 
   private val project = FairProject(sc, "short", Some("Long"), None, List.empty)
 
-  private def harness(shellText: Option[String]): URIO[ContextStorage & StringFormatter, Harness] =
+  private def harness(shellText: Option[String]): URIO[ContextStorage, Harness] =
     for {
       ctxStore  <- ZIO.service[ContextStorage]
-      sf        <- ZIO.service[StringFormatter]
       calls     <- Ref.make(0)
       up        <- Ref.make(shellText.isDefined)
       assets    <- FairAssetsInMemory.make(Map("asset-rv" -> rvSidecar))
@@ -134,7 +135,7 @@ class FairEndpointsHttpSpec extends ZIOSpecDefault {
                   ),
                   assets,
                   fairConfig,
-                  sf,
+                  arkUrls,
                 )
       stub = new AppShell {
                override def get: UIO[Option[String]] =
@@ -165,7 +166,7 @@ class FairEndpointsHttpSpec extends ZIOSpecDefault {
   private def withHarness[A](shellText: Option[String] = Some(shell))(f: Harness => Task[A]): Task[A] =
     ZIO
       .scoped(harness(shellText).flatMap(f))
-      .provide(OpenTelemetry.contextZIO, StringFormatter.test)
+      .provide(OpenTelemetry.contextZIO)
 
   private def url(p: String): URL = URL.decode(p).getOrElse(throw new IllegalArgumentException(p))
 

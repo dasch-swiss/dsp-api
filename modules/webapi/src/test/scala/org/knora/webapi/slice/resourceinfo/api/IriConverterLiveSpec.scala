@@ -10,7 +10,7 @@ import zio.ZIO
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.service.IriConverter
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -63,5 +63,5 @@ class IriConverterLiveSpec extends ZIOSpecDefault {
           } yield assertTrue(actual.toIri == someInternalIri)
         },
       ),
-    ).provide(IriConverter.layer, StringFormatter.test)
+    ).provide(IriConverter.layer, TestStringFormatter.layer)
 }

@@ -17,6 +17,8 @@ import zio.*
 import zio.http.Request
 import zio.http.Response
 import zio.http.URL
+import zio.json.DecoderOps
+import zio.json.ast.Json
 import zio.telemetry.opentelemetry.OpenTelemetry
 import zio.telemetry.opentelemetry.context.ContextStorage
 import zio.test.*
@@ -25,6 +27,7 @@ import java.net.ConnectException
 import java.net.http.HttpConnectTimeoutException
 import java.net.http.HttpTimeoutException
 
+import dsp.errors.ApplicationLockException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.slice.api.admin.SparqlPassthroughEndpoints
 import org.knora.webapi.slice.api.management.ManagementEndpoints
@@ -36,6 +39,8 @@ import org.knora.webapi.store.triplestore.errors.SparqlPassthroughTimedOutExcept
 import org.knora.webapi.store.triplestore.errors.SparqlStoreUnavailableException
 import org.knora.webapi.store.triplestore.errors.TriplestoreConnectionException
 import org.knora.webapi.store.triplestore.errors.TriplestoreTimeoutException
+import org.knora.webapi.store.triplestore.errors.TriplestoreWriteNotSentException
+import org.knora.webapi.store.triplestore.errors.TriplestoreWriteOutcomeUnknownException
 
 /**
  * Which `503`s tell a client to retry. A request whose triplestore call lost its connection gets `Retry-After` but not
@@ -63,6 +68,20 @@ class ServiceUnavailableSpec extends ZIOSpecDefault {
     new SttpClientException.TimeoutException(sttpRequest, new HttpTimeoutException("request timed out")),
   )
 
+  private val notSent     = TriplestoreWriteNotSentException(requestSentWrite = false)
+  private val partlySent  = TriplestoreWriteNotSentException(requestSentWrite = true)
+  private val locked      = ApplicationLockException("No lock on http://localhost:3030/iri", requestSentWrite = false)
+  private val lockedLater = ApplicationLockException("No lock on http://localhost:3030/iri", requestSentWrite = true)
+  private val unknown     = TriplestoreWriteOutcomeUnknownException()
+
+  private def writeFailures = List(
+    ("not-sent", notSent, 503, true, true, "service_unavailable"),
+    ("locked", locked, 503, true, true, "service_unavailable"),
+    ("partly-sent", partlySent, 503, true, false, "write_outcome_unknown"),
+    ("locked-later", lockedLater, 503, true, false, "write_outcome_unknown"),
+    ("unknown", unknown, 504, false, false, "write_outcome_unknown"),
+  )
+
   private def failingWith(path: String, logic: IO[Throwable, Nothing]) =
     baseEndpoints.publicPolicyEndpoint("test").get.in(path).out(stringBody).zServerLogic[Any](_ => logic)
 
@@ -75,7 +94,13 @@ class ServiceUnavailableSpec extends ZIOSpecDefault {
         failingWith("defect-refused", ZIO.die(refused)),
         failingWith("defect-wrapped", ZIO.die(new RuntimeException("while loading the ontology", refused))),
         failingWith("defect-read-timeout", ZIO.die(readTimeout)),
-      ),
+      ) ++ writeFailures.flatMap { case (name, failure, _, _, _, _) =>
+        List(
+          failingWith(s"typed-$name", ZIO.fail(failure)),
+          failingWith(s"defect-$name", ZIO.die(failure)),
+          failingWith(s"wrapped-$name", ZIO.die(new RuntimeException("INSERT DATA", failure))),
+        )
+      },
     )
   }
 
@@ -138,6 +163,29 @@ class ServiceUnavailableSpec extends ZIOSpecDefault {
     },
   ).provideLayer(OpenTelemetry.contextZIO)
 
+  private val writeAnswers = suite("a write that was not sent, or whose outcome is unknown, is answered")(
+    writeFailures.map { case (name, _, status, retryAfter, notProcessed, code) =>
+      test(s"with $status and the headers and code of '$name', typed, as a defect and wrapped") {
+        ZIO
+          .foreach(List("typed", "defect", "wrapped"))(kind => get(s"$kind-$name"))
+          .flatMap(responses => ZIO.foreach(responses)(r => r.body.asString.orDie.map(r -> _)))
+          .map { answers =>
+            assertTrue(answers.forall { (response, body) =>
+              response.status.code == status &&
+              header(response, "Retry-After") == Option.when(retryAfter)("5") &&
+              header(response, "DSP-Not-Processed") == Option.when(notProcessed)("true") &&
+              body.fromJson[Json.Obj].exists { json =>
+                val error = json.get("errors").flatMap(_.asArray).flatMap(_.headOption).flatMap(_.asObject)
+                json.get("message").exists(m => error.flatMap(_.get("message")).contains(m)) &&
+                error.flatMap(_.get("code")).contains(Json.Str(code))
+              } &&
+              !body.contains("localhost") && !body.contains("INSERT")
+            })
+          }
+      }
+    }*,
+  ).provideLayer(OpenTelemetry.contextZIO)
+
   private val otherServiceUnavailable = suite("the API's other 503s carry neither Retry-After nor DSP-Not-Processed")(
     test("a search that hit its time limit") {
       val search = new SearchEndpoints(baseEndpoints)
@@ -164,5 +212,5 @@ class ServiceUnavailableSpec extends ZIOSpecDefault {
     },
   )
 
-  val spec: Spec[Any, Any] = suite("503 answers")(connectionLost, otherServiceUnavailable)
+  val spec: Spec[Any, Any] = suite("503 answers")(connectionLost, writeAnswers, otherServiceUnavailable)
 }

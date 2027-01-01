@@ -11,8 +11,10 @@ import org.knora.webapi.config.AppConfig.AppConfigurations
 import org.knora.webapi.config.KnoraApi
 import org.knora.webapi.core.*
 import org.knora.webapi.slice.api.ApiModule
+import org.knora.webapi.slice.api.admin.service.PendingMaintenanceService
 import org.knora.webapi.slice.infrastructure.MetricsServer
 import org.knora.webapi.slice.ingest.IngestModule
+import org.knora.webapi.util.StorageTemp
 
 object Main extends ZIOApp {
 
@@ -32,7 +34,10 @@ object Main extends ZIOApp {
    *  Entrypoint of our Application
    */
   override def run: ZIO[Environment & ZIOAppArgs & Scope, Any, Any] =
-    (Clock.instant.flatMap(IngestModule.deleteLeftoverTempFolders) *> Db.init *> DspApiServer.startup *>
-      MetricsServer.make).provideSomeAuto(DspApiServer.layer)
+    (StorageTemp.deleteAll *> Clock.instant.flatMap(
+      IngestModule.deleteLeftovers,
+    ) *> Db.init *> DspApiServer.startup *>
+      ZIO.serviceWithZIO[PendingMaintenanceService](_.logAll).forkScoped *> MetricsServer.make)
+      .provideSomeAuto(DspApiServer.layer)
 
 }

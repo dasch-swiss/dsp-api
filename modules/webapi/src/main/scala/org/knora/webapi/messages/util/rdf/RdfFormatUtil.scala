@@ -9,10 +9,8 @@ import org.apache.jena
 import sttp.model.MediaType
 import sttp.tapir.CodecFormat
 
-import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.InputStream
-import java.io.OutputStream
 import java.io.StringReader
 import java.io.StringWriter
 import java.nio.file.Files
@@ -25,6 +23,7 @@ import dsp.errors.BadRequestException
 import org.knora.webapi.IRI
 import org.knora.webapi.Rendering
 import org.knora.webapi.SchemaOptions
+import org.knora.webapi.messages.StringFormatter
 
 /**
  * A trait for supported RDF formats.
@@ -157,7 +156,7 @@ object RdfFormatUtil {
    * @param rdfFormat the format of the string.
    * @return the corresponding [[RdfModel]].
    */
-  def parseToRdfModel(rdfStr: String, rdfFormat: RdfFormat): RdfModel =
+  def parseToRdfModel(rdfStr: String, rdfFormat: RdfFormat)(implicit stringFormatter: StringFormatter): RdfModel =
     rdfFormat match {
       case JsonLD =>
         // Use JsonLDUtil to parse JSON-LD, and to convert the
@@ -183,7 +182,7 @@ object RdfFormatUtil {
     rdfFormat: RdfFormat,
     schemaOptions: Set[Rendering] = Set.empty,
     prettyPrint: Boolean = true,
-  ): String =
+  )(implicit stringFormatter: StringFormatter): String =
     rdfFormat match {
       case JsonLD =>
         // Use JsonLDUtil to convert to JSON-LD.
@@ -215,85 +214,6 @@ object RdfFormatUtil {
           prettyPrint = prettyPrint,
         )
     }
-
-  /**
-   * Reads an RDF file into an [[RdfModel]].
-   *
-   * @param file      the file.
-   * @param rdfFormat the file format.
-   * @return a [[RdfModel]] representing the contents of the file.
-   */
-  def fileToRdfModel(file: Path, rdfFormat: NonJsonLD): RdfModel =
-    inputStreamToRdfModel(
-      inputStream = new BufferedInputStream(Files.newInputStream(file)),
-      rdfFormat = rdfFormat,
-    )
-
-  /**
-   * Writes an [[RdfModel]] to a file.
-   *
-   * @param rdfModel  the [[RdfModel]].
-   * @param file      the file to be written.
-   * @param rdfFormat the file format.
-   */
-  def rdfModelToFile(rdfModel: RdfModel, file: Path, rdfFormat: NonJsonLD): Unit =
-    rdfModelToOutputStream(
-      rdfModel = rdfModel,
-      outputStream = new BufferedOutputStream(Files.newOutputStream(file)),
-      rdfFormat = rdfFormat,
-    )
-
-  /**
-   * Reads RDF data from an [[InputStream]] and returns it as an [[RdfModel]]. Closes the input stream
-   * before returning.
-   *
-   * @param inputStream the input stream.
-   * @param rdfFormat   the data format.
-   * @return the corresponding [[RdfModel]].
-   */
-  def inputStreamToRdfModel(inputStream: InputStream, rdfFormat: NonJsonLD): RdfModel = {
-    val parseTry: Try[RdfModel] = Try {
-      val model: JenaModel = JenaModelFactory.makeEmptyModel
-      jena.riot.RDFDataMgr.read(
-        model.getDataset.asDatasetGraph,
-        inputStream,
-        RdfFormatUtil.rdfFormatToJenaParsingLang(rdfFormat),
-      )
-      model
-    }
-    inputStream.close()
-    parseTry.get
-  }
-
-  /**
-   * Formats an [[RdfModel]], writing the output to an [[OutputStream]]. Closes the output stream before
-   * returning.
-   *
-   * @param rdfModel     the model to be written.
-   * @param outputStream the output stream.
-   * @param rdfFormat    the output format.
-   */
-  def rdfModelToOutputStream(rdfModel: RdfModel, outputStream: OutputStream, rdfFormat: NonJsonLD): Unit = {
-    val formatTry: Try[Unit] = Try {
-      val datasetGraph: jena.sparql.core.DatasetGraph = JenaConversions.asJenaDataset(rdfModel).asDatasetGraph
-
-      rdfFormat match {
-        case Turtle =>
-          jena.riot.RDFDataMgr.write(outputStream, datasetGraph.getDefaultGraph, jena.riot.RDFFormat.TURTLE_FLAT)
-
-        case RdfXml =>
-          jena.riot.RDFDataMgr.write(outputStream, datasetGraph.getDefaultGraph, jena.riot.RDFFormat.RDFXML_PLAIN)
-
-        case TriG =>
-          jena.riot.RDFDataMgr.write(outputStream, datasetGraph, jena.riot.RDFFormat.TRIG_FLAT)
-
-        case NQuads =>
-          jena.riot.RDFDataMgr.write(outputStream, datasetGraph, jena.riot.RDFFormat.NQUADS)
-      }
-    }
-    outputStream.close()
-    formatTry.get
-  }
 
   /**
    * Reads RDF data in Turtle format from an [[RdfSource]], adds a named graph IRI to each statement,
@@ -371,7 +291,7 @@ object RdfFormatUtil {
    * @param rdfFormat the format of the string.
    * @return the corresponding [[RdfModel]].
    */
-  protected def parseNonJsonLDToRdfModel(rdfStr: String, rdfFormat: NonJsonLD): RdfModel = {
+  private[rdf] def parseNonJsonLDToRdfModel(rdfStr: String, rdfFormat: NonJsonLD): RdfModel = {
     val jenaModel: JenaModel = JenaModelFactory.makeEmptyModel
     jena.riot.RDFParser
       .create()

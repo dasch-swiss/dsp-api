@@ -20,7 +20,7 @@ import zio.test.check
 import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory.UserGroup.*
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.AdminConstants.adminDataNamedGraph
 import org.knora.webapi.slice.admin.domain.model.GroupIri
 import org.knora.webapi.slice.admin.domain.model.GroupName
@@ -130,6 +130,6 @@ class KnoraGroupRepoLiveSpec extends ZIOSpecDefault {
       KnoraGroupRepoLive.layer,
       CacheManager.layer,
       TriplestoreServiceInMemory.emptyLayer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
     )
 }

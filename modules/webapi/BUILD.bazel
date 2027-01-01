@@ -157,8 +157,7 @@ java_library(
 
 # One test target for the whole module → one shared JVM. suffixes restricts
 # discovery to *Spec/*IT/*Test, so the ~20 non-spec helper files (fakes,
-# TestDataFactory, the ApplyUpgradePluginToTestData ZIOAppDefault utility) are
-# compiled but not run.
+# TestDataFactory) are compiled but not run.
 scala_junit_test(
     name = "test",
     srcs = glob(["src/test/scala/**/*.scala"]),
@@ -177,6 +176,7 @@ scala_junit_test(
         "//modules/jwt:testkit",
         "//modules/test-runner",
         "//modules/testkit:contract_suites",  # shared contract suites; not all of testkit (GoldenTest clash)
+        "//modules/testkit:string_formatter",
         "//test_data:fixtures",  # RDF fixtures on the classpath (see test_data/BUILD.bazel)
         "@maven//:dev_zio_zio_3",
         "@maven//:dev_zio_zio_cache_3",

@@ -36,7 +36,6 @@ final class ProjectsServerEndpoints(
       .zServerLogic(restService.getProjectRestrictedViewSettingsByShortcode),
     projectsEndpoints.Public.getAdminProjectsByProjectShortnameRestrictedViewSettings
       .zServerLogic(restService.getProjectRestrictedViewSettingsByShortname),
-    projectsEndpoints.Secured.getAdminProjectsByIriAllData.serverLogic(restService.getAllProjectData),
     projectsEndpoints.Secured.postAdminProjectsByProjectIriRestrictedViewSettings
       .serverLogic(restService.updateProjectRestrictedViewSettingsById),
     projectsEndpoints.Secured.postAdminProjectsByProjectShortcodeRestrictedViewSettings

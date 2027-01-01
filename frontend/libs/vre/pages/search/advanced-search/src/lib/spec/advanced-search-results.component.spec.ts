@@ -214,5 +214,39 @@ describe('AdvancedSearchResultsComponent', () => {
       expect(doExtendedSearch).toHaveBeenCalledTimes(2);
       sub.unsubscribe();
     });
+
+    it('searches again without clearing the list when a resource was deleted', () => {
+      doExtendedSearch.mockReturnValue(of({ resources: [resource] }));
+      doExtendedSearchCountQuery.mockReturnValue(of({ numberOfResults: 1 }));
+      const component = renderComponent();
+      const emitted: (ReadResource[] | null)[] = [];
+      const sub = component.resources$.subscribe(value => emitted.push(value));
+      doExtendedSearch.mockReturnValue(of({ resources: [] }));
+      doExtendedSearchCountQuery.mockReturnValue(of({ numberOfResults: 0 }));
+
+      component.onResourceDeleted({ viewerIsEmpty: false });
+
+      expect(emitted).toEqual([null, [resource], []]);
+      expect(component.keepsViewer()).toBe(true);
+
+      component.onResourceDeleted({ viewerIsEmpty: true });
+
+      expect(component.keepsViewer()).toBe(false);
+      sub.unsubscribe();
+    });
+
+    it('goes to the last page left when the page on screen no longer exists', () => {
+      doExtendedSearchCountQuery.mockReturnValue(of({ numberOfResults: 26 }));
+      const component = renderComponent();
+      const sub = component.resources$.subscribe();
+      fixture.debugElement.injector.get(ResourceResultService).updatePageIndex(1);
+      doExtendedSearchCountQuery.mockReturnValue(of({ numberOfResults: 25 }));
+
+      component.onResourceDeleted({ viewerIsEmpty: false });
+
+      expect(doExtendedSearch.mock.calls.at(-1)?.[0]).toMatch(/OFFSET 0$/);
+      expect(component.queryIsExecuting()).toBe(false);
+      sub.unsubscribe();
+    });
   });
 });

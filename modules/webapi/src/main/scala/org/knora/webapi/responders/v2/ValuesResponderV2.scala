@@ -15,7 +15,6 @@ import dsp.errors.*
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
 import org.knora.webapi.messages.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants.KnoraApiV2Complex as KA
 import org.knora.webapi.messages.OntologyConstants.KnoraBase.StillImageExternalFileValue
 import org.knora.webapi.messages.OntologyConstants.KnoraBase.StillImageFileValue
@@ -64,6 +63,7 @@ import org.knora.webapi.slice.resources.repo.DeleteLinkQuery
 import org.knora.webapi.slice.resources.repo.DeleteValueQuery
 import org.knora.webapi.slice.resources.repo.model.SparqlTemplateLinkUpdate
 import org.knora.webapi.slice.resources.repo.service.ValueRepo
+import org.knora.webapi.slice.resources.service.FileUseService
 import org.knora.webapi.slice.resources.service.ReadResourcesService
 import org.knora.webapi.slice.resources.service.ValueContentValidator
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -83,7 +83,8 @@ final class ValuesResponderV2(
   valueValidator: ValueContentValidator,
   readResources: ReadResourcesService,
   objectAccess: ObjectAccess,
-)(implicit private val stringFormatter: StringFormatter) {
+  fileUse: FileUseService,
+) {
 
   /**
    * Creates a new value in an existing resource, inside the object-access gate.
@@ -108,7 +109,15 @@ final class ValuesResponderV2(
       property    <- ZIO.fromEither(PropertyIri.from(valueToCreate.propertyIri)).mapError(BadRequestException.apply)
       permissions <- ZIO.foreach(valueToCreate.permissions)(permissionUtilADM.validatePermissions)
       response    <- objectAccess.within(requestingUser, apiRequestID, CreateValue(valueToCreate.resourceIri, property))(
-                    createValue(valueToCreate, property, adjustedProperty, permissions, _),
+                    grant =>
+                      fileUse.withSoleUse(
+                        apiRequestID,
+                        grant.target.resource.projectADM.shortcode,
+                        valueToCreate.resourceIri,
+                        Seq(valueToCreate.valueContent),
+                      )(
+                        createValue(valueToCreate, property, adjustedProperty, permissions, grant),
+                      ),
                   )
     } yield response
 
@@ -161,12 +170,13 @@ final class ValuesResponderV2(
       // The object of the adjusted property (the value, or the target of the link) must have the correct type for the
       // adjusted property's knora-base:objectClassConstraint.
       _ <- checkPropertyObjectClassConstraint(adjustedInternalPropertyInfo, submittedInternalValueContent, grant.caller)
-      _ <- ifIsListValueThenCheckItPointsToListNodeWhichIsNotARootNode(submittedInternalValueContent)
+      _ <- checkListValue(submittedInternalValueContent, adjustedInternalPropertyInfo, None)
       _ <- submittedInternalValueContent match {
              case textValueContent: TextValueContentV2 =>
                StandoffLinkTargets
                  .resourceIris(textValueContent.standoffLinkTagTargetResourceIris)
-                 .flatMap(checkResourceIris(_, grant.caller))
+                 .flatMap(deletedResourceIris(_, grant.caller))
+                 .flatMap(StandoffLinkTargets.refuseDeleted)
              case _ => ZIO.unit
            }
       _ <- grant.verify(IntegrityRules.valueAddable(resource.resourceIri, property, cardinalityInfo.cardinality))
@@ -226,21 +236,21 @@ final class ValuesResponderV2(
     )
   }
 
-  private def ifIsListValueThenCheckItPointsToListNodeWhichIsNotARootNode(valueContent: ValueContentV2) =
-    valueContent match {
-      case listValue: HierarchicalListValueContentV2 =>
-        resourceUtilV2.checkListNodeExistsAndIsRootNode(listValue.valueHasListNode).flatMap {
-          // it doesn't have isRootNode property - it's a child node
-          case Right(false) => ZIO.unit
-          // it does have isRootNode property - it's a root node
-          case Right(true) =>
-            val msg = s"<${listValue.valueHasListNode}> is a root node. Root nodes cannot be set as values."
-            ZIO.fail(BadRequestException(msg))
-          // it doesn't exists or isn't valid list
-          case Left(_) =>
-            val msg = s"<${listValue.valueHasListNode}> does not exist or is not a ListNode."
-            ZIO.fail(NotFoundException(msg))
+  private def checkListValue(
+    submitted: ValueContentV2,
+    property: ReadPropertyInfoV2,
+    current: Option[ValueContentV2],
+  ): Task[Unit] =
+    submitted match {
+      case list: HierarchicalListValueContentV2 =>
+        val isSameNode = current.exists {
+          case currentList: HierarchicalListValueContentV2 => currentList.valueHasListNode == list.valueHasListNode
+          case _                                           => false
         }
+        resourceUtilV2.checkListNode(
+          list.valueHasListNode,
+          Option.unless(isSameNode)(property.entityInfoContent),
+        )
       case _ => ZIO.unit
     }
 
@@ -298,7 +308,7 @@ final class ValuesResponderV2(
                 ZIO.foreach(targets.toVector)(target =>
                   LinkValueWrites.increment(
                     grant,
-                    OntologyConstants.KnoraBase.HasStandoffLinkTo.toSmartIri,
+                    SmartIris.KnoraBase.HasStandoffLinkTo,
                     target,
                     KnoraUserRepo.builtIn.SystemUser.id.value,
                     standoffLinkValuePermissions,
@@ -454,8 +464,15 @@ final class ValuesResponderV2(
       permissions <- ZIO.foreach(content.permissions)(permissionUtilADM.validatePermissions)
       change       = permissions.fold(PermissionsChange.Unchanged)(PermissionsChange.To(_))
       request      = UpdateValue(content.resourceIri, property, content.valueIri, change)
-      response    <- objectAccess.within(requestingUser, apiRequestId, request)(
-                    updateValueContent(content, property, adjustedProperty, _),
+      response    <- objectAccess.within(requestingUser, apiRequestId, request)(grant =>
+                    fileUse.withSoleUse(
+                      apiRequestId,
+                      grant.target.resource.projectADM.shortcode,
+                      content.resourceIri,
+                      Seq(content.valueContent),
+                    )(
+                      updateValueContent(content, property, adjustedProperty, grant),
+                    ),
                   )
     } yield response
 
@@ -549,12 +566,24 @@ final class ValuesResponderV2(
       // The object of the adjusted property (the value, or the target of the link) must have the correct type for the
       // adjusted property's knora-base:objectClassConstraint.
       _ <- checkPropertyObjectClassConstraint(adjustedInternalPropertyInfo, submittedInternalValueContent, grant.caller)
-      _ <- ifIsListValueThenCheckItPointsToListNodeWhichIsNotARootNode(submittedInternalValueContent)
+      _ <- checkListValue(submittedInternalValueContent, adjustedInternalPropertyInfo, Some(currentValue.valueContent))
       _ <- submittedInternalValueContent match {
              case textValueContent: TextValueContentV2 =>
-               StandoffLinkTargets
-                 .resourceIris(textValueContent.standoffLinkTagTargetResourceIris)
-                 .flatMap(checkResourceIris(_, grant.caller))
+               for {
+                 targets        <- StandoffLinkTargets.resourceIris(textValueContent.standoffLinkTagTargetResourceIris)
+                 deleted        <- deletedResourceIris(targets, grant.caller)
+                 currentTargets <- currentValue.valueContent match {
+                                     case current: TextValueContentV2 if deleted.nonEmpty =>
+                                       StandoffLinkTargets.resourceIris(
+                                         StandoffLinkTargets.withValueIri(
+                                           currentValue.valueIri.value,
+                                           current.standoffLinkTagTargetResourceIris,
+                                         ),
+                                       )
+                                     case _ => ZIO.succeed(Set.empty[ResourceIri])
+                                   }
+                 _ <- StandoffLinkTargets.refuseDeleted(deleted -- currentTargets)
+               } yield ()
              case _ => ZIO.unit
            }
 
@@ -673,7 +702,7 @@ final class ValuesResponderV2(
               increments     <- ZIO.foreach(addedTargets.toVector)(target =>
                               LinkValueWrites.increment(
                                 grant,
-                                OntologyConstants.KnoraBase.HasStandoffLinkTo.toSmartIri,
+                                SmartIris.KnoraBase.HasStandoffLinkTo,
                                 target,
                                 KnoraUserRepo.builtIn.SystemUser.id.value,
                                 standoffLinkValuePermissions,
@@ -683,7 +712,7 @@ final class ValuesResponderV2(
               decrements <- ZIO.foreach(removedTargets.toVector)(target =>
                               LinkValueWrites.decrement(
                                 grant,
-                                OntologyConstants.KnoraBase.HasStandoffLinkTo.toSmartIri,
+                                SmartIris.KnoraBase.HasStandoffLinkTo,
                                 target,
                                 KnoraUserRepo.builtIn.SystemUser.id.value,
                                 standoffLinkValuePermissions,
@@ -820,13 +849,15 @@ final class ValuesResponderV2(
             newValueIri(newValueVersionIri, resourceInfo.resourceIri),
           )
 
-        result <- ChangeLinkMetadataQuery.build(
-                    project = resourceInfo.projectADM,
-                    linkSourceIri = resourceInfo.resourceIri,
-                    linkUpdate = sparqlTemplateLinkUpdate,
-                    maybeComment = newLinkValue.comment,
-                  )
-        (currentTime, sparqlUpdate) = result
+        currentTime = valueCreationDate.getOrElse(Instant.now)
+
+        sparqlUpdate <- ChangeLinkMetadataQuery.build(
+                          project = resourceInfo.projectADM,
+                          linkSourceIri = resourceInfo.resourceIri,
+                          linkUpdate = sparqlTemplateLinkUpdate,
+                          maybeComment = newLinkValue.comment,
+                          currentTime = currentTime,
+                        )
 
         _ <- triplestoreService.query(sparqlUpdate)
       } yield UnverifiedValueV2(
@@ -883,10 +914,10 @@ final class ValuesResponderV2(
             _           <- failBadRequestForStandoffWithLinks(value)
             allPrevious <- valueRepo.findAllPrevious(value.valueIri)
             isLink       = cond(value) { case _: ReadLinkValueV2 => true }
-            erased       = if (onlyHistory) List() else List(value.valueIri)
-            _           <- ZIO.foreachDiscard(allPrevious.reverse ++ erased) { erasedIri =>
-                   ZIO.when(isLink)(valueRepo.eraseValueDirectLink(grant.project)(erasedIri)) *>
-                     valueRepo.eraseValue(grant.project)(erasedIri)
+            _           <- ZIO.foreachDiscard(allPrevious.reverse)(valueRepo.eraseValue(grant.project))
+            _           <- ZIO.unless(onlyHistory) {
+                   ZIO.when(isLink)(valueRepo.eraseValueDirectLink(grant.project)(value.valueIri)) *>
+                     valueRepo.eraseValue(grant.project)(value.valueIri)
                  }
           } yield ()
         }
@@ -994,6 +1025,7 @@ final class ValuesResponderV2(
              IntegrityRules.valueRemovable(
                removal.resourceIri,
                removal.propertyIri,
+               removal.valueIri,
                cardinalityInfo.cardinality,
                onlyHistory,
              ),
@@ -1102,7 +1134,7 @@ final class ValuesResponderV2(
             ZIO.foreach(removedTargets.toVector) { removedTargetResource =>
               LinkValueWrites.decrement(
                 grant,
-                OntologyConstants.KnoraBase.HasStandoffLinkTo.toSmartIri,
+                SmartIris.KnoraBase.HasStandoffLinkTo,
                 removedTargetResource,
                 KnoraUserRepo.builtIn.SystemUser.id.value,
                 standoffLinkValuePermissions,
@@ -1176,23 +1208,21 @@ final class ValuesResponderV2(
     case _ => ZIO.succeed(p)
 
   /**
-   * Given a set of resource IRIs, checks that they point to Knora resources.
-   * If not, fails with an exception.
+   * Given a set of resource IRIs, checks that they point to resources that the user may see.
+   * If not, fails with an exception. Returns the IRIs of those marked as deleted.
    *
    * @param targetResourceIris   the IRIs to be checked.
    *
    * @param requestingUser       the user making the request.
    */
-  private def checkResourceIris(targetResourceIris: Set[ResourceIri], requestingUser: User): Task[Unit] =
-    ZIO
-      .unless(targetResourceIris.isEmpty) {
-        readResources.getResourcePreviewWithDeletedResource(
-          resourceIris = targetResourceIris.toSeq,
-          targetSchema = ApiV2Complex,
-          requestingUser = requestingUser,
-        )
-      }
-      .unit
+  private def deletedResourceIris(targetResourceIris: Set[ResourceIri], requestingUser: User): Task[Set[ResourceIri]] =
+    readResources
+      .getResourcePreviewWithDeletedResource(
+        resourceIris = targetResourceIris.toSeq,
+        targetSchema = ApiV2Complex,
+        requestingUser = requestingUser,
+      )
+      .map(StandoffLinkTargets.deletedAmong)
 
   /**
    * Checks that a link value points to a resource with the correct type for the link property's object class constraint.
@@ -1219,6 +1249,14 @@ final class ValuesResponderV2(
 
       // If we get a resource, we know the user has permission to view it.
       resource <- resourcePreviewResponse.toResource(linkValueContent.referredResourceIri)
+      _        <-
+        ZIO
+          .fail(
+            OntologyConstraintException(
+              s"Resource <${linkValueContent.referredResourceIri}> has been deleted and cannot be the target of property <$linkPropertyIri>",
+            ),
+          )
+          .when(StandoffLinkTargets.isDeleted(resource))
 
       // Ask the ontology responder whether the resource's class is a subclass of the link property's object class constraint.
       subClassResponse <- ontologyResponder.checkSubClassV2(
@@ -1291,7 +1329,7 @@ final class ValuesResponderV2(
       objectClassConstraint <-
         ZIO
           .fromOption(
-            propertyInfo.entityInfoContent.getIriObject(OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri),
+            propertyInfo.entityInfoContent.getIriObject(SmartIris.KnoraBase.ObjectClassConstraint),
           )
           .orElseFail(
             InconsistentRepositoryDataException(s"Property $propertyIri has no knora-base:objectClassConstraint"),
@@ -1351,7 +1389,7 @@ final class ValuesResponderV2(
                                    requestingUser = requestingUser,
                                  )
       resource         <- resourcePreviewResponse.toResource(regionPreview.regionIri)
-      regionClass       = OntologyConstants.KnoraBase.Region.toSmartIri
+      regionClass       = SmartIris.KnoraBase.Region
       subClassResponse <- ontologyResponder.checkSubClassV2(
                             subClassIri = resource.resourceClassIri.toOntologySchema(InternalSchema),
                             superClassIri = regionClass,
@@ -1360,7 +1398,10 @@ final class ValuesResponderV2(
         ZIO.when(!subClassResponse.isSubClass)(
           ZIO.fail(
             OntologyConstraintException(
-              s"Resource <${regionPreview.regionIri}> cannot be referenced by property <$propertyIri>, because it is not a member of class <$regionClass>",
+              if (StandoffLinkTargets.isDeleted(resource))
+                s"Resource <${regionPreview.regionIri}> has been deleted and cannot be referenced by property <$propertyIri>"
+              else
+                s"Resource <${regionPreview.regionIri}> cannot be referenced by property <$propertyIri>, because it is not a member of class <$regionClass>",
             ),
           ),
         )

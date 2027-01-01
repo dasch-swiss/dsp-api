@@ -9,6 +9,8 @@ final case class ExtractionLimits(
   maxTotalBytes: Long = 200L * 1024 * 1024 * 1024,
   maxEntryCount: Int = 100_000,
   maxSingleEntryBytes: Long = 20L * 1024 * 1024 * 1024,
+  maxTagFileBytes: Long = 10L * 1024 * 1024,
+  maxPayloadManifestBytes: Long = 10L * 1024 * 1024,
 )
 
 object ExtractionLimits {

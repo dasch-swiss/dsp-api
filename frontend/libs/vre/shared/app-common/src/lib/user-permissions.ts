@@ -2,7 +2,7 @@ import { Constants, ReadUser } from '@dasch-swiss/dsp-js';
 
 export class UserPermissions {
   static hasSysAdminRights(user: ReadUser): boolean {
-    return this._isPartOfProjectGroup(user, Constants.SystemProjectIRI, Constants.SystemAdminGroupIRI);
+    return user.systemAdmin === true;
   }
 
   static hasProjectAdminRights(user: ReadUser, projectUuid: string): boolean {

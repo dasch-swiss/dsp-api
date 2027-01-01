@@ -184,8 +184,9 @@ final class SearchRestService(
                          .foreach(resourceClass.map(_.value))(iri =>
                            iriConverter.asResourceClassIri(iri).mapError(BadRequestException(_)),
                          )
-      standoffClass <- ZIO.foreach(standoffClass.map(_.value))(iriConverter.asSmartIri)
-      searchResult  <- searchResponderV2.fulltextSearchV2(
+      standoffClass <-
+        ZIO.foreach(standoffClass.map(_.value))(iriConverter.asSmartIri).mapError(BadRequestException.apply)
+      searchResult <- searchResponderV2.fulltextSearchV2(
                         query,
                         offset.value,
                         project,
@@ -212,9 +213,10 @@ final class SearchRestService(
                        .foreach(resourceClass.map(_.value))(iri =>
                          iriConverter.asResourceClassIri(iri).mapError(BadRequestException(_)),
                        )
-    standoffClass <- ZIO.foreach(standoffClass.map(_.value))(iriConverter.asSmartIri)
-    searchResult  <- searchResponderV2.fulltextSearchCountV2(query, project, resourceClass, standoffClass)
-    response      <- renderer.render(searchResult, opts)
+    standoffClass <-
+      ZIO.foreach(standoffClass.map(_.value))(iriConverter.asSmartIri).mapError(BadRequestException.apply)
+    searchResult <- searchResponderV2.fulltextSearchCountV2(query, project, resourceClass, standoffClass)
+    response     <- renderer.render(searchResult, opts)
   } yield response
 }
 object SearchRestService {

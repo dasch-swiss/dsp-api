@@ -180,7 +180,7 @@ object FusekiAvailability {
     case _                                       => false
   }
 
-  private def causeChain(t: Throwable): List[Throwable] = {
+  private[triplestore] def causeChain(t: Throwable): List[Throwable] = {
     @tailrec
     def loop(current: Throwable, acc: List[Throwable]): List[Throwable] =
       if (current == null || acc.exists(_ eq current)) acc.reverse else loop(current.getCause, current :: acc)

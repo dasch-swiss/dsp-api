@@ -39,7 +39,7 @@ class IngestEndpointsE2ESpec extends E2EZSpec {
 
   private val shortcode = anythingShortcode.value
 
-  private def url(path: String) = ZIO.serviceWith[KnoraApi](api => Uri.unsafeParse(api.externalKnoraApiBaseUrl + path))
+  private def url(path: String) = ZIO.serviceWith[KnoraApi](api => Uri.unsafeParse(api.internalKnoraApiBaseUrl + path))
 
   private def send[T](request: Request[T]) =
     ZIO.scoped(HttpClientZioBackend.scoped().flatMap(request.send(_)))

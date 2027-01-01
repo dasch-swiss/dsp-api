@@ -35,7 +35,7 @@ const meta: Meta<DeleteResourceDialogLauncherComponent> = {
     applicationConfig({
       providers: [
         { provide: DspApiConnectionToken, useValue: { v2: { res: { deleteResource: () => of({}) } } } },
-        { provide: ResourceFetcherService, useValue: { reload: () => {} } },
+        { provide: ResourceFetcherService, useValue: { resourceDeleted: () => {} } },
       ],
     }),
   ],

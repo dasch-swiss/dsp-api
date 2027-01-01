@@ -10,7 +10,7 @@ import { ProjectService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { LoadingButtonDirective } from '@dasch-swiss/vre/ui/progress-indicator';
 import { CenteredLayoutComponent } from '@dasch-swiss/vre/ui/ui';
 import { TranslatePipe } from '@ngx-translate/core';
-import { finalize } from 'rxjs';
+import { EMPTY, finalize, Observable, switchMap } from 'rxjs';
 import { ProjectForm } from './project-form.type';
 import { ReusableProjectFormComponent } from './reusable-project-form.component';
 
@@ -74,25 +74,31 @@ export class CreateProjectFormPageComponent {
         selfjoin: true,
       })
       .pipe(
+        switchMap(({ project }) =>
+          this._joinIfRequested(project.id).pipe(
+            finalize(() =>
+              this._router.navigate([RouteConstants.projectRelative, ProjectService.IriToUuid(project.id)])
+            )
+          )
+        ),
         finalize(() => {
           this.loading = false;
         })
       )
-      .subscribe(projectResponse => {
-        if (this._route.snapshot.queryParams[RouteConstants.assignCurrentUser]) {
-          const currentUser = this._userService.currentUser!;
-
-          this._adminApiService
-            .postAdminUsersIriUseririProjectMembershipsProjectiri(currentUser.id, projectResponse.project.id)
-            .subscribe();
-        }
-
-        const uuid = ProjectService.IriToUuid(projectResponse.project.id);
-        this._router.navigate([RouteConstants.projectRelative, uuid]);
-      });
+      .subscribe();
   }
 
   goBack() {
     this._location.back();
+  }
+
+  private _joinIfRequested(projectIri: string): Observable<unknown> {
+    if (!this._route.snapshot.queryParams[RouteConstants.assignCurrentUser]) {
+      return EMPTY;
+    }
+
+    return this._adminApiService
+      .postAdminUsersIriUseririProjectMembershipsProjectiri(this._userService.currentUser!.id, projectIri)
+      .pipe(switchMap(() => this._userService.reloadUser()));
   }
 }

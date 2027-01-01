@@ -15,6 +15,7 @@ import org.knora.webapi.GoldenTest
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.standoffmessages.*
 
 /**
@@ -29,7 +30,7 @@ import org.knora.webapi.messages.v2.responder.standoffmessages.*
 @RunWith(classOf[DspZTestJUnitRunner])
 class StandoffRendererGoldenSpec extends ZIOSpecDefault with GoldenTest {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val text =
     "First bold italic link & <less> \"quoted\" end.\nSecond event see five target."

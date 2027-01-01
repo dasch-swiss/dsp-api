@@ -84,6 +84,7 @@ object StandoffLinkRefCountQuery {
                |    BIND(COALESCE(?counted, 0) AS ?expectedCount)
                |    BIND(EXISTS { ?source knora-base:hasStandoffLinkTo ?target } AS ?directLink)
                |
+               |    FILTER EXISTS { GRAPH ?anyGraph { ?target ?targetPred ?targetObj } }
                |    FILTER(
                |      # Rule 1: a current link value has a stored count other than the expected count.
                |      (BOUND(?linkValue) && ?storedCount != ?expectedCount)

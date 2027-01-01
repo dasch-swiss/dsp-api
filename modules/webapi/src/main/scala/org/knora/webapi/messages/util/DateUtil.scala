@@ -17,7 +17,6 @@ import dsp.errors.BadRequestException
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.ValuesValidator
 import org.knora.webapi.messages.util
 
@@ -167,9 +166,9 @@ object DateUtil {
     // Get the start and end date ranges of the DateValueV1.
 
     val dateRange1 =
-      dateString2DateRange(dateValueV1.dateval1 + StringFormatter.EraSeparator + dateValueV1.era1, dateValueV1.calendar)
+      dateString2DateRange(dateValueV1.dateval1 + CalendarDateV2.EraSeparator + dateValueV1.era1, dateValueV1.calendar)
     val dateRange2 =
-      dateString2DateRange(dateValueV1.dateval2 + StringFormatter.EraSeparator + dateValueV1.era2, dateValueV1.calendar)
+      dateString2DateRange(dateValueV1.dateval2 + CalendarDateV2.EraSeparator + dateValueV1.era2, dateValueV1.calendar)
 
     util.JulianDayNumberValue(
       dateval1 = convertDateToJulianDayNumber(dateRange1.start),
@@ -197,8 +196,8 @@ object DateUtil {
       julianDayNumberValueV1.calendar,
       julianDayNumberValueV1.dateprecision2,
     )
-    val dateEra1 = dateval1.split(StringFormatter.EraSeparator)
-    val dateEra2 = dateval2.split(StringFormatter.EraSeparator)
+    val dateEra1 = dateval1.split(CalendarDateV2.EraSeparator)
+    val dateEra2 = dateval2.split(CalendarDateV2.EraSeparator)
 
     if (dateEra1.length < 2) throw AssertionException(s"$dateval1 does not have an era")
     if (dateEra2.length < 2) throw AssertionException(s"$dateval2 does not have an era")
@@ -233,7 +232,7 @@ object DateUtil {
 
     val daysInMonth = Calendar.DAY_OF_MONTH // will be used to determine the number of days in the given month
     // val monthsInYear = Calendar.MONTH // will be used to determine the number of months in the given year (generic for other calendars)
-    val dateStringSplitByEra: Array[String] = dateString.split(StringFormatter.EraSeparator)
+    val dateStringSplitByEra: Array[String] = dateString.split(CalendarDateV2.EraSeparator)
     val era: Int                            = dateStringSplitByEra.length match {
 
       case 1 =>
@@ -241,18 +240,18 @@ object DateUtil {
         GregorianCalendar.AD
       case 2 =>
         dateStringSplitByEra(1) match {
-          case StringFormatter.Era_BC => GregorianCalendar.BC
-          case StringFormatter.Era_AD => GregorianCalendar.AD
+          case DateEraV2.BC => GregorianCalendar.BC
+          case DateEraV2.AD => GregorianCalendar.AD
 
           // java Gregorian calendar has just BC and AD as public fields
-          case StringFormatter.Era_BCE => GregorianCalendar.BC // BCE = BC
-          case StringFormatter.Era_CE  => GregorianCalendar.AD // CE = AD
+          case DateEraV2.BCE => GregorianCalendar.BC // BCE = BC
+          case DateEraV2.CE  => GregorianCalendar.AD // CE = AD
 
         }
       case _ => throw BadRequestException(s"Could not handle era in $dateString")
     }
 
-    val dateSegments = dateStringSplitByEra(0).split(StringFormatter.PrecisionSeparator)
+    val dateSegments = dateStringSplitByEra(0).split(CalendarDateV2.PrecisionSeparator)
 
     // Determine and handle precision of the given date.
     // When setting the date, set time to noon (12) as JDC would contain a fraction otherwise:
@@ -383,8 +382,8 @@ object DateUtil {
   private def eraToString(era: Int): String =
     era match {
 
-      case 1     => StringFormatter.Era_CE
-      case 0     => StringFormatter.Era_BCE
+      case 1     => DateEraV2.CE
+      case 0     => DateEraV2.BCE
       case other => throw AssertionException(s"A valid era should be 0 or 1, but $other given")
 
     }
@@ -475,7 +474,7 @@ object DateUtil {
       ValuesValidator.validateDate(dateStr).getOrElse(throw BadRequestException(s"Invalid date format: $dateStr"))
 
     // parse date: Calendar:YYYY-MM-DD[:YYYY-MM-DD]
-    val parsedDate = datestring.split(StringFormatter.CalendarSeparator)
+    val parsedDate = datestring.split(CalendarDateRangeV2.CalendarSeparator)
     val calendar   = KnoraCalendarType.lookup(parsedDate(0))
 
     if (parsedDate.length > 2) {

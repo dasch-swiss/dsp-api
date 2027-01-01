@@ -17,6 +17,7 @@ import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.SmartIriLiteralV2
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.PredicateInfoV2
@@ -34,7 +35,7 @@ class CreatePropertyQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val testOntologyIri: OntologyIri =
     OntologyIri.unsafeFrom("http://0.0.0.0:3333/ontology/0001/anything/v2".toSmartIri)

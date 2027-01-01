@@ -11,6 +11,7 @@ import zio.ZIO
 import zio.ZLayer
 
 import dsp.errors.DuplicateValueException
+import dsp.errors.NotFoundException
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.GroupIri
 import org.knora.webapi.slice.admin.domain.model.GroupName
@@ -39,10 +40,10 @@ case class KnoraGroupService(
   def findByProject(project: KnoraProject): Task[Chunk[KnoraGroup]] = knoraGroupRepo.findByProjectIri(project.id)
 
   def deleteAll(groups: Seq[KnoraGroup]): Task[Unit] =
-    knoraGroupRepo.deleteAll(groups)
+    AdminEntityLock.Groups.run(knoraGroupRepo.deleteAll(groups))
 
   def createGroup(request: GroupCreateRequest, project: KnoraProject): Task[KnoraGroup] =
-    for {
+    AdminEntityLock.Groups.run(for {
       _        <- ensureGroupNameIsUnique(request.name)
       groupIri <- iriService.checkOrCreateNewGroupIri(request.id, project.shortcode)
       group     =
@@ -55,30 +56,35 @@ case class KnoraGroupService(
           hasSelfJoinEnabled = request.selfjoin,
         )
       _ <- knoraGroupRepo.save(group)
-    } yield group
+    } yield group)
 
   def updateGroup(groupToUpdate: KnoraGroup, request: GroupUpdateRequest): Task[KnoraGroup] =
-    for {
-      _ <- ZIO.foreachDiscard(request.name)(ensureGroupNameIsUnique)
-
-      updatedGroup <-
-        knoraGroupRepo.save(
-          groupToUpdate.copy(
-            groupName = request.name.getOrElse(groupToUpdate.groupName),
-            groupDescriptions = request.descriptions.getOrElse(groupToUpdate.groupDescriptions),
-            status = request.status.getOrElse(groupToUpdate.status),
-            hasSelfJoinEnabled = request.selfjoin.getOrElse(groupToUpdate.hasSelfJoinEnabled),
+    AdminEntityLock.Groups.run(
+      ZIO.foreachDiscard(request.name)(ensureGroupNameIsUnique) *>
+        findCurrent(groupToUpdate).flatMap(current =>
+          knoraGroupRepo.save(
+            current.copy(
+              groupName = request.name.getOrElse(current.groupName),
+              groupDescriptions = request.descriptions.getOrElse(current.groupDescriptions),
+              status = request.status.getOrElse(current.status),
+              hasSelfJoinEnabled = request.selfjoin.getOrElse(current.hasSelfJoinEnabled),
+            ),
           ),
-        )
-    } yield updatedGroup
+        ),
+    )
 
   def updateGroupStatus(groupToUpdate: KnoraGroup, status: GroupStatus): Task[KnoraGroup] =
     for {
-      group <- knoraGroupRepo.save(groupToUpdate.copy(status = status))
-      _     <- ZIO.unless(group.status.value)(knoraUserService.findByGroupMembership(group.id).flatMap { members =>
+      group <- AdminEntityLock.Groups.run(
+                 findCurrent(groupToUpdate).flatMap(current => knoraGroupRepo.save(current.copy(status = status))),
+               )
+      _ <- ZIO.unless(group.status.value)(knoraUserService.findByGroupMembership(group.id).flatMap { members =>
              ZIO.foreachDiscard(members)(user => knoraUserService.removeUserFromKnoraGroup(user, group.id))
            })
     } yield group
+
+  private def findCurrent(group: KnoraGroup): Task[KnoraGroup] =
+    knoraGroupRepo.findById(group.id).someOrFail(NotFoundException(s"Group with iri ${group.id.value} not found."))
 
   private def ensureGroupNameIsUnique(name: GroupName) =
     ZIO.whenZIO(knoraGroupRepo.existsByName(name)) {

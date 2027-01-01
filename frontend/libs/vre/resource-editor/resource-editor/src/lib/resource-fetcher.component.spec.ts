@@ -19,6 +19,8 @@ describe('ResourceFetcherComponent version banner', () => {
   let fixture: ComponentFixture<ResourceFetcherComponent>;
   let resourceSubject: BehaviorSubject<DspResource | undefined>;
   let navigate: jest.Mock;
+  let erased: Subject<void>;
+  let incomingResourceGone: Subject<ReadResource>;
 
   const VERSION = '20110414T075804Z';
 
@@ -35,6 +37,8 @@ describe('ResourceFetcherComponent version banner', () => {
   async function setup(version: string | null) {
     resourceSubject = new BehaviorSubject<DspResource | undefined>(undefined);
     navigate = jest.fn().mockResolvedValue(true);
+    erased = new Subject<void>();
+    incomingResourceGone = new Subject<ReadResource>();
 
     const queryParamMap = new Map<string, string>(version ? [['version', version]] : []);
 
@@ -59,6 +63,8 @@ describe('ResourceFetcherComponent version banner', () => {
               useValue: {
                 resource$: resourceSubject.asObservable(),
                 scrollToTop$: new Subject<void>().asObservable(),
+                erased$: erased.asObservable(),
+                incomingResourceGone$: incomingResourceGone.asObservable(),
                 loadResource: jest.fn(),
               },
             },
@@ -122,5 +128,31 @@ describe('ResourceFetcherComponent version banner', () => {
     resourceSubject.next(makeResource({ type: Constants.DeletedResource }));
 
     expect(component.outdatedVersion).toBe(VERSION);
+  });
+
+  it('hides an erased resource and tells its host that it is gone', async () => {
+    await setup(null);
+    const resource = makeResource();
+    resourceSubject.next(resource);
+    const gone = jest.fn();
+    component.afterResourceDeleted.subscribe(gone);
+
+    erased.next();
+
+    expect(component.hideStatus).toBe('NotFound');
+    expect(gone).toHaveBeenCalledWith(resource.res);
+  });
+
+  it('stays and tells its host when a page or region of it is gone', async () => {
+    await setup(null);
+    resourceSubject.next(makeResource());
+    const gone = jest.fn();
+    component.afterResourceDeleted.subscribe(gone);
+    const page = makeResource({ id: 'http://rdfh.ch/0803/page' }).res;
+
+    incomingResourceGone.next(page);
+
+    expect(component.hideStatus).toBeNull();
+    expect(gone).toHaveBeenCalledWith(page);
   });
 });

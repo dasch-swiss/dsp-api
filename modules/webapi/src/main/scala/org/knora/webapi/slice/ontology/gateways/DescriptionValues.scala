@@ -49,8 +49,8 @@ sealed trait DescriptionValuesFailure
 final case class DescriptionValuesRefused(reason: String) extends DescriptionValuesFailure
 
 /** The description-data store could not answer; the same request can be retried. */
-final case class DescriptionValuesUnavailableException(message: String)
-    extends InternalServerException(message)
+final case class DescriptionValuesUnavailableException(message: String, cause: Option[Throwable] = None)
+    extends InternalServerException(message, cause)
     with DescriptionValuesFailure
 
 /** Data Model's access to the values of a project's description property, held in the project's data graph. */
@@ -114,8 +114,8 @@ final case class DescriptionValuesLive(contract: DescriptionValuesContract) exte
     contract.moveToDescription(caller, shortcode, property).mapError(translate)
 
   private def translate(failure: ContractFailure): DescriptionValuesFailure = failure match {
-    case ContractFailure.Refused(reason)     => DescriptionValuesRefused(reason)
-    case ContractFailure.Unavailable(reason) => DescriptionValuesUnavailableException(reason)
+    case ContractFailure.Refused(reason)            => DescriptionValuesRefused(reason)
+    case ContractFailure.Unavailable(reason, cause) => DescriptionValuesUnavailableException(reason, cause)
   }
 }
 

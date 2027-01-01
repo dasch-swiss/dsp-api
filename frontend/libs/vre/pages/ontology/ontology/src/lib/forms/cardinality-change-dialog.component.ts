@@ -49,7 +49,7 @@ export interface ClassInTheWay {
   /** Its name, where it has no label in any language. */
   name: string;
   ontologyLabel: string;
-  /** The path and query to its data model on the Data models page; absent for one of another project. */
+  /** The path and query to its data model on the Data models page; absent for a built-in one. */
   link?: { path: string[]; queryParams: Record<string, string> };
 }
 
@@ -281,7 +281,7 @@ export class CardinalityChangeDialogComponent implements OnInit {
           const ontology = ontologies[ontologyIris.indexOf(ontologyIri)];
           const definition = ontology?.classes[iri] as ResourceClassDefinitionWithAllLanguages | undefined;
           const ontologyName = OntologyService.getOntologyNameFromIri(ontologyIri);
-          // The project's own data models are on its Data models page; a shared one is not.
+          // The project's own data models are on its Data models page; a built-in one is not.
           const ofProject = !!project && ontologyIri.split('/').includes(project.shortcode);
           return {
             iri,

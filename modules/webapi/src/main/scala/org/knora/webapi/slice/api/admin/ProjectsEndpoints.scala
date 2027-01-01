@@ -5,7 +5,6 @@
 
 package org.knora.webapi.slice.api.admin
 
-import sttp.capabilities.zio.ZioStreams
 import sttp.tapir.*
 import sttp.tapir.generic.auto.*
 import sttp.tapir.json.zio.jsonBody
@@ -272,17 +271,6 @@ final class ProjectsEndpoints(baseEndpoints: BaseEndpoints) {
       .in(jsonBody[ProjectUpdateRequest])
       .out(jsonBody[ProjectOperationResponseADM])
       .description(s"Updates a project identified by the IRI. $projectAdminRequirement")
-
-    val getAdminProjectsByIriAllData = baseEndpoints
-      .projectAdminPolicyEndpoint(pathProjectIri)
-      .get
-      .in(projectsByIri / "AllData")
-      .out(header[String]("Content-Disposition"))
-      .out(header[String]("Content-Type"))
-      .out(streamBinaryBody(ZioStreams)(CodecFormat.OctetStream()))
-      .description(
-        s"Returns all ontologies, data, and configuration belonging to a project identified by the IRI. $projectAdminRequirement",
-      )
   }
 }
 

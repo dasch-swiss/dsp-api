@@ -11,9 +11,6 @@ import zio.test.TestAspect
 import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
 
-import java.io.BufferedInputStream
-import java.io.FileInputStream
-
 import dsp.errors.AssertionException
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.OntologyConstants
@@ -88,11 +85,6 @@ class RdfModelSpec extends ZIOSpecDefault {
         ),
       )
     },
-    test("remove a triple") {
-      val subj: IriNode = JenaNodeFactory.makeIriNode("http://example.org/1")
-      model.remove(subj = Some(subj), pred = None, obj = None)
-      assertTrue(model.find(subj = Some(subj), pred = None, obj = None).isEmpty)
-    },
     test("add and find several triples with the same subject") {
       val subj: IriNode = JenaNodeFactory.makeIriNode("http://example.org/5")
 
@@ -120,7 +112,7 @@ class RdfModelSpec extends ZIOSpecDefault {
         stringWithLangStatement,
       )
 
-      model.addStatements(statements)
+      statements.foreach(model.addStatement)
 
       val foundAll = model.find(subj = Some(subj), pred = None, obj = None).toSet == statements
 
@@ -154,7 +146,7 @@ class RdfModelSpec extends ZIOSpecDefault {
 
       assertTrue(foundAll, singleResult, matchOk)
     },
-    test("add, find, and remove quads") {
+    test("add and find quads") {
       val labelPred: IriNode   = JenaNodeFactory.makeIriNode(OntologyConstants.Rdfs.Label)
       val commentPred: IriNode = JenaNodeFactory.makeIriNode(OntologyConstants.Rdfs.Comment)
       val context1             = "http://example.org/graph1"
@@ -203,8 +195,8 @@ class RdfModelSpec extends ZIOSpecDefault {
         graph2CommentStatement,
       )
 
-      model.addStatements(graph1)
-      model.addStatements(graph2)
+      graph1.foreach(model.addStatement)
+      graph2.foreach(model.addStatement)
 
       val ok1 = model.find(subj = None, pred = None, obj = None, context = Some(context1)).toSet == graph1
       val ok2 = model.find(subj = None, pred = None, obj = None, context = Some(context2)).toSet == graph2
@@ -219,128 +211,7 @@ class RdfModelSpec extends ZIOSpecDefault {
           graph2CommentStatement,
         )
 
-      model.removeStatement(graph1CommentStatement)
-      val ok5 = !model.contains(graph1CommentStatement)
-
-      val ok6 = model.contains(graph1LabelStatement)
-      val ok7 = model.contains(graph2LabelStatement)
-      val ok8 = model.contains(graph2CommentStatement)
-
-      assertTrue(ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8)
-    },
-    test("Remove a statement from the default graph, rather than an otherwise identical statement in a named graph") {
-      val subj: IriNode        = JenaNodeFactory.makeIriNode("http://example.org/foo")
-      val pred: IriNode        = JenaNodeFactory.makeIriNode(OntologyConstants.Rdfs.Label)
-      val obj: DatatypeLiteral =
-        JenaNodeFactory.makeDatatypeLiteral(value = "Foo", datatype = OntologyConstants.Xsd.String)
-
-      val statementInDefaultGraph: Statement = JenaNodeFactory.makeStatement(
-        subj = subj,
-        pred = pred,
-        obj = obj,
-        context = None,
-      )
-
-      val context = "http://example.org/namedGraph"
-
-      val statementInNamedGraph = JenaNodeFactory.makeStatement(
-        subj = subj,
-        pred = pred,
-        obj = obj,
-        context = Some(context),
-      )
-
-      model.addStatement(statementInDefaultGraph)
-      model.addStatement(statementInNamedGraph)
-
-      val ok1 = model.contains(statementInDefaultGraph)
-      val ok2 = model.contains(statementInNamedGraph)
-
-      model.removeStatement(statementInDefaultGraph)
-
-      val ok3 = !model.contains(statementInDefaultGraph)
-      val ok4 = model.contains(statementInNamedGraph)
-
       assertTrue(ok1, ok2, ok3, ok4)
-    },
-    test("Remove a statement from the default graph, and an otherwise identical statement in a named graph") {
-      val subj: IriNode        = JenaNodeFactory.makeIriNode("http://example.org/bar")
-      val pred: IriNode        = JenaNodeFactory.makeIriNode(OntologyConstants.Rdfs.Label)
-      val obj: DatatypeLiteral =
-        JenaNodeFactory.makeDatatypeLiteral(value = "Bar", datatype = OntologyConstants.Xsd.String)
-
-      val statementInDefaultGraph: Statement = JenaNodeFactory.makeStatement(
-        subj = subj,
-        pred = pred,
-        obj = obj,
-        context = None,
-      )
-
-      val context = "http://example.org/namedGraph"
-
-      val statementInNamedGraph = JenaNodeFactory.makeStatement(
-        subj = subj,
-        pred = pred,
-        obj = obj,
-        context = Some(context),
-      )
-
-      model.addStatement(statementInDefaultGraph)
-      model.addStatement(statementInNamedGraph)
-
-      val ok1 = model.contains(statementInDefaultGraph)
-      val ok2 = model.contains(statementInNamedGraph)
-
-      model.remove(
-        subj = Some(subj),
-        pred = Some(pred),
-        obj = Some(obj),
-      )
-
-      val ok3 = !model.contains(statementInDefaultGraph)
-      val ok4 = !model.contains(statementInNamedGraph)
-
-      assertTrue(ok1, ok2, ok3, ok4)
-    },
-    test("do a SPARQL SELECT query") {
-      val fileInputStream =
-        new BufferedInputStream(new FileInputStream("test_data/project_data/anything-data.ttl"))
-      val anythingModel: RdfModel =
-        RdfFormatUtil.inputStreamToRdfModel(inputStream = fileInputStream, rdfFormat = Turtle)
-      fileInputStream.close()
-
-      val rdfRepository: JenaRepository = anythingModel.asRepository
-
-      val selectQuery =
-        """PREFIX anything: <http://www.knora.org/ontology/0001/anything#>
-          |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-          |
-          |SELECT ?resource ?value ?decimalValue WHERE {
-          |    ?resource anything:hasDecimal ?value .
-          |    ?value knora-base:valueHasDecimal ?decimalValue .
-          |} ORDER BY ?resource""".stripMargin
-
-      val queryResult: SparqlSelectResult = rdfRepository.doSelect(selectQuery)
-
-      val results: Seq[Map[String, String]] = queryResult.results.bindings.map(_.rowMap)
-
-      val expectedResults = Seq(
-        Map(
-          "resource"     -> "http://rdfh.ch/0001/H6gBWUuJSuuO-CilHV8kQw",
-          "value"        -> "http://rdfh.ch/0001/H6gBWUuJSuuO-CilHV8kQw/values/bXMwnrHvQH2DMjOFrGmNzg",
-          "decimalValue" -> "1.5",
-        ),
-        Map(
-          "resource"     -> "http://rdfh.ch/0001/uqmMo72OQ2K2xe7mkIytlg",
-          "value"        -> "http://rdfh.ch/0001/uqmMo72OQ2K2xe7mkIytlg/values/85et-o-STOmn2JcVqrGTCQ",
-          "decimalValue" -> "2.1",
-        ),
-      )
-
-      assertTrue(
-        queryResult.head.vars == Seq("resource", "value", "decimalValue"),
-        results == expectedResults,
-      )
     },
   ) @@ TestAspect.sequential
 }

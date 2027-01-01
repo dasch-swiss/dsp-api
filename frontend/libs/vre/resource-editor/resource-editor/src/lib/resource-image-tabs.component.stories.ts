@@ -6,7 +6,7 @@ import { DspResource } from '@dasch-swiss/vre/shared/app-common';
 import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { expect } from 'storybook/test';
 
 import { PropertiesDisplayService } from './properties/properties-display/property-value/properties-display.service';
@@ -62,7 +62,10 @@ const meta: Meta<ResourceImageTabsComponent> = {
         provideRouter([{ path: '**', component: class {} }]),
         { provide: ProjectDataRightsService, useValue: { forProject: () => of({ defaultDataAuthorship: [] }) } },
         { provide: ResourceLegalV2ApiService, useValue: { updateResourceAuthorship: () => of(undefined) } },
-        { provide: ResourceFetcherService, useValue: { reload: () => {}, descriptionsEnabled$: of(false) } },
+        {
+          provide: ResourceFetcherService,
+          useValue: { reload: () => {}, incomingResourceGone$: NEVER, descriptionsEnabled$: of(false) },
+        },
         { provide: UserService, useValue: { user$: of(null) } },
         { provide: NotificationService, useValue: { openSnackBar: () => {} } },
       ],

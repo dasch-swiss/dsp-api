@@ -11,7 +11,6 @@ import dsp.errors.NotFoundException
 import org.knora.webapi.ApiV2Simple
 import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.ErrorHandlingMap
 import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
@@ -32,8 +31,7 @@ trait StandoffEntityInfoService {
   ): Task[StandoffEntityInfoGetResponseV2]
 }
 
-final class StandoffEntityInfoServiceLive(ontologyCache: OntologyCache)(implicit val stringFormatter: StringFormatter)
-    extends StandoffEntityInfoService {
+final class StandoffEntityInfoServiceLive(ontologyCache: OntologyCache) extends StandoffEntityInfoService {
 
   override def getStandoffEntityInfoResponseV2(
     standoffClassIris: Set[SmartIri],
@@ -95,6 +93,6 @@ final class StandoffEntityInfoServiceLive(ontologyCache: OntologyCache)(implicit
 }
 
 object StandoffEntityInfoServiceLive {
-  val layer: URLayer[OntologyCache & StringFormatter, StandoffEntityInfoService] =
+  val layer: URLayer[OntologyCache, StandoffEntityInfoService] =
     ZLayer.derive[StandoffEntityInfoServiceLive]
 }

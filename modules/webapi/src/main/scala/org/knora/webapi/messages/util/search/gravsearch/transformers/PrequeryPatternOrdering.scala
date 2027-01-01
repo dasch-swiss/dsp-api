@@ -46,7 +46,7 @@ import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
  *   - T5 Enumerating technical type unit: `rdf:type` on a variable bound by a non-empty `VALUES`
  *     enumeration where not every entry is a class in a project data ontology - for example an
  *     enumeration mixing project and built-in classes, or naming an external IRI, or naming only classes
- *     from a built-in ontology (`knora-base`, `standoff`, `salsah-gui`, `knora-admin`, or `shared`).
+ *     from a built-in ontology (`knora-base`, `standoff`, `salsah-gui` or `knora-admin`).
  *   - T6 `?x knora-base:attachedToProject <iri>`.
  *   - T7 Plain: everything else; within T7, non-path statements before property-path statements.
  * A non-type statement with a variable predicate, or with predicate `rdfs:subClassOf` /
@@ -133,8 +133,7 @@ object PrequeryPatternOrdering {
    * True iff `iri` is an internal ontology IRI carrying a project shortcode, i.e. it is shaped
    * `http://www.knora.org/ontology/<shortcode>/<name>#...`. The built-in technical ontologies
    * (`knora-base`, `standoff`, `salsah-gui`, `knora-admin`) have a single path segment after the
-   * internal-ontology prefix and fail this test; so does `shared`, whose first segment is not a
-   * valid shortcode.
+   * internal-ontology prefix and fail this test.
    */
   private def isProjectDataOntologyIri(iri: String): Boolean = {
     val prefix = OntologyConstants.KnoraInternal.InternalOntologyStart + "/"

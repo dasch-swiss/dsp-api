@@ -22,6 +22,7 @@ import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.TokenId
 import org.knora.webapi.slice.security.contract.LoggedOutTokens
 import org.knora.webapi.slice.security.contract.LoggedOutTokensError
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
@@ -30,7 +31,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
  * The ids of logged-out tokens with their expiry, in the graph [[LoggedOutTokensLive.graph]], so a logout outlasts a
  * restart. Requests check an in-memory copy, loaded on first use (`RequestGate` refuses requests while Fuseki is
  * unreachable) and dropped by `CacheManager.clearAll`. A logout writes the graph before the copy: a failed write fails
- * the logout and leaves the token valid.
+ * the logout and drops the copy, so that the graph decides whether the token is still valid.
  */
 final class LoggedOutTokensLive private (
   triplestore: TriplestoreService,
@@ -47,8 +48,10 @@ final class LoggedOutTokensLive private (
              .unless(LoggedOutTokensLive.tokenIdPattern.matches(token.value))
       _   <- loaded
       now <- Clock.instant
-      _   <- triplestore.query(LoggedOutTokensLive.addQuery(token, now))
-      _   <- copy.update(_.map(_.filter((_, expiry) => expiry.isAfter(now)) + (token.value -> token.expiresAt)))
+      _   <- triplestore
+             .query(LoggedOutTokensLive.addQuery(token, now))
+             .onError(_ => RequestWrites.onceWritten(forget))
+      _ <- copy.update(_.map(_.filter((_, expiry) => expiry.isAfter(now)) + (token.value -> token.expiresAt)))
     } yield ()
 
   private def forget: UIO[Unit] = copy.set(None)

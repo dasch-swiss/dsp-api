@@ -16,6 +16,7 @@ final class MaintenanceServerEndpoints(
   restService: MaintenanceRestService,
 ) {
   val serverEndpoints: List[ZServerEndpoint[Any, Any]] = List(
+    endpoints.getPendingMaintenance.serverLogic(_ => _ => restService.pendingMaintenance),
     endpoints.postMaintenance.serverLogic(user =>
       (action, params) => restService.executeMaintenanceAction(user)(action, params),
     ),

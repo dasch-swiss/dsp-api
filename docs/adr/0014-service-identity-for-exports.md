@@ -7,7 +7,8 @@ Relates to: DEV-7936, [ADR-0013](0013-authorization-policy-enforcement.md) (the 
 `slice/api/v3/V3BaseEndpoint.scala` (token routing), `slice/api/v3/projects/V3ProjectsRestService.scala` and
 `ExportServiceAudit.scala` (ownership and audit), `slice/export/domain/TaskCreator.scala`, the Identity & Access
 context (`docs/contexts/identity-access/CONTEXT.md`), the project migration endpoints
-([project-migration.md](../03-endpoints/api-v3/project-migration.md)).
+([project-migration.md](../03-endpoints/api-v3/project-migration.md)),
+[ADR-0017](0017-project-exports-on-disk.md) (how long exports are kept).
 
 ## Status
 
@@ -22,7 +23,7 @@ per server was ruled out too: it would need an account on each server, and a Sys
 just exports.
 
 What the sync needs is narrow: trigger an export of a project, poll it, download the zip, delete it. It must not
-see or touch anything else, including other callers' exports in the server-wide export slot.
+see or touch anything else, including other callers' exports.
 
 ## Decision
 
@@ -60,26 +61,28 @@ see or touch anything else, including other callers' exports in the server-wide 
    `Service(principal)`. Every other endpoint rejects a service token with 401, because the HS256 decoder cannot
    verify an EdDSA signature; ingest included. Only that routing function calls `ServiceTokenVerifier`.
 
-5. **What a service may do.** Only the four project export endpoints use the new policy: trigger, status, download
-   and delete. Imports and data imports stay `SystemAdmin`. There is no server-side project allowlist: a service
+5. **What a service may do.** Only the five project export endpoints use the new policy: list, trigger, status,
+   download and delete. Imports and data imports stay `SystemAdmin`. There is no server-side project allowlist: a service
    may export any project.
 
 6. **A service sees only the exports it created.** An export's creator is a `TaskCreator`, a user IRI or a service
    name. In the task file and in `DataTaskStatusResponse.createdBy` it is one string: the user IRI as before, or
    `urn:dsp:service:<name>`; task files written by earlier versions load unchanged. Status, download and delete look
-   the export up by id alone (never resolving the project, see DEV-6766), then check ownership before any state
-   check or deletion. A service asking for an export it did not create gets `404 export_not_found`, the answer for
-   an unknown id, so it cannot read, download or delete it, nor learn its state. Ownership is keyed on the service
-   name, never the `kid`, so an export survives a key rotation. SystemAdmins keep access to every export. The rule
-   lives in `V3ProjectsRestService` (`findExport` and `mayAccess`); the `ExportCaller` matches there are exhaustive.
+   the export up by id alone (never resolving the project, see DEV-6766), then check ownership before any state check
+   or deletion. A service asking for an export it did not create gets `404 export_not_found`, the answer for an
+   unknown id, so it cannot read, download or delete it, nor learn its state. Ownership is keyed on the service name,
+   never the `kid`, so an export survives a key rotation. The list shows a service its own exports only. SystemAdmins
+   keep access to every export. The rule lives in `V3ProjectsRestService` (`findExport` and `mayAccess`); the
+   `ExportCaller` matches there are exhaustive.
 
-7. **An occupied slot.** The export slot is server-wide. When a service triggers an export while the slot holds any
-   export, its own or anyone else's, it gets `409 export_exists` with that export's id and project, exactly as a
-   SystemAdmin does. There is no separate code that hides the occupant: exporting is reserved for SystemAdmins and
-   trusted services, so telling a service another caller's export id and project is not a leak worth one. With its
-   own export in the slot, the service recovers after a crash by polling, deleting and triggering again. When the
-   export is not its own, its status answers `404` (rule 6), and the client is told to give up for this run and
-   retry on the next one, never loop.
+7. **One export is generated at a time.** This holds for the whole server. A trigger while an export is being
+   generated, the service's own or anyone else's, gets `409 export_exists` with that export's id and project, exactly
+   as a SystemAdmin does. There is no separate code that hides the occupant: exporting is reserved for SystemAdmins and
+   trusted services, so telling a service another caller's export id and project is not a leak worth one. When the
+   running export is its own, the service recovers after a crash by polling it. When it is not, its status answers
+   `404` (rule 6), and the client is told to give up for this run and retry on the next one, never loop. Finished
+   exports block nobody. A service's exports replace only its own, but they are not protected otherwise: the disk
+   budget, their age or an export that needs room can delete them before the service fetches them (ADR-0017).
 
 8. **Every service call is audited.** Each export call by a service writes exactly one INFO line when it ends,
    whether it succeeded, failed, died or was interrupted:
@@ -89,16 +92,17 @@ see or touch anything else, including other callers' exports in the server-wide 
     project_iri=<the export's project> requested_project_iri=<the path value> export_id=<id> jti="<jti>"
     ```
 
-    (one line in the log). `action` is `export.create`, `export.status`, `export.download` or `export.delete`;
-    `outcome` is `ok`, `not_owner`, `not_found`, `conflict` or `error`, so operators can tell an ownership refusal
-    from an unknown id although the client gets the same 404. `project_iri` is the export's project when the export
-    was found, else the requested one; `requested_project_iri` is always the path value. An unknown field is `-`;
-    `export_id` is `-` only on a trigger that created none. `jti` is the only freely chosen value, so it comes last,
-    quoted, cut to 256 characters, with control, line-separator and format characters replaced. The same calls set
-    four bounded span attributes on the server span: `dsp.service.name`, `dsp.service.kid`, `dsp.service.action`
-    and `dsp.project.shortcode` from the resolved project on trigger or the service's own export otherwise. No IRI, `jti` or
-    export id becomes an attribute, because spanmetrics can turn attributes into labels. SystemAdmin calls are
-    logged as before and get no service attributes.
+    (one line in the log). `action` is `export.list`, `export.create`, `export.status`, `export.download` or
+    `export.delete`; `outcome` is `ok`, `not_owner`, `not_found`, `conflict`, `forbidden` or `error`, so operators can
+    tell an ownership refusal from an unknown id although the client gets the same 404. `project_iri` is the export's
+    project when the export was found, else the requested one; `requested_project_iri` is always the path value. An
+    unknown field is `-`; `export_id` is `-` on a trigger that created none, and the list shows `-` for the export and
+    both projects. `jti` is the only freely chosen value, so it comes last, quoted, cut to 256 characters, with
+    control, line-separator and format characters replaced. The same calls set four bounded span attributes on the
+    server span: `dsp.service.name`, `dsp.service.kid`, `dsp.service.action` and `dsp.project.shortcode` from the
+    resolved project on trigger or the service's own export otherwise. No IRI, `jti` or export id becomes an
+    attribute, because spanmetrics can turn attributes into labels. SystemAdmin calls are logged as before and get no
+    service attributes.
 
 9. **Rejected service tokens are logged.** Each rejection writes one WARN line
    `Service token rejected: reason=<category> kid=<kid or ->`. The categories: `disabled` (no key configured,
@@ -110,21 +114,32 @@ see or touch anything else, including other callers' exports in the server-wide 
    `EdDSA` never reaches the verifier: it takes the user path and gets `401` with no such line. Rate limiting stays
    with the reverse proxy.
 
-10. **The export format is unchanged.** A service receives the same zip as a SystemAdmin, password hashes included
-    by design.
+10. **A service gets no admin data.** An export holds the admin and permission data (`admin.nq` with email addresses
+    and password hashes, `permission.nq`) only when a SystemAdmin asks for them with `includeAdmin=true`. A service
+    that asks gets `403` with the reason, before an export is created and whether or not one exists; the call is
+    audited as `forbidden`. The option is refused rather than ignored, so a client never takes a reduced export for a
+    complete one. This limits what a leaked key can obtain. Without the option, a service receives the same zip as a
+    SystemAdmin.
 
 ## Consequences
 
-**Exposure of a leaked key.** A leaked private key exports any project in full, password hashes included, on every
-server that trusts its public key, until the key is removed from that server's configuration. No project allowlist
-narrows this, so the audit log is the only after-the-fact control. The key never leaves the service, and dsp-api
+**Exposure of a leaked key.** A leaked private key exports the data, ontologies and assets of any project, but no
+email addresses or password hashes, on every server that trusts its public key, until the key is removed from that
+server's configuration. No project allowlist narrows this, so the audit log is the only after-the-fact control. The key never leaves the service, and dsp-api
 holds no secret that could leak it. Removing a key takes effect only when each server restarts without it, and
 exports belong to the name, so after a leak the operator also deletes the exports the name still holds and reviews
 the audit log since the leak.
 
+The key can also crowd out other callers. Its exports count towards the disk budget, so with enough
+of them its holder makes the server delete everyone else's exports, except those being downloaded. By triggering without pause it can
+also keep others from generating an export. An open download keeps its file on the disk, also after a `DELETE` or after a
+newer export has replaced it, and then outside the budget. By creating, downloading slowly and deleting, the holder of
+the key can fill the disk beyond any budget. No data is lost, as an export can be generated again, but a SystemAdmin
+has to delete the exports and the key has to be removed. A limit per service is not built.
+
 **The configuration is the trust root.** Whoever can change `KNORA_WEBAPI_SERVICE_IDENTITY_TRUSTED_KEYS` can grant
-export of every project, the equivalent of a SystemAdmin credential. The E2E tests trust a key whose private half
-is committed to the repository; it must never be added to a real server, and nothing but review prevents that.
+export of every project's data, so it needs the same control as a SystemAdmin credential. The E2E tests
+trust a key whose private half is committed to the repository; it must never be added to a real server, and nothing but review prevents that.
 
 **Replay.** `jti` is logged, not checked: a captured token can be replayed until it expires, at most 15 minutes
 after `iat` plus 30 seconds of leeway. The client is asked to set `exp` five minutes after `iat`. `aud` limits replay
@@ -137,22 +152,23 @@ server's request log sees it.
 
 **Information a service can still learn.** On trigger, an unknown project IRI answers `404 project_not_found`, a
 known one 202 or 409, so a service can tell existing project IRIs from unknown ones. That follows from having no
-project allowlist. Ownership by name assumes one operator per service name: two services given the same name in
-the configuration share their exports. A service, or anyone holding its key, can keep the server-wide export slot
-occupied with its own exports and so lock out every other caller until a SystemAdmin deletes them.
+project allowlist. The `errorMessage` of its own failed export is the text of the error, whatever it was. It can name
+the free disk space of the server ("Not enough disk space: ... only ... are free"), the size of the project's data, and
+paths on the server, such as the storage location or an asset file. Ownership by name assumes one operator per service name: two services given the same name in
+the configuration share their exports.
 
 **Rollback.** A dsp-api version from before this decision cannot decode a task file whose creator is
 `urn:dsp:service:<name>` and drops it as corrupt, leaving the export directory to be cleaned by hand.
 
-**What enforces the rules.** The policy is declared and checked like every ADR-0013 policy; the four export
-endpoints stay in the `exempt` list of `V3SystemAdminRoutesE2ESpec`, and `ExportServiceIdentityE2ESpec` covers them
+**What enforces the rules.** The policy is declared and checked like every ADR-0013 policy; the five export
+endpoints stay in the `exempt` list of `AuthorizationMatrixE2ESpec`, and `ExportServiceIdentityE2ESpec` covers them
 with a service token. The rest rests on tests and review:
 
 - Only `V3BaseEndpoint`'s routing function calls `ServiceTokenVerifier`. Nothing stops another slice from
   injecting it through `SecurityModule`; review does.
 - Ownership is enforced in `V3ProjectsRestService`, while `ProjectMigrationExportService.getExportStatus`,
-  `downloadExport` and `deleteExport` take a bare export id. A new handler on the export policy that skipped
-  `findExport`, or the audit wrapper, would compile. The `V3ProjectsRestService` tests pin today's four handlers.
+  `downloadExport` and `deleteExport` take a bare export id, and `listExports` returns the exports of every owner. A new handler on the export policy that skipped
+  `findExport`, or the audit wrapper, would compile. The `V3ProjectsRestService` tests pin today's five handlers.
   A structural guard, such as a proof of ownership that those methods require, is not built.
 - A new `ExportCaller` case must extend `creatorOf` and `mayAccess`; both matches are exhaustive, so the compiler
   names them.

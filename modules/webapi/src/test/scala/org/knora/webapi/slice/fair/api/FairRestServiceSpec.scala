@@ -14,13 +14,14 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.config.Ark
 import org.knora.webapi.config.FairConfig
 import org.knora.webapi.config.KnoraApi
 import org.knora.webapi.config.ShutdownConfig
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.admin.domain.model.Permission.ObjectAccess
 import org.knora.webapi.slice.common.ResourceIri
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.fair.domain.service.ResourceFactsBuilder
 import org.knora.webapi.slice.fair.infrastructure.AppShell
 import org.knora.webapi.slice.fair.ports.*
@@ -30,7 +31,8 @@ class FairRestServiceSpec extends ZIOSpecDefault {
 
   private val fairConfig =
     FairConfig(Some("https://app.example.org"), "https://app.example.org/index.html", "https://example.org/oai", "")
-  private val api =
+  private val arkUrls = ArkUrls(Ark("http://0.0.0.0:3336", 72163))
+  private val api     =
     KnoraApi("0.0.0.0", 3333, "https", "api.example.org", 443, 5555, ShutdownConfig(10.seconds, 5.seconds))
 
   private val id  = "0b03b0a6e6be"
@@ -62,25 +64,24 @@ class FairRestServiceSpec extends ZIOSpecDefault {
     for {
       calls  <- Ref.make(0)
       assets <- FairAssetsInMemory.make()
-      sf     <- ZIO.service[StringFormatter]
       builder = ResourceFactsBuilder(
                   resources,
                   FairProjectsInMemory(Map(project.shortcode -> project)),
                   FairClassesInMemory(Map(resource.classIri -> FairClass(Map("en" -> "Thing"), requiresFile = false))),
                   assets,
                   fairConfig,
-                  sf,
+                  arkUrls,
                 )
     } yield (FairRestService(builder, CountingShell(shell, calls), fairConfig, api), calls)
 
   private def withService[A](shell: Option[String] = Some(shellHtml), present: Boolean = true)(
     f: (FairRestService, Ref[Int]) => ZIO[Any, FairInternalError.type, A],
   ): ZIO[Any, Throwable, A] =
-    (for {
+    for {
       resources <- if (present) FairResourcesInMemory.make(resource) else FairResourcesInMemory.make()
       sc        <- service(resources, shell)
       a         <- f(sc._1, sc._2).mapError(e => new RuntimeException(e.toString))
-    } yield a).provide(StringFormatter.test)
+    } yield a
 
   private def header(r: FairResponse, name: String): List[String] =
     r.headers.filter(_.is(name)).map(_.value)
@@ -268,7 +269,7 @@ class FairRestServiceSpec extends ZIOSpecDefault {
     ),
     suite("failures")(
       test("a failing resources port fails with FairInternalError") {
-        (for {
+        for {
           resources <- FairResourcesInMemory.failing(new RuntimeException("triplestore down"))
           sc        <- service(resources, Some(shellHtml))
           landing   <- sc._1.landing("081C", id, Nil).either
@@ -276,7 +277,7 @@ class FairRestServiceSpec extends ZIOSpecDefault {
         } yield assertTrue(
           landing.left.exists(_ == FairInternalError),
           json.left.exists(_ == FairInternalError),
-        )).provide(StringFormatter.test)
+        )
       },
     ),
   )

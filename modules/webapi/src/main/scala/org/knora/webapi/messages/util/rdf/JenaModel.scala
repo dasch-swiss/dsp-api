@@ -7,13 +7,11 @@ package org.knora.webapi.messages.util.rdf
 
 import org.apache.jena
 
-import scala.collection.mutable.ArrayBuffer
 import scala.jdk.CollectionConverters.*
 
 import dsp.errors.RdfProcessingException
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.util.ErrorHandlingMap
 import org.knora.webapi.messages.util.rdf.*
 
 sealed trait JenaNode extends RdfNode {
@@ -182,22 +180,6 @@ class JenaModel(private val dataset: jena.query.Dataset) extends RdfModel {
       JenaConversions.asJenaNode(obj),
     )
 
-  override def remove(
-    subj: Option[RdfResource],
-    pred: Option[IriNode],
-    obj: Option[RdfNode],
-    context: Option[IRI] = None,
-  ): Unit =
-    datasetGraph.deleteAny(
-      JenaContextFactory.contextNodeOrWildcard(context),
-      asJenaNodeOrWildcard(subj),
-      asJenaNodeOrWildcard(pred),
-      asJenaNodeOrWildcard(obj),
-    )
-
-  override def removeStatement(statement: Statement): Unit =
-    datasetGraph.delete(JenaConversions.asJenaQuad(statement))
-
   override def find(
     subj: Option[RdfResource],
     pred: Option[IriNode],
@@ -284,9 +266,6 @@ class JenaModel(private val dataset: jena.query.Dataset) extends RdfModel {
     datasetGraph.listGraphNodes.asScala.toSet.map { (node: jena.graph.Node) =>
       node.getURI
     }
-
-  override def asRepository: JenaRepository =
-    new JenaRepository(dataset)
 
   override def size: Int = {
     // Jena's DatasetGraph doesn't have a method for this, so we have to do it ourselves.
@@ -411,66 +390,4 @@ object JenaNodeFactory {
 object JenaModelFactory {
   def makeEmptyModel: JenaModel                    = from(jena.query.DatasetFactory.create)
   def from(dataset: jena.query.Dataset): JenaModel = new JenaModel(dataset)
-}
-
-/**
- * A [[JenaRepository]] that wraps a [[jena.query.Dataset]].
- *
- * @param dataset the dataset to be queried.
- */
-class JenaRepository(private val dataset: jena.query.Dataset) {
-  def doSelect(selectQuery: String): SparqlSelectResult = {
-    // Run the query.
-
-    val queryExecution: jena.query.QueryExecution =
-      jena.query.QueryExecutionFactory.create(selectQuery, dataset)
-
-    val resultSet: jena.query.ResultSet = queryExecution.execSelect
-
-    // Convert the query result to a SparqlSelectResponse.
-
-    val header    = SparqlSelectResultHeader(resultSet.getResultVars.asScala.toSeq)
-    val rowBuffer = ArrayBuffer.empty[VariableResultsRow]
-
-    while (resultSet.hasNext) {
-      val querySolution: jena.query.QuerySolution = resultSet.next
-      val varNames: Iterator[String]              = querySolution.varNames.asScala
-
-      val rowMap: Map[String, String] = varNames.map { varName =>
-        val varValue: jena.graph.Node = querySolution.get(varName).asNode
-
-        // Is the value a literal?
-        val varValueStr: String = if (varValue.isLiteral) {
-          // Yes. Get its lexical form, i.e. don't include its datatype in its string representation.
-          varValue.getLiteralLexicalForm
-        } else {
-          // No, it's an IRI or blank node ID, so its string representation is OK.
-          varValue.toString
-        }
-
-        varName -> varValueStr
-      }.toMap
-
-      rowBuffer.append(
-        VariableResultsRow(
-          new ErrorHandlingMap[String, String](
-            rowMap,
-            { (key: String) =>
-              s"No value found for SPARQL query variable '$key' in query result row"
-            },
-          ),
-        ),
-      )
-    }
-
-    queryExecution.close()
-
-    SparqlSelectResult(
-      head = header,
-      results = SparqlSelectResultBody(bindings = rowBuffer.toSeq),
-    )
-  }
-
-  def shutDown(): Unit =
-    dataset.close()
 }

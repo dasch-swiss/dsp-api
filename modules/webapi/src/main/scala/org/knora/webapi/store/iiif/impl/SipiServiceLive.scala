@@ -29,6 +29,7 @@ final class SipiServiceLive(
     for {
       response <- dspIngestClient.getAssetInfo(shortcode, assetId)
     } yield FileMetadataSipiResponse(
+      response.internalFilename,
       Some(response.originalFilename),
       response.originalMimeType,
       response.internalMimeType.getOrElse("application/octet-stream"),

@@ -7,16 +7,14 @@ package org.knora.webapi.messages.v2.responder.standoffmessages
 
 import java.time.Instant
 import java.util.UUID
-import scala.collection.immutable.SortedSet
 
 import dsp.errors.AssertionException
 import dsp.valueobjects.UuidUtil
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.rdf.*
 import org.knora.webapi.messages.v2.responder.KnoraContentV2
 import org.knora.webapi.messages.v2.responder.KnoraJsonLDResponseV2
@@ -40,16 +38,14 @@ case class CreateMappingResponseV2(mappingIri: IRI, label: String, projectIri: P
     schemaOptions: Set[Rendering],
   ): JsonLDDocument = {
 
-    implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
     val body = JsonLDObject(
       Map(
         JsonLDKeywords.ID   -> JsonLDString(mappingIri),
         JsonLDKeywords.TYPE -> JsonLDString(
-          OntologyConstants.KnoraBase.XMLToStandoffMapping.toSmartIri.toOntologySchema(targetSchema).toString,
+          SmartIris.KnoraBase.XMLToStandoffMapping.toOntologySchema(targetSchema).toString,
         ),
         OntologyConstants.Rdfs.Label -> JsonLDString(label),
-        OntologyConstants.KnoraApiV2Complex.AttachedToProject.toSmartIri
+        SmartIris.KnoraApiV2Complex.AttachedToProject
           .toOntologySchema(targetSchema)
           .toString -> JsonLDUtil.iriToJsonLDObject(projectIri.toString),
       ),
@@ -174,8 +170,6 @@ object StandoffDataTypeClasses extends Enumeration {
       case None        => errorFun
     }
 
-  def getStandoffClassIris: SortedSet[IRI] = StandoffDataTypeClasses.values.map(_.toString)
-
 }
 
 /**
@@ -184,60 +178,60 @@ object StandoffDataTypeClasses extends Enumeration {
 object StandoffProperties {
 
   // represents the standoff properties defined on the base standoff tag
-  val systemProperties: Set[IRI] = Set(
-    OntologyConstants.KnoraBase.StandoffTagHasStart,
-    OntologyConstants.KnoraBase.StandoffTagHasEnd,
-    OntologyConstants.KnoraBase.StandoffTagHasStartIndex,
-    OntologyConstants.KnoraBase.StandoffTagHasEndIndex,
-    OntologyConstants.KnoraBase.StandoffTagHasStartParent,
-    OntologyConstants.KnoraBase.StandoffTagHasEndParent,
-    OntologyConstants.KnoraBase.StandoffTagHasUUID,
-    OntologyConstants.KnoraBase.StandoffTagHasOriginalXMLID,
-    OntologyConstants.KnoraBase.TargetHasOriginalXMLID,
+  val systemProperties: Set[SmartIri] = Set(
+    SmartIris.KnoraBase.StandoffTagHasStart,
+    SmartIris.KnoraBase.StandoffTagHasEnd,
+    SmartIris.KnoraBase.StandoffTagHasStartIndex,
+    SmartIris.KnoraBase.StandoffTagHasEndIndex,
+    SmartIris.KnoraBase.StandoffTagHasStartParent,
+    SmartIris.KnoraBase.StandoffTagHasEndParent,
+    SmartIris.KnoraBase.StandoffTagHasUUID,
+    SmartIris.KnoraBase.StandoffTagHasOriginalXMLID,
+    SmartIris.KnoraBase.TargetHasOriginalXMLID,
   )
 
   // represents the standoff properties defined on the date standoff tag
-  val dateProperties: Set[IRI] = Set(
-    OntologyConstants.KnoraBase.ValueHasCalendar,
-    OntologyConstants.KnoraBase.ValueHasStartJDN,
-    OntologyConstants.KnoraBase.ValueHasEndJDN,
-    OntologyConstants.KnoraBase.ValueHasStartPrecision,
-    OntologyConstants.KnoraBase.ValueHasEndPrecision,
+  val dateProperties: Set[SmartIri] = Set(
+    SmartIris.KnoraBase.ValueHasCalendar,
+    SmartIris.KnoraBase.ValueHasStartJDN,
+    SmartIris.KnoraBase.ValueHasEndJDN,
+    SmartIris.KnoraBase.ValueHasStartPrecision,
+    SmartIris.KnoraBase.ValueHasEndPrecision,
   )
 
   // represents the standoff properties defined on the interval standoff tag
-  val intervalProperties: Set[IRI] = Set(
-    OntologyConstants.KnoraBase.ValueHasIntervalStart,
-    OntologyConstants.KnoraBase.ValueHasIntervalEnd,
+  val intervalProperties: Set[SmartIri] = Set(
+    SmartIris.KnoraBase.ValueHasIntervalStart,
+    SmartIris.KnoraBase.ValueHasIntervalEnd,
   )
 
   // represents the standoff properties defined on the time standoff tag
-  val timeProperties: Set[IRI] = Set(
-    OntologyConstants.KnoraBase.ValueHasTimeStamp,
+  val timeProperties: Set[SmartIri] = Set(
+    SmartIris.KnoraBase.ValueHasTimeStamp,
   )
 
   // represents the standoff properties defined on the boolean standoff tag
-  val booleanProperties: Set[IRI] = Set(OntologyConstants.KnoraBase.ValueHasBoolean)
+  val booleanProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.ValueHasBoolean)
 
   // represents the standoff properties defined on the decimal standoff tag
-  val decimalProperties: Set[IRI] = Set(OntologyConstants.KnoraBase.ValueHasDecimal)
+  val decimalProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.ValueHasDecimal)
 
   // represents the standoff properties defined on the integer standoff tag
-  val integerProperties: Set[IRI] = Set(OntologyConstants.KnoraBase.ValueHasInteger)
+  val integerProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.ValueHasInteger)
 
   // represents the standoff properties defined on the uri standoff tag
-  val uriProperties: Set[IRI] = Set(OntologyConstants.KnoraBase.ValueHasUri)
+  val uriProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.ValueHasUri)
 
   // represents the standoff properties defined on the color standoff tag
-  val colorProperties: Set[IRI] = Set(OntologyConstants.KnoraBase.ValueHasColor)
+  val colorProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.ValueHasColor)
 
   // represents the standoff properties defined on the link standoff tag
-  val linkProperties: Set[IRI] = Set(OntologyConstants.KnoraBase.StandoffTagHasLink)
+  val linkProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.StandoffTagHasLink)
 
   // represents the standoff properties defined on the internal reference standoff tag
-  val internalReferenceProperties: Set[IRI] = Set(OntologyConstants.KnoraBase.StandoffTagHasInternalReference)
+  val internalReferenceProperties: Set[SmartIri] = Set(SmartIris.KnoraBase.StandoffTagHasInternalReference)
 
-  val dataTypeProperties: Set[IRI] =
+  val dataTypeProperties: Set[SmartIri] =
     dateProperties ++ intervalProperties ++ timeProperties ++ booleanProperties ++ decimalProperties ++
       integerProperties ++ uriProperties ++ colorProperties ++ linkProperties ++ internalReferenceProperties
 }
@@ -249,8 +243,6 @@ object StandoffProperties {
  * A trait representing an attribute attached to a standoff tag.
  */
 sealed trait StandoffTagAttributeV2 extends KnoraContentV2[StandoffTagAttributeV2] {
-  implicit protected val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
   def standoffPropertyIri: SmartIri
 
   def stringValue: String
@@ -300,7 +292,7 @@ case class StandoffTagUriAttributeV2(standoffPropertyIri: SmartIri, value: Strin
   override def toJsonLD: (IRI, JsonLDValue) =
     standoffPropertyIri.toString -> JsonLDUtil.datatypeValueToJsonLDObject(
       value = value,
-      datatype = OntologyConstants.Xsd.Uri.toSmartIri,
+      datatype = OntologyConstants.Xsd.Uri,
     )
 }
 
@@ -381,7 +373,7 @@ case class StandoffTagDecimalAttributeV2(standoffPropertyIri: SmartIri, value: B
   override def toJsonLD: (IRI, JsonLDValue) =
     standoffPropertyIri.toString -> JsonLDUtil.datatypeValueToJsonLDObject(
       value = value.toString,
-      datatype = OntologyConstants.Xsd.Decimal.toSmartIri,
+      datatype = OntologyConstants.Xsd.Decimal,
     )
 }
 
@@ -422,7 +414,7 @@ case class StandoffTagTimeAttributeV2(standoffPropertyIri: SmartIri, value: Inst
   override def toJsonLD: (IRI, JsonLDValue) =
     standoffPropertyIri.toString -> JsonLDUtil.datatypeValueToJsonLDObject(
       value = value.toString,
-      datatype = OntologyConstants.Xsd.DateTimeStamp.toSmartIri,
+      datatype = OntologyConstants.Xsd.DateTimeStamp,
     )
 }
 

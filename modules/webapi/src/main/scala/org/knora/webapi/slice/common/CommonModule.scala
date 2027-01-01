@@ -11,6 +11,7 @@ import zio.telemetry.opentelemetry.tracing.Tracing
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.config.Triplestore
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.store.triplestore.api.FusekiAvailability
 import org.knora.webapi.store.triplestore.api.TriplestoreService
@@ -20,8 +21,8 @@ object CommonModule { self =>
 
   type Dependencies = AppConfig & Tracing & Triplestore
 
-  type Provided = IriConverter & StringFormatter & FusekiAvailability & TriplestoreService
+  type Provided = ArkUrls & IriConverter & StringFormatter & FusekiAvailability & TriplestoreService
 
   val layer: URLayer[self.Dependencies, self.Provided] =
-    StringFormatter.live >+> IriConverter.layer >+> FusekiAvailability.layer >+> TriplestoreServiceLive.layer
+    StringFormatter.live >+> ArkUrls.layer >+> IriConverter.layer >+> FusekiAvailability.layer >+> TriplestoreServiceLive.layer
 }

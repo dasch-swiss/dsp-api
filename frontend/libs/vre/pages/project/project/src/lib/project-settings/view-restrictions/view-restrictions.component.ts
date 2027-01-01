@@ -32,7 +32,7 @@ import { VisibilityCellComponent } from './visibility-cell.component';
  *
  * `loading` is a flag on the state rather than a state of its own, so paging keeps the current page — and
  * with it the pager — mounted while the next page is fetched. Replacing the whole value with a spinner
- * unmounted `app-pager`, which holds its page index internally (no input for it), so it remounted at index
+ * unmounted `app-pager`, which holds its page index internally (no `currentPageIndex` is passed), so it remounted at index
  * 0 and the view snapped back to page 1 while the data was page 2.
  */
 interface ExpandedGroup {

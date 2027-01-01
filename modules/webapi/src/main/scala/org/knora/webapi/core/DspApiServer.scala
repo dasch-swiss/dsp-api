@@ -49,6 +49,7 @@ import zio.http.*
 import zio.http.Server.Config.ResponseCompressionConfig
 import zio.http.Server.RequestStreaming
 import zio.http.netty.NettyConfig
+import zio.json.EncoderOps
 import zio.telemetry.opentelemetry.context.ContextStorage
 import zio.telemetry.opentelemetry.tracing.StatusMapper
 import zio.telemetry.opentelemetry.tracing.Tracing
@@ -64,6 +65,7 @@ import org.knora.webapi.slice.common.api.ClosesOnUnreadBody
 import org.knora.webapi.slice.common.api.NegotiatesOwnAccept
 import org.knora.webapi.store.triplestore.api.FusekiAvailability
 import org.knora.webapi.store.triplestore.api.TriplestoreService
+import org.knora.webapi.store.triplestore.api.WriteFailure
 
 final class DspApiServer(
   server: Server,
@@ -280,8 +282,8 @@ object DspApiServer {
 
   /**
    * Tapir's default exception handler, answering with `Connection: close` under the same rule as
-   * `closeConnectionIfBodyUnread`, and with the `503` of `BaseEndpoints.errorOutputs` when the triplestore connection
-   * was lost (wrapped exceptions included, which a typed variant cannot match).
+   * `closeConnectionIfBodyUnread`, and as `BaseEndpoints.errorOutputs` does for a lost triplestore connection or a
+   * `WriteFailure` (wrapped exceptions included, which a typed variant cannot match).
    *
    * A failure of the server logic, a defect included (ztapir resurrects it), is answered by the exception interceptor,
    * which sits outside the endpoint interceptors. That response never passes through `spanNameInterceptor`, so the
@@ -292,19 +294,24 @@ object DspApiServer {
       val connection = if (streamsUnreadBody(ctx.endpoint) && bodyPlausiblyUnread(ctx.request)) {
         List(Header(HeaderNames.Connection, "close"))
       } else Nil
-      if (FusekiAvailability.isConnectionLevel(ctx.e))
+      def json(code: SttpStatusCode, responseHeaders: List[Header], body: String) =
+        Some(
+          ValuedEndpointOutput(
+            statusCode.and(headers).and(stringJsonBody),
+            (code, responseHeaders ++ connection, body),
+          ),
+        )
+      val writeFailure = WriteFailure.of(ctx.e).map(BaseEndpoints.WriteFailureAnswer.of)
+      if (writeFailure.isDefined)
+        ZIO.succeed(writeFailure.flatMap(answer => json(answer.status, answer.headers, answer.body.toJson)))
+      else if (FusekiAvailability.isConnectionLevel(ctx.e))
         ZIO
           .logWarning(s"Triplestore connection lost while handling a request: ${ctx.e.getMessage}")
           .as(
-            Some(
-              ValuedEndpointOutput(
-                statusCode.and(headers).and(stringJsonBody),
-                (
-                  SttpStatusCode.ServiceUnavailable,
-                  Header(HeaderNames.RetryAfter, BaseEndpoints.retryAfterSeconds.toString) :: connection,
-                  BaseEndpoints.triplestoreConnectionLostBody,
-                ),
-              ),
+            json(
+              SttpStatusCode.ServiceUnavailable,
+              List(Header(HeaderNames.RetryAfter, BaseEndpoints.retryAfterSeconds.toString)),
+              BaseEndpoints.triplestoreConnectionLostBody,
             ),
           )
       else

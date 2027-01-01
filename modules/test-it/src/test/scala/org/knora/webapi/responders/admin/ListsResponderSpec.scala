@@ -377,6 +377,50 @@ class ListsResponderSpec extends E2EZSpec {
           ),
         )
       },
+      test("not reposition a node to a parent in another list") {
+        val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList014")
+        val others  = Seq("http://rdfh.ch/lists/0001/treeList", "http://rdfh.ch/lists/00FF/526f26ed04")
+        ZIO
+          .foreach(others) { other =>
+            withGrant(anythingAdminUser, anythingProjectIri)(
+              _.nodePositionChangeRequest(
+                nodeIri,
+                ListChangePositionRequest(Position.unsafeFrom(0), ListIri.unsafeFrom(other)),
+                _,
+                UUID.randomUUID,
+              ),
+            ).exit.map(
+              assert(_)(
+                E2EZSpec.failsWithMessageEqualTo[BadRequestException](
+                  s"Node $nodeIri cannot be moved to $other, because that parent belongs to another list.",
+                ),
+              ),
+            )
+          }
+          .map(_.reduce(_ && _))
+      },
+      test("not reposition a node to itself or to a node below it") {
+        val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList014")
+        val below   = "http://rdfh.ch/lists/0001/notUsedList0141"
+        ZIO
+          .foreach(Seq(nodeIri.value, below)) { parent =>
+            withGrant(anythingAdminUser, anythingProjectIri)(
+              _.nodePositionChangeRequest(
+                nodeIri,
+                ListChangePositionRequest(Position.unsafeFrom(0), ListIri.unsafeFrom(parent)),
+                _,
+                UUID.randomUUID,
+              ),
+            ).exit.map(
+              assert(_)(
+                E2EZSpec.failsWithMessageEqualTo[BadRequestException](
+                  s"Node $nodeIri cannot be moved to $parent, because that is the node itself or a node below it.",
+                ),
+              ),
+            )
+          }
+          .map(_.reduce(_ && _))
+      },
       test("reposition node List014 from position 3 to 1 (shift to right)") {
         val nodeIri     = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList014")
         val parentIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
@@ -446,21 +490,15 @@ class ListsResponderSpec extends E2EZSpec {
         val actual = listsResponder(_.listGetRequestADM(oldParentIri)).flatMap(expectType[ListNodeGetResponseADM])
 
         (parentNode <*> actual).map { (parentNode: ListNodeADM, actual: ListNodeGetResponseADM) =>
-          /* check children of new parent node */
-          // node must be in children of new parent
           val isNodeAdd = parentNode.children.exists(child => child.id == nodeIri.value && child.position == 2)
 
-          // last node of new parent must be shifted one place to right
           val isShifted = parentNode.children.exists(child =>
             child.id == "http://rdfh.ch/lists/0001/notUsedList03" && child.position == 3,
           )
 
-          /* check old parent node */
-          // node must not be in children of old parent
           val oldParentChildren = actual.node.children
           val isNodeUpdated     = oldParentChildren.exists(child => child.id == nodeIri.value)
 
-          // nodes of old siblings must be shifted to the left.
           val lastNode = oldParentChildren.last
 
           assertTrue(
@@ -494,14 +532,10 @@ class ListsResponderSpec extends E2EZSpec {
           .flatMap(expectType[ListNodeGetResponseADM])
 
         (parentNode <*> actual).map { (parentNode: ListNodeADM, actual: ListNodeGetResponseADM) =>
-          /* check children of new parent node */
           val childrenOfNewParent = parentNode.children
-          // node must be in children of new parent
-          val isNodeAdd = childrenOfNewParent.exists(child => child.id == nodeIri.value && child.position == 4)
-          // last node of new parent must have remained in its current position
-          val isShifted = childrenOfNewParent
+          val isNodeAdd           = childrenOfNewParent.exists(child => child.id == nodeIri.value && child.position == 4)
+          val isShifted           = childrenOfNewParent
             .exists(child => child.id == "http://rdfh.ch/lists/0001/notUsedList03" && child.position == 3)
-          // node must not be in children of old parent
           val oldParentChildren = actual.node.children
           val isNodeUpdated     = oldParentChildren.exists(child => child.id == nodeIri.value)
           assertTrue(
@@ -657,13 +691,13 @@ class ListsResponderSpec extends E2EZSpec {
         withGrant(rootUser, imagesProjectIri)(_.deleteListItemRequestADM(nodeIri, _, UUID.randomUUID)).exit
           .map(assert(_)(refusedOutsideGrant(nodeIri, imagesProjectIri)))
       },
-      test("not move a node under a parent node of another project") {
+      test("not move a node of another project") {
         val nodeIri        = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList03")
-        val imagesNodeIri  = ListIri.unsafeFrom("http://rdfh.ch/lists/00FF/526f26ed04")
-        val positionChange = ListChangePositionRequest(Position.unsafeFrom(0), imagesNodeIri)
-        withGrant(anythingAdminUser, anythingProjectIri)(
+        val parentIri      = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/notUsedList01")
+        val positionChange = ListChangePositionRequest(Position.unsafeFrom(0), parentIri)
+        withGrant(rootUser, imagesProjectIri)(
           _.nodePositionChangeRequest(nodeIri, positionChange, _, UUID.randomUUID),
-        ).exit.map(assert(_)(refusedOutsideGrant(imagesNodeIri, anythingProjectIri)))
+        ).exit.map(assert(_)(refusedOutsideGrant(nodeIri, imagesProjectIri)))
       },
     ),
     suite("used to delete list items")(
@@ -674,19 +708,18 @@ class ListsResponderSpec extends E2EZSpec {
         ).exit.map(
           assert(_)(
             E2EZSpec.failsWithMessageEqualTo[BadRequestException](
-              s"Node $nodeInUseIri cannot be deleted, because it is in use.",
+              s"Node $nodeInUseIri cannot be deleted, because it or a node below it is in use.",
             ),
           ),
         )
       },
       test("not delete a node that has a child which is used (node itself not in use, but its child is)") {
-        val nodeIri   = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/treeList03")
-        val usedChild = "http://rdfh.ch/lists/0001/treeList10"
+        val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/treeList03")
         withGrant(anythingAdminUser, anythingProjectIri)(_.deleteListItemRequestADM(nodeIri, _, UUID.randomUUID)).exit
           .map(
             assert(_)(
               E2EZSpec.failsWithMessageEqualTo[BadRequestException](
-                s"Node ${nodeIri.value} cannot be deleted, because its child $usedChild is in use.",
+                s"Node ${nodeIri.value} cannot be deleted, because it or a node below it is in use.",
               ),
             ),
           )
@@ -700,7 +733,7 @@ class ListsResponderSpec extends E2EZSpec {
         ).exit.map(
           assert(_)(
             E2EZSpec.failsWithMessageEqualTo[BadRequestException](
-              s"Node ${nodeInUseInOntologyIri.value} cannot be deleted, because it is in use.",
+              s"Node ${nodeInUseInOntologyIri.value} cannot be deleted, because it or a node below it is in use.",
             ),
           ),
         )

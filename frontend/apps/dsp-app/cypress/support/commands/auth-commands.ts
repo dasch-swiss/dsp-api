@@ -32,7 +32,7 @@ Cypress.Commands.add('resetDatabase', () =>
     body: [
       {
         path: 'test_data/project_data/anything-data.ttl',
-        name: 'http://www.knora.org/ontology/0001/anything',
+        name: 'http://www.knora.org/data/0001/anything',
       },
     ],
   })
@@ -89,8 +89,9 @@ Cypress.Commands.add('loginAdmin', () => {
   } else {
     // Try different admin accounts based on environment
     const baseUrl = Cypress.config('baseUrl');
-    const isRemote = baseUrl && (baseUrl.includes('dasch.swiss') || baseUrl.includes('stage') || baseUrl.includes('dev-'));
-    
+    const isRemote =
+      baseUrl && (baseUrl.includes('dasch.swiss') || baseUrl.includes('stage') || baseUrl.includes('dev-'));
+
     cy.readFile('cypress/fixtures/user_profiles.json').then((users: UserProfiles) => {
       if (isRemote) {
         // Try system admin first for remote environments

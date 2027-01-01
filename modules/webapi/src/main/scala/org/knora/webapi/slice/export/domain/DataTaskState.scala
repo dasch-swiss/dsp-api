@@ -17,7 +17,6 @@ final case class StateFailedError(t: CurrentDataTask)
 final case class StateCompletedError(t: CurrentDataTask)
 
 /**
- * Manages the state of a single data task (e.g. export or import) .
  * The state is stored in a Ref, which allows for atomic updates and thread safety.
  * Only one task can exist at a time for an instance of [[DataTaskState]], and the state transitions are managed through the provided methods.
  *
@@ -30,7 +29,6 @@ final class DataTaskState(ref: Ref[Option[CurrentDataTask]], persistence: DataTa
   /**
    * @param projectIri the [[ProjectIri]] for which the task is being created
    * @param createdBy the user or service creating the task
-   * @param onBehalfOf the project user imported data is attributed to; `None` for exports and migration imports
    * @return An IO that fails with [[StatesExistError]] if a task already exists.
    *         An IO that succeeds with [[CurrentDataTask]] when created successfully.
    */
@@ -116,8 +114,8 @@ final class DataTaskState(ref: Ref[Option[CurrentDataTask]], persistence: DataTa
    *         An IO that succeeds with the new state [[CurrentDataTask]].
    */
   def complete(taskId: DataTaskId): IO[Option[StateFailedError], CurrentDataTask] =
-    self
-      .atomicFindAndUpdate(taskId, _.complete().map(Some(_)))
+    Clock.instant
+      .flatMap(now => self.atomicFindAndUpdate(taskId, _.complete(now).map(Some(_))))
       .someOrFail(None)
       .tap(task => persistence.onChanged(task))
 
@@ -130,8 +128,8 @@ final class DataTaskState(ref: Ref[Option[CurrentDataTask]], persistence: DataTa
    *         An IO that succeeds with the new state [[CurrentDataTask]].
    */
   def fail(taskId: DataTaskId, errorMessage: String): IO[Option[StateCompletedError], CurrentDataTask] =
-    self
-      .atomicFindAndUpdate(taskId, _.fail(errorMessage).map(Some(_)))
+    Clock.instant
+      .flatMap(now => self.atomicFindAndUpdate(taskId, _.fail(now, errorMessage).map(Some(_))))
       .someOrFail(None)
       .tap(task => persistence.onChanged(task))
 

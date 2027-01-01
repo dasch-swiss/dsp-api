@@ -740,6 +740,16 @@ runfiles symlinks into the execroot's output tree, where a missing dependency's 
 absent as long as nothing copies them there; remote execution, whose inputs are the declared
 ones only, holds without that condition.
 
+## Jest's compiled packages
+
+Angular npm packages ship partially compiled. Loaded as they are, Angular finishes the compilation at
+import, and Jest imports them anew for every spec file.
+`//frontend/tools/jest:compiled_packages` links them once, converts them to CommonJS and names each
+result after the hash of its source file; the Jest transformer (`tools/jest/package-transformer.js`)
+takes a file from there. A partially compiled file it does not find there fails the test under Bazel,
+because the compilation at import would come back unnoticed: add a new Angular package to the list in
+`tools/jest/BUILD.bazel`. Outside Bazel the compiled packages do not exist, so Jest works but is slower.
+
 ## Vendored packages
 
 `vendor/ckeditor5-custom-build-2.1.5.tgz` is `npm pack --ignore-scripts` of the `v2.1.5` tag

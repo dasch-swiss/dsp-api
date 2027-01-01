@@ -12,12 +12,13 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class DescriptionValuesContractInMemorySpec extends ZIOSpecDefault {
 
-  private given StringFormatter = StringFormatter.getInitializedTestInstance
+  private given StringFormatter = TestStringFormatter.instance
 
   private val shortcode = Shortcode.unsafeFrom("0001")
 

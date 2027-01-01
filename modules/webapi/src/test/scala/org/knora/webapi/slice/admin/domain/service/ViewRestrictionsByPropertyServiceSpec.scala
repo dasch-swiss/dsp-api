@@ -12,6 +12,7 @@ import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.service.ViewRestrictionsTestFixtures.*
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsByPropertyRepo
 import org.knora.webapi.slice.admin.repo.ViewRestrictionsRepo
@@ -81,7 +82,7 @@ class ViewRestrictionsByPropertyServiceSpec extends ZIOSpecDefault {
     serviceLayers,
     ViewRestrictionsRowCache.layer,
     ViewRestrictionsRepo.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     TriplestoreServiceInMemory.layer,
   )
 

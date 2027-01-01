@@ -29,6 +29,7 @@ class UsersMessagesADMSpec extends ZIOSpecDefault {
   private val groups      = SharedTestDataADM.rootUser.groups
   private val projects    = SharedTestDataADM.rootUser.projects
   private val permissions = SharedTestDataADM.rootUser.permissions
+  private val systemAdmin = SharedTestDataADM.rootUser.systemAdmin
 
   val spec: Spec[Any, Nothing] = suite("The UserADM case class")(
     test("return a RESTRICTED UserADM when requested") {
@@ -44,6 +45,7 @@ class UsersMessagesADMSpec extends ZIOSpecDefault {
         groups = groups,
         projects = projects,
         permissions = permissions,
+        systemAdmin = systemAdmin,
       )
       val rootUserRestricted = User(
         id = id,
@@ -57,6 +59,7 @@ class UsersMessagesADMSpec extends ZIOSpecDefault {
         groups = groups,
         projects = projects,
         permissions = permissions.ofType(PermissionProfileType.Restricted),
+        systemAdmin = systemAdmin,
       )
 
       assertTrue(rootUser.ofType(UserInformationType.Restricted) == rootUserRestricted)

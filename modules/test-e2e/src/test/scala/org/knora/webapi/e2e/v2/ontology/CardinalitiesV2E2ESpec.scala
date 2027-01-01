@@ -136,7 +136,13 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
       .map(getLastModificationDate)
   }
 
-  private def createProperty(ontologyIri: OntologyIri, propertyName: String, lastModificationDate: String) = {
+  private def createProperty(
+    ontologyIri: OntologyIri,
+    propertyName: String,
+    lastModificationDate: String,
+    superProperty: String = "knora-api:hasValue",
+    objectType: String = "knora-api:IntValue",
+  ) = {
     val payload =
       s"""|{
           |  "@id" : "$ontologyIri",
@@ -150,14 +156,14 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
           |      "@id" : "$ontologyName:$propertyName",
           |      "@type" : "owl:ObjectProperty",
           |      "knora-api:objectType" : {
-          |        "@id" : "knora-api:IntValue"
+          |        "@id" : "$objectType"
           |      },
           |      "rdfs:label" : {
           |        "@language" : "en",
           |        "@value" : "property $propertyName"
           |      },
           |      "rdfs:subPropertyOf" : {
-          |        "@id" : "knora-api:hasValue"
+          |        "@id" : "$superProperty"
           |      }
           |    }
           |  ],
@@ -219,6 +225,109 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
       .flatMap(_.assert200)
       .mapAttempt(JsonLDUtil.parseJsonLD)
       .map(getLastModificationDate)
+  }
+
+  private def cardinalitiesOfClass(
+    ontologyIri: OntologyIri,
+    className: String,
+    propertyNames: List[String],
+    lastModificationDate: String,
+  ) = {
+    val restrictions = propertyNames.map { propertyName =>
+      s"""|{
+          |  "@type": "owl:Restriction",
+          |  "owl:maxCardinality": 1,
+          |  "owl:onProperty": { "@id" : "$ontologyName:$propertyName" }
+          |}""".stripMargin
+    }
+    s"""|{
+        |  "@id" : "$ontologyIri",
+        |  "@type" : "owl:Ontology",
+        |  "knora-api:lastModificationDate" : {
+        |    "@type" : "xsd:dateTimeStamp",
+        |    "@value" : "$lastModificationDate"
+        |  },
+        |  "@graph" : [
+        |    {
+        |      "@id" : "$ontologyName:$className",
+        |      "@type" : "owl:Class",
+        |      "rdfs:subClassOf" : [ ${restrictions.mkString(",")} ]
+        |    }
+        |  ],
+        |  "@context" : {
+        |    "$ontologyName" : "$ontologyIri#",
+        |    "knora-api" : "http://api.knora.org/ontology/knora-api/v2#",
+        |    "owl" : "http://www.w3.org/2002/07/owl#",
+        |    "rdfs" : "http://www.w3.org/2000/01/rdf-schema#",
+        |    "xsd" : "http://www.w3.org/2001/XMLSchema#"
+        |  }
+        |}
+        |""".stripMargin
+  }
+
+  private def putCardinalities(
+    ontologyIri: OntologyIri,
+    className: String,
+    propertyNames: List[String],
+    lastModificationDate: String,
+  ) = TestApiClient.putJsonLd(
+    uri"/v2/ontologies/cardinalities",
+    cardinalitiesOfClass(ontologyIri, className, propertyNames, lastModificationDate),
+    rootUser,
+  )
+
+  private def replaceCardinalities(
+    ontologyIri: OntologyIri,
+    className: String,
+    propertyNames: List[String],
+    lastModificationDate: String,
+  ) = putCardinalities(ontologyIri, className, propertyNames, lastModificationDate)
+    .flatMap(_.assert200)
+    .mapAttempt(JsonLDUtil.parseJsonLD)
+    .map(getLastModificationDate)
+
+  private def deleteCardinality(
+    ontologyIri: OntologyIri,
+    className: String,
+    propertyName: String,
+    lastModificationDate: String,
+  ) = TestApiClient
+    .patchJsonLdDocument(
+      uri"/v2/ontologies/cardinalities",
+      cardinalitiesOfClass(ontologyIri, className, List(propertyName), lastModificationDate),
+      rootUser,
+    )
+
+  private def createResource(
+    projectIri: ProjectIri,
+    ontologyIri: OntologyIri,
+    className: String,
+    linkTo: Option[(String, String)] = None,
+  ) = {
+    val link = linkTo.map { case (propertyName, targetIri) =>
+      s"""|"$ontologyName:${propertyName}Value" : {
+          |  "@type" : "knora-api:LinkValue",
+          |  "knora-api:linkValueHasTargetIri" : { "@id" : "$targetIri" }
+          |},""".stripMargin
+    }
+    val payload =
+      s"""|{
+          |  "@type" : "$ontologyName:$className",
+          |  "rdfs:label": "Instance of $className",
+          |  "knora-api:attachedToProject" : { "@id" : "$projectIri" },
+          |  ${link.getOrElse("")}
+          |  "@context" : {
+          |    "$ontologyName" : "$ontologyIri#",
+          |    "knora-api" : "http://api.knora.org/ontology/knora-api/v2#",
+          |    "rdfs" : "http://www.w3.org/2000/01/rdf-schema#"
+          |  }
+          |}
+          |""".stripMargin
+    TestApiClient
+      .postJsonLd(uri"/v2/resources", payload, rootUser)
+      .flatMap(_.assert200)
+      .mapAttempt(JsonLDUtil.parseJsonLD)
+      .flatMap(doc => ZIO.fromEither(doc.body.getRequiredString(JsonLDKeywords.ID)).mapError(new AssertionError(_)))
   }
 
   private def createValue(
@@ -340,5 +449,89 @@ class CardinalitiesV2E2ESpec extends E2EZSpec {
         status <- createValue(projectIri, ontologyIri, subClassName, List(subClassProperty1, subClassProperty2))
       } yield assertTrue(status == StatusCode.BadRequest)
     },
+    suite("replacing the cardinalities of a class")(
+      test("is refused when it leaves out a property that a resource of the class uses, as the single removal is") {
+        for {
+          created                       <- createTestOntologyInNewProject("test5", "4445")
+          (projectIri, ontologyIri, lmd) = created
+          used                           = superClassProperty1
+          unused                         = superClassProperty2
+          lmd                           <- replaceCardinalities(ontologyIri, superClassName, List(used, unused), lmd)
+          created                       <- createValue(projectIri, ontologyIri, superClassName, List(used))
+          single                        <- deleteCardinality(ontologyIri, superClassName, used, lmd)
+          replaced                      <- putCardinalities(ontologyIri, superClassName, List(unused), lmd)
+          emptied                       <- putCardinalities(ontologyIri, superClassName, List.empty, lmd)
+          createdAgain                  <- createValue(projectIri, ontologyIri, superClassName, List(used, unused))
+        } yield assertTrue(
+          created == StatusCode.Ok,
+          single.code == StatusCode.BadRequest,
+          replaced.code == StatusCode.BadRequest,
+          replaced.body.merge.contains(s"$ontologyIri#$used"),
+          !replaced.body.merge.contains(s"$ontologyIri#$unused"),
+          emptied.code == StatusCode.BadRequest,
+          createdAgain == StatusCode.Ok,
+        )
+      },
+      test("is refused when only a resource of a subclass uses the property that is left out") {
+        for {
+          created                       <- createTestOntologyInNewProject("test6", "4446")
+          (projectIri, ontologyIri, lmd) = created
+          lmd                           <- replaceCardinalities(ontologyIri, superClassName, List(superClassProperty1), lmd)
+          created                       <- createValue(projectIri, ontologyIri, subClassName, List(superClassProperty1))
+          replaced                      <- putCardinalities(ontologyIri, superClassName, List(superClassProperty2), lmd)
+        } yield assertTrue(created == StatusCode.Ok, replaced.code == StatusCode.BadRequest)
+      },
+      test("succeeds when it leaves out a property that no resource uses") {
+        for {
+          created                       <- createTestOntologyInNewProject("test7", "4447")
+          (projectIri, ontologyIri, lmd) = created
+          used                           = superClassProperty1
+          unused                         = superClassProperty2
+          lmd                           <- replaceCardinalities(ontologyIri, superClassName, List(used, unused), lmd)
+          created                       <- createValue(projectIri, ontologyIri, superClassName, List(used))
+          replaced                      <- putCardinalities(ontologyIri, superClassName, List(used), lmd)
+        } yield assertTrue(created == StatusCode.Ok, replaced.code == StatusCode.Ok)
+      },
+      test("succeeds when the class still inherits the property that is left out") {
+        for {
+          created                       <- createTestOntologyInNewProject("test8", "4448")
+          (projectIri, ontologyIri, lmd) = created
+          lmd                           <- replaceCardinalities(ontologyIri, superClassName, List(superClassProperty1), lmd)
+          lmd                           <- replaceCardinalities(ontologyIri, subClassName, List(superClassProperty1), lmd)
+          created                       <- createValue(projectIri, ontologyIri, subClassName, List(superClassProperty1))
+          replaced                      <- putCardinalities(ontologyIri, subClassName, List(subClassProperty1), lmd)
+          createdAgain                  <- createValue(projectIri, ontologyIri, subClassName, List(superClassProperty1))
+        } yield assertTrue(
+          created == StatusCode.Ok,
+          replaced.code == StatusCode.Ok,
+          createdAgain == StatusCode.Ok,
+        )
+      },
+      test(
+        "handles a link property like any other: refused when it is used, else removed with its link value property",
+      ) {
+        for {
+          created                       <- createTestOntologyInNewProject("test9", "4449")
+          (projectIri, ontologyIri, lmd) = created
+          target                         = s"$ontologyName:$superClassName"
+          used                           = "usedLink"
+          unused                         = "unusedLink"
+          lmd                           <- createProperty(ontologyIri, used, lmd, "knora-api:hasLinkTo", target)
+          lmd                           <- createProperty(ontologyIri, unused, lmd, "knora-api:hasLinkTo", target)
+          lmd                           <- replaceCardinalities(ontologyIri, subClassName, List(used, unused), lmd)
+          targetIri                     <- createResource(projectIri, ontologyIri, superClassName)
+          _                             <- createResource(projectIri, ontologyIri, subClassName, Some(used -> targetIri))
+          refused                       <- putCardinalities(ontologyIri, subClassName, List(unused), lmd)
+          replaced                      <- putCardinalities(ontologyIri, subClassName, List(used), lmd)
+        } yield assertTrue(
+          refused.code == StatusCode.BadRequest,
+          refused.body.merge.contains(s"$ontologyIri#$used"),
+          !refused.body.merge.contains(s"$ontologyIri#${used}Value"),
+          replaced.code == StatusCode.Ok,
+          replaced.body.merge.contains(s"$ontologyName:${used}Value"),
+          !replaced.body.merge.contains(unused),
+        )
+      },
+    ),
   )
 }

@@ -10,7 +10,7 @@ import zio.*
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.KnoraSystemInstances
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.api.v2.IriDto
@@ -28,7 +28,7 @@ class ResourcesRestServiceSpec extends ZIOSpecDefault {
       auth = null,
       resourcesService = null,
       searchService = probe.searchResponder,
-      iriConverter = IriConverter(StringFormatter.getInitializedTestInstance),
+      iriConverter = IriConverter(TestStringFormatter.instance),
       requestParser = null,
       renderer = probe.renderer,
       readResources = probe.readResources,

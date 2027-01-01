@@ -16,8 +16,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.IRI
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.config.AppConfig
-import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.responders.IriService
 import org.knora.webapi.slice.admin.domain.model.User
@@ -32,7 +31,6 @@ import org.knora.webapi.slice.admin.repo.service.KnoraGroupRepoInMemory
 import org.knora.webapi.slice.admin.repo.service.KnoraUserRepoLive
 import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityService
 import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityServiceSpec.StubCardinalitiesService
-import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityServiceSpec.StubCardinalitiesService.replaceSuccess
 import org.knora.webapi.slice.api.v2.ontologies.RestCardinalityServiceSpec.StubCardinalitiesService.setSuccess
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
@@ -45,9 +43,7 @@ import org.knora.webapi.slice.ontology.domain.OntologyCacheDataBuilder
 import org.knora.webapi.slice.ontology.domain.ReadOntologyV2Builder
 import org.knora.webapi.slice.ontology.domain.model.Cardinality
 import org.knora.webapi.slice.ontology.domain.service.CardinalityService
-import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult
 import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.*
-import org.knora.webapi.slice.ontology.domain.service.ChangeCardinalityCheckResult.CanReplaceCardinalityCheckResult.IsInUseCheckFailure
 import org.knora.webapi.slice.ontology.repo.service.OntologyCacheFake
 import org.knora.webapi.slice.ontology.repo.service.OntologyRepoLive
 import org.knora.webapi.slice.resourceinfo.domain.IriTestConstants
@@ -177,7 +173,7 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
           for {
             exit <- ZIO
                       .serviceWithZIO[RestCardinalityService](
-                        _.canReplaceCardinality(classIri, TestCandidates.of(normalUser)),
+                        _.canSetCardinality(classIri, propertyIri, "1", TestCandidates.of(normalUser)),
                       )
                       .exit
           } yield assert(exit)(failsWithA[ForbiddenException])
@@ -186,41 +182,15 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
           for {
             exit <- ZIO
                       .serviceWithZIO[RestCardinalityService](
-                        _.canReplaceCardinality(
+                        _.canSetCardinality(
                           "http://www.knora.org/ontology/knora-base#Resource",
+                          propertyIri,
+                          "1",
                           TestCandidates.of(userWithAccess),
                         ),
                       )
                       .exit
           } yield assert(exit)(failsWithA[BadRequestException])
-        },
-      ),
-      suite("canReplaceCardinality")(
-        test("should render a success Response") {
-          for {
-            _        <- StubCardinalitiesService.setReplaceResponseSuccess()
-            response <- ZIO.serviceWithZIO[RestCardinalityService](
-                          _.canReplaceCardinality(classIri, TestCandidates.of(userWithAccess)),
-                        )
-          } yield assertTrue(response.canDo.value)
-        },
-        test("should render a fail Response with correct reason") {
-          for {
-            _        <- StubCardinalitiesService.setReplaceResponseFailure(IsInUseCheckFailure)
-            response <- ZIO.serviceWithZIO[RestCardinalityService](
-                          _.canReplaceCardinality(classIri, TestCandidates.of(userWithAccess)),
-                        )
-            responseJson <- renderResponseJson(response)
-          } yield assertTrue(
-            responseJson ==
-              """
-                |{
-                |  "knora-api:canDo": false,
-                |  "knora-api:cannotDoReason": "Cardinality is in use.",
-                |  "@context": { "knora-api": "http://api.knora.org/ontology/knora-api/v2#"}
-                |}
-                |""".asJson,
-          )
         },
       ),
     ) @@ TestAspect.before(saveProject)).provide(
@@ -237,7 +207,7 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
       KnoraUserService.layer,
       LicenseRepo.layer,
       PasswordService.layer,
-      StringFormatter.test,
+      TestStringFormatter.layer,
       FusekiAvailability.layer,
       TriplestoreServiceLive.layer,
       OtelSetup.stdOut,
@@ -251,7 +221,6 @@ class RestCardinalityServiceSpec extends ZIOSpecDefault {
 object RestCardinalityServiceSpec {
   final class StubCardinalitiesService(
     setResponse: Ref[Either[List[CanSetCardinalityCheckResult.Failure], CanSetCardinalityCheckResult.Success.type]],
-    replaceResponse: Ref[CanReplaceCardinalityCheckResult.CanReplaceCardinalityCheckResult],
   ) extends CardinalityService {
 
     def setSetResponseFailure(response: List[CanSetCardinalityCheckResult.Failure]): UIO[Unit] =
@@ -264,14 +233,6 @@ object RestCardinalityServiceSpec {
       newCardinality: Cardinality,
     ): Task[Either[List[CanSetCardinalityCheckResult.Failure], CanSetCardinalityCheckResult.Success.type]] =
       setResponse.get
-
-    def setReplaceFailure(response: CanReplaceCardinalityCheckResult.Failure): UIO[Unit] =
-      replaceResponse.set(response)
-
-    def setReplaceResponseSuccess(): UIO[Unit] = replaceResponse.set(replaceSuccess)
-    override def canReplaceCardinality(
-      classIri: SmartIri,
-    ): Task[CanReplaceCardinalityCheckResult.CanReplaceCardinalityCheckResult] = replaceResponse.get
   }
   object StubCardinalitiesService {
     def setSetResponseSuccess(): ZIO[StubCardinalitiesService, Nothing, Unit] =
@@ -280,13 +241,6 @@ object RestCardinalityServiceSpec {
       failure: List[CanSetCardinalityCheckResult.Failure],
     ): ZIO[StubCardinalitiesService, Nothing, Unit] =
       ZIO.serviceWithZIO[StubCardinalitiesService](_.setSetResponseFailure(failure))
-    def setReplaceResponseSuccess(): ZIO[StubCardinalitiesService, Nothing, Unit] =
-      ZIO.serviceWithZIO[StubCardinalitiesService](_.setReplaceResponseSuccess())
-    def setReplaceResponseFailure(
-      failure: ChangeCardinalityCheckResult.CanReplaceCardinalityCheckResult.Failure,
-    ): ZIO[StubCardinalitiesService, Nothing, Unit] =
-      ZIO.serviceWithZIO[StubCardinalitiesService](_.setReplaceFailure(failure))
-    private val replaceSuccess                  = CanReplaceCardinalityCheckResult.Success
     private val setSuccess                      = Right(CanSetCardinalityCheckResult.Success)
     val layer: ULayer[StubCardinalitiesService] = ZLayer.fromZIO {
       for {
@@ -294,8 +248,7 @@ object RestCardinalityServiceSpec {
           Ref.make[Either[List[CanSetCardinalityCheckResult.Failure], CanSetCardinalityCheckResult.Success.type]](
             setSuccess,
           )
-        refRepl <- Ref.make[CanReplaceCardinalityCheckResult.CanReplaceCardinalityCheckResult](replaceSuccess)
-      } yield StubCardinalitiesService(refSet, refRepl)
+      } yield StubCardinalitiesService(refSet)
     }
   }
 }

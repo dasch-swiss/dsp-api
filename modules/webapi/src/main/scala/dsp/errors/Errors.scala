@@ -93,8 +93,6 @@ object BadRequestException {
   def apply(e: UserServiceError): BadRequestException          = BadRequestException(e.message)
   def invalidQueryParamValue(key: String): BadRequestException =
     BadRequestException(s"Invalid value for query parameter '$key'")
-  def missingQueryParamValue(key: String): BadRequestException =
-    BadRequestException(s"Missing query parameter '$key'")
 
   implicit val codec: JsonCodec[BadRequestException] = DeriveJsonCodec.gen[BadRequestException]
 }
@@ -321,7 +319,7 @@ case class MissingLastModificationDateOntologyException(message: String, cause: 
  *
  * @param message a description of the error.
  */
-case class ApplicationLockException(message: String) extends InternalServerException(message)
+case class ApplicationLockException(message: String, requestSentWrite: Boolean) extends InternalServerException(message)
 
 /**
  * Indicates that an error occurred during the generation of SPARQL query code.
@@ -329,13 +327,6 @@ case class ApplicationLockException(message: String) extends InternalServerExcep
  * @param message a description of the error.
  */
 case class SparqlGenerationException(message: String) extends InternalServerException(message)
-
-/**
- * Indicates that an error occurred when trying to write a file to the disk.
- *
- * @param message a description of the error.
- */
-case class FileWriteException(message: String) extends InternalServerException(message)
 
 /**
  * Indicates that a request attempted to use a feature that has not yet been implemented.

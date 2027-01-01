@@ -6,9 +6,11 @@
 package org.knora.webapi.slice.ingest
 
 import swiss.dasch.api.*
+import swiss.dasch.config.Configuration
 import swiss.dasch.config.Configuration.ExecutorConfig
 import swiss.dasch.config.Configuration.Features
 import swiss.dasch.config.Configuration.IngestConfig
+import swiss.dasch.config.Configuration.IngestConfigs
 import swiss.dasch.config.Configuration.JwtConfig
 import swiss.dasch.config.Configuration.SipiConfig
 import swiss.dasch.config.Configuration.StorageConfig
@@ -16,6 +18,7 @@ import swiss.dasch.domain.*
 import swiss.dasch.infrastructure.*
 import zio.*
 import zio.metrics.connectors.prometheus.PrometheusPublisher
+import zio.nio.file.Files
 
 import java.time.Instant
 
@@ -47,6 +50,7 @@ object IngestModule {
   private type Services =
     // format: off
     AssetInfoService &
+    AssetPlacementService &
     AuthorizationHandler &
     BulkIngestService &
     Features &
@@ -64,19 +68,29 @@ object IngestModule {
 
   final class Internals private[IngestModule] (private[IngestModule] val services: ZEnvironment[Services]) {
 
-    /** See [[StorageService.deleteLeftoverTempFolders]]; call it before the server installs its routes. */
-    def deleteLeftoverTempFolders(startedAt: Instant): UIO[Unit] =
-      services.get[StorageService].deleteLeftoverTempFolders(startedAt)
+    def deleteLeftovers(startedAt: Instant): UIO[Unit] =
+      services.get[StorageService].deleteLeftoverTempFolders(startedAt) *>
+        services.get[AssetPlacementService].deleteLeftoverStagingFolders
   }
 
-  def deleteLeftoverTempFolders(startedAt: Instant): URIO[Internals, Unit] =
-    ZIO.serviceWithZIO[Internals](_.deleteLeftoverTempFolders(startedAt))
+  def deleteLeftovers(startedAt: Instant): URIO[Internals, Unit] =
+    ZIO.serviceWithZIO[Internals](_.deleteLeftovers(startedAt))
+
+  val configLayer: URLayer[AppConfig, IngestConfigs] =
+    ZLayer.service[AppConfig].flatMap { config =>
+      val ingestPath = config.get.storage.ingestPath
+      Configuration
+        .layer(defaultTempDir = ingestPath.toString)
+        .tap(c => Files.createDirectories(ingestPath).when(c.get[StorageConfig].tempPath == ingestPath))
+        .orDie
+    }
 
   private val jwtConfig: URLayer[AppConfig, JwtConfig] =
     ZLayer.fromFunction((c: AppConfig) => JwtConfig(c.jwt.secret, c.dspIngest.audience, c.jwt.issuerAsString()))
 
   private val services: URLayer[Dependencies, Services] = ZLayer.makeSome[Dependencies, Services](
     AssetInfoServiceLive.layer,
+    AssetPlacementService.layer,
     AuthServiceLive.layer,
     AuthorizationHandlerLive.layer.mapError(e => Exception(s"$e")).orDie,
     BaseEndpoints.layer,

@@ -13,11 +13,12 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GetGraphDataQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val testStartNodeIri   = "http://rdfh.ch/0001/start"
   private val testExcludePropIri = "http://www.knora.org/ontology/0001/anything#hasOtherThing".toSmartIri

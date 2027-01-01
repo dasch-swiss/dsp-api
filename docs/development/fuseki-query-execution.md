@@ -22,6 +22,44 @@ Gravsearch tier. The fulltext breadth probe
 (DEV-6864) reuses the Search timeout value under a distinct `SearchProbe` tier so its samples stay out of
 the Search-tier metric.
 
+## Writes: one at a time, with a queue in front
+
+TDB2 allows many readers but only **one writer at a time**. A second update waits inside Fuseki for the first, holding
+its HTTP connection, and Fuseki's `timeout` parameter does not apply to updates: an update that has arrived runs to its
+end, also when the client has closed the connection. A client-side timeout therefore says nothing about whether the
+update was applied.
+
+So the API waits in front of Fuseki instead of inside it. `TriplestoreWriteQueue` sends one write at a time, in order of
+arrival; reads do not pass through it. It has two limits:
+
+| Write                              | Waits for its turn                        | Waits for the answer once sent      |
+|------------------------------------|-------------------------------------------|-------------------------------------|
+| Update                             | `write-queue-timeout` (20 s)              | `write-timeout` (40 s)              |
+| Update on the Maintenance tier     | 1 h                                       | `maintenance-timeout` (120 s)       |
+| Upload, data-file insert           | 1 h                                       | 1 h                                 |
+| Compaction                         | 1 h                                       | no limit                            |
+
+- **Its turn does not come in time:** the write is withdrawn and never sent (`TriplestoreWriteNotSentException`, `503`).
+- **No answer in time:** the caller gets "outcome unknown" (`TriplestoreWriteOutcomeUnknownException`, `504`). The write
+  keeps its slot until Fuseki has answered, since Fuseki is still busy with it; the next write waits for that. The HTTP
+  read timeout of a write is longer than any of these limits, so that the slot is not freed too early. How the write
+  ended is logged.
+- **The caller is interrupted:** a waiting write is withdrawn, a sent one keeps its slot.
+- **What must wait for the write** (releasing the request's IRI locks, evicting an entity from its cache, refreshing the
+  ontology cache) goes through `RequestWrites.onceWritten`: it runs at once, or when the running write of the request
+  ends. These actions run in the order in which they were handed over, and before the slot is free. Work that
+  outlives its request, such as the compaction after a project erase, starts with `RequestWrites.forkDetached`, or the
+  request's locks would wait for it.
+- **A write to an ontology graph** goes through `OntologyCache.refreshAfter`, which refreshes the cache after the write.
+  If the outcome is unknown, it refreshes once the write is done. A change to an ontology, a cardinality or a mapping
+  keeps the ontology lock until then, so the next change is checked against the new state; a project erase, a migration
+  import and a reset of the triplestore do not take that lock. A late refresh that fails, or takes longer than 2 minutes,
+  is logged and given up; the cache then keeps the old state until the next refresh.
+- **A compaction** holds the slot until Fuseki reports it finished. A failed status check is repeated; the
+  compaction counts as failed when Fuseki no longer knows its task, or when every check has failed for an hour.
+
+Clients see this as described in [Service Unavailable](../03-endpoints/service-unavailable.md).
+
 ## Fact 1 — Reordering is BGP-local and heuristic
 
 TDB2 reorders triple patterns for selectivity only **within one Basic Graph Pattern**, and —

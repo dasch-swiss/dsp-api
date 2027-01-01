@@ -33,11 +33,10 @@ object Iri {
     val InternalOntologyStart = "http://www.knora.org/ontology"
   }
 
-  val KnoraAdminOntologyLabel: String     = "knora-admin"
-  val KnoraAdminOntologyIri: IRI          = KnoraInternal.InternalOntologyStart + "/" + KnoraAdminOntologyLabel
-  val KnoraAdminPrefixExpansion: IRI      = KnoraAdminOntologyIri + "#"
-  val SystemProject: IRI                  = KnoraAdminPrefixExpansion + "SystemProject"
-  val DefaultSharedOntologiesProject: IRI = KnoraAdminPrefixExpansion + "DefaultSharedOntologiesProject"
+  val KnoraAdminOntologyLabel: String = "knora-admin"
+  val KnoraAdminOntologyIri: IRI      = KnoraInternal.InternalOntologyStart + "/" + KnoraAdminOntologyLabel
+  val KnoraAdminPrefixExpansion: IRI  = KnoraAdminOntologyIri + "#"
+  val SystemProject: IRI              = KnoraAdminPrefixExpansion + "SystemProject"
 
   // Characters that are escaped in strings that will be used in SPARQL.
   private val SparqlEscapeInput = Array("\\", "\"", "'", "\t", "\n")

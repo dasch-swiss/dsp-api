@@ -14,6 +14,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.ontologymessages.ClassInfoContentV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.ReadClassInfoV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.StandoffEntityInfoGetResponseV2
@@ -23,7 +24,7 @@ import org.knora.webapi.slice.common.StandoffMappingIri
 @RunWith(classOf[DspZTestJUnitRunner])
 class StandoffTagUtilV2RootTagSpec extends ZIOSpecDefault {
 
-  private val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private given sf: StringFormatter = TestStringFormatter.instance
 
   private val rootTagIri = OntologyConstants.Standoff.StandoffRootTag
 

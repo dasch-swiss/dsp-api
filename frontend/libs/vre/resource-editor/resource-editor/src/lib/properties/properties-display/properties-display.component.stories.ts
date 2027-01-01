@@ -2,7 +2,7 @@ import { Constants, ReadResource, ResourcePropertyDefinition } from '@dasch-swis
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { DspResource, generateDspResource } from '@dasch-swiss/vre/shared/app-common';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { expect } from 'storybook/test';
 
 import { ResourceFetcherService } from '../../representation/resource-fetcher.service';
@@ -29,6 +29,7 @@ const makeResource = (): DspResource =>
 const fetcherStub = (descriptionsEnabled = false) => ({
   reload: () => {},
   descriptionsEnabled$: of(descriptionsEnabled),
+  incomingResourceGone$: NEVER,
 });
 
 const makeResourceWithDescription = (withDescription: boolean): DspResource => {

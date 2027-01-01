@@ -14,12 +14,12 @@ import java.util.UUID
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.StandoffSelection
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GetResourcePropertiesAndValuesQuerySpec extends ZIOSpecDefault {
 
-  private val sf = StringFormatter.getInitializedTestInstance
+  private val sf = TestStringFormatter.instance
 
   private def canonical(query: String): String = {
     val parsed = QueryFactory.create(query)

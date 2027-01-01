@@ -62,6 +62,52 @@ class BagItSpec extends ZIOSpecDefault {
         } yield assertTrue(bag.manifests.nonEmpty, bagRoot.toString.nonEmpty)
       }
     },
+    test("readAndValidateZip applies the given limits") {
+      ZIO.scoped {
+        for {
+          setup                  <- createTestFiles
+          (_, dirPath, outputZip) = setup
+          _                      <- BagIt.create(List(PayloadEntry.Directory("content", dirPath, Compression.Deflate)), outputZip)
+          read                    = (limits: ExtractionLimits) => ZIO.scoped(BagIt.readAndValidateZip(outputZip, limits = limits)).either
+          tooFew                 <- read(ExtractionLimits(maxEntryCount = 1))
+          tooSmall               <- read(ExtractionLimits(maxTagFileBytes = 10))
+          default                <- read(ExtractionLimits.default)
+        } yield assertTrue(
+          tooFew.left.exists(_.isInstanceOf[BagItError.ExtractionLimitExceeded]),
+          tooSmall.left.exists(_.isInstanceOf[BagItError.FileTooLarge]),
+          default.isRight,
+        )
+      }
+    },
+    test("uncompressedSize is the sum of the sizes of all files in the zip") {
+      ZIO.scoped {
+        for {
+          setup                  <- createTestFiles
+          (_, dirPath, outputZip) = setup
+          _                      <- BagIt.create(List(PayloadEntry.Directory("content", dirPath, Compression.Deflate)), outputZip)
+          size                   <- BagIt.uncompressedSize(outputZip)
+          result                 <- BagIt.readAndValidateZip(outputZip)
+          files                  <- Files.walk(result._2).filterZIO(Files.isRegularFile(_)).mapZIO(Files.size).runSum
+        } yield assertTrue(size == files, size > 0L)
+      }
+    },
+    test("a negative size and a sum beyond the largest number are errors, not a small size") {
+      assertTrue(
+        BagIt.sumOfSizes(Iterator(1L, 2L)) == Right(3L),
+        BagIt.sumOfSizes(Iterator(Long.MaxValue, 0L)) == Right(Long.MaxValue),
+        BagIt.sumOfSizes(Iterator(5L, -1L)).isLeft,
+        BagIt.sumOfSizes(Iterator(Long.MaxValue, 1L)).isLeft,
+        BagIt.sumOfSizes(Iterator(Long.MaxValue, Long.MaxValue, 5L)).isLeft,
+      )
+    },
+    test("uncompressedSize fails for a file that is not a zip") {
+      ZIO.scoped {
+        for {
+          setup  <- createTestFiles
+          result <- BagIt.uncompressedSize(setup._1).either
+        } yield assertTrue(result.isLeft)
+      }
+    },
     test("round-trip: extracted file tree matches original file tree") {
       ZIO.scoped {
         for {

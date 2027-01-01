@@ -5,6 +5,8 @@
 
 package org.knora.bagit.internal
 
+import scala.annotation.tailrec
+
 import org.knora.bagit.BagItError
 import org.knora.bagit.domain.ManifestEntry
 import org.knora.bagit.domain.PayloadPath
@@ -38,12 +40,17 @@ object ManifestParser {
   }
 
   def parseAll(lines: List[String]): Either[BagItError, List[ManifestEntry]] = {
-    val nonEmpty = lines.filter(_.trim.nonEmpty)
-    nonEmpty.foldLeft[Either[BagItError, List[ManifestEntry]]](Right(Nil)) { (acc, line) =>
-      for {
-        entries <- acc
-        entry   <- parseLine(line)
-      } yield entries :+ entry
-    }
+    @tailrec
+    def loop(rest: List[String], parsed: List[ManifestEntry]): Either[BagItError, List[ManifestEntry]] =
+      rest match {
+        case Nil                               => Right(parsed.reverse)
+        case line :: tail if line.trim.isEmpty => loop(tail, parsed)
+        case line :: tail                      =>
+          parseLine(line) match {
+            case Left(e)      => Left(e)
+            case Right(entry) => loop(tail, entry :: parsed)
+          }
+      }
+    loop(lines, Nil)
   }
 }

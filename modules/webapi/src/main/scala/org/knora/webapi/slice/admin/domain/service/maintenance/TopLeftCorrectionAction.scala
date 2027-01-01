@@ -23,6 +23,7 @@ import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.ReportAsset
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 final case class TopLeftCorrectionAction[A <: ProjectsWithBakfilesReport](
@@ -133,6 +134,7 @@ object TopLeftCorrectionAction {
                |  ?r knora-base:dimX ?oldX .
                |  ?r knora-base:dimY ?oldY .
                |}""".render,
+      SparqlTimeout.Maintenance,
     )
 
   private def projectGraph(project: KnoraProject): Iri =

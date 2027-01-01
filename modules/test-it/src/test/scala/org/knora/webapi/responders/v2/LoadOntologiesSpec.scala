@@ -356,7 +356,7 @@ class LoadOntologiesSpec extends E2EZSpec {
       assertZIO(resetRepositoryAndLoadDataIntoCache(invalidOnto).exit)(fails(anything))
     },
     test(
-      "not load a project-specific ontology containing a class with a cardinality on a property from a non-shared ontology in another project",
+      "not load a project-specific ontology containing a class with a cardinality on a property from an ontology of another project",
     ) {
       val invalidOnto = List(
         RdfDataObject(
@@ -368,7 +368,7 @@ class LoadOntologiesSpec extends E2EZSpec {
       assertZIO(resetRepositoryAndLoadDataIntoCache(invalidOnto).exit)(fails(anything))
     },
     test(
-      "not load a project-specific ontology containing a class with a base class defined in a non-shared ontology in another project",
+      "not load a project-specific ontology containing a class with a base class defined in an ontology of another project",
     ) {
       val invalidOnto = List(
         RdfDataObject(
@@ -380,7 +380,7 @@ class LoadOntologiesSpec extends E2EZSpec {
       assertZIO(resetRepositoryAndLoadDataIntoCache(invalidOnto).exit)(fails(anything))
     },
     test(
-      "not load a project-specific ontology containing a property with a base property defined in a non-shared ontology in another project",
+      "not load a project-specific ontology containing a property with a base property defined in an ontology of another project",
     ) {
       val invalidOnto = List(
         RdfDataObject(
@@ -392,7 +392,7 @@ class LoadOntologiesSpec extends E2EZSpec {
       assertZIO(resetRepositoryAndLoadDataIntoCache(invalidOnto).exit)(fails(anything))
     },
     test(
-      "not load a project-specific ontology containing a property whose subject class constraint is defined in a non-shared ontology in another project",
+      "not load a project-specific ontology containing a property whose subject class constraint is defined in an ontology of another project",
     ) {
       val invalidOnto = List(
         RdfDataObject(
@@ -403,7 +403,7 @@ class LoadOntologiesSpec extends E2EZSpec {
       assertZIO(resetRepositoryAndLoadDataIntoCache(invalidOnto).exit)(fails(anything))
     },
     test(
-      "not load a project-specific ontology containing a property whose object class constraint is defined in a non-shared ontology in another project",
+      "not load a project-specific ontology containing a property whose object class constraint is defined in an ontology of another project",
     ) {
       val invalidOnto = List(
         RdfDataObject(

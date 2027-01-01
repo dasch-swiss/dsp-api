@@ -23,6 +23,7 @@ final case class UserDto(
   groups: Seq[Group],
   projects: Seq[Project],
   permissions: PermissionsDataADM,
+  systemAdmin: Option[Boolean],
 ) {
   def userIri: UserIri = UserIri.unsafeFrom(id)
 }
@@ -42,5 +43,6 @@ object UserDto {
       user.groups,
       user.projects,
       user.permissions,
+      user.systemAdmin,
     )
 }

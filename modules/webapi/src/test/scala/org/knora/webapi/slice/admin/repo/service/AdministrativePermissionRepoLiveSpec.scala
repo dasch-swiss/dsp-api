@@ -13,7 +13,7 @@ import zio.test.*
 import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.OntologyConstants.KnoraAdmin.KnoraAdminPrefixExpansion
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.AdminConstants
 import org.knora.webapi.slice.admin.domain.model.AdministrativePermission
 import org.knora.webapi.slice.admin.domain.model.AdministrativePermissionPart
@@ -144,5 +144,5 @@ class AdministrativePermissionRepoLiveSpec extends ZIOSpecDefault {
         } yield assertTrue(exit.isSuccess, result.isEmpty)
       },
     ),
-  ).provide(AdministrativePermissionRepoLive.layer, TriplestoreServiceInMemory.emptyLayer, StringFormatter.test)
+  ).provide(AdministrativePermissionRepoLive.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer)
 }

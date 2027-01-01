@@ -17,15 +17,18 @@ import org.knora.webapi.*
 import org.knora.webapi.messages.*
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants.Rdfs
+import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.v2.responder.CanDoResponseV2
 import org.knora.webapi.messages.v2.responder.SuccessResponseV2
 import org.knora.webapi.messages.v2.responder.ontologymessages.*
 import org.knora.webapi.messages.v2.responder.ontologymessages.OwlCardinality.KnoraCardinalityInfo
 import org.knora.webapi.responders.IriLocker
 import org.knora.webapi.responders.IriService
+import org.knora.webapi.responders.admin.ListsResponder
 import org.knora.webapi.responders.v2.ontology.CardinalityHandler
 import org.knora.webapi.responders.v2.ontology.OntologyHelpers
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
+import org.knora.webapi.slice.admin.domain.model.ListProperties.ListIri
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.api.v2.ontologies.AddCardinalitiesToClassRequestV2
 import org.knora.webapi.slice.api.v2.ontologies.CanDeleteCardinalitiesFromClassRequestV2
@@ -93,6 +96,7 @@ final class OntologyResponderV2(
   cardinalityHandler: CardinalityHandler,
   cardinalityService: CardinalityService,
   iriService: IriService,
+  listsResponder: ListsResponder,
   ontologyCache: OntologyCache,
   ontologyCacheHelpers: OntologyCacheHelpers,
   ontologyTriplestoreHelpers: OntologyTriplestoreHelpers,
@@ -216,31 +220,10 @@ final class OntologyResponderV2(
                  ),
                )
 
-        // If this is a shared ontology, make sure it's in the default shared ontologies project.
-        _ <-
-          ZIO.when(
-            createOntologyRequest.isShared && grant.project.id != OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject,
-          ) {
-            val msg =
-              s"Shared ontologies must be created in project <${OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject}>"
-            ZIO.fail(BadRequestException(msg))
-          }
-
-        // If it's in the default shared ontologies project, make sure it's a shared ontology.
-        _ <-
-          ZIO.when(
-            !createOntologyRequest.isShared && grant.project.id == OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject,
-          ) {
-            val msg =
-              s"Ontologies created in project <${OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject}> must be shared"
-            ZIO.fail(BadRequestException(msg))
-          }
-
         // Create the ontology.
         result <- CreateOntologyQuery.build(
                     ontologyIri = ontologyIri,
                     projectIri = grant.project.id,
-                    isShared = createOntologyRequest.isShared,
                     ontologyLabel = createOntologyRequest.label,
                     ontologyComment = createOntologyRequest.comment,
                   )
@@ -270,7 +253,6 @@ final class OntologyResponderV2(
       ontologyIri: OntologyIri =
         OntologyIri.makeNew(
           validOntologyName,
-          createOntologyRequest.isShared,
           Some(grant.project.shortcode),
           stringFormatter,
         )
@@ -282,7 +264,7 @@ final class OntologyResponderV2(
     } yield taskResult
   }
 
-  private def save(sparql: Update) = triplestoreService.query(sparql) *> ontologyCache.refreshCache()
+  private def save(sparql: Update) = ontologyCache.refreshAfter(triplestoreService.query(sparql))
 
   /**
    * Changes ontology metadata.
@@ -410,9 +392,9 @@ final class OntologyResponderV2(
         // Check that the class's rdf:type is owl:Class.
 
         rdfType <- ZIO
-                     .fromOption(internalClassDef.getIriObject(OntologyConstants.Rdf.Type.toSmartIri))
+                     .fromOption(internalClassDef.getIriObject(SmartIris.Rdf.Type))
                      .orElseFail(BadRequestException(s"No rdf:type specified"))
-        _ <- ZIO.when(rdfType != OntologyConstants.Owl.Class.toSmartIri) {
+        _ <- ZIO.when(rdfType != SmartIris.Owl.Class) {
                ZIO.fail(BadRequestException(s"Invalid rdf:type for property: $rdfType"))
              }
 
@@ -454,7 +436,7 @@ final class OntologyResponderV2(
 
         // Check that the class is a subclass of knora-base:Resource.
         allBaseClassIris: Seq[SmartIri] = internalClassIri +: allBaseClassIrisWithoutSelf.toSeq
-        _                              <- ZIO.when(!allBaseClassIris.contains(OntologyConstants.KnoraBase.Resource.toSmartIri)) {
+        _                              <- ZIO.when(!allBaseClassIris.contains(SmartIris.KnoraBase.Resource)) {
                val msg =
                  s"Class ${createClassRequest.classInfoContent.classIri} would not be a subclass of knora-api:Resource"
                ZIO.fail(BadRequestException(msg))
@@ -470,7 +452,7 @@ final class OntologyResponderV2(
                                       .toZIO
         (internalClassDefWithLinkValueProps, _) = cardinalitiesCheckResult
 
-        // Check that the class definition doesn't refer to any non-shared ontologies in other projects.
+        // Check that the class definition doesn't refer to any ontologies of other projects.
         _ <- ZIO.attempt(
                OntologyCache.checkOntologyReferencesInClassDef(
                  cacheData,
@@ -515,9 +497,9 @@ final class OntologyResponderV2(
 
         // Check that the class's rdf:type is owl:Class.
         rdfType <- ZIO
-                     .fromOption(internalClassDef.getIriObject(OntologyConstants.Rdf.Type.toSmartIri))
+                     .fromOption(internalClassDef.getIriObject(SmartIris.Rdf.Type))
                      .orElseFail(BadRequestException(s"No rdf:type specified"))
-        _ <- ZIO.when(rdfType != OntologyConstants.Owl.Class.toSmartIri) {
+        _ <- ZIO.when(rdfType != SmartIris.Owl.Class) {
                ZIO.fail(BadRequestException(s"Invalid rdf:type for property: $rdfType"))
              }
 
@@ -639,9 +621,9 @@ final class OntologyResponderV2(
 
       // Check that the class's rdf:type is owl:Class.
       rdfType <- ZIO
-                   .fromOption(internalClassDef.getIriObject(OntologyConstants.Rdf.Type.toSmartIri))
+                   .fromOption(internalClassDef.getIriObject(SmartIris.Rdf.Type))
                    .orElseFail(BadRequestException(s"No rdf:type specified"))
-      _ <- ZIO.when(rdfType != OntologyConstants.Owl.Class.toSmartIri) {
+      _ <- ZIO.when(rdfType != SmartIris.Owl.Class) {
              ZIO.fail(BadRequestException(s"Invalid rdf:type for property: $rdfType"))
            }
 
@@ -722,7 +704,7 @@ final class OntologyResponderV2(
                                   .toZIO
       (newInternalClassDefWithLinkValueProps, _) = cardinalityCheckResult
 
-      // Check that the class definition doesn't refer to any non-shared ontologies in other projects.
+      // Check that the class definition doesn't refer to any ontologies of other projects.
       _ <- ZIO.attempt(
              OntologyCache.checkOntologyReferencesInClassDef(
                cacheData,
@@ -769,8 +751,8 @@ final class OntologyResponderV2(
   ): Task[ReadOntologyV2] = {
     val task = for {
       _          <- ensureOntologyBelongsToGrant(request.classInfoContent.resourceClassIri.ontologyIri, grant)
-      newModel   <- makeUpdatedClassModel(request)
-      validModel <- checkLastModificationDateAndCanCardinalitiesBeSet(request, newModel)
+      models     <- makeUpdatedClassModel(request)
+      validModel <- checkLastModificationDateAndCanCardinalitiesBeSet(request, models._1, models._2)
       response   <- replaceClassCardinalitiesInPersistence(request, validModel, grant.user)
     } yield response
     val classIriExternal    = request.classInfoContent.classIri
@@ -783,8 +765,10 @@ final class OntologyResponderV2(
 
   // Make an updated class definition.
   // Check that the new cardinalities are valid, and don't add any inherited cardinalities.
-  // Check that the class definition doesn't refer to any non-shared ontologies in other projects.
-  private def makeUpdatedClassModel(request: ReplaceClassCardinalitiesRequestV2): Task[ReadClassInfoV2] =
+  // Check that the class definition doesn't refer to any ontologies of other projects.
+  private def makeUpdatedClassModel(
+    request: ReplaceClassCardinalitiesRequestV2,
+  ): Task[(ClassInfoContentV2, ReadClassInfoV2)] =
     for {
       newClassInfo       <- checkRdfTypeOfClassIsClass(request.classInfoContent.toOntologySchema(InternalSchema))
       classIriExternal    = newClassInfo.classIri
@@ -817,7 +801,7 @@ final class OntologyResponderV2(
                                   .toZIO
       (newInternalClassDefWithLinkValueProps, cardinalitiesForClassWithInheritance) = cardinalityCheckResult
 
-      // Check that the class definition doesn't refer to any non-shared ontologies in other projects.
+      // Check that the class definition doesn't refer to any ontologies of other projects.
       _ <- ZIO.attempt(
              OntologyCache.checkOntologyReferencesInClassDef(
                cacheData,
@@ -836,30 +820,34 @@ final class OntologyResponderV2(
       linkProperties      = propertyIrisOfAllCardinalitiesForClass.filter(OntologyHelpers.isLinkProp(_, cacheData))
       linkValueProperties = propertyIrisOfAllCardinalitiesForClass.filter(OntologyHelpers.isLinkValueProp(_, cacheData))
       fileValueProperties = propertyIrisOfAllCardinalitiesForClass.filter(OntologyHelpers.isFileValueProp(_, cacheData))
-    } yield ReadClassInfoV2(
-      entityInfoContent = newInternalClassDefWithLinkValueProps,
-      allBaseClasses = allBaseClassIris,
-      isResourceClass = true,
-      canBeInstantiated = true,
-      inheritedCardinalities = inheritedCardinalities,
-      knoraResourceProperties = knoraResourceProperties,
-      linkProperties = linkProperties,
-      linkValueProperties = linkValueProperties,
-      fileValueProperties = fileValueProperties,
+    } yield (
+      oldClassInfo,
+      ReadClassInfoV2(
+        entityInfoContent = newInternalClassDefWithLinkValueProps,
+        allBaseClasses = allBaseClassIris,
+        isResourceClass = true,
+        canBeInstantiated = true,
+        inheritedCardinalities = inheritedCardinalities,
+        knoraResourceProperties = knoraResourceProperties,
+        linkProperties = linkProperties,
+        linkValueProperties = linkValueProperties,
+        fileValueProperties = fileValueProperties,
+      ),
     )
 
   private def checkRdfTypeOfClassIsClass(classInfo: ClassInfoContentV2): Task[ClassInfoContentV2] =
     for {
       rdfType <- ZIO
-                   .fromOption(classInfo.getIriObject(OntologyConstants.Rdf.Type.toSmartIri))
+                   .fromOption(classInfo.getIriObject(SmartIris.Rdf.Type))
                    .orElseFail(BadRequestException(s"No rdf:type specified"))
-      _ <- ZIO.when(rdfType != OntologyConstants.Owl.Class.toSmartIri) {
+      _ <- ZIO.when(rdfType != SmartIris.Owl.Class) {
              ZIO.fail(BadRequestException(s"Invalid rdf:type of property: $rdfType."))
            }
     } yield classInfo
 
   private def checkLastModificationDateAndCanCardinalitiesBeSet(
     request: ReplaceClassCardinalitiesRequestV2,
+    oldClass: ClassInfoContentV2,
     newModel: ReadClassInfoV2,
   ): Task[ReadClassInfoV2] = {
     val classIriExternal     = request.classInfoContent.classIri
@@ -869,7 +857,29 @@ final class OntologyResponderV2(
     for {
       _ <- ontologyTriplestoreHelpers.checkOntologyLastModificationDate(ontologyIri, lastModificationDate)
       _ <- checkCanCardinalitiesBeSet(newModel.entityInfoContent).mapError(f => BadRequestException(f.mkString(" ")))
+      _ <- ensureNoUsedPropertyIsLeftOut(oldClass, newModel)
     } yield newModel
+  }
+
+  private def ensureNoUsedPropertyIsLeftOut(oldClass: ClassInfoContentV2, newModel: ReadClassInfoV2): Task[Unit] = {
+    val classIri = newModel.entityInfoContent.resourceClassIri
+    for {
+      cacheData <- ontologyCache.getCacheData
+      leftOut    =
+        (oldClass.directCardinalities.keySet -- newModel.allCardinalities.keySet)
+          .filterNot(OntologyHelpers.isLinkValueProp(_, cacheData))
+      used <- ZIO.filter(leftOut.toList)(p =>
+                cardinalityHandler.isPropertyUsedInResources(classIri, PropertyIri.unsafeFrom(p)),
+              )
+      _ <- ZIO
+             .fail(
+               BadRequestException(
+                 "Property is used in data. The cardinality cannot be deleted: " +
+                   used.map(_.toOntologySchema(ApiV2Complex)).mkString(", "),
+               ),
+             )
+             .when(used.nonEmpty)
+    } yield ()
   }
 
   private def checkCanCardinalitiesBeSet(
@@ -1246,9 +1256,9 @@ final class OntologyResponderV2(
 
         // Check that the property's rdf:type is owl:ObjectProperty.
         rdfType <- ZIO
-                     .fromOption(internalPropertyDef.getIriObject(OntologyConstants.Rdf.Type.toSmartIri))
+                     .fromOption(internalPropertyDef.getIriObject(SmartIris.Rdf.Type))
                      .orElseFail(BadRequestException(s"No rdf:type specified"))
-        _ <- ZIO.when(rdfType != OntologyConstants.Owl.ObjectProperty.toSmartIri) {
+        _ <- ZIO.when(rdfType != SmartIris.Owl.ObjectProperty) {
                ZIO.fail(BadRequestException(s"Invalid rdf:type for property: $rdfType"))
              }
 
@@ -1302,10 +1312,10 @@ final class OntologyResponderV2(
 
         allKnoraSuperPropertyIris: Set[SmartIri] = allKnoraSuperPropertyIrisWithoutSelf + internalPropertyIri
 
-        isValueProp     = allKnoraSuperPropertyIris.contains(OntologyConstants.KnoraBase.HasValue.toSmartIri)
-        isLinkProp      = allKnoraSuperPropertyIris.contains(OntologyConstants.KnoraBase.HasLinkTo.toSmartIri)
-        isLinkValueProp = allKnoraSuperPropertyIris.contains(OntologyConstants.KnoraBase.HasLinkToValue.toSmartIri)
-        isFileValueProp = allKnoraSuperPropertyIris.contains(OntologyConstants.KnoraBase.HasFileValue.toSmartIri)
+        isValueProp     = allKnoraSuperPropertyIris.contains(SmartIris.KnoraBase.HasValue)
+        isLinkProp      = allKnoraSuperPropertyIris.contains(SmartIris.KnoraBase.HasLinkTo)
+        isLinkValueProp = allKnoraSuperPropertyIris.contains(SmartIris.KnoraBase.HasLinkToValue)
+        isFileValueProp = allKnoraSuperPropertyIris.contains(SmartIris.KnoraBase.HasFileValue)
 
         _ <- ZIO.when(!isValueProp && !isLinkProp) {
                val msg =
@@ -1344,7 +1354,7 @@ final class OntologyResponderV2(
         maybeSubjectClassConstraint <-
           ZIO.attempt(
             internalPropertyDef.predicates
-              .get(OntologyConstants.KnoraBase.SubjectClassConstraint.toSmartIri)
+              .get(SmartIris.KnoraBase.SubjectClassConstraint)
               .map(_.requireIriObject(throw BadRequestException("Invalid knora-api:subjectType"))),
           )
         _ <- ZIO.foreachDiscard(maybeSubjectClassConstraint) { subjectClassConstraint =>
@@ -1358,7 +1368,7 @@ final class OntologyResponderV2(
 
         objectClassConstraint <-
           ZIO
-            .fromOption(internalPropertyDef.getIriObject(OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri))
+            .fromOption(internalPropertyDef.getIriObject(SmartIris.KnoraBase.ObjectClassConstraint))
             .orElseFail(BadRequestException(s"No knora-api:objectType specified"))
 
         // If this is a value property, ensure its object class constraint is not LinkValue or a file value class.
@@ -1379,7 +1389,7 @@ final class OntologyResponderV2(
                  OntologyCache.checkPropertyConstraint(
                    cacheData = cacheData,
                    internalPropertyIri = internalPropertyIri,
-                   constraintPredicateIri = OntologyConstants.KnoraBase.SubjectClassConstraint.toSmartIri,
+                   constraintPredicateIri = SmartIris.KnoraBase.SubjectClassConstraint,
                    constraintValueToBeChecked = subjectClassConstraint,
                    allSuperPropertyIris = allKnoraSuperPropertyIris,
                    errorSchema = ApiV2Complex,
@@ -1395,7 +1405,7 @@ final class OntologyResponderV2(
                OntologyCache.checkPropertyConstraint(
                  cacheData = cacheData,
                  internalPropertyIri = internalPropertyIri,
-                 constraintPredicateIri = OntologyConstants.KnoraBase.ObjectClassConstraint.toSmartIri,
+                 constraintPredicateIri = SmartIris.KnoraBase.ObjectClassConstraint,
                  constraintValueToBeChecked = objectClassConstraint,
                  allSuperPropertyIris = allKnoraSuperPropertyIris,
                  errorSchema = ApiV2Complex,
@@ -1403,7 +1413,7 @@ final class OntologyResponderV2(
                ),
              )
 
-        // Check that the property definition doesn't refer to any non-shared ontologies in other projects.
+        // Check that the property definition doesn't refer to any ontologies of other projects.
         _ <- ZIO.attempt(
                OntologyCache.checkOntologyReferencesInPropertyDef(
                  ontologyCacheData = cacheData,
@@ -1411,6 +1421,8 @@ final class OntologyResponderV2(
                  errorFun = { (msg: String) => throw BadRequestException(msg) },
                ),
              )
+
+        _ <- ZIO.foreachDiscard(internalPropertyDef.listRootNode)(ensureListExists)
 
         // Add the property (and the link value property if needed) to the triplestore.
         query <- CreatePropertyQuery.build(internalPropertyDef, maybeLinkValuePropertyDef, lastModificationDate)
@@ -1440,6 +1452,16 @@ final class OntologyResponderV2(
                     )
     } yield taskResult
   }
+
+  private def ensureListExists(rootNode: IRI): Task[Unit] =
+    ZIO
+      .fail(BadRequestException(s"<$rootNode> is not the root node of an existing list."))
+      .unlessZIO(
+        ZIO
+          .fromEither(ListIri.from(rootNode))
+          .foldZIO(_ => ZIO.succeed(false), listsResponder.rootNodeExists),
+      )
+      .unit
 
   /**
    * Changes the values of `salsah-gui:guiElement` and `salsah-gui:guiAttribute` in a property definition.
@@ -1482,6 +1504,18 @@ final class OntologyResponderV2(
         } else {
           ZIO.none
         }
+
+      newGuiAttributes = PredicateInfoV2(
+                           SmartIris.SalsahGui.GuiAttribute,
+                           changePropertyGuiElementRequest.newGuiObject.guiAttributes.toSeq
+                             .map(attribute => StringLiteralV2.from(attribute.value)),
+                         )
+      currentProperty = currentReadPropertyInfo.entityInfoContent
+      newProperty     =
+        currentProperty.copy(predicates =
+          currentProperty.predicates + (newGuiAttributes.predicateIri -> newGuiAttributes),
+        )
+      _ <- ZIO.foreachDiscard(newProperty.listRootNode)(ensureListExists)
 
       // Do the update.
       currentTime     <- Clock.instant
@@ -1630,7 +1664,7 @@ final class OntologyResponderV2(
       propertyToUpdate <- ontologyRepo
                             .findProperty(propertyIri)
                             .someOrFail(NotFoundException(s"Ontology ${ontologyIri.toComplexSchema.toIri} not found"))
-      hasComment = propertyToUpdate.entityInfoContent.predicates.contains(OntologyConstants.Rdfs.Comment.toSmartIri)
+      hasComment = propertyToUpdate.entityInfoContent.predicates.contains(SmartIris.Rdfs.Comment)
       query     <- DeletePropertyCommentsQuery.build(propertyIri, propertyToUpdate.linkValueProperty, lastModificationDate)
       _         <- save(Update(query)).when(hasComment)
       response  <-
@@ -1661,7 +1695,7 @@ final class OntologyResponderV2(
       classToUpdate <- ontologyRepo
                          .findClassBy(classIri)
                          .someOrFail(NotFoundException(s"Class ${classIri.toComplexSchema} not found"))
-      hasComment = classToUpdate.entityInfoContent.predicates.contains(OntologyConstants.Rdfs.Comment.toSmartIri)
+      hasComment = classToUpdate.entityInfoContent.predicates.contains(SmartIris.Rdfs.Comment)
       query     <- DeleteClassCommentsQuery.build(classIri, lastModificationDate)
       _         <- save(Update(query)).when(hasComment)
       response  <- ontologyCacheHelpers.getClassAsReadOntologyV2(classIri, allLanguages = true, grant.user)

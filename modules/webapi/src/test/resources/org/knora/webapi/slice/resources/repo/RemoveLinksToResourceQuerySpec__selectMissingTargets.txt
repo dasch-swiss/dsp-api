@@ -1,0 +1,13 @@
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+SELECT ?target
+WHERE {
+  {
+    SELECT DISTINCT ?target
+    WHERE {
+      GRAPH <http://www.knora.org/data/0001/anything> { ?linkValue rdf:object ?target . }
+    }
+  }
+  FILTER NOT EXISTS { GRAPH ?anyGraph { ?target ?targetPred ?targetObj . } }
+}
+ORDER BY ?target

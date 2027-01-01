@@ -18,6 +18,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.*
 import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.KnoraJsonLDResponseV2
 import org.knora.webapi.messages.v2.responder.KnoraTurtleResponseV2
 import org.knora.webapi.util.FileUtil
@@ -27,7 +28,7 @@ class KnoraResponseV2Spec extends ZIOSpecDefault {
 
   private val appConfig =
     Unsafe.unsafe(implicit u => Runtime.default.unsafe.run(AppConfig.parseConfig).getOrThrowFiberFailure())
-  private val _: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val turtle =
     """<http://rdfh.ch/foo1> a <http://example.org/foo#Foo>;

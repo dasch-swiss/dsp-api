@@ -19,8 +19,6 @@ import org.knora.webapi.messages.admin.responder.permissionsmessages.Administrat
 import org.knora.webapi.messages.admin.responder.permissionsmessages.AdministrativePermissionsForProjectGetResponseADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionGroupApiRequestADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionHasPermissionsApiRequestADM
-import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionPropertyApiRequestADM
-import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionResourceClassApiRequestADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.CreateAdministrativePermissionAPIRequestADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.CreateDefaultObjectAccessPermissionAPIRequestADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.DefaultObjectAccessPermissionCreateResponseADM
@@ -101,26 +99,6 @@ final class PermissionRestService(
                              .fromOption(NonEmptyChunk.fromIterableOption(request.hasPermissions))
                              .mapBoth(_ => BadRequestException("hasPermissions must not be empty"), identity)
       result <- responder.updatePermissionHasPermissions(permissionIri, newHasPermissions, uuid)
-      ext    <- format.toExternal(result)
-    } yield ext
-
-  def updatePermissionProperty(
-    permissionIri: PermissionIri,
-    request: ChangePermissionPropertyApiRequestADM,
-  ): Task[DefaultObjectAccessPermissionGetResponseADM] =
-    for {
-      uuid   <- Random.nextUUID
-      result <- responder.updatePermissionProperty(permissionIri, request, uuid)
-      ext    <- format.toExternal(result)
-    } yield ext
-
-  def updatePermissionResourceClass(
-    permissionIri: PermissionIri,
-    request: ChangePermissionResourceClassApiRequestADM,
-  ): Task[DefaultObjectAccessPermissionGetResponseADM] =
-    for {
-      uuid   <- Random.nextUUID
-      result <- responder.updatePermissionResourceClass(permissionIri, request, uuid)
       ext    <- format.toExternal(result)
     } yield ext
 

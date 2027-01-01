@@ -10,6 +10,8 @@ import sttp.client4.UriContext
 import zio.*
 import zio.test.*
 
+import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.store.triplestoremessages.RdfDataObject
 import org.knora.webapi.messages.util.rdf.RdfModel
 import org.knora.webapi.slice.admin.domain.model.User
@@ -19,6 +21,8 @@ import org.knora.webapi.testservices.TestApiClient
 import org.knora.webapi.util.TestDataFileUtil
 
 object SearchEndpointE2ESpecHelper {
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
+
   val rdfDataObjects: List[RdfDataObject] = List(
     RdfDataObject(path = "test_data/project_data/anything-data.ttl", name = "http://www.knora.org/data/0001/anything"),
     RdfDataObject(

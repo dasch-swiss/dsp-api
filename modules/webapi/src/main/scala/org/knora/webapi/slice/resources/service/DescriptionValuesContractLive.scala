@@ -10,6 +10,7 @@ import zio.*
 
 import org.knora.sparqlbuilder.Iri
 import org.knora.webapi.messages.OntologyConstants
+import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.rdf.VariableResultsRow
 import org.knora.webapi.messages.v2.responder.standoffmessages.GetMappingResponseV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
@@ -23,7 +24,6 @@ import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.contract.ContractFailure
 import org.knora.webapi.slice.common.contract.ContractFailure.Refused
-import org.knora.webapi.slice.common.contract.ContractFailure.Unavailable
 import org.knora.webapi.slice.resources.contract.DescriptionValuesContract
 import org.knora.webapi.slice.resources.contract.DescriptionValuesSurvey
 import org.knora.webapi.slice.resources.contract.PlainTextCounts
@@ -40,7 +40,8 @@ final case class DescriptionValuesContractLive(
   projectService: KnoraProjectService,
   triplestore: TriplestoreService,
   mappingService: StandoffMappingService,
-) extends DescriptionValuesContract {
+)(implicit stringFormatter: StringFormatter)
+    extends DescriptionValuesContract {
 
   private val TextValue = OntologyConstants.KnoraBase.TextValue
 
@@ -198,7 +199,7 @@ final case class DescriptionValuesContractLive(
     } yield graph
 
   private def unavailable[A](task: Task[A]): IO[ContractFailure, A] =
-    task.mapError(e => Unavailable(Option(e.getMessage).getOrElse(e.getClass.getSimpleName)))
+    task.mapError(ContractFailure.unavailable)
 }
 
 object DescriptionValuesContractLive {

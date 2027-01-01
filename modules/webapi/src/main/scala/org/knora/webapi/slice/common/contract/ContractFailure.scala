@@ -14,5 +14,11 @@ enum ContractFailure(val reason: String) {
   case Refused(why: String) extends ContractFailure(why)
 
   /** The provider cannot answer now; the call may be retried. */
-  case Unavailable(why: String) extends ContractFailure(why)
+  case Unavailable(why: String, cause: Option[Throwable] = None) extends ContractFailure(why)
+}
+
+object ContractFailure {
+
+  def unavailable(cause: Throwable): ContractFailure =
+    Unavailable(Option(cause.getMessage).getOrElse(cause.getClass.getSimpleName), Some(cause))
 }

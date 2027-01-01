@@ -10,6 +10,7 @@ import java.time.Instant
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.resources.repo.DirectLinkPatterns
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
@@ -91,21 +92,25 @@ private[service] object ValueQueries {
     )
   }
 
-  /** Delete the subject/predicate/object triple that a LinkValue reifies. */
+  /** Delete the direct link that a LinkValue describes, unless another current LinkValue describes it too. */
   def eraseValueDirectLink(projectDataGraph: InternalIri, valueIri: ValueIri): Update = {
-    val graph = Iri.unsafeFrom(projectDataGraph.value)
-    val value = Iri.unsafeFrom(valueIri.value)
+    val graph      = Iri.unsafeFrom(projectDataGraph.value)
+    val value      = Iri.unsafeFrom(valueIri.value)
+    val linkTarget = Variable("linkTarget")
     Update(
       sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+               |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
                |WITH $graph
                |DELETE {
-               |  ?s ?p ?o .
+               |  ?linkSource ?directLinkProp ?linkTarget .
                |}
                |WHERE {
-               |  $value rdf:subject ?s .
-               |  $value rdf:predicate ?p .
-               |  $value rdf:object ?o .
+               |  $value rdf:object ?linkTarget .
+               |  ${DirectLinkPatterns.directLinkOf(value, linkTarget)}
+               |  FILTER NOT EXISTS {
+               |    ${DirectLinkPatterns.otherCurrentLinkValue(value, linkTarget)}
+               |  }
                |}""".render,
     )
   }

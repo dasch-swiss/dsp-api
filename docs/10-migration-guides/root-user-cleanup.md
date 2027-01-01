@@ -9,7 +9,7 @@ instance or not.
 
 ## Detection
 
-When exporting a project, the export service logs a warning if the root user is referenced.
+When exporting a project with `includeAdmin=true`, the export service logs a warning if the root user is referenced.
 Search the export logs for the following pattern:
 
 ```

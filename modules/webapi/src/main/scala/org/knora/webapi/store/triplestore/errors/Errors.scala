@@ -74,3 +74,9 @@ object TriplestoreResponseException {
   def apply(message: String): TriplestoreResponseException =
     TriplestoreResponseException(message, None)
 }
+
+final case class TriplestoreWriteNotSentException(requestSentWrite: Boolean)
+    extends TriplestoreException("The write was not sent to the triplestore: other writes did not end in time")
+
+final case class TriplestoreWriteOutcomeUnknownException()
+    extends TriplestoreException("The write was sent to the triplestore, which did not answer in time")

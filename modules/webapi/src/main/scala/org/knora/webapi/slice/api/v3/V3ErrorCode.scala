@@ -25,7 +25,8 @@ enum V3ErrorCode(val template: String):
   case feature_missing
       extends V3ErrorCode("The required feature '{name}' is missing. Ask your system administrator to enable it.")
   // V3ErrorCode.Conflict errors
-  case export_exists      extends V3ErrorCode("Export '{id}' exists for project '{projectIri}'.")
+  case export_exists
+      extends V3ErrorCode("Export '{id}' of project '{projectIri}' is being generated, and only one runs at a time.")
   case export_in_progress extends V3ErrorCode("Export '{id}' in progress for project '{projectIri}'.")
   case export_failed      extends V3ErrorCode("Export '{id}' failed for project '{projectIri}'.")
   case import_exists      extends V3ErrorCode("Import '{id}' exists for project '{projectIri}'.")

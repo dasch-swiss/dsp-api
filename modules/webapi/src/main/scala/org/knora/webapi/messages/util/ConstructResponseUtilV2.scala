@@ -20,6 +20,7 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.admin.responder.listsmessages.ChildNodeInfoGetResponseADM
 import org.knora.webapi.messages.store.triplestoremessages.*
@@ -74,11 +75,11 @@ final class ConstructResponseUtilV2(
     valuePropertyAssertions.foldLeft(Set.empty[IRI]) {
       case (acc: Set[IRI], (_: SmartIri, valObjs: Seq[ValueRdfData])) =>
         val mappings: Seq[String] = valObjs.filter { (valObj: ValueRdfData) =>
-          valObj.valueObjectClass == OntologyConstants.KnoraBase.TextValue.toSmartIri && valObj.assertions.contains(
-            OntologyConstants.KnoraBase.ValueHasMapping.toSmartIri,
+          valObj.valueObjectClass == SmartIris.KnoraBase.TextValue && valObj.assertions.contains(
+            SmartIris.KnoraBase.ValueHasMapping,
           )
         }.map { (textValObj: ValueRdfData) =>
-          textValObj.requireIriObject(OntologyConstants.KnoraBase.ValueHasMapping.toSmartIri)
+          textValObj.requireIriObject(SmartIris.KnoraBase.ValueHasMapping)
         }
 
         // get mappings from linked resources
@@ -118,11 +119,11 @@ final class ConstructResponseUtilV2(
   ): Task[TextValueContentV2] = {
     // Any knora-base:TextValue may have a language
     val valueLanguageOption: Option[String] =
-      valueObject.maybeStringObject(OntologyConstants.KnoraBase.ValueHasLanguage.toSmartIri)
+      valueObject.maybeStringObject(SmartIris.KnoraBase.ValueHasLanguage)
 
     val storedXml: Option[String] =
       if (standoffSelection == StandoffSelection.OnlyWithoutStoredXml)
-        valueObject.maybeStringObject(OntologyConstants.KnoraBase.ValueHasXml.toSmartIri)
+        valueObject.maybeStringObject(SmartIris.KnoraBase.ValueHasXml)
       else None
 
     for {
@@ -131,9 +132,8 @@ final class ConstructResponseUtilV2(
                    valueIri = valueObject.valueIri.value,
                    hasStoredXml = storedXml.isDefined,
                    hasStandoff = valueObject.standoff.nonEmpty,
-                   mappingIri = valueObject.maybeIriObject(OntologyConstants.KnoraBase.ValueHasMapping.toSmartIri),
-                   storedTextValueType =
-                     valueObject.maybeIriObject(OntologyConstants.KnoraBase.HasTextValueType.toSmartIri),
+                   mappingIri = valueObject.maybeIriObject(SmartIris.KnoraBase.ValueHasMapping),
+                   storedTextValueType = valueObject.maybeIriObject(SmartIris.KnoraBase.HasTextValueType),
                  ),
                )
       mappingAndXsltTransformation = shape.mappingIri.flatMap(mappings.get)
@@ -168,17 +168,17 @@ final class ConstructResponseUtilV2(
    */
   private def makeFileValueContentV2(valueType: IRI, valueObject: ValueRdfData, valueCommentOption: Option[IRI]) = {
     val licenseIri =
-      valueObject.maybeIriObject(OntologyConstants.KnoraBase.HasLicense.toSmartIri).map(LicenseIri.unsafeFrom)
+      valueObject.maybeIriObject(SmartIris.KnoraBase.HasLicense).map(LicenseIri.unsafeFrom)
     val fileValue = FileValueV2(
-      internalMimeType = valueObject.requireStringObject(OntologyConstants.KnoraBase.InternalMimeType.toSmartIri),
-      internalFilename = valueObject.requireStringObject(OntologyConstants.KnoraBase.InternalFilename.toSmartIri),
-      originalFilename = valueObject.maybeStringObject(OntologyConstants.KnoraBase.OriginalFilename.toSmartIri),
-      originalMimeType = valueObject.maybeStringObject(OntologyConstants.KnoraBase.OriginalMimeType.toSmartIri),
+      internalMimeType = valueObject.requireStringObject(SmartIris.KnoraBase.InternalMimeType),
+      internalFilename = valueObject.requireStringObject(SmartIris.KnoraBase.InternalFilename),
+      originalFilename = valueObject.maybeStringObject(SmartIris.KnoraBase.OriginalFilename),
+      originalMimeType = valueObject.maybeStringObject(SmartIris.KnoraBase.OriginalMimeType),
       copyrightHolder = valueObject
-        .maybeStringObject(OntologyConstants.KnoraBase.HasCopyrightHolder.toSmartIri)
+        .maybeStringObject(SmartIris.KnoraBase.HasCopyrightHolder)
         .map(CopyrightHolder.unsafeFrom),
       authorship = valueObject
-        .maybeStringListObject(OntologyConstants.KnoraBase.HasAuthorship.toSmartIri)
+        .maybeStringListObject(SmartIris.KnoraBase.HasAuthorship)
         .map(_.map(Authorship.unsafeFrom).toList),
       licenseIri,
     )
@@ -189,8 +189,8 @@ final class ConstructResponseUtilV2(
           StillImageFileValueContentV2(
             ontologySchema = InternalSchema,
             fileValue = fileValue,
-            dimX = valueObject.requireIntObject(OntologyConstants.KnoraBase.DimX.toSmartIri),
-            dimY = valueObject.requireIntObject(OntologyConstants.KnoraBase.DimY.toSmartIri),
+            dimX = valueObject.requireIntObject(SmartIris.KnoraBase.DimX),
+            dimY = valueObject.requireIntObject(SmartIris.KnoraBase.DimY),
             comment = valueCommentOption,
           ),
         )
@@ -210,7 +210,7 @@ final class ConstructResponseUtilV2(
             InternalSchema,
             fileValue,
             IiifImageRequestUrl.unsafeFrom(
-              valueObject.requireStringObject(OntologyConstants.KnoraBase.ExternalUrl.toSmartIri),
+              valueObject.requireStringObject(SmartIris.KnoraBase.ExternalUrl),
             ),
             comment = valueCommentOption,
           ),
@@ -221,9 +221,9 @@ final class ConstructResponseUtilV2(
           DocumentFileValueContentV2(
             ontologySchema = InternalSchema,
             fileValue = fileValue,
-            pageCount = valueObject.maybeIntObject(OntologyConstants.KnoraBase.PageCount.toSmartIri),
-            dimX = valueObject.maybeIntObject(OntologyConstants.KnoraBase.DimX.toSmartIri),
-            dimY = valueObject.maybeIntObject(OntologyConstants.KnoraBase.DimY.toSmartIri),
+            pageCount = valueObject.maybeIntObject(SmartIris.KnoraBase.PageCount),
+            dimX = valueObject.maybeIntObject(SmartIris.KnoraBase.DimX),
+            dimY = valueObject.maybeIntObject(SmartIris.KnoraBase.DimY),
             comment = valueCommentOption,
           ),
         )
@@ -290,9 +290,9 @@ final class ConstructResponseUtilV2(
     requestingUser: User,
   ) = {
     val referredResourceIri: IRI = if (valueObject.isIncomingLink) {
-      valueObject.requireIriObject(OntologyConstants.Rdf.Subject.toSmartIri)
+      valueObject.requireIriObject(SmartIris.Rdf.Subject)
     } else {
-      valueObject.requireIriObject(OntologyConstants.Rdf.Object.toSmartIri)
+      valueObject.requireIriObject(SmartIris.Rdf.Object)
     }
 
     for {
@@ -330,15 +330,15 @@ final class ConstructResponseUtilV2(
     valueCommentOption: Option[String],
   ): DateValueContentV2 = {
     val startPrecisionStr =
-      valueObject.requireStringObject(OntologyConstants.KnoraBase.ValueHasStartPrecision.toSmartIri)
+      valueObject.requireStringObject(SmartIris.KnoraBase.ValueHasStartPrecision)
     val endPrecisionStr =
-      valueObject.requireStringObject(OntologyConstants.KnoraBase.ValueHasEndPrecision.toSmartIri)
-    val calendarNameStr = valueObject.requireStringObject(OntologyConstants.KnoraBase.ValueHasCalendar.toSmartIri)
+      valueObject.requireStringObject(SmartIris.KnoraBase.ValueHasEndPrecision)
+    val calendarNameStr = valueObject.requireStringObject(SmartIris.KnoraBase.ValueHasCalendar)
 
     DateValueContentV2(
       ontologySchema = InternalSchema,
-      valueHasStartJDN = valueObject.requireIntObject(OntologyConstants.KnoraBase.ValueHasStartJDN.toSmartIri),
-      valueHasEndJDN = valueObject.requireIntObject(OntologyConstants.KnoraBase.ValueHasEndJDN.toSmartIri),
+      valueHasStartJDN = valueObject.requireIntObject(SmartIris.KnoraBase.ValueHasStartJDN),
+      valueHasEndJDN = valueObject.requireIntObject(SmartIris.KnoraBase.ValueHasEndJDN),
       valueHasStartPrecision = DatePrecisionV2.parse(
         startPrecisionStr,
         throw InconsistentRepositoryDataException(s"Invalid date precision: $startPrecisionStr"),
@@ -361,7 +361,7 @@ final class ConstructResponseUtilV2(
   ): IntegerValueContentV2 =
     IntegerValueContentV2(
       ontologySchema = InternalSchema,
-      valueHasInteger = valueObject.requireIntObject(OntologyConstants.KnoraBase.ValueHasInteger.toSmartIri),
+      valueHasInteger = valueObject.requireIntObject(SmartIris.KnoraBase.ValueHasInteger),
       comment = valueCommentOption,
     )
 
@@ -371,7 +371,7 @@ final class ConstructResponseUtilV2(
   ): DecimalValueContentV2 =
     DecimalValueContentV2(
       ontologySchema = InternalSchema,
-      valueHasDecimal = valueObject.requireDecimalObject(OntologyConstants.KnoraBase.ValueHasDecimal.toSmartIri),
+      valueHasDecimal = valueObject.requireDecimalObject(SmartIris.KnoraBase.ValueHasDecimal),
       comment = valueCommentOption,
     )
 
@@ -381,7 +381,7 @@ final class ConstructResponseUtilV2(
   ): BooleanValueContentV2 =
     BooleanValueContentV2(
       ontologySchema = InternalSchema,
-      valueHasBoolean = valueObject.requireBooleanObject(OntologyConstants.KnoraBase.ValueHasBoolean.toSmartIri),
+      valueHasBoolean = valueObject.requireBooleanObject(SmartIris.KnoraBase.ValueHasBoolean),
       comment = valueCommentOption,
     )
 
@@ -391,7 +391,7 @@ final class ConstructResponseUtilV2(
   ): UriValueContentV2 =
     UriValueContentV2(
       ontologySchema = InternalSchema,
-      valueHasUri = valueObject.requireIriObject(OntologyConstants.KnoraBase.ValueHasUri.toSmartIri),
+      valueHasUri = valueObject.requireIriObject(SmartIris.KnoraBase.ValueHasUri),
       comment = valueCommentOption,
     )
 
@@ -401,7 +401,7 @@ final class ConstructResponseUtilV2(
   ): ColorValueContentV2 =
     ColorValueContentV2(
       ontologySchema = InternalSchema,
-      valueHasColor = valueObject.requireStringObject(OntologyConstants.KnoraBase.ValueHasColor.toSmartIri),
+      valueHasColor = valueObject.requireStringObject(SmartIris.KnoraBase.ValueHasColor),
       comment = valueCommentOption,
     )
 
@@ -411,7 +411,7 @@ final class ConstructResponseUtilV2(
   ): GeomValueContentV2 =
     GeomValueContentV2(
       ontologySchema = InternalSchema,
-      valueHasGeometry = valueObject.requireStringObject(OntologyConstants.KnoraBase.ValueHasGeometry.toSmartIri),
+      valueHasGeometry = valueObject.requireStringObject(SmartIris.KnoraBase.ValueHasGeometry),
       comment = valueCommentOption,
     )
 
@@ -421,7 +421,7 @@ final class ConstructResponseUtilV2(
   ): GeonameValueContentV2 =
     GeonameValueContentV2(
       ontologySchema = InternalSchema,
-      valueHasGeonameCode = valueObject.requireStringObject(OntologyConstants.KnoraBase.ValueHasGeonameCode.toSmartIri),
+      valueHasGeonameCode = valueObject.requireStringObject(SmartIris.KnoraBase.ValueHasGeonameCode),
       comment = valueCommentOption,
     )
 
@@ -431,7 +431,7 @@ final class ConstructResponseUtilV2(
   ): GeolocationValueContentV2 =
     GeolocationValueContentV2(
       ontologySchema = InternalSchema,
-      valueHasGeolocation = valueObject.requireStringObject(OntologyConstants.KnoraBase.ValueHasGeolocation.toSmartIri),
+      valueHasGeolocation = valueObject.requireStringObject(SmartIris.KnoraBase.ValueHasGeolocation),
       comment = valueCommentOption,
     )
 
@@ -441,10 +441,8 @@ final class ConstructResponseUtilV2(
   ): IntervalValueContentV2 =
     IntervalValueContentV2(
       ontologySchema = InternalSchema,
-      valueHasIntervalStart =
-        valueObject.requireDecimalObject(OntologyConstants.KnoraBase.ValueHasIntervalStart.toSmartIri),
-      valueHasIntervalEnd =
-        valueObject.requireDecimalObject(OntologyConstants.KnoraBase.ValueHasIntervalEnd.toSmartIri),
+      valueHasIntervalStart = valueObject.requireDecimalObject(SmartIris.KnoraBase.ValueHasIntervalStart),
+      valueHasIntervalEnd = valueObject.requireDecimalObject(SmartIris.KnoraBase.ValueHasIntervalEnd),
       comment = valueCommentOption,
     )
 
@@ -454,7 +452,7 @@ final class ConstructResponseUtilV2(
   ): TimeValueContentV2 =
     TimeValueContentV2(
       ontologySchema = InternalSchema,
-      valueHasTimeStamp = valueObject.requireDateTimeObject(OntologyConstants.KnoraBase.ValueHasTimeStamp.toSmartIri),
+      valueHasTimeStamp = valueObject.requireDateTimeObject(SmartIris.KnoraBase.ValueHasTimeStamp),
       comment = valueCommentOption,
     )
 
@@ -464,7 +462,7 @@ final class ConstructResponseUtilV2(
   ): Task[RegionPreviewValueContentV2] = {
     // The crop/thumbnail/highlight/full-image/legal fields are computed downstream in ReadResourcesServiceLive,
     // where the referenced region's geometry and the still image's internal filename are available.
-    val regionIriStr = valueObject.requireIriObject(OntologyConstants.KnoraBase.IsRegionPreviewOf.toSmartIri)
+    val regionIriStr = valueObject.requireIriObject(SmartIris.KnoraBase.IsRegionPreviewOf)
     ZIO
       .fromEither(ResourceIri.from(regionIriStr))
       .mapError { e =>
@@ -489,7 +487,7 @@ final class ConstructResponseUtilV2(
     targetSchema: ApiV2Schema,
     requestingUser: User,
   ): Task[HierarchicalListValueContentV2] = {
-    val listNodeIri: IRI = valueObject.requireIriObject(OntologyConstants.KnoraBase.ValueHasListNode.toSmartIri)
+    val listNodeIri: IRI = valueObject.requireIriObject(SmartIris.KnoraBase.ValueHasListNode)
     val listNode         = HierarchicalListValueContentV2(
       ontologySchema = InternalSchema,
       valueHasListNode = listNodeIri,
@@ -524,9 +522,9 @@ final class ConstructResponseUtilV2(
     requestingUser: User,
   ): Task[ValueContentV2] = {
     val valueObjectValueHasString =
-      valueObject.maybeStringObject(OntologyConstants.KnoraBase.ValueHasString.toSmartIri)
+      valueObject.maybeStringObject(SmartIris.KnoraBase.ValueHasString)
     val valueCommentOption =
-      valueObject.maybeStringObject(OntologyConstants.KnoraBase.ValueHasComment.toSmartIri)
+      valueObject.maybeStringObject(SmartIris.KnoraBase.ValueHasComment)
 
     valueObject.valueObjectClass.toString match {
       case OntologyConstants.KnoraBase.TextValue =>
@@ -597,27 +595,27 @@ final class ConstructResponseUtilV2(
     targetSchema: ApiV2Schema,
     requestingUser: User,
   ): Task[ReadResourceV2] = {
-    val resourceLabel    = resourceWithValueRdfData.requireStringObject(OntologyConstants.Rdfs.Label.toSmartIri)
-    val resourceClassStr = resourceWithValueRdfData.requireIriObject(OntologyConstants.Rdf.Type.toSmartIri)
+    val resourceLabel    = resourceWithValueRdfData.requireStringObject(SmartIris.Rdfs.Label)
+    val resourceClassStr = resourceWithValueRdfData.requireIriObject(SmartIris.Rdf.Type)
     val resourceClass    = resourceClassStr.toSmartIriWithErr(
       throw InconsistentRepositoryDataException(
         s"Couldn't parse rdf:type of resource <$resourceIri>: <$resourceClassStr>",
       ),
     )
     val resourceAttachedToUser =
-      resourceWithValueRdfData.requireIriObject(OntologyConstants.KnoraBase.AttachedToUser.toSmartIri)
+      resourceWithValueRdfData.requireIriObject(SmartIris.KnoraBase.AttachedToUser)
     val resourceAttachedToProject =
-      resourceWithValueRdfData.requireIriObject(OntologyConstants.KnoraBase.AttachedToProject.toSmartIri)
+      resourceWithValueRdfData.requireIriObject(SmartIris.KnoraBase.AttachedToProject)
     val resourcePermissions =
-      resourceWithValueRdfData.requireStringObject(OntologyConstants.KnoraBase.HasPermissions.toSmartIri)
+      resourceWithValueRdfData.requireStringObject(SmartIris.KnoraBase.HasPermissions)
     val resourceCreationDate =
-      resourceWithValueRdfData.requireDateTimeObject(OntologyConstants.KnoraBase.CreationDate.toSmartIri)
+      resourceWithValueRdfData.requireDateTimeObject(SmartIris.KnoraBase.CreationDate)
     val resourceLastModificationDate =
-      resourceWithValueRdfData.maybeDateTimeObject(OntologyConstants.KnoraBase.LastModificationDate.toSmartIri)
+      resourceWithValueRdfData.maybeDateTimeObject(SmartIris.KnoraBase.LastModificationDate)
     val resourceDeletionInfo  = deletionInfoOf(resourceWithValueRdfData)
     val rawResourceAuthorship =
       resourceWithValueRdfData
-        .maybeStringListObject(OntologyConstants.KnoraBase.HasResourceAuthorship.toSmartIri)
+        .maybeStringListObject(SmartIris.KnoraBase.HasResourceAuthorship)
         .getOrElse(Seq.empty)
 
     for {
@@ -676,7 +674,7 @@ final class ConstructResponseUtilV2(
   private def sortValuesByOrderThenIri(values: Seq[ValueRdfData]): Seq[ValueRdfData] =
     values
       .sortBy(_.valueIri.value)
-      .sortBy(_.maybeIntObject(OntologyConstants.KnoraBase.ValueHasOrder.toSmartIri).getOrElse(0))
+      .sortBy(_.maybeIntObject(SmartIris.KnoraBase.ValueHasOrder).getOrElse(0))
 
   /**
    * Reads `knora-base:isDeleted` / `deleteDate` / `deleteComment` off any [[RdfData]] and returns a [[DeletionInfo]]
@@ -684,12 +682,12 @@ final class ConstructResponseUtilV2(
    */
   private def deletionInfoOf(rdfData: RdfData): Option[DeletionInfo] =
     rdfData
-      .maybeBooleanObject(OntologyConstants.KnoraBase.IsDeleted.toSmartIri)
+      .maybeBooleanObject(SmartIris.KnoraBase.IsDeleted)
       .filter(identity)
       .map(_ =>
         DeletionInfo(
-          deleteDate = rdfData.requireDateTimeObject(OntologyConstants.KnoraBase.DeleteDate.toSmartIri),
-          maybeDeleteComment = rdfData.maybeStringObject(OntologyConstants.KnoraBase.DeleteComment.toSmartIri),
+          deleteDate = rdfData.requireDateTimeObject(SmartIris.KnoraBase.DeleteDate),
+          maybeDeleteComment = rdfData.maybeStringObject(SmartIris.KnoraBase.DeleteComment),
         ),
       )
 
@@ -713,17 +711,17 @@ final class ConstructResponseUtilV2(
                         requestingUser = requestingUser,
                       )
       previousValueIri <- ZIO.foreach(
-                            valObj.maybeIriObject(OntologyConstants.KnoraBase.PreviousValue.toSmartIri),
+                            valObj.maybeIriObject(SmartIris.KnoraBase.PreviousValue),
                           )(iri =>
                             ZIO.fromEither(ValueIri.from(iri)).mapError(InconsistentRepositoryDataException.apply),
                           )
     } yield {
-      val attachedToUser     = valObj.requireIriObject(OntologyConstants.KnoraBase.AttachedToUser.toSmartIri)
-      val permissions        = valObj.requireStringObject(OntologyConstants.KnoraBase.HasPermissions.toSmartIri)
-      val valueCreationDate  = valObj.requireDateTimeObject(OntologyConstants.KnoraBase.ValueCreationDate.toSmartIri)
+      val attachedToUser     = valObj.requireIriObject(SmartIris.KnoraBase.AttachedToUser)
+      val permissions        = valObj.requireStringObject(SmartIris.KnoraBase.HasPermissions)
+      val valueCreationDate  = valObj.requireDateTimeObject(SmartIris.KnoraBase.ValueCreationDate)
       val valueDeletionInfo  = deletionInfoOf(valObj)
       val valueHasUUID: UUID =
-        UuidUtil.decode(valObj.requireStringObject(OntologyConstants.KnoraBase.ValueHasUUID.toSmartIri))
+        UuidUtil.decode(valObj.requireStringObject(SmartIris.KnoraBase.ValueHasUUID))
 
       valueContent match {
         case linkValueContentV2: LinkValueContentV2 =>
@@ -735,7 +733,7 @@ final class ConstructResponseUtilV2(
             valueCreationDate = valueCreationDate,
             valueHasUUID = valueHasUUID,
             valueContent = linkValueContentV2,
-            valueHasRefCount = valObj.requireIntObject(OntologyConstants.KnoraBase.ValueHasRefCount.toSmartIri),
+            valueHasRefCount = valObj.requireIntObject(SmartIris.KnoraBase.ValueHasRefCount),
             previousValueIri = previousValueIri,
             deletionInfo = valueDeletionInfo,
           )
@@ -749,8 +747,7 @@ final class ConstructResponseUtilV2(
             valueCreationDate = valueCreationDate,
             valueHasUUID = valueHasUUID,
             valueContent = textValueContentV2,
-            valueHasMaxStandoffStartIndex =
-              valObj.maybeIntObject(OntologyConstants.KnoraBase.ValueHasMaxStandoffStartIndex.toSmartIri),
+            valueHasMaxStandoffStartIndex = valObj.maybeIntObject(SmartIris.KnoraBase.ValueHasMaxStandoffStartIndex),
             previousValueIri = previousValueIri,
             deletionInfo = valueDeletionInfo,
           )

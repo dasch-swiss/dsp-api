@@ -14,12 +14,15 @@ There are a couple of groups of variables:
 
 ## Storage
 
-| Variable                   | Default       | Description                                              |
-|----------------------------|---------------|----------------------------------------------------------|
-| `INGEST_STORAGE_ASSET_DIR` | `/opt/images` | Path to the folder where the assets will be stored       |
-| `INGEST_STORAGE_TEMP_DIR`  | `/opt/temp`   | Path to the folder where temporary files will be created |
+| Variable                   | Default                             | Description                                              |
+|----------------------------|-------------------------------------|----------------------------------------------------------|
+| `INGEST_STORAGE_ASSET_DIR` | `/opt/images`                       | Path to the folder where the assets will be stored       |
+| `INGEST_STORAGE_TEMP_DIR`  | `{KNORA_WEBAPI_STORAGE_DIR}/ingest` | Path to the folder where temporary files will be created |
 
-Both folders must be mounted read-write into the API container.
+Both folders must lie on volumes mounted read-write into the API container.
+DSP-API creates the default temp folder in its
+[storage location](https://docs.dasch.swiss/DSP-API/04-publishing-deployment/configuration/#storage-location);
+a folder named by `INGEST_STORAGE_TEMP_DIR` must exist.
 The layout in these folders is explained in detail in the chapter ["Filesystem Setup"](service-filesystem-setup.md).
 
 ## Processing

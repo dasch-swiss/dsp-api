@@ -31,6 +31,7 @@ object EraseResourceQuery {
                |    $res ?resourcePred ?resourceObj .
                |    ?value ?valuePred ?valueObj .
                |    ?standoff ?standoffPred ?standoffObj .
+               |    ${RemoveLinksToResourceQuery.deletedTriples(res)}
                |  }
                |}
                |WHERE {
@@ -58,7 +59,8 @@ object EraseResourceQuery {
                |      ?textValue knora-base:valueHasStandoff ?standoff .
                |      ?standoff ?standoffPred ?standoffObj .
                |    }
-               |  }
+               |  } UNION
+               |  ${RemoveLinksToResourceQuery.matchedTriples(graph, res)}
                |}""".render,
     )
   }

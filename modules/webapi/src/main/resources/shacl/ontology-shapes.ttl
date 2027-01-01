@@ -43,7 +43,9 @@ knora-base:OntologyLabelSingleLine
 
 knora-base:OntologyShape
   a sh:NodeShape ;
-  sh:description "Validates every project ontology. The SPARQL target selects owl:Ontology nodes and excludes the built-in system ontologies (knora-*, salsah-gui, standoff)." ;
+  sh:description "Validates every project ontology. The SPARQL target selects owl:Ontology nodes and excludes the built-in system ontologies (knora-*, salsah-gui, standoff). Shared ontologies are refused, whether by their IRI or by knora-base:isShared; existing ontologies carry knora-base:isShared false." ;
+  sh:not [ sh:pattern "^http://www\\.knora\\.org/ontology/shared/" ] ;
+  sh:message "Shared ontologies are not supported: the ontology IRI must not start with http://www.knora.org/ontology/shared/" ;
   sh:target [
     a sh:SPARQLTarget ;
     sh:prefixes knora-base:OntologyShapesPrefixes ;
@@ -72,6 +74,12 @@ knora-base:OntologyShape
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:message "Project ontology must be attached to exactly one project <urn:placeholder:projectIri>" ;
+  ] ;
+  sh:property [
+    a sh:PropertyShape ;
+    sh:path knora-base:isShared ;
+    sh:not [ sh:in ( true "1"^^xsd:boolean ) ] ;
+    sh:message "Shared ontologies are not supported: knora-base:isShared must not be true" ;
   ] ;
   sh:property [
     a sh:PropertyShape ;

@@ -33,6 +33,8 @@ import zio.test.render.ExecutionResult.ResultType.Test
 import zio.test.render.ExecutionResult.Status.Failed
 import zio.test.render.LogLine.Message
 
+import java.util.concurrent.atomic.AtomicBoolean
+
 abstract class DspZTestRunnerBase(klass: Class[?]) extends Runner with Filterable {
 
   private lazy val spec: ZIOSpecAbstract =
@@ -45,15 +47,27 @@ abstract class DspZTestRunnerBase(klass: Class[?]) extends Runner with Filterabl
   override lazy val getDescription: Description = Description.createSuiteDescription(klass)
 
   override def run(notifier: RunNotifier): Unit = {
-    val _ = zio.Runtime.default.unsafe.run {
+    val junitNotifier = new JUnitNotifier(notifier)
+    val _             = zio.Runtime.default.unsafe.run {
       val instrumented: Spec[spec.Environment & TestEnvironment & Scope, Any] =
-        instrumentSpec(filteredSpec, new JUnitNotifier(notifier))
+        instrumentSpec(filteredSpec, junitNotifier)
       spec
         .runSpecAsApp(instrumented, TestArgs.empty, Console.ConsoleLive)
+        .tap(reportFailureOutsideTests(junitNotifier, _))
         .provide(
           Scope.default >>> (liveEnvironment >>> TestEnvironment.live ++ ZLayer.environment[Scope] +!+ spec.bootstrap),
         )
     }(using Trace.empty, Unsafe.unsafe).getOrThrowFiberFailure()(using Unsafe.unsafe)
+  }
+
+  private def reportFailureOutsideTests(notifier: JUnitNotifier, summary: Summary): UIO[Unit] = {
+    val label = "setup or teardown"
+    val path  = Vector(label)
+    ZIO.whenDiscard(summary.status == Summary.Failure && !notifier.hasFailures) {
+      notifier.fireTestStarted(label, path) *>
+        notifier.fireTestFailure(label, path, summary.failureDetails) *>
+        notifier.fireTestFinished(label, path)
+    }
   }
 
   private def reportRuntimeFailure[E](
@@ -151,6 +165,9 @@ abstract class DspZTestRunnerBase(klass: Class[?]) extends Runner with Filterabl
     }.mkString("\n")
 
   private class JUnitNotifier(notifier: RunNotifier) {
+    private val failed       = new AtomicBoolean(false)
+    def hasFailures: Boolean = failed.get()
+
     def fireTestFailure(
       label: String,
       path: Vector[String],
@@ -158,6 +175,7 @@ abstract class DspZTestRunnerBase(klass: Class[?]) extends Runner with Filterabl
       throwable: Throwable = null,
     ): UIO[Unit] =
       ZIO.succeed {
+        failed.set(true)
         notifier.fireTestFailure(
           new Failure(testDescription(label, path), new TestFailed(renderedText, throwable)),
         )

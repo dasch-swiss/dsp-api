@@ -15,6 +15,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.util.search.GraphPattern
 import org.knora.webapi.messages.util.search.IriRef
 import org.knora.webapi.messages.util.search.LuceneQueryArgs
@@ -25,7 +26,7 @@ import org.knora.webapi.slice.common.domain.InternalIri
 @RunWith(classOf[DspZTestJUnitRunner])
 class DataGraphsSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val anything   = InternalIri("http://www.knora.org/data/0001/anything")
   private val beol       = InternalIri("http://www.knora.org/data/0801/beol")

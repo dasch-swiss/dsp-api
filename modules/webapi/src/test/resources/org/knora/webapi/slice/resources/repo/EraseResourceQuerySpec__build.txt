@@ -1,0 +1,74 @@
+PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+DELETE {
+  GRAPH <http://www.knora.org/data/0001/anything> {
+    <http://rdfh.ch/0001/thing_with_history> ?resourcePred ?resourceObj .
+    ?value ?valuePred ?valueObj .
+    ?standoff ?standoffPred ?standoffObj .
+    ?linkValueVersion ?linkValuePred ?linkValueObj .
+    ?linkSource ?linkValueProp ?linkValue ;
+      ?directLinkProp <http://rdfh.ch/0001/thing_with_history> .
+  }
+}
+WHERE {
+  GRAPH <http://www.knora.org/data/0001/anything> {
+    <http://rdfh.ch/0001/thing_with_history> a ?resourceClass .
+  }
+  ?resourceClass rdfs:subClassOf* knora-base:Resource .
+  {
+    GRAPH <http://www.knora.org/data/0001/anything> {
+      <http://rdfh.ch/0001/thing_with_history> ?resourcePred ?resourceObj .
+    }
+  } UNION {
+    GRAPH <http://www.knora.org/data/0001/anything> {
+      <http://rdfh.ch/0001/thing_with_history> ?valueProp ?currentValue .
+      ?currentValue a ?currentValueClass .
+      ?currentValue knora-base:previousValue* ?value .
+      ?value ?valuePred ?valueObj .
+    }
+    ?currentValueClass rdfs:subClassOf* knora-base:Value .
+  } UNION {
+    GRAPH <http://www.knora.org/data/0001/anything> {
+      <http://rdfh.ch/0001/thing_with_history> ?valueProp ?currentTextValue .
+      ?currentTextValue a knora-base:TextValue ;
+        knora-base:previousValue* ?textValue .
+      ?textValue knora-base:valueHasStandoff ?standoff .
+      ?standoff ?standoffPred ?standoffObj .
+    }
+  } UNION
+  {
+    GRAPH <http://www.knora.org/data/0001/anything> {
+      ?linkValue rdf:object <http://rdfh.ch/0001/thing_with_history> ;
+        rdf:subject ?linkSource ;
+        knora-base:isDeleted ?linkIsDeleted .
+      ?linkSource ?linkValueProp ?linkValue ;
+        knora-base:isDeleted ?linkSourceIsDeleted .
+      FILTER(?linkIsDeleted = true || ?linkSourceIsDeleted = true)
+      ?linkValue knora-base:previousValue* ?linkValueVersion .
+      ?linkValueVersion ?linkValuePred ?linkValueObj .
+    }
+  } UNION {
+    GRAPH <http://www.knora.org/data/0001/anything> {
+      ?linkValue rdf:object <http://rdfh.ch/0001/thing_with_history> ;
+        rdf:subject ?linkSource ;
+        knora-base:isDeleted ?linkIsDeleted .
+      ?linkSource ?linkValueProp ?linkValue ;
+        knora-base:isDeleted ?linkSourceIsDeleted .
+      FILTER(?linkIsDeleted = true || ?linkSourceIsDeleted = true)
+      ?linkValue rdf:predicate ?linkProp .
+      ?linkSource ?linkValueProp ?linkValue ;
+        ?directLinkProp <http://rdfh.ch/0001/thing_with_history> .
+      FILTER(?directLinkProp = ?linkProp || STR(?linkValueProp) = CONCAT(STR(?directLinkProp), "Value"))
+      FILTER(?linkSourceIsDeleted = true || NOT EXISTS {
+        ?linkSource ?otherLinkValueProp ?otherLinkValue .
+        ?otherLinkValue rdf:object <http://rdfh.ch/0001/thing_with_history> ;
+          rdf:predicate ?otherLinkProp ;
+          knora-base:isDeleted ?otherIsDeleted .
+        FILTER(?otherLinkValue != ?linkValue && ?otherIsDeleted = false)
+        FILTER(?directLinkProp = ?otherLinkProp || STR(?otherLinkValueProp) = CONCAT(STR(?directLinkProp), "Value"))
+      })
+    }
+  }
+}

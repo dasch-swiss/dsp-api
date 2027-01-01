@@ -10,6 +10,7 @@ import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.v2.responder.valuemessages.*
 import org.knora.webapi.slice.admin.domain.model.Authorship
 import org.knora.webapi.slice.admin.domain.model.CopyrightHolder
@@ -17,7 +18,7 @@ import org.knora.webapi.slice.admin.domain.model.LicenseIri
 import org.knora.webapi.slice.resources.IiifImageRequestUrl
 
 object FileModelUtil {
-  private implicit val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
+  private implicit val stringFormatter: StringFormatter = TestStringFormatter.instance
 
   def getFileRepresentationClassIri(fileType: FileType): SmartIri = fileType match {
     case FileType.DocumentFile(_, _, _)     => OntologyConstants.KnoraApiV2Complex.DocumentRepresentation.toSmartIri

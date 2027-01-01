@@ -9,7 +9,6 @@ import zio.*
 
 import dsp.errors.GravsearchException
 import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.search.*
 
 /**
@@ -18,7 +17,7 @@ import org.knora.webapi.messages.util.search.*
 final case class GravsearchTypeInspectionRunner(
   private val queryTraverser: QueryTraverser,
   private val inferringInspector: InferringGravsearchTypeInspector,
-)(implicit private val sf: StringFormatter) {
+) {
   private val annotationReadingInspector: AnnotationReadingGravsearchTypeInspector =
     AnnotationReadingGravsearchTypeInspector(queryTraverser)
 

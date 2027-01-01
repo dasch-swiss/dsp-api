@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  ErrorHandler,
   inject,
   input,
   OnChanges,
@@ -11,6 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReadResource } from '@dasch-swiss/dsp-js';
 import { ResourceLegalV2ApiService } from '@dasch-swiss/vre/3rd-party-services/api';
+import { isWriteOutcomeUnknown } from '@dasch-swiss/vre/core/error-handler';
 import { DspResource, filterUndefined } from '@dasch-swiss/vre/shared/app-common';
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
 import { ResourceAuthorshipComponent } from '@dasch-swiss/vre/ui/ui';
@@ -46,6 +48,7 @@ export class EditableResourceAuthorshipComponent implements OnChanges {
 
   protected readonly canEdit = computed(() => ResourceUtil.userCanEdit(this.dspResource().res));
 
+  private readonly _errorHandler = inject(ErrorHandler);
   private readonly _fetcher = inject(ResourceFetcherService);
   private readonly _legal = inject(ResourceLegalV2ApiService);
   private readonly _notification = inject(NotificationService);
@@ -77,7 +80,13 @@ export class EditableResourceAuthorshipComponent implements OnChanges {
           this._fetcher.reload();
           this._notification.openSnackBar(this._translate.instant('legal.dataSide.settings.saved'));
         },
-        error: () => this._notification.openSnackBar(this._translate.instant('legal.dataSide.settings.saveError')),
+        error: error => {
+          if (isWriteOutcomeUnknown(error)) {
+            this._errorHandler.handleError(error);
+            return;
+          }
+          this._notification.openSnackBar(this._translate.instant('legal.dataSide.settings.saveError'));
+        },
       });
   }
 }

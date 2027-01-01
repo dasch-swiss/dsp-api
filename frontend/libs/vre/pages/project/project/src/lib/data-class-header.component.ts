@@ -188,9 +188,9 @@ export class DataClassHeaderComponent {
   readonly classCount$ = this._resClassId$.pipe(
     distinctUntilChanged(),
     switchMap(id =>
-      this._resClassCountApi.getResourceClassCount(id).pipe(
-        startWith(null),
-        catchError(() => of(null))
+      this._dataBrowserPageService.onNavigationReload$.pipe(
+        switchMap(() => this._resClassCountApi.getResourceClassCount(id).pipe(catchError(() => of(null)))),
+        startWith(null)
       )
     )
   );
@@ -268,9 +268,13 @@ export class DataClassHeaderComponent {
       )
       .subscribe(({ resourceIri, ResourceFetcherDialogComponent }) => {
         this._dataBrowserPageService.reloadNavigation();
-        this._dialog.open(ResourceFetcherDialogComponent, {
+        const dialogRef = this._dialog.open(ResourceFetcherDialogComponent, {
           ...DspDialogConfig.dialogDrawerConfig({ resourceIri }, true),
           width: `${1200 - this._dialog.openDialogs.length * 40}px`,
+        });
+        dialogRef.componentInstance.afterResourceDeleted.subscribe(() => {
+          this._projectPageService.reloadProject();
+          this._dataBrowserPageService.reloadNavigation();
         });
       });
   }

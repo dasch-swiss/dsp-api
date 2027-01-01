@@ -13,8 +13,7 @@ import { CardinalityChangeData, CardinalityChangeDialogComponent } from './cardi
 const ONTO = 'http://api.test.dasch.swiss/ontology/0862/gotthelf/v2';
 const DOCUMENT = `${ONTO}#CommentaryDocument`;
 const LETTER = `${ONTO}#CommentaryLetter`;
-const SHARED = 'http://api.test.dasch.swiss/ontology/shared/0000/common/v2';
-const THING = `${SHARED}#Thing`;
+const REGION = 'http://api.knora.org/ontology/knora-api/v2#Region';
 
 const data: CardinalityChangeData = {
   classIri: `${ONTO}#Commentary`,
@@ -122,13 +121,15 @@ describe('CardinalityChangeDialogComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain(DOCUMENT);
   });
 
-  it('names a super-class of another project by its name, without a link', () => {
-    const fixture = setup(refusal(failure([THING])));
+  it('names a built-in super-class by its name, without a link', () => {
+    const fixture = setup(refusal(failure([REGION])));
 
     expect(fixture.componentInstance.classesInTheWay()).toEqual([
       {
         kind: 'superClass',
-        classes: [expect.objectContaining({ iri: THING, name: 'Thing', ontologyLabel: 'common', link: undefined })],
+        classes: [
+          expect.objectContaining({ iri: REGION, name: 'Region', ontologyLabel: 'knora-api', link: undefined }),
+        ],
       },
     ]);
   });

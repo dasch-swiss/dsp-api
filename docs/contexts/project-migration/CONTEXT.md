@@ -28,12 +28,29 @@ administration data.
 _Avoid_: Archiving
 
 **Migration bundle**:
-A portable representation used to transfer a Project.
+A portable representation used to transfer a Project. It is an export that a System administrator requested
+with the administration data; an export without them holds no email addresses or password hashes and cannot
+be imported.
 _Avoid_: Archival package unless it conforms to the separate Archive contract
 
 **Data Task**:
 A tracked long-running operation with a lifecycle and status.
 _Avoid_: Untracked background job
+
+**Export kind**:
+What makes two exports interchangeable: the same Project, the same choice of assets and of administration data, and
+the same **Export owner**. A completed export replaces the earlier ones of its kind.
+_Avoid_: Export type, Export slot
+
+**Export owner**:
+Whose export it is when exports replace each other: all System administrators together, or one **Service identity**.
+_Avoid_: Creator, which names the individual user
+
+**Export budget**:
+The disk space that completed exports may take together before the oldest are deleted. Independent of it, every export
+is deleted 30 days after it finished
+([ADR-0017](../../adr/0017-project-exports-on-disk.md)).
+_Avoid_: Quota, Limit; it never refuses an export, and it is not the free space on the disk
 
 **Bulk graph movement**:
 An intentional whole-graph transfer using the RDF platform, and the single platform exception to

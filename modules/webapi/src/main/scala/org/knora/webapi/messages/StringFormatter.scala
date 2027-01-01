@@ -7,12 +7,7 @@ package org.knora.webapi.messages
 
 import zio.ZLayer
 
-import java.time.*
-import java.time.temporal.ChronoField
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
-import scala.util.Failure
-import scala.util.Success
 import scala.util.Try
 import scala.util.matching.Regex
 
@@ -24,152 +19,25 @@ import org.knora.webapi.config.AppConfig
 import org.knora.webapi.messages.StringFormatter.*
 import org.knora.webapi.messages.XmlPatterns.nCNamePattern
 import org.knora.webapi.messages.XmlPatterns.nCNameRegex
-import org.knora.webapi.messages.store.triplestoremessages.LanguageTaggedStringLiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.PlainStringLiteralV2
-import org.knora.webapi.messages.store.triplestoremessages.StringLiteralSequenceV2
-import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.messages.v2.responder.KnoraContentV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
-import org.knora.webapi.slice.common.KnoraIris.PropertyIri
-import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
-import org.knora.webapi.slice.common.ResourceIri
-import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.ontology.domain.model.OntologyName
-import org.knora.webapi.util.Base64UrlCheckDigit
-import org.knora.webapi.util.JavaUtil
 
 /**
- * Provides instances of [[StringFormatter]], as well as string formatting constants.
+ * Provides instances of [[StringFormatter]].
  */
 object StringFormatter {
-  // A non-printing delimiter character, Unicode INFORMATION SEPARATOR ONE, that should never occur in data.
-  val INFORMATION_SEPARATOR_ONE = '\u001F'
-
-  // A non-printing delimiter character, Unicode INFORMATION SEPARATOR TWO, that should never occur in data.
-  val INFORMATION_SEPARATOR_TWO = '\u001E'
-
-  // a separator to be inserted in the XML to separate nodes from one another
-  // this separator is only used temporarily while XML is being processed
-  val PARAGRAPH_SEPARATOR = '\u2029'
-
-  /**
-   * Separates the calendar name from the rest of a Knora date.
-   */
-  val CalendarSeparator: String = ":"
-
-  /**
-   * Separates year, month, and day in a Knora date.
-   */
-  val PrecisionSeparator: String = "-"
-
-  /**
-   * Separates a date (year, month, day) from the era in a Knora date.
-   */
-  val EraSeparator: String = " "
-
-  /**
-   * Before Christ (equivalent to BCE)
-   */
-  val Era_BC: String = "BC"
-
-  /**
-   * Before Common Era (equivalent to BC)
-   */
-  val Era_BCE: String = "BCE"
-
-  /**
-   * Anno Domini (equivalent to CE)
-   */
-  val Era_AD: String = "AD"
-
-  /**
-   * Common Era (equivalent to AD)
-   */
-  val Era_CE: String = "CE"
-
-  /**
-   * String representation of the name of the Gregorian calendar.
-   */
-  val CalendarGregorian: String = "GREGORIAN"
-
-  /**
-   * String representation of the name of the Julian calendar.
-   */
-  val CalendarJulian: String = "JULIAN"
-
-  /**
-   * String representation of the name of the Islamic calendar.
-   */
-  val CalendarIslamic: String = "ISLAMIC"
-
-  /**
-   * String representation of day precision in a date.
-   */
-  val PrecisionDay: String = "DAY"
-
-  /**
-   * String representation of month precision in a date.
-   */
-  val PrecisionMonth: String = "MONTH"
-
-  /**
-   * String representation of year precision in a date.
-   */
-  val PrecisionYear: String = "YEAR"
-
-  /**
-   * The version number of the current version of Knora's ARK URL format.
-   */
-  private val ArkVersion: String = "1"
-
-  /**
-   * The maximum number of times that `makeUnusedIri` will try to make a new, unused IRI.
-   */
-  val MAX_IRI_ATTEMPTS: Int = 5
-
-  /**
-   * The domain name used to construct Knora IRIs.
-   */
-  val IriDomain: String = "rdfh.ch"
-
-  /*
-    In order to parse project-specific API v2 ontology IRIs, the StringFormatter
-    class needs the Knora API server's hostname, which is set in application.conf,
-    Therefore, IRI parsing is done in the StringFormatter class, rather than in the StringFormatter object.
-
-    There are two instances of StringFormatter, defined below.
-   */
-
-  /**
-   * The instance of [[StringFormatter]] that can parse project-specific API v2 ontology IRIs.
-   * This instance is used almost everywhere in the API server.
-   */
-  private var generalInstance: Option[StringFormatter] = None
+  private val IriDomain: String = "rdfh.ch"
 
   /**
    * The instance of [[StringFormatter]] that can be used as soon as the JVM starts, but
    * can't parse project-specific API v2 ontology IRIs. This instance is used
-   * only to initialise the hard-coded API v2 ontologies [[org.knora.webapi.messages.v2.responder.ontologymessages.KnoraBaseToApiV2SimpleTransformationRules]]
+   * only for constants: the ready IRIs in [[SmartIris]] and the hard-coded API v2 ontologies [[org.knora.webapi.messages.v2.responder.ontologymessages.KnoraBaseToApiV2SimpleTransformationRules]]
    * and [[org.knora.webapi.messages.v2.responder.ontologymessages.KnoraBaseToApiV2ComplexTransformationRules]].
    */
   private val instanceForConstantOntologies = new StringFormatter(None)
-
-  /**
-   * Gets the singleton instance of [[StringFormatter]] that handles IRIs from data.
-   */
-  def getGeneralInstance: StringFormatter =
-    generalInstance match {
-      case Some(instance) => instance
-      case None           => throw AssertionException("StringFormatter not yet initialised")
-    }
-
-  def getInitializedTestInstance: StringFormatter =
-    generalInstance match {
-      case Some(instance) => instance
-      case None           => StringFormatter.initForTest(); getGeneralInstance
-    }
 
   /**
    * Gets the singleton instance of [[StringFormatter]] that can only handle the IRIs in built-in
@@ -177,29 +45,7 @@ object StringFormatter {
    */
   def getInstanceForConstantOntologies: StringFormatter = instanceForConstantOntologies
 
-  /**
-   * Initialises the general instance of [[StringFormatter]].
-   *
-   * @param config the application's configuration.
-   */
-  def init(config: AppConfig): Unit =
-    this.synchronized {
-      generalInstance match {
-        case Some(_) => ()
-        case None    => generalInstance = Some(new StringFormatter(Some(config)))
-      }
-    }
-
-  /**
-   * Initialises the singleton instance of [[StringFormatter]] for a test.
-   */
-  private def initForTest(): Unit =
-    this.synchronized {
-      generalInstance match {
-        case Some(_) => ()
-        case None    => generalInstance = Some(new StringFormatter(maybeConfig = None, initForTest = true))
-      }
-    }
+  def forHostAndPort(knoraApiHostAndPort: String): StringFormatter = new StringFormatter(Some(knoraApiHostAndPort))
 
   /**
    * Indicates whether the IRI is a data IRI, a definition IRI, or an IRI of an unknown type.
@@ -244,39 +90,11 @@ object StringFormatter {
     standoffStartIndex: Option[Int] = None,
     ontologySchema: Option[OntologySchema],
     isBuiltInDef: Boolean = false,
-    sharedOntology: Boolean = false,
   )
 
-  /**
-   * A cache that maps IRI strings to [[SmartIri]] instances. To keep the cache from getting too large,
-   * only IRIs from known ontologies are cached.
-   */
-  private lazy val smartIriCache = new ConcurrentHashMap[IRI, SmartIri](2048)
-
-  /**
-   * Gets a cached smart IRI, or constructs and caches one.
-   *
-   * @param iriStr      the IRI in string form.
-   * @param creationFun a function that creates the smart IRI to be cached.
-   * @return the smart IRI.
-   */
-  private def getOrCacheSmartIri(iriStr: IRI, creationFun: () => SmartIri): SmartIri =
-    smartIriCache.computeIfAbsent(
-      iriStr,
-      JavaUtil.function((_: Object) => creationFun()),
-    )
-
   val live: ZLayer[AppConfig, Nothing, StringFormatter] = ZLayer.fromFunction { (appConfig: AppConfig) =>
-    StringFormatter.init(appConfig)
-    StringFormatter.getGeneralInstance
+    forHostAndPort(appConfig.knoraApi.externalOntologyIriHostAndPort)
   }
-
-  val test: ZLayer[Any, Nothing, StringFormatter] = ZLayer.fromFunction { () =>
-    StringFormatter.initForTest()
-    StringFormatter.getGeneralInstance
-  }
-
-  def isKnoraOntologyIri(iri: SmartIri): Boolean = iri.isKnoraApiV2DefinitionIri && iri.getOntologyName.isInternal
 }
 
 /**
@@ -315,11 +133,6 @@ sealed trait SmartIri extends Ordered[SmartIri] with KnoraContentV2[SmartIri] { 
   def toInternalIri: InternalIri = InternalIri.from(self)
 
   /**
-   * Returns `true` if this is a Knora data or definition IRI.
-   */
-  def isKnoraIri: Boolean
-
-  /**
    * Returns `true` if this is a Knora data IRI.
    */
   def isKnoraDataIri: Boolean
@@ -340,11 +153,6 @@ sealed trait SmartIri extends Ordered[SmartIri] with KnoraContentV2[SmartIri] { 
    * @return
    */
   def isKnoraBuiltInDefinitionIri: Boolean
-
-  /**
-   * Returns `true` if this IRI belongs to a shared ontology.
-   */
-  def isKnoraSharedDefinitionIri: Boolean
 
   /**
    * Returns `true` if this is an internal Knora ontology or entity IRI.
@@ -458,7 +266,6 @@ sealed trait SmartIri extends Ordered[SmartIri] with KnoraContentV2[SmartIri] { 
    */
   def toComplexSchema: SmartIri  = toOntologySchema(ApiV2Complex)
   def toInternalSchema: SmartIri = toOntologySchema(InternalSchema)
-  def toSimpleSchema(): SmartIri = toOntologySchema(ApiV2Simple)
 
   /**
    * Constructs a short prefix label for the ontology that the IRI belongs to.
@@ -502,11 +309,9 @@ sealed trait SmartIri extends Ordered[SmartIri] with KnoraContentV2[SmartIri] { 
 }
 
 /**
- * Provides `apply` and `unapply` methods to for `SmartIri`.
+ * Provides an `unapply` method for `SmartIri`.
  */
 object SmartIri {
-  def apply(iriStr: IRI)(implicit stringFormatter: StringFormatter): SmartIri = stringFormatter.toSmartIri(iriStr)
-
   def unapply(iri: SmartIri): Option[String] = Some(iri.toString)
 }
 
@@ -531,80 +336,21 @@ object IriConversions {
      */
     def toSmartIriWithErr(errorFun: => Nothing)(implicit stringFormatter: StringFormatter): SmartIri =
       stringFormatter.toSmartIriWithErr(self, errorFun)
-
-    def toResourceClassIri(implicit stringFormatter: StringFormatter): ResourceClassIri =
-      ResourceClassIri.unsafeFrom(stringFormatter.toSmartIri(self))
-
-    def toPropertyIri(implicit stringFormatter: StringFormatter): PropertyIri =
-      PropertyIri.unsafeFrom(stringFormatter.toSmartIri(self))
-
-    def toOntologyIri(implicit stringFormatter: StringFormatter): OntologyIri =
-      OntologyIri.unsafeFrom(stringFormatter.toSmartIri(self))
   }
 
 }
 
-/**
- * Handles string parsing, formatting, conversion, and validation.
- */
-class StringFormatter private (
-  val maybeConfig: Option[AppConfig],
-  maybeKnoraHostAndPort: Option[String] = None,
-  initForTest: Boolean = false,
-) { self =>
-
-  // The host and port number that this Knora server is running on, and that should be used
-  // when constructing IRIs for project-specific ontologies.
-  private val knoraApiHostAndPort: Option[String] = if (initForTest) {
-    // Use the default host and port for automated testing.
-    Some("0.0.0.0:3333")
-  } else {
-    maybeConfig match {
-      case Some(config) => Some(config.knoraApi.externalOntologyIriHostAndPort)
-      case None         => maybeKnoraHostAndPort
-    }
-  }
-
-  // The protocol and host that the ARK resolver is running on.
-  private val arkResolver: Option[String] = if (initForTest) {
-    Some("http://0.0.0.0:3336")
-  } else {
-    maybeConfig.map(_.ark.resolver)
-  }
-
-  // The DaSCH's ARK assigned number.
-  private val arkAssignedNumber: Option[Int] = if (initForTest) {
-    Some(72163)
-  } else {
-    maybeConfig.map(_.ark.assignedNumber)
-  }
+class StringFormatter private (knoraApiHostAndPort: Option[String]) { self =>
 
   // The hostname used in internal Knora IRIs.
   private val InternalIriHostname = "www.knora.org"
 
-  // The hostname used in built-in and shared Knora API v2 IRIs.
+  // The hostname used in built-in Knora API v2 IRIs.
   private val CentralKnoraApiHostname = "api.knora.org"
 
   // The strings that Knora data IRIs can start with.
   private val DataIriStarts: Set[String] = Set(
     "http://" + IriDomain + "/",
-  )
-
-  // The project code of the default shared ontologies project.
-  private val DefaultSharedOntologiesProjectCode = "0000"
-
-  // The beginnings of Knora definition IRIs that we know we can cache.
-  private val KnoraDefinitionIriStarts = (Set(
-    InternalIriHostname,
-    CentralKnoraApiHostname,
-  ) ++ knoraApiHostAndPort).map(hostname => "http://" + hostname)
-
-  // The beginnings of all definition IRIs that we know we can cache.
-  private val CacheableIriStarts = KnoraDefinitionIriStarts ++ Set(
-    OntologyConstants.Rdf.RdfPrefixExpansion,
-    OntologyConstants.Rdfs.RdfsPrefixExpansion,
-    OntologyConstants.Xsd.XsdPrefixExpansion,
-    OntologyConstants.Owl.OwlPrefixExpansion,
   )
 
   // Reserved words used in Knora API v2 IRI version segments.
@@ -632,9 +378,6 @@ class StringFormatter private (
   // RFC 4648.
   private val Base64UrlPattern = "[A-Za-z0-9_-]+"
 
-  // Calculates check digits for resource IDs in ARK URLs.
-  private val base64UrlCheckDigit = new Base64UrlCheckDigit
-
   // A regex that matches a Knora resource IRI.
   private val ResourceIriRegex: Regex =
     ("^http://" + IriDomain + "/(" + ProjectIDPattern + ")/(" + Base64UrlPattern + ")$").r
@@ -646,10 +389,6 @@ class StringFormatter private (
   // A regex that matches a Knora standoff IRI.
   private val StandoffIriRegex: Regex =
     ("^http://" + IriDomain + "/(" + ProjectIDPattern + ")/(" + Base64UrlPattern + ")/values/(" + Base64UrlPattern + """)/standoff/(\d+)$""").r
-
-  // A regex that finds trailing zeroes.
-  private val TrailingZerosRegex: Regex =
-    """0+$""".r
 
   /**
    * The information that is stored about non-Knora IRIs.
@@ -830,10 +569,10 @@ class StringFormatter private (
               case None                 => throw AssertionException("Unreachable code")
             }
 
-            // Make a Vector containing just the optional 'shared' specification, the optional project code, and the ontology name.
+            // Make a Vector containing just the optional project code and the ontology name.
             val ontologyPath: Vector[String] = segments.slice(2, segments.length - versionSegmentsLength)
 
-            if (ontologyPath.isEmpty || ontologyPath.length > 3) {
+            if (ontologyPath.isEmpty || ontologyPath.length > 2) {
               errorFun
             }
 
@@ -841,24 +580,10 @@ class StringFormatter private (
               errorFun
             }
 
-            // Determine whether the ontology is shared, and get its project code, if any.
-            val (sharedOntology: Boolean, projectCode: Option[String]) = if (ontologyPath.head == "shared") {
-              if (ontologyPath.length == 2) {
-                // default shared ontologies project
-                (true, Some(DefaultSharedOntologiesProjectCode))
-              } else if (ontologyPath.length == 3) {
-                // other shared ontologies project
-                (true, Some(Try(Shortcode.unsafeFrom(ontologyPath(1)).value).getOrElse(errorFun)))
-              } else {
-                errorFun
-              }
-            } else if (ontologyPath.length == 2) {
-              // non-shared ontology with project code
-              (false, Some(Try(Shortcode.unsafeFrom(ontologyPath.head).value).getOrElse(errorFun)))
-            } else {
-              // built-in ontology
-              (false, None)
-            }
+            val projectCode: Option[String] =
+              Option.when(ontologyPath.length == 2)(
+                Try(Shortcode.unsafeFrom(ontologyPath.head).value).getOrElse(errorFun),
+              )
 
             // Extract the ontology name.
             val ontologyName           = ontologyPath.last
@@ -868,13 +593,13 @@ class StringFormatter private (
               errorFun
             }
 
-            // If the IRI has the hostname for project-specific ontologies, it can't refer to a built-in or shared ontology.
-            if (hasProjectSpecificHostname && (hasBuiltInOntologyName || sharedOntology)) {
+            // If the IRI has the hostname for project-specific ontologies, it can't refer to a built-in ontology.
+            if (hasProjectSpecificHostname && hasBuiltInOntologyName) {
               errorFun
             }
 
-            // If the IRI has the hostname for built-in and shared ontologies, it must refer to a built-in or shared ontology.
-            if (hostname == CentralKnoraApiHostname && !(hasBuiltInOntologyName || sharedOntology)) {
+            // If the IRI has the hostname for built-in ontologies, it must refer to a built-in ontology.
+            if (hostname == CentralKnoraApiHostname && !hasBuiltInOntologyName) {
               errorFun
             }
 
@@ -890,7 +615,6 @@ class StringFormatter private (
               entityName = entityName,
               ontologySchema = ontologySchema,
               isBuiltInDef = hasBuiltInOntologyName,
-              sharedOntology = sharedOntology,
             )
           } else {
             UnknownIriInfo
@@ -902,13 +626,9 @@ class StringFormatter private (
 
     override def toSparql: String = "<" + iri + ">"
 
-    override def isKnoraIri: Boolean = iriInfo.iriType != UnknownIriType
-
     override def isKnoraDataIri: Boolean = iriInfo.iriType == KnoraDataIri
 
     override def isKnoraDefinitionIri: Boolean = iriInfo.iriType == KnoraDefinitionIri
-
-    override def isKnoraSharedDefinitionIri: Boolean = isKnoraDefinitionIri && iriInfo.sharedOntology
 
     override def isKnoraInternalDefinitionIri: Boolean =
       iriInfo.iriType == KnoraDefinitionIri && iriInfo.ontologySchema.contains(InternalSchema)
@@ -954,15 +674,14 @@ class StringFormatter private (
 
         val convertedIriStr = iri.substring(0, entityDelimPos)
 
-        getOrCacheSmartIri(convertedIriStr, () => new SmartIriImpl(convertedIriStr))
+        new SmartIriImpl(convertedIriStr)
       }
 
     override def getOntologyFromEntity: SmartIri = ontologyFromEntity
 
     override def makeEntityIri(entityName: String): SmartIri =
       if (isKnoraOntologyIri) {
-        val entityIriStr = iri + "#" + entityName
-        getOrCacheSmartIri(entityIriStr, () => new SmartIriImpl(entityIriStr))
+        new SmartIriImpl(iri + "#" + entityName)
       } else {
         throw DataConversionException(s"$iri is not a Knora ontology IRI")
       }
@@ -992,7 +711,18 @@ class StringFormatter private (
       prefix.append(ontologyName).toString
     }
 
+    private lazy val inInternalSchema: SmartIri = convertToOntologySchema(InternalSchema)
+    private lazy val inApiV2Simple: SmartIri    = convertToOntologySchema(ApiV2Simple)
+    private lazy val inApiV2Complex: SmartIri   = convertToOntologySchema(ApiV2Complex)
+
     override def toOntologySchema(targetSchema: OntologySchema): SmartIri =
+      targetSchema match {
+        case InternalSchema => inInternalSchema
+        case ApiV2Simple    => inApiV2Simple
+        case ApiV2Complex   => inApiV2Complex
+      }
+
+    private def convertToOntologySchema(targetSchema: OntologySchema): SmartIri =
       if (!isKnoraDefinitionIri || iriInfo.ontologySchema.contains(targetSchema)) {
         this
       } else {
@@ -1014,12 +744,7 @@ class StringFormatter private (
               predicateMap.get(iri) match {
                 case Some(convertedIri) =>
                   // Yes. Return the corresponding IRI in the target schema.
-                  getOrCacheSmartIri(
-                    iriStr = convertedIri,
-                    creationFun = { () =>
-                      new SmartIriImpl(convertedIri)
-                    },
-                  )
+                  new SmartIriImpl(convertedIri)
 
                 case None =>
                   // No. Convert the IRI using a formal procedure.
@@ -1053,24 +778,18 @@ class StringFormatter private (
       val ontologyName = getOntologyName.asInternal
       val entityName   = getEntityName
       val ontologyIri  =
-        OntologyIri.makeNew(ontologyName, iriInfo.sharedOntology, iriInfo.projectCode.map(Shortcode.unsafeFrom), self)
+        OntologyIri.makeNew(ontologyName, iriInfo.projectCode.map(Shortcode.unsafeFrom), self)
 
       val convertedIriStr = new StringBuilder(ontologyIri.toString).append("#").append(entityName).toString
 
-      // Get it from the cache, or construct it and cache it if it's not there.
-      getOrCacheSmartIri(
-        iriStr = convertedIriStr,
-        creationFun = { () =>
-          val convertedSmartIriInfo = iriInfo.copy(
-            ontologyName = Some(ontologyName.value),
-            ontologySchema = Some(InternalSchema),
-          )
+      val convertedSmartIriInfo = iriInfo.copy(
+        ontologyName = Some(ontologyName.value),
+        ontologySchema = Some(InternalSchema),
+      )
 
-          new SmartIriImpl(
-            iriStr = convertedIriStr,
-            parsedIriInfo = Some(convertedSmartIriInfo),
-          )
-        },
+      new SmartIriImpl(
+        iriStr = convertedIriStr,
+        parsedIriInfo = Some(convertedSmartIriInfo),
       )
     }
 
@@ -1080,20 +799,14 @@ class StringFormatter private (
       val convertedOntologyIri  = getOntologyFromEntity.toOntologySchema(targetSchema)
       val convertedEntityIriStr = convertedOntologyIri.toString + "#" + entityName
 
-      // Get it from the cache, or construct it and cache it if it's not there.
-      getOrCacheSmartIri(
-        iriStr = convertedEntityIriStr,
-        creationFun = { () =>
-          val convertedSmartIriInfo = iriInfo.copy(
-            ontologyName = Some(getOntologyName.asExternal.value),
-            ontologySchema = Some(targetSchema),
-          )
+      val convertedSmartIriInfo = iriInfo.copy(
+        ontologyName = Some(getOntologyName.asExternal.value),
+        ontologySchema = Some(targetSchema),
+      )
 
-          new SmartIriImpl(
-            iriStr = convertedEntityIriStr,
-            parsedIriInfo = Some(convertedSmartIriInfo),
-          )
-        },
+      new SmartIriImpl(
+        iriStr = convertedEntityIriStr,
+        parsedIriInfo = Some(convertedSmartIriInfo),
       )
     }
 
@@ -1103,19 +816,6 @@ class StringFormatter private (
 
       val convertedIriStr: IRI = if (isKnoraBuiltInDefinitionIri) {
         OntologyConstants.KnoraApi.ApiOntologyStart + ontologyName.asExternal.value + versionSegment
-      } else if (isKnoraSharedDefinitionIri) {
-        val externalOntologyIri = new StringBuilder(OntologyConstants.KnoraApi.ApiOntologyStart).append("shared/")
-
-        iriInfo.projectCode match {
-          case Some(projectCode) =>
-            if (projectCode != DefaultSharedOntologiesProjectCode) {
-              val _ = externalOntologyIri.append(projectCode).append('/')
-            }
-
-          case None => ()
-        }
-
-        externalOntologyIri.append(ontologyName).append(versionSegment).toString
       } else {
         val projectSpecificApiV2OntologyStart = MaybeProjectSpecificApiV2OntologyStart match {
           case Some(ontologyStart) => ontologyStart
@@ -1132,49 +832,36 @@ class StringFormatter private (
         externalOntologyIri.append(ontologyName).append(versionSegment).toString
       }
 
-      getOrCacheSmartIri(
-        iriStr = convertedIriStr,
-        creationFun = { () =>
-          val convertedSmartIriInfo = iriInfo.copy(
-            ontologyName = Some(getOntologyName.asExternal.value),
-            ontologySchema = Some(targetSchema),
-          )
+      val convertedSmartIriInfo = iriInfo.copy(
+        ontologyName = Some(getOntologyName.asExternal.value),
+        ontologySchema = Some(targetSchema),
+      )
 
-          new SmartIriImpl(
-            iriStr = convertedIriStr,
-            parsedIriInfo = Some(convertedSmartIriInfo),
-          )
-        },
+      new SmartIriImpl(
+        iriStr = convertedIriStr,
+        parsedIriInfo = Some(convertedSmartIriInfo),
       )
     }
 
-    private lazy val asInternalOntologyIri: SmartIri = {
+    private def externalToInternalOntologyIri: SmartIri = {
       val convertedIriStr = OntologyIri
         .makeNew(
           getOntologyName.asInternal,
-          iriInfo.sharedOntology,
           iriInfo.projectCode.map(Shortcode.unsafeFrom),
           self,
         )
         .toString
 
-      getOrCacheSmartIri(
-        iriStr = convertedIriStr,
-        creationFun = { () =>
-          val convertedSmartIriInfo = iriInfo.copy(
-            ontologyName = Some(getOntologyName.asInternal.value),
-            ontologySchema = Some(InternalSchema),
-          )
+      val convertedSmartIriInfo = iriInfo.copy(
+        ontologyName = Some(getOntologyName.asInternal.value),
+        ontologySchema = Some(InternalSchema),
+      )
 
-          new SmartIriImpl(
-            iriStr = convertedIriStr,
-            parsedIriInfo = Some(convertedSmartIriInfo),
-          )
-        },
+      new SmartIriImpl(
+        iriStr = convertedIriStr,
+        parsedIriInfo = Some(convertedSmartIriInfo),
       )
     }
-
-    private def externalToInternalOntologyIri: SmartIri = asInternalOntologyIri
 
     private lazy val asLinkProp: SmartIri = {
       if (!isKnoraEntityIri) {
@@ -1185,21 +872,7 @@ class StringFormatter private (
 
       if (entityName.endsWith("Value")) {
         val convertedEntityName = entityName.substring(0, entityName.length - "Value".length)
-        val convertedIriStr     = getOntologyFromEntity.makeEntityIri(convertedEntityName).toString
-
-        getOrCacheSmartIri(
-          iriStr = convertedIriStr,
-          creationFun = { () =>
-            val convertedSmartIriInfo = iriInfo.copy(
-              entityName = Some(convertedEntityName),
-            )
-
-            new SmartIriImpl(
-              iriStr = convertedIriStr,
-              parsedIriInfo = Some(convertedSmartIriInfo),
-            )
-          },
-        )
+        getOntologyFromEntity.makeEntityIri(convertedEntityName)
       } else {
         throw InconsistentRepositoryDataException(s"Link value predicate IRI $iri does not end with 'Value'")
       }
@@ -1212,23 +885,7 @@ class StringFormatter private (
         throw DataConversionException(s"IRI $iri is not a Knora entity IRI, so it cannot be a link property IRI")
       }
 
-      val entityName          = getEntityName
-      val convertedEntityName = entityName + "Value"
-      val convertedIriStr     = getOntologyFromEntity.makeEntityIri(convertedEntityName).toString
-
-      getOrCacheSmartIri(
-        iriStr = convertedIriStr,
-        creationFun = { () =>
-          val convertedSmartIriInfo = iriInfo.copy(
-            entityName = Some(convertedEntityName),
-          )
-
-          new SmartIriImpl(
-            iriStr = convertedIriStr,
-            parsedIriInfo = Some(convertedSmartIriInfo),
-          )
-        },
-      )
+      getOntologyFromEntity.makeEntityIri(getEntityName + "Value")
     }
 
     override def fromLinkPropToLinkValueProp: SmartIri = asLinkValueProp
@@ -1252,14 +909,7 @@ class StringFormatter private (
    * @param iri the IRI string to be parsed.
    */
   def toSmartIri(iri: IRI, requireInternal: Boolean = false): SmartIri = {
-    // Is this a Knora definition IRI?
-    val smartIri: SmartIri = if (CacheableIriStarts.exists(start => iri.startsWith(start))) {
-      // Yes. Return it from the cache, or cache it if it's not already cached.
-      getOrCacheSmartIri(iri, () => new SmartIriImpl(iri))
-    } else {
-      // No. Convert it to a SmartIri without caching it.
-      new SmartIriImpl(iri)
-    }
+    val smartIri: SmartIri = new SmartIriImpl(iri)
 
     if (requireInternal && !smartIri.getOntologySchema.contains(InternalSchema)) {
       throw DataConversionException(s"$smartIri is not an internal IRI")
@@ -1275,42 +925,7 @@ class StringFormatter private (
    * @param errorFun a function that throws an exception. It will be called if the IRI is invalid.
    */
   def toSmartIriWithErr(iri: IRI, errorFun: => Nothing): SmartIri =
-    // Is this a Knora definition IRI?
-    if (CacheableIriStarts.exists(start => iri.startsWith(start))) {
-      // Yes. Return it from the cache, or cache it if it's not already cached.
-      getOrCacheSmartIri(iri, () => new SmartIriImpl(iri, None, errorFun))
-    } else {
-      // No. Convert it to a SmartIri without caching it.
-      new SmartIriImpl(iri, None, errorFun)
-    }
-
-  /**
-   * Formats a Knora ARK timestamp.
-   *
-   * @param timestamp the timestamp to be formatted.
-   * @return a string representation of the timestamp.
-   */
-  def formatArkTimestamp(timestamp: Instant): String = {
-    val offsetDateTime: OffsetDateTime = timestamp.atOffset(ZoneOffset.UTC)
-
-    val year: Int         = offsetDateTime.get(ChronoField.YEAR)
-    val month: Int        = offsetDateTime.get(ChronoField.MONTH_OF_YEAR)
-    val day: Int          = offsetDateTime.get(ChronoField.DAY_OF_MONTH)
-    val hour: Int         = offsetDateTime.get(ChronoField.HOUR_OF_DAY)
-    val minute: Int       = offsetDateTime.get(ChronoField.MINUTE_OF_HOUR)
-    val second: Int       = offsetDateTime.get(ChronoField.SECOND_OF_MINUTE)
-    val nanoOfSecond: Int = offsetDateTime.get(ChronoField.NANO_OF_SECOND)
-
-    val fractionStr: IRI = if (nanoOfSecond > 0) {
-      // Convert the nano-of-second to a 9-digit string representation, then strip trailing zeroes.
-      val nineDigitNanoOfSecond = f"$nanoOfSecond%09d"
-      TrailingZerosRegex.replaceAllIn(nineDigitNanoOfSecond, "")
-    } else {
-      ""
-    }
-
-    f"$year%04d$month%02d$day%02dT$hour%02d$minute%02d$second%02d${fractionStr}Z"
-  }
+    new SmartIriImpl(iri, None, errorFun)
 
   /**
    * Returns `true` if an ontology name is reserved for a built-in ontology.
@@ -1344,124 +959,4 @@ class StringFormatter private (
       case ApiV2OntologyUrlPathRegex(_, _, ontologyName, _) if !isBuiltInOntologyName(ontologyName) => true
       case _                                                                                        => false
     }
-
-  /**
-   * Generates an ARK URL for a resource or value, as per [[https://tools.ietf.org/html/draft-kunze-ark-18]].
-   *
-   * @param projectID      the shortcode of the project that the resource belongs to.
-   * @param resourceID     the resource's ID (the last component of its IRI).
-   * @param maybeValueUUID if this is an ARK URL for a value, the value's UUID.
-   * @param maybeTimestamp a timestamp indicating the point in the resource's version history that the ARK URL should
-   *                       cite.
-   * @return an ARK URL that can be resolved to obtain the resource or value.
-   */
-  private def makeArkUrl(
-    projectID: String,
-    resourceID: String,
-    maybeValueUUID: Option[UUID],
-    maybeTimestamp: Option[Instant],
-  ): String = {
-
-    /**
-     * Adds a check digit to a Base64-encoded ID, and escapes '-' as '=', because '-' can be ignored in ARK URLs.
-     *
-     * @param id a Base64-encoded ID.
-     * @return the ID with a check digit added.
-     */
-    def addCheckDigitAndEscape(id: String): String = {
-      val checkDigitTry: Try[String] = Try {
-        base64UrlCheckDigit.calculate(id)
-      }
-
-      val checkDigit: String = checkDigitTry match {
-        case Success(digit) => digit
-        case Failure(ex)    => throw DataConversionException(ex.getMessage)
-      }
-
-      val idWithCheckDigit = id + checkDigit
-      idWithCheckDigit.replace('-', '=')
-    }
-
-    val (resolver, assignedNumber) = arkResolverAndNumber
-
-    // Calculate a check digit for the resource ID.
-    val resourceIDWithCheckDigit: String = addCheckDigitAndEscape(resourceID)
-
-    // Construct an ARK URL for the resource, without a value UUID and without a timestamp.
-    val resourceArkUrl = s"$resolver/ark:/$assignedNumber/$ArkVersion/$projectID/$resourceIDWithCheckDigit"
-
-    // If a value UUID was provided, Base64-encode it, add a check digit, and append the result to the URL.
-    val arkUrlWithoutTimestamp = maybeValueUUID match {
-      case Some(valueUUID: UUID) => s"$resourceArkUrl/${addCheckDigitAndEscape(UuidUtil.base64Encode(valueUUID))}"
-      case None                  => resourceArkUrl
-    }
-
-    maybeTimestamp match {
-      case Some(timestamp) =>
-        // Format the timestamp and append it to the URL as an ARK object variant.
-        arkUrlWithoutTimestamp + "." + formatArkTimestamp(timestamp)
-
-      case None =>
-        arkUrlWithoutTimestamp
-    }
-  }
-
-  /** The ARK resolver and the assigned number; fails when the formatter has not been initialised. */
-  private def arkResolverAndNumber: (String, Int) = (arkResolver, arkAssignedNumber) match {
-    case (Some(definedHost), Some(definedAssignedNumber)) => (definedHost, definedAssignedNumber)
-    case _                                                => throw AssertionException(s"StringFormatter has not been initialised with system settings")
-  }
-
-  /**
-   * Generates the ARK URL of a project.
-   *
-   * @param shortcode the project's shortcode.
-   * @return the ARK URL identifying the project.
-   */
-  def projectArkUrl(shortcode: Shortcode): String = {
-    val (resolver, assignedNumber) = arkResolverAndNumber
-    s"$resolver/ark:/$assignedNumber/$ArkVersion/${shortcode.value}"
-  }
-
-  /**
-   * Generates an ARK URL for a resource.
-   *
-   * @param resourceIri    the resource IRI.
-   * @param maybeTimestamp an optional timestamp for the resource's version history.
-   * @return an ARK URL that can be resolved to obtain the resource.
-   */
-  def resourceIriToArkUrl(resourceIri: ResourceIri, maybeTimestamp: Option[Instant] = None): String =
-    makeArkUrl(
-      projectID = resourceIri.shortcode.value,
-      resourceID = resourceIri.resourceId.value,
-      maybeValueUUID = None,
-      maybeTimestamp = maybeTimestamp,
-    )
-
-  /**
-   * Generates an ARK URL for a value.
-   *
-   * @param valueIri       the value IRI.
-   * @param valueUUID      the value's UUID.
-   * @param maybeTimestamp an optional timestamp for the value's version history.
-   * @return an ARK URL that can be resolved to obtain the value.
-   */
-  def valueIriToArkUrl(valueIri: ValueIri, valueUUID: UUID, maybeTimestamp: Option[Instant] = None): String =
-    makeArkUrl(
-      projectID = valueIri.shortcode.value,
-      resourceID = valueIri.resourceId.value,
-      maybeValueUUID = Some(valueUUID),
-      maybeTimestamp = maybeTimestamp,
-    )
-
-  def unescapeStringLiteralSeq(stringLiteralSeq: StringLiteralSequenceV2): StringLiteralSequenceV2 =
-    StringLiteralSequenceV2(
-      stringLiterals = stringLiteralSeq.stringLiterals.map(stringLiteral =>
-        val newValue = Iri.fromSparqlEncodedString(stringLiteral.value)
-        stringLiteral match {
-          case LanguageTaggedStringLiteralV2(_, language) => StringLiteralV2.from(newValue, language)
-          case PlainStringLiteralV2(_)                    => StringLiteralV2.from(newValue)
-        },
-      ),
-    )
 }

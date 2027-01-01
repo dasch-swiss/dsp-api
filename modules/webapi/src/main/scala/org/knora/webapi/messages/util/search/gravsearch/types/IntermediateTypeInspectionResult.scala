@@ -6,10 +6,6 @@
 package org.knora.webapi.messages.util.search.gravsearch.types
 
 import dsp.errors.AssertionException
-import org.knora.webapi.IRI
-import org.knora.webapi.messages.IriConversions.*
-import org.knora.webapi.messages.OntologyConstants
-import org.knora.webapi.messages.StringFormatter
 
 /**
  * Represents an intermediate result during type inspection. This is different from [[GravsearchTypeInspectionResult]]
@@ -128,30 +124,24 @@ object IntermediateTypeInspectionResult {
    */
   def apply(
     entities: Set[TypeableEntity],
-  )(implicit stringFormatter: StringFormatter): IntermediateTypeInspectionResult = {
+  ): IntermediateTypeInspectionResult = {
     // Make an IntermediateTypeInspectionResult in which each typeable entity has no types.
     val emptyResult = new IntermediateTypeInspectionResult(
       entities = entities.map(entity => entity -> Set.empty[GravsearchEntityTypeInfo]).toMap,
     )
 
-    // Collect the typeable IRIs used.
-    val irisUsed: Set[IRI] = entities.collect { case typeableIri: TypeableIri =>
-      typeableIri.iri.toString
-    }
-
     // Find the IRIs that represent resource metadata properties, and get their object types.
     val resourceMetadataPropertyTypesUsed: Map[TypeableIri, PropertyTypeInfo] =
-      OntologyConstants.ResourceMetadataPropertyAxioms.view
-        .filterKeys(irisUsed)
-        .toMap
-        .map { case (propertyIri: IRI, objectTypeIri: IRI) =>
-          val isValue: Boolean = GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(objectTypeIri)
-          TypeableIri(propertyIri.toSmartIri) -> PropertyTypeInfo(
-            objectTypeIri = objectTypeIri.toSmartIri,
+      GravsearchTypeInspectionUtil.ResourceMetadataPropertyAxioms.collect {
+        case (propertyIri, objectTypeIri) if entities.contains(TypeableIri(propertyIri)) =>
+          val isValue: Boolean =
+            GravsearchTypeInspectionUtil.GravsearchValueTypeIris.contains(objectTypeIri.toString)
+          TypeableIri(propertyIri) -> PropertyTypeInfo(
+            objectTypeIri = objectTypeIri,
             objectIsResourceType = !isValue,
             objectIsValueType = isValue,
           )
-        }
+      }
 
     // Add those types to the IntermediateTypeInspectionResult.
     resourceMetadataPropertyTypesUsed.foldLeft(emptyResult) {

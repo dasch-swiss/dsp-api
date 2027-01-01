@@ -2,6 +2,24 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Holiday branch (2026-12-24 until January 2027)
+
+This checkout is based on `holiday-2026`, not on `main`. GitHub cannot reach DaSCH's servers over the holidays, so CI here
+builds without the remote build server and runs only the most useful tests. **`holiday-2026` is never merged into `main`**;
+every change reaches `main` through its own PR.
+
+- **Start work:** from the tip of `origin/holiday-2026`, create and push a marker branch `holiday-2026-base/<branch>`, then
+  create `<branch>` from the same commit. The marker never moves.
+- **Open the PR** with the marker as its base, not `main` and not `holiday-2026`.
+- **When the work is done**, fast-forward `holiday-2026` to the PR's last commit. If it has moved on, cherry-pick the PR's
+  commits onto it instead. Never rewrite `holiday-2026` or force-push it.
+- **Later fixes** go into the PR first, then onto `holiday-2026` as a cherry-pick.
+- **Run formatting, linting and commit checks locally**; CI does not run them here.
+- **Do not delete a marker** while a PR uses it as base.
+- **In January**, PRs merge in the order of their commits on `holiday-2026`. For each one, once those before it are merged:
+  `git rebase --onto origin/main origin/holiday-2026-base/<branch> <branch>`, force-push with lease, change the PR's base to
+  `main`, then delete the marker.
+
 ## Project Overview
 
 DSP-API is the Digital Humanities Service Platform API - a Scala-based REST API for managing semantic data and digital assets in the humanities. 
@@ -77,7 +95,7 @@ component they are about. Categories are the eng learnings categories (`configur
   leading `*` fails the run)
 - Run one module's tests: `bazel test //modules/webapi:test`
 - Integration tests use `latest` Sipi image by default. To use exact git version locally, set `SIPI_USE_EXACT_VERSION=true` or build with `just docker-build-sipi-image`.
-- `just test-unit` - Run all pure-JVM unit tests (webapi, ingest, bagit, jwt, shacl-validator, sparql-builder) and
+- `just test-unit` - Run all pure-JVM unit tests (webapi, ingest, bagit, jwt, shacl-validator, sparql-builder, test-runner) and
   `openapi_files_test`, which fails when an API change needs `just -f frontend/justfile openapi-generate`
 - `just test-it` - Run integration tests (requires Docker)
 - `just test-e2e` - Run end-to-end HTTP API tests (requires Docker)

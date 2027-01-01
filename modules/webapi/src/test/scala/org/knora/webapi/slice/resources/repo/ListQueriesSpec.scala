@@ -17,15 +17,22 @@ class ListQueriesSpec extends ZIOSpecDefault {
   private val listIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/a-list")
 
   override val spec: Spec[Any, Nothing] = suite("list queries")(
-    test("a list is in use when a value points to it or to any node below it") {
+    test("a list is in use when a value or a property points to it or to any node below it") {
       assertTrue(
         IsListInUseQuery.build(listIri).sparql ==
           """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |PREFIX salsah-gui: <http://www.knora.org/ontology/salsah-gui#>
              |
              |ASK
              |WHERE {
-             |  <http://rdfh.ch/lists/0001/a-list> knora-base:hasSubListNode* ?childNode .
-             |  ?someResource knora-base:valueHasListNode ?childNode .
+             |  {
+             |    <http://rdfh.ch/lists/0001/a-list> knora-base:hasSubListNode* ?node .
+             |    ?value knora-base:valueHasListNode ?node .
+             |  } UNION {
+             |    <http://rdfh.ch/lists/0001/a-list> knora-base:hasSubListNode* ?node .
+             |    BIND(CONCAT("hlist=<", STR(?node), ">") AS ?guiAttribute)
+             |    ?property salsah-gui:guiAttribute ?guiAttribute .
+             |  }
              |}""".stripMargin,
       )
     },
@@ -49,6 +56,18 @@ class ListQueriesSpec extends ZIOSpecDefault {
              |WHERE {
              |  <http://rdfh.ch/lists/0001/a-list> a knora-base:ListNode ;
              |    knora-base:isRootNode true .
+             |}""".stripMargin,
+      )
+    },
+    test("a node exists in a branch when it is the top node of the branch or on any level below it") {
+      val nodeIri = ListIri.unsafeFrom("http://rdfh.ch/lists/0001/a-node")
+      assertTrue(
+        ListNodeExistsQuery.nodeExistsInBranch(nodeIri, listIri).sparql ==
+          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+             |
+             |ASK
+             |WHERE {
+             |  <http://rdfh.ch/lists/0001/a-node> ^knora-base:hasSubListNode* <http://rdfh.ch/lists/0001/a-list> .
              |}""".stripMargin,
       )
     },

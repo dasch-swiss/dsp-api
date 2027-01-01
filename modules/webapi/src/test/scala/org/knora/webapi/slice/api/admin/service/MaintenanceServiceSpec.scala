@@ -16,7 +16,7 @@ import zio.test.assertTrue
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.admin.domain.repo.KnoraProjectRepoInMemory
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectService
 import org.knora.webapi.slice.admin.domain.service.ProjectService
@@ -131,7 +131,7 @@ class MaintenanceServiceSpec extends ZIOSpecDefault {
     OntologyRepoInMemory.emptyLayer,
     ReplaceUserIriAction.layer,
     ReplaceUserIriInProjectAction.layer,
-    StringFormatter.test,
+    TestStringFormatter.layer,
     emptyDatasetRefLayer >>> TriplestoreServiceInMemory.layer,
   )
 }

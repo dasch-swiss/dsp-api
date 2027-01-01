@@ -12,6 +12,9 @@ import zio.json.JsonCodec
 import zio.nio.file.Files
 import zio.nio.file.Path
 
+import java.io.IOException
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption
 import java.time.Instant
 
@@ -27,6 +30,10 @@ final case class PersistedDataTask(
   errorMessage: Option[String] = None,
   // Optional so a task file written before this field still deserializes (decodes to `None`).
   onBehalfOf: Option[UserIri] = None,
+  includesAdmin: Option[Boolean] = None,
+  includesAssets: Option[Boolean] = None,
+  sizeInBytes: Option[Long] = None,
+  finishedAt: Option[Instant] = None,
 )
 
 object PersistedDataTask {
@@ -41,6 +48,10 @@ object PersistedDataTask {
       createdAt = task.createdAt,
       errorMessage = task.errorMessage,
       onBehalfOf = task.onBehalfOf,
+      includesAdmin = task.includesAdmin,
+      includesAssets = task.includesAssets,
+      sizeInBytes = task.sizeInBytes,
+      finishedAt = task.finishedAt,
     )
 
   def toCurrentDataTask(persisted: PersistedDataTask): CurrentDataTask =
@@ -52,6 +63,10 @@ object PersistedDataTask {
       persisted.createdAt,
       persisted.errorMessage,
       persisted.onBehalfOf,
+      persisted.includesAdmin,
+      persisted.includesAssets,
+      persisted.sizeInBytes,
+      persisted.finishedAt,
     )
 }
 
@@ -60,14 +75,37 @@ final class FilesystemDataTaskPersistence(basePath: Path) extends DataTaskPersis
   private def taskDir(taskId: DataTaskId): Path      = basePath / taskId.value
   private def taskJsonPath(taskId: DataTaskId): Path = taskDir(taskId) / "task.json"
 
-  def onChanged(task: CurrentDataTask): UIO[Unit] = writeTaskJson(task)
+  def onChanged(task: CurrentDataTask): UIO[Unit] = write(task).ignore
 
   def onDeleted(taskId: DataTaskId): UIO[Unit] = {
     val target = taskJsonPath(taskId)
     Files.deleteIfExists(target).logError(s"Failed to delete task.json for $taskId").ignore
   }
 
-  private def writeTaskJson(task: CurrentDataTask): UIO[Unit] = {
+  def deleteFolder(taskId: DataTaskId): UIO[Unit] =
+    onDeleted(taskId) *> deleteTree(taskDir(taskId))
+
+  def keepOnlyTaskJson(taskId: DataTaskId): UIO[Unit] =
+    Files
+      .list(taskDir(taskId))
+      .filter(_ != taskJsonPath(taskId))
+      .runCollect
+      .foldZIO(
+        e => ZIO.logErrorCause(s"$taskId: Could not list the files of the task", Cause.fail(e)),
+        ZIO.foreachDiscard(_)(deleteTree),
+      )
+
+  private def deleteTree(path: Path): UIO[Unit] =
+    Files
+      .isDirectory(path, LinkOption.NOFOLLOW_LINKS)
+      .flatMap(if (_) Files.deleteRecursive(path) else Files.deleteIfExists(path))
+      .unit
+      .catchAllCause(ZIO.logErrorCause(s"Could not delete $path", _))
+
+  def lastWrittenAt(taskId: DataTaskId): IO[IOException, Instant] =
+    Files.getLastModifiedTime(taskJsonPath(taskId)).map(_.toInstant)
+
+  def write(task: CurrentDataTask): IO[IOException, Unit] = {
     val json    = zio.json.EncoderOps(PersistedDataTask.from(task)).toJson
     val dir     = taskDir(task.id)
     val target  = taskJsonPath(task.id)
@@ -76,71 +114,64 @@ final class FilesystemDataTaskPersistence(basePath: Path) extends DataTaskPersis
       _ <- Files.createDirectories(dir).unlessZIO(Files.exists(dir))
       _ <- Files.writeBytes(tmpFile, Chunk.fromArray(json.getBytes("UTF-8")))
       _ <- Files.move(tmpFile, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-    } yield ()).logError(s"Failed to persist task ${task.id}").ignore
+    } yield ()).onError(_ => deleteTree(tmpFile)).logError(s"Failed to persist task ${task.id}")
   }
 
-  def restore(): UIO[Option[CurrentDataTask]] =
-    (for {
-      exists <- Files.exists(basePath)
-      result <- if (!exists) ZIO.none
-                else
-                  for {
-                    entries  <- Files.list(basePath).runCollect
-                    dirs     <- ZIO.filter(entries)(p => Files.isDirectory(p))
-                    taskJsons = dirs.map(_ / "task.json")
-                    existing <- ZIO.filter(taskJsons)(Files.exists(_))
-                    _        <-
-                      ZIO.when(existing.size > 1)( // ideally this should never happen, but we want to log it if it does
-                        ZIO.logWarning(
-                          s"Multiple task.json files found in $basePath, only the first one will be restored",
-                        ),
-                      )
-                    valid <- ZIO.foreach(existing.headOption)(readTaskJson)
-                  } yield valid.flatten
-    } yield result)
-      .logError(s"Failed to restore task state from filesystem $basePath")
-      .catchAll(_ => ZIO.none)
+  def restoreAtStart: UIO[List[CurrentDataTask]] =
+    Files
+      .list(basePath)
+      .filterZIO(Files.isDirectory(_))
+      .runCollect
+      .whenZIO(Files.exists(basePath))
+      .foldZIO(
+        e => ZIO.logErrorCause(s"Failed to restore tasks from $basePath", Cause.fail(e)).as(Nil),
+        dirs => ZIO.foreach(dirs.toList.flatten)(restoreFolder).map(_.flatten),
+      )
 
-  private def readTaskJson(path: Path): UIO[Option[CurrentDataTask]] =
-    (for {
-      bytes  <- Files.readAllBytes(path)
-      json    = new String(bytes.toArray, "UTF-8")
-      parsed <- ZIO.fromEither(json.fromJson[PersistedDataTask]).mapError(new RuntimeException(_))
-      task    = PersistedDataTask.toCurrentDataTask(parsed)
-    } yield Some(task))
-      .logError(s"Failed to read task.json at $path, treating as corrupted")
-      .catchAll(_ => ZIO.none)
+  private def restoreFolder(dir: Path): UIO[Option[CurrentDataTask]] =
+    Files
+      .readAllBytes(dir / "task.json")
+      .map(bytes => new String(bytes.toArray, "UTF-8").fromJson[PersistedDataTask])
+      .foldZIO(
+        {
+          case _: NoSuchFileException =>
+            ZIO.logWarning(s"Deleting $dir: it has no task.json") *> deleteTree(dir).as(None)
+          case e => ZIO.logErrorCause(s"Skipping $dir: its task.json cannot be read", Cause.fail(e)).as(None)
+        },
+        {
+          case Left(e)     => ZIO.logWarning(s"Deleting $dir: its task.json is invalid: $e") *> deleteTree(dir).as(None)
+          case Right(task) => removeLeftovers(PersistedDataTask.toCurrentDataTask(task)).asSome
+        },
+      )
+
+  private def removeLeftovers(task: CurrentDataTask): UIO[CurrentDataTask] =
+    if (task.isInProgress) {
+      for {
+        _     <- ZIO.logWarning(s"${task.id}: Marking a task that was in progress as failed due to service restart")
+        _     <- keepOnlyTaskJson(task.id)
+        now   <- Clock.instant
+        failed = task.fail(now, "Marked as failed due to service restart").getOrElse(task)
+        _     <- onChanged(failed)
+      } yield failed
+    } else deleteTree(taskDir(task.id) / "temp").as(task)
 }
 
 object FilesystemDataTaskPersistence {
-  def exportLayer: URLayer[ProjectMigrationStorageService, DataTaskState] =
-    ZLayer(ZIO.serviceWithZIO[ProjectMigrationStorageService](_.exportsDir)) >>> layer >>> ZLayer(restore)
   def importLayer: URLayer[ProjectMigrationStorageService, DataTaskState] =
-    ZLayer(ZIO.serviceWithZIO[ProjectMigrationStorageService](_.importsDir)) >>> layer >>> ZLayer(restore)
+    ZLayer(ZIO.serviceWithZIO[ProjectMigrationStorageService](_.importsDir).flatMap(restoredState))
   def dataImportLayer: URLayer[ProjectDataImportStorageService, DataTaskState] =
-    ZLayer(ZIO.serviceWithZIO[ProjectDataImportStorageService](_.dataImportsDir)) >>> layer >>> ZLayer(restore)
+    ZLayer(ZIO.serviceWithZIO[ProjectDataImportStorageService](_.dataImportsDir).flatMap(restoredState))
 
-  private def restore = for {
-    // Restore the current task from the filesystem if it exists,
-    // and mark it as failed if it was in progress
-    fsPersistence <- ZIO.service[FilesystemDataTaskPersistence]
-    restored      <- fsPersistence.restore()
-    wasInProgress  = restored.exists(_.isInProgress)
-    corrected      = restored.map { task =>
-                  if (task.isInProgress)
-                    task.fail("Marked as failed due to service restart").getOrElse(task)
-                  else task
-                }
-    _ <- ZIO.when(wasInProgress && corrected.isDefined) {
-           val task = corrected.get
-           ZIO.logWarning(s"${task.id}: Marking previously in-progress export as failed due to service restart") *>
-             fsPersistence.onChanged(task)
-         }
-    ref  <- Ref.make(corrected)
-    state = new DataTaskState(ref, fsPersistence)
-  } yield state
-
-  def layer = ZLayer.derive[FilesystemDataTaskPersistence]
+  private def restoredState(basePath: Path): UIO[DataTaskState] = {
+    val persistence = make(basePath)
+    for {
+      tasks <- persistence.restoreAtStart
+      _     <- ZIO.when(tasks.size > 1)(
+             ZIO.logWarning(s"Multiple task.json files found in $basePath, only the newest task will be restored"),
+           )
+      ref <- Ref.make(tasks.maxByOption(task => (task.createdAt, task.id.value)))
+    } yield new DataTaskState(ref, persistence)
+  }
 
   def make(basePath: Path): FilesystemDataTaskPersistence = new FilesystemDataTaskPersistence(basePath)
 }

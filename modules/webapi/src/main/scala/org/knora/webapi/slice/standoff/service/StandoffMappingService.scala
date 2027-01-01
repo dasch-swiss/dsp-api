@@ -78,7 +78,8 @@ final class StandoffMappingServiceLive(
   projectService: KnoraProjectService,
   xsltCache: Cache[String, Throwable, String],
   mappingCache: Cache[StandoffMappingIri, Throwable, MappingXMLtoStandoff],
-) extends StandoffMappingService {
+)(implicit stringFormatter: StringFormatter)
+    extends StandoffMappingService {
 
   private val xmlMimeTypes = Set("text/xml", "application/xml", "application/xslt+xml")
 
@@ -150,8 +151,6 @@ final class StandoffMappingServiceLive(
   override def getStandoffEntitiesFromMappingV2(
     mappingXMLtoStandoff: MappingXMLtoStandoff,
   ): Task[StandoffEntityInfoGetResponseV2] = {
-    implicit val sf: StringFormatter = StringFormatter.getGeneralInstance
-
     val mappingStandoffToXML: Map[IRI, XMLTagItem] = StandoffTagUtilV2.invertXMLToStandoffMapping(mappingXMLtoStandoff)
     val standoffTagIrisFromMapping: Set[IRI]       = mappingStandoffToXML.keySet
     val standoffPropertyIrisFromMapping: Set[IRI]  = mappingStandoffToXML.values.foldLeft(Set.empty[IRI]) {
@@ -159,7 +158,7 @@ final class StandoffMappingServiceLive(
     }
 
     val systemOrDatatypePropsAsAttr: Set[IRI] = standoffPropertyIrisFromMapping.intersect(
-      StandoffProperties.systemProperties ++ StandoffProperties.dataTypeProperties,
+      (StandoffProperties.systemProperties ++ StandoffProperties.dataTypeProperties).map(_.toString),
     )
     for {
       _ <-
@@ -171,18 +170,20 @@ final class StandoffMappingServiceLive(
           )
           .when(systemOrDatatypePropsAsAttr.nonEmpty)
 
+      standoffClassIris     <- ZIO.attempt(standoffTagIrisFromMapping.map(_.toSmartIri))
+      standoffPropertyIris  <- ZIO.attempt(standoffPropertyIrisFromMapping.map(_.toSmartIri))
       standoffClassEntities <- standoffEntityInfoService.getStandoffEntityInfoResponseV2(
-                                 standoffClassIris = standoffTagIrisFromMapping.map(_.toSmartIri),
+                                 standoffClassIris = standoffClassIris,
                                )
 
-      _ <- ZIO
-             .fail(
-               NotFoundException(
-                 s"the ontology responder could not find information about these standoff classes: ${(standoffTagIrisFromMapping
-                     .map(_.toSmartIri) -- standoffClassEntities.standoffClassInfoMap.keySet).mkString(", ")}",
-               ),
-             )
-             .when(standoffTagIrisFromMapping.map(_.toSmartIri) != standoffClassEntities.standoffClassInfoMap.keySet)
+      _ <-
+        ZIO
+          .fail(
+            NotFoundException(
+              s"the ontology responder could not find information about these standoff classes: ${(standoffClassIris -- standoffClassEntities.standoffClassInfoMap.keySet).mkString(", ")}",
+            ),
+          )
+          .when(standoffClassIris != standoffClassEntities.standoffClassInfoMap.keySet)
 
       standoffPropertyIrisFromOntologyResponder: Set[SmartIri] =
         standoffClassEntities.standoffClassInfoMap.foldLeft(Set.empty[SmartIri]) {
@@ -196,16 +197,16 @@ final class StandoffMappingServiceLive(
 
       propertyDefinitionsFromMappingFoundInOntology: Set[SmartIri] =
         standoffPropertyEntities.standoffPropertyInfoMap.keySet
-          .intersect(standoffPropertyIrisFromMapping.map(_.toSmartIri))
+          .intersect(standoffPropertyIris)
 
       _ <-
         ZIO.fail {
           NotFoundException(
             s"the ontology responder could not find information about these standoff properties: " +
-              s"${(standoffPropertyIrisFromMapping.map(_.toSmartIri) -- propertyDefinitionsFromMappingFoundInOntology)
+              s"${(standoffPropertyIris -- propertyDefinitionsFromMappingFoundInOntology)
                   .mkString(", ")}",
           )
-        }.when(standoffPropertyIrisFromMapping.map(_.toSmartIri) != propertyDefinitionsFromMappingFoundInOntology)
+        }.when(standoffPropertyIris != propertyDefinitionsFromMappingFoundInOntology)
 
       _ <- ZIO.attempt {
              mappingStandoffToXML.foreach { case (standoffClass: IRI, xmlTag: XMLTagItem) =>
@@ -230,9 +231,7 @@ final class StandoffMappingServiceLive(
                  .filter { case (_: SmartIri, card: KnoraCardinalityInfo) =>
                    card.cardinality == ExactlyOne || card.cardinality == AtLeastOne
                  }
-                 .keySet -- StandoffProperties.systemProperties.map(
-                 _.toSmartIri,
-               ) -- StandoffProperties.dataTypeProperties.map(_.toSmartIri)
+                 .keySet -- StandoffProperties.systemProperties -- StandoffProperties.dataTypeProperties
 
                if (standoffPropertiesForStandoffClass.intersect(requiredPropsForClass) != requiredPropsForClass) {
                  throw NotFoundException(
@@ -455,7 +454,8 @@ object StandoffMappingServiceLive {
   // Built by hand rather than with `ZLayer.derive`: zio-cache's `Cache` is variant in its key and value, so the two
   // caches would merge into one type in a `ZEnvironment` and neither could be looked up.
   val layer: URLayer[
-    AppConfig & TriplestoreService & StandoffEntityInfoService & SipiService & KnoraProjectService & CacheManager,
+    AppConfig & TriplestoreService & StandoffEntityInfoService & SipiService & KnoraProjectService & CacheManager &
+      StringFormatter,
     StandoffMappingService,
   ] =
     ZLayer.fromZIO {
@@ -466,6 +466,7 @@ object StandoffMappingServiceLive {
         sipiService               <- ZIO.service[SipiService]
         projectService            <- ZIO.service[KnoraProjectService]
         cacheManager              <- ZIO.service[CacheManager]
+        stringFormatter           <- ZIO.service[StringFormatter]
         xsltCache                 <- makeCache[String, String](cacheManager)(
                        sipiService.getTextFileRequest(_, classOf[StandoffMappingServiceLive].getName),
                      )
@@ -477,6 +478,6 @@ object StandoffMappingServiceLive {
         projectService,
         xsltCache,
         mappingCache,
-      )
+      )(using stringFormatter)
     }
 }

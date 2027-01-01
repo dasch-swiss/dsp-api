@@ -1,10 +1,12 @@
 import { ChangeDetectorRef, Component, Inject, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CountQueryResponse, KnoraApiConnection } from '@dasch-swiss/dsp-js';
 import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { DspResource } from '@dasch-swiss/vre/shared/app-common';
 import { AppProgressIndicatorComponent } from '@dasch-swiss/vre/ui/progress-indicator';
 import { catchError, EMPTY, Subject, take, takeUntil } from 'rxjs';
 import { getResourceType } from './get-resource-type';
+import { ResourceFetcherService } from './representation/resource-fetcher.service';
 import { ResourceAnnotationComponent } from './resource/annotation/resource-annotation.component';
 import { ResourceArchiveComponent } from './resource/archive/resource-archive.component';
 import { ResourceAudioSegmentComponent } from './resource/audio/resource-audio-segment.component';
@@ -93,8 +95,15 @@ export class ResourceDispatcherComponent implements OnChanges, OnDestroy {
 
   constructor(
     private readonly _cdr: ChangeDetectorRef,
-    @Inject(DspApiConnectionToken) private readonly _dspApi: KnoraApiConnection
-  ) {}
+    @Inject(DspApiConnectionToken) private readonly _dspApi: KnoraApiConnection,
+    resourceFetcher: ResourceFetcherService
+  ) {
+    resourceFetcher.incomingResourceGone$.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.resourceType === ResourceType.Compound) {
+        this._countPages();
+      }
+    });
+  }
 
   ngOnChanges(changes?: SimpleChanges) {
     // Reloading the same resource (same id) cannot change its type — skip re-classification
@@ -119,13 +128,17 @@ export class ResourceDispatcherComponent implements OnChanges, OnDestroy {
 
     // null result: needs async compound check to distinguish plain from compound
     // annotationIri is forwarded only to ResourceType.Image; silently ignored for all other types
+    this._countPages();
+  }
+
+  private _countPages() {
     this._dspApi.v2.search
       .doSearchStillImageRepresentationsCount(this.resource.res.id)
       .pipe(
         take(1),
         takeUntil(this._destroy$),
         catchError(() => {
-          this.resourceType = ResourceType.Plain;
+          this.resourceType ??= ResourceType.Plain;
           this._cdr.detectChanges();
           return EMPTY;
         })

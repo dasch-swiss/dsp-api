@@ -37,6 +37,7 @@ final class ProjectDataImportService(
   ontologyRepo: OntologyRepo,
   transformer: OntologyTransformer,
   validator: ProjectMigrationImportValidator,
+  importedFileUse: ImportedFileUse,
   triplestore: TriplestoreService,
   slot: ImportSlot,
 ) { self =>
@@ -107,8 +108,11 @@ final class ProjectDataImportService(
                          .mapError(e => new RuntimeException(s"Transformation failed: ${e.message}"))
         _ <- ZIO.logInfo(s"$taskId: Transformed data to knora-base for project '${project.id}'")
 
-        _ <- validate(taskId, project, Path.fromJava(transformed), onBehalfOf)
-        _ <- ZIO.logInfo(s"$taskId: Validation passed for project '${project.id}'")
+        invalid      <- validate(taskId, project, Path.fromJava(transformed), onBehalfOf).either
+        fileProblems <- importedFileUse.problems(Path.fromJava(transformed))
+        problems      = fileProblems ++ invalid.left.toOption.map(_.getMessage)
+        _            <- ZIO.fail(new RuntimeException(problems.mkString("\n"))).when(problems.nonEmpty)
+        _            <- ZIO.logInfo(s"$taskId: Validation passed for project '${project.id}'")
 
         // Re-verify the create-only precondition immediately before the upload: the slot blocks concurrent imports
         // on this instance, so this narrows the race against writes outside the slot (other API paths, other
@@ -131,7 +135,7 @@ final class ProjectDataImportService(
   /**
    * SHACL-validates the transformed NQuads, adapting the migration import's validation: the project's ontology
    * graphs are fetched from the triplestore — the payload carries instance data only — and the project ontology
-   * shapes are generated from the built-in and project ontologies. Shared ontologies are not loaded. The data shapes also check
+   * shapes are generated from the built-in and project ontologies. The data shapes also check
    * `attachedToUser` references against `knora-admin:User` instances, so a projection of the user typing triples
    * is included in the data files (only the typing triples — downloading the full admin graph would scale with
    * instance size, not import size). Including it in the data chunk means the shared validator's placeholder scan
@@ -245,8 +249,8 @@ object ProjectDataImportService {
     } yield withinLimit
 
   val layer: URLayer[
-    ImportSlot & KnoraProjectService & OntologyRepo & OntologyTransformer & ProjectMigrationImportValidator &
-      TriplestoreService,
+    ImportSlot & ImportedFileUse & KnoraProjectService & OntologyRepo & OntologyTransformer &
+      ProjectMigrationImportValidator & TriplestoreService,
     ProjectDataImportService,
   ] = (ProjectDataImportStorageService.layer >+> FilesystemDataTaskPersistence.dataImportLayer) >>>
     ZLayer.derive[ProjectDataImportService]

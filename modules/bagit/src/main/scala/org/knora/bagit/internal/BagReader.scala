@@ -23,7 +23,6 @@ object BagReader {
   def readFromZip(
     zipPath: Path,
     limits: ExtractionLimits = ExtractionLimits.default,
-    maxTagFileSize: Long = MaxTagFileSize,
     outputDir: Option[Path] = None,
   ): ZIO[Scope, IOException | BagItError, (Bag, Path)] =
     for {
@@ -33,7 +32,7 @@ object BagReader {
                  }
       _       <- extractZip(zipPath, tempDir, limits)
       bagRoot <- detectBagRoot(tempDir)
-      bag     <- parseBag(bagRoot, maxTagFileSize)
+      bag     <- parseBag(bagRoot, limits)
     } yield (bag, bagRoot)
 
   private def extractZip(
@@ -51,8 +50,9 @@ object BagReader {
     ): IO[IOException | BagItError, Unit] =
       ZIO.scoped {
         JioHelper.fileOutputStream(target).flatMap { fos =>
-          def writeLoop(entryBytes: Long): IO[IOException | BagItError, Unit] = {
-            val buffer = new Array[Byte](8192)
+          val buffer = new Array[Byte](8192)
+
+          def writeLoop(entryBytes: Long): IO[IOException | BagItError, Unit] =
             ZIO.attemptBlocking(zis.read(buffer)).refineToOrDie[IOException].flatMap {
               case -1        => ZIO.unit
               case bytesRead =>
@@ -78,7 +78,7 @@ object BagReader {
                         writeLoop(newEntryBytes)
                   }
             }
-          }
+
           writeLoop(0L)
         }
       }
@@ -141,12 +141,12 @@ object BagReader {
     }
       .refineToOrDie[IOException]
 
-  private def parseBag(bagRoot: Path, maxTagFileSize: Long): IO[IOException | BagItError, Bag] =
+  private def parseBag(bagRoot: Path, limits: ExtractionLimits): IO[IOException | BagItError, Bag] =
     for {
-      _            <- parseBagitTxt(bagRoot, maxTagFileSize)
-      manifests    <- parseManifests(bagRoot, "manifest-", maxTagFileSize)
-      tagManifests <- parseManifests(bagRoot, "tagmanifest-", maxTagFileSize)
-      bagInfo      <- parseBagInfo(bagRoot, maxTagFileSize)
+      _            <- parseBagitTxt(bagRoot, limits.maxTagFileBytes)
+      manifests    <- parseManifests(bagRoot, "manifest-", limits.maxPayloadManifestBytes)
+      tagManifests <- parseManifests(bagRoot, "tagmanifest-", limits.maxTagFileBytes)
+      bagInfo      <- parseBagInfo(bagRoot, limits.maxTagFileBytes)
       payloadFiles <- enumeratePayloadFiles(bagRoot)
       _            <- ZIO.when(manifests.isEmpty)(ZIO.fail(BagItError.MissingPayloadManifest))
       dataDir       = (bagRoot / "data").toFile
@@ -159,8 +159,6 @@ object BagReader {
       bagInfo = bagInfo,
       payloadFiles = payloadFiles,
     )
-
-  private val MaxTagFileSize: Long = 10L * 1024 * 1024 // 10 MB
 
   private def checkFileSize(file: JFile, maxSize: Long): IO[BagItError, Unit] = {
     val size = file.length()

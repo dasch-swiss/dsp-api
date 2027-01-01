@@ -14,6 +14,7 @@ import zio.ZLayer
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.LruCache
+import org.knora.webapi.store.triplestore.api.RequestWrites
 
 /**
  * An in-memory cache of entities by id, kept coherent with the writes of one API instance.
@@ -26,8 +27,8 @@ import org.knora.webapi.slice.infrastructure.LruCache
  */
 final class EntityCache[I <: StringValue, E <: EntityWithId[I]](val cache: LruCache[I, E]) {
 
-  // Counts the evictions by writes; guarded by `this`. One counter for the whole cache: a write to any entity
-  // keeps the reads it overlaps from caching, which is rare and only costs a later cache miss.
+  // Counts evictions by writes, and clearings; guarded by `this`. One counter for the whole cache: a write to any
+  // entity keeps the reads it overlaps from caching, which only costs a later cache miss.
   private var writes: Long = 0L
 
   def get(id: I): Option[E] = cache.get(id)
@@ -46,18 +47,29 @@ final class EntityCache[I <: StringValue, E <: EntityWithId[I]](val cache: LruCa
 
   /** Runs a write of the entity `id`, evicting it before the write and after it, however it ends. */
   def evictAround[A](id: I)(write: Task[A]): Task[A] =
-    ZIO.succeed(evict(id)) *> write.ensuring(ZIO.succeed(evict(id)))
+    ZIO.succeed(evict(id)) *>
+      write.ensuring(ZIO.succeed(evict(id)) *> RequestWrites.onceWritten(ZIO.succeed(evict(id))))
 
   private def putUnlessWrittenSince(entity: E, writesBefore: Long): Unit =
     synchronized(if (writes == writesBefore) cache.put(entity.id, entity))
 
   private def evict(id: I): Unit =
     synchronized { writes += 1; cache.remove(id) }
+
+  private def clear(): Unit =
+    synchronized { writes += 1; cache.clear() }
 }
 
 object EntityCache {
   def layer[I <: StringValue: Tag, E <: EntityWithId[I]: Tag](
     cacheName: String,
   ): URLayer[CacheManager, EntityCache[I, E]] =
-    ZLayer.fromZIO(ZIO.serviceWithZIO[CacheManager](_.createCache[I, E](cacheName).map(new EntityCache(_))))
+    ZLayer.fromZIO(
+      ZIO.serviceWithZIO[CacheManager](manager =>
+        manager
+          .createCache[I, E](cacheName)
+          .map(new EntityCache(_))
+          .tap(cache => manager.onClearAll(ZIO.succeed(cache.clear()))),
+      ),
+    )
 }

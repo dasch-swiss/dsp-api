@@ -271,6 +271,7 @@ final case class ReadResourcesServiceLive(
                      regionIris,
                      targetSchema = ts,
                      requestingUser = KnoraSystemInstances.Users.SystemUser,
+                     skipRetrievalChecks = true,
                      augmentPreviews = false,
                    )
         imageIris = regions.resources.flatMap(_.isRegionOfValueReferredIri.toList).distinct
@@ -278,6 +279,7 @@ final case class ReadResourcesServiceLive(
                     imageIris,
                     targetSchema = ts,
                     requestingUser = KnoraSystemInstances.Users.SystemUser,
+                    skipRetrievalChecks = true,
                     augmentPreviews = false,
                   )
         computed = regionPreviewComputed(regions, images)

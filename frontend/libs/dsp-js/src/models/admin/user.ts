@@ -44,7 +44,7 @@ export class User {
   status = false;
 
   /**
-   * Exists and is true if the user is a member of the SystemAdmin group.
+   * Whether the user is a system admin. A response that shows only the public view of a user leaves it out.
    */
   @JsonProperty('systemAdmin', Boolean, true)
   systemAdmin?: boolean = undefined;

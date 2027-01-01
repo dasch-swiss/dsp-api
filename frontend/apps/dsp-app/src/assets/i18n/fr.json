@@ -1541,7 +1541,8 @@
       "notFound": "La ressource demandée n'a pas été trouvée.",
       "timeout": "Il y a eu un problème de délai d'attente avec une ou plusieurs requêtes. La ou les ressource(s) ou une partie de celle-ci ne peuvent pas être affichées correctement. Échec sur {{url}}",
       "contactSupport": "Il y a une erreur de notre côté. Veuillez contacter support@dasch.swiss",
-      "beingUpdated": "DSP est en cours de mise à jour. Veuillez réessayer dans un instant."
+      "beingUpdated": "DSP est en cours de mise à jour. Veuillez réessayer dans un instant.",
+      "writeOutcomeUnknown": "Le serveur n'a pas répondu à temps. Votre modification a peut-être été enregistrée, ou peut-être pas. Veuillez recharger la page et vérifier avant de la répéter."
     },
     "auth": {
       "invalidCredentials": "Le nom d'utilisateur et / ou le mot de passe ne correspondent pas."

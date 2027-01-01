@@ -12,6 +12,7 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class TopLeftCorrectionActionSpec extends ZIOSpecDefault {
@@ -35,6 +36,11 @@ class TopLeftCorrectionActionSpec extends ZIOSpecDefault {
               |  ?valueIri knora-base:dimY ?dimY .
               |}""".stripMargin,
       )
+    },
+    test("the update may wait for its turn as long as a maintenance write") {
+      val update =
+        TopLeftCorrectionAction.transposeUpdate(project, InternalIri("http://rdfh.ch/0001/resource/values/v"))
+      assertTrue(update.timeout == SparqlTimeout.Maintenance)
     },
     test("the update swaps dimX and dimY") {
       val valueIri = InternalIri("http://rdfh.ch/0001/resource/values/value")

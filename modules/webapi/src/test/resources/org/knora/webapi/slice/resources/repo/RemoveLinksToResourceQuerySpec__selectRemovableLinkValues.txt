@@ -1,0 +1,17 @@
+PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+SELECT ?linkSource ?linkValueProp ?linkValue (COUNT(?linkValueVersion) AS ?versions)
+WHERE {
+  GRAPH <http://www.knora.org/data/0001/anything> {
+    ?linkValue rdf:object <http://rdfh.ch/0001/erased-thing> ;
+      rdf:subject ?linkSource ;
+      knora-base:isDeleted ?linkIsDeleted .
+    ?linkSource ?linkValueProp ?linkValue ;
+      knora-base:isDeleted ?linkSourceIsDeleted .
+    FILTER(?linkIsDeleted = true || ?linkSourceIsDeleted = true)
+    ?linkValue knora-base:previousValue* ?linkValueVersion .
+  }
+}
+GROUP BY ?linkSource ?linkValueProp ?linkValue
+ORDER BY ?linkValue

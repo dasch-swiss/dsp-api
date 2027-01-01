@@ -9,13 +9,11 @@ import zio.*
 import zio.nio.file.Files
 import zio.nio.file.Path
 
-import java.nio.file.Path as JPath
-
 import org.knora.webapi.config.AppConfig
 
 final class ProjectMigrationStorageService() { self =>
   private val basePath: UIO[Path] =
-    AppConfig.config(_.tmpDatadir).map(dir => Path.fromJava(JPath.of(dir)) / "migration")
+    AppConfig.config(_.storage.migrationPath)
 
   val exportsDir: UIO[Path] = basePath.map(_ / "exports")
   val importsDir: UIO[Path] = basePath.map(_ / "imports")
@@ -26,7 +24,7 @@ final class ProjectMigrationStorageService() { self =>
   def importDir(taskId: DataTaskId): UIO[Path] =
     self.importsDir.map(_ / taskId.value).tap(DataTaskStorage.ensureDirExists(_, taskId))
 
-  def exportBagItZipPath(taskId: DataTaskId): UIO[Path] = exportDir(taskId).map(_ / "bagit.zip")
+  def exportBagItZipPath(taskId: DataTaskId): UIO[Path] = exportsDir.map(_ / taskId.value / "bagit.zip")
   def importBagItZipPath(taskId: DataTaskId): UIO[Path] = importDir(taskId).map(_ / "bagit.zip")
 
   /**

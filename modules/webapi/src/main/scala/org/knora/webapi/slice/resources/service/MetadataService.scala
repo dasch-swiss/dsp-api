@@ -8,6 +8,7 @@ package org.knora.webapi.slice.resources.service
 import zio.*
 
 import java.time.Instant
+import scala.collection.mutable
 
 import dsp.errors.InconsistentRepositoryDataException
 import org.knora.sparqlbuilder.*
@@ -19,6 +20,7 @@ import org.knora.webapi.slice.api.v2.metadata.ResourceMetadataDto
 import org.knora.webapi.slice.common.KnoraIris.ResourceClassIri
 import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.domain.InternalIri
+import org.knora.webapi.slice.common.service.ArkUrls
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
@@ -74,6 +76,7 @@ private[service] object ResourcesMetadataQuery {
 final case class MetadataService(
   private val projectService: KnoraProjectService,
   private val triplestore: TriplestoreService,
+  private val arkUrls: ArkUrls,
 )(implicit val sf: StringFormatter) {
   def getResourcesMetadata(
     project: KnoraProject,
@@ -97,14 +100,19 @@ final case class MetadataService(
             ZIO.logInfo(s"Query took ${d.toMillis} ms and returned ${s.size} rows:\n${query.sparql}").as(s),
           )
       now  <- Clock.instant
-      meta <- ZIO
-                .attempt(rows.map { row =>
-                  val classIri =
-                    row.rowMap.getOrElse(classIriVar.name, throwEx(classIriVar.name)).toSmartIri.toComplexSchema.toIri
+      meta <- ZIO.attempt {
+                val complexClassIris = mutable.Map.empty[String, String]
+                rows.map { row =>
+                  val internalClassIri = row.rowMap.getOrElse(classIriVar.name, throwEx(classIriVar.name))
+                  val classIri         =
+                    complexClassIris.getOrElseUpdate(
+                      internalClassIri,
+                      internalClassIri.toSmartIri.toComplexSchema.toIri,
+                    )
                   val resourceIri         = row.rowMap.getOrElse(resourceIriVar.name, throwEx(resourceIriVar.name))
                   val parsedResourceIri   = ResourceIri.unsafeFrom(resourceIri)
-                  val arkUrl              = sf.resourceIriToArkUrl(parsedResourceIri)
-                  val arkUrlWithTimestamp = sf.resourceIriToArkUrl(parsedResourceIri, Some(now))
+                  val arkUrl              = arkUrls.forResource(parsedResourceIri)
+                  val arkUrlWithTimestamp = arkUrls.forResource(parsedResourceIri, Some(now))
                   val label               = row.rowMap.getOrElse(labelVar.name, throwEx(labelVar.name))
                   val creatorIri          =
                     row.rowMap
@@ -127,7 +135,8 @@ final case class MetadataService(
                     lastModAt,
                     deletedAt,
                   )
-                })
+                }
+              }
     } yield meta
   }
 }

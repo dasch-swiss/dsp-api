@@ -8,7 +8,10 @@ package org.knora.webapi.slice.resources.access
 import org.junit.runner.RunWith
 import zio.test.*
 
+import java.time.Instant
+
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.messages.v2.responder.valuemessages.DeletionInfo
 import org.knora.webapi.messages.v2.responder.valuemessages.ReadValueV2
 import org.knora.webapi.slice.common.KnoraIris.PropertyIri
 import org.knora.webapi.slice.common.ResourceIri
@@ -23,8 +26,16 @@ class IntegrityRulesSpec extends ZIOSpecDefault {
   private val hidden   = intValue("hidden", "CR knora-admin:Creator")
   private val visible  = intValue("visible", "V knora-admin:ProjectMember")
 
-  private def removable(cardinality: Cardinality, onlyHistory: Boolean, values: Seq[ReadValueV2]) =
-    IntegrityRules.valueRemovable(resourceIri, property, cardinality, onlyHistory)(
+  private val deleted =
+    intValue("deleted", "V knora-admin:ProjectMember").copy(deletionInfo = Some(DeletionInfo(Instant.EPOCH, None)))
+
+  private def removable(
+    cardinality: Cardinality,
+    onlyHistory: Boolean,
+    values: Seq[ReadValueV2],
+    removed: ReadValueV2 = visible,
+  ) =
+    IntegrityRules.valueRemovable(resourceIri, property, removed.valueIri, cardinality, onlyHistory)(
       new Unfiltered(Some(resource(Map(hasInteger -> values)))),
     )
 
@@ -73,6 +84,18 @@ class IntegrityRulesSpec extends ZIOSpecDefault {
     },
     test("counts values hidden from the caller") {
       assertTrue(removable(AtLeastOne, onlyHistory = false, Seq(visible, hidden)).isEmpty)
+    },
+    test("refuses removing the last value that is not deleted, however many deleted ones the resource has") {
+      assertTrue(
+        removable(ExactlyOne, onlyHistory = false, Seq(deleted, visible))
+          .contains(IntegrityViolation.CardinalityViolated(resourceIri, property)),
+      )
+    },
+    test("allows erasing a deleted value of a required property") {
+      assertTrue(
+        removable(AtLeastOne, onlyHistory = false, Seq(deleted, visible), removed = deleted).isEmpty,
+        removable(AtLeastOne, onlyHistory = false, Seq(deleted), removed = deleted).isEmpty,
+      )
     },
     test("allows removing the last value of an optional property") {
       assertTrue(removable(Unbounded, onlyHistory = false, Seq(visible)).isEmpty)

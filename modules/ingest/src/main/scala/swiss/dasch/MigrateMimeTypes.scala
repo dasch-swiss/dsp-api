@@ -54,7 +54,7 @@ object MigrateMimeTypes extends ZIOAppDefault {
       .provideSome[ZIOAppArgs](
         AssetInfoServiceLive.layer,
         AssetMimeTypeMigrationService.layer,
-        Configuration.layer,
+        Configuration.layer(defaultTempDir = java.lang.System.getProperty("java.io.tmpdir")),
         FileChecksumServiceLive.layer,
         IngestExecutor.layer,
         MimeTypeGuesser.layer,

@@ -6,7 +6,6 @@
 package org.knora.webapi.sharedtestdata
 
 import org.knora.webapi.IRI
-import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.service.KnoraProjectRepo
@@ -36,7 +35,6 @@ object UserProfile {
 
       val projectsWithoutBuiltinProjects = userADM.projects
         .filter(_.id != KnoraProjectRepo.builtIn.SystemProject.id)
-        .filter(_.id != OntologyConstants.KnoraAdmin.DefaultSharedOntologiesProject)
       val projectInfosV1                          = projectsWithoutBuiltinProjects.map(ProjectInfo.from)
       val projects_info_v1: Map[IRI, ProjectInfo] =
         projectInfosV1.map(_.id).zip(projectInfosV1).toMap[IRI, ProjectInfo]

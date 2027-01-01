@@ -7,6 +7,8 @@ package org.knora.webapi.slice.`export`.domain
 
 import zio.*
 
+import org.knora.webapi.store.triplestore.api.RequestWrites
+
 /** Returned by [[ImportSlot.run]] when another import already holds the slot. */
 final case class ImportSlotBusyError()
 
@@ -32,7 +34,9 @@ final class ImportSlot private[domain] (taken: Ref[Boolean]) {
       taken.getAndSet(true).flatMap { busy =>
         if (busy) ZIO.fail(ImportSlotBusyError())
         else
-          restore(prepare).onError(_ => release).tap(a => restore(work(a)).ensuring(release).forkDaemon)
+          restore(prepare)
+            .onError(_ => release)
+            .tap(a => RequestWrites.forkDetached(restore(work(a)).ensuring(release)))
       }
     }
 

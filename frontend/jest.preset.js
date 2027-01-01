@@ -1,20 +1,4 @@
-const { swcAngularJestTransformer } = require('@jscutlery/swc-angular');
-
-const [swcTransformer, swcConfig] = swcAngularJestTransformer({ useDefineForClassFields: false });
-// Set jsc.target es5 so SWC emits var-style (not native class) — avoids TDZ errors in circular
-// dependency chains that were silently tolerated by TypeScript's CJS emit (direct exports assignment).
-const { env: _env, ...swcConfigWithoutEnv } = swcConfig;
-// SWC resolves a plugin named by package from process.cwd()/node_modules, which Bazel's runfiles do
-// not have, and writes its plugin cache beside it; pass the plugin by path and cache under TEST_TMPDIR.
-const swcExperimental = {
-  ...swcConfigWithoutEnv.jsc.experimental,
-  plugins: swcConfigWithoutEnv.jsc.experimental.plugins.map(([plugin, options]) => [require.resolve(plugin), options]),
-  ...(process.env.TEST_TMPDIR ? { cacheRoot: `${process.env.TEST_TMPDIR}/swc` } : {}),
-};
-const swcConfigEs5 = {
-  ...swcConfigWithoutEnv,
-  jsc: { ...swcConfigWithoutEnv.jsc, target: 'es5', experimental: swcExperimental },
-};
+const { sourceSwcOptions } = require('./tools/jest/swc-options');
 
 module.exports = {
   testEnvironment: 'jsdom',
@@ -25,9 +9,13 @@ module.exports = {
   testMatch: ['**/?(*.)+(spec|test).?([mc])[jt]s?(x)'],
   moduleFileExtensions: ['ts', 'js', 'mts', 'mjs', 'cts', 'cjs', 'html'],
   resolver: require.resolve('./jest.resolver.js'),
+  moduleNameMapper: {
+    '^(ckeditor5-custom-build|@ckeditor/ckeditor5-watchdog/.+)$': require.resolve('./tools/jest/ckeditor-stub'),
+  },
   setupFiles: ['reflect-metadata'],
   transform: {
-    '^.+\\.(ts|mjs|js)$': [swcTransformer, swcConfigEs5],
+    '/node_modules/.+\\.(mjs|js)$': require.resolve('./tools/jest/package-transformer'),
+    '^.+\\.(ts|mjs|js)$': ['@swc/jest', sourceSwcOptions],
     '^.+\\.(html|svg)$': [
       'jest-preset-angular',
       {

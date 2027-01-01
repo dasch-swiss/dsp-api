@@ -220,7 +220,7 @@ This keeps the shared policy module deep and small while preserving locality for
 The current blocker is not merely target declaration. Several high-fanout files look foundational
 while importing domain or delivery meaning:
 
-- `messages/StringFormatter.scala` combines formatting, validation, identifiers, and schema-aware
+- `messages/StringFormatter.scala` combines validation, identifiers, and schema-aware
   `SmartIri` behaviour;
 - `messages/OntologyConstants.scala` combines generic RDF vocabulary with context-specific
   Data Model, Resources, and administration vocabulary;

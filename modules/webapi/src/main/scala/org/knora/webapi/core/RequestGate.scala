@@ -7,11 +7,16 @@ package org.knora.webapi.core
 
 import zio.*
 import zio.http.*
+import zio.json.EncoderOps
 import zio.metrics.Metric
 
 import org.knora.webapi.config.KnoraApi
+import org.knora.webapi.slice.common.api.BaseEndpoints.ErrorResponse
+import org.knora.webapi.slice.common.api.BaseEndpoints.notProcessedHeader
 import org.knora.webapi.slice.common.api.BaseEndpoints.retryAfterSeconds
+import org.knora.webapi.slice.common.api.BaseEndpoints.serviceUnavailableCode
 import org.knora.webapi.store.triplestore.api.FusekiAvailability
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 
 /**
@@ -28,7 +33,7 @@ final class RequestGate private (draining: Ref[Boolean], inFlight: Ref[Int], fus
       routes.transform { h =>
         Handler.scoped[Env1] {
           Handler.fromFunctionZIO[Request] { (req: Request) =>
-            if (RequestGate.isExempt(req)) h(req) else admit(req)(h(req))
+            RequestWrites.recorded(if (RequestGate.isExempt(req)) h(req) else admit(req)(h(req)))
           }
         }
       }
@@ -64,7 +69,7 @@ final class RequestGate private (draining: Ref[Boolean], inFlight: Ref[Int], fus
 object RequestGate {
 
   /** The headers a browser may read on a credentialed response; the `*` serves non-credentialed callers. */
-  private[core] val exposedHeaders: List[String] = List("Retry-After", "DSP-Not-Processed", "*")
+  private[core] val exposedHeaders: List[String] = List("Retry-After", notProcessedHeader, "*")
 
   /** The paths that keep answering while the gate refuses, with or without a trailing slash. */
   private[webapi] val exemptPaths: Set[List[String]] = Set(
@@ -81,14 +86,12 @@ object RequestGate {
 
   private val refusals = Metric.counter("dsp_gate_refusals_total")
 
-  private[core] val refusalCode = "service_unavailable"
-
   private val refusalMessage =
     s"DSP-API is not accepting requests right now and did not process this one. Retry after $retryAfterSeconds seconds."
 
   /** The error shape of ADR-0010: a `message`, and the same problem with a code an app can translate in `errors`. */
   private[core] val refusalBody: String =
-    s"""{"message":"$refusalMessage","errors":[{"code":"$refusalCode","message":"$refusalMessage","details":{}}]}"""
+    ErrorResponse.coded(serviceUnavailableCode, refusalMessage).toJson
 
   private def refuse(req: Request, reason: String): UIO[Response] =
     refusals.tagged("reason", reason).increment.as {
@@ -97,9 +100,9 @@ object RequestGate {
         .status(Status.ServiceUnavailable)
         .addHeaders(
           Headers(
-            "Retry-After"       -> retryAfterSeconds.toString,
-            "DSP-Not-Processed" -> "true",
-            "Connection"        -> "close",
+            "Retry-After"      -> retryAfterSeconds.toString,
+            notProcessedHeader -> "true",
+            "Connection"       -> "close",
           ) ++ corsHeaders(req),
         )
     }

@@ -9,6 +9,8 @@ import org.junit.runner.RunWith
 import zio.*
 import zio.test.*
 
+import java.time.Instant
+
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.slice.`export`.domain.DataTaskId
@@ -211,7 +213,7 @@ class DataTaskStateSpec extends ZIOSpecDefault {
         for {
           state   <- ZIO.service[DataTaskState]
           task    <- state.makeNew(projectIri, creator)
-          updated <- state.atomicFindAndUpdate(task.id, t => t.complete().map(Some(_)))
+          updated <- state.atomicFindAndUpdate(task.id, _.complete(Instant.EPOCH).map(Some(_)))
           saved   <- state.find(task.id).unsome
         } yield assertTrue(updated.get.isCompleted, updated == saved)
       },

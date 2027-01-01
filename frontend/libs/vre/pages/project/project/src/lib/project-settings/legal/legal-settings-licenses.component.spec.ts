@@ -1,8 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LegalInfoApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { ProjectDataRightsService } from '@dasch-swiss/vre/shared/app-helper-services';
 import { NotificationService } from '@dasch-swiss/vre/ui/notification';
-import { of, throwError } from 'rxjs';
+import { config, of, throwError } from 'rxjs';
 import { ProjectPageService } from '../../project-page.service';
 import { LegalSettingsLicensesComponent } from './legal-settings-licenses.component';
 import { LicenseToggleEvent } from './licenses-enabled-table.component';
@@ -54,6 +55,16 @@ describe('LegalSettingsLicensesComponent - Business Logic', () => {
   });
 
   describe('onLicenseToggle', () => {
+    const unhandledErrors: unknown[] = [];
+
+    beforeAll(() => {
+      config.onUnhandledError = error => unhandledErrors.push(error);
+    });
+
+    afterAll(() => {
+      config.onUnhandledError = null;
+    });
+
     it('should call enableLicense when event.enabled is true', done => {
       const event: LicenseToggleEvent = {
         licenseId: 'http://creativecommons.org/licenses/by/4.0/',
@@ -106,6 +117,22 @@ describe('LegalSettingsLicensesComponent - Business Logic', () => {
       component.onLicenseToggle(event);
 
       expect(mockNotificationService.openSnackBar).toHaveBeenCalledWith('Failed to disable license. Please try again.');
+    });
+
+    it('should reload and pass the error on without its own notification when the outcome is unknown', async () => {
+      const error = new HttpErrorResponse({
+        status: 504,
+        error: { errors: [{ code: 'write_outcome_unknown', message: 'Check before repeating it.' }] },
+      });
+      mockDataRightsService.enableLicense.mockReturnValue(throwError(() => error));
+      component.licenses$.subscribe();
+
+      component.onLicenseToggle({ licenseId: 'http://creativecommons.org/licenses/by/4.0/', enabled: true });
+      await new Promise(resolve => setTimeout(resolve));
+
+      expect(unhandledErrors).toContain(error);
+      expect(mockNotificationService.openSnackBar).not.toHaveBeenCalled();
+      expect(mockLegalInfoApiService.getLicenses).toHaveBeenCalledTimes(2);
     });
   });
 

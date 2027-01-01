@@ -12,6 +12,7 @@ import org.knora.webapi.InternalSchema
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.StringFormatter
 import org.knora.webapi.messages.util.search.gravsearch.prequery.AbstractPrequeryGenerator
 import org.knora.webapi.messages.util.search.gravsearch.transformers.PrequeryPatternOrdering
@@ -244,8 +245,8 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
             { statement =>
               val notDeletedPattern = StatementPattern(
                 subj = statement.subj,
-                pred = IriRef(stringFormatter.toSmartIri(OntologyConstants.KnoraBase.IsDeleted)),
-                obj = XsdLiteral(value = "false", datatype = stringFormatter.toSmartIri(OntologyConstants.Xsd.Boolean)),
+                pred = IriRef(SmartIris.KnoraBase.IsDeleted),
+                obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
               )
               patterns.appendedAll(Seq(statement, notDeletedPattern))
             },
@@ -261,8 +262,8 @@ final class QueryTraverser()(implicit stringFormatter: StringFormatter) {
             { statement =>
               val notDeletedPattern = StatementPattern(
                 subj = statement.subj,
-                pred = IriRef(stringFormatter.toSmartIri(OntologyConstants.KnoraBase.IsDeleted)),
-                obj = XsdLiteral(value = "false", datatype = stringFormatter.toSmartIri(OntologyConstants.Xsd.Boolean)),
+                pred = IriRef(SmartIris.KnoraBase.IsDeleted),
+                obj = XsdLiteral(value = "false", datatype = SmartIris.Xsd.Boolean),
               )
               patterns.appendedAll(Seq(statement, notDeletedPattern))
             },

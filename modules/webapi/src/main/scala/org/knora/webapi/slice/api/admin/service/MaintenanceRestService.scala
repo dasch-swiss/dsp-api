@@ -20,6 +20,8 @@ import org.knora.webapi.slice.admin.domain.service.maintenance.MaintenanceServic
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyRequest
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftDescriptionPropertyResponse
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.LiftModeDto
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.PendingMaintenanceActionDto
+import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.PendingMaintenanceResponse
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.PlainTextValuesDto
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.RelaxedCardinalityDto
 import org.knora.webapi.slice.api.admin.MaintenanceEndpoints.ReplaceUserIriRequest
@@ -27,30 +29,46 @@ import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.ProjectsWithBa
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.backfillValueHasXmlAction
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.checkStandoffLinkRefCountsAction
 import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.fixTopLeftAction
+import org.knora.webapi.slice.api.admin.service.MaintenanceRestService.removeLinksToErasedResourcesAction
 import org.knora.webapi.slice.common.api.AuthorizationRestService
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.domain.model.LiftMode
 import org.knora.webapi.slice.ontology.domain.model.LiftReport
 import org.knora.webapi.slice.ontology.domain.service.LiftDescriptionPropertyService
+import org.knora.webapi.slice.resources.service.LinksToErasedResourcesService
 import org.knora.webapi.slice.resources.service.StandoffLinkRefCountService
 import org.knora.webapi.slice.resources.service.ValueHasXmlBackfillService
+import org.knora.webapi.store.triplestore.api.RequestWrites
 
 final case class MaintenanceRestService(
   private val maintenanceService: MaintenanceService,
   private val projectService: KnoraProjectService,
   private val valueHasXmlBackfillService: ValueHasXmlBackfillService,
   private val standoffLinkRefCountService: StandoffLinkRefCountService,
+  private val linksToErasedResourcesService: LinksToErasedResourcesService,
   private val authorizationRestService: AuthorizationRestService,
   private val iriConverter: IriConverter,
   private val liftDescriptionPropertyService: LiftDescriptionPropertyService,
+  private val pendingMaintenanceService: PendingMaintenanceService,
 ) {
+
+  def pendingMaintenance: Task[PendingMaintenanceResponse] =
+    pendingMaintenanceService.checkAll.map { checks =>
+      def collect(projects: MaintenanceCheck => List[Shortcode]) =
+        checks.collect {
+          case check if projects(check).nonEmpty =>
+            PendingMaintenanceActionDto(check.action, projects(check).map(_.value))
+        }
+      PendingMaintenanceResponse(collect(_.needed), collect(_.failed))
+    }
 
   def executeMaintenanceAction(user: User)(action: String, jsonMaybe: Option[Json]): Task[Unit] =
     action match {
-      case `fixTopLeftAction`                 => executeTopLeftAction(jsonMaybe)
-      case `backfillValueHasXmlAction`        => backfillValueHasXml
-      case `checkStandoffLinkRefCountsAction` => checkStandoffLinkRefCounts(user)
-      case _                                  => ZIO.fail(BadRequestException(s"Unknown action $action"))
+      case `fixTopLeftAction`                   => executeTopLeftAction(jsonMaybe)
+      case `backfillValueHasXmlAction`          => backfillValueHasXml
+      case `checkStandoffLinkRefCountsAction`   => checkStandoffLinkRefCounts(user)
+      case `removeLinksToErasedResourcesAction` => removeLinksToErasedResources(user)
+      case _                                    => ZIO.fail(BadRequestException(s"Unknown action $action"))
     }
 
   private def getParamsAs[A](paramsMaybe: Option[Json], actionName: String)(implicit
@@ -68,7 +86,7 @@ final case class MaintenanceRestService(
   private def executeTopLeftAction(topLeftParams: Option[Json]): IO[BadRequestException, Unit] =
     for {
       report <- getParamsAs[ProjectsWithBakfilesReport](topLeftParams, fixTopLeftAction)
-      _      <- maintenanceService.fixTopLeftDimensions(report).logError.forkDaemon
+      _      <- RequestWrites.forkDetached(maintenanceService.fixTopLeftDimensions(report).logError.ignore)
     } yield ()
 
   def replaceUserIri(user: User)(req: ReplaceUserIriRequest): Task[Unit] =
@@ -151,18 +169,27 @@ final case class MaintenanceRestService(
       projects <- projectService.findAll()
       _        <- standoffLinkRefCountService.startCheck(projects)
     } yield ()
+
+  private def removeLinksToErasedResources(user: User): Task[Unit] =
+    for {
+      _        <- ZIO.logInfo(s"removal of links to erased resources requested: user=${user.userIri.value}")
+      projects <- projectService.findAll()
+      _        <- linksToErasedResourcesService.start(projects)
+    } yield ()
 }
 
 object MaintenanceRestService {
   val layer = ZLayer.derive[MaintenanceRestService]
 
-  val fixTopLeftAction                 = "fix-top-left"
-  val backfillValueHasXmlAction        = "backfill-value-has-xml"
-  val checkStandoffLinkRefCountsAction = "check-standoff-link-ref-counts"
+  val fixTopLeftAction                   = "fix-top-left"
+  val backfillValueHasXmlAction          = "backfill-value-has-xml"
+  val checkStandoffLinkRefCountsAction   = "check-standoff-link-ref-counts"
+  val removeLinksToErasedResourcesAction = "remove-links-to-erased-resources"
 
   val allActions: List[String] = List(
     fixTopLeftAction,
     backfillValueHasXmlAction,
     checkStandoffLinkRefCountsAction,
+    removeLinksToErasedResourcesAction,
   )
 }

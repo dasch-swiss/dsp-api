@@ -5,7 +5,8 @@ import { DspApiConnectionToken } from '@dasch-swiss/vre/core/config';
 import { AppError } from '@dasch-swiss/vre/core/error-handler';
 import { AppProgressIndicatorComponent } from '@dasch-swiss/vre/ui/progress-indicator';
 import { TranslatePipe } from '@ngx-translate/core';
-import { expand, map, Observable, of, reduce, takeWhile } from 'rxjs';
+import { expand, map, Observable, of, reduce, startWith, switchMap, takeWhile, tap } from 'rxjs';
+import { ResourceFetcherService } from '../../representation/resource-fetcher.service';
 import { IncomingOrStandoffLink } from './incoming-link.interface';
 import { IncomingResourcePagerComponent } from './incoming-resource-pager.component';
 import { IncomingStandoffLinkValueComponent } from './incoming-standoff-link-value.component';
@@ -68,11 +69,19 @@ export class IncomingLinksPropertyComponent implements OnInit {
 
   constructor(
     @Inject(DspApiConnectionToken)
-    private _dspApi: KnoraApiConnection
+    private _dspApi: KnoraApiConnection,
+    private readonly _resourceFetcher: ResourceFetcherService
   ) {}
 
   ngOnInit() {
-    this.incomingLinks$ = this._getIncomingLinksRecursively$(this.resource.id);
+    this.incomingLinks$ = this._resourceFetcher.incomingResourceGone$.pipe(
+      startWith(undefined),
+      switchMap(() => this._getIncomingLinksRecursively$(this.resource.id)),
+      tap(links => {
+        const lastPageIndex = Math.max(Math.ceil(links.length / this.pageSize) - 1, 0);
+        this.pageIndex = Math.min(this.pageIndex, lastPageIndex);
+      })
+    );
   }
 
   pageChanged(page: number) {

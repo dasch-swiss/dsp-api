@@ -12,6 +12,7 @@ import zio.test.*
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault {
@@ -22,7 +23,7 @@ class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault {
     parsed.toString
   }
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val testProjectIri       = "http://rdfh.ch/projects/0001"
   private val testResourceClassIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri

@@ -12,6 +12,7 @@ import dsp.errors.GravsearchException
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.messages.util.search.*
 
 /**
@@ -57,6 +58,13 @@ object GravsearchTypeInspectionUtil {
 
     val allTypeAnnotationIris: Set[IRI] = valueMap.keySet.map(_.toString)
   }
+
+  /**
+   * The object types of resource metadata properties.
+   */
+  val ResourceMetadataPropertyAxioms: Map[SmartIri, SmartIri] = Map(
+    SmartIris.Rdfs.Label -> SmartIris.Xsd.String,
+  )
 
   /**
    * The IRIs of value types that Gravsearch type inspectors return.

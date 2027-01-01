@@ -4,7 +4,8 @@ import { ActivatedRoute } from '@angular/router';
 import { MultipleViewerService } from '@dasch-swiss/vre/pages/data-browser';
 import { StatementDraftStore } from '@dasch-swiss/vre/pages/search/search-filters';
 import { OntologyService } from '@dasch-swiss/vre/shared/app-helper-services';
-import { BehaviorSubject, NEVER } from 'rxjs';
+import { BehaviorSubject, NEVER, skip } from 'rxjs';
+import { DataBrowserPageService } from './data-browser-page.service';
 import { DataClassUrlStateService, DataClassView } from './data-class-url-state.service';
 import { DataClassViewComponent } from './data-class-view.component';
 import { ProjectPageService } from './project-page.service';
@@ -26,7 +27,11 @@ const windowOf = (initialWidth: number) => {
   };
 };
 
-const viewIn = (window: ReturnType<typeof windowOf>, view: DataClassView = 'list'): DataClassViewComponent => {
+const viewIn = (
+  window: ReturnType<typeof windowOf>,
+  view: DataClassView = 'list',
+  reloadProject = jest.fn()
+): DataClassViewComponent => {
   const urlState = { view$: new BehaviorSubject<DataClassView>(view), reset: () => {} };
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -34,9 +39,14 @@ const viewIn = (window: ReturnType<typeof windowOf>, view: DataClassView = 'list
       { provide: BreakpointObserver, useValue: window.observer },
       { provide: DataClassUrlStateService, useValue: urlState },
       { provide: MultipleViewerService, useValue: { selectedResources$: NEVER } },
+      DataBrowserPageService,
     ],
   });
-  const projectPageService = { currentProject$: NEVER, ontologies$: NEVER } as unknown as ProjectPageService;
+  const projectPageService = {
+    currentProject$: NEVER,
+    ontologies$: NEVER,
+    reloadProject,
+  } as unknown as ProjectPageService;
   const route = { params: NEVER } as unknown as ActivatedRoute;
   return TestBed.runInInjectionContext(
     () =>
@@ -82,6 +92,18 @@ describe('DataClassViewComponent', () => {
       window.resizeTo(2600);
       expect(view.resultListWidth()).toBe(812);
     });
+  });
+
+  it('loads the result list and the class counts again when a shown resource is gone', () => {
+    const reloadProject = jest.fn();
+    const view = viewIn(windowOf(1600), 'list', reloadProject);
+    const reloads = jest.fn();
+    TestBed.inject(DataBrowserPageService).onNavigationReload$.pipe(skip(1)).subscribe(reloads);
+
+    view.onResourceDeleted();
+
+    expect(reloads).toHaveBeenCalledTimes(1);
+    expect(reloadProject).toHaveBeenCalledTimes(1);
   });
 
   describe('split sizes', () => {

@@ -14,13 +14,14 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.search.DataGraphs
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class GraphPatternSpec extends ZIOSpecDefault {
 
-  private implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  private implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val luceneStatement = StatementPattern(
     QueryVariable("mainRes"),

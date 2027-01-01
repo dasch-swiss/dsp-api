@@ -21,12 +21,19 @@ scala_macro_library(
     format = True,
     srcs = glob(
         ["src/main/scala/**/*.scala"],
-        exclude = ["src/main/scala/org/knora/webapi/slice/*/contract/**"],
+        exclude = [
+            "src/main/scala/org/knora/webapi/messages/TestStringFormatter.scala",
+            "src/main/scala/org/knora/webapi/slice/*/contract/**",
+        ],
     ),
     visibility = ["//visibility:public"],
-    exports = [":contract_suites"],
+    exports = [
+        ":contract_suites",
+        ":string_formatter",
+    ],
     deps = [
         ":contract_suites",
+        ":string_formatter",
         "//modules/ingest",
         "//modules/webapi:webapi",
         "@maven//:dev_zio_zio_3",
@@ -46,9 +53,21 @@ scala_library(
     format = True,
     visibility = ["//visibility:public"],
     deps = [
+        ":string_formatter",
         "//modules/webapi:webapi",
         "@maven//:dev_zio_zio_3",
         "@maven//:dev_zio_zio_test_3",
+    ],
+)
+
+scala_library(
+    name = "string_formatter",
+    srcs = ["src/main/scala/org/knora/webapi/messages/TestStringFormatter.scala"],
+    format = True,
+    visibility = ["//visibility:public"],
+    deps = [
+        "//modules/webapi:webapi",
+        "@maven//:dev_zio_zio_3",
     ],
 )
 

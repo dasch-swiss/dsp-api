@@ -15,6 +15,7 @@ import java.time.Instant
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.api.v2.ontologies.LastModificationDate
 import org.knora.webapi.slice.common.KnoraIris.OntologyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
@@ -28,7 +29,7 @@ class DeleteOntologyCommentQuerySpec extends ZIOSpecDefault {
     update.toString
   }
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val testOntologyIri: OntologyIri =
     OntologyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything".toSmartIri)

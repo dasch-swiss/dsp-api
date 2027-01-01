@@ -69,7 +69,6 @@ case class ChangePropertyGuiElementRequest(
  *
  * @param ontologyName   the name of the ontology to be created.
  * @param projectIri     the IRI of the project that the ontology will belong to.
- * @param isShared       the flag that shows if an ontology is a shared one.
  * @param label          the label of the ontology.
  * @param comment        the optional comment that described the ontology to be created.
  * @param apiRequestID   the ID of the API request.
@@ -77,7 +76,6 @@ case class ChangePropertyGuiElementRequest(
 case class CreateOntologyRequestV2(
   ontologyName: String,
   projectIri: ProjectIri,
-  isShared: Boolean,
   label: String,
   comment: Option[NonEmptyString],
   apiRequestID: UUID,

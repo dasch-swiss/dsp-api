@@ -782,7 +782,7 @@ FILTER knora-api:matchFulltext(?mainRes, "Basel")
 ```
 
 - Every branch of the UNION must type the main resource with a project class; otherwise the lookup is not scoped.
-- A class of a built-in or shared ontology (such as `knora-api:Resource`), a type given by a variable, or a type
+- A class of a built-in ontology (such as `knora-api:Resource`), a type given by a variable, or a type
   statement only inside `OPTIONAL`, `MINUS` or `FILTER NOT EXISTS` does not scope the lookup.
 - Together with `limitToProject`, the lookup is scoped to the projects both name.
 - This applies to `knora-api:matchFulltext` and `knora-api:matchLabel` on the main resource and to

@@ -28,9 +28,15 @@ object BagValidator {
     } yield ()
 
   private def checkCompleteness(bag: Bag, bagRoot: Path): IO[BagItError, Unit] = {
-    val dataDir     = (bagRoot / "data").toFile
-    val actualFiles = if (dataDir.exists && dataDir.isDirectory) JioHelper.walkDirectory(dataDir) else Nil
-    val actualPaths = actualFiles.map(f => dataDir.toPath.relativize(f.toPath).toString.replace('\\', '/')).toSet
+    val dataDir = (bagRoot / "data").toFile
+    ZIO
+      .attemptBlocking(JioHelper.walkDirectory(dataDir))
+      .orDie
+      .map(_.map(f => dataDir.toPath.relativize(f.toPath).toString.replace('\\', '/')).toSet)
+      .flatMap(checkCompleteness(bag, _))
+  }
+
+  private def checkCompleteness(bag: Bag, actualPaths: Set[String]): IO[BagItError, Unit] = {
 
     // Every manifest entry must have a corresponding file
     val checkEntries = ZIO.foreachDiscard(bag.manifests) { manifest =>

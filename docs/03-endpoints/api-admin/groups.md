@@ -8,14 +8,17 @@
 - `GET: /admin/groups/<groupIri>` : return single group identified by [IRI]
 - `POST: /admin/groups` : create a new group
 - `PUT: /admin/groups/<groupIri>` : update groups's basic information
-- `PUT: /admin/groups/<groupIri>/status` : update group's status
-- `DELETE: /admin/groups/<groupIri>` : delete group (set status to false)
+- `PUT: /admin/groups/<groupIri>/status` : **deprecated**, update group's status
+- `DELETE: /admin/groups/<groupIri>` : **deprecated**, delete group (set status to false)
 
 **Member Operations:**
 
 - `GET: /admin/groups/<groupIri>/members` : return all group members
 
 ## Group Operations
+
+A group whose `status` is `false` is deactivated. It gives its members no rights,
+neither through administrative permissions nor on resources and values.
 
 ### Create Group
 
@@ -68,7 +71,9 @@ specified by the `id` in the request body as below:
 ### Update group information
 
 - Required permission: SystemAdmin / ProjectAdmin (of the group's project)
-- Changeable information: `name`, `descriptions`, `selfjoin`
+- Changeable information: `name`, `descriptions`, `status`, `selfjoin`
+- Remark: Setting `status` to `false` deactivates the group. Its members stay in the group, but it gives them no rights.
+  Setting `status` to `true` activates the group again and gives its members their rights back.
 - TypeScript Docs: groupFormats - ChangeGroupApiRequestADM
 - PUT: `/admin/groups/<groupIri>`
 - BODY:
@@ -82,11 +87,16 @@ specified by the `id` in the request body as below:
       "language": "en"
     }
   ],
+  "status": true,
   "selfjoin": false
 }
 ```
 
 ### Change Group Status
+
+!!! warning
+    This route is deprecated and will be removed on **1 March 2027**.
+    See [the migration guide](../../10-migration-guides/index.md#deactivating-groups).
 
 - Required permission: SystemAdmin / ProjectAdmin (of the group's project)
 - Changeable information: `status`
@@ -101,6 +111,10 @@ specified by the `id` in the request body as below:
 ```
 
 ### Delete Group
+
+!!! warning
+    This route is deprecated and will be removed on **1 March 2027**.
+    See [the migration guide](../../10-migration-guides/index.md#deactivating-groups).
 
 - Required permission: SystemAdmin / ProjectAdmin (of the group's project)
 - Remark: The same as changing the groups `status` to

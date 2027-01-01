@@ -12,11 +12,12 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class IsOntologyUsedQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val ontologyGraphIri: SmartIri = "http://www.knora.org/ontology/0001/anything".toSmartIri
   private val propertyIri: SmartIri      = "http://www.knora.org/ontology/0001/anything#hasText".toSmartIri

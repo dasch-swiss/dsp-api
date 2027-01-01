@@ -13,6 +13,7 @@ import org.knora.webapi.IRI
 import org.knora.webapi.TestDataFactory
 import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.PermissionsDataADM
 import org.knora.webapi.slice.admin.domain.model.KnoraProject
@@ -34,7 +35,7 @@ import org.knora.webapi.slice.resources.access.AccessRequest.*
 @RunWith(classOf[DspZTestJUnitRunner])
 class AccessDecisionSpec extends ZIOSpecDefault {
 
-  private given StringFormatter = StringFormatter.getInitializedTestInstance
+  private given StringFormatter = TestStringFormatter.instance
 
   private val project: KnoraProject = TestDataFactory.someProject
   private val projectIri: IRI       = project.id.value

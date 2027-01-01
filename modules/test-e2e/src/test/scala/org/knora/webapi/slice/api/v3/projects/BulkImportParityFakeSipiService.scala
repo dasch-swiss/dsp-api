@@ -19,7 +19,7 @@ import org.knora.webapi.store.iiif.api.SipiService
  * fixed per-asset response makes the file-value triples identical across the two runs without any
  * asset bytes or a running dsp-ingest.
  *
- * The keys are the seven internal filenames with their extension stripped: `AssetId` forbids a dot,
+ * The keys are the internal filenames with their extension stripped: `AssetId` forbids a dot,
  * so both write paths pass the stripped id. The IIIF external image carries its URL and needs no
  * fetch, so it has no entry here. An unknown asset fails with [[NotFoundException]], the error type
  * the transformer maps to a "must be pre-ingested" message.
@@ -27,6 +27,7 @@ import org.knora.webapi.store.iiif.api.SipiService
 object BulkImportParityFakeSipiService {
 
   private def response(
+    internalFilename: String,
     internalMimeType: String,
     width: Option[Int] = None,
     height: Option[Int] = None,
@@ -34,6 +35,7 @@ object BulkImportParityFakeSipiService {
     fps: Option[BigDecimal] = None,
   ): FileMetadataSipiResponse =
     FileMetadataSipiResponse(
+      internalFilename = internalFilename,
       originalFilename = Some(s"original.$internalMimeType".replace('/', '_')),
       originalMimeType = Some(internalMimeType),
       internalMimeType = internalMimeType,
@@ -46,22 +48,26 @@ object BulkImportParityFakeSipiService {
       fps = fps,
     )
 
-  private val metadataByAssetId: Map[String, FileMetadataSipiResponse] = Map(
-    "4u6NKBRcL3P-alABlxHHBJg" -> response("image/jp2", width = Some(100), height = Some(200)),
-    "3gV7rSuCp9W-hIjKlMnOpQr" -> response("image/svg+xml", width = Some(100), height = Some(200)),
-    "7bQ2mNpXk4R-cDeFgHiJkLm" ->
-      response(
-        "video/mp4",
-        width = Some(100),
-        height = Some(200),
-        duration = Some(BigDecimal("10.5")),
-        fps = Some(BigDecimal("25")),
-      ),
-    "8cR3nOqYl5S-dEfGhIjKlMn" -> response("audio/mpeg", duration = Some(BigDecimal("10.5"))),
-    "9dS4oPrZm6T-eFgHiJkLmNo" -> response("application/pdf"),
-    "1eT5pQsAn7U-fGhIjKlMnOp" -> response("application/zip"),
-    "2fU6qRtBo8V-gHiJkLmNoPq" -> response("text/plain"),
-  )
+  private val metadataByAssetId: Map[String, FileMetadataSipiResponse] = List(
+    response("4u6NKBRcL3P-alABlxHHBJg.jpx", "image/jp2", width = Some(100), height = Some(200)),
+    response("5v7OLCSdM4Q-bmBCmyIICKh.jpx", "image/jp2", width = Some(100), height = Some(200)),
+    response("6w8PMDTeN5R-cnCDnzJJDLi.jpx", "image/jp2", width = Some(100), height = Some(200)),
+    response("7x9QNEUfO6S-doDEoAKKEMj.jpx", "image/jp2", width = Some(100), height = Some(200)),
+    response("8y1ROFVgP7T-epEFpBLLFNk.jpx", "image/jp2", width = Some(100), height = Some(200)),
+    response("3gV7rSuCp9W-hIjKlMnOpQr.svg", "image/svg+xml", width = Some(100), height = Some(200)),
+    response(
+      "7bQ2mNpXk4R-cDeFgHiJkLm.mp4",
+      "video/mp4",
+      width = Some(100),
+      height = Some(200),
+      duration = Some(BigDecimal("10.5")),
+      fps = Some(BigDecimal("25")),
+    ),
+    response("8cR3nOqYl5S-dEfGhIjKlMn.mp3", "audio/mpeg", duration = Some(BigDecimal("10.5"))),
+    response("9dS4oPrZm6T-eFgHiJkLmNo.pdf", "application/pdf"),
+    response("1eT5pQsAn7U-fGhIjKlMnOp.zip", "application/zip"),
+    response("2fU6qRtBo8V-gHiJkLmNoPq.txt", "text/plain"),
+  ).map(metadata => metadata.internalFilename.takeWhile(_ != '.') -> metadata).toMap
 
   private object Impl extends SipiService {
 

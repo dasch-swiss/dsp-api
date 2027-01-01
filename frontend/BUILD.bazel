@@ -33,6 +33,7 @@ js_library(
         "jest.resolver.js",
         "tsconfig.base.json",
     ],
+    deps = ["//frontend/tools/jest"],
 )
 
 # The flat ESLint config and what it loads, for the lint aspect. `prettier/prettier` reads

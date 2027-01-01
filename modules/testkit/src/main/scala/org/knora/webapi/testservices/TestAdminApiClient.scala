@@ -13,8 +13,6 @@ import org.knora.webapi.messages.admin.responder.permissionsmessages.Administrat
 import org.knora.webapi.messages.admin.responder.permissionsmessages.AdministrativePermissionsForProjectGetResponseADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionGroupApiRequestADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionHasPermissionsApiRequestADM
-import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionPropertyApiRequestADM
-import org.knora.webapi.messages.admin.responder.permissionsmessages.ChangePermissionResourceClassApiRequestADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.CreateAdministrativePermissionAPIRequestADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.CreateDefaultObjectAccessPermissionAPIRequestADM
 import org.knora.webapi.messages.admin.responder.permissionsmessages.DefaultObjectAccessPermissionCreateResponseADM
@@ -36,6 +34,7 @@ import org.knora.webapi.slice.admin.domain.model.User
 import org.knora.webapi.slice.admin.domain.model.UserIri
 import org.knora.webapi.slice.admin.domain.model.Username
 import org.knora.webapi.slice.api.admin.AssetAccessResponse
+import org.knora.webapi.slice.api.admin.PermissionEndpointsRequests.ChangeDoapRequest
 import org.knora.webapi.slice.api.admin.UsersEndpoints.Requests.*
 import org.knora.webapi.slice.api.admin.model.ProjectOperationResponseADM
 import org.knora.webapi.slice.api.admin.model.ProjectsGetResponse
@@ -130,26 +129,13 @@ case class TestAdminApiClient(private val apiClient: TestApiClient) {
       user,
     )
 
-  def updateDefaultObjectAccessPermissionsResourceClass(
+  def updateDefaultObjectAccessPermission(
     permissionIri: PermissionIri,
-    resourceClass: String,
+    updateReq: ChangeDoapRequest,
     user: User,
   ): Task[Response[Either[String, DefaultObjectAccessPermissionGetResponseADM]]] =
-    val updateReq = ChangePermissionResourceClassApiRequestADM(resourceClass)
-    apiClient.putJson[DefaultObjectAccessPermissionGetResponseADM, ChangePermissionResourceClassApiRequestADM](
-      uri"/admin/permissions/$permissionIri/resourceClass",
-      updateReq,
-      user,
-    )
-
-  def updateDefaultObjectAccessPermissionsProperty(
-    permissionIri: PermissionIri,
-    property: String,
-    user: User,
-  ): Task[Response[Either[String, DefaultObjectAccessPermissionGetResponseADM]]] =
-    val updateReq = ChangePermissionPropertyApiRequestADM(property)
-    apiClient.putJson[DefaultObjectAccessPermissionGetResponseADM, ChangePermissionPropertyApiRequestADM](
-      uri"/admin/permissions/$permissionIri/property",
+    apiClient.putJson[DefaultObjectAccessPermissionGetResponseADM, ChangeDoapRequest](
+      uri"/admin/permissions/doap/$permissionIri",
       updateReq,
       user,
     )
@@ -350,23 +336,12 @@ object TestAdminApiClient {
   ): ZIO[TestAdminApiClient, Throwable, Response[Either[String, PermissionGetResponseADM]]] =
     ZIO.serviceWithZIO[TestAdminApiClient](_.updatePermissionHasPermission(permissionIri, hasPermissions, user))
 
-  def updateDefaultObjectAccessPermissionsResourceClass(
+  def updateDefaultObjectAccessPermission(
     permissionIri: PermissionIri,
-    resourceClass: String,
+    updateReq: ChangeDoapRequest,
     user: User,
   ): ZIO[TestAdminApiClient, Throwable, Response[Either[String, DefaultObjectAccessPermissionGetResponseADM]]] =
-    ZIO.serviceWithZIO[TestAdminApiClient](
-      _.updateDefaultObjectAccessPermissionsResourceClass(permissionIri, resourceClass, user),
-    )
-
-  def updateDefaultObjectAccessPermissionsProperty(
-    permissionIri: PermissionIri,
-    property: String,
-    user: User,
-  ): ZIO[TestAdminApiClient, Throwable, Response[Either[String, DefaultObjectAccessPermissionGetResponseADM]]] =
-    ZIO.serviceWithZIO[TestAdminApiClient](
-      _.updateDefaultObjectAccessPermissionsProperty(permissionIri, property, user),
-    )
+    ZIO.serviceWithZIO[TestAdminApiClient](_.updateDefaultObjectAccessPermission(permissionIri, updateReq, user))
 
   def deletePermission(
     permissionIri: PermissionIri,

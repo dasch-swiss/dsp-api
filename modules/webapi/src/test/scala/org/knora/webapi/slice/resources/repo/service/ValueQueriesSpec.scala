@@ -13,7 +13,9 @@ import zio.test.*
 import java.time.Instant
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.GoldenTest
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.ValueIri
 import org.knora.webapi.slice.common.domain.InternalIri
 
@@ -22,9 +24,9 @@ import org.knora.webapi.slice.common.domain.InternalIri
  * expected strings below were captured verbatim from the legacy builders before the migration.
  */
 @RunWith(classOf[DspZTestJUnitRunner])
-class ValueQueriesSpec extends ZIOSpecDefault {
+class ValueQueriesSpec extends ZIOSpecDefault with GoldenTest {
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   /** Parse and re-serialise, dropping prefixes, so prefixed names and full IRIs compare equal. */
   private def canonicalQuery(query: String): String = {
@@ -80,13 +82,6 @@ class ValueQueriesSpec extends ZIOSpecDefault {
       |WHERE { <http://rdfh.ch/0001/a-thing/values/xyz> ?p ?o .
       |?s ?oo <http://rdfh.ch/0001/a-thing/values/xyz> . }""".stripMargin
 
-  private val legacyEraseValueDirectLink =
-    """WITH <http://www.knora.org/data/0001/anything>
-      |DELETE { ?s ?p ?o . }
-      |WHERE { <http://rdfh.ch/0001/a-thing/values/xyz> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> ?s .
-      |<http://rdfh.ch/0001/a-thing/values/xyz> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> ?p .
-      |<http://rdfh.ch/0001/a-thing/values/xyz> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> ?o . }""".stripMargin
-
   private val legacyUpdateValuePermissions =
     """WITH <http://www.knora.org/data/0001/anything>
       |DELETE { <http://rdfh.ch/0001/a-thing> <http://www.knora.org/ontology/knora-base#lastModificationDate> ?resourceLastModificationDate .
@@ -135,9 +130,9 @@ class ValueQueriesSpec extends ZIOSpecDefault {
         canonicalUpdate(actual(1)) == canonicalUpdate(legacyEraseValueMain),
       )
     },
-    test("eraseValueDirectLink renders the legacy update") {
+    test("eraseValueDirectLink keeps a link that another current link value describes") {
       val actual = ValueQueries.eraseValueDirectLink(projectDataGraph, valueIri).sparql
-      assertTrue(canonicalUpdate(actual) == canonicalUpdate(legacyEraseValueDirectLink))
+      assertGolden(actual, "eraseValueDirectLink")
     },
     test("updateValuePermissions renders the legacy update") {
       val actual =

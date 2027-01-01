@@ -56,14 +56,7 @@ object KnoraProjectRepo {
       "Knora System Project",
     )
 
-    val DefaultSharedOntologiesProject: KnoraProject = makeBuiltIn(
-      "DefaultSharedOntologiesProject",
-      "0000",
-      "Knora Default Shared Ontologies Project",
-      "Knora Shared Ontologies Project",
-    )
-
-    val all: Chunk[KnoraProject] = Chunk(SystemProject, DefaultSharedOntologiesProject)
+    val all: Chunk[KnoraProject] = Chunk(SystemProject)
 
     def findOneBy(p: KnoraProject => Boolean): Option[KnoraProject] = all.find(p)
 

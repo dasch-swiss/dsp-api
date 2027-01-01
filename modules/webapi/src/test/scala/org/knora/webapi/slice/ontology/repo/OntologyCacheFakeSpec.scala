@@ -10,7 +10,7 @@ import zio.ZIO
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.common.domain.InternalIri
 import org.knora.webapi.slice.common.service.IriConverter
 import org.knora.webapi.slice.ontology.repo.service.OntologyCache
@@ -31,6 +31,6 @@ class OntologyCacheFakeSpec extends ZIOSpecDefault {
         _       <- OntologyCacheFake.set(newData)
         actual  <- ZIO.serviceWithZIO[OntologyCache](_.getCacheData)
       } yield assertTrue(actual == newData)
-    }).provide(OntologyCacheFake.emptyCache, IriConverter.layer, StringFormatter.test),
+    }).provide(OntologyCacheFake.emptyCache, IriConverter.layer, TestStringFormatter.layer),
   )
 }

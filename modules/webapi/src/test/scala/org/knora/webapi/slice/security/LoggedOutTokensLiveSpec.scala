@@ -10,6 +10,7 @@ import zio.Clock
 import zio.Task
 import zio.ZIO
 import zio.durationInt
+import zio.test.TestAspect
 import zio.test.TestClock
 import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
@@ -18,9 +19,11 @@ import java.time.Instant
 
 import org.knora.sparqlbuilder.*
 import org.knora.testrunner.DspZTestJUnitRunner
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.slice.infrastructure.CacheManager
 import org.knora.webapi.slice.infrastructure.TokenId
+import org.knora.webapi.store.triplestore.api.HeldFuseki
+import org.knora.webapi.store.triplestore.api.RequestWrites
 import org.knora.webapi.store.triplestore.api.TriplestoreService
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
@@ -37,6 +40,14 @@ class LoggedOutTokensLiveSpec extends ZIOSpecDefault {
 
   private val graph     = LoggedOutTokensLive.graph
   private val expiresAt = Iri.unsafeFrom("http://www.knora.org/data/logged-out-tokens#expiresAt")
+
+  private def loadedTokens(tokens: List[TokenId]): String = {
+    val rows = tokens.map { token =>
+      s"""{"token":{"type":"uri","value":"http://rdfh.ch/logged-out-tokens/${token.value}"},""" +
+        s""""expiresAt":{"type":"literal","value":"${token.expiresAt}"}}"""
+    }
+    s"""{"head":{"vars":["token","expiresAt"]},"results":{"bindings":[${rows.mkString(",")}]}}"""
+  }
 
   private val storedIds: ZIO[TriplestoreService, Throwable, Seq[String]] =
     ZIO.serviceWithZIO[TriplestoreService](
@@ -92,6 +103,21 @@ class LoggedOutTokensLiveSpec extends ZIOSpecDefault {
         afterClear  <- tokens.isLoggedOut("token-1")
       } yield assertTrue(beforeClear, !afterClear)
     },
+    test("a logout with an unknown outcome is known to the instance once its write is done") {
+      (for {
+        held    <- ZIO.service[HeldFuseki]
+        token   <- tokenId("token-1")
+        _       <- held.answerReads(stored => loadedTokens(if (stored.isEmpty) Nil else List(token)))
+        tokens  <- restarted
+        running <- RequestWrites.recorded(tokens.add(token)).fork
+        _       <- held.awaitReceived(1)
+        _       <- TestClock.adjust(40.seconds)
+        unknown <- running.await
+        during  <- tokens.isLoggedOut("token-1")
+        _       <- held.answer(HeldFuseki.Answer.Success)
+        _       <- tokens.isLoggedOut("token-1").repeatUntil(identity)
+      } yield assertTrue(unknown.isFailure, !during)).provide(HeldFuseki.layer, CacheManager.layer)
+    } @@ TestAspect.timeout(30.seconds),
     test("a stored expiry that does not parse keeps its token logged out") {
       val subject = Iri.unsafeFrom("http://rdfh.ch/logged-out-tokens/no-time-zone")
       val noZone  = Literal.typed("2099-01-01T00:00:00", Iri.unsafeFrom("http://www.w3.org/2001/XMLSchema#dateTime"))
@@ -105,5 +131,5 @@ class LoggedOutTokensLiveSpec extends ZIOSpecDefault {
         found <- restarted.flatMap(_.isLoggedOut("no-time-zone"))
       } yield assertTrue(found)
     },
-  ).provide(CacheManager.layer, TriplestoreServiceInMemory.emptyLayer, StringFormatter.test)
+  ).provide(CacheManager.layer, TriplestoreServiceInMemory.emptyLayer, TestStringFormatter.layer)
 }

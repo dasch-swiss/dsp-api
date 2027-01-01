@@ -97,6 +97,7 @@ Per-environment settings live in `apps/dsp-app/src/config/config.*.json` and rea
 
 - Tested means: a Jest spec beside the file (`*.spec.ts`) for logic and component behaviour, and a Storybook story with a `play()` assertion for a UI component (see [Storybook Convention](#storybook-convention)). Cypress e2e lives in its own project ([frontend ADR-0006](docs/adr/0006-the-e2e-suite-is-its-own-project.md)), type-checked by `just typecheck-e2e`.
 - Each library's specs run in its Bazel `jest_test` target, on sources with the SWC preset; `just test-files -- <spec>` runs the one library's target.
+- Jest replaces CKEditor with a stub (`tools/jest/ckeditor-stub.js`) that throws when a spec renders the editor: loading the real one costs every spec file whose imports reach `ui/ui`. Cover the editor itself in a Storybook story.
 - Component specs use `TestBed.configureTestingModule()` with `imports: [TheComponent]`, `CUSTOM_ELEMENTS_SCHEMA` for child elements, `.overrideComponent()` to stub a template, and `provideTranslateService()`.
 - Type mocks as `jest.Mocked<Partial<Service>>` and provide them with `useValue`. Clear mocks in `afterEach()`.
 - Do not commit a focused test (`fdescribe`, `fit`, `.only`). Lint rejects it.

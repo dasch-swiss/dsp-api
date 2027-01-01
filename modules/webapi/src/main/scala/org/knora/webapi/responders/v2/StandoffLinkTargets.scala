@@ -9,7 +9,11 @@ import zio.*
 
 import dsp.errors.AssertionException
 import dsp.errors.BadRequestException
+import dsp.errors.OntologyConstraintException
 import org.knora.webapi.IRI
+import org.knora.webapi.messages.SmartIris
+import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourceV2
+import org.knora.webapi.messages.v2.responder.resourcemessages.ReadResourcesSequenceV2
 import org.knora.webapi.slice.common.ResourceIri
 
 /**
@@ -34,4 +38,19 @@ object StandoffLinkTargets {
 
   def toResourceIris(iris: Set[IRI]): IO[BadRequestException, Set[ResourceIri]] =
     ZIO.foreach(iris)(iri => ZIO.fromEither(ResourceIri.from(iri))).mapError(BadRequestException.apply)
+
+  def isDeleted(resource: ReadResourceV2): Boolean =
+    resource.resourceClassIri.toInternalSchema == SmartIris.KnoraBase.DeletedResource
+
+  def deletedAmong(targets: ReadResourcesSequenceV2): Set[ResourceIri] =
+    targets.resources.filter(isDeleted).map(_.resourceIri).toSet
+
+  def refuseDeleted(targets: Set[ResourceIri]): IO[OntologyConstraintException, Unit] =
+    ZIO.foreachDiscard(targets)(target =>
+      ZIO.fail(
+        OntologyConstraintException(
+          s"Resource <$target> has been deleted and cannot be the target of a link in a text",
+        ),
+      ),
+    )
 }

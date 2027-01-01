@@ -65,7 +65,8 @@ object SparqlExtendedConstructResponse {
     rdfModel: RdfModel,
   )(implicit sf: StringFormatter): IO[DataConversionException, SparqlExtendedConstructResponse] =
     ZIO.attempt {
-      val statementMap = mutable.Map.empty[SubjectV2, ConstructPredicateObjects]
+      val statementMap  = mutable.Map.empty[SubjectV2, ConstructPredicateObjects]
+      val predicateIris = mutable.Map.empty[IRI, SmartIri]
 
       for (st: Statement <- rdfModel) {
         val subject: SubjectV2 = st.subj match {
@@ -73,7 +74,7 @@ object SparqlExtendedConstructResponse {
           case blankNode: BlankNode => BlankNodeSubjectV2(blankNode.id)
         }
 
-        val predicateIri: SmartIri = st.pred.iri.toSmartIri
+        val predicateIri: SmartIri = predicateIris.getOrElseUpdate(st.pred.iri, st.pred.iri.toSmartIri)
 
         val objectLiteral: LiteralV2 = st.obj match {
           case iriNode: IriNode     => IriLiteralV2(value = iriNode.iri)

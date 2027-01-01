@@ -73,6 +73,8 @@ object CreateListNodeQuery {
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
+               |${SiblingPositions.shift(graph, parentIri, position.value, None, 1)} ;
+               |
                |INSERT DATA {
                |  GRAPH $graph {
                |    $parentIri knora-base:hasSubListNode $nodeIri .

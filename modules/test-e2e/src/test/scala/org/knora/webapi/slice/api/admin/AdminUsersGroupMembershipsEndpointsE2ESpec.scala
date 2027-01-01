@@ -7,6 +7,7 @@ package org.knora.webapi.slice.api.admin
 
 import org.junit.runner.RunWith
 import sttp.client4.UriContext
+import sttp.model.StatusCode
 import zio.*
 import zio.test.*
 
@@ -17,6 +18,8 @@ import org.knora.webapi.sharedtestdata.SharedTestDataADM
 import org.knora.webapi.sharedtestdata.SharedTestDataADM.*
 import org.knora.webapi.sharedtestdata.SharedTestDataADM2
 import org.knora.webapi.slice.admin.domain.model.*
+import org.knora.webapi.slice.admin.domain.service.KnoraGroupRepo
+import org.knora.webapi.slice.admin.domain.service.KnoraUserService
 import org.knora.webapi.slice.api.admin.UsersEndpoints.Requests.UserCreateRequest
 import org.knora.webapi.slice.api.admin.model.UserDto
 import org.knora.webapi.slice.api.admin.service.UserRestService.UserResponse
@@ -79,8 +82,48 @@ class AdminUsersGroupMembershipsEndpointsE2ESpec extends E2EZSpec {
           actualMemberships <- getGroupMemberships(newUser)
         } yield assertTrue(actualMemberships.groups == Seq.empty)
       } @@ TestAspect.timeout(5.seconds) @@ TestAspect.flaky,
+      test("refuse to add a user to a built-in group") {
+        for {
+          newUser   <- createNewUser
+          responses <- ZIO.foreach(KnoraGroupRepo.builtIn.all)(group =>
+                         TestApiClient.postJson[UserResponse](
+                           uri"/admin/users/iri/${newUser.id}/group-memberships/${group.id}",
+                           rootUser,
+                         ),
+                       )
+          user <- getUser(newUser)
+        } yield assertTrue(
+          responses.map(_.code).toSet == Set(StatusCode.BadRequest),
+          user.permissions.groupsPerProject.isEmpty,
+        )
+      },
+      test("remove a user who already is in the built-in SystemAdmin group from it") {
+        for {
+          newUser   <- createNewUser
+          knoraUser <-
+            ZIO.serviceWithZIO[KnoraUserService](_.findById(UserIri.unsafeFrom(newUser.id)).someOrFailException)
+          _      <- ZIO.serviceWithZIO[KnoraUserService](_.addUserToGroup(knoraUser, KnoraGroupRepo.builtIn.SystemAdmin))
+          before <- getUser(newUser)
+          _      <- TestApiClient
+                 .deleteJson[UserResponse](
+                   uri"/admin/users/iri/${newUser.id}/group-memberships/${KnoraGroupRepo.builtIn.SystemAdmin.id}",
+                   rootUser,
+                 )
+                 .flatMap(_.assert200)
+          after <- getUser(newUser)
+        } yield assertTrue(
+          before.permissions.groupsPerProject.nonEmpty,
+          after.permissions.groupsPerProject.isEmpty,
+        )
+      },
     ),
   )
+
+  private def getUser(user: UserDto) =
+    TestApiClient
+      .getJson[UserResponse](uri"/admin/users/iri/${user.id}", rootUser)
+      .flatMap(_.assert200)
+      .map(_.user)
 
   private def removeUserFromGroup(user: UserDto, group: Group) =
     TestApiClient

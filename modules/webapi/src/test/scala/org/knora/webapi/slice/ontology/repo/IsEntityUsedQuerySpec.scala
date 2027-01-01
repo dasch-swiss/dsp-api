@@ -12,12 +12,13 @@ import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.messages.IriConversions.ConvertibleIri
 import org.knora.webapi.messages.SmartIri
 import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.TestStringFormatter
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class IsEntityUsedQuerySpec extends ZIOSpecDefault {
 
-  implicit val sf: StringFormatter = StringFormatter.getInitializedTestInstance
+  implicit val sf: StringFormatter = TestStringFormatter.instance
 
   private val testEntityIri: SmartIri = "http://www.knora.org/ontology/0001/anything#Thing".toSmartIri
 
@@ -26,26 +27,11 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
       val actual: Ask = IsEntityUsedQuery.build(testEntityIri)
       assertTrue(
         actual.sparql ==
-          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+          """|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
              |
              |ASK
              |WHERE {
              |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
-             |}""".stripMargin,
-      )
-    },
-    test("should produce correct ASK query with ignoreKnoraConstraints flag") {
-      val actual: Ask = IsEntityUsedQuery.build(testEntityIri, ignoreKnoraConstraints = true)
-      assertTrue(
-        actual.sparql ==
-          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-             |
-             |ASK
-             |WHERE {
-             |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
-             |  FILTER(!(?p = knora-base:subjectClassConstraint || ?p = knora-base:objectClassConstraint))
              |}""".stripMargin,
       )
     },
@@ -53,29 +39,11 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
       val actual: Ask = IsEntityUsedQuery.build(testEntityIri, ignoreRdfSubjectAndObject = true)
       assertTrue(
         actual.sparql ==
-          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+          """|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
              |
              |ASK
              |WHERE {
              |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
-             |  FILTER(!(?p = rdf:subject || ?p = rdf:object))
-             |}""".stripMargin,
-      )
-    },
-    test("should produce correct ASK query with both ignoreKnoraConstraints and ignoreRdfSubjectAndObject flags") {
-      val actual: Ask =
-        IsEntityUsedQuery
-          .build(testEntityIri, ignoreKnoraConstraints = true, ignoreRdfSubjectAndObject = true)
-      assertTrue(
-        actual.sparql ==
-          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-             |
-             |ASK
-             |WHERE {
-             |  ?s ?p <http://www.knora.org/ontology/0001/anything#Thing> .
-             |  FILTER(!(?p = knora-base:subjectClassConstraint || ?p = knora-base:objectClassConstraint))
              |  FILTER(!(?p = rdf:subject || ?p = rdf:object))
              |}""".stripMargin,
       )
@@ -85,8 +53,7 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
       val actual: Ask           = IsEntityUsedQuery.build(internalIri)
       assertTrue(
         actual.sparql ==
-          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+          """|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
              |
              |ASK
              |WHERE {
@@ -99,8 +66,7 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
       val actual: Ask          = IsEntityUsedQuery.build(complexIri)
       assertTrue(
         actual.sparql ==
-          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+          """|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
              |
              |ASK
              |WHERE {
@@ -113,8 +79,7 @@ class IsEntityUsedQuerySpec extends ZIOSpecDefault {
       val actual: Ask          = IsEntityUsedQuery.build(specialIri)
       assertTrue(
         actual.sparql ==
-          """|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
-             |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+          """|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
              |
              |ASK
              |WHERE {

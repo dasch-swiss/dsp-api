@@ -7,10 +7,9 @@ package org.knora.webapi.messages.util.search
 
 import dsp.errors.GravsearchException
 import org.knora.webapi.*
-import org.knora.webapi.messages.IriConversions.*
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.messages.SmartIri
-import org.knora.webapi.messages.StringFormatter
+import org.knora.webapi.messages.SmartIris
 import org.knora.webapi.slice.search.DataGraphs
 
 /**
@@ -57,6 +56,10 @@ case class GroupConcat(inputVariable: QueryVariable, separator: Char, outputVari
     s"""(GROUP_CONCAT(DISTINCT(IF(BOUND(${inputVariable.toSparql}), STR(${inputVariable.toSparql}), "")); SEPARATOR='$separator') AS ${outputVariable.toSparql})"""
 
   override def getVariables: Set[QueryVariable] = Set(inputVariable)
+}
+
+object GroupConcat {
+  val Separator: Char = '\u001F'
 }
 
 /**
@@ -110,12 +113,10 @@ case class IriRef(iri: SmartIri, propertyPathOperator: Option[Char] = None) exte
  * @param datatype the value's XSD type IRI.
  */
 case class XsdLiteral(value: String, datatype: SmartIri) extends Entity {
-  implicit private val stringFormatter: StringFormatter = StringFormatter.getGeneralInstance
-
   override def toSparql: String = {
     // We use xsd:dateTimeStamp in Gravsearch, but xsd:dateTime in the triplestore.
     val transformedDatatype = if (datatype.toString == OntologyConstants.Xsd.DateTimeStamp) {
-      OntologyConstants.Xsd.DateTime.toSmartIri
+      SmartIris.Xsd.DateTime
     } else {
       datatype
     }

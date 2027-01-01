@@ -8,22 +8,21 @@ package org.knora.webapi.slice.admin.domain.service
 import swiss.dasch.api.ProjectsEndpointsResponses.AssetInfoResponse as IngestAssetInfoResponse
 import swiss.dasch.config.Configuration.Features
 import swiss.dasch.domain.AssetInfoService
+import swiss.dasch.domain.AssetPlacementService
 import swiss.dasch.domain.AssetRef
-import swiss.dasch.domain.ImportService
 import swiss.dasch.domain.ProjectService as IngestProjectService
 import swiss.dasch.domain.ProjectShortcode
+import swiss.dasch.domain.StorageService
 import swiss.dasch.infrastructure.IngestExecutor
 import zio.Chunk
 import zio.Task
+import zio.UIO
 import zio.ZIO
 import zio.ZLayer
-import zio.nio.file.Files
 import zio.nio.file.Path
-import zio.stream.ZStream
-
-import java.nio.file.StandardCopyOption
 
 import dsp.errors.NotFoundException
+import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.api.admin.model.MaintenanceRequests.AssetId
 
@@ -51,19 +50,25 @@ trait DspIngestClient {
 
   /** Every asset in the project's folder; empty when the project has no folder. */
   def listAssets(shortcode: Shortcode): Task[Chunk[IngestAsset]]
-  def exportProject(shortcode: Shortcode, outputFile: Path): Task[Option[Path]]
+
+  def assetsSizeInBytes(shortcode: Shortcode): Task[Long]
+
+  def withAssetFolder[A](shortcode: Shortcode)(use: Option[Path] => Task[A]): Task[A]
   def eraseProject(shortcode: Shortcode): Task[Unit]
-  def importProject(shortcode: Shortcode, fileToImport: Path): Task[Path]
+
+  def assetsBaseFolder: UIO[Path]
+
+  def ensureAssetsPlaceable(shortcode: Shortcode, projectIri: ProjectIri): Task[Unit]
+  def placeAssets(shortcode: Shortcode, projectIri: ProjectIri, source: Path): Task[Unit]
+  def confirmAssets(shortcode: Shortcode, projectIri: ProjectIri): Task[Unit]
+  def clearImportMarker(shortcode: Shortcode): Task[Unit]
 }
 
-/**
- * Calls ingest in-process. A failed import is logged, not raised; erasing is gated by ingest's allow-erase-projects.
- * Listing, export, import and erase run on the ingest executor.
- */
 final class DspIngestClientLive(
   assetInfos: AssetInfoService,
   projects: IngestProjectService,
-  imports: ImportService,
+  placement: AssetPlacementService,
+  storage: StorageService,
   features: Features,
   executor: IngestExecutor,
 ) extends DspIngestClient {
@@ -103,12 +108,14 @@ final class DspIngestClientLive(
     )
   }
 
-  def exportProject(shortcode: Shortcode, outputFile: Path): Task[Option[Path]] = executor.run {
-    for {
-      code   <- ingestShortcode(shortcode)
-      zipped <- projects.zipProject(code)
-      result <- ZIO.foreach(zipped)(Files.move(_, outputFile, StandardCopyOption.REPLACE_EXISTING).as(outputFile))
-    } yield result
+  def assetsSizeInBytes(shortcode: Shortcode): Task[Long] = executor.run {
+    ingestShortcode(shortcode).flatMap(projects.sizeInBytes)
+  }
+
+  def withAssetFolder[A](shortcode: Shortcode)(use: Option[Path] => Task[A]): Task[A] = executor.run {
+    ingestShortcode(shortcode).flatMap(code =>
+      executor.withPermit(projects.findProjectWithFiles(code).flatMap(folder => use(folder.map(_.path)))),
+    )
   }
 
   def eraseProject(shortcode: Shortcode): Task[Unit] = executor.run {
@@ -116,14 +123,22 @@ final class DspIngestClientLive(
     else ZIO.logWarning(s"Not erasing the assets of project $shortcode: allow-erase-projects is off in ingest")
   }
 
-  def importProject(shortcode: Shortcode, fileToImport: Path): Task[Path] = executor.run {
-    ingestShortcode(shortcode)
-      .flatMap(imports.importZipStream(_, ZStream.fromFile(fileToImport.toFile).orDie))
-      .foldZIO(
-        e => ZIO.logError(s"Importing the assets of project $shortcode failed: $e"),
-        _ => ZIO.logInfo(s"Imported the assets of project $shortcode"),
-      )
-      .as(fileToImport)
+  def assetsBaseFolder: UIO[Path] = storage.getAssetsBaseFolder().map(_.path)
+
+  def ensureAssetsPlaceable(shortcode: Shortcode, projectIri: ProjectIri): Task[Unit] = executor.run {
+    ingestShortcode(shortcode).flatMap(placement.ensurePlaceable(_, projectIri.value))
+  }
+
+  def placeAssets(shortcode: Shortcode, projectIri: ProjectIri, source: Path): Task[Unit] = executor.run {
+    ingestShortcode(shortcode).flatMap(placement.place(_, projectIri.value, source))
+  }
+
+  def confirmAssets(shortcode: Shortcode, projectIri: ProjectIri): Task[Unit] = executor.run {
+    ingestShortcode(shortcode).flatMap(placement.confirm(_, projectIri.value))
+  }
+
+  def clearImportMarker(shortcode: Shortcode): Task[Unit] = executor.run {
+    ingestShortcode(shortcode).flatMap(placement.clearMarker)
   }
 }
 

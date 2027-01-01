@@ -31,7 +31,7 @@ import org.knora.webapi.slice.common.domain.LanguageCode.IT
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
 /**
- * The query builder emits a single `INSERT DATA` statement, whereas the legacy implementation
+ * The query builder emits an `INSERT DATA` statement, whereas the legacy implementation
  * emitted an `INSERT { GRAPH … } WHERE {}` statement. The shapes therefore differ on purpose;
  * equivalence is asserted at the data level by running both against identical empty datasets.
  */
@@ -49,7 +49,12 @@ class CreateListNodeQuerySpec extends ZIOSpecDefault {
   }
 
   /** Run the legacy and the new rendering against identical datasets and compare the outcome. */
-  private def assertSameData(legacy: String, actual: Update, graph: String = anythingGraph) = {
+  private def assertSameData(
+    legacy: String,
+    actual: Update,
+    graph: String = anythingGraph,
+    shiftsSiblings: Boolean = false,
+  ) = {
     val legacyResult = execute(legacy, graph)
     val actualResult = execute(actual.sparql, graph)
     val operations   = UpdateFactory.create(actual.sparql).getOperations
@@ -57,8 +62,8 @@ class CreateListNodeQuerySpec extends ZIOSpecDefault {
       actualResult.isIsomorphicWith(legacyResult),
       // guards against both updates inserting nothing at all
       !actualResult.isEmpty,
-      operations.size == 1,
-      operations.get(0).isInstanceOf[UpdateDataInsert],
+      operations.size == (if (shiftsSiblings) 2 else 1),
+      operations.getLast.isInstanceOf[UpdateDataInsert],
     )
   }
 
@@ -191,6 +196,7 @@ class CreateListNodeQuerySpec extends ZIOSpecDefault {
           |<http://rdfh.ch/lists/0001/child-node> rdfs:comment "A child node"@en . } }
           |WHERE {}""".stripMargin,
         query,
+        shiftsSiblings = true,
       )
     },
     test("should produce correct query for child node at position 5") {
@@ -221,6 +227,7 @@ class CreateListNodeQuerySpec extends ZIOSpecDefault {
           |<http://rdfh.ch/lists/0001/child-node> rdfs:comment "Fifth node"@en . } }
           |WHERE {}""".stripMargin,
         query,
+        shiftsSiblings = true,
       )
     },
     test("should produce correct query for root node with multilingual labels and comments") {

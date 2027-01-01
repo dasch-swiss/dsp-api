@@ -26,7 +26,7 @@ final case class TestDspIngestClient(
   backend: StreamBackend[Task, ZioStreams],
 ) {
 
-  private val ingestUrl = uri"${config.externalKnoraApiBaseUrl}".addPath("ingest")
+  private val ingestUrl = uri"${config.internalKnoraApiBaseUrl}".addPath("ingest")
 
   def uploadFile(file: java.nio.file.Path, shortcode: Shortcode = Shortcode.unsafeFrom("0001")): Task[UploadedFile] =
     uploadFile(Path.fromJava(file), shortcode)
