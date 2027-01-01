@@ -21,21 +21,18 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 object ReorderSlots {
 
   /** Every value of `property` without `knora-base:isDeleted true` (a read's `deletionInfo`), and its order. */
-  private[access] def query(resource: ResourceIri, property: PropertyIri): Select = {
-    val subject   = Iri.unsafeFrom(resource.value)
-    val predicate = Iri.unsafeFrom(property.value)
+  private[access] def query(resource: ResourceIri, property: PropertyIri): Select =
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
                |SELECT ?value ?order
                |WHERE {
-               |  $subject $predicate ?value .
+               |  $resource $property ?value .
                |  OPTIONAL { ?value knora-base:isDeleted ?isDeleted . }
                |  FILTER ( !bound(?isDeleted) || ?isDeleted = false )
                |  OPTIONAL { ?value knora-base:valueHasOrder ?order . }
                |}""".render,
     )
-  }
 
   /**
    * Refuses a request that does not list each of the caller's visible values once. The message names only visible

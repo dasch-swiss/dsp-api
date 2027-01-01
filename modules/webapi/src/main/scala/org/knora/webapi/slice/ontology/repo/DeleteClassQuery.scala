@@ -21,8 +21,7 @@ object DeleteClassQuery {
     lmd: LastModificationDate,
   ): UIO[(LastModificationDate, Update)] =
     Clock.instant.map { now =>
-      val ontology     = Iri.unsafeFrom(classIri.ontologyIri.value)
-      val clazz        = Iri.unsafeFrom(classIri.value)
+      val ontology     = classIri.ontologyIri
       val previousDate = Literal.dateTime(lmd.value)
       val currentDate  = Literal.dateTime(now)
 
@@ -36,7 +35,7 @@ object DeleteClassQuery {
                  |DELETE {
                  |  GRAPH $ontology {
                  |    $ontology knora-base:lastModificationDate $previousDate .
-                 |    $clazz ?classPred ?classObj .
+                 |    $classIri ?classPred ?classObj .
                  |    ?restriction ?restrictionPred ?restrictionObj .
                  |  }
                  |}
@@ -48,16 +47,16 @@ object DeleteClassQuery {
                  |WHERE {
                  |  $ontology a owl:Ontology ;
                  |    knora-base:lastModificationDate $previousDate .
-                 |  $clazz a owl:Class .
+                 |  $classIri a owl:Class .
                  |  {
-                 |    $clazz ?classPred ?classObj .
+                 |    $classIri ?classPred ?classObj .
                  |  } UNION {
-                 |    $clazz rdfs:subClassOf ?restriction .
+                 |    $classIri rdfs:subClassOf ?restriction .
                  |    ?restriction a owl:Restriction ;
                  |      ?restrictionPred ?restrictionObj .
                  |    FILTER ( isBlank(?restriction) )
                  |  }
-                 |  FILTER NOT EXISTS { ?s ?p $clazz . }
+                 |  FILTER NOT EXISTS { ?s ?p $classIri . }
                  |}""".render,
       )
       (LastModificationDate.from(now), update)

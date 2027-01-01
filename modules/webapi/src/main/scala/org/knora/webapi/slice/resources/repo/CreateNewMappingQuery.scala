@@ -7,6 +7,7 @@ package org.knora.webapi.slice.resources.repo
 
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.IRI
+import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.slice.resources.repo.model.MappingElement
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 
@@ -14,13 +15,12 @@ object CreateNewMappingQuery {
 
   def build(
     dataNamedGraph: IRI,
-    mappingIri: IRI,
+    mapping: StandoffMappingIri,
     label: String,
     defaultXSLTransformation: Option[IRI],
     mappingElements: Seq[MappingElement],
   ): Update = {
     val graphName  = Iri.unsafeFrom(dataNamedGraph)
-    val mapping    = Iri.unsafeFrom(mappingIri)
     val mappingLbl = Literal.string(label)
 
     Update(
@@ -36,19 +36,19 @@ object CreateNewMappingQuery {
           sparql"$mapping knora-base:mappingHasDefaultXSLTransformation ${Iri.unsafeFrom(xsl)} .",
         )}
                |    ${mappingElements.map { ele =>
-          val eleIri           = Iri.unsafeFrom(ele.mappingElementIri.value)
+          val eleIri           = ele.mappingElementIri
           val attributeTriples = Option.when(ele.attributes.nonEmpty) {
             ele.attributes.map { attr =>
-              val attrIri = Iri.unsafeFrom(attr.mappingXMLAttributeElementIri.value)
+              val attrIri = attr.mappingXMLAttributeElementIri
               sparql"""|$eleIri knora-base:mappingHasXMLAttribute $attrIri .
                        |$attrIri a knora-base:MappingXMLAttribute ;
                        |  knora-base:mappingHasXMLAttributename ${Literal.string(attr.attributeName)} ;
                        |  knora-base:mappingHasXMLNamespace ${Literal.string(attr.namespace)} ;
-                       |  knora-base:mappingHasStandoffProperty ${Iri.unsafeFrom(attr.standoffProperty.value)} ."""
+                       |  knora-base:mappingHasStandoffProperty ${attr.standoffProperty} ."""
             }.joinLines
           }
           val datatypeClassTriples = ele.standoffDataTypeClass.map { dtc =>
-            val dtcIri = Iri.unsafeFrom(dtc.mappingStandoffDataTypeClassElementIri.value)
+            val dtcIri = dtc.mappingStandoffDataTypeClassElementIri
             sparql"""|$eleIri knora-base:mappingHasStandoffDataTypeClass $dtcIri .
                      |$dtcIri a knora-base:MappingStandoffDataTypeClass ;
                      |  knora-base:mappingHasXMLAttributename ${Literal.string(dtc.attributeName)} ;
@@ -60,7 +60,7 @@ object CreateNewMappingQuery {
                      |  knora-base:mappingHasXMLTagname ${Literal.string(ele.tagName)} ;
                      |  knora-base:mappingHasXMLNamespace ${Literal.string(ele.namespace)} ;
                      |  knora-base:mappingHasXMLClass ${Literal.string(ele.className)} ;
-                     |  knora-base:mappingHasStandoffClass ${Iri.unsafeFrom(ele.standoffClass.value)} ;
+                     |  knora-base:mappingHasStandoffClass ${ele.standoffClass} ;
                      |  knora-base:mappingElementRequiresSeparator ${Literal.bool(ele.separatorRequired)} ."""
           (Seq(elementCore) ++ attributeTriples ++ datatypeClassTriples).joinLines
         }.joinLines}

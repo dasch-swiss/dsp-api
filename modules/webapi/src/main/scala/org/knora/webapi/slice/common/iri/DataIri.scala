@@ -9,13 +9,14 @@ import scala.language.strictEquality
 import scala.util.matching.Regex
 
 import dsp.valueobjects.Iri
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.webapi.messages.OntologyConstants.NamedGraphs
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.common.WithFrom
 
-final case class DataIri private (override val value: String) extends StringValue derives CanEqual {
+final case class DataIri private (override val value: String) extends StringValue, ValidIri derives CanEqual {
   override def hashCode: Int = value.hashCode
 
   def shortcode: Option[Shortcode] = value match {

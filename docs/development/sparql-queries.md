@@ -9,20 +9,18 @@ description: "Write SPARQL and Gravsearch queries in Scala with the in-house spa
 
 All SPARQL generation uses the in-house interpolated-template library in
 `modules/sparql-builder/` (package `org.knora.sparqlbuilder`): whole queries as
-`sparql"""|..."""` templates with typed holes (`Iri`, `Variable`, `Literal`), dynamic
+`sparql"""|..."""` templates with typed holes (typed IRIs, `Iri`, `Variable`, `Literal`), dynamic
 structure composed as `Fragment` values.
 
 ```scala
 import org.knora.sparqlbuilder.*
 
-val project        = Iri.unsafeFrom("http://rdfh.ch/projects/0001")
-val includeDeleted = false
-
-val query = sparql"""|SELECT ?resource
-                      |WHERE {
-                      |  ?resource <http://www.knora.org/ontology/knora-base#attachedToProject> $project .
-                      |  ${sparql"?resource <http://www.knora.org/ontology/knora-base#isDeleted> false .".unless(includeDeleted)}
-                      |}""".render
+def build(project: ProjectIri, includeDeleted: Boolean): String =
+  sparql"""|SELECT ?resource
+           |WHERE {
+           |  ?resource <http://www.knora.org/ontology/knora-base#attachedToProject> $project .
+           |  ${sparql"?resource <http://www.knora.org/ontology/knora-base#isDeleted> false .".unless(includeDeleted)}
+           |}""".render
 ```
 
 - API guide and safety model:
@@ -43,7 +41,7 @@ parser and for its model and vocabulary classes (`org.eclipse.rdf4j.model.*`).
 A reader should be able to read the whole query, top to bottom, inside a single
 `sparql"""|..."""` literal. Every piece of SPARQL text of a query lives in that one template:
 
-- **One template per query.** The only things prepared outside it are typed values: `Iri`,
+- **One template per query.** The only things prepared outside it are typed values: a typed IRI, `Iri`,
   `Variable`, `Literal`, an `Option[Iri]`, a `List[Literal]`. No local `val`/`def` that returns a
   `Fragment`, no shared `prefixes` fragment, no helper that renders a sub-segment of the query.
 - **Write `PREFIX` declarations literally in every template.**
@@ -108,6 +106,34 @@ val query = sparql"""|PREFIX owl: <http://www.w3.org/2002/07/owl#>
 ```
 
 See `ChangePropertyGuiElementQuery` and `ChangePropertyLabelsOrCommentsQuery` for live examples.
+
+## Put a typed IRI into a query as it is
+
+`ResourceIri`, `ProjectIri`, `ClassIri`, `PropertyRef`, `ExternalIri`, `DataIri` and the other typed IRIs go into a hole
+without a conversion:
+
+```scala
+// BAD
+sparql"${Iri.unsafeFrom(resourceIri.value)} a ${Iri.unsafeFrom(classIri.value)} ."
+
+// GOOD
+sparql"$resourceIri a $classIri ."
+```
+
+They can because they extend `ValidIri` of `modules/sparql-builder`. That is a promise: **a type may extend `ValidIri` only if
+nothing can make one whose value `Iri.from` refuses.** So its constructor is private, or takes only parts that were
+validated themselves, and no value is empty or holds whitespace, a control character or one of ``< > " { } | ^ ` \``.
+Add a new type to `TypedIriInSparqlSpec`, which tries each of these characters at every position. If a type breaks the promise, the template throws; it never renders the value.
+
+These do not extend it, and do not compile in a hole:
+
+- `String`, and parts of an IRI such as `EntityName`.
+- `InternalIri`, which checks nothing. Where a query still gets one, or a constant from `OntologyConstants`, write
+  `Iri.unsafeFrom(...)`. A value from a request goes through the typed IRI or `Iri.from`.
+- `ApiIri`, the written form of a definition in an API schema: the triplestore does not know it
+  ([ADR-0018](../adr/0018-definition-iris.md)). The one place for it is a [Gravsearch query](#gravsearch-queries).
+
+A helper that takes any typed IRI has a parameter of type `ValidIri`, which `Iri` extends too.
 
 ## Update a named graph
 
@@ -390,17 +416,17 @@ to the triplestore. They differ from standard SPARQL in three ways:
 2. **`knora-api:isMainResource true`** — the CONSTRUCT clause must mark the main resource
    with this triple.
 3. **API v2 complex schema IRIs** — use `knora-api:` namespace and complex-schema property
-   IRIs (via `.toComplexSchema`), not internal-schema IRIs.
+   IRIs (written by `DefinitionIriConverter`), not internal-schema IRIs.
 
 IRIs like `ResourceIri`, `ProjectIri`, `UserIri`, and `ValueIri` have no schema
 representation and can be used as they are. Ontology, class, and property
-IRIs **must** be converted to complex schema with `.toComplexSchema`.
+IRIs **must** be written in the complex schema. The result is not a `ValidIri`, so this is the place for `Iri.unsafeFrom`.
 
 ```scala
 object MyGravsearchQuery {
 
-  def build(resourceIri: ResourceIri, propertyIri: PropertyIri): String = {
-    val property = Iri.unsafeFrom(propertyIri.toComplexSchema.toIri)
+  def build(resourceIri: ResourceIri, propertyIri: PropertyIri, converter: DefinitionIriConverter): String = {
+    val property = Iri.unsafeFrom(converter.write(propertyIri, ApiV2Complex).value)
 
     sparql"""|PREFIX knora-api: <http://api.knora.org/ontology/knora-api/v2#>
              |
@@ -408,7 +434,7 @@ object MyGravsearchQuery {
              |  ?resource knora-api:isMainResource true .
              |  ?resource $property ?value .
              |} WHERE {
-             |  BIND(${Iri.unsafeFrom(resourceIri.value)} AS ?resource)
+             |  BIND($resourceIri AS ?resource)
              |  ?resource a knora-api:Resource .
              |  OPTIONAL { ?resource $property ?value . }
              |}""".render

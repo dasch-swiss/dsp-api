@@ -17,7 +17,7 @@ object ListNodeExistsQuery {
                |
                |ASK
                |WHERE {
-               |  ${Iri.unsafeFrom(listIri.value)} a knora-base:ListNode .
+               |  $listIri a knora-base:ListNode .
                |}""".render,
     )
 
@@ -27,7 +27,7 @@ object ListNodeExistsQuery {
                |
                |ASK
                |WHERE {
-               |  ${Iri.unsafeFrom(listIri.value)} a knora-base:ListNode ;
+               |  $listIri a knora-base:ListNode ;
                |    knora-base:isRootNode true .
                |}""".render,
     )
@@ -38,7 +38,7 @@ object ListNodeExistsQuery {
                |
                |ASK
                |WHERE {
-               |  ${Iri.unsafeFrom(nodeIri.value)} ^knora-base:hasSubListNode* ${Iri.unsafeFrom(branchIri.value)} .
+               |  $nodeIri ^knora-base:hasSubListNode* $branchIri .
                |}""".render,
     )
 }

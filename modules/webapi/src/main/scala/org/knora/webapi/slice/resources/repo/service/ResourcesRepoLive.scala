@@ -241,7 +241,7 @@ object ResourcesRepoLive {
     projectIri: InternalIri,
     creatorIri: InternalIri,
   ): Update = {
-    val resource = Iri.unsafeFrom(resourceToCreate.resourceIri.value)
+    val resource = resourceToCreate.resourceIri
     val created  = Literal.dateTime(resourceToCreate.creationDate)
 
     Update(
@@ -268,7 +268,7 @@ object ResourcesRepoLive {
     )
   }
 
-  private def standoffLinkTriples(resource: Iri, created: Literal, link: StandoffLinkValueInfo): Fragment = {
+  private def standoffLinkTriples(resource: ResourceIri, created: Literal, link: StandoffLinkValueInfo): Fragment = {
     val linkProperty      = Iri.unsafeFrom(link.linkPropertyIri.value)
     val linkValueProperty = Iri.unsafeFrom(link.linkPropertyIri.value + "Value")
     val linkValue         = Iri.unsafeFrom(link.newLinkValueIri.value)
@@ -288,7 +288,7 @@ object ResourcesRepoLive {
              |  knora-base:valueHasUUID ${Literal.string(link.valueUuid)} ."""
   }
 
-  private def valueTriples(resource: Iri, info: ValueInfo): Fragment = {
+  private def valueTriples(resource: ResourceIri, info: ValueInfo): Fragment = {
     val property = Iri.unsafeFrom(info.propertyIri.value)
     val value    = Iri.unsafeFrom(info.valueIri.value)
     sparql"""|$resource $property $value .
@@ -305,7 +305,7 @@ object ResourcesRepoLive {
   }
 
   private def typeSpecificTriples(
-    resource: Iri,
+    resource: ResourceIri,
     propertyIri: InternalIri,
     value: Iri,
     info: TypeSpecificValueInfo,
@@ -344,7 +344,7 @@ object ResourcesRepoLive {
   }
 
   private def linkValueTriples(
-    resource: Iri,
+    resource: ResourceIri,
     linkValuePropertyIri: InternalIri,
     value: Iri,
     targetIri: InternalIri,
@@ -367,7 +367,7 @@ object ResourcesRepoLive {
       case FormattedTextValueType.CustomMapping(mappingIri) => TextValueType.CustomFormattedText(mappingIri)
     }
     sparql"""|${textValueTypeTriple(value, textValueType)}
-             |$value knora-base:valueHasMapping ${Iri.unsafeFrom(text.mappingIri.value)} ;
+             |$value knora-base:valueHasMapping ${text.mappingIri} ;
              |  knora-base:valueHasMaxStandoffStartIndex ${Literal.int(text.maxStandoffStartIndex)} .
              |${text.valueHasXml.whenSome(xml => sparql"$value knora-base:valueHasXml ${Literal.string(xml)} .")}
              |${text.valueHasLanguage.whenSome(l => sparql"$value knora-base:valueHasLanguage ${Literal.string(l)} .")}
@@ -423,7 +423,7 @@ object ResourcesRepoLive {
       file.originalFilename.map(n => sparql"$value knora-base:originalFilename ${Literal.string(n)} ."),
       file.originalMimeType.map(m => sparql"$value knora-base:originalMimeType ${Literal.string(m)} ."),
       file.copyrightHolder.map(c => sparql"$value knora-base:hasCopyrightHolder ${Literal.string(c.value)} ."),
-      file.licenseIri.map(l => sparql"$value knora-base:hasLicense ${Iri.unsafeFrom(l.value)} ."),
+      file.licenseIri.map(l => sparql"$value knora-base:hasLicense $l ."),
       dimX.map(x => sparql"$value knora-base:dimX ${Literal.int(x)} ."),
       dimY.map(y => sparql"$value knora-base:dimY ${Literal.int(y)} ."),
       externalUrl.map(u => sparql"$value knora-base:externalUrl ${Literal.string(u)} ."),

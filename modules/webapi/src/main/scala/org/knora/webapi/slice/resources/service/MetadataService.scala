@@ -52,7 +52,7 @@ private[service] object ResourcesMetadataQuery {
                |
                |SELECT DISTINCT $classIriVar $creationDateVar $creatorIriVar $deleteDateVar $labelVar $lastModificationDateVar $resourceIriVar
                |WHERE {
-               |  ${classIris.map(cls => Iri.unsafeFrom(cls.value)) match {
+               |  ${classIris match {
           case Nil                => sparql"$classIriVar rdfs:subClassOf* knora-base:Resource ."
           case singleClass :: Nil => sparql"$resourceIriVar a $singleClass ."
           case many               => Fragments.union(many.map(cls => sparql"$resourceIriVar a $cls .")*)

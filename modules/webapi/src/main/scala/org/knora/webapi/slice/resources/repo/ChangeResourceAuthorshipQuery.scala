@@ -40,11 +40,9 @@ object ChangeResourceAuthorshipQuery {
       }
 
     newModificationDateEffect.map { newModificationDate =>
-      val dataGraph     = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-      val resource      = Iri.unsafeFrom(resourceIri.value)
-      val resourceClass = Iri.unsafeFrom(resourceClassIri.value)
-      val newDate       = Literal.dateTime(newModificationDate.value)
-      val currentDate   = maybeLastModificationDate.map(lmd => Literal.dateTime(lmd.value))
+      val dataGraph   = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
+      val newDate     = Literal.dateTime(newModificationDate.value)
+      val currentDate = maybeLastModificationDate.map(lmd => Literal.dateTime(lmd.value))
 
       // WITH <graph> scopes the named graph to the WHERE clause too, not just DELETE/INSERT;
       // an ungraphed WHERE matches the default graph, which is empty (so the update no-ops) on a
@@ -58,21 +56,21 @@ object ChangeResourceAuthorshipQuery {
                  |
                  |WITH $dataGraph
                  |DELETE {
-                 |  ${currentDate.whenSome(d => sparql"$resource knora-base:lastModificationDate $d .")}
-                 |  $resource knora-base:hasResourceAuthorship ?oldAuthorship .
+                 |  ${currentDate.whenSome(d => sparql"$resourceIri knora-base:lastModificationDate $d .")}
+                 |  $resourceIri knora-base:hasResourceAuthorship ?oldAuthorship .
                  |}
                  |INSERT {
-                 |  $resource knora-base:lastModificationDate $newDate .
+                 |  $resourceIri knora-base:lastModificationDate $newDate .
                  |  ${authorship
-          .map(a => sparql"$resource knora-base:hasResourceAuthorship ${Literal.string(a.value)} .")
+          .map(a => sparql"$resourceIri knora-base:hasResourceAuthorship ${Literal.string(a.value)} .")
           .joinLines}
                  |}
                  |WHERE {
-                 |  $resource a $resourceClass .
+                 |  $resourceIri a $resourceClassIri .
                  |  ${currentDate.fold(
-          sparql"FILTER NOT EXISTS { $resource knora-base:lastModificationDate ?anyLastModificationDate . }",
-        )(d => sparql"$resource knora-base:lastModificationDate $d .")}
-                 |  OPTIONAL { $resource knora-base:hasResourceAuthorship ?oldAuthorship . }
+          sparql"FILTER NOT EXISTS { $resourceIri knora-base:lastModificationDate ?anyLastModificationDate . }",
+        )(d => sparql"$resourceIri knora-base:lastModificationDate $d .")}
+                 |  OPTIONAL { $resourceIri knora-base:hasResourceAuthorship ?oldAuthorship . }
                  |}""".render
 
       (newModificationDate, Update(query))

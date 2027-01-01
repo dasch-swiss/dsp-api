@@ -273,7 +273,6 @@ object ViewRestrictionsByPropertyRepo {
     restricted: Set[String],
     resourceIris: Seq[String],
   ): Select = {
-    val project  = Iri.unsafeFrom(projectIri.value)
     val property = Iri.unsafeFrom(propertyIri)
     val filter   = ViewRestrictionsRepo.permissionFilter(restricted)
     val page     = Fragments.values(Variable("resource"), resourceIris.map(Iri.unsafeFrom))
@@ -286,7 +285,7 @@ object ViewRestrictionsByPropertyRepo {
                    |SELECT DISTINCT ?resource ?resClass ?value ?creator ?permissions ?fileClass ?comment ?label
                    |WHERE {
                    |  $page
-                   |  ?resource knora-base:attachedToProject $project ;
+                   |  ?resource knora-base:attachedToProject $projectIri ;
                    |    knora-base:isDeleted false ;
                    |    $property ?value .
                    |  ?value knora-base:hasPermissions ?permissions ;
@@ -313,7 +312,7 @@ object ViewRestrictionsByPropertyRepo {
                    |WHERE {
                    |  $page
                    |  {
-                   |    ?resource knora-base:attachedToProject $project ;
+                   |    ?resource knora-base:attachedToProject $projectIri ;
                    |      knora-base:isDeleted false ;
                    |      $property ?value .
                    |    ?value knora-base:hasPermissions ?permissions ;

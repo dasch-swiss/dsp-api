@@ -359,7 +359,7 @@ object StandoffMappingServiceLive {
   /** Reads a mapping from the triplestore and parses it into a `MappingXMLtoStandoff`. */
   private def loadMapping(triplestore: TriplestoreService)(mappingIri: StandoffMappingIri): Task[MappingXMLtoStandoff] =
     for {
-      mappingResponse <- triplestore.query(GetMappingQuery.build(mappingIri.value))
+      mappingResponse <- triplestore.query(GetMappingQuery.build(mappingIri))
 
       _ <- ZIO
              .fail(BadRequestException(s"mapping $mappingIri does not exist in triplestore"))

@@ -6,6 +6,7 @@
 package org.knora.webapi.slice.resources.repo
 
 import org.knora.sparqlbuilder.*
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
 
@@ -17,7 +18,7 @@ object DescriptionValuesSurveyQuery {
    * `?isDeleted`, `?type` and, when present, `?mapping`; a plain-text value (`knora-base:TextValue` without a
    * mapping) also returns its `?string`.
    */
-  def build(dataGraph: Iri, property: Iri): Select =
+  def build(dataGraph: Iri, property: PropertyIri): Select =
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>

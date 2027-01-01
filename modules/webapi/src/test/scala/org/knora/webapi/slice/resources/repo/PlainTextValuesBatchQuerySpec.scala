@@ -11,12 +11,13 @@ import zio.test.*
 
 import org.knora.sparqlbuilder.Iri
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class PlainTextValuesBatchQuerySpec extends ZIOSpecDefault {
 
   private val graph    = Iri.unsafeFrom("http://www.knora.org/data/0001/anything")
-  private val property = Iri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasDescriptionText")
+  private val property = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasDescriptionText")
 
   override def spec: Spec[TestEnvironment, Any] = suite("PlainTextValuesBatchQuerySpec")(
     test("renders the plain-text filter, the optional fields, the order and the limit") {

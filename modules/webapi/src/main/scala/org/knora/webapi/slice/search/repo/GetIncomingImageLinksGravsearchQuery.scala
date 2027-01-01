@@ -18,7 +18,7 @@ object GetIncomingImageLinksGravsearchQuery {
              |  ?representation knora-api:isPartOf ?resource ;
              |    knora-api:hasStillImageFileValue ?fileValue .
              |} WHERE {
-             |  BIND(${Iri.unsafeFrom(resourceIri.value)} AS ?resource)
+             |  BIND($resourceIri AS ?resource)
              |  ?resource a knora-api:Resource .
              |  ?representation knora-api:isPartOf ?resource ;
              |    a knora-api:StillImageRepresentation ;

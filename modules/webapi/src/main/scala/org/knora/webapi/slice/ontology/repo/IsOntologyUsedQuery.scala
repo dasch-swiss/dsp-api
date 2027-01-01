@@ -9,7 +9,7 @@ import scala.language.strictEquality
 
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.slice.common.iri.ClassIri
-import org.knora.webapi.slice.common.iri.DefinitionIri
+import org.knora.webapi.slice.common.iri.EntityIri
 import org.knora.webapi.slice.common.iri.OntologyIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
@@ -21,12 +21,11 @@ object IsOntologyUsedQuery {
     classIris: Set[ClassIri],
     propertyIris: Set[PropertyIri],
   ): Select = {
-    val ontologyGraph = internalIri(ontologyIri)
-    val usages        =
-      propertyIris.toList.map(internalIri).flatMap { property =>
-        List(sparql"?s $property ?o .", referencedInOtherOntology(property, ontologyGraph))
-      } ++ classIris.toList.map(internalIri).flatMap { cls =>
-        List(sparql"?s a $cls .", referencedInOtherOntology(cls, ontologyGraph))
+    val usages =
+      propertyIris.toList.flatMap { property =>
+        List(sparql"?s $property ?o .", referencedInOtherOntology(property, ontologyIri))
+      } ++ classIris.toList.flatMap { cls =>
+        List(sparql"?s a $cls .", referencedInOtherOntology(cls, ontologyIri))
       }
 
     Select(
@@ -40,12 +39,10 @@ object IsOntologyUsedQuery {
     )
   }
 
-  private def referencedInOtherOntology(entity: Iri, ontologyGraph: Iri): Fragment =
+  private def referencedInOtherOntology(entity: EntityIri, ontologyIri: OntologyIri): Fragment =
     sparql"""|GRAPH ?g {
              |  ?ontology a owl:Ontology .
              |  ?s ?pred $entity .
              |}
-             |FILTER(?g != $ontologyGraph)"""
-
-  private def internalIri(iri: DefinitionIri): Iri = Iri.unsafeFrom(iri.value)
+             |FILTER(?g != $ontologyIri)"""
 }

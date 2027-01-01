@@ -14,6 +14,7 @@ import zio.json.JsonCodec
 
 import dsp.valueobjects.Iri
 import dsp.valueobjects.UuidUtil
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.webapi.IRI
 import org.knora.webapi.messages.OntologyConstants.KnoraAdmin.KnoraAdminPrefixExpansion
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
@@ -72,7 +73,7 @@ object Group {
   implicit val groupCodec: JsonCodec[Group] = DeriveJsonCodec.gen[Group]
 }
 
-final case class GroupIri private (override val value: String) extends StringValue {
+final case class GroupIri private (override val value: String) extends StringValue, ValidIri {
   def isBuiltInGroupIri: Boolean = GroupIri.isBuiltInGroupIri(value)
   def isRegularGroupIri: Boolean = !isBuiltInGroupIri
 }

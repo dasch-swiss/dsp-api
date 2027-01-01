@@ -22,12 +22,11 @@ object CreatePropertyQuery {
     lastModificationDate: Instant,
   ): UIO[Update] = Clock.instant.map { now =>
     val ontologyIri  = propertyDef.propertyIri.ontologyIri
-    val ontology     = Iri.unsafeFrom(ontologyIri.value)
-    val property     = Iri.unsafeFrom(propertyDef.propertyIri.value)
+    val property     = propertyDef.propertyIri
     val previousDate = Literal.dateTime(lastModificationDate)
     val currentDate  = Literal.dateTime(now)
 
-    val linkValueProperty = linkValuePropertyDef.map(d => Iri.unsafeFrom(d.propertyIri.value))
+    val linkValueProperty = linkValuePropertyDef.map(d => d.propertyIri)
 
     // The predicate triples precede the rdfs:subPropertyOf triples to match the golden output; reordering
     // them breaks the spec.
@@ -39,29 +38,29 @@ object CreatePropertyQuery {
                |PREFIX owl: <http://www.w3.org/2002/07/owl#>
                |
                |DELETE {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $previousDate .
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $previousDate .
                |  }
                |}
                |INSERT {
-               |  GRAPH $ontology {
-               |    $ontology knora-base:lastModificationDate $currentDate .
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri knora-base:lastModificationDate $currentDate .
                |    ${(Seq(predicateTriples(property, propertyDef.predicates.values)) ++ propertyDef.subPropertyOf.toSeq
-          .map(sp => sparql"$property rdfs:subPropertyOf ${Iri.unsafeFrom(sp.value)} ."))
+          .map(sp => sparql"$property rdfs:subPropertyOf $sp ."))
           .filterNot(_.render.isEmpty)
           .joinLines}
                |    ${linkValuePropertyDef.whenSome { d =>
-          val lvProperty = Iri.unsafeFrom(d.propertyIri.value)
+          val lvProperty = d.propertyIri
           (Seq(predicateTriples(lvProperty, d.predicates.values)) ++ d.subPropertyOf.toSeq
-            .map(sp => sparql"$lvProperty rdfs:subPropertyOf ${Iri.unsafeFrom(sp.value)} ."))
+            .map(sp => sparql"$lvProperty rdfs:subPropertyOf $sp ."))
             .filterNot(_.render.isEmpty)
             .joinLines
         }}
                |  }
                |}
                |WHERE {
-               |  GRAPH $ontology {
-               |    $ontology a owl:Ontology ;
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri a owl:Ontology ;
                |      knora-base:lastModificationDate $previousDate .
                |  }
                |  FILTER NOT EXISTS { $property rdf:type ?existingPropertyType . }

@@ -23,8 +23,7 @@ object FoldDescriptionPropertyQuery {
 
   def build(propertyIri: PropertyIri, lastModificationDate: Instant): UIO[Update] =
     Clock.instant.map { now =>
-      val ontology     = Iri.unsafeFrom(propertyIri.ontologyIri.value)
-      val property     = Iri.unsafeFrom(propertyIri.value)
+      val ontology     = propertyIri.ontologyIri
       val previousDate = Literal.dateTime(lastModificationDate)
       val currentDate  = Literal.dateTime(now)
 
@@ -46,7 +45,7 @@ object FoldDescriptionPropertyQuery {
                  |      knora-base:lastModificationDate $previousDate .
                  |    ?class rdfs:subClassOf ?restriction .
                  |    ?restriction a owl:Restriction ;
-                 |      owl:onProperty $property ;
+                 |      owl:onProperty $propertyIri ;
                  |      ?restrictionPred ?restrictionObj .
                  |    FILTER ( isBlank(?restriction) )
                  |  }
@@ -56,14 +55,14 @@ object FoldDescriptionPropertyQuery {
                  |
                  |DELETE {
                  |  GRAPH $ontology {
-                 |    $property ?propertyPred ?propertyObj .
+                 |    $propertyIri ?propertyPred ?propertyObj .
                  |  }
                  |}
                  |WHERE {
                  |  GRAPH $ontology {
                  |    $ontology a owl:Ontology ;
                  |      knora-base:lastModificationDate $previousDate .
-                 |    $property ?propertyPred ?propertyObj .
+                 |    $propertyIri ?propertyPred ?propertyObj .
                  |  }
                  |} ;
                  |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>

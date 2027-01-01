@@ -11,6 +11,7 @@ import zio.json.JsonCodec
 
 import dsp.valueobjects.Iri.isIri
 import dsp.valueobjects.UuidUtil
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.webapi.messages.OntologyConstants.KnoraAdmin.DefaultPermissionProperties
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.api.admin.Codecs.TapirCodec
@@ -18,7 +19,7 @@ import org.knora.webapi.slice.api.admin.Codecs.ZioJsonCodec
 import org.knora.webapi.slice.common.StringValueCompanion
 import org.knora.webapi.slice.common.Value.StringValue
 
-final case class PermissionIri private (value: String) extends StringValue
+final case class PermissionIri private (value: String) extends StringValue, ValidIri
 
 object PermissionIri extends StringValueCompanion[PermissionIri] {
 

@@ -146,14 +146,14 @@ final case class ReadResourcesServiceLive(
     if (resourceIris.isEmpty)
       ZIO.succeed(ReadResourcesSequenceV2.Empty)
     else {
-      val resourceIriStrings = resourceIris.distinct.map(_.value)
+      val distinctResourceIris = resourceIris.distinct
       for {
         resourcesWithValues <-
           triplestore
             .query(
               GetResourcePropertiesAndValuesQuery
                 .build(
-                  resourceIris = resourceIriStrings,
+                  resourceIris = distinctResourceIris,
                   preview = preview,
                   withDeleted = withDeleted,
                   maybePropertyIri = propertyIri,
@@ -175,7 +175,7 @@ final case class ReadResourcesServiceLive(
         baseSequence <-
           constructResponseUtilV2.createApiResponse(
             mainResourcesAndValueRdfData = resourcesWithValues,
-            orderByResourceIri = resourceIriStrings,
+            orderByResourceIri = distinctResourceIris.map(_.value),
             pageSizeBeforeFiltering = resourceIris.size, // doesn't matter because we're not doing paging
             mappings = mappings.getOrElse(Map.empty),
             standoffSelection = standoff,

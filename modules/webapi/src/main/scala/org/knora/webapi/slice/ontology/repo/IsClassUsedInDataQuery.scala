@@ -13,20 +13,18 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
 object IsClassUsedInDataQuery {
 
-  def build(classIri: ClassIri): Ask = {
-    val resourceClass = Iri.unsafeFrom(classIri.value)
+  def build(classIri: ClassIri): Ask =
     Ask(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                |
                |ASK
                |WHERE {
                |  {
-               |    ?resourceInstance a $resourceClass .
+               |    ?resourceInstance a $classIri .
                |  } UNION {
-               |    ?subClass rdfs:subClassOf* $resourceClass .
+               |    ?subClass rdfs:subClassOf* $classIri .
                |    ?resourceInstance a ?subClass .
                |  }
                |}""".render,
     )
-  }
 }

@@ -8,7 +8,7 @@ package org.knora.webapi.slice.resources.repo
 import scala.language.strictEquality
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.IRI
+import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
@@ -16,16 +16,13 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 object GetResourcesByClassInProjectPrequery {
 
   def build(
-    projectIri: IRI,
+    projectIri: ProjectIri,
     resourceClassIri: ClassIri,
     maybeOrderByProperty: Option[PropertyIri],
     maybeOrderByValuePredicate: Option[PropertyIri],
     offset: Int,
     limit: Int,
-  ): Select = {
-    val project       = Iri.unsafeFrom(projectIri)
-    val resourceClass = Iri.unsafeFrom(resourceClassIri.value)
-
+  ): Select =
     // When ordering is requested, the OPTIONAL block binds the resource's lowest value for the
     // order-by property (the inner FILTER NOT EXISTS rules out any smaller one), and the query is
     // ordered by that literal first. The inner group braces are inert: NOT EXISTS substitutes the
@@ -36,17 +33,16 @@ object GetResourcesByClassInProjectPrequery {
                |
                |SELECT DISTINCT ?resource
                |WHERE {
-               |  ?resource knora-base:attachedToProject $project ;
-               |    rdf:type $resourceClass .
+               |  ?resource knora-base:attachedToProject $projectIri ;
+               |    rdf:type $resourceClassIri .
                |  FILTER NOT EXISTS { ?resource knora-base:isDeleted true . }
                |  ${maybeOrderByProperty.whenSome { orderByProperty =>
-          val orderByProp = Iri.unsafeFrom(orderByProperty.value)
-          val valuePred   = Iri.unsafeFrom(maybeOrderByValuePredicate.get.value)
+          val valuePred = maybeOrderByValuePredicate.get
           sparql"""|OPTIONAL {
-                   |  ?resource $orderByProp ?orderByValue .
+                   |  ?resource $orderByProperty ?orderByValue .
                    |  ?orderByValue $valuePred ?orderByValueLiteral .
                    |  FILTER NOT EXISTS {
-                   |    ?resource $orderByProp ?otherOrderByValue .
+                   |    ?resource $orderByProperty ?otherOrderByValue .
                    |    {
                    |      ?otherOrderByValue $valuePred ?otherOrderByValueLiteral .
                    |      FILTER(?otherOrderByValueLiteral < ?orderByValueLiteral)
@@ -61,5 +57,4 @@ object GetResourcesByClassInProjectPrequery {
                |OFFSET ${Literal.int(offset)}
                |LIMIT ${Literal.int(limit)}""".render,
     )
-  }
 }

@@ -28,7 +28,6 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 object IsResourceInUseQuery {
 
   def build(resourceIri: ResourceIri, dataGraphIri: String): Select = {
-    val target    = Iri.unsafeFrom(resourceIri.value)
     val dataGraph = Iri.unsafeFrom(dataGraphIri)
     val shape     = Literal.string(ResourceIri.SparqlRegexPattern)
 
@@ -40,7 +39,7 @@ object IsResourceInUseQuery {
                |  {
                |    {
                |      # Branch 1: a non-deleted resource refers to <target> in object position.
-               |      { SELECT ?other WHERE { GRAPH $dataGraph { ?other ?p $target . } } }
+               |      { SELECT ?other WHERE { GRAPH $dataGraph { ?other ?p $resourceIri . } } }
                |      GRAPH $dataGraph { ?other knora-base:isDeleted false . }
                |    } UNION {
                |      # Branch 2: a non-deleted resource refers to <target> through a
@@ -49,7 +48,7 @@ object IsResourceInUseQuery {
                |        SELECT ?other ?valueNode
                |        WHERE {
                |          GRAPH $dataGraph {
-               |            ?valueNode knora-base:isRegionPreviewOf $target .
+               |            ?valueNode knora-base:isRegionPreviewOf $resourceIri .
                |            ?other ?valueProp ?valueNode .
                |          }
                |        }

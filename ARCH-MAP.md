@@ -360,7 +360,7 @@ Fingerprint has not been re-verified since the schema 2 migration (2026-10-28) a
 - **Depends on**: webapi-admin (upward), webapi-ontology (upward), webapi-resources (upward),
     webapi-standoff (upward), webapi-security (upward), webapi-triplestore (upward), webapi-sipi-client
     (upward), webapi-api (inverted), webapi-app (`config.AppConfig`, `config.Ark`, `config.Sipi`, `config.Triplestore`),
-    build-toolchain.
+    sparql-builder (`ValidIri`, which the typed IRIs extend), build-toolchain.
 - **Used by**: webapi-app, webapi-api, webapi-admin, webapi-ontology, webapi-resources, webapi-standoff,
     webapi-search, webapi-export, webapi-fair, webapi-infrastructure, webapi-triplestore, webapi-security
     (`ServiceName`), webapi-sipi-client (`dsp.errors` in `SipiServiceLive` and `SipiException`), ingest
@@ -2375,10 +2375,10 @@ status: planned
 - **Purpose**: The in-house `sparql"..."` string interpolator, `Fragment` monoid and validated typed values
     (`Iri`, `Variable`, `BlankNode`, `Literal`) for injection-safe SPARQL construction. It is the RDF
     platform's query-building primitive: pure text rendering, no domain context.
-- **Key entities**: `SparqlValue`, `Interpolatable`, `Iri`, `Variable`, `BlankNode`, `Literal`, `Fragment`,
+- **Key entities**: `SparqlValue`, `ValidIri`, `Interpolatable`, `Iri`, `Variable`, `BlankNode`, `Literal`, `Fragment`,
     `Fragments`, `SparqlInterpolator`
 - **Public interface**: the `sparql""` interpolator, a plain `StringContext` extension whose holes are typed
-    `Interpolatable` (`SparqlValue | Fragment`) and which produces a `Fragment`; `Fragment.render` /
+    `Interpolatable` (`SparqlValue | ValidIri | Fragment`) and which produces a `Fragment`; `Fragment.render` /
     `renderLn` / `++` / `when` / `unless` / `joinLines` / `raw` / `join` / `combine` / `combineAll` /
     `empty`, and `Option.whenSome`; the `Fragments` combinators `optional`, `union`, `graph`, `filter`,
     `filterIn`, `filterNotExists`, `minus`, `bind`, `values`, `combine` and `subquery`;
@@ -2397,9 +2397,10 @@ status: planned
 - **Depends on**: build-toolchain; testkit, test scope only (`//modules/test-runner` in `:test`). No other
     inventory component; zero main-source deps, with RDF4J's `sparqlbuilder` present only as a test-scope
     escaping oracle.
-- **Used by**: 117 main-source importers of `org.knora.sparqlbuilder`: webapi-resources (53: 48 files under
+- **Used by**: 126 main-source importers of `org.knora.sparqlbuilder`: webapi-common (its typed IRIs
+    extend `ValidIri`), webapi-resources (53: 48 files under
     `slice/resources/repo`, plus `ReorderSlots`, `MetadataService`, `StandoffLink`, `LinksToErasedResourcesService` and `DescriptionValuesContractLive`), webapi-ontology (29
-    files under `slice/ontology/repo`), webapi-admin (17: permission and legal-info services,
+    files under `slice/ontology/repo`, and `OntologyMappingExternalIri`), webapi-admin (22: six IRI types, legal-info services,
     the `ReplaceUserIri*` and `TopLeftCorrectionAction` maintenance actions, the `slice/admin/repo` queries and
     `*RepoLive` repos), webapi-triplestore (`TriplestoreService`, `TriplestoreServiceLive` and `RepositoryUpdater`), webapi-export
     (every query builder: `FindResourcesQueries`, `FindResourcesService`, `AdminDataQuery`, `AdminUsersQuery`,
@@ -2412,8 +2413,10 @@ status: planned
     - New SPARQL query code uses the `sparql"..."` interpolator, not string concatenation - enforcement: review (`REVIEW.md`
         section SPARQL, `CONVENTIONS.md` section SPARQL). RDF4J `SparqlBuilder` is no dependency of webapi -
         enforcement: static-analysis (Bazel `deps`).
-    - The interpolator accepts only `SparqlValue | Fragment` holes at compile time, so a bare `String` cannot
+    - The interpolator accepts only `SparqlValue | ValidIri | Fragment` holes at compile time, so a bare `String` cannot
         be interpolated - enforcement: static-analysis (compile error on any other hole type).
+    - A type extends `ValidIri` only if it never holds a value that `Iri.from` refuses - enforcement: test
+        (`TypedIriInSparqlSpec` in webapi-common, for the types listed there); the interpolator throws otherwise.
     - The sole raw-text escape hatch is `Fragment.raw(...)`, and every use is meant to be auditable by
         grepping for it; outside the module there are three call sites, all in webapi-admin
         (`ViewRestrictionsRepo`, `AbstractEntityRepo`) - enforcement: review.

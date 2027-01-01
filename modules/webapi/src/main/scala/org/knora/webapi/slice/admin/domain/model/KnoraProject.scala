@@ -16,6 +16,7 @@ import scala.util.matching.Regex
 import dsp.valueobjects.Iri.isIri
 import dsp.valueobjects.IriErrorMessages
 import dsp.valueobjects.UuidUtil
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.webapi.messages.store.triplestoremessages.StringLiteralV2
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.*
 import org.knora.webapi.slice.admin.repo.service.EntityWithId
@@ -47,7 +48,7 @@ case class KnoraProject(
 
 object KnoraProject {
 
-  final case class ProjectIri private (override val value: String) extends StringValue derives CanEqual {
+  final case class ProjectIri private (override val value: String) extends StringValue, ValidIri derives CanEqual {
     def isBuiltInProjectIri: Boolean = ProjectIri.isBuiltInProjectIri(value)
     def isRegularProjectIri: Boolean = !isBuiltInProjectIri
   }

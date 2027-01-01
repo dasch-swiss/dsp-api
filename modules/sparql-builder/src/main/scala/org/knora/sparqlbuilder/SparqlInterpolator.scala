@@ -8,7 +8,7 @@ package org.knora.sparqlbuilder
 /**
  * Type of values that can be interpolated into `sparql"..."` fragments.
  */
-type Interpolatable = SparqlValue | Fragment
+type Interpolatable = SparqlValue | ValidIri | Fragment
 
 /**
  * Provides the `sparql"..."` string interpolator for building safe SPARQL fragments.
@@ -18,7 +18,7 @@ type Interpolatable = SparqlValue | Fragment
  * import org.knora.sparqlbuilder.*
  *
  * val resource = Variable("resource")
- * val cls = Iri.trusted("http://example.org/MyClass")
+ * val cls = Iri.unsafeFrom("http://example.org/MyClass")
  * val frag = sparql"$resource a $cls ."
  * // renders to: ?resource a <http://example.org/MyClass> .
  * }}}
@@ -63,6 +63,8 @@ extension (sc: StringContext)
         values(index) match {
           case sv: SparqlValue =>
             builder += Fragment.ValuePart(sv.render)
+          case iri: ValidIri =>
+            builder += Fragment.ValuePart(Iri.unsafeFrom(iri.value).render)
           case fragment: Fragment =>
             val continuationIndent =
               if (SparqlInterpolator.isStandalone(parts(index), parts(index + 1)))

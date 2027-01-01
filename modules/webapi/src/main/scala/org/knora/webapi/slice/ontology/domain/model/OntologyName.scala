@@ -13,11 +13,10 @@ import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.slice.common.StringValueCompanion
 import org.knora.webapi.slice.common.Value.StringValue
 import org.knora.webapi.slice.ontology.domain.model.OntologyNames.BuiltIn
-import org.knora.webapi.slice.ontology.domain.model.OntologyNames.Internal
 import org.knora.webapi.slice.ontology.domain.model.OntologyNames.KnoraApi
 import org.knora.webapi.slice.ontology.domain.model.OntologyNames.KnoraBase
 
-final case class OntologyName(value: String) extends AnyVal with StringValue { self =>
+final case class OntologyName private (value: String) extends AnyVal with StringValue { self =>
   def asExternal: OntologyName =
     if (self == KnoraBase) KnoraApi
     else self
@@ -26,8 +25,7 @@ final case class OntologyName(value: String) extends AnyVal with StringValue { s
     if (self == KnoraApi) KnoraBase
     else self
 
-  def isBuiltIn: Boolean  = BuiltIn.contains(self)
-  def isInternal: Boolean = Internal.contains(self)
+  def isBuiltIn: Boolean = BuiltIn.contains(self)
 }
 object OntologyName extends StringValueCompanion[OntologyName] {
   private val nCNameRegex: Regex           = "^[\\p{L}_][\\p{L}0-9_.-]*$".r
@@ -102,6 +100,5 @@ object OntologyNames {
   val KnoraBase: OntologyName = OntologyName.unsafeFrom(OntologyConstants.KnoraBase.KnoraBaseOntologyLabel)
   val KnoraApi: OntologyName  = OntologyName.unsafeFrom(OntologyConstants.KnoraApi.KnoraApiOntologyLabel)
 
-  val BuiltIn: Set[OntologyName]  = OntologyConstants.BuiltInOntologyLabels.map(OntologyName.unsafeFrom)
-  val Internal: Set[OntologyName] = OntologyConstants.InternalOntologyLabels.map(OntologyName.unsafeFrom)
+  val BuiltIn: Set[OntologyName] = OntologyConstants.BuiltInOntologyLabels.map(OntologyName.unsafeFrom)
 }

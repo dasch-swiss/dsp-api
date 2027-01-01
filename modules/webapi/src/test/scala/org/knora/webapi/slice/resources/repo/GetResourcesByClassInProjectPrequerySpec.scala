@@ -10,6 +10,7 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 
@@ -22,7 +23,7 @@ class GetResourcesByClassInProjectPrequerySpec extends ZIOSpecDefault {
     parsed.toString
   }
 
-  private val testProjectIri       = "http://rdfh.ch/projects/0001"
+  private val testProjectIri       = ProjectIri.unsafeFrom("http://rdfh.ch/projects/0001")
   private val testResourceClassIri = ClassIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#Thing")
   private val testOrderByProperty  = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasInteger")
   private val testValuePredicate   = PropertyIri.unsafeFrom("http://www.knora.org/ontology/knora-base#valueHasInteger")

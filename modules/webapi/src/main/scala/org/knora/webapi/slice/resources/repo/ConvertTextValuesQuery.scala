@@ -34,7 +34,7 @@ object ConvertTextValuesQuery {
       val textType   = Iri.unsafeFrom(TextValueType.hasTextValueTypeIri(content.textValueType))
       val newString  = Literal.string(content.valueHasString)
       val standoff   = content.prepareForSparqlInsert(value.value)
-      val mapping    = content.mappingIri.map(m => Iri.unsafeFrom(m.toString))
+      val mapping    = content.mappingIri
       val maxIndex   = content.computedMaxStandoffStartIndex.map(Literal.int)
       val xml        = content.computedValueHasXml.map(Literal.string)
       val withMarkup = content.standoff.nonEmpty
@@ -73,13 +73,13 @@ object ConvertTextValuesQuery {
               sparql"$node knora-base:standoffTagHasEndParent ${Iri.unsafeFrom(p)} .",
             )}
                                |${n.attributes
-              .map(a => sparql"$node ${Iri.unsafeFrom(a.standoffPropertyIri.value)} ${attributeObject(a)} .")
+              .map(a => sparql"$node ${a.standoffPropertyIri} ${attributeObject(a)} .")
               .joinLines}
                                |$node knora-base:standoffTagHasStartIndex ${Literal.int(n.startIndex)} ;
                                |  knora-base:standoffTagHasUUID ${Literal.string(UuidUtil.base64Encode(n.uuid))} ;
                                |  knora-base:standoffTagHasStart ${Literal.int(n.startPosition)} ;
                                |  knora-base:standoffTagHasEnd ${Literal.int(n.endPosition)} ;
-                               |  rdf:type ${Iri.unsafeFrom(n.standoffTagClassIri.value)} ."""
+                               |  rdf:type ${n.standoffTagClassIri} ."""
         }.joinLines}
                |  }
                |}

@@ -32,7 +32,6 @@ object UpdateOntologyMetadataQuery {
       .die(SparqlGenerationException("At least one of newLabel or newComment must be provided."))
       .when(newLabel.isEmpty && newComment.isEmpty) *>
       Clock.instant.map { now =>
-        val ontology     = Iri.unsafeFrom(ontologyIri.value)
         val previousDate = Literal.dateTime(lastModificationDate.value)
         val currentDate  = Literal.dateTime(now)
         val label        = newLabel.map(Literal.string)
@@ -45,24 +44,24 @@ object UpdateOntologyMetadataQuery {
                    |PREFIX owl: <http://www.w3.org/2002/07/owl#>
                    |
                    |DELETE {
-                   |  GRAPH $ontology {
-                   |    ${sparql"$ontology rdfs:label ?oldLabel .".when(label.isDefined)}
-                   |    ${sparql"$ontology rdfs:comment ?oldComment .".when(comment.isDefined)}
-                   |    $ontology knora-base:lastModificationDate $previousDate .
+                   |  GRAPH $ontologyIri {
+                   |    ${sparql"$ontologyIri rdfs:label ?oldLabel .".when(label.isDefined)}
+                   |    ${sparql"$ontologyIri rdfs:comment ?oldComment .".when(comment.isDefined)}
+                   |    $ontologyIri knora-base:lastModificationDate $previousDate .
                    |  }
                    |}
                    |INSERT {
-                   |  GRAPH $ontology {
-                   |    $ontology knora-base:lastModificationDate $currentDate .
-                   |    ${label.whenSome(l => sparql"$ontology rdfs:label $l .")}
-                   |    ${comment.whenSome(c => sparql"$ontology rdfs:comment $c .")}
+                   |  GRAPH $ontologyIri {
+                   |    $ontologyIri knora-base:lastModificationDate $currentDate .
+                   |    ${label.whenSome(l => sparql"$ontologyIri rdfs:label $l .")}
+                   |    ${comment.whenSome(c => sparql"$ontologyIri rdfs:comment $c .")}
                    |  }
                    |}
                    |WHERE {
-                   |  $ontology a owl:Ontology ;
+                   |  $ontologyIri a owl:Ontology ;
                    |    knora-base:lastModificationDate $previousDate .
-                   |  ${sparql"OPTIONAL { $ontology rdfs:label ?oldLabel . }".when(label.isDefined)}
-                   |  ${sparql"OPTIONAL { $ontology rdfs:comment ?oldComment . }".when(comment.isDefined)}
+                   |  ${sparql"OPTIONAL { $ontologyIri rdfs:label ?oldLabel . }".when(label.isDefined)}
+                   |  ${sparql"OPTIONAL { $ontologyIri rdfs:comment ?oldComment . }".when(comment.isDefined)}
                    |}""".render,
         )
       }

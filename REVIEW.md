@@ -54,6 +54,7 @@ A change under `frontend/` is also reviewed against the app's checklist, [`front
 ### SPARQL
 
 - [ ] No string concatenation in SPARQL — queries use the `sparql"..."` interpolator from `modules/sparql-builder/` — see `docs/development/sparql-queries.md`; the admin SPARQL passthrough is the one deliberate exception, see `CONVENTIONS.md` § SPARQL
+- [ ] A query builder takes typed IRIs and puts them into the template as they are, without `Iri.unsafeFrom(x.value)`; a new type that extends `ValidIri` is listed in `TypedIriInSparqlSpec` — see `docs/development/sparql-queries.md` § Put a typed IRI into a query as it is
 - [ ] Query builders are tested with **golden snapshots** (`GoldenTest`), not scattered `q.contains(...)` / `!q.contains(...)` substring assertions (brittle on serialization, blind to clause placement) — see `docs/development/sparql-queries.md` § Testing Query Builders
 - [ ] Selective patterns precede `OPTIONAL` blocks **within the same flat group** — no restriction appended after OPTIONALs, no accidental nesting — see `docs/development/sparql-queries.md` § Pattern Order and Query Performance (incident DEV-6796)
 - [ ] Property paths (`zeroOrMore()`, `*`/`+`) are **anchored** — a path variable is bound by preceding patterns; seemingly redundant patterns adjacent to a path are treated as load-bearing anchors (DEV-6803: removing one took a 19ms tile query to ~15s); no large closures inlined as `VALUES`

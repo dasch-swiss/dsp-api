@@ -47,11 +47,10 @@ object ChangeLinkMetadataQuery {
       _ <- failIf(!linkUpdate.directLinkExists, "linkUpdate.directLinkExists must be true in this SPARQL template")
     } yield {
       val dataGraph          = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-      val linkSource         = Iri.unsafeFrom(linkSourceIri.value)
-      val linkProperty       = Iri.unsafeFrom(linkUpdate.linkPropertyIri.value)
-      val linkValueProperty  = Iri.unsafeFrom(linkUpdate.linkPropertyIri.toLinkValueProperty.value)
+      val linkProperty       = linkUpdate.linkPropertyIri
+      val linkValueProperty  = linkUpdate.linkPropertyIri.toLinkValueProperty
       val linkTarget         = Iri.unsafeFrom(linkUpdate.linkTargetIri)
-      val newLinkValue       = Iri.unsafeFrom(linkUpdate.newLinkValueIri.value)
+      val newLinkValue       = linkUpdate.newLinkValueIri
       val newValueCreator    = Iri.unsafeFrom(linkUpdate.newLinkValueCreator)
       val currentTimeLiteral = Literal.dateTime(currentTime)
 
@@ -64,9 +63,9 @@ object ChangeLinkMetadataQuery {
                  |DELETE {
                  |  GRAPH $dataGraph {
                  |    # Delete the link source's last modification date so we can update it
-                 |    $linkSource knora-base:lastModificationDate ?linkSourceLastModificationDate .
+                 |    $linkSourceIri knora-base:lastModificationDate ?linkSourceLastModificationDate .
                  |    # Detach the current LinkValue from the link source
-                 |    $linkSource $linkValueProperty ?currentLinkValue .
+                 |    $linkSourceIri $linkValueProperty ?currentLinkValue .
                  |    # Delete the UUID from the current version of the link value
                  |    ?currentLinkValue knora-base:valueHasUUID ?currentLinkUUID .
                  |  }
@@ -75,7 +74,7 @@ object ChangeLinkMetadataQuery {
                  |  GRAPH $dataGraph {
                  |    # Insert a new version of the LinkValue carrying the changed metadata
                  |    $newLinkValue a knora-base:LinkValue .
-                 |    $newLinkValue rdf:subject $linkSource .
+                 |    $newLinkValue rdf:subject $linkSourceIri .
                  |    $newLinkValue rdf:predicate $linkProperty .
                  |    $newLinkValue rdf:object $linkTarget .
                  |    $newLinkValue knora-base:valueHasString ${Literal.string(linkUpdate.linkTargetIri)} .
@@ -91,22 +90,22 @@ object ChangeLinkMetadataQuery {
                  |    $newLinkValue knora-base:attachedToUser $newValueCreator .
                  |    $newLinkValue knora-base:hasPermissions ${Literal.string(linkUpdate.newLinkValuePermissions)} .
                  |    # Attach the new LinkValue to its containing resource
-                 |    $linkSource $linkValueProperty $newLinkValue .
+                 |    $linkSourceIri $linkValueProperty $newLinkValue .
                  |    # Update the link source's last modification date
-                 |    $linkSource knora-base:lastModificationDate $currentTimeLiteral .
+                 |    $linkSourceIri knora-base:lastModificationDate $currentTimeLiteral .
                  |  }
                  |}
                  |WHERE {
                  |  # Check that the link source exists, is not deleted, and is a knora-base:Resource
-                 |  $linkSource a ?linkSourceClass ;
+                 |  $linkSourceIri a ?linkSourceClass ;
                  |    knora-base:isDeleted false .
                  |  ?linkSourceClass rdfs:subClassOf* knora-base:Resource .
                  |  # Make sure the direct link exists
-                 |  $linkSource $linkProperty $linkTarget .
+                 |  $linkSourceIri $linkProperty $linkTarget .
                  |  # Make sure a LinkValue exists describing the direct link with the correct reference count
-                 |  $linkSource $linkValueProperty ?currentLinkValue .
+                 |  $linkSourceIri $linkValueProperty ?currentLinkValue .
                  |  ?currentLinkValue a knora-base:LinkValue ;
-                 |    rdf:subject $linkSource ;
+                 |    rdf:subject $linkSourceIri ;
                  |    rdf:predicate $linkProperty ;
                  |    rdf:object $linkTarget ;
                  |    knora-base:valueHasRefCount ${Literal.int(linkUpdate.currentReferenceCount)} ;
@@ -114,7 +113,7 @@ object ChangeLinkMetadataQuery {
                  |    knora-base:valueHasUUID ?currentLinkUUID .
                  |  OPTIONAL { ?currentLinkValue knora-base:valueHasOrder ?order . }
                  |  # Get the link source's last modification date, if it has one, so we can update it
-                 |  OPTIONAL { $linkSource knora-base:lastModificationDate ?linkSourceLastModificationDate . }
+                 |  OPTIONAL { $linkSourceIri knora-base:lastModificationDate ?linkSourceLastModificationDate . }
                  |}""".render,
       )
     }

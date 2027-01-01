@@ -33,8 +33,7 @@ object CreateListNodeQuery {
     comments: Comments,
   ): Update = {
     val graph      = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-    val nodeIri    = Iri.unsafeFrom(node.value)
-    val projectIri = Iri.unsafeFrom(project.id.value)
+    val projectIri = project.id
 
     Update(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -42,12 +41,12 @@ object CreateListNodeQuery {
                |
                |INSERT DATA {
                |  GRAPH $graph {
-               |    $nodeIri a knora-base:ListNode ;
+               |    $node a knora-base:ListNode ;
                |      knora-base:attachedToProject $projectIri ;
                |      knora-base:isRootNode true .
-               |    ${name.whenSome(n => sparql"$nodeIri knora-base:listNodeName ${Literal.string(n.value)} .")}
-               |    ${labels.value.map(l => sparql"$nodeIri rdfs:label ${toLiteral(l)} .").joinLines}
-               |    ${comments.value.map(c => sparql"$nodeIri rdfs:comment ${toLiteral(c)} .").joinLines}
+               |    ${name.whenSome(n => sparql"$node knora-base:listNodeName ${Literal.string(n.value)} .")}
+               |    ${labels.value.map(l => sparql"$node rdfs:label ${toLiteral(l)} .").joinLines}
+               |    ${comments.value.map(c => sparql"$node rdfs:comment ${toLiteral(c)} .").joinLines}
                |  }
                |}""".render,
     )
@@ -64,27 +63,24 @@ object CreateListNodeQuery {
     comments: Option[Comments],
   ): Update = {
     val graph        = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-    val nodeIri      = Iri.unsafeFrom(node.value)
-    val parentIri    = Iri.unsafeFrom(parentNode.value)
-    val rootIri      = Iri.unsafeFrom(rootNode.value)
     val nodePosition = Literal.int(position.value)
 
     Update(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
-               |${SiblingPositions.shift(graph, parentIri, position.value, None, 1)} ;
+               |${SiblingPositions.shift(graph, parentNode, position.value, None, 1)} ;
                |
                |INSERT DATA {
                |  GRAPH $graph {
-               |    $parentIri knora-base:hasSubListNode $nodeIri .
-               |    $nodeIri a knora-base:ListNode ;
-               |      knora-base:hasRootNode $rootIri ;
+               |    $parentNode knora-base:hasSubListNode $node .
+               |    $node a knora-base:ListNode ;
+               |      knora-base:hasRootNode $rootNode ;
                |      knora-base:listNodePosition $nodePosition .
-               |    ${name.whenSome(n => sparql"$nodeIri knora-base:listNodeName ${Literal.string(n.value)} .")}
-               |    ${labels.value.map(l => sparql"$nodeIri rdfs:label ${toLiteral(l)} .").joinLines}
+               |    ${name.whenSome(n => sparql"$node knora-base:listNodeName ${Literal.string(n.value)} .")}
+               |    ${labels.value.map(l => sparql"$node rdfs:label ${toLiteral(l)} .").joinLines}
                |    ${comments.whenSome(cs =>
-          cs.value.map(c => sparql"$nodeIri rdfs:comment ${toLiteral(c)} .").joinLines,
+          cs.value.map(c => sparql"$node rdfs:comment ${toLiteral(c)} .").joinLines,
         )}
                |  }
                |}""".render,

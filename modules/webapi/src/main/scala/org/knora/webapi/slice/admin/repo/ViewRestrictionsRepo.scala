@@ -385,14 +385,13 @@ object ViewRestrictionsRepo {
   /**
    * Counts a project's current resources per class and permission literal.
    */
-  private[repo] def resourceCountsQuery(projectIri: ProjectIri): Select = {
-    val project = Iri.unsafeFrom(projectIri.value)
+  private[repo] def resourceCountsQuery(projectIri: ProjectIri): Select =
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
                |SELECT ?resClass ?permissions (COUNT(*) AS ?cnt)
                |WHERE {
-               |  ?resource knora-base:attachedToProject $project .
+               |  ?resource knora-base:attachedToProject $projectIri .
                |  ?resource a ?resClass ;
                |    knora-base:hasPermissions ?permissions ;
                |    knora-base:isDeleted false .
@@ -400,7 +399,6 @@ object ViewRestrictionsRepo {
                |GROUP BY ?resClass ?permissions""".render,
       SparqlTimeout.ViewRestrictions,
     )
-  }
 
   /** The project's data graph, which scopes the value counts and the drill-down queries. */
   private[repo] def dataGraph(project: KnoraProject): Iri =
@@ -617,7 +615,6 @@ object ViewRestrictionsRepo {
     resourceIris: Seq[String],
     resourceRestricted: Set[String],
   ): Select = {
-    val project    = Iri.unsafeFrom(projectIri.value)
     val groupClass = Iri.unsafeFrom(group)
     val page       = Fragments.values(Variable("resource"), resourceIris.map(Iri.unsafeFrom))
     Select(
@@ -628,7 +625,7 @@ object ViewRestrictionsRepo {
                |WHERE {
                |  $page
                |  ?resource a $groupClass ;
-               |    knora-base:attachedToProject $project ;
+               |    knora-base:attachedToProject $projectIri ;
                |    knora-base:attachedToUser ?creator ;
                |    knora-base:hasPermissions ?permissions ;
                |    knora-base:isDeleted false .
@@ -653,7 +650,6 @@ object ViewRestrictionsRepo {
     resourceIris: Seq[String],
     valueRestricted: Set[String],
   ): Select = {
-    val project    = Iri.unsafeFrom(projectIri.value)
     val groupClass = Iri.unsafeFrom(group)
     val page       = Fragments.values(Variable("resource"), resourceIris.map(Iri.unsafeFrom))
     Select(
@@ -664,7 +660,7 @@ object ViewRestrictionsRepo {
                |WHERE {
                |  $page
                |  ?resource a $groupClass ;
-               |    knora-base:attachedToProject $project ;
+               |    knora-base:attachedToProject $projectIri ;
                |    knora-base:isDeleted false .
                |  BIND($groupClass AS ?resClass)
                |  {

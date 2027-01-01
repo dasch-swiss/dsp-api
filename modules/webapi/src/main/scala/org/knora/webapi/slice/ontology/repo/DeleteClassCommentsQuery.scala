@@ -19,10 +19,9 @@ object DeleteClassCommentsQuery {
     resourceClassIri: ClassIri,
     lastModificationDate: LastModificationDate,
   ): UIO[String] = Clock.instant.map { now =>
-    val ontology      = Iri.unsafeFrom(resourceClassIri.ontologyIri.value)
-    val resourceClass = Iri.unsafeFrom(resourceClassIri.value)
-    val previousDate  = Literal.dateTime(lastModificationDate.value)
-    val currentDate   = Literal.dateTime(now)
+    val ontology     = resourceClassIri.ontologyIri
+    val previousDate = Literal.dateTime(lastModificationDate.value)
+    val currentDate  = Literal.dateTime(now)
 
     sparql"""|PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
               |PREFIX owl: <http://www.w3.org/2002/07/owl#>
@@ -31,7 +30,7 @@ object DeleteClassCommentsQuery {
               |
               |DELETE {
               |  GRAPH $ontology {
-              |    $resourceClass rdfs:comment ?comments .
+              |    $resourceClassIri rdfs:comment ?comments .
               |    $ontology knora-base:lastModificationDate $previousDate .
               |  }
               |}
@@ -44,7 +43,7 @@ object DeleteClassCommentsQuery {
               |  GRAPH $ontology {
               |    $ontology a owl:Ontology ;
               |      knora-base:lastModificationDate $previousDate .
-              |    $resourceClass rdfs:comment ?comments .
+              |    $resourceClassIri rdfs:comment ?comments .
               |  }
               |}""".render
   }

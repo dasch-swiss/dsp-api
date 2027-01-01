@@ -9,12 +9,13 @@ import java.util.UUID
 import scala.util.matching.Regex
 
 import dsp.valueobjects.UuidUtil
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.webapi.messages.OntologyConstants
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.ProjectIri
 import org.knora.webapi.slice.admin.domain.model.KnoraProject.Shortcode
 import org.knora.webapi.slice.common.Value.StringValue
 
-trait StableIri extends StringValue
+trait StableIri extends StringValue, ValidIri
 
 final case class PlaceholderIri private (override val value: String) extends StableIri
 

@@ -19,40 +19,36 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 private[service] object ValueQueries {
 
   /** Construct the value's type, modification date, deletion flag and predecessor, if present. */
-  def findById(valueIri: ValueIri): Construct = {
-    val value = Iri.unsafeFrom(valueIri.value)
+  def findById(valueIri: ValueIri): Construct =
     Construct(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
                |CONSTRUCT {
-               |  $value a ?valueClass ;
+               |  $valueIri a ?valueClass ;
                |    knora-base:lastModificationDate ?lastModificationDate ;
                |    knora-base:isDeleted ?isDeleted ;
                |    knora-base:previousValue ?previousValue .
                |}
                |WHERE {
-               |  $value a ?valueClass .
+               |  $valueIri a ?valueClass .
                |  ?valueClass rdfs:subClassOf knora-base:Value .
-               |  OPTIONAL { $value knora-base:previousValue ?previousValue . }
-               |  OPTIONAL { $value knora-base:isDeleted ?isDeleted . }
-               |  OPTIONAL { $value knora-base:lastModificationDate ?lastModificationDate . }
+               |  OPTIONAL { $valueIri knora-base:previousValue ?previousValue . }
+               |  OPTIONAL { $valueIri knora-base:isDeleted ?isDeleted . }
+               |  OPTIONAL { $valueIri knora-base:lastModificationDate ?lastModificationDate . }
                |}""".render,
     )
-  }
 
   /** Select the direct predecessor in the value's version history, bound to `?previous`. */
-  def findPreviousValue(valueIri: ValueIri): Select = {
-    val value = Iri.unsafeFrom(valueIri.value)
+  def findPreviousValue(valueIri: ValueIri): Select =
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
                |SELECT ?previous
                |WHERE {
-               |  $value knora-base:previousValue ?previous .
+               |  $valueIri knora-base:previousValue ?previous .
                |}""".render,
     )
-  }
 
   /**
    * Erase a value: first its standoff nodes, then the value's own triples together with the triples
@@ -61,7 +57,6 @@ private[service] object ValueQueries {
    */
   def eraseValue(projectDataGraph: InternalIri, valueIri: ValueIri): List[Update] = {
     val graph = Iri.unsafeFrom(projectDataGraph.value)
-    val value = Iri.unsafeFrom(valueIri.value)
 
     List(
       Update(
@@ -72,21 +67,21 @@ private[service] object ValueQueries {
                  |  ?standoffLink ?standoffProp ?standoffObj .
                  |}
                  |WHERE {
-                 |  $value ?p ?o .
-                 |  ?s ?oo $value .
-                 |  $value knora-base:valueHasStandoff ?standoffLink .
+                 |  $valueIri ?p ?o .
+                 |  ?s ?oo $valueIri .
+                 |  $valueIri knora-base:valueHasStandoff ?standoffLink .
                  |  ?standoffLink ?standoffProp ?standoffObj .
                  |}""".render,
       ),
       Update(
         sparql"""|WITH $graph
                  |DELETE {
-                 |  $value ?p ?o .
-                 |  ?s ?oo $value .
+                 |  $valueIri ?p ?o .
+                 |  ?s ?oo $valueIri .
                  |}
                  |WHERE {
-                 |  $value ?p ?o .
-                 |  ?s ?oo $value .
+                 |  $valueIri ?p ?o .
+                 |  ?s ?oo $valueIri .
                  |}""".render,
       ),
     )
@@ -95,7 +90,6 @@ private[service] object ValueQueries {
   /** Delete the direct link that a LinkValue describes, unless another current LinkValue describes it too. */
   def eraseValueDirectLink(projectDataGraph: InternalIri, valueIri: ValueIri): Update = {
     val graph      = Iri.unsafeFrom(projectDataGraph.value)
-    val value      = Iri.unsafeFrom(valueIri.value)
     val linkTarget = Variable("linkTarget")
     Update(
       sparql"""|PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -106,10 +100,10 @@ private[service] object ValueQueries {
                |  ?linkSource ?directLinkProp ?linkTarget .
                |}
                |WHERE {
-               |  $value rdf:object ?linkTarget .
-               |  ${DirectLinkPatterns.directLinkOf(value, linkTarget)}
+               |  $valueIri rdf:object ?linkTarget .
+               |  ${DirectLinkPatterns.directLinkOf(valueIri, linkTarget)}
                |  FILTER NOT EXISTS {
-               |    ${DirectLinkPatterns.otherCurrentLinkValue(value, linkTarget)}
+               |    ${DirectLinkPatterns.otherCurrentLinkValue(valueIri, linkTarget)}
                |  }
                |}""".render,
     )
@@ -125,7 +119,6 @@ private[service] object ValueQueries {
   ): Update = {
     val graph       = Iri.unsafeFrom(projectDataGraph.value)
     val resource    = Iri.unsafeFrom(resourceIri.value)
-    val value       = Iri.unsafeFrom(valueIri.value)
     val permissions = Literal.string(newPermissions)
     val now         = Literal.dateTime(currentTime)
 
@@ -135,14 +128,14 @@ private[service] object ValueQueries {
                |WITH $graph
                |DELETE {
                |  $resource knora-base:lastModificationDate ?resourceLastModificationDate .
-               |  $value knora-base:hasPermissions ?currentValuePermissions .
+               |  $valueIri knora-base:hasPermissions ?currentValuePermissions .
                |}
                |INSERT {
                |  $resource knora-base:lastModificationDate $now .
-               |  $value knora-base:hasPermissions $permissions .
+               |  $valueIri knora-base:hasPermissions $permissions .
                |}
                |WHERE {
-               |  $value knora-base:hasPermissions ?currentValuePermissions .
+               |  $valueIri knora-base:hasPermissions ?currentValuePermissions .
                |  OPTIONAL { $resource knora-base:lastModificationDate ?resourceLastModificationDate . }
                |}""".render,
     )
@@ -177,7 +170,7 @@ private[service] object ValueQueries {
                |WHERE {
                |  VALUES (?item ?newOrder) {
                |    ${slots.map { case (valueIri, slot) =>
-          sparql"(${Iri.unsafeFrom(valueIri.value)} ${Literal.int(slot)})"
+          sparql"($valueIri ${Literal.int(slot)})"
         }.joinLines}
                |  }
                |  OPTIONAL { ?item knora-base:valueHasOrder ?oldOrder }

@@ -24,7 +24,6 @@ object UpdateListInfoQuery {
     comments: Option[Comments],
   ): String = {
     val dataGraph = Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
-    val node      = Iri.unsafeFrom(nodeIri.value)
 
     def literal(value: StringLiteralV2): Literal =
       value.languageOption.fold(Literal.string(value.value))(language =>
@@ -37,31 +36,31 @@ object UpdateListInfoQuery {
               |
               |WITH $dataGraph
               |DELETE {
-              |  ${sparql"$node rdfs:label ?currentLabels .".when(labels.isDefined)}
-              |  ${sparql"$node knora-base:listNodeName ?currentName .".when(name.isDefined)}
-              |  ${sparql"$node rdfs:comment ?currentComments .".when(comments.isDefined)}
+              |  ${sparql"$nodeIri rdfs:label ?currentLabels .".when(labels.isDefined)}
+              |  ${sparql"$nodeIri knora-base:listNodeName ?currentName .".when(name.isDefined)}
+              |  ${sparql"$nodeIri rdfs:comment ?currentComments .".when(comments.isDefined)}
               |}
               |INSERT {
               |  ${labels.toSeq
         .flatMap(_.value)
-        .map(label => sparql"$node rdfs:label ${literal(label)} .")
+        .map(label => sparql"$nodeIri rdfs:label ${literal(label)} .")
         .joinLines}
-              |  ${name.whenSome(value => sparql"$node knora-base:listNodeName ${Literal.string(value.value)} .")}
+              |  ${name.whenSome(value => sparql"$nodeIri knora-base:listNodeName ${Literal.string(value.value)} .")}
               |  ${comments.toSeq
         .flatMap(_.value)
-        .map(comment => sparql"$node rdfs:comment ${literal(comment)} .")
+        .map(comment => sparql"$nodeIri rdfs:comment ${literal(comment)} .")
         .joinLines}
               |}
               |WHERE {
-              |  $node a knora-base:ListNode .
+              |  $nodeIri a knora-base:ListNode .
               |  ${sparql"""|OPTIONAL {
-                              |  $node rdfs:label ?currentLabels .
+                              |  $nodeIri rdfs:label ?currentLabels .
                               |}""".when(labels.isDefined)}
               |  ${sparql"""|OPTIONAL {
-                              |  $node knora-base:listNodeName ?currentName .
+                              |  $nodeIri knora-base:listNodeName ?currentName .
                               |}""".when(name.isDefined)}
               |  ${sparql"""|OPTIONAL {
-                              |  $node rdfs:comment ?currentComments .
+                              |  $nodeIri rdfs:comment ?currentComments .
                               |}""".when(comments.isDefined)}
               |}""".render
   }

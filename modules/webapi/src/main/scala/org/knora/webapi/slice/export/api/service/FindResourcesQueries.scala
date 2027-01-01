@@ -33,7 +33,7 @@ private[export_] object FindResourcesQueries {
    * subclasses across multiple ontologies). It is never empty (the class itself is always included), so the
    * `VALUES` clause — which rejects an empty list — always has something to render.
    */
-  def byClass(projectGraph: Iri, classIris: Seq[Iri]): Select =
+  def byClass(projectGraph: Iri, classIris: Seq[ValidIri]): Select =
     Select.gravsearch(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |SELECT DISTINCT $resourceIriVar WHERE {
@@ -52,7 +52,7 @@ private[export_] object FindResourcesQueries {
    *
    * The same subclass-expansion invariant as [[byClass]] applies: `classIris` is pre-expanded and never empty.
    */
-  def byClassOrderedByLabel(projectGraph: Iri, classIris: Seq[Iri]): Select =
+  def byClassOrderedByLabel(projectGraph: Iri, classIris: Seq[ValidIri]): Select =
     Select.gravsearch(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>

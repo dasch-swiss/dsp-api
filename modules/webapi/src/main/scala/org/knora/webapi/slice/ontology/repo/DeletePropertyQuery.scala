@@ -22,11 +22,9 @@ object DeletePropertyQuery {
     lmd: LastModificationDate,
   ): UIO[(LastModificationDate, Update)] =
     Clock.instant.map { now =>
-      val ontology          = Iri.unsafeFrom(propertyIri.ontologyIri.value)
-      val property          = Iri.unsafeFrom(propertyIri.value)
-      val linkValueProperty = linkValuePropertyIri.map(iri => Iri.unsafeFrom(iri.value))
-      val previousDate      = Literal.dateTime(lmd.value)
-      val currentDate       = Literal.dateTime(now)
+      val ontology     = propertyIri.ontologyIri
+      val previousDate = Literal.dateTime(lmd.value)
+      val currentDate  = Literal.dateTime(now)
 
       val update = Update(
         sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -36,8 +34,10 @@ object DeletePropertyQuery {
                  |DELETE {
                  |  GRAPH $ontology {
                  |    $ontology knora-base:lastModificationDate $previousDate .
-                 |    $property ?propertyPred ?propertyObj .
-                 |    ${linkValueProperty.whenSome(iri => sparql"$iri ?linkValuePropertyPred ?linkValuePropertyObj .")}
+                 |    $propertyIri ?propertyPred ?propertyObj .
+                 |    ${linkValuePropertyIri.whenSome(iri =>
+            sparql"$iri ?linkValuePropertyPred ?linkValuePropertyObj .",
+          )}
                  |  }
                  |}
                  |INSERT {
@@ -48,10 +48,10 @@ object DeletePropertyQuery {
                  |WHERE {
                  |  $ontology a owl:Ontology ;
                  |    knora-base:lastModificationDate $previousDate .
-                 |  $property a owl:ObjectProperty ;
+                 |  $propertyIri a owl:ObjectProperty ;
                  |    ?propertyPred ?propertyObj .
-                 |  FILTER NOT EXISTS { ?s ?p $property . }
-                 |  ${linkValueProperty.whenSome(iri => sparql"$iri ?linkValuePropertyPred ?linkValuePropertyObj .")}
+                 |  FILTER NOT EXISTS { ?s ?p $propertyIri . }
+                 |  ${linkValuePropertyIri.whenSome(iri => sparql"$iri ?linkValuePropertyPred ?linkValuePropertyObj .")}
                  |}""".render,
       )
       (LastModificationDate.from(now), update)

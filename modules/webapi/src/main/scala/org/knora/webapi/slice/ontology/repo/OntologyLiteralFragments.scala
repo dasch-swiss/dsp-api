@@ -22,27 +22,26 @@ import org.knora.webapi.slice.ontology.domain.model.PredicateObject
 object OntologyLiteralFragments {
 
   /** Render an ontology literal as an interpolatable SPARQL value. */
-  def toSparqlValue(lit: PredicateObject): SparqlValue = lit match {
-    case IriObject(value)                               => Iri.unsafeFrom(value.value)
+  def toSparqlValue(lit: PredicateObject): Interpolatable = lit match {
+    case IriObject(value)                               => value
     case LanguageTaggedStringLiteralV2(value, language) => Literal.langString(value, language.value)
     case PlainStringLiteralV2(value)                    => Literal.string(value)
     case BooleanLiteralV2(value)                        => Literal.bool(value)
   }
 
   /** One `subject <predicate> <object> .` triple per predicate object, in the order given. */
-  def predicateTriples(subject: Iri, predicates: Iterable[Predicate]): Fragment =
+  def predicateTriples(subject: ValidIri, predicates: Iterable[Predicate]): Fragment =
     predicates.flatMap { predicate =>
-      val predicateIri = Iri.unsafeFrom(predicate.predicateIri.value)
+      val predicateIri = predicate.predicateIri
       predicate.objects.map(obj => sparql"$subject $predicateIri ${toSparqlValue(obj)} .")
     }.joinLines
 
   /**
    * The OWL restriction triples for the given cardinalities, in the order given.
    */
-  def cardinalityTriples(classIri: Iri, cardinalities: Iterable[(PropertyRef, KnoraCardinalityInfo)]): Fragment =
+  def cardinalityTriples(classIri: ValidIri, cardinalities: Iterable[(PropertyRef, KnoraCardinalityInfo)]): Fragment =
     cardinalities.zipWithIndex.map { case ((propertyIri, cardinalityInfo), index) =>
       val node           = BlankNode(s"node${index + 1}")
-      val property       = Iri.unsafeFrom(propertyIri.value)
       val owlCardinality = Cardinality.toOwl(cardinalityInfo.cardinality)
       val cardinalityIri = Iri.unsafeFrom(owlCardinality.owlCardinalityIri)
       val cardinality    = Literal.nonNegativeInteger(owlCardinality.owlCardinalityValue)
@@ -51,7 +50,7 @@ object OntologyLiteralFragments {
       val triples = Seq(
         sparql"$classIri rdfs:subClassOf $node .",
         sparql"$node a owl:Restriction .",
-        sparql"$node owl:onProperty $property .",
+        sparql"$node owl:onProperty $propertyIri .",
         sparql"$node $cardinalityIri $cardinality .",
       ) ++ guiOrder.map(order => sparql"$node salsah-gui:guiOrder $order .")
 

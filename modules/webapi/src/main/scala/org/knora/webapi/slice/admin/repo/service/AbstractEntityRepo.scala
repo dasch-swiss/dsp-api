@@ -44,7 +44,7 @@ final case class EntityProperties(req: NonEmptyChunk[Iri], opt: Chunk[Iri] = Chu
   def all: Chunk[Iri] = req ++ opt
 }
 
-abstract class AbstractEntityRepo[E <: EntityWithId[Id], Id <: StringValue](
+abstract class AbstractEntityRepo[E <: EntityWithId[Id], Id <: StringValue & ValidIri](
   triplestore: TriplestoreService,
   mapper: RdfEntityMapper[E],
 ) extends CrudRepository[E, Id] {
@@ -70,7 +70,7 @@ abstract class AbstractEntityRepo[E <: EntityWithId[Id], Id <: StringValue](
     )
 
   /** One `OPTIONAL { <subject> p ?nX . }` per given property, starting at index `offset`. */
-  private def optionalBlocks(subject: SparqlValue, properties: Chunk[Iri], offset: Int): Fragment =
+  private def optionalBlocks(subject: ValidIri | Variable, properties: Chunk[Iri], offset: Int): Fragment =
     properties.zipWithIndex.map { case (iri, index) =>
       sparql"OPTIONAL { $subject $iri ${objectVar(index + offset)} . }"
     }.joinLines
@@ -99,25 +99,23 @@ abstract class AbstractEntityRepo[E <: EntityWithId[Id], Id <: StringValue](
                |}""".render,
     )
 
-  private[service] def findByIdQuery(id: Id): Construct = {
-    val subject = Iri.unsafeFrom(id.value)
+  private[service] def findByIdQuery(id: Id): Construct =
     Construct(
       sparql"""|PREFIX knora-admin: <http://www.knora.org/ontology/knora-admin#>
                |PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |
                |CONSTRUCT {
-               |  $subject a $resourceClass ;
+               |  $id a $resourceClass ;
                |  ${propertyList(entityProperties.all)} .
                |}
                |WHERE {
                |  GRAPH $namedGraphIri {
-               |    $subject a $resourceClass ;
+               |    $id a $resourceClass ;
                |    ${propertyList(entityProperties.req.toChunk)} .
-               |    ${optionalBlocks(subject, entityProperties.opt, entityProperties.req.size)}
+               |    ${optionalBlocks(id, entityProperties.opt, entityProperties.req.size)}
                |  }
                |}""".render,
     )
-  }
 
   private[service] def findByPatternQuery(pattern: Fragment): Construct =
     Construct(
@@ -143,7 +141,7 @@ abstract class AbstractEntityRepo[E <: EntityWithId[Id], Id <: StringValue](
     )
 
   private[service] def saveQuery(entity: E): Update = {
-    val subject = Iri.unsafeFrom(entity.id.value)
+    val subject = entity.id
     Update(
       sparql"""|PREFIX knora-admin: <http://www.knora.org/ontology/knora-admin#>
                |
@@ -165,7 +163,7 @@ abstract class AbstractEntityRepo[E <: EntityWithId[Id], Id <: StringValue](
   }
 
   private[service] def eraseQuery(entity: E): Update = {
-    val subject = Iri.unsafeFrom(entity.id.value)
+    val subject = entity.id
     Update(
       sparql"""|WITH $namedGraphIri
                |DELETE {

@@ -23,7 +23,6 @@ object DeleteOntologyCommentQuery {
     ontologyIri: OntologyIri,
     lastModificationDate: LastModificationDate,
   ): UIO[Update] = Clock.instant.map { now =>
-    val ontology     = Iri.unsafeFrom(ontologyIri.value)
     val previousDate = Literal.dateTime(lastModificationDate.value)
     val currentDate  = Literal.dateTime(now)
 
@@ -34,20 +33,20 @@ object DeleteOntologyCommentQuery {
                 |PREFIX owl: <http://www.w3.org/2002/07/owl#>
                 |
                 |DELETE {
-                |  GRAPH $ontology {
-                |    $ontology rdfs:comment ?oldComment .
-                |    $ontology knora-base:lastModificationDate $previousDate .
+                |  GRAPH $ontologyIri {
+                |    $ontologyIri rdfs:comment ?oldComment .
+                |    $ontologyIri knora-base:lastModificationDate $previousDate .
                 |  }
                 |}
                 |INSERT {
-                |  GRAPH $ontology {
-                |    $ontology knora-base:lastModificationDate $currentDate .
+                |  GRAPH $ontologyIri {
+                |    $ontologyIri knora-base:lastModificationDate $currentDate .
                 |  }
                 |}
                 |WHERE {
-                |  $ontology a owl:Ontology ;
+                |  $ontologyIri a owl:Ontology ;
                 |    knora-base:lastModificationDate $previousDate .
-                |  $ontology rdfs:comment ?oldComment .
+                |  $ontologyIri rdfs:comment ?oldComment .
                 |}""".render,
     )
   }

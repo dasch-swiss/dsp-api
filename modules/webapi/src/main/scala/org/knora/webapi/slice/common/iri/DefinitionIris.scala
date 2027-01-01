@@ -9,6 +9,7 @@ import scala.language.strictEquality
 import scala.util.matching.Regex
 
 import dsp.valueobjects.Iri
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.webapi.ApiV2Complex
 import org.knora.webapi.ApiV2Schema
 import org.knora.webapi.InternalSchema
@@ -44,7 +45,7 @@ object EntityName extends StringValueCompanion[EntityName] {
     else Left(s"'$value' is not a valid name of an ontology entity")
 }
 
-sealed trait DefinitionRef extends StringValue {
+sealed trait DefinitionRef extends StringValue, ValidIri {
   def shortName: String
 }
 
@@ -197,7 +198,7 @@ final case class ApiIri private[slice] (override val value: String, schema: ApiV
   override def hashCode: Int = value.hashCode
 }
 
-final case class ExternalIri private[slice] (override val value: String) extends ClassRef, PropertyRef, ApiRef {
+final case class ExternalIri private (override val value: String) extends ClassRef, PropertyRef, ApiRef {
   override def shortName: String = value
 
   override def hashCode: Int = value.hashCode

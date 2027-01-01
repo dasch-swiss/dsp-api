@@ -9,6 +9,7 @@ import scala.language.strictEquality
 
 import org.knora.sparqlbuilder.*
 import org.knora.webapi.IRI
+import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.iri.PropertyRef
 
 /**
@@ -22,12 +23,10 @@ object GetGraphDataQuery {
   /**
    * Builds a query that returns information about a single start node.
    *
-   * @param startNodeIri the IRI of the start node
-   * @param limit        the maximum number of results
+   * @param startNode the IRI of the start node
+   * @param limit     the maximum number of results
    */
-  def buildStartNodeOnly(startNodeIri: IRI, limit: Int): String = {
-    val startNode = Iri.unsafeFrom(startNodeIri)
-
+  def buildStartNodeOnly(startNode: ResourceIri, limit: Int): String =
     sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
               |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
               |PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -46,7 +45,6 @@ object GetGraphDataQuery {
               |  FILTER(?node = $startNode)
               |}
               |LIMIT ${Literal.int(limit)}""".render
-  }
 
   /**
    * @param startNodeIri             the IRI of the start node
@@ -88,13 +86,12 @@ object GetGraphDataQuery {
               |  ?linkProp rdfs:subPropertyOf* knora-base:hasLinkTo .
               |  $linkPattern
               |  ${maybeExcludeLinkProperty.whenSome { excludeProperty =>
-        val excludedProperty = Iri.unsafeFrom(excludeProperty.value)
-        val excludedLink     =
+        val excludedLink =
           if (outbound) sparql"$startNode ?excludedProp ?node ."
           else sparql"?node ?excludedProp $startNode ."
 
         sparql"""|FILTER NOT EXISTS {
-                          |  ?excludedProp rdfs:subPropertyOf* $excludedProperty .
+                          |  ?excludedProp rdfs:subPropertyOf* $excludeProperty .
                           |  $excludedLink
                           |}"""
       }}

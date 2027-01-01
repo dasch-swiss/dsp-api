@@ -8,7 +8,7 @@ for the general query-writing rules see
 ## Decision
 
 All SPARQL generation uses **one style**: whole queries as `sparql"""|..."""` interpolated
-templates with typed holes (`Iri`, `Variable`, `Literal`), dynamic structure composed as
+templates with typed holes (typed IRIs, `Iri`, `Variable`, `Literal`), dynamic structure composed as
 `Fragment` values. `modules/webapi` does not depend on RDF4J SparqlBuilder.
 
 ## Why

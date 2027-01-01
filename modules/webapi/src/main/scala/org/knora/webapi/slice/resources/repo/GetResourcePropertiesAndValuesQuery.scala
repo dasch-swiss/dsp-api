@@ -11,9 +11,9 @@ import scala.language.strictEquality
 
 import dsp.valueobjects.UuidUtil
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.IRI
 import org.knora.webapi.StandoffLink
 import org.knora.webapi.StandoffSelection
+import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
@@ -40,7 +40,7 @@ object GetResourcePropertiesAndValuesQuery {
    * @param standoffTagFilter restricts the standoff markup to one standoff tag class.
    */
   def build(
-    resourceIris: Seq[IRI],
+    resourceIris: Seq[ResourceIri],
     preview: Boolean,
     withDeleted: Boolean,
     standoff: StandoffSelection,
@@ -86,7 +86,7 @@ object GetResourcePropertiesAndValuesQuery {
    * one branch of the link UNION, as the previous builder emitted it. Link values are always queried.
    */
   private def currentValuesQuery(
-    resourceIris: Seq[IRI],
+    resourceIris: Seq[ResourceIri],
     preview: Boolean,
     withDeleted: Boolean,
     standoff: StandoffSelection,
@@ -131,7 +131,7 @@ object GetResourcePropertiesAndValuesQuery {
                      |  knora-base:targetHasOriginalXMLID ?targetOriginalXMLID ."""
           case (true, Some(tagIri)) =>
             sparql"""|?valueObject knora-base:valueHasStandoff ?standoffNode .
-                     |?standoffNode a ${Iri.unsafeFrom(tagIri.value)} ;
+                     |?standoffNode a $tagIri ;
                      |  ?standoffProperty ?standoffValue ."""
         }}
                |  ?resource knora-base:hasLinkTo ?referredResource ;
@@ -139,7 +139,7 @@ object GetResourcePropertiesAndValuesQuery {
                |  ?referredResource a knora-base:Resource ;
                |    ?referredResourcePred ?referredResourceObj .
                |} WHERE {
-               |  ${Fragments.values(Variable("resource"), resourceIris.map(Iri.unsafeFrom))}
+               |  ${Fragments.values(Variable("resource"), resourceIris)}
                |  {
                |    ?resource rdf:type ?resourceType .
                |    ?resourceType rdfs:subClassOf* knora-base:Resource .
@@ -167,7 +167,6 @@ object GetResourcePropertiesAndValuesQuery {
                    |  ?resource ?resourceValueProperty ?valueObject .
                    |  ?resourceValueProperty rdfs:subPropertyOf* knora-base:hasValue .
                    |  ${maybePropertyIri
-                .map(pi => Iri.unsafeFrom(pi.value))
                 .whenSome(propertyIri =>
                   sparql"{ ?resource ?resourceValueProperty ?valueObject . FILTER(?resourceValueProperty = $propertyIri) }",
                 )}
@@ -219,7 +218,7 @@ object GetResourcePropertiesAndValuesQuery {
                      |    FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
                      |  } UNION {
                      |    ?valueObject knora-base:valueHasStandoff ?standoffNode .
-                     |    ?standoffNode a ${Iri.unsafeFrom(tagIri.value)} .
+                     |    ?standoffNode a $tagIri .
                      |    ?standoffNode ?standoffProperty ?standoffValue ;
                      |      knora-base:standoffTagHasStartIndex ?startIndex .
                      |    FILTER(?startIndex >= 0)
@@ -249,7 +248,7 @@ object GetResourcePropertiesAndValuesQuery {
    * one branch of the link UNION, as the previous builder emitted it. Link values are always queried.
    */
   private def versionedValuesQuery(
-    resourceIris: Seq[IRI],
+    resourceIris: Seq[ResourceIri],
     preview: Boolean,
     withDeleted: Boolean,
     standoff: StandoffSelection,
@@ -297,7 +296,7 @@ object GetResourcePropertiesAndValuesQuery {
                      |  knora-base:targetHasOriginalXMLID ?targetOriginalXMLID ."""
           case (true, Some(tagIri)) =>
             sparql"""|?valueObject knora-base:valueHasStandoff ?standoffNode .
-                     |?standoffNode a ${Iri.unsafeFrom(tagIri.value)} ;
+                     |?standoffNode a $tagIri ;
                      |  ?standoffProperty ?standoffValue ."""
         }}
                |  ?resource knora-base:hasLinkTo ?referredResource ;
@@ -305,7 +304,7 @@ object GetResourcePropertiesAndValuesQuery {
                |  ?referredResource a knora-base:Resource ;
                |    ?referredResourcePred ?referredResourceObj .
                |} WHERE {
-               |  ${Fragments.values(Variable("resource"), resourceIris.map(Iri.unsafeFrom))}
+               |  ${Fragments.values(Variable("resource"), resourceIris)}
                |  {
                |    ?resource rdf:type ?resourceType .
                |    ?resourceType rdfs:subClassOf* knora-base:Resource .
@@ -337,7 +336,6 @@ object GetResourcePropertiesAndValuesQuery {
                    |  ?resource ?resourceValueProperty ?currentValue .
                    |  ?resourceValueProperty rdfs:subPropertyOf* knora-base:hasValue .
                    |  ${maybePropertyIri
-                .map(pi => Iri.unsafeFrom(pi.value))
                 .whenSome(propertyIri =>
                   sparql"{ ?resource ?resourceValueProperty ?currentValue . FILTER(?resourceValueProperty = $propertyIri) }",
                 )}
@@ -406,7 +404,7 @@ object GetResourcePropertiesAndValuesQuery {
                      |    FILTER(?valueObjectProperty != knora-base:valueHasStandoff && ?valueObjectProperty != knora-base:hasPermissions)
                      |  } UNION {
                      |    ?valueObject knora-base:valueHasStandoff ?standoffNode .
-                     |    ?standoffNode a ${Iri.unsafeFrom(tagIri.value)} .
+                     |    ?standoffNode a $tagIri .
                      |    ?standoffNode ?standoffProperty ?standoffValue ;
                      |      knora-base:standoffTagHasStartIndex ?startIndex .
                      |    FILTER(?startIndex >= 0)

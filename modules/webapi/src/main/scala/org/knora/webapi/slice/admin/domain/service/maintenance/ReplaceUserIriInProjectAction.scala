@@ -67,36 +67,30 @@ final case class ReplaceUserIriInProjectAction(
   private def projectGraph(project: KnoraProject): Iri =
     Iri.unsafeFrom(ProjectService.projectDataNamedGraphV2(project).value)
 
-  private[maintenance] def existsInAdminGraph(iri: UserIri): Ask = {
-    val user = Iri.unsafeFrom(iri.value)
-    Ask(sparql"ASK { GRAPH $adminGraph { $user ?p ?o . } }".render)
-  }
+  private[maintenance] def existsInAdminGraph(iri: UserIri): Ask =
+    Ask(sparql"ASK { GRAPH $adminGraph { $iri ?p ?o . } }".render)
 
   private[maintenance] def isMemberOfProject(iri: UserIri, project: KnoraProject): Ask = {
-    val user       = Iri.unsafeFrom(iri.value)
-    val projectIri = Iri.unsafeFrom(project.id.value)
+    val projectIri = project.id
     Ask(
       sparql"""|PREFIX knora-admin: <http://www.knora.org/ontology/knora-admin#>
                |
-               |ASK { GRAPH $adminGraph { $user knora-admin:isInProject $projectIri . } }""".render,
+               |ASK { GRAPH $adminGraph { $iri knora-admin:isInProject $projectIri . } }""".render,
     )
   }
 
   private[maintenance] def hasRefsInProjectGraph(iri: UserIri, project: KnoraProject): Ask = {
-    val user  = Iri.unsafeFrom(iri.value)
     val graph = projectGraph(project)
-    Ask(sparql"ASK { GRAPH $graph { ?s ?p $user . } }".render)
+    Ask(sparql"ASK { GRAPH $graph { ?s ?p $iri . } }".render)
   }
 
   private[maintenance] def replaceInProjectGraph(oldIri: UserIri, newIri: UserIri, project: KnoraProject): Update = {
-    val graph   = projectGraph(project)
-    val oldUser = Iri.unsafeFrom(oldIri.value)
-    val newUser = Iri.unsafeFrom(newIri.value)
+    val graph = projectGraph(project)
     Update(
       sparql"""|WITH $graph
-               |DELETE { ?s ?p $oldUser . }
-               |INSERT { ?s ?p $newUser . }
-               |WHERE { ?s ?p $oldUser . }""".render,
+               |DELETE { ?s ?p $oldIri . }
+               |INSERT { ?s ?p $newIri . }
+               |WHERE { ?s ?p $oldIri . }""".render,
       SparqlTimeout.Maintenance,
     )
   }

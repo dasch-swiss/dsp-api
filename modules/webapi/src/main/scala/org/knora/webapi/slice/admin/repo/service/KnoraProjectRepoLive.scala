@@ -146,7 +146,7 @@ object KnoraProjectRepoLive {
     }
 
     def toTriples(project: KnoraProject): Fragment = {
-      val id = Iri.unsafeFrom(project.id.value)
+      val id = project.id
       sparql"""|$id a knora-admin:knoraProject ;
                |  knora-admin:projectShortname ${Literal.string(project.shortname.value)} ;
                |  knora-admin:projectShortcode ${Literal.string(project.shortcode.value)} ;
@@ -171,11 +171,9 @@ object KnoraProjectRepoLive {
           .map(holder => sparql"$id knora-admin:hasAllowedCopyrightHolder ${Literal.string(holder.value)} .")
           .joinLines}
                |${project.enabledLicenses
-          .map(license => sparql"$id knora-admin:hasEnabledLicense ${Iri.unsafeFrom(license.value)} .")
+          .map(license => sparql"$id knora-admin:hasEnabledLicense $license .")
           .joinLines}
-               |${project.dataLicense.whenSome(license =>
-          sparql"$id knora-admin:hasDataLicense ${Iri.unsafeFrom(license.value)} .",
-        )}
+               |${project.dataLicense.whenSome(license => sparql"$id knora-admin:hasDataLicense $license .")}
                |${project.dataCopyrightHolder.whenSome(holder =>
           sparql"$id knora-admin:hasDataCopyrightHolder ${Literal.string(holder.value)} .",
         )}

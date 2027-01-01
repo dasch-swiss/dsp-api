@@ -14,23 +14,20 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Ask
 
 object IsPropertyUsedInResourcesQuery {
 
-  def build(propertyIri: PropertyIri, classIri: ClassIri): Ask = {
-    val property      = Iri.unsafeFrom(propertyIri.value)
-    val resourceClass = Iri.unsafeFrom(classIri.value)
+  def build(propertyIri: PropertyIri, classIri: ClassIri): Ask =
     Ask(
       sparql"""|PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                |
                |ASK
                |WHERE {
                |  {
-               |    ?s $property ?o ;
-               |      a $resourceClass .
+               |    ?s $propertyIri ?o ;
+               |      a $classIri .
                |  } UNION {
-               |    ?s $property ?o ;
+               |    ?s $propertyIri ?o ;
                |      a ?class .
-               |    ?class rdfs:subClassOf* $resourceClass .
+               |    ?class rdfs:subClassOf* $classIri .
                |  }
                |}""".render,
     )
-  }
 }

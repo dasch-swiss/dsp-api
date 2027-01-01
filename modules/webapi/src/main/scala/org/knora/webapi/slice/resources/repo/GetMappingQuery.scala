@@ -6,7 +6,7 @@
 package org.knora.webapi.slice.resources.repo
 
 import org.knora.sparqlbuilder.*
-import org.knora.webapi.IRI
+import org.knora.webapi.slice.common.StandoffMappingIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Construct
 
 /**
@@ -14,8 +14,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Constru
  */
 object GetMappingQuery {
 
-  def build(mappingIri: IRI): Construct = {
-    val mapping = Iri.unsafeFrom(mappingIri)
+  def build(mapping: StandoffMappingIri): Construct =
     Construct(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -67,5 +66,4 @@ object GetMappingQuery {
                |  }
                |}""".render,
     )
-  }
 }

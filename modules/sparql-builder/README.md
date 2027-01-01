@@ -12,7 +12,7 @@ import org.knora.sparqlbuilder.*
 
 // Typed values — all constructors validate; there is no unvalidated path.
 val project           = Iri.unsafeFrom("http://rdfh.ch/projects/0001") // throws on invalid input
-val userIri           = Iri.from(untrustedString)                      // Either[String, Iri]
+val iri               = Iri.from(untrustedString)                      // Either[String, Iri]
 val generatedVariable = Variable(s"value$index")                       // dynamic names only
 val label             = Literal.string(userInput)                      // escaped at construction
 val labelDe           = Literal.langString("Haus", "de")               // lang tag validated
@@ -33,6 +33,13 @@ rendered query independent of its Scala indentation. A `Fragment` on an otherwis
 line inherits that line's indentation for all of its continuation lines; if the fragment
 is empty, the complete line is omitted. Inline interpolation keeps its exact layout.
 
+### IRI types of other modules
+
+`ValidIri` is an open trait with one member, `value`. A type of another module that extends it can stand in a hole like an
+`Iri`, without an import or a conversion. Extending it is a promise that the type never holds a value that `Iri.from` refuses. The
+interpolator checks the value again, so a broken promise throws and is never rendered. See
+[the rule for dsp-api's types](../../docs/development/sparql-queries.md#put-a-typed-iri-into-a-query-as-it-is).
+
 ### Dynamic structure
 
 Use postfix `.when(condition)` and `.unless(condition)` for Boolean conditions, and
@@ -50,7 +57,7 @@ val query = sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-ba
                       )}
                       |  ${linkUpdates.zipWithIndex.map { case (update, index) =>
                           val linkValue = Variable(s"linkValue$index")
-                          sparql"?resource ${Iri.unsafeFrom(update.propertyIri)} $linkValue ."
+                          sparql"?resource ${update.propertyIri} $linkValue ."
                         }.joinLines}
                       |}"""
 ```
@@ -72,7 +79,7 @@ between each fragment. Use `Fragment.join` for other separators.
 
 ### Safety model
 
-- **Compile time:** the interpolator accepts only `SparqlValue | Fragment`.
+- **Compile time:** the interpolator accepts only `SparqlValue | ValidIri | Fragment`.
 - **Construction time:** `Iri` rejects every character that could terminate the `<...>`
   wrapper (SPARQL `IRIREF`), `Variable` names are `VARNAME`-restricted, `BlankNode` labels are
   restricted to an ASCII-safe `BLANK_NODE_LABEL` subset, language tags must match `LANGTAG`, and

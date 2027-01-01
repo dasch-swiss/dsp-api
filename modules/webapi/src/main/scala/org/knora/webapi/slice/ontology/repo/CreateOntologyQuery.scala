@@ -24,11 +24,9 @@ object CreateOntologyQuery {
     ontologyLabel: String,
     ontologyComment: Option[NonEmptyString],
   ): UIO[(LastModificationDate, Update)] = LastModificationDate.instant.map { lmd =>
-    val ontology = Iri.unsafeFrom(ontologyIri.value)
-    val project  = Iri.unsafeFrom(projectIri.value)
-    val label    = Literal.string(ontologyLabel)
-    val comment  = ontologyComment.map(c => Literal.string(c.value))
-    val created  = Literal.dateTime(lmd.value)
+    val label   = Literal.string(ontologyLabel)
+    val comment = ontologyComment.map(c => Literal.string(c.value))
+    val created = Literal.dateTime(lmd.value)
 
     val update = Update(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
@@ -38,16 +36,16 @@ object CreateOntologyQuery {
                |PREFIX owl: <http://www.w3.org/2002/07/owl#>
                |
                |INSERT {
-               |  GRAPH $ontology {
-               |    $ontology a owl:Ontology ;
-               |      knora-base:attachedToProject $project ;
+               |  GRAPH $ontologyIri {
+               |    $ontologyIri a owl:Ontology ;
+               |      knora-base:attachedToProject $projectIri ;
                |      rdfs:label $label ;
                |      ${comment.whenSome(c => sparql"rdfs:comment $c ;")}
                |      knora-base:lastModificationDate $created .
                |  }
                |}
                |WHERE {
-               |  FILTER NOT EXISTS { $ontology a ?existingOntologyType . }
+               |  FILTER NOT EXISTS { $ontologyIri a ?existingOntologyType . }
                |}""".render,
     )
     (lmd, update)

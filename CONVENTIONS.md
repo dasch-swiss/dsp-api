@@ -86,8 +86,8 @@ Scala 3, ZIO 2, Tapir, zio-json, Bazel. Package root: `org.knora.webapi` (new co
 ### SPARQL
 
 Never concatenate query strings. Queries use the `sparql"..."` interpolator from
-`modules/sparql-builder/` (whole-query templates, typed `Iri`/`Variable`/`Literal` holes,
-`Fragment` composition for dynamic structure). See
+`modules/sparql-builder/` (whole-query templates; typed holes: an `Iri`, a typed IRI such as `ResourceIri`, a
+`Variable` or a `Literal`; `Fragment` composition for dynamic structure). See
 `docs/development/sparql-queries.md`.
 
 - **One explicit template per query.** Prefixes written out in every template, no pulled-out `prefixes` val, no

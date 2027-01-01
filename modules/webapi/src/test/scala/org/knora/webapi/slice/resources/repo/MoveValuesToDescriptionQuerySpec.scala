@@ -17,13 +17,14 @@ import scala.jdk.CollectionConverters.*
 
 import org.knora.sparqlbuilder.Iri
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
 class MoveValuesToDescriptionQuerySpec extends ZIOSpecDefault {
 
   private val graphIri = "http://www.knora.org/data/0001/anything"
   private val graph    = Iri.unsafeFrom(graphIri)
-  private val property = Iri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasDescriptionText")
+  private val property = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasDescriptionText")
   private val date     = Instant.parse("2026-12-10T12:00:00Z")
 
   override def spec: Spec[TestEnvironment, Any] = suite("MoveValuesToDescriptionQuerySpec")(

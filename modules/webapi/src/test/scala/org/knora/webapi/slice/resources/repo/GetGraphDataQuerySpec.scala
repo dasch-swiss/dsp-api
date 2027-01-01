@@ -11,6 +11,7 @@ import org.junit.runner.RunWith
 import zio.test.*
 
 import org.knora.testrunner.DspZTestJUnitRunner
+import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 
 @RunWith(classOf[DspZTestJUnitRunner])
@@ -25,7 +26,7 @@ class GetGraphDataQuerySpec extends ZIOSpecDefault {
   override def spec: Spec[TestEnvironment, Any] = suite("GetGraphDataQuerySpec")(
     suite("buildStartNodeOnly")(
       test("should produce correct query for start node") {
-        val actual = GetGraphDataQuery.buildStartNodeOnly(testStartNodeIri, testLimit)
+        val actual = GetGraphDataQuery.buildStartNodeOnly(ResourceIri.unsafeFrom(testStartNodeIri), testLimit)
         assertTrue(
           algebra(actual) == algebra(
             """PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>

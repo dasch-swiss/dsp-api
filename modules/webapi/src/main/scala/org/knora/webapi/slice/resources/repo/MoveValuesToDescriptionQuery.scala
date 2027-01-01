@@ -8,6 +8,7 @@ package org.knora.webapi.slice.resources.repo
 import java.time.Instant
 
 import org.knora.sparqlbuilder.*
+import org.knora.webapi.slice.common.iri.PropertyIri
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Select
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.SparqlTimeout
 import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
@@ -15,7 +16,7 @@ import org.knora.webapi.store.triplestore.api.TriplestoreService.Queries.Update
 object MoveValuesToDescriptionQuery {
 
   /** Counts, as `?count`, the values of `property` that [[build]] would move. */
-  def count(dataGraph: Iri, property: Iri): Select =
+  def count(dataGraph: Iri, property: PropertyIri): Select =
     Select(
       sparql"""|SELECT (COUNT(DISTINCT ?value) AS ?count)
                |WHERE {
@@ -32,7 +33,7 @@ object MoveValuesToDescriptionQuery {
    * order + 1 + its old order, so the moved values follow the resource's own descriptions. Nothing matches once
    * the values are moved, so a re-run changes nothing.
    */
-  def build(dataGraph: Iri, property: Iri, modifiedAt: Instant): Update = {
+  def build(dataGraph: Iri, property: PropertyIri, modifiedAt: Instant): Update = {
     val date = Literal.dateTime(modifiedAt)
     Update(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>

@@ -25,8 +25,7 @@ object ChangeClassLabelsOrCommentsQuery {
     lastModificationDate: LastModificationDate,
   ): UIO[Update] =
     Clock.instant.map { now =>
-      val ontology          = Iri.unsafeFrom(resourceClassIri.ontologyIri.value)
-      val classIri          = Iri.unsafeFrom(resourceClassIri.value)
+      val ontology          = resourceClassIri.ontologyIri
       val labelOrCommentIri = Iri.unsafeFrom(labelOrComment.toString) // rdfs:label or rdfs:comment
       val previousDate      = Literal.dateTime(lastModificationDate.value)
       val currentDate       = Literal.dateTime(now)
@@ -41,20 +40,20 @@ object ChangeClassLabelsOrCommentsQuery {
                  |DELETE {
                  |  GRAPH $ontology {
                  |    $ontology knora-base:lastModificationDate $previousDate .
-                 |    $classIri $labelOrCommentIri ?oldValues .
+                 |    $resourceClassIri $labelOrCommentIri ?oldValues .
                  |  }
                  |}
                  |INSERT {
                  |  GRAPH $ontology {
                  |    $ontology knora-base:lastModificationDate $currentDate .
-                 |    ${newLiterals.map(l => sparql"$classIri $labelOrCommentIri $l .").joinLines}
+                 |    ${newLiterals.map(l => sparql"$resourceClassIri $labelOrCommentIri $l .").joinLines}
                  |  }
                  |}
                  |WHERE {
                  |  $ontology a owl:Ontology ;
                  |    knora-base:lastModificationDate $previousDate .
-                 |  $classIri ?p ?o .
-                 |  OPTIONAL { $classIri $labelOrCommentIri ?oldValues . }
+                 |  $resourceClassIri ?p ?o .
+                 |  OPTIONAL { $resourceClassIri $labelOrCommentIri ?oldValues . }
                  |}""".render,
       )
     }

@@ -56,11 +56,11 @@ final class DefinitionIriConverter(projectOntologiesHost: String) {
     case externalIri: ExternalIri => externalIri
     case ontologyIri: OntologyIri => ApiIri(writeOntology(ontologyIri, schema), schema)
     case entityIri: EntityIri     =>
-      CorrespondingIris.get((InternalSchema, schema)).flatMap(_.get(entityIri.value)) match {
-        case Some(renamed) if !renamed.startsWith(KnoraApi.ApiOntologyStart) => ExternalIri(renamed)
-        case Some(renamed)                                                   => ApiIri(renamed, schema)
-        case None                                                            => ApiIri(writeEntity(entityIri.ontologyIri, entityIri.name, schema), schema)
-      }
+      DefinitionIriConverter.renamedInApi
+        .getOrElse(
+          (schema, entityIri.value),
+          ApiIri(writeEntity(entityIri.ontologyIri, entityIri.name, schema), schema),
+        )
   }
 
   def ontologyAtUrlPath(urlPath: String): Option[String] = urlPath match {
@@ -123,6 +123,12 @@ object DefinitionIriConverter {
 
   private val OntologyUrlPath: Regex =
     s"^/ontology/(?:\\p{XDigit}{4}/)?(${XmlPatterns.nCNamePattern})(?:/simple)?/v2$$".r
+
+  private val renamedInApi: Map[(ApiV2Schema, String), ApiRef] = for {
+    case ((InternalSchema, schema: ApiV2Schema), renamed) <- CorrespondingIris
+    (internalIri, apiIri) <- renamed
+    isInApi                = apiIri.startsWith(KnoraApi.ApiOntologyStart)
+  } yield (schema, internalIri) -> (if isInApi then ApiIri(apiIri, schema) else ExternalIri.unsafeFrom(apiIri))
 
   private val renamedEntities: Map[String, (OntologyIri, Option[EntityName])] = for {
     ((_, targetSchema), renamed) <- CorrespondingIris if targetSchema == InternalSchema

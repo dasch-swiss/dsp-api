@@ -14,6 +14,7 @@ import java.util.UUID
 
 import org.knora.testrunner.DspZTestJUnitRunner
 import org.knora.webapi.StandoffSelection
+import org.knora.webapi.slice.common.ResourceIri
 import org.knora.webapi.slice.common.iri.ClassIri
 import org.knora.webapi.slice.common.iri.PropertyIri
 
@@ -26,14 +27,14 @@ class GetResourcePropertiesAndValuesQuerySpec extends ZIOSpecDefault {
     parsed.toString
   }
 
-  private val resourceIri1 = "http://rdfh.ch/0001/resource1"
-  private val resourceIri2 = "http://rdfh.ch/0001/resource2"
+  private val resourceIri1 = ResourceIri.unsafeFrom("http://rdfh.ch/0001/resource1")
+  private val resourceIri2 = ResourceIri.unsafeFrom("http://rdfh.ch/0001/resource2")
   private val propertyIri  = PropertyIri.unsafeFrom("http://www.knora.org/ontology/0001/anything#hasText")
   private val valueUuid    = UUID.fromString("12345678-1234-1234-1234-123456789012")
   private val versionDate  = Instant.parse("2019-08-30T10:36:54.024Z")
 
   private def render(
-    resourceIris: Seq[String] = Seq(resourceIri1),
+    resourceIris: Seq[ResourceIri] = Seq(resourceIri1),
     preview: Boolean = false,
     withDeleted: Boolean = false,
     standoff: StandoffSelection = StandoffSelection.NoStandoff,

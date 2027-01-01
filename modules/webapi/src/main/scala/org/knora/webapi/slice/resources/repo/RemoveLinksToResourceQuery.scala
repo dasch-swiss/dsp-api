@@ -14,7 +14,7 @@ object RemoveLinksToResourceQuery {
 
   private val linkValue = Variable("linkValue")
 
-  private def removableLinkValue(target: Iri): Fragment =
+  private def removableLinkValue(target: ValidIri): Fragment =
     sparql"""|?linkValue rdf:object $target ;
              |  rdf:subject ?linkSource ;
              |  knora-base:isDeleted ?linkIsDeleted .
@@ -22,12 +22,12 @@ object RemoveLinksToResourceQuery {
              |  knora-base:isDeleted ?linkSourceIsDeleted .
              |FILTER(?linkIsDeleted = true || ?linkSourceIsDeleted = true)"""
 
-  def deletedTriples(target: Iri): Fragment =
+  def deletedTriples(target: ValidIri): Fragment =
     sparql"""|?linkValueVersion ?linkValuePred ?linkValueObj .
              |?linkSource ?linkValueProp ?linkValue ;
              |  ?directLinkProp $target ."""
 
-  def matchedTriples(graph: Iri, target: Iri): Fragment =
+  def matchedTriples(graph: Iri, target: ValidIri): Fragment =
     sparql"""|{
              |  GRAPH $graph {
              |    ${removableLinkValue(target)}
@@ -62,7 +62,7 @@ object RemoveLinksToResourceQuery {
       SparqlTimeout.Maintenance,
     )
 
-  def selectRemovableLinkValues(graph: Iri, target: Iri): Select =
+  def selectRemovableLinkValues(graph: Iri, target: ValidIri): Select =
     Select(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -78,7 +78,7 @@ object RemoveLinksToResourceQuery {
                |ORDER BY ?linkValue""".render,
     )
 
-  def removeLinksToMissing(graph: Iri, target: Iri): Update =
+  def removeLinksToMissing(graph: Iri, target: ValidIri): Update =
     Update(
       sparql"""|PREFIX knora-base: <http://www.knora.org/ontology/knora-base#>
                |PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>

@@ -12,13 +12,14 @@ import zio.json.JsonCodec
 import java.net.URI
 
 import dsp.valueobjects.Iri
+import org.knora.sparqlbuilder.ValidIri
 import org.knora.webapi.slice.api.admin.Codecs.TapirCodec
 import org.knora.webapi.slice.api.admin.Codecs.ZioJsonCodec
 import org.knora.webapi.slice.api.v2.IriDto
 import org.knora.webapi.slice.common.StringValueCompanion
 import org.knora.webapi.slice.common.Value.StringValue
 
-final case class OntologyMappingExternalIri private (value: String) extends StringValue
+final case class OntologyMappingExternalIri private (value: String) extends StringValue, ValidIri
 
 object OntologyMappingExternalIri extends StringValueCompanion[OntologyMappingExternalIri] {
 
@@ -61,5 +62,5 @@ object OntologyMappingExternalIri extends StringValueCompanion[OntologyMappingEx
     else validate(value)
 
   def from(iriDto: IriDto): Either[String, OntologyMappingExternalIri] =
-    validate(iriDto.value)
+    from(iriDto.value)
 }
