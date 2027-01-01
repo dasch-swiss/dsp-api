@@ -8,7 +8,7 @@ import { Router } from '@angular/router';
 import { ReadUser } from '@dasch-swiss/dsp-js';
 import { UserApiService } from '@dasch-swiss/vre/3rd-party-services/api';
 import { DspDialogConfig, RouteConstants } from '@dasch-swiss/vre/core/config';
-import { UserService } from '@dasch-swiss/vre/core/session';
+import { AuthService, UserService } from '@dasch-swiss/vre/core/session';
 import {
   EditPasswordDialogComponent,
   EditPasswordDialogProps,
@@ -59,6 +59,7 @@ export class UsersListRowMenuComponent {
   user$ = this._userService.user$;
 
   constructor(
+    private readonly _authService: AuthService,
     private readonly _matDialog: MatDialog,
     private readonly _router: Router,
     private readonly _userService: UserService,
@@ -135,8 +136,12 @@ export class UsersListRowMenuComponent {
   }
 
   private deactivateUser(userIri: string) {
-    this._userApiService.delete(userIri).subscribe(_response => {
-      this._reloadUserList();
+    this._userApiService.delete(userIri).subscribe(() => {
+      if (userIri === this._userService.currentUser?.id) {
+        this._router.navigate([RouteConstants.home]).then(() => this._authService.logout());
+      } else {
+        this._reloadUserList();
+      }
     });
   }
 

@@ -1,6 +1,6 @@
 import { provideRouter } from '@angular/router';
 import { PermissionsData, ReadUser } from '@dasch-swiss/dsp-js';
-import { UserService } from '@dasch-swiss/vre/core/session';
+import { AuthService, UserService } from '@dasch-swiss/vre/core/session';
 import { of } from 'rxjs';
 
 export const makeReadUser = (partial: Partial<ReadUser> = {}): ReadUser =>
@@ -29,4 +29,5 @@ export const makeUserServiceStub = (partial: Partial<UserService> = {}): Partial
 export const STORY_PROVIDERS = [
   provideRouter([{ path: '**', component: class {} }]),
   { provide: UserService, useValue: makeUserServiceStub() },
+  { provide: AuthService, useValue: { logout: () => {} } },
 ];

@@ -172,6 +172,26 @@ describe('UserService', () => {
     });
   });
 
+  describe('updateLanguage', () => {
+    it('tells those who follow the signed-in person about the new language', () => {
+      userApiServiceSpy.mockReturnValue(of({ user: mockUser }));
+      service.loadUser(mockUser.id, 'iri').subscribe();
+      const languages: (string | undefined)[] = [];
+      service.user$.subscribe(user => languages.push(user?.lang));
+
+      service.updateLanguage('fr');
+
+      expect(languages).toEqual(['en', 'fr']);
+      expect(service.currentUser).toEqual({ ...mockUser, lang: 'fr' });
+    });
+
+    it('signs nobody in when nobody is signed in', () => {
+      service.updateLanguage('fr');
+
+      expect(service.currentUser).toBeNull();
+    });
+  });
+
   describe('logout', () => {
     it('should clear current user', done => {
       // First, load a user
